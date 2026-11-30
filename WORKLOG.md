@@ -1190,3 +1190,12 @@ uncommitted logo files in `static/img` were not stashed or touched.
 
 **Commands run on the result.** `go test ./...` (20 packages pass), the race detector on `network`, `field`, `web`
 and `model` (no data race), `go vet`, `gofmt`, `node --test` (13 pass).
+
+## 2026-11-30 18:09 - CI for the Layer 2 switch change: every job passed
+
+Commit `0ce0296` (with `dd15c01` and the merge `63e8abd`), run 46457612550: all seven jobs passed. Read in the
+log: the test job and the race job each ran 20 packages, with no data race report.
+
+**For David's field computer:** `git pull` on `main`, `go build`, restart `galaxia-fms.exe`. Its stored settings
+(network security on, radio only) are read as "Configure the access point" on and "Configure the Layer 3 switch"
+off, so the field behaves as before. Nothing of this has been tried on the field itself.

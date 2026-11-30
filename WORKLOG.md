@@ -1172,3 +1172,21 @@ never the switch.
 
 **Commands run.** `go build`, `go vet`, `go run cmd/gofmt -l` (clean), `go test ./...` (20 packages pass), and
 the race detector on `field`, `web` and `model` (no data race), after rebuilding its scratch Zig environment.
+
+## 2026-11-30 18:04 - Merged with main's access point work, and a flaky test fixed
+
+The push of the Layer 2 switch change was refused: `main` on GitHub had four commits from another session of
+2026-11-27 (the entries above). I read them, then merged them in rather than rebasing, so that David's own
+uncommitted logo files in `static/img` were not stashed or touched.
+
+- Before merging I amended my unpushed commit: the wrong-station check stays with the Layer 3 switch. Those
+  entries show David's field already working with "radio only", which had the check off.
+- Conflicts: the settings struct and form handler (both the new switch setting and `ApKeepTeams` kept) and this
+  log (the 2026-11-27 entries first). The settings page merged by itself; the keep-teams option sits in the Access
+  Point section. The README and `docs/field-network.md` now name it with the new setting.
+- `network`'s `TestConfigureSCC` failed once in the full run: it gave a loopback SSH session 15 ms. Untouched by
+  either side; it failed once in five runs on its own. Its timeouts are now 2 s, and it passed fifteen runs in a
+  row.
+
+**Commands run on the result.** `go test ./...` (20 packages pass), the race detector on `network`, `field`, `web`
+and `model` (no data race), `go vet`, `gofmt`, `node --test` (13 pass).

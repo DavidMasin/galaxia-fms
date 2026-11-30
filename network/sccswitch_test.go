@@ -39,8 +39,10 @@ func TestConfigureSCC(t *testing.T) {
 	}
 	scc := NewSCCSwitch("127.0.0.1", username, password, upCommands, downCommands)
 	scc.port = 9150
-	scc.connectTimeoutDuration = 10 * time.Millisecond
-	scc.configTimeoutDuration = 15 * time.Millisecond
+	// Long enough for an SSH session over the loopback when the machine is busy running every package's tests; a
+	// few milliseconds failed about one run in five.
+	scc.connectTimeoutDuration = 2 * time.Second
+	scc.configTimeoutDuration = 2 * time.Second
 
 	// Set the switch to the down state
 	received := mockSSHSwitch(t, scc.port, username, password)

@@ -74,6 +74,7 @@ type EventSettings struct {
 	SwitchManagementEnabled          bool // The Layer 3 switch is configured for each match. Off for a Layer 2 one.
 	RadioOnlyNetwork                 bool // Only read, from a record written before the two settings above were split.
 	NetworkSettingsSplit             bool // False in such a record, whose SwitchManagementEnabled is worked out on load.
+	ApKeepTeams                      bool
 	ApAddress                        string
 	ApPassword                       string
 	ApChannel                        int

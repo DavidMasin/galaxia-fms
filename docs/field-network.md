@@ -71,6 +71,8 @@ netsh interface ipv4 set address name="Ethernet" static 10.0.100.5 255.255.255.0
 - Configure the access point for every match: on. Access point address `10.0.100.2`, its API password, and the
   channel.
 - Configure the Layer 3 switch for every match: off. The switch fields can stay empty.
+- For practising with the same robots over several matches, also "Keep teams on the access point between
+  matches", so that loading the next match does not take their radios off it.
 
 In Cheesy Arena this setup needs its code changed so that the switch is not configured; in Galaxia that is the
 second setting.

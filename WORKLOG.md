@@ -1031,6 +1031,108 @@ David said to archive the session that made the restore fix; done. Archiving did
 has no uncommitted work and the branch is contained in `main`, so removing them would lose nothing, but I have
 left both for David to decide.
 
+## 2026-11-27 14:05 - The field computer would not start: it does not have 10.0.100.5
+
+David sent a photograph of the field computer's terminal (`C:\Users\Galaxia\Documents\David\galaxia-fms`).
+`galaxia-fms.exe` printed `Error opening driver station UDP socket: listen udp4 10.0.100.5:1160: bind: The requested
+address is not valid in its context.` and stopped, twice. Between the two he tried `-run`, which is not an option.
+
+**Cause:** the computer has no network adapter with the address 10.0.100.5 at that moment, and without `-dev` the
+driver station listeners bind to exactly that address. Either no adapter is set to it, or the one that is has its
+cable out or its switch off; Windows drops a static address while the adapter has no link. The photograph does not
+show which.
+
+**What was wrong in the code:** the message. The UDP listener is opened first, and its failure only repeated the
+operating system's words. The TCP listener's failure did mention `-dev`, but it is opened second, so nobody ever
+saw that. The README's steps did not mention the address either: followed exactly on an ordinary computer, step 4
+ends in this error.
+
+**Done:**
+- A listener that fails because the computer does not have the address now says so, lists the addresses the
+  computer does have, and gives the two ways out: the static address on the field adapter, or `-dev`. Other
+  failures (a port already taken) keep the plain message, since that advice would mislead there. UDP and TCP share
+  the wording (`listenFailure` in `field/driver_station_connection.go`).
+- Windows answers with its own error number (10049), which Go's `syscall` package does not name, so it is matched
+  by number beside `syscall.EADDRNOTAVAIL`.
+- The function that lists this computer's addresses moved from `web` to `network` (`LocalIpv4Addresses`), since
+  `field` now needs it too. The Devices page still keeps its ten-second copy.
+- README: a paragraph under the startup options on the 10.0.100.5 address and `-dev`.
+
+**Not changed:** the FMS still stops when it lacks the address. Upstream made that deliberate, so a field is never
+run unnoticed on the wrong address, and the plan's "Flat" networking mode (no flag needed) is the place to change
+it.
+
+**Checked:** this session ran in a cloud Linux container, which has no 10.0.100.5 either. The binary built there
+stopped with the new message without `-dev`, and with `-dev` listened on UDP 1160 and TCP 1750 and served the web
+interface. The Windows wording is covered by a test that builds the Windows error by its number; **nobody has run
+the new binary on Windows.** The work is on the branch `claude/new-session-qqacoh`, not on `main`.
+
+## 2026-11-27 14:51 - Teams can stay on the access point between matches
+
+Later the same day on the field. The field computer (user `Galaxia`) runs the FMS; the Driver Station is a second
+computer (user `Field`). The access point is a VH-109 with the access point practice firmware (it reports
+`VH-109_AP_PRACTICE_1.2.9`) at 10.0.100.2.
+
+**What happened first, without code changes:**
+- The Rad box on Match Play showed a red `0` for team 5987 while the access point's own `/status` showed the
+  radio linked. The FMS was not reading the access point: it only talks to it with "Enable advanced network
+  security" on. With that on, radio only, and the address 10.0.100.2, David reported "It sees the robot".
+- The Driver Station then connected to the FMS after David fixed what he described as a VLAN issue on the switch.
+  I do not know what he changed.
+
+**What David asked for:** to play several matches without the FMS taking the robot off the access point at the
+end of each one. He suggested the FMS might configure the access point but not unconfigure it.
+
+**Cause:** committing (or discarding) a test match loads a new, empty test match. Loading a match sends the access
+point its teams, and an empty match sends none, which takes every team off.
+
+**Done:** a setting, "Keep teams on the access point between matches" (Setup → Settings → Field → Networking,
+`ApKeepTeams`, off by default).
+- A station given no team keeps the team it was last given, unless that team has been given another station.
+- Nothing is sent when that leaves the access point with what it was last asked for, so loading an empty match, or
+  putting the same team in the same station again, does not touch it. A new channel or a new key for a team is
+  still sent.
+- Before the FMS has sent anything it holds the access point to nothing. Without that, the once-a-second check
+  that the access point matches the last configuration would have emptied it at startup. A station the FMS asked
+  nothing for may hold any team; a station it asked for must still hold that team, and is put right if not.
+- The access point's configuration names every station at once, so the first team the FMS puts on after a restart
+  takes off any team it did not put there itself. The setting's help text and the README say so.
+- Match Play: with the setting on, a team left on the access point in an empty station is shown green or yellow
+  by its link, not red.
+- With the setting off nothing changes.
+
+**Checked:** `go test ./...`, `go vet` (three analyzers off as before), `gofmt -l` (clean), the two browser-code
+test files. Then the built binary on Linux against a stand-in access point (a script answering `/status` and
+applying `/configuration`), driven in a browser:
+1. Setting on, access point already holding 5987, FMS just started: nothing sent, Rad box `5987` green.
+2. 5987 put in red 1: one configuration sent, with red 1.
+3. A new empty test match loaded: nothing sent, Rad box still `5987` green.
+4. 5987 put in red 1 again: nothing sent.
+5. Setting off, a new empty test match loaded: an empty configuration sent, as before.
+
+**Not checked:** the real access point. In particular I do not know whether it drops a radio when it is sent the
+configuration it already has; the change avoids sending one. The Vivid-Hosting documentation could not be read
+from the session (the site is not reachable from it).
+
+**For David:** the field computer's `galaxia-fms.exe` has none of this until the branch
+`claude/new-session-qqacoh` is merged and the binary rebuilt there.
+
+## 2026-11-27 14:54 - Today's two changes are on main
+
+David said to work on `main`. The branch `claude/new-session-qqacoh` was two commits ahead of `main` and `main`
+had nothing new, so `main` was moved forward to it without a merge commit: `ff91dc2` (the startup message for a
+computer without 10.0.100.5) and `e51a58f` (keeping teams on the access point between matches). The two entries
+above still say the work is on the branch; that was true when they were written.
+
+The field computer gets both with `git pull` on `main` and `go build`, then a restart of `galaxia-fms.exe`.
+
+## 2026-11-27 15:05 - CI for today's changes on main: every job passed
+
+Commit `6b0f536`, run 46002501036: all seven jobs passed (build and test, the race detector, the device SDKs and
+examples, and the four cross-compiles, Windows among them). I read each job's result and its steps' results, not
+the logs, so the package and test counts are not confirmed from this run. The run covers `ff91dc2` and `e51a58f`
+as well, which were pushed to `main` with it.
+
 ## 2026-11-30 17:51 - A Layer 2 switch: the access point routes, the switch is left alone
 
 David: "My switch is a Layer 2 switch." Asked what it can do and what should route, he answered: a managed switch

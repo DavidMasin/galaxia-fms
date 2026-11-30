@@ -700,23 +700,49 @@ func (web *Web) postFileHttpResponse(path string, paramName string, file *bytes.
 	return recorder
 }
 
-func TestSetupSettingsRadioOnlyNetwork(t *testing.T) {
+func TestSetupSettingsAccessPointAndSwitch(t *testing.T) {
 	web := setupTestWeb(t)
-	assert.False(t, web.arena.EventSettings.RadioOnlyNetwork)
+	assert.False(t, web.arena.EventSettings.NetworkSecurityEnabled)
+	assert.False(t, web.arena.EventSettings.SwitchManagementEnabled)
+	post := func(fields string) {
+		recorder := web.postHttpResponse("/setup/settings", "name=Tent&playoffType=single&numPlayoffAlliances=8"+fields)
+		assert.Equal(t, 303, recorder.Code)
+	}
+	page := func() string {
+		return web.getHttpResponse("/setup/settings").Body.String()
+	}
 
-	recorder := web.postHttpResponse(
-		"/setup/settings", "name=Tent&playoffType=single&numPlayoffAlliances=8&networkSecurityEnabled=on&"+
-			"radioOnlyNetwork=on",
-	)
-	assert.Equal(t, 303, recorder.Code)
+	// A Layer 2 switch: the access point is configured, the switch is not.
+	post("&networkSecurityEnabled=on")
 	assert.True(t, web.arena.EventSettings.NetworkSecurityEnabled)
-	assert.True(t, web.arena.EventSettings.RadioOnlyNetwork)
-	recorder = web.getHttpResponse("/setup/settings")
-	assert.Contains(t, recorder.Body.String(), "name=\"radioOnlyNetwork\"  checked")
+	assert.False(t, web.arena.EventSettings.SwitchManagementEnabled)
+	assert.Contains(t, page(), "name=\"networkSecurityEnabled\"  checked")
+	assert.Contains(t, page(), "name=\"switchManagementEnabled\" >")
 
-	recorder = web.postHttpResponse(
-		"/setup/settings", "name=Tent&playoffType=single&numPlayoffAlliances=8&networkSecurityEnabled=on",
-	)
-	assert.Equal(t, 303, recorder.Code)
-	assert.False(t, web.arena.EventSettings.RadioOnlyNetwork)
+	// A Layer 3 switch as well.
+	post("&networkSecurityEnabled=on&switchManagementEnabled=on")
+	assert.True(t, web.arena.EventSettings.SwitchManagementEnabled)
+	assert.Contains(t, page(), "name=\"switchManagementEnabled\"  checked")
+
+	// The switch alone, as upstream allows.
+	post("&switchManagementEnabled=on")
+	assert.False(t, web.arena.EventSettings.NetworkSecurityEnabled)
+	assert.True(t, web.arena.EventSettings.SwitchManagementEnabled)
+
+	// What was saved is what is loaded again.
+	settings, err := web.arena.Database.GetEventSettings()
+	assert.Nil(t, err)
+	assert.False(t, settings.NetworkSecurityEnabled)
+	assert.True(t, settings.SwitchManagementEnabled)
+
+	// Match play shows the status of what the FMS configures, and nothing else.
+	matchPlay := web.getHttpResponse("/match_play").Body.String()
+	assert.Contains(t, matchPlay, "id=\"switchStatus\"")
+	assert.NotContains(t, matchPlay, "id=\"accessPointStatus\"")
+	post("&networkSecurityEnabled=on")
+	matchPlay = web.getHttpResponse("/match_play").Body.String()
+	assert.Contains(t, matchPlay, "id=\"accessPointStatus\"")
+	assert.NotContains(t, matchPlay, "id=\"switchStatus\"")
+	post("")
+	assert.NotContains(t, web.getHttpResponse("/match_play").Body.String(), "Network Status")
 }

@@ -43,7 +43,8 @@ Settled with David on 2026-11-12.
 | D10 | LED configuration (added by David, "very important") | A dedicated Lighting page: [7.8](#78-lighting-page). |
 
 Still useful to know, but not blocking: which microcontroller boards are on hand (ESP32 variant, Pico W or
-Pico 2 W), which switch and access point the tent uses, and whether the field PC will run Windows or Linux.
+Pico 2 W). Answered on 2026-11-30: the tent has a Layer 2 managed switch and a VH-109 running Vivid-Hosting's
+field firmware, and the field PC runs Windows ([field-network.md](field-network.md)).
 
 ---
 
@@ -1071,6 +1072,13 @@ practice statistics, from the UI and from `/api/v1/exports/`.
     managed switch" checkbox beside the existing network security setting.
   - **Isolated**: Cheesy Arena's full setup with a managed switch, per-team VLANs and the field access
     point.
+
+  > **As built (2026-11-30).** David's field has a Layer 2 switch, a VH-109 running Vivid-Hosting's field
+  > firmware, and a Windows field computer. With the practice-field variant of that firmware the access point
+  > routes and gives out the teams' addresses, so a Layer 2 switch only carries fixed VLANs. "Radio only" became
+  > two independent settings, as upstream made them on 2026-11-17: configure the access point, and configure the
+  > Layer 3 switch. The wrong-station check stays with the Layer 3 switch, as it was; upstream also makes it when
+  > only the access point is configured. The setups are in [field-network.md](field-network.md).
 
 ---
 

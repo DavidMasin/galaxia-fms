@@ -1030,3 +1030,43 @@ David said to archive the session that made the restore fix; done. Archiving did
 `.claude/worktrees/ecstatic-lalande-5168fa`, or the local branch `claude/ecstatic-lalande-5168fa`. The worktree
 has no uncommitted work and the branch is contained in `main`, so removing them would lose nothing, but I have
 left both for David to decide.
+
+## 2026-11-30 17:51 - A Layer 2 switch: the access point routes, the switch is left alone
+
+David: "My switch is a Layer 2 switch." Asked what it can do and what should route, he answered: a managed switch
+with VLANs; a VH-109 running the VH-113 field firmware; a Windows field computer; and for the routing, a Chief
+Delphi answer (topic 472122) describing Vivid-Hosting's practice-field firmware, which puts IP routing and a DHCP
+server on the access point, with the switch carrying VLANs 10 to 60 on fixed ports, the access point on a trunk,
+and the FMS computer at 10.0.100.5 with the access point (10.0.100.2) as its gateway.
+
+**What changed.** Galaxia already had a "radio only" mode that configures the access point and not the switch.
+I made it two independent settings, as upstream Cheesy Arena did on 2026-11-17 (#320), with upstream's names:
+"Configure the access point for every match" (`NetworkSecurityEnabled`) and "Configure the Layer 3 switch for every
+match" (`SwitchManagementEnabled`).
+- A stored record from before is read as it meant: network security on and not radio-only means the switch was
+  configured too (`NetworkSettingsSplit` marks records written since).
+- The SCC switches work with either, as upstream has it.
+- Match play and the field monitors show the status only of what the FMS configures; before, a "Switch" badge sat
+  at UNKNOWN on a field whose switch the FMS never touched.
+- The wrong-station check stays with the Layer 3 switch, as radio-only had it. Upstream makes it whenever the
+  access point is configured too. I first did the same, then read the entries of 2026-11-27 above (written by
+  another session, which I merged after): David's field already works in this setup with the check off, and
+  nobody knows whether its driver station takes a per-team address from the access point. Turning the check on
+  could start telling it that it is in the wrong station. An address that belongs to no team (third number 100 or
+  more, such as the field network's 10.0.100.x) is now never read as one, wherever the check runs.
+- `docs/field-network.md` describes the three setups, the Layer 2 one in full from the forum answer.
+
+**Not done.** Upstream's move of the Cisco switch to SSH with a username is not ported: David's switch is not a
+Cisco. Nothing was tried on his hardware; the firmware's page lists no public build, so what it does with addresses
+is as the forum answer describes it and no more.
+
+**His field after this.** Its stored settings (network security on, radio only) are read as access point on,
+switch off: what it does does not change. The keep-teams setting from 2026-11-27 sits in the Access Point section.
+
+**Checked** on a test copy (port 8090, its own database, broker ports 18840 and 18841; David's FMS was not running):
+the settings page's two sections, saving access point on and switch off, the match play page and field monitor
+showing only the access point, and loading a match, which tried the access point (none here, so it timed out) and
+never the switch.
+
+**Commands run.** `go build`, `go vet`, `go run cmd/gofmt -l` (clean), `go test ./...` (20 packages pass), and
+the race detector on `field`, `web` and `model` (no data race), after rebuilding its scratch Zig environment.

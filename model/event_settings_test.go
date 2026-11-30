@@ -35,6 +35,7 @@ func TestEventSettingsReadWrite(t *testing.T) {
 			FieldProfile:               "default",
 			DeviceMqttPort:             1883,
 			DeviceMqttWsPort:           8083,
+			NetworkSettingsSplit:       true,
 		},
 		*eventSettings,
 	)
@@ -66,4 +67,52 @@ func TestEventSettingsWithoutGame(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, DefaultGameId, eventSettings2.GameId)
 	assert.Equal(t, map[string]float64{}, eventSettings2.GameParams)
+}
+
+func TestEventSettingsNetworkSplit(t *testing.T) {
+	db := setupTestDb(t)
+	defer db.Close()
+	_, err := db.GetEventSettings()
+	assert.Nil(t, err)
+
+	// A record written while "network security" stood for the access point and the switch together, with "radio
+	// only" to leave the switch out, says the same thing with the two settings apart.
+	for _, record := range []struct {
+		networkSecurity, radioOnly, switchManaged bool
+	}{
+		{true, false, true},
+		{true, true, false},
+		{false, false, false},
+		{false, true, false},
+	} {
+		old, err := db.GetEventSettings()
+		assert.Nil(t, err)
+		old.NetworkSecurityEnabled, old.RadioOnlyNetwork = record.networkSecurity, record.radioOnly
+		old.SwitchManagementEnabled, old.NetworkSettingsSplit = false, false
+		assert.Nil(t, db.eventSettingsTable.update(old))
+
+		loaded, err := db.GetEventSettings()
+		assert.Nil(t, err)
+		assert.Equal(t, record.networkSecurity, loaded.NetworkSecurityEnabled, "%+v", record)
+		assert.Equal(t, record.switchManaged, loaded.SwitchManagementEnabled, "%+v", record)
+		assert.False(t, loaded.RadioOnlyNetwork)
+		assert.True(t, loaded.NetworkSettingsSplit)
+	}
+
+	// Once saved, the switch setting stands on its own: an access point configured with the switch left alone is
+	// not read back as the old combination that meant both.
+	settings, err := db.GetEventSettings()
+	assert.Nil(t, err)
+	settings.NetworkSecurityEnabled, settings.SwitchManagementEnabled = true, false
+	assert.Nil(t, db.UpdateEventSettings(settings))
+	loaded, err := db.GetEventSettings()
+	assert.Nil(t, err)
+	assert.True(t, loaded.NetworkSecurityEnabled)
+	assert.False(t, loaded.SwitchManagementEnabled)
+	settings.NetworkSecurityEnabled, settings.SwitchManagementEnabled = false, true
+	assert.Nil(t, db.UpdateEventSettings(settings))
+	loaded, err = db.GetEventSettings()
+	assert.Nil(t, err)
+	assert.False(t, loaded.NetworkSecurityEnabled)
+	assert.True(t, loaded.SwitchManagementEnabled)
 }

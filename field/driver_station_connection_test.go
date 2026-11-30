@@ -394,3 +394,31 @@ func waitForDriverStationConnection(t *testing.T, arena *Arena, station string) 
 
 	return dsConn
 }
+
+func TestDriverStationTeamIdFromRemoteAddr(t *testing.T) {
+	for _, test := range []struct {
+		address string
+		team    int
+		ok      bool
+	}{
+		{"10.2.54.5:1234", 254, true},
+		{"10.0.1.5:1234", 1, true},
+		{"10.99.99.21:1234", 9999, true},
+		// The field network's own addresses belong to no team, as an address seen through a router that translates
+		// them would not; nor does anything outside 10.0.0.0/8.
+		{"10.0.100.2:1234", 0, false},
+		{"10.12.150.5:1234", 0, false},
+		{"192.168.1.20:1234", 0, false},
+		{"[::1]:1234", 0, false},
+	} {
+		address, err := net.ResolveTCPAddr("tcp", test.address)
+		if !assert.Nil(t, err, test.address) {
+			continue
+		}
+		team, _, ok := driverStationTeamIdFromRemoteAddr(address)
+		assert.Equal(t, test.ok, ok, test.address)
+		if test.ok {
+			assert.Equal(t, test.team, team, test.address)
+		}
+	}
+}

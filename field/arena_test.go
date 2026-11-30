@@ -480,22 +480,21 @@ func TestPlcFieldEStopWithPlcDisabled(t *testing.T) {
 	assert.Equal(t, InMatch, arena.MatchState)
 }
 
-func TestSwitchConfigEnabled(t *testing.T) {
+func TestStationCheckEnabled(t *testing.T) {
 	arena := setupTestArena(t)
 
-	// With network security off, nothing on the network is configured.
-	arena.EventSettings.NetworkSecurityEnabled = false
-	arena.EventSettings.RadioOnlyNetwork = false
-	assert.False(t, arena.switchConfigEnabled())
-	arena.EventSettings.RadioOnlyNetwork = true
-	assert.False(t, arena.switchConfigEnabled())
-
-	// With network security on, the switch is configured unless the field is radio-only.
-	arena.EventSettings.NetworkSecurityEnabled = true
-	arena.EventSettings.RadioOnlyNetwork = false
-	assert.True(t, arena.switchConfigEnabled())
-	arena.EventSettings.RadioOnlyNetwork = true
-	assert.False(t, arena.switchConfigEnabled())
+	// The check is made where the Layer 3 switch gives each station its team's addresses, with the access point
+	// configured or not. With the access point alone, as with a Layer 2 switch, it stays off as radio-only had it.
+	for _, settings := range []struct{ accessPoint, layer3Switch, check bool }{
+		{false, false, false},
+		{true, false, false},
+		{false, true, true},
+		{true, true, true},
+	} {
+		arena.EventSettings.NetworkSecurityEnabled = settings.accessPoint
+		arena.EventSettings.SwitchManagementEnabled = settings.layer3Switch
+		assert.Equal(t, settings.check, arena.stationCheckEnabled(), "%+v", settings)
+	}
 }
 
 func TestReloadGamesAnnouncesChanges(t *testing.T) {

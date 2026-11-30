@@ -1214,33 +1214,41 @@ func (arena *Arena) setupNetwork(teams [6]*model.Team, isPreload bool) {
 		}
 	}
 
+	// Both talk to hardware and can take seconds. They run on goroutines of their own, with what they need handed to
+	// them, so that neither the arena loop nor whoever loaded the match waits for the network. The access point and
+	// the switch are configured independently: with a Layer 2 switch the access point routes and gives out the
+	// teams' addresses, and nothing configures the switch (see docs/field-network.md).
 	if arena.EventSettings.NetworkSecurityEnabled {
-		// Both talk to hardware and can take seconds. They run on goroutines of their own, with what they need handed
-		// to them, so that neither the arena loop nor whoever loaded the match waits for the network.
 		accessPoint := &arena.accessPoint
 		go func() {
 			if err := accessPoint.ConfigureTeamWifi(teams); err != nil {
 				log.Printf("Failed to configure team WiFi: %s", err.Error())
 			}
 		}()
-		if arena.switchConfigEnabled() {
-			networkSwitch, redSCC, blueSCC := arena.networkSwitch, arena.redSCC, arena.blueSCC
-			sccManaged := arena.EventSettings.SCCManagementEnabled
-			go func() {
-				setSCCEthernetEnabled(sccManaged, redSCC, blueSCC, false)
+	}
+	if switchManaged, sccManaged := arena.EventSettings.SwitchManagementEnabled,
+		arena.EventSettings.SCCManagementEnabled; switchManaged || sccManaged {
+		networkSwitch, redSCC, blueSCC := arena.networkSwitch, arena.redSCC, arena.blueSCC
+		go func() {
+			// The station ports are turned off while the switch is reconfigured, and on again afterwards.
+			setSCCEthernetEnabled(sccManaged, redSCC, blueSCC, false)
+			if switchManaged {
 				if err := networkSwitch.ConfigureTeamEthernet(teams); err != nil {
 					log.Printf("Failed to configure team Ethernet: %s", err.Error())
 				}
-				setSCCEthernetEnabled(sccManaged, redSCC, blueSCC, true)
-			}()
-		}
+			}
+			setSCCEthernetEnabled(sccManaged, redSCC, blueSCC, true)
+		}()
 	}
 }
 
-// Returns true if the managed switch should be reconfigured for each match's teams. In radio-only mode the field
-// radio is still configured but there is no managed switch to give each team its own VLAN and address range.
-func (arena *Arena) switchConfigEnabled() bool {
-	return arena.EventSettings.NetworkSecurityEnabled && !arena.EventSettings.RadioOnlyNetwork
+// Returns true if a driver station's address is taken to tell which station it is plugged into. The Layer 3 switch
+// gives each station's network the addresses of the team assigned to it, so there it does. Upstream also checks
+// when only the access point is configured; here that stays off, as it was for a radio-only field: an access point
+// that routes may give out per-team addresses too, but that has not been seen on a field, and a field that works
+// without the check should not start telling driver stations they are in the wrong place.
+func (arena *Arena) stationCheckEnabled() bool {
+	return arena.EventSettings.SwitchManagementEnabled
 }
 
 // Returns nil if the match can be started, and an error otherwise.

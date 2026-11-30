@@ -301,30 +301,21 @@ UI for configuring event settings.
           </div>
           <div class="tab-pane" id="field" role="tabpanel">
             <fieldset class="mb-4">
-              <legend>Networking</legend>
-              <p>Enable this setting if you have a Vivid-Hosting VH-113 access point and Cisco Catalyst 3500-series
-                switch
-                available, for isolating each team to its own SSID and VLAN.</p>
+              <legend>Access Point</legend>
+              <p>Enable this if the field has a Vivid-Hosting field access point (a VH-113, or a VH-109 running its
+                firmware). Before every match it is given each team's SSID and WPA key, so that each robot can only
+                join its own team's network.</p>
               <div class="row mb-3">
                 <label class="col-lg-8 control-label"
-                  for="networkSecurityEnabled">Enable advanced network security</label>
+                  for="networkSecurityEnabled">Configure the access point for every match</label>
                 <div class="col-lg-1 checkbox">
                   <input type="checkbox" id="networkSecurityEnabled"
                     name="networkSecurityEnabled" {{if .NetworkSecurityEnabled}} checked{{end}}>
                 </div>
               </div>
-              <div class="row mb-3">
-                <label class="col-lg-8 control-label" for="radioOnlyNetwork">Radio only: configure the access
-                  point but not the managed switch</label>
-                <div class="col-lg-1 checkbox">
-                  <input type="checkbox" id="radioOnlyNetwork"
-                    name="radioOnlyNetwork" {{if .RadioOnlyNetwork}} checked{{end}}>
-                </div>
-              </div>
-              <p class="form-text">Use radio only when the field has the access point but no Cisco switch. Team
-                SSIDs are still set up for every match. The switch is left alone, and the check that a team is
-                plugged into the right station is turned off, because it relies on the switch's per-team
-                addresses.</p>
+              <p class="form-text">With a Layer 2 switch, turn this on and switch management below off: the
+                access point's practice-field firmware routes the team networks and gives out their addresses.
+                <code>docs/field-network.md</code> describes the setups.</p>
               <div class="row mb-3">
                 <label class="col-lg-6 control-label">AP Address</label>
                 <div class="col-lg-6">
@@ -350,6 +341,21 @@ UI for configuring event settings.
                   </select>
                 </div>
               </div>
+            </fieldset>
+            <fieldset class="mb-4">
+              <legend>Network Switch</legend>
+              <p>Enable this only for a Layer 3 Cisco Catalyst 3500-series switch. Before every match the FMS gives
+                each station's VLAN the addresses of its team and routes the team networks to the FMS, and a driver
+                station plugged into another team's station is told so. Leave it off for a Layer 2 switch: its
+                VLANs are set up once by hand and never change, and the FMS does not touch it.</p>
+              <div class="row mb-3">
+                <label class="col-lg-8 control-label"
+                  for="switchManagementEnabled">Configure the Layer 3 switch for every match</label>
+                <div class="col-lg-1 checkbox">
+                  <input type="checkbox" id="switchManagementEnabled"
+                    name="switchManagementEnabled" {{if .SwitchManagementEnabled}} checked{{end}}>
+                </div>
+              </div>
               <div class="row mb-3">
                 <label class="col-lg-6 control-label">Switch Address</label>
                 <div class="col-lg-6">
@@ -366,8 +372,7 @@ UI for configuring event settings.
             <fieldset class="mb-4">
               <legend>SCC Switch</legend>
               <p>Enable this setting if you have an SSH-capable managed switch in your SCCs and want to run commands
-                to disable team ethernet ports while network reconfiguration is in progress. This setting only works
-                if advanced network security is enabled above.</p>
+                to disable team ethernet ports while network reconfiguration is in progress.</p>
               <div class="row mb-3">
                 <label class="col-lg-8 control-label"
                   for="sccManagementEnabled">Enable SCC switch management</label>

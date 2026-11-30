@@ -72,14 +72,17 @@ Run the tests with `go test ./...`.
 
 ## Networking
 
-Three setups are supported from the Settings page:
+Setup → Settings → Field has two settings, one for the access point and one for the switch, which make three
+setups. [docs/field-network.md](docs/field-network.md) describes each, with what the switch and the FMS computer
+need:
 
-* **Network security off** (the default): one ordinary network. Nothing is configured automatically.
-* **Network security on**: Cheesy Arena's full isolated setup, with a Vivid-Hosting VH-113 access point and a
-  Cisco Catalyst 3500-series switch giving each team its own SSID and VLAN. See upstream's
+* **One ordinary network** (the default): nothing is configured automatically.
+* **A Layer 2 switch**: the switch carries the team VLANs, set up once by hand, and a Vivid-Hosting access point
+  with its practice-field firmware routes them and gives out the teams' addresses. The FMS configures the access
+  point for every match and leaves the switch alone.
+* **A Layer 3 Cisco switch**: Cheesy Arena's full setup, with a Vivid-Hosting VH-113 access point and a Cisco
+  Catalyst 3500-series switch that the FMS reconfigures for every match. See upstream's
   [Advanced Networking wiki page](https://github.com/Team254/cheesy-arena/wiki/Advanced-Networking-Concepts).
-* **Network security on, radio only**: the access point is configured for each match's teams and the switch
-  is left alone. For fields that have the radio but no managed switch.
 
 ## Licence
 

@@ -70,8 +70,10 @@ type EventSettings struct {
 	NexusEnabled                     bool
 	NexusAutoQueueEnabled            bool
 	NexusAutoQueueKey                string
-	NetworkSecurityEnabled           bool
-	RadioOnlyNetwork                 bool
+	NetworkSecurityEnabled           bool // The access point is configured for each match. The name is upstream's.
+	SwitchManagementEnabled          bool // The Layer 3 switch is configured for each match. Off for a Layer 2 one.
+	RadioOnlyNetwork                 bool // Only read, from a record written before the two settings above were split.
+	NetworkSettingsSplit             bool // False in such a record, whose SwitchManagementEnabled is worked out on load.
 	ApAddress                        string
 	ApPassword                       string
 	ApChannel                        int
@@ -171,6 +173,14 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 		if eventSettings.GameParams == nil {
 			eventSettings.GameParams = make(map[string]float64)
 		}
+		if !eventSettings.NetworkSettingsSplit {
+			// A record written while one setting stood for both: with network security on, the switch was
+			// configured too, unless the field was radio-only.
+			eventSettings.SwitchManagementEnabled =
+				eventSettings.NetworkSecurityEnabled && !eventSettings.RadioOnlyNetwork
+			eventSettings.RadioOnlyNetwork = false
+			eventSettings.NetworkSettingsSplit = true
+		}
 		if eventSettings.FieldProfile == "" {
 			// A record written before field devices existed. The profile is never stored empty, which is what tells
 			// these zero ports apart from ports turned off on purpose.
@@ -199,6 +209,7 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 		FieldProfile:               DefaultFieldProfile,
 		DeviceMqttPort:             DefaultDeviceMqttPort,
 		DeviceMqttWsPort:           DefaultDeviceMqttWsPort,
+		NetworkSettingsSplit:       true,
 	}
 
 	if err := database.eventSettingsTable.create(&eventSettings); err != nil {
@@ -208,5 +219,8 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 }
 
 func (database *Database) UpdateEventSettings(eventSettings *EventSettings) error {
+	// What is stored now says in SwitchManagementEnabled whether the switch is configured.
+	eventSettings.RadioOnlyNetwork = false
+	eventSettings.NetworkSettingsSplit = true
 	return database.eventSettingsTable.update(eventSettings)
 }

@@ -78,9 +78,11 @@ func driverStationTeamIdFromRemoteAddr(addr net.Addr) (int, string, bool) {
 		return 0, "", false
 	}
 
-	// Driver stations use team-specific 10.TE.AM.X addresses on a field network.
+	// Driver stations use team-specific 10.TE.AM.X addresses on a field network. AM is below 100, so an address
+	// such as the field network's own 10.0.100.X belongs to no team: a driver station seen from there, behind a
+	// router that translates addresses for instance, cannot be placed and is not called wrong.
 	ipAddressBytes := net.ParseIP(ipAddress).To4()
-	if ipAddressBytes == nil || ipAddressBytes[0] != 10 {
+	if ipAddressBytes == nil || ipAddressBytes[0] != 10 || ipAddressBytes[2] >= 100 {
 		return 0, ipAddress, false
 	}
 
@@ -475,7 +477,7 @@ func (arena *Arena) acceptDriverStation(tcpConn net.Conn, packet []byte) {
 	// Read the team number from the IP address to check for a station mismatch.
 	stationStatus := byte(0)
 	wrongAssignedStation := ""
-	if arena.switchConfigEnabled() {
+	if arena.stationCheckEnabled() {
 		stationTeamId, ipAddress, ok := driverStationTeamIdFromRemoteAddr(tcpConn.RemoteAddr())
 		if ok && stationTeamId != teamId {
 			wrongAssignedStation = arena.getAssignedAllianceStation(stationTeamId)

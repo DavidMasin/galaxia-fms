@@ -80,11 +80,26 @@
 
   async function load() {
     try {
-      map = await api("/api/network");
+      map = withLists(await api("/api/network"));
       render();
     } catch (error) {
       showNotice(error.message, true);
     }
+  }
+
+  // Every list the tab loops over, as a list even when the app sent null or left it out (an older app does that
+  // when the field has nothing in it yet).
+  function withLists(data) {
+    const list = (value) => (Array.isArray(value) ? value : []);
+    data.nodes = list(data.nodes);
+    data.flows = list(data.flows).map((flow) => ({ ...flow, path: list(flow.path) }));
+    data.commands = list(data.commands);
+    data.problems = list(data.problems);
+    data.stations = list(data.stations);
+    data.apply = { ...(data.apply || {}), log: list(data.apply && data.apply.log) };
+    data.switch = { ...(data.switch || {}) };
+    data.switch.ports = list(data.switch.ports).map((port) => ({ ...port, nodes: list(port.nodes) }));
+    return data;
   }
 
   function showNotice(text, bad = false) {
@@ -588,7 +603,7 @@
 
   async function savePort(number, rule) {
     try {
-      map = await api("/api/network/port/" + number, { method: "PUT", body: rule });
+      map = withLists(await api("/api/network/port/" + number, { method: "PUT", body: rule }));
       dirty = false;
       toast(map.pending ? "Saved. Press Apply to switch for the network part." : "Saved.");
       render();
@@ -600,7 +615,7 @@
 
   async function saveDevice(mac, rule) {
     try {
-      map = await api("/api/network/device/" + encodeURIComponent(mac), { method: "PUT", body: rule });
+      map = withLists(await api("/api/network/device/" + encodeURIComponent(mac), { method: "PUT", body: rule }));
       dirty = false;
       toast("Saved.");
       render();
@@ -623,14 +638,14 @@
       [el("button", { class: "btn", onclick: closeModal }, "Later"),
         el("button", { class: "btn primary", onclick: async () => {
           closeModal();
-          map = await api("/api/network/confirm", { method: "POST" });
+          map = withLists(await api("/api/network/confirm", { method: "POST" }));
           render();
         } }, "I've done it")]);
       return;
     }
     if (map.switch.driver === "hp1700") {
       api("/api/network/apply", { method: "POST" }).then(() => setTimeout(async () => {
-        map = await api("/api/network");
+        map = withLists(await api("/api/network"));
         render();
         if (map.apply.manual) applyToSwitch();
         else toast("The switch already has these rules.");

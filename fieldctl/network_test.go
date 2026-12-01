@@ -1,7 +1,10 @@
 package fieldctl
 
 import (
+	"encoding/json"
+
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
 	"time"
@@ -200,4 +203,23 @@ func TestNetworkMapWithSwitchSetByHand(t *testing.T) {
 	}
 	controller.ConfirmNetworkByHand()
 	assert.False(t, controller.NetworkMap(t.Context()).Apply.Manual)
+}
+
+// An empty field (no flows, a switch not read) is sent with every list as [], never null: the Network tab loops
+// over them, and "flows": null showed "map.flows is not iterable".
+func TestNetworkMapListsAreNeverNull(t *testing.T) {
+	networkMap := &NetworkMap{Switch: MapSwitch{Ports: []MapPort{{Port: 1}}}, Flows: []Flow{{From: "a", To: "b"}}}
+	networkMap.fillLists()
+	encoded, err := json.Marshal(networkMap)
+	require.NoError(t, err)
+	for _, list := range []string{`"nodes":[]`, `"commands":[]`, `"problems":[]`, `"log":[]`, `"path":[]`} {
+		assert.Contains(t, string(encoded), list)
+	}
+
+	empty := &NetworkMap{}
+	empty.fillLists()
+	encoded, err = json.Marshal(empty)
+	require.NoError(t, err)
+	assert.Contains(t, string(encoded), `"flows":[]`)
+	assert.Contains(t, string(encoded), `"ports":[]`)
 }

@@ -1417,3 +1417,18 @@ David asked for a GitHub release of what is on `main` (v1.1.0; v1.0.0 was the on
   when it exists and the old fixed text otherwise. `docs/releases/v1.1.0.md` lists the changes since v1.0.0.
 - **VERSION** set to `1.1.0` in a separate commit once CI passed, which starts the release workflow.
 - The release workflow does not embed icons in the .exe files (no rsrc step); that is still not approved.
+
+## 2026-12-01 21:58 - Network tab: "map.flows is not iterable"
+
+David saw this on the Network tab of v1.1.0 on the real field. Go sends an empty (nil) slice as `null`, and the
+map had no flows on his field (nothing talking yet, or the switch not read), so `for (const flow of map.flows)`
+threw. The simulated field always had flows, which is why it never showed.
+
+- `NetworkMap.fillLists` (called in `withApply`, which every map response goes through) sends every list as `[]`:
+  nodes, flows and each flow's path, ports and each port's nodes, commands, problems, stations, the apply log.
+- `network.js` runs every map it receives through `withLists`, so a null list from anywhere cannot break it.
+- `docs/releases/v1.1.1.md` holds the notes for the next release; VERSION is unchanged until David approves.
+
+**Checked.** New test `TestNetworkMapListsAreNeverNull`; `go test ./fieldctl ./cmd/galaxia-field` pass. In a
+browser against `-simulate`, with `/api/network` answered with `flows: null`: the v1.1.0 build shows "map.flows is
+not iterable", the new build draws the map.

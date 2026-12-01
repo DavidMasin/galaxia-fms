@@ -624,7 +624,35 @@ func (controller *Controller) withApply(networkMap *NetworkMap) *NetworkMap {
 	copied.Pending = controller.network.applied != strings.Join(copied.Commands, "\n") && len(copied.Commands) > 0 &&
 		controller.hasNetworkRules()
 	controller.mutex.Unlock()
+	copied.fillLists()
 	return &copied
+}
+
+// fillLists turns every empty list into [] rather than null, which the Network tab loops over: a field with no
+// flows yet (nothing talking, or a switch that cannot be read) sent "flows": null and broke the tab.
+func (networkMap *NetworkMap) fillLists() {
+	networkMap.Nodes = orEmpty(networkMap.Nodes)
+	networkMap.Commands = orEmpty(networkMap.Commands)
+	networkMap.Problems = orEmpty(networkMap.Problems)
+	networkMap.Stations = orEmpty(networkMap.Stations)
+	networkMap.Apply.Log = orEmpty(networkMap.Apply.Log)
+	networkMap.Switch.Ports = orEmpty(append([]MapPort(nil), networkMap.Switch.Ports...))
+	for i := range networkMap.Switch.Ports {
+		networkMap.Switch.Ports[i].Nodes = orEmpty(networkMap.Switch.Ports[i].Nodes)
+	}
+	// Copies, so the map the app keeps is not changed under another request.
+	networkMap.Flows = append([]Flow(nil), networkMap.Flows...)
+	for i := range networkMap.Flows {
+		networkMap.Flows[i].Path = orEmpty(networkMap.Flows[i].Path)
+	}
+	networkMap.Flows = orEmpty(networkMap.Flows)
+}
+
+func orEmpty[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
 
 func (controller *Controller) hasNetworkRules() bool {

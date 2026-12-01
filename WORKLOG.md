@@ -1453,3 +1453,13 @@ threw. The simulated field always had flows, which is why it never showed.
 **Checked.** New test `TestNetworkMapListsAreNeverNull`; `go test ./fieldctl ./cmd/galaxia-field` pass. In a
 browser against `-simulate`, with `/api/network` answered with `flows: null`: the v1.1.0 build shows "map.flows is
 not iterable", the new build draws the map.
+
+## 2026-12-01 One firmware for both FMS modes on Setup
+
+David saw the field app's Setup ask for a radio firmware file on "FMS mode, driver stations in control" as if it
+were a different firmware. It is the same practice access point image; the mode had a copy of FMS mode's radio
+settings, so its card asked again. A mode can now name `radio_from`, and the driver station mode shares FMS mode's
+radio: its card shows FMS mode's file and address instead of a chooser, a file uploaded for it goes to FMS mode,
+and profiles from v1.1.x move over on start (a file chosen only on the driver station mode moves to FMS mode). Setup
+also shows a file found by name in the firmware folder instead of "None yet". Tests: `go test ./fieldctl ./cmd/...`;
+the Setup card checked in the simulated field app. Not tried on the field computer; reaches David in the next release.

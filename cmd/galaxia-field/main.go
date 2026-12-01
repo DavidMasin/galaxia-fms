@@ -63,10 +63,11 @@ func main() {
 	var hardware fieldctl.Hardware = &fieldctl.RealHardware{Profile: profile}
 	if *simulate {
 		for id, mode := range profile.Modes {
-			if mode.Radio.Firmware == "" {
+			if mode.Radio.Firmware == "" && mode.RadioFrom == "" {
 				mode.Radio.Firmware = "firmware/simulated-" + id + ".bin"
 			}
 		}
+		profile.ShareRadios()
 		simulated := fieldctl.NewSimulatedHardware(profile, "normal")
 		simulated.Speed = 4
 		hardware = simulated

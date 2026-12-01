@@ -55,3 +55,33 @@ func TestOldProfileBecomesHP1700(t *testing.T) {
 	again.Modes["fms"].Switch.Ports["fms"] = PortVlans{Untagged: 100}
 	assert.Contains(t, again.Validate().Error(), "must be in VLAN 1")
 }
+
+func TestDriverStationModeSharesFmsRadio(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-field.yaml")
+	// A profile from v1.1.x: the driver station mode has its own radio, with a file chosen only there.
+	old := DefaultProfile()
+	old.Modes["fms-ds"].RadioFrom = ""
+	old.Modes["fms-ds"].Radio.Firmware = "firmware/practice.img.enc"
+	old.Modes["fms-ds"].Radio.Checksum = "abc"
+	old.SetPath(path)
+	assert.Nil(t, old.Save())
+
+	loaded, err := LoadProfile(path)
+	assert.Nil(t, err)
+	assert.Equal(t, "fms", loaded.Modes["fms-ds"].RadioFrom)
+	assert.Equal(t, "firmware/practice.img.enc", loaded.Modes["fms"].Radio.Firmware)
+	assert.Equal(t, "abc", loaded.Modes["fms"].Radio.Checksum)
+	assert.Equal(t, loaded.Modes["fms"].Radio, loaded.Modes["fms-ds"].Radio)
+	assert.Equal(t, "fms", loaded.RadioOwner("fms-ds"))
+	assert.Equal(t, "normal", loaded.RadioOwner("normal"))
+
+	// A change to FMS mode's radio reaches the shared mode once the profile is checked.
+	loaded.Modes["fms"].Radio.Address = "10.0.100.9"
+	assert.Nil(t, loaded.Validate())
+	assert.Equal(t, "10.0.100.9", loaded.Modes["fms-ds"].Radio.Address)
+
+	loaded.Modes["normal"].RadioFrom = "fms-ds"
+	assert.ErrorContains(t, loaded.Validate(), "shares its own radio")
+	loaded.Modes["normal"].RadioFrom = "nope"
+	assert.ErrorContains(t, loaded.Validate(), "is not another mode")
+}

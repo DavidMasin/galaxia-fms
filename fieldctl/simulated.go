@@ -326,7 +326,7 @@ func (radio *simulatedRadio) UploadFirmware(
 	defer sim.mutex.Unlock()
 	for id, mode := range sim.Profile.Modes {
 		if mode.Radio.Firmware != "" && strings.EqualFold(sim.Profile.Resolve(mode.Radio.Firmware), path) {
-			sim.nextMode = id
+			sim.nextMode = sim.Profile.RadioOwner(id)
 		}
 	}
 	sim.flashingTil = time.Now().Add(sim.wait(25 * time.Second))

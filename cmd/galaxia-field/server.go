@@ -337,6 +337,9 @@ type profileView struct {
 	Secrets  map[string]bool `json:"secrets"`
 	Adapters []string        `json:"adapters"`
 	Path     string          `json:"path"`
+	// For each mode, the firmware file the app would flash, found by name in the firmware folder when none is
+	// chosen; empty when there is none.
+	Firmware map[string]string `json:"firmware"`
 }
 
 func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
@@ -364,7 +367,24 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 		},
 		Adapters: s.controller.Hardware.Adapters(),
 		Path:     s.profile.Resolve("galaxia-field.yaml"),
+		Firmware: s.firmwareFiles(),
 	})
+}
+
+// firmwareFiles names, for each mode, the firmware image it would flash, relative to the profile's folder.
+func (s *server) firmwareFiles() map[string]string {
+	files := map[string]string{}
+	for id := range s.profile.Modes {
+		path, _, err := s.profile.Firmware(id)
+		if err != nil || path == "" {
+			continue
+		}
+		if relative, err := filepath.Rel(s.profile.Resolve("."), path); err == nil {
+			path = relative
+		}
+		files[id] = filepath.ToSlash(path)
+	}
+	return files
 }
 
 // profilePostHandler takes the whole profile as YAML-compatible JSON, plus any secrets that are to change.
@@ -457,7 +477,8 @@ func (s *server) firmwareHandler(w http.ResponseWriter, r *http.Request) {
 	out.Close()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	mode := s.profile.Modes[modeId]
+	// A mode that shares another's radio shares its firmware too: the file goes to that mode.
+	mode := s.profile.Modes[s.profile.RadioOwner(modeId)]
 	if mode == nil {
 		writeError(w, http.StatusNotFound, "there is no such mode")
 		return
@@ -465,6 +486,10 @@ func (s *server) firmwareHandler(w http.ResponseWriter, r *http.Request) {
 	mode.Radio.Firmware = filepath.ToSlash(relative)
 	if checksum := strings.TrimSpace(r.FormValue("checksum")); checksum != "" {
 		mode.Radio.Checksum = checksum
+	}
+	if err = s.profile.Validate(); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
 	}
 	if err = s.profile.Save(); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())

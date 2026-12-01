@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/stretchr/testify/assert"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -52,4 +54,22 @@ func TestFieldKey(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/mode", "10.0.100.20:5000", "10.0.100.5:8770", nil))
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/mode", "10.0.100.20:5000", "10.0.100.5:8770",
 		map[string]string{"X-Field-Key": "letmein"}))
+}
+
+func TestFirmwareForSharedRadioGoesToItsOwner(t *testing.T) {
+	s := testServer(t)
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, _ := form.CreateFormFile("file", "VH-109_AP_PRACTICE.img.enc")
+	_, _ = part.Write([]byte("image"))
+	_ = form.Close()
+	r := httptest.NewRequest("POST", "/api/firmware/fms-ds", &body)
+	r.Header.Set("Content-Type", form.FormDataContentType())
+	r.SetPathValue("mode", "fms-ds")
+	w := httptest.NewRecorder()
+	s.firmwareHandler(w, r)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "firmware/VH-109_AP_PRACTICE.img.enc", s.profile.Modes["fms"].Radio.Firmware)
+	assert.Equal(t, s.profile.Modes["fms"].Radio.Firmware, s.profile.Modes["fms-ds"].Radio.Firmware)
+	assert.Equal(t, "firmware/VH-109_AP_PRACTICE.img.enc", s.firmwareFiles()["fms-ds"])
 }

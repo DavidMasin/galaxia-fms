@@ -704,17 +704,30 @@ function renderSetup() {
       } catch (error) { toast(error.message, true); }
     };
     const teamAp = radio.team_access_point;
+    // The firmware file this mode would flash: the one chosen, or the one found by name in the firmware folder.
+    const found = (setup.firmware || {})[id];
+    const firmwareText = radio.firmware ? "📦 " + radio.firmware
+      : found ? "📦 " + found + " (found in the firmware folder)"
+        : "None yet: choose the file you downloaded from Vivid-Hosting";
+    const owner = mode.radio_from && modes[mode.radio_from];
+    // A mode that shares another's radio (FMS mode with the driver stations in control shares FMS mode's) shows
+    // it, and is changed there, so the same firmware is never chosen twice.
+    const radioFields = owner
+      ? [el("div", { class: "notice info" },
+        el("strong", {}, "Same radio and firmware as " + owner.title + "."),
+        ` ${found ? found : (owner.radio && owner.radio.firmware) || "No firmware file yet"} at ${(owner.radio && owner.radio.address) || "?"}. `,
+        "Switching between the two flashes nothing. Change the radio on " + owner.title + ".")]
+      : [el("div", { class: "row" },
+        field("Radio address", bind(["modes", id, "radio", "address"])),
+        field("Firmware version contains", bind(["modes", id, "radio", "version_contains"]))),
+      field("Radio firmware", el("div", {}, el("div", { class: "muted", style: "margin-bottom:6px" }, firmwareText), upload),
+        teamAp ? "The ordinary VH-109 radio firmware." : "The VH-109 access point (practice) firmware."),
+      field("Firmware checksum", checksum)];
     cards.push(el("div", { class: "setup-card", style: `border-color:${mode.color}55` },
       el("h3", { style: `color:${mode.color}` }, mode.title),
       el("p", { class: "muted" }, mode.description),
-      el("div", { class: "row" },
-        field("Radio address", bind(["modes", id, "radio", "address"])),
-        field("Firmware version contains", bind(["modes", id, "radio", "version_contains"]))),
-      field("Radio firmware", el("div", {}, el("div", { class: "muted", style: "margin-bottom:6px" },
-        radio.firmware ? "📦 " + radio.firmware : "None yet: choose the file you downloaded from Vivid-Hosting"), upload),
-        teamAp ? "The ordinary VH-109 radio firmware." : "The VH-109 access point (practice) firmware."),
-      field("Firmware checksum", checksum),
-      teamAp ? el("div", { class: "row" },
+      ...radioFields,
+      !owner && teamAp ? el("div", { class: "row" },
         field("Team number", bind(["modes", id, "radio", "team_access_point", "team_number"], { type: "number" })),
         field("6 GHz WPA key", bind(["modes", id, "radio", "team_access_point", "wpa_key_6ghz"]))) : null,
       el("div", { class: "row" },

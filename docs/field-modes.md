@@ -133,6 +133,10 @@ ordinary VH-109 firmware for normal mode
 "access point" in it is the FMS mode image, any other is the normal mode image. Choosing a file for a mode on Setup
 works too, and wins.
 
+FMS mode with the driver stations in control has no firmware of its own: it shares FMS mode's radio (its address,
+file, version text and checksum; `radio_from: fms` in the profile), so its card on Setup shows FMS mode's file and
+the file is chosen once, on FMS mode. Setup also shows a file found in the firmware folder by name.
+
 The radio checks each image against a SHA-256 once it has decrypted it. The checksums of the current releases are
 built in (practice AP `31a98e7a…2b4b`, radio `77575f49…6315`), so nothing needs pasting. For another release, paste
 its SHA-256 on Setup or put a `.sha256` file beside the image.

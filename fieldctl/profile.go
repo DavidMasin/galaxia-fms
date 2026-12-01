@@ -96,6 +96,10 @@ type ModeConfig struct {
 	// With the FMS running: "fms" (or empty) for the FMS to enable robots, "own" for each driver station to enable
 	// its own while the field's network stays as it is for matches.
 	DriverStations string `yaml:"driver_stations,omitempty" json:"driverStations"`
+	// Another mode whose radio this mode shares: its address, firmware file, version text and checksum. FMS mode
+	// with the driver stations in control shares FMS mode's, since it is the same firmware. The shared settings
+	// are copied in when the profile is checked, so the rest of the app reads Radio as usual.
+	RadioFrom string `yaml:"radio_from,omitempty" json:"radioFrom"`
 }
 
 // DriverStationsInControl reports whether this mode leaves enabling robots to the driver stations.
@@ -212,6 +216,7 @@ func DefaultProfile() *Profile {
 				Color:          "#a855f7",
 				Order:          2,
 				Radio:          RadioMode{Address: "10.0.100.2", VersionContains: "AP"},
+				RadioFrom:      "fms",
 				Switch:         SwitchMode{Ports: fmsVlans},
 				Address:        address,
 				Fms:            "start",
@@ -261,6 +266,10 @@ func LoadProfile(path string) (*Profile, error) {
 		added = profile.UseHP1700() || added
 	}
 	added = profile.addDriverStationMode() || added
+	added = profile.shareFmsRadio() || added
+	if err = profile.Validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
 	if added {
 		return profile, profile.Save()
 	}
@@ -284,12 +293,59 @@ func (profile *Profile) addDriverStationMode() bool {
 	mode.Title, mode.Description, mode.Color, mode.DriverStations = defaults.Title, defaults.Description,
 		defaults.Color, "own"
 	mode.Fms = "start"
+	mode.RadioFrom = "fms"
 	mode.Order = 0
 	for _, other := range profile.Modes {
 		mode.Order = max(mode.Order, other.Order+1)
 	}
 	profile.Modes["fms-ds"] = &mode
 	return true
+}
+
+// shareFmsRadio makes a driver-station-control mode saved before modes could share a radio use FMS mode's, which
+// is the same firmware. A firmware file chosen only on the driver station mode moves to FMS mode first.
+func (profile *Profile) shareFmsRadio() bool {
+	fms := profile.Modes["fms"]
+	if fms == nil || fms.RadioFrom != "" || fms.Radio.TeamAccessPoint != nil {
+		return false
+	}
+	changed := false
+	for id, mode := range profile.Modes {
+		if id == "fms" || mode == nil || !mode.DriverStationsInControl() || mode.RadioFrom != "" ||
+			mode.Radio.TeamAccessPoint != nil {
+			continue
+		}
+		if fms.Radio.Firmware == "" && mode.Radio.Firmware != "" {
+			fms.Radio.Firmware, fms.Radio.Checksum = mode.Radio.Firmware, mode.Radio.Checksum
+		}
+		mode.RadioFrom = "fms"
+		changed = true
+	}
+	return changed
+}
+
+// RadioOwner is the mode whose radio settings a mode uses: its own id, or the mode it shares the radio with.
+func (profile *Profile) RadioOwner(modeId string) string {
+	if mode := profile.Modes[modeId]; mode != nil && mode.RadioFrom != "" {
+		return mode.RadioFrom
+	}
+	return modeId
+}
+
+// ShareRadios copies each shared radio into the modes that use it.
+func (profile *Profile) ShareRadios() {
+	for _, mode := range profile.Modes {
+		if mode == nil || mode.RadioFrom == "" {
+			continue
+		}
+		if owner := profile.Modes[mode.RadioFrom]; owner != nil && owner.RadioFrom == "" {
+			mode.Radio = owner.Radio
+			if owner.Radio.TeamAccessPoint != nil {
+				teamAp := *owner.Radio.TeamAccessPoint
+				mode.Radio.TeamAccessPoint = &teamAp
+			}
+		}
+	}
 }
 
 // addDevicesPort gives a profile saved before the field devices' port existed that port, when the default port
@@ -391,6 +447,14 @@ func (profile *Profile) Validate() error {
 				}
 			}
 		}
+		if mode.RadioFrom != "" {
+			if owner := profile.Modes[mode.RadioFrom]; owner == nil || mode.RadioFrom == id {
+				problems = append(problems, fmt.Sprintf("mode %s: radio_from %q is not another mode", id, mode.RadioFrom))
+			} else if owner.RadioFrom != "" {
+				problems = append(problems, fmt.Sprintf("mode %s: radio_from %q shares its own radio; name %q",
+					id, mode.RadioFrom, owner.RadioFrom))
+			}
+		}
 		switch mode.DriverStations {
 		case "", "fms":
 		case "own":
@@ -432,6 +496,7 @@ func (profile *Profile) Validate() error {
 		sort.Strings(problems)
 		return errors.New(strings.Join(problems, "; "))
 	}
+	profile.ShareRadios()
 	return nil
 }
 

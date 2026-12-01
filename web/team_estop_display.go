@@ -1,0 +1,202 @@
+// The team E-stop display: a touch screen at each alliance station with buttons that let the team E-stop or A-stop
+// its own robot.
+
+package web
+
+import (
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/websocket"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"slices"
+	"time"
+)
+
+// teamEStopSessionDuration is how long a login made from a team E-stop display lasts: long enough for a full day of
+// matches across browser restarts, short enough that the password is needed again each morning. Other logins are not
+// affected.
+const teamEStopSessionDuration = 16 * time.Hour
+
+// teamEStopRoles are the roles, besides admin, whose login lets a team E-stop display stop robots. They are the
+// roles that run the referee panel.
+var teamEStopRoles = []model.Role{model.RoleReferee}
+
+// teamEStopAuthorizationCheckPeriod is how often a connected display's login is checked, so that it shows a banner
+// soon after the login stops being valid.
+var teamEStopAuthorizationCheckPeriod = time.Second
+
+// teamEStopAuthorization tells a team E-stop display whether its login lets it stop robots.
+type teamEStopAuthorization struct {
+	Authorized bool
+}
+
+// Renders the team E-stop display. A display set up for a station that does not exist, or one that is not logged in,
+// still gets the page, so that it can be reconfigured remotely and shows what is wrong, but its stop commands are
+// rejected.
+func (web *Web) teamEStopDisplayHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.enforceDisplayConfiguration(w, r, map[string]string{"station": "R1"}) {
+		return
+	}
+
+	template, err := web.parseFiles("templates/team_estop_display.html")
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+
+	station := r.URL.Query().Get("station")
+	data := struct {
+		*model.EventSettings
+		Station      string
+		StationValid bool
+		Authorized   bool
+		LoginUrl     string
+	}{
+		web.arena.EventSettings, station, web.isTeamStation(station), web.canTeamEStop(r),
+		"/login?redirect=" + url.QueryEscape(r.URL.RequestURI()),
+	}
+	err = template.ExecuteTemplate(w, "team_estop_display.html", data)
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+}
+
+// The websocket endpoint for the team E-stop display to receive status updates and send stop commands.
+func (web *Web) teamEStopDisplayWebsocketHandler(w http.ResponseWriter, r *http.Request) {
+	display, err := web.registerDisplay(r)
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+	defer web.arena.MarkDisplayDisconnected(display.DisplayConfiguration.Id)
+
+	// The station is read once, from the query the display registered with, and not from the shared display registry
+	// on every message: a duplicate display id or an edit of the configuration could otherwise make this display stop
+	// a different station from the one it shows. An edit reloads the display, which reconnects with its new station.
+	station := r.URL.Query().Get("station")
+	stationValid := web.isTeamStation(station)
+	authorized := web.canTeamEStop(r)
+
+	ws, err := websocket.NewWebsocket(w, r)
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+	defer closeWebsocket(ws)
+
+	// The display is told whether it may stop robots before anything else, and again whenever that changes (the
+	// session expires, the password changes), so that it shows a banner before anyone presses a button.
+	if err = ws.Write("authorization", teamEStopAuthorization{authorized}); err != nil {
+		log.Println(err)
+		return
+	}
+	done := make(chan struct{})
+	defer close(done)
+	go web.watchTeamEStopAuthorization(ws, r, authorized, done)
+
+	// Subscribe the websocket to the notifiers whose messages will be passed on to the client, in a separate goroutine.
+	go ws.HandleNotifiers(
+		display.Notifier,
+		web.arena.GameNotifier,
+		web.arena.ArenaStatusNotifier,
+		web.arena.MatchLoadNotifier,
+		web.arena.MatchTimeNotifier,
+		web.arena.ReloadDisplaysNotifier,
+	)
+
+	// Loop, waiting for stop commands and carrying them out, until the client closes the connection. The station is
+	// always the one this display connected with, so a display can only stop its own station.
+	for {
+		messageType, _, err := ws.Read()
+		if err != nil {
+			if err == io.EOF {
+				// Client has closed the connection; nothing to do here.
+				return
+			}
+			log.Println(err)
+			return
+		}
+
+		web.withArena(ws, func() {
+			var err error
+			switch messageType {
+			case "eStop", "aStop", "aStopRelease":
+				if !stationValid {
+					err = fmt.Errorf("This display is not configured for a valid alliance station ('%s').", station)
+				} else if !web.canTeamEStop(r) {
+					// Checked on every command, so that an expired session or a changed password takes effect
+					// without the display reconnecting.
+					err = fmt.Errorf("This display must be logged in as admin or referee to use the stop buttons.")
+				} else if messageType == "eStop" {
+					err = web.arena.EStop(station)
+				} else if messageType == "aStop" {
+					err = web.arena.AStop(station)
+				} else {
+					err = web.arena.ReleaseAStop(station)
+				}
+				// Every stop command is logged, accepted or not, so that there is a trace of which display stopped a
+				// team.
+				result := "accepted"
+				if err != nil {
+					result = "rejected: " + err.Error()
+				}
+				log.Printf(
+					"Team E-stop display %s (nickname %q, address %s, station %s) sent %s: %s",
+					display.DisplayConfiguration.Id, display.DisplayConfiguration.Nickname, r.RemoteAddr, station,
+					messageType, result,
+				)
+			default:
+				err = fmt.Errorf("Invalid message type '%s'.", messageType)
+			}
+			if err != nil {
+				writeWebsocketError(ws, err.Error())
+			}
+		})
+	}
+}
+
+// watchTeamEStopAuthorization checks the display's login periodically until done is closed, and tells the display
+// whenever its authorization changes from the given one. It runs on a goroutine of its own, without the arena's lock.
+func (web *Web) watchTeamEStopAuthorization(
+	ws *websocket.Websocket, r *http.Request, authorized bool, done <-chan struct{},
+) {
+	ticker := time.NewTicker(teamEStopAuthorizationCheckPeriod)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			var nowAuthorized bool
+			web.arena.Do(func() {
+				nowAuthorized = web.canTeamEStop(r)
+			})
+			if nowAuthorized != authorized {
+				authorized = nowAuthorized
+				if err := ws.Write("authorization", teamEStopAuthorization{authorized}); err != nil {
+					return
+				}
+			}
+		}
+	}
+}
+
+// canTeamEStop reports whether the request's login lets a team E-stop display stop robots: always while logins are
+// off, as for every other page, and otherwise for an admin or a referee.
+func (web *Web) canTeamEStop(r *http.Request) bool {
+	if !web.authEnabled() {
+		return true
+	}
+	who := web.requestIdentity(r)
+	return who != nil && (who.Role == model.RoleAdmin || slices.Contains(teamEStopRoles, who.Role))
+}
+
+// isTeamStation reports whether the given station is one of the field's alliance stations.
+func (web *Web) isTeamStation(station string) bool {
+	_, ok := web.arena.AllianceStations[station]
+	return ok
+}

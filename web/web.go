@@ -192,6 +192,8 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /displays/queueing/websocket", web.queueingDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/rankings", web.rankingsDisplayHandler)
 	mux.HandleFunc("GET /displays/rankings/websocket", web.rankingsDisplayWebsocketHandler)
+	mux.HandleFunc("GET /displays/team_estop", web.teamEStopDisplayHandler)
+	mux.HandleFunc("GET /displays/team_estop/websocket", web.teamEStopDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/twitch", web.twitchDisplayHandler)
 	mux.HandleFunc("GET /displays/twitch/websocket", web.twitchDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/unpicked", web.unpickedDisplayHandler)

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -37,21 +38,29 @@ func (web *Web) loginPostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	web.logins.succeeded(address)
 
-	session := model.UserSession{Token: uuid.New().String(), Username: username, CreatedAt: time.Now()}
-	if err := web.arena.Database.CreateUserSession(&session); err != nil {
-		handleWebErr(w, err)
-		return
-	}
-
-	// SameSite keeps other sites from sending requests with the login, and HttpOnly keeps scripts from reading it.
-	http.SetCookie(w, &http.Cookie{
-		Name: sessionTokenCookie, Value: session.Token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	})
 	redirectUrl := r.URL.Query().Get("redirect")
 	if redirectUrl == "" || !strings.HasPrefix(redirectUrl, "/") || strings.HasPrefix(redirectUrl, "//") {
 		// Only addresses on this server, so that a link cannot use the login page to send someone elsewhere.
 		redirectUrl = "/"
 	}
+
+	session := model.UserSession{Token: uuid.New().String(), Username: username, CreatedAt: time.Now()}
+	// SameSite keeps other sites from sending requests with the login, and HttpOnly keeps scripts from reading it.
+	cookie := http.Cookie{
+		Name: sessionTokenCookie, Value: session.Token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	}
+	if isTeamEStopDisplayUrl(redirectUrl) {
+		// A team E-stop display is left logged in all day, so its login survives the browser restarting, but only for
+		// a limited time. Other logins last until the browser is closed.
+		session.ExpiresAt = session.CreatedAt.Add(teamEStopSessionDuration)
+		cookie.MaxAge = int(teamEStopSessionDuration.Seconds())
+	}
+	if err := web.arena.Database.CreateUserSession(&session); err != nil {
+		handleWebErr(w, err)
+		return
+	}
+
+	http.SetCookie(w, &cookie)
 	http.Redirect(w, r, redirectUrl, 303)
 }
 
@@ -93,7 +102,20 @@ func (web *Web) getUserSessionFromCookie(r *http.Request) *model.UserSession {
 	if err != nil {
 		log.Printf("Failed to get user session by token: %v", err)
 	}
+	if session != nil && !session.ExpiresAt.IsZero() && time.Now().After(session.ExpiresAt) {
+		// The expiry is enforced here too, so that a copied or long-lived cookie stops working.
+		if err := web.arena.Database.DeleteUserSession(session.Id); err != nil {
+			log.Printf("Failed to delete expired user session: %v", err)
+		}
+		return nil
+	}
 	return session
+}
+
+// isTeamEStopDisplayUrl reports whether the given address, from the login page's redirect, is a team E-stop display.
+func isTeamEStopDisplayUrl(rawUrl string) bool {
+	parsedUrl, err := url.Parse(rawUrl)
+	return err == nil && parsedUrl.Path == "/displays/team_estop"
 }
 
 // checkAuthPassword returns the login to keep in the session, if the password is right: "admin" with the admin

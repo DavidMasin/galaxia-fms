@@ -901,12 +901,12 @@ func TestStationStatusEvents(t *testing.T) {
 	assert.Empty(t, drainEvents(events))
 
 	arena.AllianceStations["B2"].DsConn.RobotLinked = true
-	arena.AllianceStations["R1"].EStop = true
+	assert.Nil(t, arena.AStop("R1"))
 	arena.Update()
 	received = drainEvents(events)
 	if assert.Equal(t, 2, len(received)) {
 		assert.Equal(t, "R1", received[0].Data.(map[string]any)["station"])
-		assert.Equal(t, []string{"eStop"}, received[0].Data.(map[string]any)["changed"])
+		assert.Equal(t, []string{"aStop"}, received[0].Data.(map[string]any)["changed"])
 		assert.Equal(t, "B2", received[1].Data.(map[string]any)["station"])
 		assert.Equal(t, []string{"robot"}, received[1].Data.(map[string]any)["changed"])
 	}

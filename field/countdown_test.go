@@ -195,6 +195,11 @@ func TestCountdownIsCalledOff(t *testing.T) {
 	arena.AllianceStations["B1"].EStop = true
 	arena.Update()
 	cancelled("an emergency stop is active (B1, R2)")
+	// Out of the match the stops are released, as a PLC's are once the button is let go; while one is latched, the
+	// match cannot start.
+	assert.False(t, arena.AllianceStations["R2"].EStop)
+	arena.AllianceStations["R2"].EStop = true
+	arena.AllianceStations["B1"].EStop = true
 	assert.Contains(t, arena.StartMatch().Error(), "an emergency stop is active")
 	arena.AllianceStations["R2"].EStop = false
 	arena.AllianceStations["B1"].EStop = false

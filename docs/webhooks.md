@@ -199,6 +199,7 @@ result.
 | `score.changed` | One change to the live score. Many a second in a busy match. | |
 | `score.undone` | A score change was undone | |
 | `station.status` | A driver station, robot, radio, stop or bypass changed at a station | |
+| `station.stop_command` | A team E-stop display asked for an E-stop or an A-stop, carried out or refused | |
 | `field.reset`, `field.volunteers` | The field was signalled safe | |
 | `device.online`, `device.offline`, `device.pending`, `device.manifest` | A field device came, went, or described itself | |
 | `device.fault`, `device.fault_cleared`, `device.refused` | Safety faults and refused inputs | |

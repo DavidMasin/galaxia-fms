@@ -75,14 +75,17 @@ Nothing outside `games/` may name a scoring element, phase or rule of a particul
   during `Countdown` and `InMatch` (`Arena.EStop`). Its A-STOP works before the match, during a timeout, during
   `Countdown` and during an autonomous phase (`Arena.AStop`). An A-stop made before the match
   (`AllianceStation.PreMatchAStop`) does not keep the match from starting: it keeps the robot disabled through
-  the autonomous phases, and the team can release it from the display until the match starts
-  (`Arena.ReleaseAStop`). It does not carry over to a different team, and a held physical A-stop always wins:
-  letting go of the button releases a software A-stop made before the match too. Without a PLC, the arena loop
-  releases software stops at the same points as it releases the PLC's.
+  the autonomous phases, and through any phase the game puts before them (`Arena.autonomousAhead`), and the team
+  can release it from the display until the match starts (`Arena.ReleaseAStop`). An A-stop can also be made during
+  such a phase. It does not carry over to a different team, and a held physical A-stop always wins, whether the
+  button is the PLC's or a field device's (both reach `handleTeamStop` as the same level): letting go of the button
+  releases a software A-stop made before the match too. Without a PLC, the arena loop releases software stops at
+  the same points as it releases the PLC's.
 - The display shows its buttons to anyone, but only a login with the admin or referee role (or no logins at all)
   can use them; it says so with a banner and a link to log in. A login made from the display lasts 16 hours,
-  across browser restarts; other logins are unchanged. Every stop command is logged with the display that sent
-  it.
+  across browser restarts; other logins are unchanged. Every stop command, carried out or refused, is logged with
+  the display that sent it and published as `station.stop_command` with the login that sent it, so that the
+  journal keeps a record the log does not.
 - On entering a phase: fire its `at: start` cues, run `phase_start` triggers, publish `match.phase_changed`.
   On leaving: fire `at: end` cues, run `phase_end` triggers. Cues with `remaining`/`elapsed` fire when their
   offset passes. A cue plays its sound, runs triggers bound to its id, and publishes `match.cue`. If the arena
@@ -516,6 +519,7 @@ screen.
 | `score.changed` | the `scoring.Change` |
 | `score.undone` | the reverting `scoring.Change` |
 | `station.status` | `station`, `team`, `changed` (which of the following changed), `driverStation`, `robot`, `radio`, `eStop`, `aStop`, `bypass` |
+| `station.stop_command` | `station`, `command` (`estop`, `astop`, `astop_release`), `accepted`, `reason` (when refused), `display`, `nickname`, `address`, `user`: a stop command from a team E-stop display |
 | `field.reset`, `field.volunteers` | none |
 | `system.started` | `game`: the id of the active game. Published once, when the arena starts running. |
 | `system.game_reloaded` | `id`, `valid` |
@@ -689,13 +693,14 @@ it is false every check passes, as in Cheesy Arena.
 |------|-------|
 | admin | Everything |
 | scorer | Scoring panels and their websockets; match review edits |
-| referee | The referee panel and its websocket |
+| referee | The referee panel and its websocket; the buttons of a team E-stop display |
 | read-only | Every API read |
 
 - Every route in the API table (`web/routes_api.go`) only reads, and is wrapped in `readerOnly` unless it is in
   `publicApiPaths` (the clock, health, the description, who am I).
 - Displays, rankings, reports, match logs, connection reports and the match review list have no check, so a TV or
-  a team's phone needs no login.
+  a team's phone needs no login. The one display that controls something, the team E-stop display, opens the same
+  way and checks the login of each stop command instead.
 - The device routes under `/api/v1/devices` use device tokens and are not part of this.
 
 **Storage** (`model/user.go`):
@@ -705,7 +710,8 @@ it is false every check passes, as in Cheesy Arena.
   the answer that creates it.
 - The settings' admin password still logs in as `admin`, a name no user may take.
 - A session stores the username; the role is looked up on every request, so a changed role or a deleted user
-  takes effect at once.
+  takes effect at once. Only a login made from a team E-stop display has an end (`UserSession.ExpiresAt`, 16 hours
+  on); a session past it is refused and deleted.
 
 **Guessing passwords** (`web/login_throttle.go`). After ten failed logins from one address within a minute, the
 login page answers 429 to that address until the minute has passed. The address is the connection's own; headers
@@ -823,8 +829,9 @@ Alliance. The worker holds the arena's lock while a handler runs, as the router 
 the handler lets go of it around what it waits for. An error from any of them is a refusal on the device that
 asked. Device stops are merged in
 `handlePlcInputOutput`: with a PLC, a station is stopped if either stops it, and either's field stop aborts the
-match; without one, only the stations some device can stop go through `handleTeamStop`, so an event without device
-stops behaves exactly as before. `getStartMatchConditions` appends `StartConditions()`. The arena records
+match; without one, every station goes through `handleTeamStop` with its device stops, or none, so that a stop made
+from a team E-stop display is released at the same points as with a PLC. An event with neither device stops nor
+software stops behaves exactly as before. `getStartMatchConditions` appends `StartConditions()`. The arena records
 `match.start`, `match.end`, `match.abort`, `phase.<id>.start`, `phase.<id>.end`, `cue.<id>` and `score.posted`
 (from `PublishMatchCommitted`) for the next snapshot. The transports start in `Arena.Run`, so a test arena never
 opens a port; `LoadSettings` configures the manager and restarts the broker if its ports changed while it runs.

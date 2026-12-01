@@ -5,6 +5,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/websocket"
 	"io"
@@ -149,6 +150,7 @@ func (web *Web) teamEStopDisplayWebsocketHandler(w http.ResponseWriter, r *http.
 					display.DisplayConfiguration.Id, display.DisplayConfiguration.Nickname, r.RemoteAddr, station,
 					messageType, result,
 				)
+				web.publishTeamEStopCommand(messageType, station, display.DisplayConfiguration, r, err)
 			default:
 				err = fmt.Errorf("Invalid message type '%s'.", messageType)
 			}
@@ -157,6 +159,28 @@ func (web *Web) teamEStopDisplayWebsocketHandler(w http.ResponseWriter, r *http.
 			}
 		})
 	}
+}
+
+// The commands a team E-stop display sends, as the station.stop_command event names them.
+var teamEStopCommandNames = map[string]string{"eStop": "estop", "aStop": "astop", "aStopRelease": "astop_release"}
+
+// publishTeamEStopCommand puts a stop command from a team E-stop display on the event bus, carried out or refused, so
+// that the journal keeps a record of which display and which login stopped a team: the log is not kept.
+func (web *Web) publishTeamEStopCommand(
+	messageType, station string, display field.DisplayConfiguration, r *http.Request, err error,
+) {
+	user := ""
+	if who := web.requestIdentity(r); who != nil {
+		user = who.Name
+	}
+	data := map[string]any{
+		"station": station, "command": teamEStopCommandNames[messageType], "accepted": err == nil,
+		"display": display.Id, "nickname": display.Nickname, "address": clientAddress(r), "user": user,
+	}
+	if err != nil {
+		data["reason"] = err.Error()
+	}
+	web.arena.Bus.Publish("station.stop_command", data)
 }
 
 // watchTeamEStopAuthorization checks the display's login periodically until done is closed, and tells the display

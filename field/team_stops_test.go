@@ -5,9 +5,11 @@ package field
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"strings"
 	"testing"
 	"time"
 )
@@ -428,5 +430,81 @@ func TestSoftwareStopsAreReleased(t *testing.T) {
 			assert.Equal(t, PostMatch, arena.MatchState)
 			assert.False(t, arena.AllianceStations["B1"].EStop)
 		})
+	}
+}
+
+func TestPreMatchAStopThroughAPhaseBeforeAuto(t *testing.T) {
+	arena := setupTestArena(t)
+	dir := useScratchGames(t, arena)
+	source := strings.Replace(
+		string(model.TestGame("ball-count").Source),
+		"  phases:\n",
+		"  phases:\n    - { id: intro, name: Intro, duration: 5, robots: disabled }\n",
+		1,
+	)
+	writeGame(t, arena, dir, "ball-count", source)
+	selectGame(t, arena, "ball-count", nil)
+
+	// A game may put a phase in which robots are disabled before its autonomous one. An A-stop made before the match
+	// is held through it and through the autonomous phase, and one can still be made then.
+	assert.Nil(t, arena.AStop("R1"))
+	readyAllStations(arena)
+	require.Nil(t, arena.StartMatch())
+	arena.Update()
+	require.Equal(t, "intro", arena.CurrentPhase().ID)
+	assert.True(t, arena.AllianceStations["R1"].AStop)
+	assert.Nil(t, arena.AStop("R2"))
+	runMatchTo(arena, 6)
+	require.Equal(t, "auto", arena.CurrentPhase().ID)
+	assert.True(t, arena.AllianceStations["R1"].AStop)
+	assert.True(t, arena.AllianceStations["R2"].AStop)
+
+	// Both go when the autonomous phase is over.
+	runMatchTo(arena, 20.05)
+	require.Equal(t, "pause", arena.CurrentPhase().ID)
+	assert.False(t, arena.AllianceStations["R1"].AStop)
+	assert.False(t, arena.AllianceStations["R2"].AStop)
+	assert.NotNil(t, arena.AStop("R1"))
+}
+
+func TestDeviceAStopButtonWins(t *testing.T) {
+	// A field device's A-stop button is a physical button like the PLC's: it wins over the software A-stop.
+	arena := setupTestArena(t)
+	require.False(t, arena.Plc.IsEnabled())
+	startDevices(t, arena, false)
+	box, err := arena.DeviceVirtual.Connect(&device.Manifest{Proto: 1, ID: "astop-box", Channels: []*device.Channel{
+		{ID: "r1", Dir: device.DirIn, Type: device.TypeDigital},
+	}})
+	require.Nil(t, err)
+	require.Nil(t, arena.Devices.Approve("astop-box"))
+	bindDevices(t, arena, `
+inputs:
+  - { id: astop-r1, device: astop-box, channel: r1, action: { field: astop, station: R1 } }
+`)
+	r1 := arena.AllianceStations["R1"]
+
+	// With the button pressed and a software A-stop, in either order, the software one cannot be released.
+	for _, softwareFirst := range []bool{true, false} {
+		if softwareFirst {
+			assert.Nil(t, arena.AStop("R1"))
+			require.Nil(t, box.SetInput("r1", 1))
+			arena.Update()
+		} else {
+			require.Nil(t, box.SetInput("r1", 1))
+			arena.Update()
+			assert.Nil(t, arena.AStop("R1"))
+		}
+		err = arena.ReleaseAStop("R1")
+		if assert.NotNil(t, err, softwareFirst) {
+			assert.Contains(t, err.Error(), "held by the physical button", softwareFirst)
+		}
+		assert.True(t, r1.AStop, softwareFirst)
+		assert.True(t, r1.PreMatchAStop, softwareFirst)
+
+		// Letting go of the button lets go of the software A-stop too.
+		require.Nil(t, box.SetInput("r1", 0))
+		arena.Update()
+		assert.False(t, r1.AStop, softwareFirst)
+		assert.False(t, r1.PreMatchAStop, softwareFirst)
 	}
 }

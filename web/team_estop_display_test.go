@@ -353,3 +353,66 @@ func TestTeamEStopLoginSessionExpiry(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Nil(t, session)
 }
+
+func TestTeamEStopDisplayPublishesCommands(t *testing.T) {
+	web := setupTestWeb(t)
+	web.arena.EventSettings.AdminPassword = "admin"
+	_, err := web.arena.Database.CreateUser("ref", "referee-password", model.RoleReferee)
+	require.Nil(t, err)
+	server, wsUrl := web.startTestServer()
+	defer server.Close()
+	events := web.arena.Bus.Subscribe([]string{"station.stop_command"}, 10)
+	defer events.Close()
+	nextEvent := func() map[string]any {
+		t.Helper()
+		select {
+		case event := <-events.C:
+			return event.Data.(map[string]any)
+		case <-time.After(2 * time.Second):
+			require.Fail(t, "no station.stop_command event")
+			return nil
+		}
+	}
+
+	// A command that is refused is published, with why, so that the journal keeps it.
+	ws := dialTeamEStopDisplay(t, wsUrl, "displayId=7&nickname=Red+one&station=R1", nil)
+	readWebsocketUntil(t, ws, "arenaStatus")
+	ws.Write("aStop", nil)
+	readWebsocketUntil(t, ws, "error")
+	assert.Equal(
+		t,
+		map[string]any{
+			"station": "R1", "command": "astop", "accepted": false, "display": "7", "nickname": "Red one",
+			"address": "127.0.0.1", "user": "",
+			"reason": "This display must be logged in as admin or referee to use the stop buttons.",
+		},
+		nextEvent(),
+	)
+
+	// So is one that is carried out, with the login that made it.
+	headers := loginAs(t, web, "ref", "referee-password")
+	ws2 := dialTeamEStopDisplay(t, wsUrl, "displayId=8&station=B1", http.Header{"Cookie": {headers["Cookie"]}})
+	readWebsocketUntil(t, ws2, "arenaStatus")
+	ws2.Write("aStop", nil)
+	assert.Equal(
+		t,
+		map[string]any{
+			"station": "B1", "command": "astop", "accepted": true, "display": "8", "nickname": "",
+			"address": "127.0.0.1", "user": "ref",
+		},
+		nextEvent(),
+	)
+	ws2.Write("aStopRelease", nil)
+	event := nextEvent()
+	assert.Equal(t, "astop_release", event["command"])
+	assert.Equal(t, true, event["accepted"])
+
+	// A message that is not a stop command is not one.
+	ws2.Write("bogus", nil)
+	readWebsocketUntil(t, ws2, "error")
+	select {
+	case event := <-events.C:
+		assert.Fail(t, "unexpected event", "%v", event.Data)
+	case <-time.After(100 * time.Millisecond):
+	}
+}

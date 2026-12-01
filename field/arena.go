@@ -1550,15 +1550,40 @@ func isBeforeMatch(state MatchState) bool {
 	return state == PreMatch || state == TimeoutActive || state == PostTimeout
 }
 
-// AStop latches the autonomous stop of the given station before the match, during the countdown or during an
-// autonomous phase. One made before the match keeps the robot disabled for the whole of the autonomous phases:
-// handleTeamStop releases it once they are over.
+// autonomousEndIndex returns the index of the last phase of the match's first stretch of autonomous phases, or -1 if
+// the game has no autonomous phase.
+func (arena *Arena) autonomousEndIndex() int {
+	end := -1
+	for i, phase := range arena.Game.Match.Phases {
+		if phase.Robots == gamedef.RobotsAuto {
+			end = i
+		} else if end >= 0 {
+			break
+		}
+	}
+	return end
+}
+
+// autonomousAhead reports whether the match has not yet finished its first stretch of autonomous phases: it has not
+// started, it is counting down, or the phase running is one of those phases or one that comes before them. A game
+// may put a phase in which robots are disabled before its autonomous one; a robot A-stopped before the match must
+// still sit out autonomous.
+func (arena *Arena) autonomousAhead() bool {
+	if isBeforeMatch(arena.MatchState) || arena.MatchState == Countdown {
+		return true
+	}
+	return arena.MatchState == InMatch && arena.PhaseIndex <= arena.autonomousEndIndex()
+}
+
+// AStop latches the autonomous stop of the given station before the match, during the countdown, during a phase that
+// comes before the autonomous ones, or during an autonomous phase. One made before the autonomous phases keeps the
+// robot disabled for the whole of them: handleTeamStop releases it once they are over.
 func (arena *Arena) AStop(station string) error {
 	if _, ok := arena.AllianceStations[station]; !ok {
 		return fmt.Errorf("Invalid alliance station '%s'.", station)
 	}
 	inAuto := arena.inAutoPhase()
-	if !isBeforeMatch(arena.MatchState) && arena.MatchState != Countdown && !inAuto {
+	if !arena.autonomousAhead() && !inAuto {
 		return fmt.Errorf("cannot A-stop robot after the autonomous period")
 	}
 	allianceStation := arena.AllianceStations[station]
@@ -1615,10 +1640,9 @@ func (arena *Arena) handleTeamStop(station string, eStopState, aStopState bool) 
 		allianceStation.AStop = true
 	} else if !arena.inAutoPhase() {
 		// Keep the A-stop latched until the autonomous period is over, including one made in software before the
-		// match.
+		// match, which is also kept through any phase that comes before the autonomous ones.
 		allianceStation.aStopReset = true
-		holdPreMatchAStop := allianceStation.PreMatchAStop &&
-			(isBeforeMatch(arena.MatchState) || arena.MatchState == Countdown)
+		holdPreMatchAStop := allianceStation.PreMatchAStop && arena.autonomousAhead()
 		if !holdPreMatchAStop {
 			allianceStation.AStop = false
 			allianceStation.PreMatchAStop = false

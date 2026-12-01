@@ -32,6 +32,11 @@ A match starts with a countdown ("Drivers, behind the lines", 3, 2, 1, GO) that 
 station displays, field devices and lighting all count down to the same moment; robots are enabled at the end of
 it. A game says what is counted, and Setup → Settings → Game can shorten it or turn it off.
 
+A touch screen at each station can be a team E-stop display (Display → Team E-Stop): the team there E-stops its
+robot during the match, or A-stops it before the match to sit out autonomous. The PLC's and field devices' stop
+buttons always win over it. Its buttons work for a referee's or admin's login, made from the display's own banner
+and kept for 16 hours; every press is logged and kept in the journal.
+
 A read API, an event stream and data exports are under `/api/v1`, described in
 [docs/openapi.yaml](docs/openapi.yaml). Every event is also written to a file per day in a `journal` folder
 beside the database. Webhooks send the same events to a program of yours, signed and retried;
@@ -39,8 +44,8 @@ they are set up on Setup → Webhooks and explained in [docs/webhooks.md](docs/w
 
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
 - They turn on with an admin password (Setup → Settings) or with the first user (Setup → Users and API Tokens).
-- Users have a role: admin, scorer (scoring panels and match review edits), referee (the referee panel) or
-  read-only.
+- Users have a role: admin, scorer (scoring panels and match review edits), referee (the referee panel and the
+  team E-stop displays' buttons) or read-only.
 - Programs use the API with an API token, made on the same page.
 - Displays, rankings, reports and match logs stay open, so a TV or a team's phone never needs a login.
 

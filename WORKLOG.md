@@ -1269,3 +1269,36 @@ have `button`, `count` and `light` channels.
 `galaxia-fms -dev`, waited as pending, and reconnected approved after `/setup/devices/rpi-vm/approve`; with
 gpiozero's mock pins too. `install.sh` passes `sh -n`. **Not checked:** a real ESP32 or Pi, or `install.sh` on
 Raspberry Pi OS.
+
+## 2026-12-01 17:33 - The team E-stop display: what the second port added
+
+Two sessions ported Cheesy Arena pull request [#321](https://github.com/Team254/cheesy-arena/pull/321) at the
+same time. The cloud session's port reached `main` first (`2d0148b`, CI green), so it is the port; I dropped my own
+(kept as a patch in the side-session notes folder) and added on top only what it lacked, as agreed with the session
+that started me. The report is [docs/milestones/team-estop-display.md](docs/milestones/team-estop-display.md).
+
+- **A record that is kept.** Every stop command from a display, carried out or refused, is now also published as
+  `station.stop_command` with the display, nickname, address, login and reason, so the journal keeps it for 30
+  days; the log line alone was not kept. Listed in `webhook.EventTypes` and `docs/webhooks.md`.
+- **A phase before autonomous.** A game may put a disabled phase before its autonomous one. A pre-match A-stop was
+  released on entering it, so the robot would have run autonomous after all; it is now held until the first stretch
+  of autonomous phases is over (`Arena.autonomousAhead`), and an A-stop can be made during such a phase. This
+  changes the behaviour of `2d0148b`, which I count as a bug rather than a choice.
+- **Device buttons.** The cloud port already counted a field device's A-stop as the physical button (both reach
+  `handleTeamStop` as one level); I added a test with a virtual device and said so in `docs/devices.md`.
+- **Docs.** The cloud port's notes in `docs/architecture.md` extended (events table, roles, sessions), two stale
+  passages fixed that still said only device-stopped stations go through `handleTeamStop` without a PLC, a README
+  paragraph, and the milestone report.
+- **Kept as the cloud port has it:** no release of a pre-match A-stop during the countdown, and an A-stop accepted
+  before the match in a game with no autonomous phase.
+
+**Checked** on a test copy (port 8093, its own database, broker on 18850/18851) in headless Chrome: the login
+banner, a refused press, a login from the banner, a pre-match A-stop held into autonomous, an E-stop during it, and
+the three presses in the journal.
+
+**Commands run.** `go build -o <scratch>`, `go vet` (three analyzers off), `go run cmd/gofmt -l` (clean),
+`go test ./...` (24 packages pass), `game validate` and `game test`, and the race detector on `field` and
+`web` (no data race).
+
+**Not done.** Nothing tried on David's field. The display still offers "Tap to release" while a button also holds
+the A-stop (the server refuses it); fixing that means sending the button's state to the display, left for later.

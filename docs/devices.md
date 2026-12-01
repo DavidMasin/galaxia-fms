@@ -662,8 +662,10 @@ Added:
   request says why. Removing a stop binding drops its fault.
 - A stop device that is pending, blocked or has never connected also keeps a match from starting, and so does an
   active field stop from a device. Each condition names the device and the stops bound to it.
-- Without a PLC, only the stations a device can stop are handed device stops; the others behave as before. With a
-  PLC, a station is stopped if either stops it, and either's field stop aborts the match.
+- Without a PLC, a station's device stops are its only buttons. With a PLC, a station is stopped if either stops
+  it, and either's field stop aborts the match. A device's A-stop button counts as a physical button for the team
+  E-stop display: while it is pressed the display cannot release the A-stop, and letting go of it releases one
+  made from the display too (see [architecture.md](architecture.md#match-state-machine-m3b)).
 
 ## Field profiles
 

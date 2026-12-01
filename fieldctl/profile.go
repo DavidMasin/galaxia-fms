@@ -35,6 +35,8 @@ type Profile struct {
 	Switch  SwitchSettings         `yaml:"switch" json:"switch"`
 	Adapter string                 `yaml:"network_adapter" json:"networkAdapter"`
 	Modes   map[string]*ModeConfig `yaml:"modes" json:"modes"`
+	// Who may do what from each switch port and device, set on the Network tab. See network.go.
+	Network NetworkSettings `yaml:"network,omitempty" json:"network"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
@@ -403,6 +405,7 @@ func (profile *Profile) Validate() error {
 			problems = append(problems, fmt.Sprintf("mode %s: fms must be start, stop or leave", id))
 		}
 	}
+	problems = append(problems, profile.validateNetwork()...)
 	if len(problems) > 0 {
 		sort.Strings(problems)
 		return errors.New(strings.Join(problems, "; "))

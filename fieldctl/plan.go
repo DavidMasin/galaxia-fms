@@ -78,8 +78,10 @@ func (controller *Controller) plan(target string) []*Step {
 			}
 			controller.mutex.Lock()
 			controller.lastSwitchMode = target
+			controller.network.applied = strings.Join(commands, "\n")
 			controller.mutex.Unlock()
 			_ = os.WriteFile(controller.statePath, []byte(target), 0o600)
+			_ = os.WriteFile(controller.statePath+".network", []byte(strings.Join(commands, "\n")), 0o600)
 			return nil
 		}
 		steps = append(steps, step)

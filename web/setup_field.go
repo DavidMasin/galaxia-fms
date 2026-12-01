@@ -20,6 +20,9 @@ func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("POST /setup/field/network", web.fieldNetworkPostHandler)
 	mux.HandleFunc("POST /setup/field/lock", web.fieldLockPostHandler)
 	mux.HandleFunc("GET /setup/field/stations", web.fieldStationsHandler)
+	mux.HandleFunc("GET /setup/field/clients", web.fieldClientsHandler)
+	mux.HandleFunc("GET /setup/field/access", web.addressAccessGetHandler)
+	mux.HandleFunc("PUT /setup/field/access", web.addressAccessPutHandler)
 }
 
 // stationHealth is one station's link to its driver station and robot, for the driver station app.

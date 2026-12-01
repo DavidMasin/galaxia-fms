@@ -1303,3 +1303,26 @@ David asked for every suggested follow-up, and for FMS mode with the driver stat
 timer in a browser against the simulated field; the phone page against a running `galaxia-fms -dev` (approved,
 counted, and a start_match binding refused); the driver station panel's health against the simulated field.
 **Not checked:** Windows (netsh firewall rules, the apps' windows), the real radio, switch and Driver Station.
+
+## 2026-12-01 Network map with access per port
+
+David asked for a diagram in the field app of everything connected to the FMS (computers, Raspberry Pis, robots),
+with cables showing where data travels, and for choosing from it what each computer on a switch port may reach and
+do.
+
+- **Galaxia** gained access by address (`/setup/field/access`): an address can be kept out of everything, or be
+  signed in as a role without a login. Galaxia also lists who is connected, with addresses (`/setup/field/clients`):
+  driver stations, field devices and the pages each computer has open.
+- **The field app's Network tab** puts the map together from the switch's port status and MAC table (read-only
+  ProCurve commands), this computer's ARP table, Galaxia's clients and the stations' health, and draws it with
+  live traffic along the cables. Per port: the network it reaches (field, a station's robot, a team's robot that
+  follows the team between matches, isolated, off), what it may do in Galaxia, and in the field app. Per device
+  (by MAC): the last two, which win over the port's. Network rules reach the switch on Apply (or with a mode
+  change); the rest at once.
+
+**Checked:** Go tests (Galaxia's grants and client list; the ProCurve and ARP parsers; the VLAN commands for each
+kind of rule, including a team moving station; the map, its traffic paths and the grants against the simulated
+field; a switch set up by hand), `-race` on fieldctl; the Network tab in a browser against the simulated field:
+rules saved from the panel and applied to the pretend switch. **Not checked:** the real ProCurve's `show
+mac-address` output (the parser follows the documented format), `arp -a` on David's Windows, and Galaxia's address
+grants on the real field network.

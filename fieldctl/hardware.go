@@ -42,6 +42,13 @@ type Hardware interface {
 	OpenFirewall(ctx context.Context) error
 	// Whether something answers on a TCP address, such as the switch's Telnet port.
 	Answers(ctx context.Context, address string) bool
+	// The addresses this computer has talked to on the local network, with their MAC addresses, and this
+	// computer's own MAC addresses, for the network map.
+	Neighbors(ctx context.Context) ([]Neighbor, error)
+	OwnMacs() []string
+	// Everything connected to Galaxia, and the addresses it lets in or keeps out.
+	FmsClients(ctx context.Context) (*FmsClients, error)
+	SetFmsAccess(ctx context.Context, grants []AddressGrant) error
 }
 
 // RadioApi is the part of the radio's API a mode change uses.
@@ -213,4 +220,34 @@ func (real *RealHardware) LockFms(ctx context.Context, adminPassword string) (st
 
 func (real *RealHardware) StationHealth(ctx context.Context) ([]StationHealth, error) {
 	return NewFms(real.Profile.Fms).StationHealth(ctx)
+}
+
+func (real *RealHardware) Neighbors(ctx context.Context) ([]Neighbor, error) {
+	if runtime.GOOS == "linux" {
+		data, err := os.ReadFile("/proc/net/arp")
+		return ParseArp(string(data)), err
+	}
+	command := exec.CommandContext(ctx, "arp", "-a")
+	hideWindow(command)
+	output, err := command.Output()
+	return ParseArp(string(output)), err
+}
+
+func (real *RealHardware) OwnMacs() []string {
+	interfaces, _ := net.Interfaces()
+	var macs []string
+	for _, iface := range interfaces {
+		if mac := NormalizeMac(iface.HardwareAddr.String()); mac != "" {
+			macs = append(macs, mac)
+		}
+	}
+	return macs
+}
+
+func (real *RealHardware) FmsClients(ctx context.Context) (*FmsClients, error) {
+	return NewFms(real.Profile.Fms).Clients(ctx)
+}
+
+func (real *RealHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
+	return NewFms(real.Profile.Fms).SetAccess(ctx, grants)
 }

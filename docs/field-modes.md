@@ -253,6 +253,43 @@ a light) that can never start a match ([devices.md](devices.md#phones-and-tablet
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
 
+## Network map and access
+
+The **Network** tab draws everything on the field network, live: this computer, the switch with each port's link
+and VLAN, the field radio and the robots linked to it, the driver stations, the field devices' Wi-Fi and what is on
+it (ESP32s, Raspberry Pis, phones), and any other computer. Cables are coloured by the network the port is on (the
+field network, a red or blue station, the trunk to the radio, isolated). Moving dots show data travelling, along the
+cables it really takes: a driver station's packets to the FMS go up to the field radio, which routes them, and back
+down to this computer's port. The chips above the map hide or show each kind of traffic; clicking something shows
+only its traffic.
+
+Where it comes from: the switch's port status and MAC address table (`show interfaces brief`, `show mac-address`,
+read-only, about every five seconds while the tab is open), this computer's ARP table (which address each MAC
+address has), and Galaxia's `/setup/field/clients` (driver stations, field devices and which pages each computer has
+open). A switch set up by hand cannot be read, so the map then shows computers without their port; choose the
+ProCurve driver on Setup to see ports.
+
+Click a port, or a device, to choose what it may do. Quick choices fill in common ones (scoring table, referee,
+audience or pit screen, field crew, team pit laptop, guest).
+
+| | Choices | Done by |
+|---|---|---|
+| **Reaches** (ports without a role only) | as the mode sets it; the field network; a station's robot (it joins that station's VLAN, so it sees that robot, and the FMS through the radio, like the driver station); a team's robot wherever it plays (the app moves the port when a match puts the team in another station); isolated (a VLAN of its own, `999`); switched off | the switch |
+| **In Galaxia** | logs in as usual; kept out; signed in as audience (read only), referee, scorer or admin without a password | Galaxia, by address |
+| **In this app** | watch; kept out; control the field (change modes, undo, timer) without the field key | this app, by address |
+
+A device's own rule (by MAC address) wins over its port's, which is what a phone on the devices' Wi-Fi needs: the
+whole Wi-Fi is one port. Galaxia and this app follow a rule as soon as it is saved: the app works out each
+computer's address and sends Galaxia the list (`PUT /setup/field/access`, kept in memory and sent again when it
+changes or Galaxia restarts). The network part changes the switch, so it waits for **Apply to switch**, which sets
+the current mode's VLANs again with the rules in them (on a switch set up by hand, it shows the commands to type). A
+mode change includes the rules too. A port that follows a team moves by itself when a team changes station, on a
+switch the app can reach.
+
+The roles' ports (stations, radio, this computer, devices) keep the network their modes give them; they can still
+get Galaxia and app rules. This computer can never be kept out or given a role. An address is only as trustworthy
+as the port it comes from: anyone plugged into a port with a role gets that role.
+
 ## Trying it without the field
 
 `galaxia-field.exe -simulate` runs against a pretend field (its own profile, `galaxia-field-simulated.yaml`): the

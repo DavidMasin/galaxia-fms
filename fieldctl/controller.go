@@ -129,6 +129,8 @@ type Controller struct {
 	// The switch's mode is only known from the app's own changes; it remembers the last one.
 	lastSwitchMode string
 	statePath      string
+	// The network map; see networkmap.go.
+	network networkState
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -139,6 +141,9 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.statePath = profile.Resolve("galaxia-field.state")
 	if data, err := os.ReadFile(controller.statePath); err == nil {
 		controller.lastSwitchMode = strings.TrimSpace(string(data))
+	}
+	if data, err := os.ReadFile(controller.statePath + ".network"); err == nil {
+		controller.network.applied = string(data)
 	}
 	controller.state.FieldName = profile.FieldName
 	controller.state.Simulated = simulated
@@ -207,6 +212,7 @@ func (controller *Controller) update(change func(state *FieldState)) {
 
 // Run watches the field every few seconds until ctx ends, and the stations' health every second.
 func (controller *Controller) Run(ctx context.Context) {
+	go controller.watchNetwork(ctx)
 	go func() {
 		for {
 			select {

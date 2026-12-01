@@ -104,7 +104,9 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   ProCurve switch's VLANs, gives the computer its addresses and starts Galaxia. Its Automation tab turns recipes
   ("count game pieces", "time while held", a start button, a station stop) into bindings, and new recipes are
   YAML files. It checks everything before a change and fixes what it can, puts the field back when a change fails,
-  has a third mode where the driver stations enable their own robots, and a practice match timer.
+  has a third mode where the driver stations enable their own robots, and a practice match timer. Its Network
+  tab draws everything on the field network live, with the traffic along the cables, and sets per switch port and
+  device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app.
 * **`galaxia-ds.exe`**, on the driver station computer, puts the FRC Driver Station, Elastic and an E-stop and
   A-stop panel on the screen you choose, with the station's live health under it, and shows and switches the
   field's mode.

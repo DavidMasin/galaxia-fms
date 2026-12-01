@@ -62,7 +62,7 @@ func PlanVlans(profile *Profile, modeId string) []VlanPlan {
 		return plans[vlan]
 	}
 	for _, mode := range profile.Modes {
-		for _, vlans := range mode.Switch.Ports {
+		for _, vlans := range profile.portLayout(mode) {
 			get(vlans.Untagged)
 			for _, vlan := range vlans.Tagged {
 				get(vlan)
@@ -74,8 +74,7 @@ func PlanVlans(profile *Profile, modeId string) []VlanPlan {
 		return nil
 	}
 	taggedHere := map[[2]int]bool{}
-	for role, vlans := range mode.Switch.Ports {
-		port := profile.Switch.Ports[role]
+	for port, vlans := range profile.portLayout(mode) {
 		get(vlans.Untagged).Untagged = append(get(vlans.Untagged).Untagged, port)
 		for _, vlan := range vlans.Tagged {
 			get(vlan).Tagged = append(get(vlan).Tagged, port)
@@ -86,8 +85,7 @@ func PlanVlans(profile *Profile, modeId string) []VlanPlan {
 		if otherId == modeId {
 			continue
 		}
-		for role, vlans := range other.Switch.Ports {
-			port := profile.Switch.Ports[role]
+		for port, vlans := range profile.portLayout(other) {
 			for _, vlan := range vlans.Tagged {
 				if !taggedHere[[2]int{vlan, port}] && !containsInt(get(vlan).Untag, port) {
 					get(vlan).Untag = append(get(vlan).Untag, port)
@@ -132,6 +130,9 @@ func vlanName(profile *Profile, vlan int) string {
 	}
 	if vlan == 100 {
 		return "FIELD"
+	}
+	if vlan == profile.Network.isolatedVlan() {
+		return "ISOLATED"
 	}
 	return fmt.Sprintf("VLAN%d", vlan)
 }
@@ -208,6 +209,19 @@ func ProCurveCommands(profile *Profile, modeId string) []string {
 			commands = append(commands, "no tagged "+PortList(plan.Untag))
 		}
 		commands = append(commands, "exit")
+	}
+	power := profile.portPower()
+	ports := make([]int, 0, len(power))
+	for port := range power {
+		ports = append(ports, port)
+	}
+	sort.Ints(ports)
+	for _, port := range ports {
+		if power[port] {
+			commands = append(commands, fmt.Sprintf("interface %d enable", port))
+		} else {
+			commands = append(commands, fmt.Sprintf("interface %d disable", port))
+		}
 	}
 	if mode := profile.Modes[modeId]; mode != nil {
 		commands = append(commands, mode.Switch.ExtraCommands...)
@@ -364,4 +378,87 @@ func cleanLines(output, command string) []string {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+// SwitchInspector is a driver that can read what is plugged in where, sending nothing that changes the switch.
+type SwitchInspector interface {
+	Inspect(ctx context.Context) (*SwitchSnapshot, error)
+}
+
+// SwitchSnapshot is each port's link and the MAC addresses the switch has learned on it.
+type SwitchSnapshot struct {
+	Ports []SwitchPort `json:"ports"`
+}
+
+// SwitchPort is one port as the switch sees it.
+type SwitchPort struct {
+	Port    int        `json:"port"`
+	Enabled bool       `json:"enabled"`
+	Up      bool       `json:"up"`
+	Speed   string     `json:"speed"`
+	Macs    []MacEntry `json:"macs"`
+}
+
+// MacEntry is a MAC address learned on a port, in a VLAN (0 when the switch does not say).
+type MacEntry struct {
+	Mac  string `json:"mac"`
+	Vlan int    `json:"vlan"`
+}
+
+func (procurve *ProCurve) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
+	terminal, err := procurve.session(ctx, func(string) {})
+	if err != nil {
+		return nil, err
+	}
+	defer terminal.Close()
+	interfaces, err := terminal.Command("show interfaces brief", 10*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	macs, err := terminal.Command("show mac-address", 10*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSwitchSnapshot(interfaces, macs), nil
+}
+
+var (
+	// "  5      100/1000T | No        Yes     Up     1000FDx    off  0"
+	interfaceLine = regexp.MustCompile(`^\s*(\d+)\s+\S+\s*\|.*?\b(Yes|No)\s+(Up|Down)\s+(\S+)`)
+	// "  001b3f-a1b2c3 5      100" (the VLAN column only on some firmware)
+	macLine = regexp.MustCompile(`^\s*([0-9a-fA-F]{6}-[0-9a-fA-F]{6}|(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2})\s+(\d+)(?:\s+(\d+))?\s*$`)
+)
+
+// ParseSwitchSnapshot reads a ProCurve's "show interfaces brief" and "show mac-address".
+func ParseSwitchSnapshot(interfaces, macs string) *SwitchSnapshot {
+	ports := map[int]*SwitchPort{}
+	var order []int
+	port := func(number int) *SwitchPort {
+		if ports[number] == nil {
+			ports[number] = &SwitchPort{Port: number}
+			order = append(order, number)
+		}
+		return ports[number]
+	}
+	for _, line := range cleanLines(interfaces, "") {
+		if match := interfaceLine.FindStringSubmatch(line); match != nil {
+			number, _ := strconv.Atoi(match[1])
+			entry := port(number)
+			entry.Enabled, entry.Up, entry.Speed = match[2] == "Yes", match[3] == "Up", match[4]
+		}
+	}
+	for _, line := range cleanLines(macs, "") {
+		if match := macLine.FindStringSubmatch(line); match != nil {
+			number, _ := strconv.Atoi(match[2])
+			vlan, _ := strconv.Atoi(match[3])
+			entry := port(number)
+			entry.Macs = append(entry.Macs, MacEntry{Mac: NormalizeMac(match[1]), Vlan: vlan})
+		}
+	}
+	sort.Ints(order)
+	snapshot := &SwitchSnapshot{}
+	for _, number := range order {
+		snapshot.Ports = append(snapshot.Ports, *ports[number])
+	}
+	return snapshot
 }

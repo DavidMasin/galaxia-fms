@@ -6,6 +6,7 @@ package fieldctl
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -29,6 +30,24 @@ type SimulatedHardware struct {
 	field       FieldStatus
 	firewall    bool
 	teamAp      *TeamAccessPoint
+	grants      []AddressGrant
+}
+
+// simulatedThings is what is plugged into the pretend switch: port, MAC address, address on the field network
+// ("" for one behind the access point or on a station's network).
+var simulatedThings = []struct {
+	port    int
+	mac, ip string
+}{
+	{1, "d0:7e:28:11:00:01", ""},
+	{7, "00:80:2f:30:59:87", ""},
+	{8, "00:e0:4c:68:00:05", "10.0.100.5"},
+	{9, "50:c7:bf:aa:00:09", "10.0.100.9"},
+	{9, "24:0a:c4:12:34:56", "10.0.100.41"},
+	{9, "dc:a6:32:00:00:42", "10.0.100.42"},
+	{9, "7a:11:22:33:44:55", "10.0.100.60"},
+	{12, "b8:af:67:00:00:12", "10.0.100.20"},
+	{14, "8c:16:45:00:00:14", "10.0.100.30"},
 }
 
 func NewSimulatedHardware(profile *Profile, startMode string) *SimulatedHardware {
@@ -191,6 +210,70 @@ func (sim *SimulatedHardware) Answers(ctx context.Context, address string) bool 
 	return true
 }
 
+func (sim *SimulatedHardware) Neighbors(ctx context.Context) ([]Neighbor, error) {
+	var neighbors []Neighbor
+	for _, thing := range simulatedThings {
+		if thing.ip != "" && thing.ip != "10.0.100.5" {
+			neighbors = append(neighbors, Neighbor{Ip: thing.ip, Mac: thing.mac})
+		}
+	}
+	return neighbors, nil
+}
+
+func (sim *SimulatedHardware) OwnMacs() []string {
+	return []string{"00:e0:4c:68:00:05"}
+}
+
+func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return nil, errors.New("Galaxia FMS is not running")
+	}
+	clients := &FmsClients{}
+	data := fmt.Sprintf(`{"driverStations": [%s],
+		"devices": [
+			{"id": "esp32-123456", "name": "Hub light", "state": "approved", "sdk": "galaxia-esp32", "online": true,
+			 "address": "10.0.100.41"},
+			{"id": "rpi-scoring", "name": "Scoring table buttons", "state": "approved", "sdk": "galaxia-python",
+			 "online": true, "address": "10.0.100.42"},
+			{"id": "phone-a1b2c3", "name": "Referee phone", "state": "approved", "sdk": "galaxia-phone",
+			 "online": true, "address": "10.0.100.60"}],
+		"web": [{"address": "10.0.100.20", "lastSeen": %q, "who": "", "page": "/panels/scoring/red_near"},
+			{"address": "10.0.100.60", "lastSeen": %q, "who": "", "page": "/panels/element"}]}`,
+		map[bool]string{true: "", false: `{"station": "R1", "team": 5987, "address": "10.59.87.20",
+			"robotLinked": true, "radioLinked": true}`}[sim.dsControl],
+		time.Now().Format(time.RFC3339), time.Now().Format(time.RFC3339))
+	if err := json.Unmarshal([]byte(data), clients); err != nil {
+		return nil, err
+	}
+	for i := range clients.Web {
+		for _, grant := range sim.grants {
+			if grant.Address == clients.Web[i].Address && grant.Access != "blocked" {
+				clients.Web[i].Who = grant.Name
+			}
+		}
+	}
+	return clients, nil
+}
+
+func (sim *SimulatedHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return errors.New("Galaxia FMS is not running")
+	}
+	sim.grants = append([]AddressGrant(nil), grants...)
+	return nil
+}
+
+// FmsGrants is what the pretend Galaxia was last told, for the tests.
+func (sim *SimulatedHardware) FmsGrants() []AddressGrant {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	return append([]AddressGrant(nil), sim.grants...)
+}
+
 type simulatedRadio struct {
 	sim     *SimulatedHardware
 	address string
@@ -268,6 +351,36 @@ func (sw *simulatedSwitch) Apply(ctx context.Context, modeId string, log func(st
 	sw.sim.switchMode = modeId
 	sw.sim.mutex.Unlock()
 	return nil
+}
+
+func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
+	sw.sim.mutex.Lock()
+	mode := sw.sim.Profile.Modes[sw.sim.switchMode]
+	sw.sim.mutex.Unlock()
+	layout := map[int]PortVlans{}
+	if mode != nil {
+		layout = sw.sim.Profile.portLayout(mode)
+	}
+	power := sw.sim.Profile.portPower()
+	snapshot := &SwitchSnapshot{}
+	for port := 1; port <= 24; port++ {
+		entry := SwitchPort{Port: port, Enabled: true, Speed: "1000FDx"}
+		if on, ruled := power[port]; ruled && !on {
+			entry.Enabled = false
+		}
+		for _, thing := range simulatedThings {
+			if thing.port == port && entry.Enabled {
+				entry.Up = true
+				vlan := layout[port].Untagged
+				if vlan == 0 {
+					vlan = 100
+				}
+				entry.Macs = append(entry.Macs, MacEntry{Mac: thing.mac, Vlan: vlan})
+			}
+		}
+		snapshot.Ports = append(snapshot.Ports, entry)
+	}
+	return snapshot, nil
 }
 
 func (sw *simulatedSwitch) Identify(ctx context.Context) (*SwitchIdentity, error) {

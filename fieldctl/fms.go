@@ -240,3 +240,49 @@ func (fms *Fms) StationHealth(ctx context.Context) ([]StationHealth, error) {
 	err := fms.request(ctx, http.MethodGet, "/setup/field/stations", nil, &stations)
 	return stations, err
 }
+
+// FmsClients is everything connected to Galaxia, with addresses, for the network map.
+type FmsClients struct {
+	DriverStations []struct {
+		Station     string `json:"station"`
+		Team        int    `json:"team"`
+		Address     string `json:"address"`
+		RobotLinked bool   `json:"robotLinked"`
+		RadioLinked bool   `json:"radioLinked"`
+	} `json:"driverStations"`
+	Devices []struct {
+		Id      string `json:"id"`
+		Name    string `json:"name"`
+		State   string `json:"state"`
+		Sdk     string `json:"sdk"`
+		Online  bool   `json:"online"`
+		Address string `json:"address"`
+	} `json:"devices"`
+	Web []struct {
+		Address  string    `json:"address"`
+		LastSeen time.Time `json:"lastSeen"`
+		Who      string    `json:"who"`
+		Page     string    `json:"page"`
+	} `json:"web"`
+}
+
+func (fms *Fms) Clients(ctx context.Context) (*FmsClients, error) {
+	var clients FmsClients
+	err := fms.request(ctx, http.MethodGet, "/setup/field/clients", nil, &clients)
+	return &clients, err
+}
+
+// AddressGrant lets an address into Galaxia as a role, or keeps it out ("blocked").
+type AddressGrant struct {
+	Address string `json:"address"`
+	Name    string `json:"name"`
+	Access  string `json:"access"`
+}
+
+// SetAccess replaces every address grant in Galaxia.
+func (fms *Fms) SetAccess(ctx context.Context, grants []AddressGrant) error {
+	if grants == nil {
+		grants = []AddressGrant{}
+	}
+	return fms.request(ctx, http.MethodPut, "/setup/field/access", grants, nil)
+}

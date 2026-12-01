@@ -20,6 +20,7 @@
   </div>
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="field">Field</button>
+    <button class="tab" data-tab="network">Network</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
     <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer ↗</a>
@@ -78,6 +79,28 @@
     </div>
   </section>
 
+  <!-- Network: everything on the field network, the cables data travels, and who may do what from each port. -->
+  <section class="page" id="page-network">
+    <div class="section-head">
+      <div>
+        <h2>Network</h2>
+        <p class="muted">Everything plugged into the field, live. Moving dots are data travelling. Click a port or a device to choose what it may reach and do.</p>
+      </div>
+      <div class="net-actions">
+        <span class="net-updated muted" id="net-updated"></span>
+        <button class="btn primary hidden" id="net-apply">Apply to switch</button>
+      </div>
+    </div>
+    <div class="notice hidden" id="net-notice"></div>
+    <div class="net-layout">
+      <div class="net-board">
+        <div class="net-legend" id="net-legend"></div>
+        <svg id="net-svg" viewBox="0 0 1200 790" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Field network map"></svg>
+      </div>
+      <aside class="net-panel" id="net-panel"></aside>
+    </div>
+  </section>
+
   <!-- Automation: recipe cards that become Galaxia bindings. -->
   <section class="page" id="page-automation">
     <div class="section-head">
@@ -117,5 +140,6 @@
 </div>
 <div class="toast hidden" id="toast"></div>
 <script src="app.js"></script>
+<script src="network.js"></script>
 </body>
 </html>

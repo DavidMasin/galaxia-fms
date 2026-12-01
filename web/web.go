@@ -26,6 +26,8 @@ const (
 type Web struct {
 	arena           *field.Arena
 	templateHelpers template.FuncMap
+	// Access by address, set by the field app; see address_access.go.
+	access addressAccess
 	// Set when the game selection was changed while a match was on the field. The settings are reloaded, which
 	// is what takes the selection into use, once that match has been reset.
 	gameChangePending atomic.Bool
@@ -144,7 +146,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.newRoutes()
+	return web.addressGuard(web.newRoutes())
 }
 
 // newRoutes registers every route of the server.

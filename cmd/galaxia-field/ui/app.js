@@ -59,6 +59,7 @@ function showTab(name) {
   for (const page of document.querySelectorAll(".page")) page.classList.toggle("active", page.id === "page-" + name);
   if (name === "automation") loadAutomation();
   if (name === "setup") loadSetup();
+  if (window.networkTab) window.networkTab(name === "network");
   history.replaceState(null, "", "#" + name);
 }
 

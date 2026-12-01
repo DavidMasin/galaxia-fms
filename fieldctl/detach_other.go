@@ -11,3 +11,6 @@ import (
 func detach(command *exec.Cmd) {
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
+
+// hideWindow has nothing to hide away from Windows.
+func hideWindow(command *exec.Cmd) {}

@@ -72,6 +72,18 @@ type DriverStationConnection struct {
 	WrongStation string
 }
 
+// RemoteAddress is the address the driver station connected from.
+func (dsConn *DriverStationConnection) RemoteAddress() string {
+	if dsConn.tcpConn == nil {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(dsConn.tcpConn.RemoteAddr().String())
+	if err != nil {
+		return dsConn.tcpConn.RemoteAddr().String()
+	}
+	return host
+}
+
 var allianceStationPositionMap = map[string]byte{"R1": 0, "R2": 1, "R3": 2, "B1": 3, "B2": 4, "B3": 5}
 
 func driverStationTeamIdFromRemoteAddr(addr net.Addr) (int, string, bool) {

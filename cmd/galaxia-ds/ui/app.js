@@ -217,7 +217,7 @@ function renderPrograms() {
   const key = JSON.stringify([programs, state.settings.driverStation, state.settings.elastic]);
   if ($("#programs").dataset.key === key) return;
   $("#programs").dataset.key = key;
-  $("#programs").replaceChildren(card("FRC Driver Station", programs.driverStation, "driverStation"),
+  $("#programs").replaceChildren(card("Driver Station", programs.driverStation, "driverStation"),
     card("Elastic", programs.elastic, "elastic"));
 }
 

@@ -114,9 +114,9 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
   Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
   each field device) and what it is waiting for.
-* **`galaxia-ds.exe`**, on the driver station computer, puts the FRC Driver Station, Elastic and an E-stop and
-  A-stop panel on the screen you choose, with the station's live health under it, and shows and switches the
-  field's mode.
+* **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
+  the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
+  station's live health under it, and shows and switches the field's mode.
 
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the

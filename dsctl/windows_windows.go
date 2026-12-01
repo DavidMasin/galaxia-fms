@@ -172,8 +172,12 @@ type Window struct {
 	handle uintptr
 }
 
-// FindWindow returns the largest visible top-level window of the program with this file name, or nil.
-func FindWindow(exeName string) *Window {
+// FindWindow returns the largest visible top-level window of a program with one of these file names, or nil.
+func FindWindow(exeNames ...string) *Window {
+	wanted := map[string]bool{}
+	for _, exeName := range exeNames {
+		wanted[strings.ToLower(exeName)] = true
+	}
 	collectedWindows = nil
 	_, _, _ = procEnumWindows.Call(enumWindowsCallback, 0)
 	var best *windowCandidate
@@ -185,7 +189,7 @@ func FindWindow(exeName string) *Window {
 			name = strings.ToLower(filepath.Base(processImage(candidate.pid)))
 			names[candidate.pid] = name
 		}
-		if name == strings.ToLower(exeName) && (best == nil || candidate.area > best.area) {
+		if wanted[name] && (best == nil || candidate.area > best.area) {
 			best = candidate
 		}
 	}

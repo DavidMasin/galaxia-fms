@@ -244,7 +244,7 @@ func (panel *StopPanel) Press(kind string) (string, error) {
 		}
 	}
 	if kind == "estop" && Supported {
-		if window := FindWindow(DriverStationExe); window != nil {
+		if window := FindWindow(DriverStationNames("")...); window != nil {
 			window.Focus()
 			time.Sleep(60 * time.Millisecond)
 			PressSpace()

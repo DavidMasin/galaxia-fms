@@ -1,16 +1,143 @@
-// The field's switches for the field app on the FMS computer: driver station control.
+// What the field app on the FMS computer reads and sets in Galaxia: driver station control, the field network
+// settings its modes need, and turning logins on without locking the field app out.
 
 package web
 
 import (
 	"encoding/json"
+	"errors"
+	"github.com/DavidMasin/galaxia-fms/field"
+	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
+	"strings"
 )
 
 // addFieldRoutes registers the field app's routes.
 func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/field/driver_station_control", web.driverStationControlGetHandler)
 	mux.HandleFunc("POST /setup/field/driver_station_control", web.driverStationControlPostHandler)
+	mux.HandleFunc("GET /setup/field/status", web.fieldStatusHandler)
+	mux.HandleFunc("POST /setup/field/network", web.fieldNetworkPostHandler)
+	mux.HandleFunc("POST /setup/field/lock", web.fieldLockPostHandler)
+}
+
+// fieldStatus is what the field app's checks read.
+type fieldStatus struct {
+	DriverStationsInControl bool `json:"driverStationsInControl"`
+	// Logins are needed (an admin password or a user exists), and whether there is an admin password.
+	LoginsRequired   bool `json:"loginsRequired"`
+	AdminPasswordSet bool `json:"adminPasswordSet"`
+	// The access point is configured for every match, at this address, with a password.
+	AccessPointConfigured  bool   `json:"accessPointConfigured"`
+	AccessPointAddress     string `json:"accessPointAddress"`
+	AccessPointPasswordSet bool   `json:"accessPointPasswordSet"`
+	// The Layer 3 (Cisco) switch is configured for every match.
+	SwitchManaged bool `json:"switchManaged"`
+}
+
+func (web *Web) fieldStatusHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	settings := web.arena.EventSettings
+	writeJson(w, http.StatusOK, fieldStatus{
+		DriverStationsInControl: settings.DriverStationsInControl,
+		LoginsRequired:          web.authEnabled(),
+		AdminPasswordSet:        settings.AdminPassword != "",
+		AccessPointConfigured:   settings.NetworkSecurityEnabled,
+		AccessPointAddress:      settings.ApAddress,
+		AccessPointPasswordSet:  settings.ApPassword != "",
+		SwitchManaged:           settings.SwitchManagementEnabled,
+	})
+}
+
+// fieldNetworkPostHandler sets up the field network the field app's FMS mode uses: the access point configured for
+// every match (it routes and gives out addresses), and the switch left alone (its VLANs are set once per mode).
+// {"accessPointAddress": "10.0.100.2", "accessPointPassword": "..."}; an empty password keeps the one there is.
+func (web *Web) fieldNetworkPostHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	var request struct {
+		AccessPointAddress  string `json:"accessPointAddress"`
+		AccessPointPassword string `json:"accessPointPassword"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil ||
+		strings.TrimSpace(request.AccessPointAddress) == "" {
+		writeJsonError(w, http.StatusBadRequest, "send the access point's address")
+		return
+	}
+	settings := *web.arena.EventSettings
+	settings.NetworkSecurityEnabled = true
+	settings.ApAddress = strings.TrimSpace(request.AccessPointAddress)
+	if request.AccessPointPassword != "" {
+		settings.ApPassword = request.AccessPointPassword
+	}
+	settings.SwitchManagementEnabled = false
+	if err := web.saveFieldSettings(&settings); err != nil {
+		writeJsonError(w, http.StatusConflict, err.Error())
+		return
+	}
+	web.fieldStatusHandler(w, r)
+}
+
+// fieldLockPostHandler turns logins on without locking the field app out: it makes an admin API token for the
+// field app, then sets the admin password, and answers with the token (shown this once).
+// {"adminPassword": "...", "tokenName": "field app"}.
+func (web *Web) fieldLockPostHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	var request struct {
+		AdminPassword string `json:"adminPassword"`
+		TokenName     string `json:"tokenName"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil {
+		writeJsonError(w, http.StatusBadRequest, "send the admin password")
+		return
+	}
+	if len(request.AdminPassword) < 6 {
+		writeJsonError(w, http.StatusBadRequest, "the admin password needs at least 6 characters")
+		return
+	}
+	name := strings.TrimSpace(request.TokenName)
+	if name == "" {
+		name = "field app"
+	}
+	if web.arena.MatchState != field.PreMatch && web.arena.MatchState != field.PostMatch {
+		writeJsonError(w, http.StatusConflict, "a match is running: wait for it to end")
+		return
+	}
+	record, token, err := web.arena.Database.CreateApiToken(name, model.RoleAdmin)
+	if err != nil {
+		writeJsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	settings := *web.arena.EventSettings
+	changed := settings.AdminPassword != request.AdminPassword
+	settings.AdminPassword = request.AdminPassword
+	if err = web.saveFieldSettings(&settings); err != nil {
+		_ = web.arena.Database.DeleteApiToken(record.Id)
+		writeJsonError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if changed {
+		// As on the Settings page: a new admin password logs everyone out.
+		_ = web.arena.Database.TruncateUserSessions()
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJson(w, http.StatusOK, map[string]string{"token": token})
+}
+
+// saveFieldSettings stores changed event settings and applies them.
+func (web *Web) saveFieldSettings(settings *model.EventSettings) error {
+	if web.arena.MatchState != field.PreMatch && web.arena.MatchState != field.PostMatch {
+		return errors.New("a match is running: wait for it to end")
+	}
+	if err := web.arena.Database.UpdateEventSettings(settings); err != nil {
+		return err
+	}
+	return web.arena.LoadSettings()
 }
 
 type driverStationControl struct {

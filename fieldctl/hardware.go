@@ -30,6 +30,16 @@ type Hardware interface {
 	// Whether Galaxia turns driver stations away, so that each one enables its own robot.
 	DriverStationControl(ctx context.Context) (bool, error)
 	SetDriverStationControl(ctx context.Context, on bool) error
+	// Galaxia's field settings, and setting up the network its FMS mode uses.
+	FieldStatus(ctx context.Context) (*FieldStatus, error)
+	SetFieldNetwork(ctx context.Context, accessPoint, password string) error
+	// LockFms turns Galaxia's logins on with an admin password and returns an admin API token for this app.
+	LockFms(ctx context.Context, adminPassword string) (string, error)
+	// Whether the firewall lets driver stations, devices and phones reach this computer, and opening it.
+	FirewallOpen(ctx context.Context) (bool, error)
+	OpenFirewall(ctx context.Context) error
+	// Whether something answers on a TCP address, such as the switch's Telnet port.
+	Answers(ctx context.Context, address string) bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.
@@ -175,4 +185,26 @@ func (real *RealHardware) DriverStationControl(ctx context.Context) (bool, error
 
 func (real *RealHardware) SetDriverStationControl(ctx context.Context, on bool) error {
 	return NewFms(real.Profile.Fms).SetDriverStationControl(ctx, on)
+}
+
+func (real *RealHardware) FieldStatus(ctx context.Context) (*FieldStatus, error) {
+	return NewFms(real.Profile.Fms).FieldStatus(ctx)
+}
+
+func (real *RealHardware) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
+	return NewFms(real.Profile.Fms).SetFieldNetwork(ctx, accessPoint, password)
+}
+
+func (real *RealHardware) Answers(ctx context.Context, address string) bool {
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", address)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+func (real *RealHardware) LockFms(ctx context.Context, adminPassword string) (string, error) {
+	return NewFms(real.Profile.Fms).Lock(ctx, adminPassword)
 }

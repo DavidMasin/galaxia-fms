@@ -45,7 +45,7 @@ func TestModeChangeToFmsAndBack(t *testing.T) {
 		states[step.Id] = step.State
 	}
 	assert.Equal(t, map[string]string{"address": StepSkipped, "switch": StepDone, "radio": StepDone,
-		"fms": StepDone, "driver-stations": StepSkipped, "verify": StepDone}, states)
+		"fms": StepDone, "galaxia-network": StepDone, "driver-stations": StepSkipped, "verify": StepDone}, states)
 	assert.Equal(t, "fms", controller.State().Mode)
 	assert.True(t, controller.State().Fms.Running)
 
@@ -147,4 +147,24 @@ func TestProfileRoundTrip(t *testing.T) {
 	assert.Equal(t, "pw", again.Switch.Password)
 	assert.Equal(t, 5987, again.Modes["normal"].Radio.TeamAccessPoint.TeamNumber)
 	assert.Equal(t, []string{"fms", "fms-ds", "normal"}, again.ModeIds())
+}
+
+func TestUndoAfterCancelledChange(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.Refresh(t.Context())
+	assert.NotNil(t, controller.Undo())
+
+	assert.Nil(t, controller.Start("fms"))
+	controller.Cancel()
+	change := waitForChange(t, controller)
+	assert.Equal(t, "cancelled", change.State)
+	assert.Equal(t, "normal", change.From)
+
+	assert.Nil(t, controller.Undo())
+	change = waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	assert.True(t, change.Undo)
+	assert.Equal(t, "normal", change.Target)
+	assert.Equal(t, "fms", change.From)
+	assert.Equal(t, "normal", controller.State().Mode)
 }

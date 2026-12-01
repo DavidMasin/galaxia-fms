@@ -111,7 +111,7 @@ function renderModes(changing) {
   container.dataset.key = key;
   container.replaceChildren(...(state.modes || []).map((mode) => {
     const isCurrent = mode.id === state.mode;
-    const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => startChange(mode.id));
+    const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => checkThenChange(mode));
     button.disabled = changing || !!mode.blocker;
     return el("div", { class: "mode" + (isCurrent ? " current" : ""), style: `--accent:${mode.color}` },
       el("div", { class: "mode-top" },
@@ -119,6 +119,7 @@ function renderModes(changing) {
         isCurrent ? el("div", { class: "mode-badge" }, el("span", { class: "pulse" }), "Active") : null),
       el("div", { class: "mode-desc" }, mode.description),
       el("div", { class: "mode-foot" }, button,
+        el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check"),
         el("button", { class: "btn ghost", onclick: () => previewMode(mode) }, "What changes?")),
       mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
         el("a", { href: "#setup", onclick: () => showTab("setup"), style: "color:inherit" }, "Fix it in Setup")) : null);
@@ -154,6 +155,90 @@ async function startChange(modeId) {
   } catch (error) {
     toast(error.message, true);
   }
+}
+
+// Before a change: the checks run first, and the change starts at once when all are green. Otherwise they are shown,
+// with their fixes, and the change waits for a second press.
+async function checkThenChange(mode) {
+  let preflight;
+  try {
+    preflight = await api("/api/preflight/" + mode.id);
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  if (preflight.checks.every((check) => check.state === "ok")) {
+    startChange(mode.id);
+    return;
+  }
+  renderPreflight(mode, preflight, true);
+}
+
+async function showPreflight(mode) {
+  try {
+    renderPreflight(mode, await api("/api/preflight/" + mode.id), false);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+const checkLevel = { ok: "ok", warn: "warn", fail: "bad" };
+
+function renderPreflight(mode, preflight, switching) {
+  const rows = preflight.checks.map((check) => el("li", { class: "check" },
+    el("span", { class: "pill " + checkLevel[check.state] }, { ok: "OK", warn: "Note", fail: "Problem" }[check.state]),
+    el("div", {},
+      el("div", { class: "check-title" }, check.title),
+      el("div", { class: "muted", style: "font-size:13px" }, check.detail)),
+    check.fix ? el("button", { class: "btn", onclick: () => runFix(mode, check) }, check.fixLabel) : null));
+  const buttons = [el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check again")];
+  if (switching) {
+    const go = el("button", { class: "btn primary", onclick: () => { closeModal(); startChange(mode.id); } },
+      preflight.ready ? "Switch anyway" : "Switch, knowing it will stop");
+    buttons.push(go);
+  }
+  buttons.push(el("button", { class: "btn", onclick: closeModal }, "Close"));
+  const summary = preflight.ready
+    ? "Nothing stops the change." : "Something would stop the change part way. Fix it first, or the field is left between modes.";
+  modal("Before switching to " + mode.title, el("div", {},
+    el("p", { class: "muted" }, summary), el("ul", { class: "checks" }, rows)), buttons);
+}
+
+async function runFix(mode, check) {
+  if (check.fix === "lock") {
+    lockFms(() => showPreflight(mode));
+    return;
+  }
+  try {
+    await api(`/api/fix/${mode.id}/${check.fix}`, { method: "POST" });
+    toast("Done: " + check.title);
+  } catch (error) {
+    toast(error.message, true);
+  }
+  showPreflight(mode);
+}
+
+// Sets Galaxia's admin password; the field app keeps the token Galaxia gives it, so it is not locked out.
+function lockFms(after) {
+  const password = el("input", { type: "password", placeholder: "At least 6 characters", autocomplete: "new-password" });
+  const again = el("input", { type: "password", placeholder: "Once more", autocomplete: "new-password" });
+  const save = async () => {
+    if (password.value !== again.value) { toast("The two passwords differ.", true); return; }
+    try {
+      await api("/api/lock", { method: "POST", body: { password: password.value } });
+      toast("Galaxia's admin password is set. Log in to Galaxia as admin with it.");
+      closeModal();
+      if (after) after();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+  modal("Galaxia's admin password", el("div", {},
+    el("p", { class: "muted" }, "Only the admin login can start a match once it is set: scorers, referees, phones " +
+      "and tablets cannot. Log in to Galaxia as admin with this password. Add scorer and referee logins on Galaxia's " +
+      "Setup → Users."),
+    field("Admin password", password), field("Again", again)),
+  [el("button", { class: "btn primary", onclick: save }, "Set it"), el("button", { class: "btn", onclick: closeModal }, "Cancel")]);
 }
 
 async function previewMode(mode) {
@@ -197,6 +282,10 @@ function renderChange() {
     ? new Date(change.finished) : new Date()) - new Date(change.started)) / 1000);
   $("#change-sub").textContent = running ? `Running for ${seconds} s` : `Took ${seconds} s`;
   $("#change-cancel").classList.toggle("hidden", !running);
+  const from = modeById(change.from);
+  const undo = $("#change-undo");
+  undo.classList.toggle("hidden", running || change.state === "done" || !from);
+  if (from) undo.textContent = "Put it back to " + from.title;
   $("#change-dismiss").classList.toggle("hidden", running);
   box.style.borderColor = change.state === "failed" ? "rgba(239,68,68,.5)"
     : change.state === "done" ? "rgba(34,197,94,.5)" : "";
@@ -235,6 +324,7 @@ function renderChange() {
 }
 $("#change-cancel").onclick = () => api("/api/cancel", { method: "POST" });
 $("#change-dismiss").onclick = () => api("/api/dismiss", { method: "POST" });
+$("#change-undo").onclick = () => api("/api/undo", { method: "POST" }).catch((error) => toast(error.message, true));
 
 function setTile(id, main, sub, level) {
   const tile = $("#tile-" + id);
@@ -556,7 +646,78 @@ async function saveSetup(quiet) {
   }
 }
 $("#setup-save").onclick = () => saveSetup(false).catch(() => {});
+$("#setup-guide").onclick = () => guide(0);
+
+// ---------------------------------------------------------------- First-run guide
+// Walks through what the field needs once: the adapter, the switch, the radio's password, the firmware, the field
+// devices' Wi-Fi, the firewall and Galaxia's admin password. Each page saves as it goes; Setup has all of it later.
+async function guide(step = 0) {
+  await loadSetup();
+  if (!setup) return;
+  const profile = setup.profile;
+  const pages = [
+    () => ["Welcome to Galaxia Field", el("div", {},
+      el("p", {}, "A few questions, once, and the field can switch modes with one press. Everything here is also on Setup later."),
+      field("Field name", bind(["field_name"])),
+      field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+        "This computer gets 10.0.100.5 on it in every mode."))],
+    () => ["The switch", el("div", {},
+      el("p", { class: "muted" }, "Give the ProCurve the address 10.0.100.3 in VLAN 100 once from its console " +
+        "(vlan 100 ip address 10.0.100.3 255.255.255.0, then write memory). Then the app can set its VLANs itself."),
+      field("How the VLANs are set", bind(["switch", "driver"], { choices: [["procurve", "By this app, over Telnet or SSH"], ["manual", "By hand: the app shows the commands"]] })),
+      el("div", { class: "row" },
+        field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
+        field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))),
+      el("div", { class: "row" }, field("Username", bind(["switch", "username"], { placeholder: "often empty" })),
+        secret("switchPassword", "Password")),
+      el("div", { class: "inline" }, el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
+        el("span", { class: "muted", id: "identify-result" })))],
+    () => ["The radio", el("div", {},
+      el("p", { class: "muted" }, "The VH-109's API password, if you set one on it. Leave it empty if you did not."),
+      secret("radioPassword", "Radio password"),
+      el("p", { class: "muted" }, "Firmware: put both .img.enc files from Vivid-Hosting in the firmware folder " +
+        "beside this app. The checksums of the current releases are built in."),
+      el("ul", {}, ((state && state.modes) || []).map((mode) =>
+        el("li", {}, mode.title + ": ", mode.blocker ? el("span", { class: "pill bad" }, mode.blocker)
+          : el("span", { class: "pill ok" }, "ready")))))],
+    () => ["Field devices and phones", el("div", {},
+      el("p", {}, "Plug a 2.4 GHz Wi-Fi router, set to access point mode, into switch port 9. Name its network ",
+        el("strong", {}, "galaxia-devices"), " with the password ", el("strong", {}, "galaxia-field"),
+        ", and let it hand out 10.0.100.100 to 10.0.100.199."),
+      el("p", { class: "muted" }, "ESP32s and Raspberry Pis running the code in field-devices/ join it as they " +
+        "are, and phones and tablets on it open Galaxia at http://10.0.100.5:8080."))],
+    () => ["Firewall", el("div", {},
+      el("p", { class: "muted" }, "Driver stations, field devices and phones reach this computer through Windows' " +
+        "firewall. This adds the rules they need."),
+      el("button", { class: "btn primary", onclick: async () => {
+        try { await api("/api/fix/fms/firewall", { method: "POST" }); toast("The firewall is open for the field."); }
+        catch (error) { toast(error.message, true); }
+      } }, "Open the firewall for the field"))],
+    () => ["Only the admin starts matches", el("div", {},
+      el("p", {}, "With an admin password on Galaxia, only the admin login can start a match: phones, tablets, " +
+        "scorers and referees cannot."),
+      state && state.fms.running
+        ? el("button", { class: "btn primary", onclick: () => lockFms(() => guide(5)) }, "Set Galaxia's admin password")
+        : el("p", { class: "muted" }, "Galaxia is not running now. Set it later: the Check on FMS mode offers it."))],
+  ];
+  const [title, body] = pages[step]();
+  const save = async () => { await saveSetup(true); };
+  const buttons = [];
+  if (step > 0) buttons.push(el("button", { class: "btn", onclick: async () => { await save(); guide(step - 1); } }, "Back"));
+  if (step < pages.length - 1) {
+    buttons.push(el("button", { class: "btn primary", onclick: async () => { await save(); guide(step + 1); } }, "Next"));
+  } else {
+    buttons.push(el("button", { class: "btn primary", onclick: async () => {
+      profile.setup_done = true;
+      await save();
+      closeModal();
+      toast("All set. Hold a mode's button to switch.");
+    } }, "Finish"));
+  }
+  modal(`${title}  (${step + 1} of ${pages.length})`, body, buttons);
+}
 
 connect();
 if (location.hash) showTab(location.hash.slice(1));
+api("/api/profile").then((profile) => { if (!profile.profile.setup_done) setTimeout(() => guide(0), 600); }).catch(() => {});
 setInterval(() => { if (state && state.change && state.change.state === "running") renderChange(); }, 1000);

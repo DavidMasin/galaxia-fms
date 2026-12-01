@@ -45,6 +45,10 @@ type Change struct {
 	Finished time.Time `json:"finished"`
 	State    string    `json:"state"` // running, done, failed, cancelled
 	Steps    []*Step   `json:"steps"`
+	// The mode the field was in before, which Undo puts it back to; "" when it could not tell.
+	From string `json:"from,omitempty"`
+	// This change puts the field back after another one failed.
+	Undo bool `json:"undo,omitempty"`
 }
 
 // FieldState is what both apps show.
@@ -370,6 +374,25 @@ var ErrBusy = errors.New("a mode change is already under way")
 
 // Start begins a change to the target mode, unless one is under way.
 func (controller *Controller) Start(target string) error {
+	return controller.start(target, false)
+}
+
+// Undo puts the field back in the mode it was in before a change that failed or was cancelled. Steps that the
+// failed change never reached find things already right and are skipped.
+func (controller *Controller) Undo() error {
+	controller.mutex.Lock()
+	change := controller.state.Change
+	controller.mutex.Unlock()
+	if change == nil || (change.State != "failed" && change.State != "cancelled") {
+		return errors.New("there is no failed change to undo")
+	}
+	if change.From == "" || change.From == change.Target {
+		return errors.New("the mode before the change is not known; choose the mode to go back to")
+	}
+	return controller.start(change.From, true)
+}
+
+func (controller *Controller) start(target string, undo bool) error {
 	mode := controller.Profile.Modes[target]
 	if mode == nil {
 		return fmt.Errorf("there is no mode %q", target)
@@ -381,7 +404,12 @@ func (controller *Controller) Start(target string) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	controller.cancel = cancel
-	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target)}
+	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target),
+		From: controller.state.Mode}
+	if previous := controller.state.Change; undo && previous != nil {
+		change.Undo = true
+		change.From = previous.Target
+	}
 	controller.state.Change = change
 	for len(controller.manualDone) > 0 {
 		<-controller.manualDone

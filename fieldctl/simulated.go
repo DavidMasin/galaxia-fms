@@ -26,6 +26,8 @@ type SimulatedHardware struct {
 	addresses   []string
 	fmsRunning  bool
 	dsControl   bool
+	field       FieldStatus
+	firewall    bool
 	teamAp      *TeamAccessPoint
 }
 
@@ -120,6 +122,58 @@ func (sim *SimulatedHardware) SetDriverStationControl(ctx context.Context, on bo
 	}
 	sim.dsControl = on
 	return nil
+}
+
+func (sim *SimulatedHardware) FieldStatus(ctx context.Context) (*FieldStatus, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return nil, errors.New("Galaxia FMS is not running")
+	}
+	status := sim.field
+	status.DriverStationsInControl = sim.dsControl
+	return &status, nil
+}
+
+func (sim *SimulatedHardware) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return errors.New("Galaxia FMS is not running")
+	}
+	sim.field.AccessPointConfigured, sim.field.AccessPointAddress, sim.field.SwitchManaged = true, accessPoint, false
+	sim.field.AccessPointPasswordSet = sim.field.AccessPointPasswordSet || password != ""
+	return nil
+}
+
+func (sim *SimulatedHardware) LockFms(ctx context.Context, adminPassword string) (string, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return "", errors.New("Galaxia FMS is not running")
+	}
+	if len(adminPassword) < 6 {
+		return "", errors.New("the admin password needs at least 6 characters")
+	}
+	sim.field.AdminPasswordSet, sim.field.LoginsRequired = true, true
+	return "simulated-token", nil
+}
+
+func (sim *SimulatedHardware) FirewallOpen(ctx context.Context) (bool, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	return sim.firewall, nil
+}
+
+func (sim *SimulatedHardware) OpenFirewall(ctx context.Context) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.firewall = true
+	return nil
+}
+
+func (sim *SimulatedHardware) Answers(ctx context.Context, address string) bool {
+	return true
 }
 
 type simulatedRadio struct {

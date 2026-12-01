@@ -51,6 +51,10 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
 	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
+	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
+	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
@@ -179,6 +183,49 @@ func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusConflict
 		}
 		writeError(w, status, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) preflightHandler(w http.ResponseWriter, r *http.Request) {
+	preflight, err := s.controller.Preflight(r.Context(), r.PathValue("mode"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, preflight)
+}
+
+func (s *server) fixHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.Fix(r.Context(), r.PathValue("mode"), r.PathValue("fix")); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// lockHandler sets Galaxia's admin password; the field app keeps the admin token Galaxia gives it.
+func (s *server) lockHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Password string `json:"password"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	if err := s.controller.Lock(r.Context(), request.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	log.Printf("Galaxia's admin password was set from the field app")
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *server) undoHandler(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Undo of the last mode change asked for by %s", r.RemoteAddr)
+	if err := s.controller.Undo(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJson(w, http.StatusOK, map[string]bool{"started": true})

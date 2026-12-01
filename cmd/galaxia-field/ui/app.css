@@ -100,3 +100,8 @@
 .vlan-table th, .vlan-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .vlan-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .inline { display: flex; gap: 8px; align-items: center; }
+
+.checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.check { display: grid; grid-template-columns: 74px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.check .pill { justify-content: center; }
+.check-title { font-weight: 600; }

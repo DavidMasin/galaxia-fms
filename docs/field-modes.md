@@ -70,10 +70,42 @@ hold is there because a change flashes the radio. The app then runs these steps 
 4. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
    radio's `/configuration`, so the robot's radio links to it.
 5. **Start Galaxia FMS** (FMS mode).
-6. **Check everything.** The radio answers in the new mode and the FMS answers.
+6. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
+   and gives out the teams' addresses) and to leave the switch alone: "Configure the Layer 3 switch" sends Cisco
+   commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
+7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
+8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
 
-A step that finds things already right is skipped, so running a mode again is a quick check. **What changes?** on a
-mode shows the switch commands before anything is sent.
+A step that finds things already right is skipped, so running a mode again is a quick check. Moving between two
+modes with the same VLANs leaves the switch alone. **What changes?** on a mode shows the switch commands before
+anything is sent.
+
+### Checks before a change
+
+Holding a mode's button first runs the checks (**Check** shows them any time): the firmware file, whether the radio
+and the switch answer, the network adapter, the Galaxia program, Galaxia's field network settings, its admin
+password and the Windows firewall. When all are green the change starts at once; otherwise the list is shown, with
+a button for each problem the app can fix itself (Galaxia's network settings, the firewall rules, the admin
+password), and the change waits for **Switch anyway**.
+
+**The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
+and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Users.
+
+**The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
+1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
+
+### When a change fails
+
+A change that fails or is cancelled part way offers **Put it back to** the mode the field was in, which runs that
+mode's steps; the ones the failed change never reached find things right and are skipped. A radio that was being
+flashed is waited for as usual.
+
+### The setup guide
+
+The first time the field app opens it walks through the network adapter, the switch, the radio's password and
+firmware, the field devices' Wi-Fi, the firewall and Galaxia's admin password. **Setup guide** on Setup opens it
+again.
 
 ### Radio firmware files
 

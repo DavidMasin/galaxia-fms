@@ -35,6 +35,8 @@ type Profile struct {
 	Switch  SwitchSettings         `yaml:"switch" json:"switch"`
 	Adapter string                 `yaml:"network_adapter" json:"networkAdapter"`
 	Modes   map[string]*ModeConfig `yaml:"modes" json:"modes"`
+	// The first-run guide has been through once.
+	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
 	path string
 }

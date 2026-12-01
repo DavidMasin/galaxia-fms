@@ -124,6 +124,26 @@ func (controller *Controller) plan(target string) []*Step {
 		})
 	}
 
+	if mode.Fms == "start" && mode.Radio.TeamAccessPoint == nil {
+		steps = append(steps, &Step{
+			Id: "galaxia-network", Title: "Galaxia's field network",
+			Detail: "The access point set up for every match; the switch left alone",
+			run: func(ctx context.Context, step *Step) error {
+				status, err := controller.Hardware.FieldStatus(ctx)
+				if err != nil {
+					return err
+				}
+				if status.AccessPointConfigured && status.AccessPointAddress == mode.Radio.Address &&
+					!status.SwitchManaged {
+					return errSkip
+				}
+				controller.log(step, "Setting the access point at %s, and the switch to be left alone.",
+					mode.Radio.Address)
+				return controller.Hardware.SetFieldNetwork(ctx, mode.Radio.Address, profile.Radio.Password)
+			},
+		})
+	}
+
 	if mode.Fms == "start" {
 		own := mode.DriverStationsInControl()
 		title, detail := "The FMS enables robots", "Driver stations connect to the FMS"

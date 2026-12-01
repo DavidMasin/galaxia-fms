@@ -185,3 +185,36 @@ func (fms *Fms) DriverStationControl(ctx context.Context) (bool, error) {
 func (fms *Fms) SetDriverStationControl(ctx context.Context, on bool) error {
 	return fms.request(ctx, http.MethodPost, "/setup/field/driver_station_control", driverStationControl{on}, nil)
 }
+
+// FieldStatus is what Galaxia says about the settings the field's modes rely on.
+type FieldStatus struct {
+	DriverStationsInControl bool   `json:"driverStationsInControl"`
+	LoginsRequired          bool   `json:"loginsRequired"`
+	AdminPasswordSet        bool   `json:"adminPasswordSet"`
+	AccessPointConfigured   bool   `json:"accessPointConfigured"`
+	AccessPointAddress      string `json:"accessPointAddress"`
+	AccessPointPasswordSet  bool   `json:"accessPointPasswordSet"`
+	SwitchManaged           bool   `json:"switchManaged"`
+}
+
+func (fms *Fms) FieldStatus(ctx context.Context) (*FieldStatus, error) {
+	var status FieldStatus
+	err := fms.request(ctx, http.MethodGet, "/setup/field/status", nil, &status)
+	return &status, err
+}
+
+// SetFieldNetwork has Galaxia configure the access point for every match and leave the switch alone.
+func (fms *Fms) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
+	body := map[string]string{"accessPointAddress": accessPoint, "accessPointPassword": password}
+	return fms.request(ctx, http.MethodPost, "/setup/field/network", body, nil)
+}
+
+// Lock turns Galaxia's logins on with an admin password, and returns the admin API token it made for this app.
+func (fms *Fms) Lock(ctx context.Context, adminPassword string) (string, error) {
+	var answer struct {
+		Token string `json:"token"`
+	}
+	body := map[string]string{"adminPassword": adminPassword, "tokenName": "field app"}
+	err := fms.request(ctx, http.MethodPost, "/setup/field/lock", body, &answer)
+	return answer.Token, err
+}

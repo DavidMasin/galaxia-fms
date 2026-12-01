@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -28,11 +29,16 @@ import (
 //go:embed ui
 var uiFiles embed.FS
 
+var audioName = regexp.MustCompile(`^[a-z0-9_]+\.wav$`)
+
 type server struct {
 	controller *fieldctl.Controller
 	profile    *fieldctl.Profile
 	recipeDir  string
 	mutex      sync.Mutex
+	timer      fieldctl.Timer
+	timerGames []fieldctl.TimerGame
+	gamesOnce  sync.Once
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -55,6 +61,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
 	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
+	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
@@ -229,6 +238,42 @@ func (s *server) undoHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) games() []fieldctl.TimerGame {
+	s.gamesOnce.Do(func() { s.timerGames = s.profile.TimerGames() })
+	return s.timerGames
+}
+
+func (s *server) timerGetHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, map[string]any{"games": s.games(), "state": s.timer.State(), "now": time.Now()})
+}
+
+func (s *server) timerPostHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Action string `json:"action"`
+		Game   string `json:"game"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	state, err := s.timer.Do(request.Action, request.Game, time.Now())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"state": state, "now": time.Now()})
+}
+
+// audioHandler serves Galaxia's match sounds from its static/audio folder beside the app, for the practice timer.
+func (s *server) audioHandler(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !audioName.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, filepath.Join(s.profile.Resolve(filepath.Join("static", "audio")), name))
 }
 
 func (s *server) cancelHandler(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice Timer</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 18px; gap: 16px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 20px; }
+  .clock { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 28px; background: var(--panel); border: 1px solid var(--line); transition: background .3s; min-height: 0; }
+  .clock.auto { background: linear-gradient(160deg, rgba(168,85,247,.25), var(--panel)); }
+  .clock.teleop { background: linear-gradient(160deg, rgba(34,197,94,.22), var(--panel)); }
+  .clock.disabled { background: linear-gradient(160deg, rgba(245,165,36,.18), var(--panel)); }
+  .clock.over { background: linear-gradient(160deg, rgba(239,68,68,.25), var(--panel)); }
+  #phase { font-size: clamp(20px, 5vw, 40px); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  #time { font-size: clamp(90px, 26vw, 320px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #match { font-size: clamp(14px, 2.5vw, 22px); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .phases { display: flex; gap: 4px; width: min(900px, 90%); }
+  .phases div { height: 10px; border-radius: 5px; background: var(--line); position: relative; overflow: hidden; }
+  .phases div i { position: absolute; inset: 0; width: 0; background: var(--text); opacity: .8; }
+  .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .controls .btn { min-width: 120px; font-size: 18px; padding: 14px 22px; }
+  label.sound { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); white-space: nowrap; flex-direction: row; }
+  label.sound input { width: auto; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Practice timer</h1>
+  <div class="inline">
+    <select id="game"></select>
+    <label class="sound"><input type="checkbox" id="sound" checked> Sound here</label>
+  </div>
+</div>
+<div class="clock" id="clock">
+  <div id="phase">Ready</div>
+  <div id="time">0:00</div>
+  <div class="phases" id="phases"></div>
+  <div id="match"></div>
+</div>
+<div class="controls">
+  <button class="btn primary" id="start">Start</button>
+  <button class="btn" id="pause">Pause</button>
+  <button class="btn ghost" id="reset">Reset</button>
+</div>
+<div class="muted" style="text-align:center;font-size:13px">For practice in normal mode. It does not enable robots: the Driver Station does. In FMS mode, Galaxia runs the match.</div>
+<script src="timer.js"></script>
+</body>
+</html>

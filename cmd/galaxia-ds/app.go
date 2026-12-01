@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,6 +394,22 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
+	})
+	// The field app's practice timer, opened from here with the field key it needs to start and stop it.
+	mux.HandleFunc("GET /timer", func(w http.ResponseWriter, r *http.Request) {
+		address := a.fieldAddress()
+		if address == "" {
+			writeError(w, http.StatusServiceUnavailable, "the field app is not found yet")
+			return
+		}
+		a.mutex.Lock()
+		key := a.settings.FieldKey
+		a.mutex.Unlock()
+		target := "http://" + address + "/timer.html"
+		if key != "" {
+			target += "?key=" + url.QueryEscape(key)
+		}
+		http.Redirect(w, r, target, http.StatusFound)
 	})
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()

@@ -224,6 +224,15 @@ from Galaxia (the team, whether the Driver Station reached the FMS, the radio an
 trip time and lost packets, and any stop in force), and in normal mode whether a robot is linked to the field
 radio. The field app reads them from Galaxia's `/setup/field/stations`, with its admin token once logins are on.
 
+## Practice timer
+
+**Timer** in the field app (and **Practice timer** in the driver station app) opens a match timer for practice in
+normal mode, when Galaxia is not running matches: pick a game (the built-in ones, or any in the `games` folder
+beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
+`static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
+driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
+enable robots: the Driver Station does.
+
 ## Wireless field devices
 
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,

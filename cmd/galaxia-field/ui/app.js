@@ -51,7 +51,7 @@ $("#modal-close").onclick = closeModal;
 $("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") closeModal(); });
 
 // Tabs.
-for (const tab of document.querySelectorAll(".tab")) {
+for (const tab of document.querySelectorAll(".tab[data-tab]")) {
   tab.onclick = () => showTab(tab.dataset.tab);
 }
 function showTab(name) {

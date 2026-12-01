@@ -69,7 +69,20 @@ Nothing outside `games/` may name a scoring element, phase or rule of a particul
   is `auto`. Before the match and during the countdown they are held disabled in the mode of the first phase.
   Station E-stop, A-stop
   (autonomous phases only) and bypass mask the enable as before. An E-stop stays latched for as long as the
-  state is `InMatch`.
+  state is `InMatch` (and during `Countdown`, until the countdown sees it and calls the start off).
+- A station is stopped by its PLC button, by a field device bound to its stop, or in software from the team
+  E-stop display (`/displays/team_estop?station=R1`, one touch screen per station). The display's E-STOP works
+  during `Countdown` and `InMatch` (`Arena.EStop`). Its A-STOP works before the match, during a timeout, during
+  `Countdown` and during an autonomous phase (`Arena.AStop`). An A-stop made before the match
+  (`AllianceStation.PreMatchAStop`) does not keep the match from starting: it keeps the robot disabled through
+  the autonomous phases, and the team can release it from the display until the match starts
+  (`Arena.ReleaseAStop`). It does not carry over to a different team, and a held physical A-stop always wins:
+  letting go of the button releases a software A-stop made before the match too. Without a PLC, the arena loop
+  releases software stops at the same points as it releases the PLC's.
+- The display shows its buttons to anyone, but only a login with the admin or referee role (or no logins at all)
+  can use them; it says so with a banner and a link to log in. A login made from the display lasts 16 hours,
+  across browser restarts; other logins are unchanged. Every stop command is logged with the display that sent
+  it.
 - On entering a phase: fire its `at: start` cues, run `phase_start` triggers, publish `match.phase_changed`.
   On leaving: fire `at: end` cues, run `phase_end` triggers. Cues with `remaining`/`elapsed` fire when their
   offset passes. A cue plays its sound, runs triggers bound to its id, and publishes `match.cue`. If the arena

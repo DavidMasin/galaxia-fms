@@ -177,7 +177,12 @@ type AllianceStation struct {
 	Team         *model.Team
 	WifiStatus   network.TeamWifiStatus
 	aStopReset   bool
-	GameData     string
+	// Whether a physical A-stop (the PLC's button or a field device) was held on the last pass of the arena loop.
+	physicalAStop bool
+	// Set while the A-stop is one made in software before the match (or as it starts), which stays latched until the
+	// autonomous phases are over and can be released by the team until the match starts.
+	PreMatchAStop bool
+	GameData      string
 }
 
 // Creates the arena and sets it to its initial state.
@@ -1084,6 +1089,15 @@ func (arena *Arena) assignTeam(teamId int, station string) error {
 	// Force the A-stop to be reset by the new team if it is already pressed (if the PLC is enabled).
 	arena.AllianceStations[station].aStopReset = !arena.Plc.IsEnabled()
 
+	// An A-stop made before the match belongs to the team that made it, so it does not carry over to a different team.
+	// A substitution during the match keeps the A-stop, so that it is not released during the autonomous phases.
+	if currentTeam := arena.AllianceStations[station].Team; isBeforeMatch(arena.MatchState) &&
+		(currentTeam == nil || currentTeam.Id != teamId) {
+		// A physical button that is still held keeps the A-stop.
+		arena.AllianceStations[station].AStop = arena.AllianceStations[station].physicalAStop
+		arena.AllianceStations[station].PreMatchAStop = false
+	}
+
 	// Do nothing if the station is already assigned to the requested team.
 	dsConn := arena.AllianceStations[station].DsConn
 	if dsConn != nil && dsConn.TeamId == teamId {
@@ -1436,14 +1450,14 @@ func (arena *Arena) logExpressionError(expression *gamedef.Expr, what string, er
 func (arena *Arena) handlePlcInputOutput() {
 	deviceStops := arena.Devices.Stops()
 	if !arena.Plc.IsEnabled() {
-		// Without a PLC the stations are left alone, as in Cheesy Arena, except those a device can stop.
+		// Without a PLC the only physical stops are those of field devices. Stops can still be made in software (the
+		// team E-stop displays), so every station's stops are latched and released at the same points as with a PLC.
 		if deviceStops.FieldStop && !arena.matchAborted {
 			arena.AbortMatch()
 		}
-		for stationId, stop := range deviceStops.Stations {
-			if _, ok := arena.AllianceStations[stationId]; ok {
-				arena.handleTeamStop(stationId, stop.EStop, stop.AStop)
-			}
+		for stationId := range arena.AllianceStations {
+			stop := deviceStops.Stations[stationId]
+			arena.handleTeamStop(stationId, stop.EStop, stop.AStop)
 		}
 		return
 	}
@@ -1516,21 +1530,99 @@ func (arena *Arena) ToggleBypass(station string) error {
 	return nil
 }
 
+// EStop latches the emergency stop of the given station, as its E-stop button would, while a match is starting or
+// running. It stays latched until the match is over.
+func (arena *Arena) EStop(station string) error {
+	if arena.MatchState != Countdown && arena.MatchState != InMatch {
+		return fmt.Errorf("cannot E-stop robot when a match is not in progress")
+	}
+	if _, ok := arena.AllianceStations[station]; !ok {
+		return fmt.Errorf("Invalid alliance station '%s'.", station)
+	}
+	arena.AllianceStations[station].EStop = true
+	arena.ArenaStatusNotifier.Notify()
+	return nil
+}
+
+// isBeforeMatch reports whether the given match state is before the match (including during and after a timeout),
+// when a team can latch or release an A-stop in software.
+func isBeforeMatch(state MatchState) bool {
+	return state == PreMatch || state == TimeoutActive || state == PostTimeout
+}
+
+// AStop latches the autonomous stop of the given station before the match, during the countdown or during an
+// autonomous phase. One made before the match keeps the robot disabled for the whole of the autonomous phases:
+// handleTeamStop releases it once they are over.
+func (arena *Arena) AStop(station string) error {
+	if _, ok := arena.AllianceStations[station]; !ok {
+		return fmt.Errorf("Invalid alliance station '%s'.", station)
+	}
+	inAuto := arena.inAutoPhase()
+	if !isBeforeMatch(arena.MatchState) && arena.MatchState != Countdown && !inAuto {
+		return fmt.Errorf("cannot A-stop robot after the autonomous period")
+	}
+	allianceStation := arena.AllianceStations[station]
+	if !inAuto {
+		allianceStation.PreMatchAStop = true
+	}
+	allianceStation.AStop = true
+	arena.ArenaStatusNotifier.Notify()
+	return nil
+}
+
+// ReleaseAStop releases an A-stop made in software before the match, so that a team can undo it until the match
+// starts. An A-stop held by a physical button cannot be released this way.
+func (arena *Arena) ReleaseAStop(station string) error {
+	if _, ok := arena.AllianceStations[station]; !ok {
+		return fmt.Errorf("Invalid alliance station '%s'.", station)
+	}
+	if !isBeforeMatch(arena.MatchState) {
+		return fmt.Errorf("cannot release A-stop once the match has started")
+	}
+	allianceStation := arena.AllianceStations[station]
+	// The physical button and the software latch can both be active at once. Releasing the latch while the button is
+	// held would clear the A-stop until the next pass of the arena loop, during which the match could start.
+	if allianceStation.physicalAStop || (!allianceStation.PreMatchAStop && allianceStation.AStop) {
+		return fmt.Errorf("cannot release an A-stop that is held by the physical button")
+	}
+	if !allianceStation.PreMatchAStop {
+		// Nothing to release.
+		return nil
+	}
+	allianceStation.AStop = false
+	allianceStation.PreMatchAStop = false
+	arena.ArenaStatusNotifier.Notify()
+	return nil
+}
+
 func (arena *Arena) handleTeamStop(station string, eStopState, aStopState bool) {
 	allianceStation := arena.AllianceStations[station]
 	if eStopState {
 		allianceStation.EStop = true
-	} else if arena.MatchState != InMatch {
+	} else if arena.MatchState != InMatch && arena.MatchState != Countdown {
 		// Keep the E-stop latched until the match is over. This asks the state rather than the clock: right after
-		// the start the clock can still read zero, and a robot stopped then must stay stopped.
+		// the start the clock can still read zero, and a robot stopped then must stay stopped. One made during the
+		// countdown is kept until the countdown sees it and calls the start off.
 		allianceStation.EStop = false
 	}
+	if allianceStation.physicalAStop && !aStopState {
+		// The physical button always wins over the software A-stop, so letting go of it also releases one made in
+		// software before the match. During an autonomous phase the A-stop still stays latched until the phase is over.
+		allianceStation.PreMatchAStop = false
+	}
+	allianceStation.physicalAStop = aStopState
 	if aStopState {
 		allianceStation.AStop = true
 	} else if !arena.inAutoPhase() {
-		// Keep the A-stop latched until the autonomous period is over.
-		allianceStation.AStop = false
+		// Keep the A-stop latched until the autonomous period is over, including one made in software before the
+		// match.
 		allianceStation.aStopReset = true
+		holdPreMatchAStop := allianceStation.PreMatchAStop &&
+			(isBeforeMatch(arena.MatchState) || arena.MatchState == Countdown)
+		if !holdPreMatchAStop {
+			allianceStation.AStop = false
+			allianceStation.PreMatchAStop = false
+		}
 	}
 }
 

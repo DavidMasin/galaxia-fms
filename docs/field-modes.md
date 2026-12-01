@@ -55,6 +55,21 @@ While it is on, the FMS's E-stops and A-stops do nothing: the driver station app
 Station's space bar instead, and Match Play says that the driver stations are in control. A profile saved before
 this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
+**Why the VLANs stay.** It is the same firmware as FMS mode, so nothing is flashed between the two. What decides who
+enables a robot is whether its Driver Station reaches the FMS: one that opens its connection to `10.0.100.5` hands
+enabling to the FMS, one that cannot runs on its own. The VLANs do not decide that, and taking them away would not
+work with this access point:
+
+- The access point puts each team's SSID in its station's VLAN (10 to 60) and gives out that team's `10.TE.AM.x`
+  addresses there. A station port in the field VLAN instead would leave its Driver Station on the field network,
+  with no address from the access point and no way to the robot, which is in another VLAN.
+- On the field network a Driver Station is closer to the FMS, not further from it, and it would share that network
+  with the field devices and the switch's own page.
+- On the ProCurve 1700-24 every VLAN change is clicks on its web page, so each switch between the two modes would
+  be several minutes of clicking instead of one Galaxia setting.
+
+A network where every port reaches every other port is normal mode: the ordinary radio firmware, one team's robot.
+
 ## Switching
 
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The

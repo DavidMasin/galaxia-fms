@@ -1417,3 +1417,11 @@ David asked for a GitHub release of what is on `main` (v1.1.0; v1.0.0 was the on
   when it exists and the old fixed text otherwise. `docs/releases/v1.1.0.md` lists the changes since v1.0.0.
 - **VERSION** set to `1.1.0` in a separate commit once CI passed, which starts the release workflow.
 - The release workflow does not embed icons in the .exe files (no rsrc step); that is still not approved.
+
+## 2026-12-01 Why driver-station control keeps the VLANs
+
+David asked whether the third mode (driver stations in control) should be the field without VLANs rather than
+another firmware. It already uses the same firmware as FMS mode; what hands enabling to each Driver Station is
+Galaxia turning it away, not the VLANs. Removing the VLANs would leave Driver Stations on the field network, cut off
+from their robots in the access point's team VLANs, and cost minutes of ProCurve clicks per switch. No code change;
+docs/field-modes.md explains it. Not tested on the field hardware.

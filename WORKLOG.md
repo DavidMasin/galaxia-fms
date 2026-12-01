@@ -1245,3 +1245,13 @@ mistyped one is an error rather than quietly replaced. The images themselves are
 Vivid-Hosting's downloads end in `.img.enc` (David's: `VH-109_AP_PRACTICE_1.2.9-02102025.FROM_1_2_X.img.enc` and `VH-109_2.0.1-02062026.FROM_1_2_X.img.enc`), so that ending is accepted and the test uses those names.
 
 **Not checked:** a real flash.
+
+## 2026-12-01 A switch port for wireless field devices
+
+David asked how to connect a Raspberry Pi or Arduino, preferring wireless. The VH-109 is for robots, so field
+devices join their own 2.4 GHz access point, plugged into a new default port role, `devices` (port 9), which stays
+untagged in VLAN 100 with the FMS in both modes. A profile saved before this gets the port when the app next starts,
+if port 9 is free. docs/field-modes.md has a "Wireless field devices" section.
+
+**Checked:** the ProCurve command tests (now `untagged 7-9` and `1-9`), a test that an old profile gains the port,
+`go vet`, `go test` for the field apps. **Not checked:** a real access point on the ProCurve.

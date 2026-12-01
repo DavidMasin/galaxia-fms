@@ -152,12 +152,15 @@ var StationRoles = []string{"red1", "red2", "red3", "blue1", "blue2", "blue3"}
 // each station in its own VLAN, 10 to 60, tagged to the access point; normal mode puts every port in VLAN 100.
 func DefaultProfile() *Profile {
 	stationVlans := []int{10, 20, 30, 40, 50, 60}
-	ports := map[string]int{"ap": 7, "fms": 8}
+	// "devices" is for a 2.4 GHz access point that field devices (ESP32s, Raspberry Pis) join: it stays on the
+	// FMS's network in both modes.
+	ports := map[string]int{"ap": 7, "fms": 8, "devices": 9}
 	fmsVlans := map[string]PortVlans{
-		"ap":  {Untagged: 100, Tagged: stationVlans},
-		"fms": {Untagged: 100},
+		"ap":      {Untagged: 100, Tagged: stationVlans},
+		"fms":     {Untagged: 100},
+		"devices": {Untagged: 100},
 	}
-	normalVlans := map[string]PortVlans{"ap": {Untagged: 100}, "fms": {Untagged: 100}}
+	normalVlans := map[string]PortVlans{"ap": {Untagged: 100}, "fms": {Untagged: 100}, "devices": {Untagged: 100}}
 	for i, role := range StationRoles {
 		ports[role] = i + 1
 		fmsVlans[role] = PortVlans{Untagged: stationVlans[i]}
@@ -224,7 +227,33 @@ func LoadProfile(path string) (*Profile, error) {
 	if err = profile.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
+	if profile.addDevicesPort() {
+		return profile, profile.Save()
+	}
 	return profile, nil
+}
+
+// addDevicesPort gives a profile saved before the field devices' port existed that port, when the default port
+// for it is free, in VLAN 100 in every mode.
+func (profile *Profile) addDevicesPort() bool {
+	defaults := DefaultProfile()
+	port := defaults.Switch.Ports["devices"]
+	if _, ok := profile.Switch.Ports["devices"]; ok || profile.Switch.Ports == nil {
+		return false
+	}
+	for _, used := range profile.Switch.Ports {
+		if used == port {
+			return false
+		}
+	}
+	profile.Switch.Ports["devices"] = port
+	for _, mode := range profile.Modes {
+		if mode.Switch.Ports == nil {
+			mode.Switch.Ports = map[string]PortVlans{}
+		}
+		mode.Switch.Ports["devices"] = PortVlans{Untagged: 100}
+	}
+	return true
 }
 
 // Save writes the profile back to where it was read from.

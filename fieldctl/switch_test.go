@@ -19,7 +19,7 @@ func TestProCurveCommandsFmsMode(t *testing.T) {
 	commands := strings.Join(ProCurveCommands(DefaultProfile(), "fms"), "\n")
 	// The field VLAN keeps the FMS computer and carries the access point untagged; each station gets its VLAN,
 	// tagged to the access point.
-	assert.Contains(t, commands, "vlan 100\nname \"FIELD\"\nuntagged 7-8\nexit")
+	assert.Contains(t, commands, "vlan 100\nname \"FIELD\"\nuntagged 7-9\nexit")
 	assert.Contains(t, commands, "vlan 10\nname \"RED1\"\nuntagged 1\ntagged 7\nexit")
 	assert.Contains(t, commands, "vlan 60\nname \"BLUE3\"\nuntagged 6\ntagged 7\nexit")
 	assert.True(t, strings.HasPrefix(commands, "configure\n"))
@@ -29,7 +29,7 @@ func TestProCurveCommandsFmsMode(t *testing.T) {
 func TestProCurveCommandsNormalMode(t *testing.T) {
 	commands := strings.Join(ProCurveCommands(DefaultProfile(), "normal"), "\n")
 	// Every port goes to the field VLAN, and the access point stops carrying the station VLANs.
-	assert.Contains(t, commands, "vlan 100\nname \"FIELD\"\nuntagged 1-8\nexit")
+	assert.Contains(t, commands, "vlan 100\nname \"FIELD\"\nuntagged 1-9\nexit")
 	assert.Contains(t, commands, "vlan 10\nname \"RED1\"\nno tagged 7\nexit")
 	assert.NotContains(t, commands, "\ntagged ")
 	// The VLAN that gains ports comes first, so no port is ever left without an untagged VLAN.

@@ -21,7 +21,7 @@ const (
 )
 
 var (
-	firmwareExtension    = regexp.MustCompile(`(?i)\.(img|bin|tar|age)$`)
+	firmwareExtension    = regexp.MustCompile(`(?i)\.(img|bin|tar|age|enc)$`)
 	accessPointImageName = regexp.MustCompile(`(?i)practice|offseason|(^|[^a-z])ap([^a-z]|$)|access.?point`)
 )
 
@@ -42,7 +42,7 @@ func (profile *Profile) Firmware(modeId string) (path, checksum string, err erro
 		if accessPoint {
 			kind = "the practice access point firmware"
 		}
-		return "", "", fmt.Errorf("no firmware for %s: put %s (.img) in the firmware folder beside the app, "+
+		return "", "", fmt.Errorf("no firmware for %s: put %s (.img.enc) in the firmware folder beside the app, "+
 			"or choose it on Setup", mode.Title, kind)
 	}
 	if _, err = os.Stat(path); err != nil {

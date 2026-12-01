@@ -67,7 +67,7 @@ mode shows the switch commands before anything is sent.
 Download both from Vivid-Hosting: the practice access point variant for FMS mode
 ([FMS AP firmware releases](https://frc-radio.vivid-hosting.net/access-points/fms-ap-firmware-releases)) and the
 ordinary VH-109 firmware for normal mode
-([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). Put both `.img` files in a
+([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). Put both image files in a
 `firmware` folder beside `galaxia-field.exe`. The app tells them apart by name: a name with "practice", "AP" or
 "access point" in it is the FMS mode image, any other is the normal mode image. Choosing a file for a mode on Setup
 works too, and wins.

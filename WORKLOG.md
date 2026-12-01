@@ -1242,4 +1242,6 @@ mistyped one is an error rather than quietly replaced. The images themselves are
 (Vivid-Hosting distributes them, and they are over 30 MB).
 
 **Checked:** a test for finding both images by name and their checksums; `go vet`, `go test` for the field apps.
+Vivid-Hosting's downloads end in `.img.enc` (David's: `VH-109_AP_PRACTICE_1.2.9-02102025.FROM_1_2_X.img.enc` and `VH-109_2.0.1-02062026.FROM_1_2_X.img.enc`), so that ending is accepted and the test uses those names.
+
 **Not checked:** a real flash.

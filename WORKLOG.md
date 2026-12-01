@@ -1404,3 +1404,16 @@ the A-stop (the server refuses it); fixing that means sending the button's state
 
 Commits `56d57d9` (the additions) and `d3de727` (the merge with `origin/main`), run 46681420905: all seven jobs
 passed, the race detector among them.
+
+## 2026-12-01 18:10 - Release v1.1.0
+
+David asked for a GitHub release of what is on `main` (v1.1.0; v1.0.0 was the only release).
+
+- **Flaky test fixed first.** CI on `41fe76a` failed `TestDriverStationsInControlMode` (mode still `fms-ds` after
+  the change back to `fms` was done). `Controller.run` marked a change finished before reading the field again, so
+  for a moment the change showed done with the old mode. It now refreshes first, then marks the change finished.
+  `go test ./fieldctl -count=20` and `-race -count=3` pass, and `go test ./...` passes.
+- **Release notes in the repo.** `docs/releases/<version>.md` holds a version's notes; the release workflow uses it
+  when it exists and the old fixed text otherwise. `docs/releases/v1.1.0.md` lists the changes since v1.0.0.
+- **VERSION** set to `1.1.0` in a separate commit once CI passed, which starts the release workflow.
+- The release workflow does not embed icons in the .exe files (no rsrc step); that is still not approved.

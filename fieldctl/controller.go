@@ -527,6 +527,9 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			break
 		}
 	}
+	// Read the field again before the change is shown as finished, so that whoever sees it finished also sees the
+	// mode it left the field in.
+	controller.Refresh(context.Background())
 	controller.update(func(state *FieldState) {
 		change.Finished = time.Now()
 		switch {
@@ -538,7 +541,6 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			change.State = "done"
 		}
 	})
-	controller.Refresh(context.Background())
 }
 
 // errSkip ends a step that had nothing to do.

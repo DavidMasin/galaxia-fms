@@ -33,6 +33,8 @@ type Hardware interface {
 	// Galaxia's field settings, and setting up the network its FMS mode uses.
 	FieldStatus(ctx context.Context) (*FieldStatus, error)
 	SetFieldNetwork(ctx context.Context, accessPoint, password string) error
+	// StationHealth is each station's driver station and robot link, from Galaxia.
+	StationHealth(ctx context.Context) ([]StationHealth, error)
 	// LockFms turns Galaxia's logins on with an admin password and returns an admin API token for this app.
 	LockFms(ctx context.Context, adminPassword string) (string, error)
 	// Whether the firewall lets driver stations, devices and phones reach this computer, and opening it.
@@ -207,4 +209,8 @@ func (real *RealHardware) Answers(ctx context.Context, address string) bool {
 
 func (real *RealHardware) LockFms(ctx context.Context, adminPassword string) (string, error) {
 	return NewFms(real.Profile.Fms).Lock(ctx, adminPassword)
+}
+
+func (real *RealHardware) StationHealth(ctx context.Context) ([]StationHealth, error) {
+	return NewFms(real.Profile.Fms).StationHealth(ctx)
 }

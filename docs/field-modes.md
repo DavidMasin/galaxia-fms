@@ -217,6 +217,13 @@ The field app's API is open to the driver station app on the field network, as G
 set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
 open on the FMS computer.
 
+### Live health beside the stops
+
+Under the stop buttons the driver station app shows its station's links, refreshed every second: in the FMS modes
+from Galaxia (the team, whether the Driver Station reached the FMS, the radio and robot links, battery voltage,
+trip time and lost packets, and any stop in force), and in normal mode whether a robot is linked to the field
+radio. The field app reads them from Galaxia's `/setup/field/stations`, with its admin token once logins are on.
+
 ## Wireless field devices
 
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,

@@ -53,3 +53,14 @@ func TestFieldNetworkAndLock(t *testing.T) {
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), `"adminPasswordSet":true`)
 }
+
+func TestFieldStations(t *testing.T) {
+	web := setupTestWeb(t)
+	recorder := web.getHttpResponse("/setup/field/stations")
+	assert.Equal(t, 200, recorder.Code)
+	var stations []map[string]any
+	assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &stations))
+	assert.Len(t, stations, 6)
+	assert.Equal(t, "R1", stations[0]["station"])
+	assert.Equal(t, false, stations[0]["driverStation"])
+}

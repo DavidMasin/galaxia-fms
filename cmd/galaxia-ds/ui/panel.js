@@ -39,9 +39,33 @@ async function refresh() {
     const field = data.field && data.field.state;
     const mode = field && (field.modes || []).find((m) => m.id === field.mode);
     document.getElementById("field").textContent = mode ? `${field.fieldName} · ${mode.title}` : "Field app not found";
+    showHealth(field, data.station);
   } catch (error) {
     document.getElementById("route-text").textContent = "App closed";
   }
 }
 refresh();
 setInterval(refresh, 1000);
+
+// The station's links, beside the stops: from Galaxia in the FMS modes, from the field radio in normal mode.
+function showHealth(field, stationId) {
+  const items = [];
+  const item = (level, text) => items.push(`<span class="item ${level}"><span class="dot"></span>${text}</span>`);
+  const health = field && (field.health || []).find((station) => station.station === stationId);
+  if (health) {
+    if (health.team) item("ok", "Team " + health.team);
+    item(health.driverStation ? "ok" : "warn", health.driverStation ? "DS linked" : "DS not on the FMS");
+    item(health.radioLinked ? "ok" : "bad", health.radioLinked ? "Radio" : "No radio");
+    item(health.robotLinked ? "ok" : "bad", health.robotLinked ? "Robot" : "No robot");
+    if (health.robotLinked) {
+      item(health.battery >= 12 ? "ok" : health.battery >= 11 ? "warn" : "bad", health.battery.toFixed(1) + " V");
+      item(health.tripTimeMs <= 20 ? "ok" : "warn", health.tripTimeMs + " ms");
+      item(health.missedPackets === 0 ? "ok" : "warn", health.missedPackets + " lost");
+    }
+    if (health.eStop) item("bad", "E-stopped");
+    if (health.aStop) item("warn", "A-stopped");
+  } else if (field && field.radio && field.radio.reachable) {
+    item(field.radio.linked > 0 ? "ok" : "bad", field.radio.linked > 0 ? "Robot linked to the field radio" : "No robot on the field radio");
+  }
+  document.getElementById("health").innerHTML = items.join("");
+}

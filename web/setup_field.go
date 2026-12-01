@@ -19,6 +19,51 @@ func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/field/status", web.fieldStatusHandler)
 	mux.HandleFunc("POST /setup/field/network", web.fieldNetworkPostHandler)
 	mux.HandleFunc("POST /setup/field/lock", web.fieldLockPostHandler)
+	mux.HandleFunc("GET /setup/field/stations", web.fieldStationsHandler)
+}
+
+// stationHealth is one station's link to its driver station and robot, for the driver station app.
+type stationHealth struct {
+	Station        string  `json:"station"`
+	Team           int     `json:"team"`
+	DriverStation  bool    `json:"driverStation"`
+	RadioLinked    bool    `json:"radioLinked"`
+	RobotLinked    bool    `json:"robotLinked"`
+	Battery        float64 `json:"battery"`
+	TripTimeMs     int     `json:"tripTimeMs"`
+	MissedPackets  int     `json:"missedPackets"`
+	SignalNoise    int     `json:"signalNoise"`
+	Bypassed       bool    `json:"bypassed"`
+	EStop          bool    `json:"eStop"`
+	AStop          bool    `json:"aStop"`
+	SecondsSinceUp float64 `json:"secondsSinceRobotLink"`
+}
+
+func (web *Web) fieldStationsHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	stations := []stationHealth{}
+	for _, id := range []string{"R1", "R2", "R3", "B1", "B2", "B3"} {
+		station := web.arena.AllianceStations[id]
+		if station == nil {
+			continue
+		}
+		health := stationHealth{Station: id, Bypassed: station.Bypass, EStop: station.EStop, AStop: station.AStop,
+			SignalNoise: station.WifiStatus.SignalNoiseRatio}
+		if station.Team != nil {
+			health.Team = station.Team.Id
+		}
+		if ds := station.DsConn; ds != nil {
+			health.DriverStation = true
+			health.RadioLinked, health.RobotLinked = ds.RadioLinked, ds.RobotLinked
+			health.Battery, health.TripTimeMs, health.MissedPackets = ds.BatteryVoltage, ds.DsRobotTripTimeMs,
+				ds.MissedPacketCount
+			health.SecondsSinceUp = ds.SecondsSinceLastRobotLink
+		}
+		stations = append(stations, health)
+	}
+	writeJson(w, http.StatusOK, stations)
 }
 
 // fieldStatus is what the field app's checks read.

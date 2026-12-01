@@ -159,6 +159,21 @@ func (sim *SimulatedHardware) LockFms(ctx context.Context, adminPassword string)
 	return "simulated-token", nil
 }
 
+// StationHealth pretends team 5987's driver station and robot are linked at Red 1.
+func (sim *SimulatedHardware) StationHealth(ctx context.Context) ([]StationHealth, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return nil, errors.New("Galaxia FMS is not running")
+	}
+	stations := []StationHealth{{Station: "R1", Team: 5987, DriverStation: !sim.dsControl, RadioLinked: true,
+		RobotLinked: !sim.dsControl, Battery: 12.4, TripTimeMs: 4, SignalNoise: 38}}
+	for _, id := range []string{"R2", "R3", "B1", "B2", "B3"} {
+		stations = append(stations, StationHealth{Station: id})
+	}
+	return stations, nil
+}
+
 func (sim *SimulatedHardware) FirewallOpen(ctx context.Context) (bool, error) {
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()

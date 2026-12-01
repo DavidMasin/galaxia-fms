@@ -55,17 +55,19 @@ type Change struct {
 type FieldState struct {
 	FieldName string `json:"fieldName"`
 	// The mode the field looks to be in, from the radio; "" when it cannot tell.
-	Mode       string         `json:"mode"`
-	Modes      []ModeView     `json:"modes"`
-	Radio      RadioView      `json:"radio"`
-	Switch     SwitchView     `json:"switch"`
-	Computer   ComputerView   `json:"computer"`
-	Fms        FmsView        `json:"fms"`
-	Change     *Change        `json:"change"`
-	Simulated  bool           `json:"simulated"`
-	Checked    time.Time      `json:"checked"`
-	Stations   []string       `json:"stations"`
-	Automation AutomationView `json:"automation"`
+	Mode     string       `json:"mode"`
+	Modes    []ModeView   `json:"modes"`
+	Radio    RadioView    `json:"radio"`
+	Switch   SwitchView   `json:"switch"`
+	Computer ComputerView `json:"computer"`
+	Fms      FmsView      `json:"fms"`
+	Change   *Change      `json:"change"`
+	// Each station's driver station and robot link, from Galaxia, while it runs.
+	Health     []StationHealth `json:"health,omitempty"`
+	Simulated  bool            `json:"simulated"`
+	Checked    time.Time       `json:"checked"`
+	Stations   []string        `json:"stations"`
+	Automation AutomationView  `json:"automation"`
 }
 
 type ModeView struct {
@@ -203,8 +205,18 @@ func (controller *Controller) update(change func(state *FieldState)) {
 	controller.publish()
 }
 
-// Run watches the field every few seconds until ctx ends.
+// Run watches the field every few seconds until ctx ends, and the stations' health every second.
 func (controller *Controller) Run(ctx context.Context) {
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+			controller.refreshHealth(ctx)
+		}
+	}()
 	for {
 		controller.Refresh(ctx)
 		select {
@@ -299,6 +311,10 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	}
 	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
 		DriverStationUrl: profile.Fms.DriverStationUrl}
+	var health []StationHealth
+	if fms.Running {
+		health, _ = controller.Hardware.StationHealth(ctx)
+	}
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()
@@ -308,6 +324,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		state.Radio = radio
 		state.Computer = computer
 		state.Fms = fms
+		state.Health = health
 		state.Checked = time.Now()
 		state.Stations = StationRoles
 		state.Switch = SwitchView{
@@ -326,6 +343,21 @@ func (controller *Controller) Refresh(ctx context.Context) {
 			})
 		}
 	})
+}
+
+// refreshHealth reads the stations' health from Galaxia while it runs.
+func (controller *Controller) refreshHealth(ctx context.Context) {
+	controller.mutex.Lock()
+	running := controller.state.Fms.Running
+	controller.mutex.Unlock()
+	if !running {
+		return
+	}
+	health, err := controller.Hardware.StationHealth(ctx)
+	if err != nil {
+		return
+	}
+	controller.update(func(state *FieldState) { state.Health = health })
 }
 
 // blocker says what keeps a mode change from starting, found before anything is touched.

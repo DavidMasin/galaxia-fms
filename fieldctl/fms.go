@@ -218,3 +218,25 @@ func (fms *Fms) Lock(ctx context.Context, adminPassword string) (string, error) 
 	err := fms.request(ctx, http.MethodPost, "/setup/field/lock", body, &answer)
 	return answer.Token, err
 }
+
+// StationHealth is one station's link to its driver station and robot, as Galaxia sees it.
+type StationHealth struct {
+	Station       string  `json:"station"`
+	Team          int     `json:"team"`
+	DriverStation bool    `json:"driverStation"`
+	RadioLinked   bool    `json:"radioLinked"`
+	RobotLinked   bool    `json:"robotLinked"`
+	Battery       float64 `json:"battery"`
+	TripTimeMs    int     `json:"tripTimeMs"`
+	MissedPackets int     `json:"missedPackets"`
+	SignalNoise   int     `json:"signalNoise"`
+	Bypassed      bool    `json:"bypassed"`
+	EStop         bool    `json:"eStop"`
+	AStop         bool    `json:"aStop"`
+}
+
+func (fms *Fms) StationHealth(ctx context.Context) ([]StationHealth, error) {
+	var stations []StationHealth
+	err := fms.request(ctx, http.MethodGet, "/setup/field/stations", nil, &stations)
+	return stations, err
+}

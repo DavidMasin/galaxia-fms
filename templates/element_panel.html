@@ -1,0 +1,37 @@
+{{/*
+A phone or tablet as a field element: a device of its own with a +1 button, a hold button and a light. It cannot
+start a match.
+*/}}
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Field Element - {{.EventSettings.Name}} - Galaxia FMS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#0b1120">
+    <link rel="shortcut icon" href="/static/img/favicon.ico">
+    <link rel="stylesheet" href="/static/css/element_panel.css"/>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div id="name">Field element</div>
+        <div id="status" class="status">Connecting…</div>
+      </div>
+      <div id="match">
+        <div id="matchTime">–</div>
+        <div id="matchPhase"></div>
+      </div>
+    </header>
+    <main>
+      <button id="count" class="big"><span class="plus">+1</span><span id="total">0</span></button>
+      <button id="hold" class="hold">Hold</button>
+      <div id="light" class="light"><span>Light</span></div>
+    </main>
+    <footer>
+      <button id="rename" class="link">Rename</button>
+      <span id="deviceId"></span>
+      <span>Cannot start a match</span>
+    </footer>
+    <script src="/static/js/element_panel.js"></script>
+  </body>
+</html>

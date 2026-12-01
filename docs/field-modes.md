@@ -230,6 +230,10 @@ no Wi-Fi, such as an Arduino Uno, plugs into the FMS computer's USB instead ([US
 The kits: [ESP32 / Arduino](../sdk/arduino/), [Pico W](../sdk/micropython/), [Raspberry Pi /
 Python](../sdk/python/).
 
+Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: scoring and referee panels,
+displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
+a light) that can never start a match ([devices.md](devices.md#phones-and-tablets-as-field-elements)).
+
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
 

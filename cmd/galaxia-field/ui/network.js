@@ -451,7 +451,10 @@
       teamRow.classList.toggle("hidden", rule.network !== "team");
       networkHint.textContent = hint(networkChoices, rule.network);
     };
-    const networkSelect = choiceSelect(networkChoices, rule.network, (value) => { rule.network = value; showExtra(); });
+    // A 1700 cannot switch a port off, and a port cannot follow a team on a switch set by hand.
+    const choices = map.switch.driver === "hp1700"
+      ? networkChoices.filter(([id]) => id !== "off" && id !== "team") : networkChoices;
+    const networkSelect = choiceSelect(choices, rule.network, (value) => { rule.network = value; showExtra(); });
     networkSelect.disabled = roleLocked;
     const galaxiaHint = el("span", { class: "net-help" }, hint(galaxiaChoices, rule.galaxia));
     const appHint = el("span", { class: "net-help" }, hint(fieldAppChoices, rule.fieldApp));
@@ -594,15 +597,29 @@
 
   function applyToSwitch() {
     if (map.apply.manual) {
+      const steps = map.apply.log && map.apply.log.length ? map.apply.log : map.commands;
       modal("Set the switch by hand", el("div", {},
-        el("p", {}, "The switch is set up by hand. Type these on its command line, or set the same VLANs on its web page:"),
-        el("pre", { class: "net-commands" }, map.commands.join("\n"))),
+        map.switch.driver === "hp1700"
+          ? el("p", {}, "The ProCurve 1700 only has a web page. Make these changes on it; the app reads the switch and marks them done by itself once it matches.")
+          : el("p", {}, "The switch is set up by hand. Type these on its command line, or set the same VLANs on its web page:"),
+        map.switch.driver === "hp1700"
+          ? el("ol", { class: "net-steps" }, ...steps.map((line) => el("li", {}, line)))
+          : el("pre", { class: "net-commands" }, steps.join("\n"))),
       [el("button", { class: "btn", onclick: closeModal }, "Later"),
         el("button", { class: "btn primary", onclick: async () => {
           closeModal();
           map = await api("/api/network/confirm", { method: "POST" });
           render();
         } }, "I've done it")]);
+      return;
+    }
+    if (map.switch.driver === "hp1700") {
+      api("/api/network/apply", { method: "POST" }).then(() => setTimeout(async () => {
+        map = await api("/api/network");
+        render();
+        if (map.apply.manual) applyToSwitch();
+        else toast("The switch already has these rules.");
+      }, 800)).catch((error) => toast(error.message, true));
       return;
     }
     modal("Apply the rules to the switch", el("div", {},

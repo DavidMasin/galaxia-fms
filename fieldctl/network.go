@@ -241,6 +241,10 @@ func (profile *Profile) validateNetwork() []string {
 		if role := profile.roleOfPort(port); role != "" && rule.Network != NetworkLeave {
 			problems = append(problems, fmt.Sprintf("%s is the %s port: the modes decide its network", where, role))
 		}
+		if profile.Switch.Driver == "hp1700" && (rule.Network == NetworkOff || rule.Network == NetworkTeam) {
+			problems = append(problems, fmt.Sprintf("%s: a ProCurve 1700 cannot switch a port off, and its VLANs are "+
+				"set by hand, so a port cannot follow a team by itself", where))
+		}
 		switch rule.Network {
 		case NetworkLeave, NetworkField, NetworkIsolated, NetworkOff:
 		case NetworkStation:

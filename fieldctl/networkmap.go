@@ -689,6 +689,16 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 		}
 	}
 
+	// Rules waiting to be set by hand on a switch the app can read: done once the switch has them.
+	controller.mutex.Lock()
+	waiting := controller.network.apply.Manual
+	controller.mutex.Unlock()
+	if manual, ok := controller.Hardware.Switch().(ManualSwitchDriver); ok && waiting && mode != "" {
+		if differences, err := manual.Verify(ctx, mode); err == nil && differences == "" {
+			controller.ConfirmNetworkByHand()
+		}
+	}
+
 	// A team on a port that follows it moved station: move the port too, on a switch the app can reach.
 	stations := map[int]string{}
 	for _, station := range health {
@@ -743,6 +753,16 @@ func (controller *Controller) ApplyNetwork(reason string) error {
 			run.Manual = true
 			run.Log = append([]string{"The switch is set up by hand: type these on it, or set them on its web page."},
 				commands...)
+			if manual, ok := driver.(ManualSwitchDriver); ok {
+				controller.mutex.Unlock()
+				steps := manual.ManualSteps(ctx, mode)
+				controller.mutex.Lock()
+				run.Log = steps
+				if len(steps) == 0 {
+					run.Manual = false
+					controller.network.applied = strings.Join(commands, "\n")
+				}
+			}
 		case err != nil:
 			run.Error = err.Error()
 		default:

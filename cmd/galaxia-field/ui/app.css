@@ -194,3 +194,5 @@ body:has(#page-network.active) main { max-width: 1720px; }
 .btn.wide { width: 100%; margin-top: 10px; }
 .small { font-size: 12px; }
 .warn { color: #fcd34d; }
+.net-steps { padding-left: 20px; line-height: 1.55; }
+.net-steps li { margin-bottom: 6px; }

@@ -344,7 +344,8 @@ function renderTiles() {
   const sw = state.switch;
   const lastMode = modeById(sw.lastMode);
   setTile("switch", sw.model || "Model not set",
-    (sw.driver === "manual" ? "Set by hand" : `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : ""),
+    (sw.driver === "manual" ? "Set by hand" : sw.driver === "hp1700" ? `Web page at ${sw.address}, read over SNMP` :
+      `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : ""),
     sw.driver === "manual" ? "warn" : "ok");
   const computer = state.computer;
   setTile("computer", (computer.addresses || []).join(", ") || "No address",
@@ -510,6 +511,12 @@ async function loadSetup() {
 }
 
 // bind makes an input that edits profile[path...].
+const switchDrivers = [
+  ["hp1700", "HP ProCurve 1700 (web page, read over SNMP)"],
+  ["procurve", "HP ProCurve with a command line (Telnet or SSH)"],
+  ["manual", "Another switch, by hand"],
+];
+
 function bind(path, options = {}) {
   let target = setup.profile;
   for (const key of path.slice(0, -1)) target = target[key] = target[key] || {};
@@ -551,14 +558,21 @@ function renderSetup() {
 
   cards.push(el("div", { class: "setup-card" },
     el("h3", {}, "Switch"),
-    el("p", { class: "muted" }, "An HP ProCurve: the app can set its VLANs over Telnet (on by default) or SSH. Press Identify to read the exact model from the switch."),
+    el("p", { class: "muted" }, setup.profile.switch.driver === "hp1700"
+      ? "An HP ProCurve 1700: it has only a web page, so a mode change shows the clicks to make on it, and the app reads the switch over SNMP (on from the factory) to show its ports and to go on once the VLANs match. The field network is VLAN 1, the only VLAN the switch's own address can be in."
+      : "An HP ProCurve with a command line: the app can set its VLANs over Telnet (on by default) or SSH. Press Identify to read the exact model from the switch."),
     el("div", { class: "row" },
-      field("Driver", bind(["switch", "driver"], { choices: [["procurve", "HP ProCurve (command line)"], ["manual", "By hand (web page)"]], rerender: true })),
-      field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))),
+      field("Driver", bind(["switch", "driver"], { choices: switchDrivers, rerender: true })),
+      setup.profile.switch.driver === "procurve"
+        ? field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))
+        : setup.profile.switch.driver === "hp1700"
+          ? field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))
+          : null),
     el("div", { class: "row" },
-      field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
-      field("Username", bind(["switch", "username"], { placeholder: "manager (often empty)" }))),
-    el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password")),
+      field("Address", bind(["switch", "address"], { placeholder: setup.profile.switch.driver === "hp1700" ? "192.168.2.10" : "10.0.100.3" })),
+      setup.profile.switch.driver === "procurve" ? field("Username", bind(["switch", "username"], { placeholder: "manager (often empty)" })) : null),
+    setup.profile.switch.driver === "procurve"
+      ? el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password")) : null,
     field("Model", bind(["switch", "model"])),
     el("div", { class: "inline" },
       el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
@@ -663,14 +677,14 @@ async function guide(step = 0) {
       field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
         "This computer gets 10.0.100.5 on it in every mode."))],
     () => ["The switch", el("div", {},
-      el("p", { class: "muted" }, "Give the ProCurve the address 10.0.100.3 in VLAN 100 once from its console " +
-        "(vlan 100 ip address 10.0.100.3 255.255.255.0, then write memory). Then the app can set its VLANs itself."),
-      field("How the VLANs are set", bind(["switch", "driver"], { choices: [["procurve", "By this app, over Telnet or SSH"], ["manual", "By hand: the app shows the commands"]] })),
+      el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +
+        "so a mode change lists the clicks to make on that page, and the app reads the switch over SNMP to go on " +
+        "by itself once they are done. Its address from the factory is 192.168.2.10; this computer gets " +
+        "192.168.2.5 beside its field address to reach it. Keep SNMP on (it is from the factory)."),
+      field("Which switch", bind(["switch", "driver"], { choices: switchDrivers })),
       el("div", { class: "row" },
-        field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
-        field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))),
-      el("div", { class: "row" }, field("Username", bind(["switch", "username"], { placeholder: "often empty" })),
-        secret("switchPassword", "Password")),
+        field("Address", bind(["switch", "address"], { placeholder: "192.168.2.10" })),
+        field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))),
       el("div", { class: "inline" }, el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
         el("span", { class: "muted", id: "identify-result" })))],
     () => ["The radio", el("div", {},

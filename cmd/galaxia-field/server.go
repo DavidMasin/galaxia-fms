@@ -404,6 +404,10 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 			updated.Key = value
 		}
 	}
+	if updated.Switch.Driver == "hp1700" && s.profile.Switch.Driver != "hp1700" {
+		// Choosing the 1700 moves the field network to VLAN 1, where its own address is.
+		updated.UseHP1700()
+	}
 	if err := updated.Validate(); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

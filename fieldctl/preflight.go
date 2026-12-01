@@ -155,6 +155,20 @@ func (controller *Controller) checkSwitch(ctx context.Context, mode *ModeConfig)
 			"app set them."
 		return check
 	}
+	if settings.Driver == "hp1700" {
+		identity, err := controller.Hardware.Switch().Identify(ctx)
+		if err != nil {
+			check.State = CheckWarn
+			check.Detail = fmt.Sprintf("The switch did not answer over SNMP at %s, so the app cannot check its VLANs: "+
+				"the change shows the steps and waits for you. Its address from the factory is 192.168.2.10, and SNMP "+
+				"is on from the factory.", settings.Address)
+			return check
+		}
+		check.State = CheckOk
+		check.Detail = fmt.Sprintf("%s answers over SNMP: the change shows the steps for its page and goes on "+
+			"once the switch has them", nonEmpty(identity.Model, settings.Address))
+		return check
+	}
 	port := "23"
 	if settings.Protocol == "ssh" {
 		port = "22"

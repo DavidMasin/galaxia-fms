@@ -65,7 +65,8 @@ type RadioSettings struct {
 // SwitchSettings describes the field switch and how to reach it.
 type SwitchSettings struct {
 	Model string `yaml:"model" json:"model"`
-	// procurve (HP ProCurve and Aruba switches with the ProVision command line) or manual. See switch.go.
+	// procurve (HP ProCurve and Aruba switches with the ProVision command line), hp1700 (the web-managed ProCurve
+	// 1700 series, read over SNMP; see hp1700.go) or manual. See switch.go.
 	Driver   string `yaml:"driver" json:"driver"`
 	Address  string `yaml:"address" json:"address"`
 	Protocol string `yaml:"protocol" json:"protocol"` // ssh or telnet
@@ -73,6 +74,8 @@ type SwitchSettings struct {
 	Password string `yaml:"password,omitempty" json:"-"`
 	// The enable password, for switches that ask for one.
 	Enable string `yaml:"enable,omitempty" json:"-"`
+	// The SNMP read community, for switches read over SNMP; empty is "public".
+	Community string `yaml:"community,omitempty" json:"community"`
 	// Physical port numbers by role: red1..blue3, ap, fms, and any others the field uses.
 	Ports map[string]int `yaml:"ports" json:"ports"`
 }
@@ -236,6 +239,8 @@ func LoadProfile(path string) (*Profile, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		profile := DefaultProfile()
+		// David's switch is a ProCurve 1700-24.
+		profile.UseHP1700()
 		profile.path = path
 		return profile, profile.Save()
 	}
@@ -251,6 +256,10 @@ func LoadProfile(path string) (*Profile, error) {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	added := profile.addDevicesPort()
+	// A profile that still names the switch as the defaults did was made before the app knew it is a 1700.
+	if profile.Switch.Model == oldDefaultSwitchModel {
+		added = profile.UseHP1700() || added
+	}
 	added = profile.addDriverStationMode() || added
 	if added {
 		return profile, profile.Save()
@@ -339,14 +348,27 @@ func (profile *Profile) Validate() error {
 		problems = append(problems, "no modes are defined")
 	}
 	switch profile.Switch.Driver {
-	case "manual", "procurve":
+	case "manual", "procurve", "hp1700":
 	default:
-		problems = append(problems, fmt.Sprintf("switch driver %q is not procurve or manual", profile.Switch.Driver))
+		problems = append(problems, fmt.Sprintf("switch driver %q is not procurve, hp1700 or manual",
+			profile.Switch.Driver))
 	}
-	if profile.Switch.Driver != "manual" {
-		if profile.Switch.Address == "" {
-			problems = append(problems, "the switch needs an address for its driver")
+	if profile.Switch.Driver != "manual" && profile.Switch.Address == "" {
+		problems = append(problems, "the switch needs an address for its driver")
+	}
+	if profile.Switch.Driver == "hp1700" {
+		// The 1700's own address is in VLAN 1 and cannot be moved: the FMS computer must be there to reach it.
+		for id, mode := range profile.Modes {
+			if mode == nil {
+				continue
+			}
+			if fms, ok := mode.Switch.Ports["fms"]; ok && fms.Untagged != 1 {
+				problems = append(problems, fmt.Sprintf("mode %s: on a ProCurve 1700 the FMS computer's port must be "+
+					"in VLAN 1, where the switch's own address is, not %d", id, fms.Untagged))
+			}
 		}
+	}
+	if profile.Switch.Driver == "procurve" {
 		if profile.Switch.Protocol != "ssh" && profile.Switch.Protocol != "telnet" {
 			problems = append(problems, "switch protocol must be ssh or telnet")
 		}

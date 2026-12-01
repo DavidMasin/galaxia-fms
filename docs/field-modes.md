@@ -33,11 +33,12 @@ What the modes are, as Vivid-Hosting describes them for a VH-109
 | Field VH-109 firmware | the access point (practice) variant | the ordinary radio firmware, set to **Access Point mode** for one team |
 | Radio's address | `10.0.100.2` | `192.168.69.1` (its fixed management address on the wired port) |
 | Robot radio | linked to its team's SSID, which Galaxia sets per match | linked to the field VH-109 as at home |
-| Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and VLAN 100 untagged | every port in VLAN 100, nothing tagged |
+| Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and the field VLAN untagged | every port in the field VLAN, nothing tagged |
 | FMS computer | `10.0.100.5`, plus `192.168.69.5` to reach the radio in either mode | the same |
 | Galaxia FMS | started | left as it is |
 
-The FMS computer's port and the switch's own address stay in VLAN 100 in both modes, so the app never cuts
+The field VLAN is VLAN 1 on David's ProCurve 1700-24 (the only VLAN its own address can be in), and VLAN 100 on
+a ProCurve with a command line. The FMS computer's port and the switch's own address stay in it in both modes, so the app never cuts
 itself off from the switch half way through. All of this is in `galaxia-field.yaml` and on the app's Setup tab;
 nothing about the modes is fixed in code.
 
@@ -124,7 +125,34 @@ its SHA-256 on Setup or put a `.sha256` file beside the image.
 Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
 images. Use current releases for both modes.
 
-### The switch: HP ProCurve
+### The switch: HP ProCurve 1700-24
+
+David's switch is a ProCurve 1700-24 (J9080A). Its Management and Configuration Guide gives it a web page and
+nothing else to change it with: no command line, Telnet or SSH, and a read-only SNMP agent, on from the factory.
+So with the `hp1700` driver (Setup → Switch):
+
+- **A mode change lists the clicks** to make on the switch's page, in an order the page allows: first every VLAN
+  gets the ports it gains (VLANs → VLAN Setup), then each port's PVID (VLANs → VLAN Port Config: the VLAN of the
+  untagged frames it receives), and only then do ports leave the VLANs they are no longer in, since the guide says
+  a port cannot leave VLAN 1 before its PVID changes. The app reads the switch's VLANs over SNMP (Q-BRIDGE-MIB) to
+  list only what differs, and **goes on by itself** once the switch has them; **Done** on the step goes on without
+  that. With nothing to change (moving between FMS mode and its driver stations' variant, say) the step is skipped.
+- **The field network is VLAN 1.** "The switch management interface is on VLAN 1 (this cannot be changed)", so the
+  FMS computer's port must be in VLAN 1 to reach the switch at all; the access point's port carries VLAN 1
+  untagged and the stations' VLANs tagged. A profile made before the app knew the switch was moved from VLAN 100
+  to VLAN 1 when it was first loaded, and choosing the driver on Setup does the same.
+- **Its address** stays 192.168.2.10 from the factory: the FMS computer gets 192.168.2.5 beside its field address
+  to reach it (from a port in VLAN 1). Setting another address on its page (System → IP Address) works too; put it
+  on Setup. The password is the page's own; the app never logs in to the page.
+- **The network map** reads each port's link and the MAC addresses learned on it over SNMP (IF-MIB and the bridge
+  MIBs). On the map, a port cannot be switched off (the guide has no way to) or follow a team (that would need
+  clicks before every match); everything else works, and a port's network rule is a list of clicks too, marked done
+  once the switch has it.
+- **Not yet seen on the switch itself:** whether it answers SNMP v2c with the read community `public`, and that a
+  port in several VLANs sends its PVID's VLAN untagged and the others tagged (the access point's trunk relies on
+  it; the guide does not say). The SNMP check reports a trunk that sends a station's VLAN untagged.
+
+### The switch: HP ProCurve with a command line
 
 ProCurve switches set VLANs per VLAN. For FMS mode, with the default ports (stations on 1 to 6, the access point
 on 7, the FMS computer on 8, the field devices' Wi-Fi on 9), the app sends:
@@ -156,8 +184,8 @@ To let the app reach the switch:
 - On Setup, choose the ProCurve driver, the protocol, the address and the manager password (leave the user name
   empty if the switch has none), then **Identify the switch**: the app logs in, reads the model from
   `show system-information` and fills it in. Nothing is changed by identifying.
-- ProCurve 1800 and 1810 switches have no command line, only a web page. With those, keep the manual driver: the
-  app shows what to set and waits.
+- ProCurve 1700, 1800 and 1810 switches have no command line, only a web page. The 1700 has its own driver (above);
+  with the others, keep the manual driver: the app shows what to set and waits.
 
 ## Field automation
 
@@ -237,8 +265,8 @@ enable robots: the Driver Station does.
 
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,
 which is for robots. Any cheap Wi-Fi router set to access point (bridge) mode will do: plug it into port 9, which
-stays in VLAN 100 with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
-VLAN 100 hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
+stays in the field VLAN with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
+the field VLAN hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
 code expects), and let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the devices'
 addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
 firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](../field-devices/). A board with

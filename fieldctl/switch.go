@@ -36,8 +36,11 @@ type SwitchIdentity struct {
 // NewSwitchDriver picks the profile's driver. The manual driver has nothing to connect to: the app shows the
 // layout and David sets it on the switch's own web page.
 func NewSwitchDriver(profile *Profile) SwitchDriver {
-	if profile.Switch.Driver == "procurve" {
+	switch profile.Switch.Driver {
+	case "procurve":
 		return &ProCurve{profile: profile, dial: dialTerminal}
+	case "hp1700":
+		return newHP1700(profile)
 	}
 	return &ManualSwitch{profile: profile}
 }
@@ -128,8 +131,10 @@ func vlanName(profile *Profile, vlan int) string {
 			}
 		}
 	}
-	if vlan == 100 {
-		return "FIELD"
+	for _, mode := range profile.Modes {
+		if fms, ok := mode.Switch.Ports["fms"]; ok && fms.Untagged == vlan {
+			return "FIELD"
+		}
 	}
 	if vlan == profile.Network.isolatedVlan() {
 		return "ISOLATED"
@@ -378,6 +383,14 @@ func cleanLines(output, command string) []string {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+// ManualSwitchDriver is a driver whose changes are made by hand: it says what to do, given what the switch has
+// now, and checks it when it can.
+type ManualSwitchDriver interface {
+	ManualSteps(ctx context.Context, modeId string) []string
+	// Verify says what still differs from the mode, "" when nothing does.
+	Verify(ctx context.Context, modeId string) (string, error)
 }
 
 // SwitchInspector is a driver that can read what is plugged in where, sending nothing that changes the switch.

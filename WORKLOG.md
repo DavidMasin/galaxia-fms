@@ -1326,3 +1326,24 @@ field; a switch set up by hand), `-race` on fieldctl; the Network tab in a brows
 rules saved from the panel and applied to the pretend switch. **Not checked:** the real ProCurve's `show
 mac-address` output (the parser follows the documented format), `arp -a` on David's Windows, and Galaxia's address
 grants on the real field network.
+
+## 2026-12-01 The switch is a ProCurve 1700-24
+
+David's switch is an HP ProCurve 1700-24. Its Management and Configuration Guide (July 2009) gives it a web page
+behind a password, no command line, Telnet or SSH, and a read-only SNMP agent; its own address is in VLAN 1 and
+cannot be moved. The ProCurve driver's commands cannot reach it.
+
+- **A driver for it** (`hp1700`): a mode change lists the clicks for its page in an order the page allows (ports
+  join VLANs, then PVIDs, then ports leave VLANs), works out from the switch's VLANs read over SNMP what still
+  differs, and goes on by itself once the switch matches. The network map reads its ports' links and MAC tables
+  over SNMP (gosnmp, a new dependency).
+- **The field network is VLAN 1** on it. A profile that still named the switch as the defaults did becomes a 1700
+  profile when loaded: driver, address 192.168.2.10 (the factory one, with 192.168.2.5 for this computer beside
+  its field address), and VLAN 100 moved to VLAN 1 in every mode.
+- On the map, a 1700's port cannot be switched off or follow a team.
+
+**Checked:** Go tests with a pretend SNMP agent: the clicks from a factory switch to FMS mode and back, the check
+that finds a trunk sending a station's VLAN untagged, reading ports and MAC addresses, identifying the model; a mode
+change that waits and goes on once the switch matches; the profile move to VLAN 1. **Not checked:** the real
+switch: whether it answers SNMP v2c with `public`, its Q-BRIDGE-MIB tables, and how a port in several VLANs tags
+what it sends.

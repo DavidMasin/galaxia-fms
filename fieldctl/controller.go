@@ -340,6 +340,9 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		if profile.Switch.Driver == "manual" {
 			state.Switch.Detail = "Set by hand"
 		}
+		if profile.Switch.Driver == "hp1700" {
+			state.Switch.Detail = "Set on its web page, checked over SNMP"
+		}
 		state.Modes = nil
 		for _, id := range profile.ModeIds() {
 			m := profile.Modes[id]

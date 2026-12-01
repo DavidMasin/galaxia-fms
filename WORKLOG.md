@@ -1399,3 +1399,8 @@ the three presses in the journal.
 
 **Not done.** Nothing tried on David's field. The display still offers "Tap to release" while a button also holds
 the A-stop (the server refuses it); fixing that means sending the button's state to the display, left for later.
+
+## 2026-12-01 17:58 - CI for the team E-stop additions: every job passed
+
+Commits `56d57d9` (the additions) and `d3de727` (the merge with `origin/main`), run 46681420905: all seven jobs
+passed, the race detector among them.

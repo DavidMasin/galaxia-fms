@@ -1277,3 +1277,29 @@ deprecated actions: it now names the bundles `galaxia-fms.<tag>.<os>.zip`, publi
 adds a `firmware` folder to the Windows zip, and attaches `galaxia-field.exe` and `galaxia-ds.exe` on their own.
 A release can also be made by changing the new `VERSION` file on main (a pushed tag works too); this
 environment cannot push tags, so v1.0.0 came from `VERSION`.
+
+## 2026-12-01 Driver stations in control, checks, undo, guide, phones, health, timer
+
+David asked for every suggested follow-up, and for FMS mode with the driver stations enabling their own robots.
+
+- **Driver stations in control.** A Galaxia setting (Setup → Settings, and `/setup/field/driver_station_control`)
+  turns driver stations away, so each Driver Station runs on its own while the access point and VLANs stay as for
+  matches. The field app has a third mode for it; moving between it and FMS mode only flips the setting. The driver
+  station app's E-STOP falls back to the space bar there, and Match Play says so.
+- **No ProCurve routing needed.** Checking the earlier worry: the VH-109 practice firmware routes and gives out the
+  teams' addresses (docs/field-network.md, seen on this field 2026-11-27), so the switch only needs VLANs and the
+  driver station computer stays on DHCP. FMS modes now set Galaxia's matching network settings as a step
+  (`/setup/field/network`): access point configured, Layer 3 switch off.
+- **Checks before a change**, with fixes (Galaxia's network settings, the firewall rules, the admin password through
+  `/setup/field/lock`, which makes the field app's admin token first). **Undo** of a failed change. A **setup
+  guide** on first run.
+- **Phones as field elements**: `/panels/element`, a device with sdk `galaxia-phone` that can never start a match
+  (refused when bound, ignored at run time).
+- **Live health** beside the driver station app's stops, from `/setup/field/stations`.
+- **Practice timer** in the field app, shared by every screen, with Galaxia's sounds.
+- Galaxy icons for both app windows. Putting them on the exes needs the `akavel/rsrc` tool, which waits for David.
+
+**Checked:** Go tests for each part (device, web, field, fieldctl, both apps); the field app's guide, checks and
+timer in a browser against the simulated field; the phone page against a running `galaxia-fms -dev` (approved,
+counted, and a start_match binding refused); the driver station panel's health against the simulated field.
+**Not checked:** Windows (netsh firewall rules, the apps' windows), the real radio, switch and Driver Station.

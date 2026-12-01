@@ -6,26 +6,58 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
 // The programs the driver station screen holds.
 const (
-	DriverStationExe = "DriverStation.exe"
-	ElasticExe       = "elastic_dashboard.exe"
+	// The FIRST Driver Station, which replaced NI's FRC Driver Station, and the FRC Driver Station before it.
+	FirstDriverStationExe = "FirstDriverStation.exe"
+	DriverStationExe      = "DriverStation.exe"
+	ElasticExe            = "elastic_dashboard.exe"
 	// The stop panel's window title, by which it is found to be placed.
 	PanelTitle = "Galaxia Stops"
 )
 
-// FindDriverStation returns where the FRC Driver Station is installed, or "".
+// driverStationInstalls are where the Driver Station installers put it, the FIRST Driver Station first.
+var driverStationInstalls = []struct{ folder, exe string }{
+	{"FIRST Driver Station", FirstDriverStationExe},
+	{"FRC Driver Station", DriverStationExe},
+}
+
+// FindDriverStation returns where the Driver Station is installed, the FIRST Driver Station before the older FRC
+// Driver Station, or "".
 func FindDriverStation() string {
-	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
-		path := filepath.Join(base, "FRC Driver Station", DriverStationExe)
-		if base != "" && fileExists(path) {
-			return path
+	for _, install := range driverStationInstalls {
+		for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)")} {
+			path := filepath.Join(base, install.folder, install.exe)
+			if base != "" && fileExists(path) {
+				return path
+			}
 		}
 	}
 	return ""
+}
+
+// DriverStationNames are the program file names a Driver Station window may belong to: the one at the chosen path,
+// then both Driver Stations, so either is found running whichever is installed.
+func DriverStationNames(path string) []string {
+	candidates := []string{FirstDriverStationExe, DriverStationExe}
+	if path != "" {
+		candidates = append([]string{filepath.Base(path)}, candidates...)
+	}
+	var names []string
+	for _, name := range candidates {
+		duplicate := false
+		for _, seen := range names {
+			duplicate = duplicate || strings.EqualFold(seen, name)
+		}
+		if !duplicate {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // FindElastic returns the newest Elastic that WPILib installed, or one installed on its own, or "".
@@ -55,13 +87,13 @@ func fileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// EnsureRunning starts the program if it has no window, and waits for one.
-func EnsureRunning(path, exeName string, wait time.Duration) (*Window, error) {
-	if window := FindWindow(exeName); window != nil {
+// EnsureRunning starts the program at path if none of these programs has a window, and waits for one.
+func EnsureRunning(path string, wait time.Duration, exeNames ...string) (*Window, error) {
+	if window := FindWindow(exeNames...); window != nil {
 		return window, nil
 	}
 	if path == "" {
-		return nil, fmt.Errorf("%s is not installed where it usually is; set its place in Settings", exeName)
+		return nil, fmt.Errorf("%s is not installed where it usually is; set its place in Settings", exeNames[0])
 	}
 	command := exec.Command(path)
 	command.Dir = filepath.Dir(path)
@@ -72,11 +104,11 @@ func EnsureRunning(path, exeName string, wait time.Duration) (*Window, error) {
 	deadline := time.Now().Add(wait)
 	for time.Now().Before(deadline) {
 		time.Sleep(500 * time.Millisecond)
-		if window := FindWindow(exeName); window != nil {
+		if window := FindWindow(exeNames...); window != nil {
 			// A window that has only just appeared is often still sizing itself.
 			time.Sleep(700 * time.Millisecond)
 			return window, nil
 		}
 	}
-	return nil, fmt.Errorf("%s started but showed no window", exeName)
+	return nil, fmt.Errorf("%s started but showed no window", filepath.Base(path))
 }

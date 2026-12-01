@@ -18,7 +18,7 @@ func Monitors() ([]Monitor, error) {
 // Window is a program's main window; there are none to find away from Windows.
 type Window struct{}
 
-func FindWindow(exeName string) *Window { return nil }
+func FindWindow(exeNames ...string) *Window { return nil }
 
 func FindWindowByTitle(title string) *Window { return nil }
 

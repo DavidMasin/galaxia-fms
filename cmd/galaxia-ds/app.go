@@ -221,8 +221,8 @@ func (a *app) arrange() error {
 		return err
 	}
 	var problems []string
-	ds, err := dsctl.EnsureRunning(nonEmpty(a.settings.DriverStation, dsctl.FindDriverStation()),
-		dsctl.DriverStationExe, 20*time.Second)
+	dsPath := nonEmpty(a.settings.DriverStation, dsctl.FindDriverStation())
+	ds, err := dsctl.EnsureRunning(dsPath, 20*time.Second, dsctl.DriverStationNames(dsPath)...)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -243,8 +243,8 @@ func (a *app) arrange() error {
 		elastic = dsctl.FindWindow(dsctl.ElasticExe)
 	}
 	if elastic == nil {
-		elastic, err = dsctl.EnsureRunning(nonEmpty(a.settings.Elastic, dsctl.FindElastic()), dsctl.ElasticExe,
-			20*time.Second)
+		elastic, err = dsctl.EnsureRunning(nonEmpty(a.settings.Elastic, dsctl.FindElastic()), 20*time.Second,
+			dsctl.ElasticExe)
 		if err != nil {
 			problems = append(problems, err.Error())
 		}
@@ -293,6 +293,7 @@ func (a *app) keepArranged() {
 	a.mutex.Lock()
 	arranged := a.arranged
 	keep := a.settings.KeepArranged
+	dsPath := a.settings.DriverStation
 	a.mutex.Unlock()
 	if arranged == nil || !keep || !dsctl.Supported || time.Since(arranged.At) < 3*time.Second {
 		return
@@ -301,7 +302,7 @@ func (a *app) keepArranged() {
 		window *dsctl.Window
 		place  dsctl.Rect
 	}{
-		{dsctl.FindWindow(dsctl.DriverStationExe), arranged.Layout.DriverStation},
+		{dsctl.FindWindow(dsctl.DriverStationNames(dsPath)...), arranged.Layout.DriverStation},
 		{dsctl.FindWindow(dsctl.ElasticExe), arranged.Layout.Dashboard},
 		{dsctl.FindWindowByTitle(dsctl.PanelTitle), arranged.Layout.Panel},
 	} {
@@ -363,7 +364,8 @@ type programView struct {
 func (a *app) state() appState {
 	monitors, _ := dsctl.Monitors()
 	chosen, _ := a.chosenMonitor(monitors)
-	ds := dsctl.FindWindow(dsctl.DriverStationExe)
+	dsPath := nonEmpty(a.settings.DriverStation, dsctl.FindDriverStation())
+	ds := dsctl.FindWindow(dsctl.DriverStationNames(dsPath)...)
 	options := dsctl.LayoutOptions{PanelWidth: a.settings.PanelWidth}
 	if ds != nil {
 		size := ds.Rect()
@@ -380,7 +382,7 @@ func (a *app) state() appState {
 		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: a.message,
 		Supported: dsctl.Supported, Fields: fields,
 		Programs: map[string]programView{
-			"driverStation": {Path: nonEmpty(a.settings.DriverStation, dsctl.FindDriverStation()), Running: ds != nil},
+			"driverStation": {Path: dsPath, Running: ds != nil},
 			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
 				Running: dsctl.FindWindow(dsctl.ElasticExe) != nil},
 		},

@@ -5,7 +5,7 @@ Two small Windows programs sit beside Galaxia FMS:
 | Program | Runs on | Does |
 |---------|---------|------|
 | `galaxia-field.exe` | the FMS computer | Switches the whole field between **FMS mode** and **normal mode** with one press: the radio's firmware, the switch's VLANs, this computer's address and Galaxia FMS itself. Adds field automation. Answers the driver station app. |
-| `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the FRC Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
+| `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
 
 Both open in a window of their own (Edge in app mode) and keep their settings in a YAML file beside the program.
 
@@ -247,7 +247,10 @@ element counted per robot gets a robot question of its own. The device itself is
   screen's number on it. **Arrange now** starts the Driver Station and Elastic if they are not running (the Driver
   Station often starts Elastic itself, so the app waits a moment first), then puts the Driver Station along the
   bottom at its own size, the stop panel beside it, and Elastic over the rest. It can do this when it starts, and
-  put a window back when it leaves that screen.
+  put a window back when it leaves that screen. The app looks for the FIRST Driver Station
+  (`C:\Program Files\FIRST Driver Station\FirstDriverStation.exe`) first and the older FRC Driver Station
+  (`C:\Program Files (x86)\FRC Driver Station\DriverStation.exe`) after it, and finds either one running;
+  **Settings** takes another place.
 - **Station and stops.** Choose the station you drive from. The stop panel is a Galaxia device: the first time
   the field is in FMS mode, the field app approves it and binds its E-stop and A-stop to your station, and does so
   again when you change station. A press then stops your station through the FMS and latches, as the Driver

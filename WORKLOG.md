@@ -1425,3 +1425,16 @@ another firmware. It already uses the same firmware as FMS mode; what hands enab
 Galaxia turning it away, not the VLANs. Removing the VLANs would leave Driver Stations on the field network, cut off
 from their robots in the access point's team VLANs, and cost minutes of ProCurve clicks per switch. No code change;
 docs/field-modes.md explains it. Not tested on the field hardware.
+
+## 2026-12-01 The driver station app finds the FIRST Driver Station
+
+David's driver station computer has the new FIRST Driver Station (`C:\Program Files\FIRST Driver Station\
+FirstDriverStation.exe`), not NI's FRC Driver Station (`DriverStation.exe` under `Program Files (x86)`), which was
+the only one `galaxia-ds` looked for: it could not start it, place its window, or press its space bar for E-STOP.
+
+- `dsctl.FindDriverStation` looks for the FIRST Driver Station first, then the FRC one.
+- Windows are matched against both program names (and the file name of a place set in Settings), so either Driver
+  Station is found running, for arranging, keeping arranged, the program card and the E-STOP fallback.
+- Tests: `dsctl/apps_test.go`; `go test ./...` passes and the Windows build of `galaxia-ds` compiles.
+- Not checked on Windows: whether the FIRST Driver Station still takes the space bar as an E-stop, and whether its
+  window is the fixed-height strip the layout assumes (the layout uses the window's real size when it is running).

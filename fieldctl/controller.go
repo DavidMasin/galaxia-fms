@@ -71,6 +71,8 @@ type ModeView struct {
 	Color       string `json:"color"`
 	// Why the mode cannot be switched to yet, if it cannot.
 	Blocker string `json:"blocker,omitempty"`
+	// The driver stations enable their own robots; the FMS's stops do nothing.
+	DriverStationsInControl bool `json:"driverStationsInControl,omitempty"`
 }
 
 type RadioView struct {
@@ -258,9 +260,28 @@ func (controller *Controller) Refresh(ctx context.Context) {
 				radio.Linked = 1
 			}
 		}
+		// Modes that share the radio's firmware (FMS mode with or without the driver stations in control) are told
+		// apart by asking Galaxia.
+		var dsControl *bool
 		for _, candidate := range profile.ModeIds() {
-			if profile.Modes[candidate].Radio.Address == address &&
-				radioMatches(profile.Modes[candidate], status) == nil {
+			m := profile.Modes[candidate]
+			if m.Radio.Address != address || radioMatches(m, status) != nil {
+				continue
+			}
+			if mode == "" {
+				mode = candidate
+			}
+			if m.Fms != "start" {
+				break
+			}
+			if dsControl == nil {
+				own, err := controller.Hardware.DriverStationControl(ctx)
+				if err != nil {
+					break
+				}
+				dsControl = &own
+			}
+			if *dsControl == m.DriverStationsInControl() {
 				mode = candidate
 				break
 			}
@@ -297,7 +318,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 			m := profile.Modes[id]
 			state.Modes = append(state.Modes, ModeView{
 				Id: id, Title: m.Title, Description: m.Description, Color: m.Color,
-				Blocker: controller.blocker(id, mode),
+				Blocker: controller.blocker(id, mode), DriverStationsInControl: m.DriverStationsInControl(),
 			})
 		}
 	})

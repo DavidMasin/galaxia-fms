@@ -6,9 +6,11 @@ package fieldctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -46,6 +48,15 @@ func (controller *Controller) plan(target string) []*Step {
 		commands := driver.Commands(target)
 		step := &Step{Id: "switch", Title: "Switch VLANs", Detail: describeVlans(profile, target)}
 		step.run = func(ctx context.Context, step *Step) error {
+			controller.mutex.Lock()
+			lastId := controller.lastSwitchMode
+			controller.mutex.Unlock()
+			// Moving between two modes with the same VLANs leaves the switch alone; running a mode again sets them.
+			last := profile.Modes[lastId]
+			if last != nil && lastId != target && reflect.DeepEqual(last.Switch.Ports, mode.Switch.Ports) {
+				controller.log(step, "The switch already has this mode's VLANs (%s).", last.Title)
+				return errSkip
+			}
 			controller.log(step, "%d commands for the %s.", len(commands), nonEmpty(profile.Switch.Model, "switch"))
 			err := driver.Apply(ctx, target, func(line string) { controller.log(step, "%s", line) })
 			if err == ErrManualStep {
@@ -113,6 +124,39 @@ func (controller *Controller) plan(target string) []*Step {
 		})
 	}
 
+	if mode.Fms == "start" {
+		own := mode.DriverStationsInControl()
+		title, detail := "The FMS enables robots", "Driver stations connect to the FMS"
+		if own {
+			title, detail = "Driver stations in control", "The FMS turns driver stations away; each enables its robot"
+		}
+		steps = append(steps, &Step{
+			Id: "driver-stations", Title: title, Detail: detail,
+			run: func(ctx context.Context, step *Step) error {
+				// Galaxia takes a moment to answer after it starts.
+				var current bool
+				var err error
+				for attempt := 0; attempt < 15; attempt++ {
+					if current, err = controller.Hardware.DriverStationControl(ctx); err == nil {
+						break
+					}
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(time.Second):
+					}
+				}
+				if err != nil {
+					return err
+				}
+				if current == own {
+					return errSkip
+				}
+				return controller.Hardware.SetDriverStationControl(ctx, own)
+			},
+		})
+	}
+
 	steps = append(steps, &Step{
 		Id: "verify", Title: "Check everything", Detail: "The radio answers in the new mode",
 		run: func(ctx context.Context, step *Step) error {
@@ -127,6 +171,15 @@ func (controller *Controller) plan(target string) []*Step {
 			controller.log(step, "Radio: %s, %s.", status.Version, nonEmpty(status.Mode, "field access point"))
 			if mode.Fms == "start" && !controller.Hardware.FmsRunning(ctx) {
 				return fmt.Errorf("Galaxia FMS is not answering at %s", profile.Fms.Url)
+			}
+			if mode.Fms == "start" {
+				own, err := controller.Hardware.DriverStationControl(ctx)
+				if err != nil {
+					return err
+				}
+				if own != mode.DriverStationsInControl() {
+					return errors.New("Galaxia's driver station control did not change")
+				}
 			}
 			controller.log(step, "%s is ready.", mode.Title)
 			return nil

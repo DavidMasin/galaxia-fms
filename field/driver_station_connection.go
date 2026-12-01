@@ -442,6 +442,12 @@ func (arena *Arena) serveDriverStations(listener net.Listener) {
 func (arena *Arena) acceptDriverStation(tcpConn net.Conn, packet []byte) {
 	var err error
 
+	if arena.EventSettings.DriverStationsInControl {
+		// Turned away, the Driver Station runs on its own, as away from a field: its own enable and disable.
+		tcpConn.Close()
+		return
+	}
+
 	udpSendPort := driverStationRoboRioUdpPort
 	if arena.EventSettings.UseLiteUdpPort {
 		udpSendPort = driverStationRoboRioUdpPortLite
@@ -759,4 +765,34 @@ func (dsConn *DriverStationConnection) sendGameDataPacketTcp(gameData string) er
 		return err
 	}
 	return nil
+}
+
+// SetDriverStationsInControl turns driver station control on or off and saves it. On, every driver station is turned
+// away and those connected now are dropped, so each one enables its own robot while the field's network, access
+// point and switch stay as they are for matches. The caller holds the arena's lock.
+func (arena *Arena) SetDriverStationsInControl(on bool) error {
+	if arena.MatchState != PreMatch && arena.MatchState != PostMatch && on {
+		return errors.New("a match is running: wait for it to end")
+	}
+	settings := *arena.EventSettings
+	settings.DriverStationsInControl = on
+	if err := arena.Database.UpdateEventSettings(&settings); err != nil {
+		return err
+	}
+	arena.EventSettings.DriverStationsInControl = on
+	if on {
+		arena.dropDriverStations()
+	}
+	log.Printf("Driver stations in control: %v", on)
+	return nil
+}
+
+// dropDriverStations closes every driver station's connection; the stations keep their teams.
+func (arena *Arena) dropDriverStations() {
+	for _, station := range arena.AllianceStations {
+		if station.DsConn != nil {
+			station.DsConn.close()
+			station.DsConn = nil
+		}
+	}
 }

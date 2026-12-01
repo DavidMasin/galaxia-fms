@@ -86,6 +86,14 @@ type ModeConfig struct {
 	Address AddressMode `yaml:"address" json:"address"`
 	// start, stop or leave: whether the FMS should run in this mode.
 	Fms string `yaml:"fms" json:"fms"`
+	// With the FMS running: "fms" (or empty) for the FMS to enable robots, "own" for each driver station to enable
+	// its own while the field's network stays as it is for matches.
+	DriverStations string `yaml:"driver_stations,omitempty" json:"driverStations"`
+}
+
+// DriverStationsInControl reports whether this mode leaves enabling robots to the driver stations.
+func (mode *ModeConfig) DriverStationsInControl() bool {
+	return mode.DriverStations == "own"
 }
 
 // RadioMode is the radio in one mode.
@@ -191,11 +199,22 @@ func DefaultProfile() *Profile {
 				Address:     address,
 				Fms:         "start",
 			},
+			"fms-ds": {
+				Title:          "FMS mode, driver stations in control",
+				Description:    "The field set up for matches, but each driver station enables its own robot.",
+				Color:          "#a855f7",
+				Order:          2,
+				Radio:          RadioMode{Address: "10.0.100.2", VersionContains: "AP"},
+				Switch:         SwitchMode{Ports: fmsVlans},
+				Address:        address,
+				Fms:            "start",
+				DriverStations: "own",
+			},
 			"normal": {
 				Title:       "Normal mode",
 				Description: "Practice without the FMS. One robot links to the VH-109 as a plain access point.",
 				Color:       "#22c55e",
-				Order:       2,
+				Order:       3,
 				Radio: RadioMode{
 					Address: "192.168.69.1", VersionContains: "",
 					TeamAccessPoint: &TeamAccessPoint{TeamNumber: 5987},
@@ -227,10 +246,37 @@ func LoadProfile(path string) (*Profile, error) {
 	if err = profile.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
-	if profile.addDevicesPort() {
+	added := profile.addDevicesPort()
+	added = profile.addDriverStationMode() || added
+	if added {
 		return profile, profile.Save()
 	}
 	return profile, nil
+}
+
+// addDriverStationMode adds FMS mode with the driver stations in control to a profile saved before it existed, made
+// from that profile's own FMS mode.
+func (profile *Profile) addDriverStationMode() bool {
+	fms := profile.Modes["fms"]
+	if fms == nil || profile.Modes["fms-ds"] != nil {
+		return false
+	}
+	for _, mode := range profile.Modes {
+		if mode.DriverStationsInControl() {
+			return false
+		}
+	}
+	mode := *fms
+	defaults := DefaultProfile().Modes["fms-ds"]
+	mode.Title, mode.Description, mode.Color, mode.DriverStations = defaults.Title, defaults.Description,
+		defaults.Color, "own"
+	mode.Fms = "start"
+	mode.Order = 0
+	for _, other := range profile.Modes {
+		mode.Order = max(mode.Order, other.Order+1)
+	}
+	profile.Modes["fms-ds"] = &mode
+	return true
 }
 
 // addDevicesPort gives a profile saved before the field devices' port existed that port, when the default port
@@ -318,6 +364,16 @@ func (profile *Profile) Validate() error {
 					problems = append(problems, fmt.Sprintf("mode %s: port %s: VLAN %d is out of range", id, role, vlan))
 				}
 			}
+		}
+		switch mode.DriverStations {
+		case "", "fms":
+		case "own":
+			if mode.Fms != "start" {
+				problems = append(problems, fmt.Sprintf("mode %s: driver stations in control needs fms: start", id))
+			}
+		default:
+			problems = append(problems, fmt.Sprintf("mode %s: driver_stations %q is not fms or own", id,
+				mode.DriverStations))
 		}
 		switch mode.Address.Kind {
 		case "dhcp", "leave", "":

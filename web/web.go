@@ -279,6 +279,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
 	web.addDeviceRoutes(mux)
+	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
 	web.addWebhookRoutes(mux)

@@ -6,6 +6,7 @@ package fieldctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ type SimulatedHardware struct {
 	switchMode  string
 	addresses   []string
 	fmsRunning  bool
+	dsControl   bool
 	teamAp      *TeamAccessPoint
 }
 
@@ -98,6 +100,25 @@ func (sim *SimulatedHardware) StopFms(ctx context.Context) error {
 	sim.mutex.Lock()
 	sim.fmsRunning = false
 	sim.mutex.Unlock()
+	return nil
+}
+
+func (sim *SimulatedHardware) DriverStationControl(ctx context.Context) (bool, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return false, errors.New("Galaxia FMS is not running")
+	}
+	return sim.dsControl, nil
+}
+
+func (sim *SimulatedHardware) SetDriverStationControl(ctx context.Context, on bool) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return errors.New("Galaxia FMS is not running")
+	}
+	sim.dsControl = on
 	return nil
 }
 

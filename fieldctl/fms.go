@@ -170,3 +170,18 @@ func (fms *Fms) RemoveBindings(ctx context.Context, ids []string) error {
 	state.Set.Inputs = kept
 	return fms.SaveBindings(ctx, state.Set)
 }
+
+type driverStationControl struct {
+	Enabled bool `json:"enabled"`
+}
+
+// DriverStationControl says whether Galaxia turns driver stations away, so that each one enables its own robot.
+func (fms *Fms) DriverStationControl(ctx context.Context) (bool, error) {
+	var state driverStationControl
+	err := fms.request(ctx, http.MethodGet, "/setup/field/driver_station_control", nil, &state)
+	return state.Enabled, err
+}
+
+func (fms *Fms) SetDriverStationControl(ctx context.Context, on bool) error {
+	return fms.request(ctx, http.MethodPost, "/setup/field/driver_station_control", driverStationControl{on}, nil)
+}

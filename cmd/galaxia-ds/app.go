@@ -142,10 +142,16 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	a.field = view
 	a.mutex.Unlock()
-	// The stop panel goes through the FMS only while it runs.
+	// The stop panel goes through the FMS only while it runs and enables the robots; with the driver stations in
+	// control its E-STOP is the Driver Station's space bar.
 	fmsUrl := ""
 	if err == nil && state.Fms.Running && (state.Change == nil || state.Change.State != "running") {
 		fmsUrl = state.Fms.DriverStationUrl
+		for _, mode := range state.Modes {
+			if mode.Id == state.Mode && mode.DriverStationsInControl {
+				fmsUrl = ""
+			}
+		}
 	}
 	a.panel.SetFms(fmsUrl)
 }

@@ -45,7 +45,7 @@ func TestModeChangeToFmsAndBack(t *testing.T) {
 		states[step.Id] = step.State
 	}
 	assert.Equal(t, map[string]string{"address": StepSkipped, "switch": StepDone, "radio": StepDone,
-		"fms": StepDone, "verify": StepDone}, states)
+		"fms": StepDone, "driver-stations": StepSkipped, "verify": StepDone}, states)
 	assert.Equal(t, "fms", controller.State().Mode)
 	assert.True(t, controller.State().Fms.Running)
 
@@ -54,6 +54,32 @@ func TestModeChangeToFmsAndBack(t *testing.T) {
 	assert.Equal(t, "done", change.State)
 	assert.Equal(t, "normal", controller.State().Mode)
 	assert.Equal(t, "normal", controller.State().Switch.LastMode)
+}
+
+func TestDriverStationsInControlMode(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Equal(t, "fms", controller.State().Mode)
+
+	assert.Nil(t, controller.Start("fms-ds"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		switch step.Id {
+		case "radio", "switch", "fms":
+			assert.Equal(t, StepSkipped, step.State, step.Id)
+		case "driver-stations":
+			assert.Equal(t, StepDone, step.State)
+		}
+	}
+	own, _ := hardware.DriverStationControl(t.Context())
+	assert.True(t, own)
+	assert.Equal(t, "fms-ds", controller.State().Mode)
+
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Equal(t, "fms", controller.State().Mode)
 }
 
 func TestModeChangeAgainSkipsWhatIsRight(t *testing.T) {
@@ -120,5 +146,5 @@ func TestProfileRoundTrip(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, "pw", again.Switch.Password)
 	assert.Equal(t, 5987, again.Modes["normal"].Radio.TeamAccessPoint.TeamNumber)
-	assert.Equal(t, []string{"fms", "normal"}, again.ModeIds())
+	assert.Equal(t, []string{"fms", "fms-ds", "normal"}, again.ModeIds())
 }

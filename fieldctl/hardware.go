@@ -27,6 +27,9 @@ type Hardware interface {
 	FmsRunning(ctx context.Context) bool
 	StartFms(ctx context.Context) error
 	StopFms(ctx context.Context) error
+	// Whether Galaxia turns driver stations away, so that each one enables its own robot.
+	DriverStationControl(ctx context.Context) (bool, error)
+	SetDriverStationControl(ctx context.Context, on bool) error
 }
 
 // RadioApi is the part of the radio's API a mode change uses.
@@ -164,4 +167,12 @@ func (real *RealHardware) StopFms(ctx context.Context) error {
 	}
 	_ = command.Run()
 	return nil
+}
+
+func (real *RealHardware) DriverStationControl(ctx context.Context) (bool, error) {
+	return NewFms(real.Profile.Fms).DriverStationControl(ctx)
+}
+
+func (real *RealHardware) SetDriverStationControl(ctx context.Context, on bool) error {
+	return NewFms(real.Profile.Fms).SetDriverStationControl(ctx, on)
 }

@@ -22,7 +22,7 @@ go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
 Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
 anywhere on the driver station computer.
 
-## The two modes
+## The modes
 
 What the modes are, as Vivid-Hosting describes them for a VH-109
 ([Practicing At Home](https://frc-radio.vivid-hosting.net/overview/practicing-at-home),
@@ -40,6 +40,19 @@ What the modes are, as Vivid-Hosting describes them for a VH-109
 The FMS computer's port and the switch's own address stay in VLAN 100 in both modes, so the app never cuts
 itself off from the switch half way through. All of this is in `galaxia-field.yaml` and on the app's Setup tab;
 nothing about the modes is fixed in code.
+
+### FMS mode with the driver stations in control
+
+A third mode, **FMS mode, driver stations in control**, keeps everything of FMS mode (the access point firmware,
+the VLANs, Galaxia running and setting up the access point for the loaded match) but lets each Driver Station
+enable and disable its own robot, as away from a field. Galaxia does this by turning driver stations away (the
+setting **Driver stations in control** on Setup → Settings, which the mode turns on): a Driver Station that cannot
+reach the FMS runs on its own. Switching between it and FMS mode only flips that setting, since the radio and the
+switch are already right. Load a match with your team in its station, so the access point has the team's network.
+
+While it is on, the FMS's E-stops and A-stops do nothing: the driver station app's E-STOP presses the Driver
+Station's space bar instead, and Match Play says that the driver stations are in control. A profile saved before
+this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
 ## Switching
 

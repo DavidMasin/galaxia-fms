@@ -98,6 +98,7 @@ type EventSettings struct {
 	TeamSignBlue3Id                  int
 	TeamSignBlueTimerId              int
 	UseLiteUdpPort                   bool
+	DriverStationsInControl          bool // Driver stations are turned away, so each one enables its own robot.
 	BlackmagicAddresses              string
 	CompanionAddress                 string
 	CompanionPort                    int

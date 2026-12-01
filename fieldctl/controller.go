@@ -45,23 +45,31 @@ type Change struct {
 	Finished time.Time `json:"finished"`
 	State    string    `json:"state"` // running, done, failed, cancelled
 	Steps    []*Step   `json:"steps"`
+	// The mode the field was in before, which Undo puts it back to; "" when it could not tell.
+	From string `json:"from,omitempty"`
+	// This change puts the field back after another one failed.
+	Undo bool `json:"undo,omitempty"`
 }
 
 // FieldState is what both apps show.
 type FieldState struct {
 	FieldName string `json:"fieldName"`
 	// The mode the field looks to be in, from the radio; "" when it cannot tell.
-	Mode       string         `json:"mode"`
-	Modes      []ModeView     `json:"modes"`
-	Radio      RadioView      `json:"radio"`
-	Switch     SwitchView     `json:"switch"`
-	Computer   ComputerView   `json:"computer"`
-	Fms        FmsView        `json:"fms"`
-	Change     *Change        `json:"change"`
-	Simulated  bool           `json:"simulated"`
-	Checked    time.Time      `json:"checked"`
-	Stations   []string       `json:"stations"`
-	Automation AutomationView `json:"automation"`
+	Mode     string       `json:"mode"`
+	Modes    []ModeView   `json:"modes"`
+	Radio    RadioView    `json:"radio"`
+	Switch   SwitchView   `json:"switch"`
+	Computer ComputerView `json:"computer"`
+	Fms      FmsView      `json:"fms"`
+	Change   *Change      `json:"change"`
+	// Each station's driver station and robot link, from Galaxia, while it runs.
+	Health     []StationHealth `json:"health,omitempty"`
+	Simulated  bool            `json:"simulated"`
+	Checked    time.Time       `json:"checked"`
+	Stations   []string        `json:"stations"`
+	Automation AutomationView  `json:"automation"`
+	// What the field is trying to reach, and how that is going; see links.go.
+	Links []Link `json:"links"`
 }
 
 type ModeView struct {
@@ -71,6 +79,8 @@ type ModeView struct {
 	Color       string `json:"color"`
 	// Why the mode cannot be switched to yet, if it cannot.
 	Blocker string `json:"blocker,omitempty"`
+	// The driver stations enable their own robots; the FMS's stops do nothing.
+	DriverStationsInControl bool `json:"driverStationsInControl,omitempty"`
 }
 
 type RadioView struct {
@@ -121,6 +131,10 @@ type Controller struct {
 	// The switch's mode is only known from the app's own changes; it remembers the last one.
 	lastSwitchMode string
 	statePath      string
+	// The network map; see networkmap.go.
+	network networkState
+	// What the field is trying to reach; see links.go.
+	links links
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -131,6 +145,9 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.statePath = profile.Resolve("galaxia-field.state")
 	if data, err := os.ReadFile(controller.statePath); err == nil {
 		controller.lastSwitchMode = strings.TrimSpace(string(data))
+	}
+	if data, err := os.ReadFile(controller.statePath + ".network"); err == nil {
+		controller.network.applied = string(data)
 	}
 	controller.state.FieldName = profile.FieldName
 	controller.state.Simulated = simulated
@@ -197,8 +214,20 @@ func (controller *Controller) update(change func(state *FieldState)) {
 	controller.publish()
 }
 
-// Run watches the field every few seconds until ctx ends.
+// Run watches the field every few seconds until ctx ends, and the stations' health every second.
 func (controller *Controller) Run(ctx context.Context) {
+	go controller.watchNetwork(ctx)
+	go controller.watchSwitch(ctx)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+			controller.refreshHealth(ctx)
+		}
+	}()
 	for {
 		controller.Refresh(ctx)
 		select {
@@ -229,16 +258,20 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	radio := RadioView{Detail: "No answer from the radio at any mode's address."}
 	mode := ""
 	seen := map[string]bool{}
+	var tried, failures []string
 	for _, id := range profile.ModeIds() {
-		address := profile.Modes[id].Radio.Address
-		if address == "" || seen[address] {
-			continue
+		if address := profile.Modes[id].Radio.Address; address != "" && !seen[address] {
+			seen[address] = true
+			tried = append(tried, address)
 		}
-		seen[address] = true
+	}
+	controller.checkingLink("radio", "radio", nonEmpty(profile.Radio.Model, "Field radio"), strings.Join(tried, ", "))
+	for _, address := range tried {
 		checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		status, err := controller.Hardware.Radio(address).Status(checkCtx)
 		cancel()
 		if err != nil {
+			failures = append(failures, address+": "+shortError(err))
 			continue
 		}
 		radio = RadioView{Reachable: true, Address: address, Version: status.Version}
@@ -258,9 +291,28 @@ func (controller *Controller) Refresh(ctx context.Context) {
 				radio.Linked = 1
 			}
 		}
+		// Modes that share the radio's firmware (FMS mode with or without the driver stations in control) are told
+		// apart by asking Galaxia.
+		var dsControl *bool
 		for _, candidate := range profile.ModeIds() {
-			if profile.Modes[candidate].Radio.Address == address &&
-				radioMatches(profile.Modes[candidate], status) == nil {
+			m := profile.Modes[candidate]
+			if m.Radio.Address != address || radioMatches(m, status) != nil {
+				continue
+			}
+			if mode == "" {
+				mode = candidate
+			}
+			if m.Fms != "start" {
+				break
+			}
+			if dsControl == nil {
+				own, err := controller.Hardware.DriverStationControl(ctx)
+				if err != nil {
+					break
+				}
+				dsControl = &own
+			}
+			if *dsControl == m.DriverStationsInControl() {
 				mode = candidate
 				break
 			}
@@ -274,6 +326,14 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	}
 	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
 		DriverStationUrl: profile.Fms.DriverStationUrl}
+	var health []StationHealth
+	var clients *FmsClients
+	if fms.Running {
+		health, _ = controller.Hardware.StationHealth(ctx)
+		clients, _ = controller.Hardware.FmsClients(ctx)
+	}
+	controller.trackField(profile.Modes[mode], radio, failures, fms)
+	controller.trackDevices(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()
@@ -283,6 +343,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		state.Radio = radio
 		state.Computer = computer
 		state.Fms = fms
+		state.Health = health
 		state.Checked = time.Now()
 		state.Stations = StationRoles
 		state.Switch = SwitchView{
@@ -292,15 +353,34 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		if profile.Switch.Driver == "manual" {
 			state.Switch.Detail = "Set by hand"
 		}
+		if profile.Switch.Driver == "hp1700" {
+			state.Switch.Detail = "Set on its web page, checked over SNMP"
+		}
 		state.Modes = nil
 		for _, id := range profile.ModeIds() {
 			m := profile.Modes[id]
 			state.Modes = append(state.Modes, ModeView{
 				Id: id, Title: m.Title, Description: m.Description, Color: m.Color,
-				Blocker: controller.blocker(id, mode),
+				Blocker: controller.blocker(id, mode), DriverStationsInControl: m.DriverStationsInControl(),
 			})
 		}
 	})
+}
+
+// refreshHealth reads the stations' health from Galaxia while it runs.
+func (controller *Controller) refreshHealth(ctx context.Context) {
+	controller.mutex.Lock()
+	running := controller.state.Fms.Running
+	controller.mutex.Unlock()
+	if !running {
+		return
+	}
+	health, err := controller.Hardware.StationHealth(ctx)
+	controller.trackRobots(health, err)
+	if err != nil {
+		return
+	}
+	controller.update(func(state *FieldState) { state.Health = health })
 }
 
 // blocker says what keeps a mode change from starting, found before anything is touched.
@@ -349,6 +429,25 @@ var ErrBusy = errors.New("a mode change is already under way")
 
 // Start begins a change to the target mode, unless one is under way.
 func (controller *Controller) Start(target string) error {
+	return controller.start(target, false)
+}
+
+// Undo puts the field back in the mode it was in before a change that failed or was cancelled. Steps that the
+// failed change never reached find things already right and are skipped.
+func (controller *Controller) Undo() error {
+	controller.mutex.Lock()
+	change := controller.state.Change
+	controller.mutex.Unlock()
+	if change == nil || (change.State != "failed" && change.State != "cancelled") {
+		return errors.New("there is no failed change to undo")
+	}
+	if change.From == "" || change.From == change.Target {
+		return errors.New("the mode before the change is not known; choose the mode to go back to")
+	}
+	return controller.start(change.From, true)
+}
+
+func (controller *Controller) start(target string, undo bool) error {
 	mode := controller.Profile.Modes[target]
 	if mode == nil {
 		return fmt.Errorf("there is no mode %q", target)
@@ -360,7 +459,12 @@ func (controller *Controller) Start(target string) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	controller.cancel = cancel
-	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target)}
+	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target),
+		From: controller.state.Mode}
+	if previous := controller.state.Change; undo && previous != nil {
+		change.Undo = true
+		change.From = previous.Target
+	}
 	controller.state.Change = change
 	for len(controller.manualDone) > 0 {
 		<-controller.manualDone

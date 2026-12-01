@@ -279,6 +279,16 @@ Added:
 - An `out` with no command fields (`{"type":"out","ch":"strip"}`) clears the output: the device turns it off.
 - A pending device's `in` and `hb` are dropped. Messages are at most 64 KiB.
 
+## Phones and tablets as field elements
+
+`/panels/element` makes a phone or tablet a device of its own (for scorer and referee logins, and admin): a big +1
+button (`count`, a counter), a hold button (`button`, digital) and a light (`light`, a digital output that lights
+the screen). The page keeps its own device id (`phone-xxxxxx`) and token in the browser, connects over the
+WebSocket transport, and waits on Setup → Devices to be approved like any device; **Rename** sets the name shown
+there, and **Identify** flashes the screen. Its manifest says `"sdk": "galaxia-phone"` (`device.PhoneSDK`):
+**a phone can never start a match**. A `start_match` binding to one is refused when saved, and one saved before the
+phone first connected does nothing.
+
 ## HTTP
 
 For a client that cannot hold a connection open. Every request carries `Authorization: Bearer <token>`.

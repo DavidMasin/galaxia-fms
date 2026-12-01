@@ -10,3 +10,9 @@ func detach(command *exec.Cmd) {
 	const createNewConsole = 0x00000010
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewConsole}
 }
+
+// hideWindow keeps a console program the app runs often, such as arp, from flashing a window open.
+func hideWindow(command *exec.Cmd) {
+	const createNoWindow = 0x08000000
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}

@@ -20,6 +20,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,11 +30,16 @@ import (
 //go:embed ui
 var uiFiles embed.FS
 
+var audioName = regexp.MustCompile(`^[a-z0-9_]+\.wav$`)
+
 type server struct {
 	controller *fieldctl.Controller
 	profile    *fieldctl.Profile
 	recipeDir  string
 	mutex      sync.Mutex
+	timer      fieldctl.Timer
+	timerGames []fieldctl.TimerGame
+	gamesOnce  sync.Once
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -51,6 +58,13 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
 	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
+	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
+	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
+	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
@@ -60,7 +74,12 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
-	return sameOrigin(mux)
+	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
+	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
+	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
+	mux.HandleFunc("POST /api/network/apply", s.local(s.networkApplyHandler))
+	mux.HandleFunc("POST /api/network/confirm", s.local(s.networkConfirmHandler))
+	return sameOrigin(s.addressRules(mux))
 }
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
@@ -86,12 +105,27 @@ func isLocal(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// guard lets this computer through, and another one only with the field key when one is set.
+// addressRules keeps out the computers the network map keeps out of this app.
+func (s *server) addressRules(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if !isLocal(r) && s.controller.FieldAppAccess(host) == "blocked" {
+			writeError(w, http.StatusForbidden, "the field has not let this computer into the field app")
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+
+// guard lets this computer through, a computer the network map lets control the field, and another one only with
+// the field key when one is set.
 func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key := s.profile.Key
 		host, _, _ := net.SplitHostPort(r.Host)
-		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1")
+		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
+		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1") ||
+			s.controller.FieldAppAccess(remote) == "control"
 		if !local && key != "" &&
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Field-Key")), []byte(key)) != 1 {
 			writeError(w, http.StatusForbidden, "this field has a key: enter it in the driver station app")
@@ -182,6 +216,85 @@ func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) preflightHandler(w http.ResponseWriter, r *http.Request) {
+	preflight, err := s.controller.Preflight(r.Context(), r.PathValue("mode"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, preflight)
+}
+
+func (s *server) fixHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.Fix(r.Context(), r.PathValue("mode"), r.PathValue("fix")); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// lockHandler sets Galaxia's admin password; the field app keeps the admin token Galaxia gives it.
+func (s *server) lockHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Password string `json:"password"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	if err := s.controller.Lock(r.Context(), request.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	log.Printf("Galaxia's admin password was set from the field app")
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *server) undoHandler(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Undo of the last mode change asked for by %s", r.RemoteAddr)
+	if err := s.controller.Undo(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) games() []fieldctl.TimerGame {
+	s.gamesOnce.Do(func() { s.timerGames = s.profile.TimerGames() })
+	return s.timerGames
+}
+
+func (s *server) timerGetHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, map[string]any{"games": s.games(), "state": s.timer.State(), "now": time.Now()})
+}
+
+func (s *server) timerPostHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Action string `json:"action"`
+		Game   string `json:"game"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	state, err := s.timer.Do(request.Action, request.Game, time.Now())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"state": state, "now": time.Now()})
+}
+
+// audioHandler serves Galaxia's match sounds from its static/audio folder beside the app, for the practice timer.
+func (s *server) audioHandler(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !audioName.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, filepath.Join(s.profile.Resolve(filepath.Join("static", "audio")), name))
 }
 
 func (s *server) cancelHandler(w http.ResponseWriter, r *http.Request) {
@@ -275,6 +388,8 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	updated.Key, updated.Radio.Password = s.profile.Key, s.profile.Radio.Password
 	updated.Switch.Password, updated.Switch.Enable = s.profile.Switch.Password, s.profile.Switch.Enable
 	updated.Fms.Token = s.profile.Fms.Token
+	// The network rules are the Network tab's, not the setup's.
+	updated.Network = s.profile.NetworkRules()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":
@@ -288,6 +403,10 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 		case "key":
 			updated.Key = value
 		}
+	}
+	if updated.Switch.Driver == "hp1700" && s.profile.Switch.Driver != "hp1700" {
+		// Choosing the 1700 moves the field network to VLAN 1, where its own address is.
+		updated.UseHP1700()
 	}
 	if err := updated.Validate(); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
@@ -475,4 +594,74 @@ func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("Stop panel %s bound to %s", panel.DeviceId, panel.Station)
 	writeJson(w, http.StatusOK, map[string]bool{"joined": true})
+}
+
+func (s *server) networkHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.NetworkMap(ctx))
+}
+
+// networkPortHandler sets one port's rule: {"network": "station", "station": "red1", "galaxia": "read-only",
+// "fieldApp": "", "name": "Pit display"}. It is saved at once; the switch changes when Apply is pressed.
+func (s *server) networkPortHandler(w http.ResponseWriter, r *http.Request) {
+	port, err := strconv.Atoi(r.PathValue("port"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "not a port number")
+		return
+	}
+	var rule fieldctl.PortAccess
+	if err = readJson(r, &rule); err != nil {
+		writeError(w, http.StatusBadRequest, "the rule does not read")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err = s.profile.SetPortAccess(port, &rule); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.saveNetwork(w, r)
+}
+
+// networkDeviceHandler sets one device's rule by its MAC address: {"name": "...", "galaxia": "...",
+// "fieldApp": "..."}.
+func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
+	var rule fieldctl.Access
+	if err := readJson(r, &rule); err != nil {
+		writeError(w, http.StatusBadRequest, "the rule does not read")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := s.profile.SetDeviceAccess(r.PathValue("mac"), &rule); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.saveNetwork(w, r)
+}
+
+func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
+	if err := s.profile.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
+}
+
+func (s *server) networkApplyHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.ApplyNetwork("Applied from the map."); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) networkConfirmHandler(w http.ResponseWriter, r *http.Request) {
+	s.controller.ConfirmNetworkByHand()
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
 }

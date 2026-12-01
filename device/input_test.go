@@ -421,3 +421,34 @@ inputs:
 		assert.Equal(t, "start_match: cannot start match: an emergency stop is active (R1)", info.Refusal.Reason)
 	}
 }
+
+func TestPhoneNeverStartsMatch(t *testing.T) {
+	h := newHarness(t)
+	h.connect("phone-1", digital("button"))
+	_, err := h.virtual.Connect(&Manifest{Proto: 1, ID: "phone-1", SDK: PhoneSDK, Channels: []*Channel{digital("button")}})
+	require.Nil(t, err)
+	set, err := ParseBindings([]byte(`
+inputs:
+  - { id: start, device: phone-1, channel: button, action: { field: start_match } }
+`))
+	require.Nil(t, err)
+	problems, err := h.m.SaveBindings(set)
+	assert.NotNil(t, err)
+	assert.Contains(t, fmt.Sprint(problems), "cannot start a match")
+}
+
+func TestPhoneBindingMadeBeforeItConnectedStillCannotStart(t *testing.T) {
+	h := newHarness(t)
+	h.bind(`
+inputs:
+  - { id: start, device: phone-2, channel: button, action: { field: start_match } }
+`)
+	_, err := h.m.AuthenticateLocal(VirtualTransportName, "phone-2")
+	require.Nil(t, err)
+	require.Nil(t, h.m.Approve("phone-2"))
+	phone, err := h.virtual.Connect(&Manifest{Proto: 1, ID: "phone-2", SDK: PhoneSDK, Channels: []*Channel{digital("button")}})
+	require.Nil(t, err)
+	_ = phone.SetInput("button", 1)
+	_ = phone.SetInput("button", 0)
+	assert.Empty(t, h.m.TakeFieldActions())
+}

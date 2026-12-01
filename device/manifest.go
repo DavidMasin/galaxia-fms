@@ -46,6 +46,10 @@ var (
 	channelIDPattern = regexp.MustCompile(`^[a-z0-9_]+$`)
 )
 
+// PhoneSDK is the sdk of Galaxia's phone and tablet panel (/panels/element). A phone may count, hold and show, but
+// never start a match: such a binding is refused, and the manager ignores it if one gets through.
+const PhoneSDK = "galaxia-phone"
+
 // Manifest is what a device says about itself when it connects.
 type Manifest struct {
 	Proto    int        `json:"proto"`

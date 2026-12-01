@@ -170,3 +170,119 @@ func (fms *Fms) RemoveBindings(ctx context.Context, ids []string) error {
 	state.Set.Inputs = kept
 	return fms.SaveBindings(ctx, state.Set)
 }
+
+type driverStationControl struct {
+	Enabled bool `json:"enabled"`
+}
+
+// DriverStationControl says whether Galaxia turns driver stations away, so that each one enables its own robot.
+func (fms *Fms) DriverStationControl(ctx context.Context) (bool, error) {
+	var state driverStationControl
+	err := fms.request(ctx, http.MethodGet, "/setup/field/driver_station_control", nil, &state)
+	return state.Enabled, err
+}
+
+func (fms *Fms) SetDriverStationControl(ctx context.Context, on bool) error {
+	return fms.request(ctx, http.MethodPost, "/setup/field/driver_station_control", driverStationControl{on}, nil)
+}
+
+// FieldStatus is what Galaxia says about the settings the field's modes rely on.
+type FieldStatus struct {
+	DriverStationsInControl bool   `json:"driverStationsInControl"`
+	LoginsRequired          bool   `json:"loginsRequired"`
+	AdminPasswordSet        bool   `json:"adminPasswordSet"`
+	AccessPointConfigured   bool   `json:"accessPointConfigured"`
+	AccessPointAddress      string `json:"accessPointAddress"`
+	AccessPointPasswordSet  bool   `json:"accessPointPasswordSet"`
+	SwitchManaged           bool   `json:"switchManaged"`
+}
+
+func (fms *Fms) FieldStatus(ctx context.Context) (*FieldStatus, error) {
+	var status FieldStatus
+	err := fms.request(ctx, http.MethodGet, "/setup/field/status", nil, &status)
+	return &status, err
+}
+
+// SetFieldNetwork has Galaxia configure the access point for every match and leave the switch alone.
+func (fms *Fms) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
+	body := map[string]string{"accessPointAddress": accessPoint, "accessPointPassword": password}
+	return fms.request(ctx, http.MethodPost, "/setup/field/network", body, nil)
+}
+
+// Lock turns Galaxia's logins on with an admin password, and returns the admin API token it made for this app.
+func (fms *Fms) Lock(ctx context.Context, adminPassword string) (string, error) {
+	var answer struct {
+		Token string `json:"token"`
+	}
+	body := map[string]string{"adminPassword": adminPassword, "tokenName": "field app"}
+	err := fms.request(ctx, http.MethodPost, "/setup/field/lock", body, &answer)
+	return answer.Token, err
+}
+
+// StationHealth is one station's link to its driver station and robot, as Galaxia sees it.
+type StationHealth struct {
+	Station       string  `json:"station"`
+	Team          int     `json:"team"`
+	DriverStation bool    `json:"driverStation"`
+	RadioLinked   bool    `json:"radioLinked"`
+	RobotLinked   bool    `json:"robotLinked"`
+	Battery       float64 `json:"battery"`
+	TripTimeMs    int     `json:"tripTimeMs"`
+	MissedPackets int     `json:"missedPackets"`
+	SignalNoise   int     `json:"signalNoise"`
+	Bypassed      bool    `json:"bypassed"`
+	EStop         bool    `json:"eStop"`
+	AStop         bool    `json:"aStop"`
+}
+
+func (fms *Fms) StationHealth(ctx context.Context) ([]StationHealth, error) {
+	var stations []StationHealth
+	err := fms.request(ctx, http.MethodGet, "/setup/field/stations", nil, &stations)
+	return stations, err
+}
+
+// FmsClients is everything connected to Galaxia, with addresses, for the network map.
+type FmsClients struct {
+	DriverStations []struct {
+		Station     string `json:"station"`
+		Team        int    `json:"team"`
+		Address     string `json:"address"`
+		RobotLinked bool   `json:"robotLinked"`
+		RadioLinked bool   `json:"radioLinked"`
+	} `json:"driverStations"`
+	Devices []struct {
+		Id      string `json:"id"`
+		Name    string `json:"name"`
+		State   string `json:"state"`
+		Sdk     string `json:"sdk"`
+		Online  bool   `json:"online"`
+		Address string `json:"address"`
+	} `json:"devices"`
+	Web []struct {
+		Address  string    `json:"address"`
+		LastSeen time.Time `json:"lastSeen"`
+		Who      string    `json:"who"`
+		Page     string    `json:"page"`
+	} `json:"web"`
+}
+
+func (fms *Fms) Clients(ctx context.Context) (*FmsClients, error) {
+	var clients FmsClients
+	err := fms.request(ctx, http.MethodGet, "/setup/field/clients", nil, &clients)
+	return &clients, err
+}
+
+// AddressGrant lets an address into Galaxia as a role, or keeps it out ("blocked").
+type AddressGrant struct {
+	Address string `json:"address"`
+	Name    string `json:"name"`
+	Access  string `json:"access"`
+}
+
+// SetAccess replaces every address grant in Galaxia.
+func (fms *Fms) SetAccess(ctx context.Context, grants []AddressGrant) error {
+	if grants == nil {
+		grants = []AddressGrant{}
+	}
+	return fms.request(ctx, http.MethodPut, "/setup/field/access", grants, nil)
+}

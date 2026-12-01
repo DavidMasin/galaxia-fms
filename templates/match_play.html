@@ -46,6 +46,12 @@ UI for controlling match play and viewing team connection and field status.
         <div id="playoffRedAllianceInfo"></div>
       </div>
     </div>
+    {{if .EventSettings.DriverStationsInControl}}
+    <div class="alert alert-warning py-2">
+      <strong>Driver stations are in control.</strong> Each Driver Station enables its own robot; the FMS's stops do
+      nothing. Turn it off on <a href="/setup/settings">Settings</a> or in the field app.
+    </div>
+    {{end}}
     <div id="deviceFaults" class="alert alert-danger d-none py-2">
       <div class="d-flex align-items-center gap-2">
         <strong class="me-auto">Device faults: their stops are held until cleared.</strong>

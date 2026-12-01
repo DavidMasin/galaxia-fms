@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Galaxia Field</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%234f8cff'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -20,8 +20,10 @@
   </div>
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="field">Field</button>
+    <button class="tab" data-tab="network">Network</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
+    <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer ↗</a>
   </nav>
   <div class="live" id="live"><span class="dot"></span><span id="live-text">Connecting</span></div>
 </header>
@@ -46,6 +48,7 @@
         </div>
         <div class="change-actions">
           <button class="btn ghost" id="change-cancel">Cancel</button>
+          <button class="btn primary hidden" id="change-undo">Put it back</button>
           <button class="btn" id="change-dismiss">Close</button>
         </div>
       </div>
@@ -74,6 +77,41 @@
         <div class="tile-state"></div>
       </div>
     </div>
+
+    <!-- What the field is trying to reach: the radio, switch and Galaxia this app asks, and the robots and devices
+         Galaxia waits for. -->
+    <div class="links" id="links">
+      <div class="links-head">
+        <div>
+          <h3>Connections</h3>
+          <p class="muted">What the field is reaching right now. Anything it is still trying to reach shows here, with what it is waiting for.</p>
+        </div>
+        <div class="links-summary" id="links-summary"></div>
+      </div>
+      <div class="links-list" id="links-list"></div>
+    </div>
+  </section>
+
+  <!-- Network: everything on the field network, the cables data travels, and who may do what from each port. -->
+  <section class="page" id="page-network">
+    <div class="section-head">
+      <div>
+        <h2>Network</h2>
+        <p class="muted">Everything plugged into the field, live. Moving dots are data travelling. Click a port or a device to choose what it may reach and do.</p>
+      </div>
+      <div class="net-actions">
+        <span class="net-updated muted" id="net-updated"></span>
+        <button class="btn primary hidden" id="net-apply">Apply to switch</button>
+      </div>
+    </div>
+    <div class="notice hidden" id="net-notice"></div>
+    <div class="net-layout">
+      <div class="net-board">
+        <div class="net-legend" id="net-legend"></div>
+        <svg id="net-svg" viewBox="0 0 1200 790" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Field network map"></svg>
+      </div>
+      <aside class="net-panel" id="net-panel"></aside>
+    </div>
   </section>
 
   <!-- Automation: recipe cards that become Galaxia bindings. -->
@@ -98,6 +136,7 @@
         <h2>Setup</h2>
         <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code> beside the app. Everything here can also be edited in that file.</p>
       </div>
+      <button class="btn" id="setup-guide">Setup guide</button>
       <button class="btn primary" id="setup-save">Save</button>
     </div>
     <div class="notice hidden" id="setup-notice"></div>
@@ -114,5 +153,6 @@
 </div>
 <div class="toast hidden" id="toast"></div>
 <script src="app.js"></script>
+<script src="network.js"></script>
 </body>
 </html>

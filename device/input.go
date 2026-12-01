@@ -135,6 +135,9 @@ func (m *Manager) commit(
 			))
 		}
 	case actionTrigger:
+		if action.Field == ActionStartMatch && dev.manifest != nil && dev.manifest.SDK == PhoneSDK {
+			return // A phone never starts a match (see PhoneSDK).
+		}
 		if edgeFires(binding.def.Edge, level) && m.passes(binding, now) {
 			m.fieldActions = append(
 				m.fieldActions, FieldAction{Action: action.Field, Device: id, Binding: binding.def.ID, Time: now},

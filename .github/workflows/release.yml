@@ -1,113 +1,66 @@
+# A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
+# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe) and the driver station app (galaxia-ds.exe).
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - main
+    paths:
+      - VERSION
 name: Create Release
+permissions:
+  contents: write
 jobs:
   create_release:
     runs-on: ubuntu-latest
     env:
-      ASSET_FILES: LICENSE README.md fix_avatar_colors_for_overlay font schedules static
+      ASSET_FILES: LICENSE NOTICE.md README.md fix_avatar_colors_for_overlay font games schedules static
         switch_config.txt templates tunnel
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Install Go
-        uses: actions/setup-go@v2
-        with:
-          go-version: 1.26.x
-
       - name: Check out code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
-      - name: Create release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Go
+        uses: actions/setup-go@v7
         with:
-          tag_name: ${{ github.ref }}
-          release_name: Cheesy Arena ${{ github.ref }}
-          body: This is a release of Cheesy Arena for the 2026 FRC game, REBUILT. Download the version for your
-            operating system below. Supported operating systems are Linux, macOS (x64 and M1), and Windows.
-          draft: false
-          prerelease: false
+          go-version-file: go.mod
 
-      - name: Set additional environment variables
+      - name: Choose the version
         run: |
-          echo "LINUX_X64_FILENAME=cheesy-arena.${GITHUB_REF:10}.linux.x64.zip" >> $GITHUB_ENV
-          echo "MACOS_X64_FILENAME=cheesy-arena.${GITHUB_REF:10}.macos.x64.zip" >> $GITHUB_ENV
-          echo "MACOS_M1_FILENAME=cheesy-arena.${GITHUB_REF:10}.macos.m1.zip" >> $GITHUB_ENV
-          echo "WINDOWS_X64_FILENAME=cheesy-arena.${GITHUB_REF:10}.windows.x64.zip" >> $GITHUB_ENV
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; else version="v$(tr -d ' \n' < VERSION)"; fi
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version is already released"; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Build Linux bundle
+      - name: Build the bundles
         run: |
-          rm -rf cheesy-arena*
-          mkdir cheesy-arena
-          GOOS=linux GOARCH=amd64 go build -o cheesy-arena/
-          cp -r ${{ env.ASSET_FILES }} cheesy-arena/
-          zip -r -X ${{ env.LINUX_X64_FILENAME }} cheesy-arena
+          set -e
+          version="$VERSION"
+          bundle() {
+            rm -rf galaxia-fms
+            mkdir galaxia-fms
+            GOOS=$1 GOARCH=$2 go build -o galaxia-fms/ .
+            cp -r $ASSET_FILES galaxia-fms/ 2>/dev/null || true
+          }
+          bundle linux amd64
+          zip -qr -X "galaxia-fms.$version.linux.x64.zip" galaxia-fms
+          bundle darwin amd64
+          zip -qr -X "galaxia-fms.$version.macos.x64.zip" galaxia-fms
+          bundle darwin arm64
+          zip -qr -X "galaxia-fms.$version.macos.arm64.zip" galaxia-fms
+          bundle windows amd64
+          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
+          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
+          mkdir galaxia-fms/firmware
+          printf 'Put the VH-109 firmware images (.img.enc) from Vivid-Hosting here: the practice access point one and the\nordinary radio one. See docs/field-modes.md.\n' > galaxia-fms/firmware/README.txt
+          zip -qr -X "galaxia-fms.$version.windows.x64.zip" galaxia-fms
+          mkdir apps
+          cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe apps/
 
-      - name: Upload Linux bundle
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ env.LINUX_X64_FILENAME }}
-          asset_name: ${{ env.LINUX_X64_FILENAME }}
-          asset_content_type: application/zip
-
-      - name: Build MacOS x64 bundle
+      - name: Publish the release
         run: |
-          rm -rf cheesy-arena*
-          mkdir cheesy-arena
-          GOOS=darwin GOARCH=amd64 go build -o cheesy-arena/
-          cp -r ${{ env.ASSET_FILES }} cheesy-arena/
-          zip -r -X ${{ env.MACOS_X64_FILENAME }} cheesy-arena
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes "Galaxia FMS for Linux, macOS and Windows.
 
-      - name: Upload MacOS x64 bundle
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ env.MACOS_X64_FILENAME }}
-          asset_name: ${{ env.MACOS_X64_FILENAME }}
-          asset_content_type: application/zip
-
-      - name: Build MacOS M1 bundle
-        run: |
-          rm -rf cheesy-arena*
-          mkdir cheesy-arena
-          GOOS=darwin GOARCH=arm64 go build -o cheesy-arena/
-          cp -r ${{ env.ASSET_FILES }} cheesy-arena/
-          zip -r -X ${{ env.MACOS_M1_FILENAME }} cheesy-arena
-
-      - name: Upload MacOS M1 bundle
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ env.MACOS_M1_FILENAME }}
-          asset_name: ${{ env.MACOS_M1_FILENAME }}
-          asset_content_type: application/zip
-
-      - name: Build Windows bundle
-        run: |
-          rm -rf cheesy-arena*
-          mkdir cheesy-arena
-          GOOS=windows GOARCH=amd64 go build -o cheesy-arena/
-          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o cheesy-arena/galaxia-field.exe ./cmd/galaxia-field
-          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o cheesy-arena/galaxia-ds.exe ./cmd/galaxia-ds
-          cp -r ${{ env.ASSET_FILES }} cheesy-arena/
-          zip -r -X ${{ env.WINDOWS_X64_FILENAME }} cheesy-arena
-
-      - name: Upload Windows bundle
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ env.WINDOWS_X64_FILENAME }}
-          asset_name: ${{ env.WINDOWS_X64_FILENAME }}
-          asset_content_type: application/zip
+          On Windows, the zip holds Galaxia FMS (galaxia-fms.exe), the field app for the FMS computer (galaxia-field.exe), with a firmware folder for the VH-109 images, and the driver station app (galaxia-ds.exe). The two apps are also attached on their own. See docs/field-modes.md." \
+            galaxia-fms.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe

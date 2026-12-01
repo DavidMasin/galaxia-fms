@@ -22,7 +22,7 @@ go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
 Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
 anywhere on the driver station computer.
 
-## The two modes
+## The modes
 
 What the modes are, as Vivid-Hosting describes them for a VH-109
 ([Practicing At Home](https://frc-radio.vivid-hosting.net/overview/practicing-at-home),
@@ -33,13 +33,27 @@ What the modes are, as Vivid-Hosting describes them for a VH-109
 | Field VH-109 firmware | the access point (practice) variant | the ordinary radio firmware, set to **Access Point mode** for one team |
 | Radio's address | `10.0.100.2` | `192.168.69.1` (its fixed management address on the wired port) |
 | Robot radio | linked to its team's SSID, which Galaxia sets per match | linked to the field VH-109 as at home |
-| Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and VLAN 100 untagged | every port in VLAN 100, nothing tagged |
+| Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and the field VLAN untagged | every port in the field VLAN, nothing tagged |
 | FMS computer | `10.0.100.5`, plus `192.168.69.5` to reach the radio in either mode | the same |
 | Galaxia FMS | started | left as it is |
 
-The FMS computer's port and the switch's own address stay in VLAN 100 in both modes, so the app never cuts
+The field VLAN is VLAN 1 on David's ProCurve 1700-24 (the only VLAN its own address can be in), and VLAN 100 on
+a ProCurve with a command line. The FMS computer's port and the switch's own address stay in it in both modes, so the app never cuts
 itself off from the switch half way through. All of this is in `galaxia-field.yaml` and on the app's Setup tab;
 nothing about the modes is fixed in code.
+
+### FMS mode with the driver stations in control
+
+A third mode, **FMS mode, driver stations in control**, keeps everything of FMS mode (the access point firmware,
+the VLANs, Galaxia running and setting up the access point for the loaded match) but lets each Driver Station
+enable and disable its own robot, as away from a field. Galaxia does this by turning driver stations away (the
+setting **Driver stations in control** on Setup → Settings, which the mode turns on): a Driver Station that cannot
+reach the FMS runs on its own. Switching between it and FMS mode only flips that setting, since the radio and the
+switch are already right. Load a match with your team in its station, so the access point has the team's network.
+
+While it is on, the FMS's E-stops and A-stops do nothing: the driver station app's E-STOP presses the Driver
+Station's space bar instead, and Match Play says that the driver stations are in control. A profile saved before
+this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
 ## Switching
 
@@ -57,10 +71,42 @@ hold is there because a change flashes the radio. The app then runs these steps 
 4. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
    radio's `/configuration`, so the robot's radio links to it.
 5. **Start Galaxia FMS** (FMS mode).
-6. **Check everything.** The radio answers in the new mode and the FMS answers.
+6. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
+   and gives out the teams' addresses) and to leave the switch alone: "Configure the Layer 3 switch" sends Cisco
+   commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
+7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
+8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
 
-A step that finds things already right is skipped, so running a mode again is a quick check. **What changes?** on a
-mode shows the switch commands before anything is sent.
+A step that finds things already right is skipped, so running a mode again is a quick check. Moving between two
+modes with the same VLANs leaves the switch alone. **What changes?** on a mode shows the switch commands before
+anything is sent.
+
+### Checks before a change
+
+Holding a mode's button first runs the checks (**Check** shows them any time): the firmware file, whether the radio
+and the switch answer, the network adapter, the Galaxia program, Galaxia's field network settings, its admin
+password and the Windows firewall. When all are green the change starts at once; otherwise the list is shown, with
+a button for each problem the app can fix itself (Galaxia's network settings, the firewall rules, the admin
+password), and the change waits for **Switch anyway**.
+
+**The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
+and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Users.
+
+**The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
+1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
+
+### When a change fails
+
+A change that fails or is cancelled part way offers **Put it back to** the mode the field was in, which runs that
+mode's steps; the ones the failed change never reached find things right and are skipped. A radio that was being
+flashed is waited for as usual.
+
+### The setup guide
+
+The first time the field app opens it walks through the network adapter, the switch, the radio's password and
+firmware, the field devices' Wi-Fi, the firewall and Galaxia's admin password. **Setup guide** on Setup opens it
+again.
 
 ### Radio firmware files
 
@@ -79,7 +125,34 @@ its SHA-256 on Setup or put a `.sha256` file beside the image.
 Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
 images. Use current releases for both modes.
 
-### The switch: HP ProCurve
+### The switch: HP ProCurve 1700-24
+
+David's switch is a ProCurve 1700-24 (J9080A). Its Management and Configuration Guide gives it a web page and
+nothing else to change it with: no command line, Telnet or SSH, and a read-only SNMP agent, on from the factory.
+So with the `hp1700` driver (Setup → Switch):
+
+- **A mode change lists the clicks** to make on the switch's page, in an order the page allows: first every VLAN
+  gets the ports it gains (VLANs → VLAN Setup), then each port's PVID (VLANs → VLAN Port Config: the VLAN of the
+  untagged frames it receives), and only then do ports leave the VLANs they are no longer in, since the guide says
+  a port cannot leave VLAN 1 before its PVID changes. The app reads the switch's VLANs over SNMP (Q-BRIDGE-MIB) to
+  list only what differs, and **goes on by itself** once the switch has them; **Done** on the step goes on without
+  that. With nothing to change (moving between FMS mode and its driver stations' variant, say) the step is skipped.
+- **The field network is VLAN 1.** "The switch management interface is on VLAN 1 (this cannot be changed)", so the
+  FMS computer's port must be in VLAN 1 to reach the switch at all; the access point's port carries VLAN 1
+  untagged and the stations' VLANs tagged. A profile made before the app knew the switch was moved from VLAN 100
+  to VLAN 1 when it was first loaded, and choosing the driver on Setup does the same.
+- **Its address** stays 192.168.2.10 from the factory: the FMS computer gets 192.168.2.5 beside its field address
+  to reach it (from a port in VLAN 1). Setting another address on its page (System → IP Address) works too; put it
+  on Setup. The password is the page's own; the app never logs in to the page.
+- **The network map** reads each port's link and the MAC addresses learned on it over SNMP (IF-MIB and the bridge
+  MIBs). On the map, a port cannot be switched off (the guide has no way to) or follow a team (that would need
+  clicks before every match); everything else works, and a port's network rule is a list of clicks too, marked done
+  once the switch has it.
+- **Not yet seen on the switch itself:** whether it answers SNMP v2c with the read community `public`, and that a
+  port in several VLANs sends its PVID's VLAN untagged and the others tagged (the access point's trunk relies on
+  it; the guide does not say). The SNMP check reports a trunk that sends a station's VLAN untagged.
+
+### The switch: HP ProCurve with a command line
 
 ProCurve switches set VLANs per VLAN. For FMS mode, with the default ports (stations on 1 to 6, the access point
 on 7, the FMS computer on 8, the field devices' Wi-Fi on 9), the app sends:
@@ -111,8 +184,8 @@ To let the app reach the switch:
 - On Setup, choose the ProCurve driver, the protocol, the address and the manager password (leave the user name
   empty if the switch has none), then **Identify the switch**: the app logs in, reads the model from
   `show system-information` and fills it in. Nothing is changed by identifying.
-- ProCurve 1800 and 1810 switches have no command line, only a web page. With those, keep the manual driver: the
-  app shows what to set and waits.
+- ProCurve 1700, 1800 and 1810 switches have no command line, only a web page. The 1700 has its own driver (above);
+  with the others, keep the manual driver: the app shows what to set and waits.
 
 ## Field automation
 
@@ -172,12 +245,28 @@ The field app's API is open to the driver station app on the field network, as G
 set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
 open on the FMS computer.
 
+### Live health beside the stops
+
+Under the stop buttons the driver station app shows its station's links, refreshed every second: in the FMS modes
+from Galaxia (the team, whether the Driver Station reached the FMS, the radio and robot links, battery voltage,
+trip time and lost packets, and any stop in force), and in normal mode whether a robot is linked to the field
+radio. The field app reads them from Galaxia's `/setup/field/stations`, with its admin token once logins are on.
+
+## Practice timer
+
+**Timer** in the field app (and **Practice timer** in the driver station app) opens a match timer for practice in
+normal mode, when Galaxia is not running matches: pick a game (the built-in ones, or any in the `games` folder
+beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
+`static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
+driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
+enable robots: the Driver Station does.
+
 ## Wireless field devices
 
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,
 which is for robots. Any cheap Wi-Fi router set to access point (bridge) mode will do: plug it into port 9, which
-stays in VLAN 100 with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
-VLAN 100 hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
+stays in the field VLAN with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
+the field VLAN hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
 code expects), and let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the devices'
 addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
 firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](../field-devices/). A board with
@@ -185,8 +274,70 @@ no Wi-Fi, such as an Arduino Uno, plugs into the FMS computer's USB instead ([US
 The kits: [ESP32 / Arduino](../sdk/arduino/), [Pico W](../sdk/micropython/), [Raspberry Pi /
 Python](../sdk/python/).
 
+Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: scoring and referee panels,
+displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
+a light) that can never start a match ([devices.md](devices.md#phones-and-tablets-as-field-elements)).
+
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
+
+## Connections
+
+The Field tab's **Connections** panel lists everything the field is reaching, and anything it is still trying to
+reach, with what it is waiting for:
+
+| | Checked by | Every |
+|---|---|---|
+| **Field radio** | this app asks it, at every mode's radio address | 3 s |
+| **Switch** (ProCurve 1700) | this app asks it over SNMP; other drivers only reach it during a mode change | 10 s |
+| **Galaxia FMS** | this app asks it; "not needed" in a mode that stops it | 3 s |
+| **Each robot** in a station | Galaxia, through its driver station, in three steps: the driver station connects to Galaxia, the robot's radio links to the field radio, the robot's code answers the driver station | 1 s |
+| **The robot** in normal mode | the field radio: whether the robot's radio has linked to it | 3 s |
+| **Each field device** Galaxia has approved | Galaxia, which waits for the device to connect | 3 s |
+
+Each one is **connected**, **trying to connect** (it has not answered since it was wanted), **connection lost** (it
+answered before and stopped; the app keeps trying), or **not needed now**. The row says for how long, how many of
+this app's tries failed in a row, and why the last one did ("192.168.69.1: no answer"). For a robot, the step it
+is stuck on spins and the steps after it wait. The radio and Galaxia tiles show the same while they do not answer,
+and on the **Network** tab anything still being reached has a dashed, turning ring, its radio link moves, and its
+panel shows the steps.
+
+## Network map and access
+
+The **Network** tab draws everything on the field network, live: this computer, the switch with each port's link
+and VLAN, the field radio and the robots linked to it, the driver stations, the field devices' Wi-Fi and what is on
+it (ESP32s, Raspberry Pis, phones), and any other computer. Cables are coloured by the network the port is on (the
+field network, a red or blue station, the trunk to the radio, isolated). Moving dots show data travelling, along the
+cables it really takes: a driver station's packets to the FMS go up to the field radio, which routes them, and back
+down to this computer's port. The chips above the map hide or show each kind of traffic; clicking something shows
+only its traffic.
+
+Where it comes from: the switch's port status and MAC address table (`show interfaces brief`, `show mac-address`,
+read-only, about every five seconds while the tab is open), this computer's ARP table (which address each MAC
+address has), and Galaxia's `/setup/field/clients` (driver stations, field devices and which pages each computer has
+open). A switch set up by hand cannot be read, so the map then shows computers without their port; choose the
+ProCurve driver on Setup to see ports.
+
+Click a port, or a device, to choose what it may do. Quick choices fill in common ones (scoring table, referee,
+audience or pit screen, field crew, team pit laptop, guest).
+
+| | Choices | Done by |
+|---|---|---|
+| **Reaches** (ports without a role only) | as the mode sets it; the field network; a station's robot (it joins that station's VLAN, so it sees that robot, and the FMS through the radio, like the driver station); a team's robot wherever it plays (the app moves the port when a match puts the team in another station); isolated (a VLAN of its own, `999`); switched off | the switch |
+| **In Galaxia** | logs in as usual; kept out; signed in as audience (read only), referee, scorer or admin without a password | Galaxia, by address |
+| **In this app** | watch; kept out; control the field (change modes, undo, timer) without the field key | this app, by address |
+
+A device's own rule (by MAC address) wins over its port's, which is what a phone on the devices' Wi-Fi needs: the
+whole Wi-Fi is one port. Galaxia and this app follow a rule as soon as it is saved: the app works out each
+computer's address and sends Galaxia the list (`PUT /setup/field/access`, kept in memory and sent again when it
+changes or Galaxia restarts). The network part changes the switch, so it waits for **Apply to switch**, which sets
+the current mode's VLANs again with the rules in them (on a switch set up by hand, it shows the commands to type). A
+mode change includes the rules too. A port that follows a team moves by itself when a team changes station, on a
+switch the app can reach.
+
+The roles' ports (stations, radio, this computer, devices) keep the network their modes give them; they can still
+get Galaxia and app rules. This computer can never be kept out or given a role. An address is only as trustworthy
+as the port it comes from: anyone plugged into a port with a role gets that role.
 
 ## Trying it without the field
 

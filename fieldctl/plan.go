@@ -6,9 +6,11 @@ package fieldctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -46,30 +48,45 @@ func (controller *Controller) plan(target string) []*Step {
 		commands := driver.Commands(target)
 		step := &Step{Id: "switch", Title: "Switch VLANs", Detail: describeVlans(profile, target)}
 		step.run = func(ctx context.Context, step *Step) error {
-			controller.log(step, "%d commands for the %s.", len(commands), nonEmpty(profile.Switch.Model, "switch"))
+			controller.mutex.Lock()
+			lastId := controller.lastSwitchMode
+			controller.mutex.Unlock()
+			// Moving between two modes with the same VLANs leaves the switch alone; running a mode again sets them.
+			last := profile.Modes[lastId]
+			if last != nil && lastId != target && reflect.DeepEqual(last.Switch.Ports, mode.Switch.Ports) {
+				controller.log(step, "The switch already has this mode's VLANs (%s).", last.Title)
+				return errSkip
+			}
+			manual, byHand := driver.(ManualSwitchDriver)
+			if byHand {
+				// A switch the app can read but not set: nothing to do when it already has the mode's VLANs.
+				if differences, err := manual.Verify(ctx, target); err == nil && differences == "" {
+					controller.log(step, "The switch already has this mode's VLANs (read over SNMP).")
+					return controller.switchSet(target, commands)
+				} else if err != nil {
+					controller.log(step, "Could not read the switch's VLANs: %v", err)
+				}
+			} else {
+				controller.log(step, "%d commands for the %s.", len(commands), nonEmpty(profile.Switch.Model, "switch"))
+			}
 			err := driver.Apply(ctx, target, func(line string) { controller.log(step, "%s", line) })
 			if err == ErrManualStep {
+				instructions := manualVlanInstructions(profile, target)
+				if byHand {
+					instructions = manual.ManualSteps(ctx, target)
+				}
 				controller.update(func(*FieldState) {
 					step.State = StepWaiting
-					step.Manual = manualVlanInstructions(profile, target)
+					step.Manual = instructions
 				})
 				controller.log(step, "Waiting for the VLANs to be set by hand.")
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				case <-controller.manualDone:
-				}
+				err = controller.waitForSwitch(ctx, step, manual, target)
 				controller.update(func(*FieldState) { step.State = StepRunning; step.Manual = nil })
-				err = nil
 			}
 			if err != nil {
 				return err
 			}
-			controller.mutex.Lock()
-			controller.lastSwitchMode = target
-			controller.mutex.Unlock()
-			_ = os.WriteFile(controller.statePath, []byte(target), 0o600)
-			return nil
+			return controller.switchSet(target, commands)
 		}
 		steps = append(steps, step)
 	}
@@ -113,6 +130,59 @@ func (controller *Controller) plan(target string) []*Step {
 		})
 	}
 
+	if mode.Fms == "start" && mode.Radio.TeamAccessPoint == nil {
+		steps = append(steps, &Step{
+			Id: "galaxia-network", Title: "Galaxia's field network",
+			Detail: "The access point set up for every match; the switch left alone",
+			run: func(ctx context.Context, step *Step) error {
+				status, err := controller.Hardware.FieldStatus(ctx)
+				if err != nil {
+					return err
+				}
+				if status.AccessPointConfigured && status.AccessPointAddress == mode.Radio.Address &&
+					!status.SwitchManaged {
+					return errSkip
+				}
+				controller.log(step, "Setting the access point at %s, and the switch to be left alone.",
+					mode.Radio.Address)
+				return controller.Hardware.SetFieldNetwork(ctx, mode.Radio.Address, profile.Radio.Password)
+			},
+		})
+	}
+
+	if mode.Fms == "start" {
+		own := mode.DriverStationsInControl()
+		title, detail := "The FMS enables robots", "Driver stations connect to the FMS"
+		if own {
+			title, detail = "Driver stations in control", "The FMS turns driver stations away; each enables its robot"
+		}
+		steps = append(steps, &Step{
+			Id: "driver-stations", Title: title, Detail: detail,
+			run: func(ctx context.Context, step *Step) error {
+				// Galaxia takes a moment to answer after it starts.
+				var current bool
+				var err error
+				for attempt := 0; attempt < 15; attempt++ {
+					if current, err = controller.Hardware.DriverStationControl(ctx); err == nil {
+						break
+					}
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(time.Second):
+					}
+				}
+				if err != nil {
+					return err
+				}
+				if current == own {
+					return errSkip
+				}
+				return controller.Hardware.SetDriverStationControl(ctx, own)
+			},
+		})
+	}
+
 	steps = append(steps, &Step{
 		Id: "verify", Title: "Check everything", Detail: "The radio answers in the new mode",
 		run: func(ctx context.Context, step *Step) error {
@@ -127,6 +197,15 @@ func (controller *Controller) plan(target string) []*Step {
 			controller.log(step, "Radio: %s, %s.", status.Version, nonEmpty(status.Mode, "field access point"))
 			if mode.Fms == "start" && !controller.Hardware.FmsRunning(ctx) {
 				return fmt.Errorf("Galaxia FMS is not answering at %s", profile.Fms.Url)
+			}
+			if mode.Fms == "start" {
+				own, err := controller.Hardware.DriverStationControl(ctx)
+				if err != nil {
+					return err
+				}
+				if own != mode.DriverStationsInControl() {
+					return errors.New("Galaxia's driver station control did not change")
+				}
 			}
 			controller.log(step, "%s is ready.", mode.Title)
 			return nil
@@ -279,6 +358,51 @@ func describeRadio(profile *Profile, mode *ModeConfig) string {
 		return "Vivid-Hosting radio firmware, at " + mode.Radio.Address
 	}
 	return "Field access point firmware, at " + mode.Radio.Address
+}
+
+// switchPollInterval is how often a switch set by hand is read while the app waits for it.
+var switchPollInterval = 5 * time.Second
+
+// switchSet records that the switch has a mode's VLANs.
+func (controller *Controller) switchSet(target string, commands []string) error {
+	controller.mutex.Lock()
+	controller.lastSwitchMode = target
+	controller.network.applied = strings.Join(commands, "\n")
+	controller.mutex.Unlock()
+	_ = os.WriteFile(controller.statePath, []byte(target), 0o600)
+	_ = os.WriteFile(controller.statePath+".network", []byte(strings.Join(commands, "\n")), 0o600)
+	return nil
+}
+
+// waitForSwitch waits for David to set the VLANs by hand: until he says so, or, on a switch the app can read,
+// until it has them.
+func (controller *Controller) waitForSwitch(ctx context.Context, step *Step, manual ManualSwitchDriver,
+	target string) error {
+	lastReport := ""
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-controller.manualDone:
+			return nil
+		case <-time.After(switchPollInterval):
+		}
+		if manual == nil {
+			continue
+		}
+		differences, err := manual.Verify(ctx, target)
+		if err != nil {
+			continue
+		}
+		if differences == "" {
+			controller.log(step, "The switch has the mode's VLANs now (read over SNMP).")
+			return nil
+		}
+		if differences != lastReport {
+			lastReport = differences
+			controller.log(step, "Still to do: %s.", differences)
+		}
+	}
 }
 
 // manualVlanInstructions is the layout as a person sets it on a switch's web page.

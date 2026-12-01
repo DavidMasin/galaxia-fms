@@ -59,7 +59,8 @@ func (web *Web) requestIdentity(r *http.Request) *identity {
 	}
 	session := web.getUserSessionFromCookie(r)
 	if session == nil {
-		return nil
+		// The field app may have given this computer a role by its address.
+		return web.addressIdentity(r)
 	}
 	if session.Username == model.AdminUsername {
 		// The admin password's login only counts while there is an admin password.

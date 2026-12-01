@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,10 +143,16 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	a.field = view
 	a.mutex.Unlock()
-	// The stop panel goes through the FMS only while it runs.
+	// The stop panel goes through the FMS only while it runs and enables the robots; with the driver stations in
+	// control its E-STOP is the Driver Station's space bar.
 	fmsUrl := ""
 	if err == nil && state.Fms.Running && (state.Change == nil || state.Change.State != "running") {
 		fmsUrl = state.Fms.DriverStationUrl
+		for _, mode := range state.Modes {
+			if mode.Id == state.Mode && mode.DriverStationsInControl {
+				fmsUrl = ""
+			}
+		}
 	}
 	a.panel.SetFms(fmsUrl)
 }
@@ -387,6 +394,22 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
+	})
+	// The field app's practice timer, opened from here with the field key it needs to start and stop it.
+	mux.HandleFunc("GET /timer", func(w http.ResponseWriter, r *http.Request) {
+		address := a.fieldAddress()
+		if address == "" {
+			writeError(w, http.StatusServiceUnavailable, "the field app is not found yet")
+			return
+		}
+		a.mutex.Lock()
+		key := a.settings.FieldKey
+		a.mutex.Unlock()
+		target := "http://" + address + "/timer.html"
+		if key != "" {
+			target += "?key=" + url.QueryEscape(key)
+		}
+		http.Redirect(w, r, target, http.StatusFound)
 	})
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()

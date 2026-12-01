@@ -108,13 +108,20 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   press: it flashes the VH-109 with the access point or the ordinary firmware through its API, sets the HP
   ProCurve switch's VLANs, gives the computer its addresses and starts Galaxia. Its Automation tab turns recipes
   ("count game pieces", "time while held", a start button, a station stop) into bindings, and new recipes are
-  YAML files.
+  YAML files. It checks everything before a change and fixes what it can, puts the field back when a change fails,
+  has a third mode where the driver stations enable their own robots, and a practice match timer. Its Network
+  tab draws everything on the field network live, with the traffic along the cables, and sets per switch port and
+  device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
+  Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
+  each field device) and what it is waiting for.
 * **`galaxia-ds.exe`**, on the driver station computer, puts the FRC Driver Station, Elastic and an E-stop and
-  A-stop panel on the screen you choose, and shows and switches the field's mode.
+  A-stop panel on the screen you choose, with the station's live health under it, and shows and switches the
+  field's mode.
 
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the
-field app without touching any hardware.
+field app without touching any hardware. Ready-built copies are on the repository's Releases page; changing the
+version in `VERSION` on main (or pushing a `v*` tag) publishes a new release.
 
 ## Field devices
 

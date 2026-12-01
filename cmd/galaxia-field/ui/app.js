@@ -51,7 +51,7 @@ $("#modal-close").onclick = closeModal;
 $("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") closeModal(); });
 
 // Tabs.
-for (const tab of document.querySelectorAll(".tab")) {
+for (const tab of document.querySelectorAll(".tab[data-tab]")) {
   tab.onclick = () => showTab(tab.dataset.tab);
 }
 function showTab(name) {
@@ -59,6 +59,7 @@ function showTab(name) {
   for (const page of document.querySelectorAll(".page")) page.classList.toggle("active", page.id === "page-" + name);
   if (name === "automation") loadAutomation();
   if (name === "setup") loadSetup();
+  if (window.networkTab) window.networkTab(name === "network");
   history.replaceState(null, "", "#" + name);
 }
 
@@ -101,6 +102,7 @@ function render() {
   renderModes(changing);
   renderChange();
   renderTiles();
+  renderLinks();
 }
 
 function renderModes(changing) {
@@ -111,7 +113,7 @@ function renderModes(changing) {
   container.dataset.key = key;
   container.replaceChildren(...(state.modes || []).map((mode) => {
     const isCurrent = mode.id === state.mode;
-    const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => startChange(mode.id));
+    const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => checkThenChange(mode));
     button.disabled = changing || !!mode.blocker;
     return el("div", { class: "mode" + (isCurrent ? " current" : ""), style: `--accent:${mode.color}` },
       el("div", { class: "mode-top" },
@@ -119,6 +121,7 @@ function renderModes(changing) {
         isCurrent ? el("div", { class: "mode-badge" }, el("span", { class: "pulse" }), "Active") : null),
       el("div", { class: "mode-desc" }, mode.description),
       el("div", { class: "mode-foot" }, button,
+        el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check"),
         el("button", { class: "btn ghost", onclick: () => previewMode(mode) }, "What changes?")),
       mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
         el("a", { href: "#setup", onclick: () => showTab("setup"), style: "color:inherit" }, "Fix it in Setup")) : null);
@@ -154,6 +157,90 @@ async function startChange(modeId) {
   } catch (error) {
     toast(error.message, true);
   }
+}
+
+// Before a change: the checks run first, and the change starts at once when all are green. Otherwise they are shown,
+// with their fixes, and the change waits for a second press.
+async function checkThenChange(mode) {
+  let preflight;
+  try {
+    preflight = await api("/api/preflight/" + mode.id);
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  if (preflight.checks.every((check) => check.state === "ok")) {
+    startChange(mode.id);
+    return;
+  }
+  renderPreflight(mode, preflight, true);
+}
+
+async function showPreflight(mode) {
+  try {
+    renderPreflight(mode, await api("/api/preflight/" + mode.id), false);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+const checkLevel = { ok: "ok", warn: "warn", fail: "bad" };
+
+function renderPreflight(mode, preflight, switching) {
+  const rows = preflight.checks.map((check) => el("li", { class: "check" },
+    el("span", { class: "pill " + checkLevel[check.state] }, { ok: "OK", warn: "Note", fail: "Problem" }[check.state]),
+    el("div", {},
+      el("div", { class: "check-title" }, check.title),
+      el("div", { class: "muted", style: "font-size:13px" }, check.detail)),
+    check.fix ? el("button", { class: "btn", onclick: () => runFix(mode, check) }, check.fixLabel) : null));
+  const buttons = [el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check again")];
+  if (switching) {
+    const go = el("button", { class: "btn primary", onclick: () => { closeModal(); startChange(mode.id); } },
+      preflight.ready ? "Switch anyway" : "Switch, knowing it will stop");
+    buttons.push(go);
+  }
+  buttons.push(el("button", { class: "btn", onclick: closeModal }, "Close"));
+  const summary = preflight.ready
+    ? "Nothing stops the change." : "Something would stop the change part way. Fix it first, or the field is left between modes.";
+  modal("Before switching to " + mode.title, el("div", {},
+    el("p", { class: "muted" }, summary), el("ul", { class: "checks" }, rows)), buttons);
+}
+
+async function runFix(mode, check) {
+  if (check.fix === "lock") {
+    lockFms(() => showPreflight(mode));
+    return;
+  }
+  try {
+    await api(`/api/fix/${mode.id}/${check.fix}`, { method: "POST" });
+    toast("Done: " + check.title);
+  } catch (error) {
+    toast(error.message, true);
+  }
+  showPreflight(mode);
+}
+
+// Sets Galaxia's admin password; the field app keeps the token Galaxia gives it, so it is not locked out.
+function lockFms(after) {
+  const password = el("input", { type: "password", placeholder: "At least 6 characters", autocomplete: "new-password" });
+  const again = el("input", { type: "password", placeholder: "Once more", autocomplete: "new-password" });
+  const save = async () => {
+    if (password.value !== again.value) { toast("The two passwords differ.", true); return; }
+    try {
+      await api("/api/lock", { method: "POST", body: { password: password.value } });
+      toast("Galaxia's admin password is set. Log in to Galaxia as admin with it.");
+      closeModal();
+      if (after) after();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+  modal("Galaxia's admin password", el("div", {},
+    el("p", { class: "muted" }, "Only the admin login can start a match once it is set: scorers, referees, phones " +
+      "and tablets cannot. Log in to Galaxia as admin with this password. Add scorer and referee logins on Galaxia's " +
+      "Setup → Users."),
+    field("Admin password", password), field("Again", again)),
+  [el("button", { class: "btn primary", onclick: save }, "Set it"), el("button", { class: "btn", onclick: closeModal }, "Cancel")]);
 }
 
 async function previewMode(mode) {
@@ -197,6 +284,10 @@ function renderChange() {
     ? new Date(change.finished) : new Date()) - new Date(change.started)) / 1000);
   $("#change-sub").textContent = running ? `Running for ${seconds} s` : `Took ${seconds} s`;
   $("#change-cancel").classList.toggle("hidden", !running);
+  const from = modeById(change.from);
+  const undo = $("#change-undo");
+  undo.classList.toggle("hidden", running || change.state === "done" || !from);
+  if (from) undo.textContent = "Put it back to " + from.title;
   $("#change-dismiss").classList.toggle("hidden", running);
   box.style.borderColor = change.state === "failed" ? "rgba(239,68,68,.5)"
     : change.state === "done" ? "rgba(34,197,94,.5)" : "";
@@ -235,6 +326,7 @@ function renderChange() {
 }
 $("#change-cancel").onclick = () => api("/api/cancel", { method: "POST" });
 $("#change-dismiss").onclick = () => api("/api/dismiss", { method: "POST" });
+$("#change-undo").onclick = () => api("/api/undo", { method: "POST" }).catch((error) => toast(error.message, true));
 
 function setTile(id, main, sub, level) {
   const tile = $("#tile-" + id);
@@ -247,19 +339,120 @@ function setTile(id, main, sub, level) {
 
 function renderTiles() {
   const radio = state.radio;
-  setTile("radio", radio.reachable ? radio.firmware : "Not answering",
-    radio.reachable ? `${radio.version} at ${radio.address} · ${radio.detail}` : radio.detail,
-    radio.reachable ? "ok" : "bad");
+  const radioLink = linkById("radio");
+  if (radio.reachable || !radioLink || !["trying", "lost"].includes(radioLink.state)) {
+    setTile("radio", radio.reachable ? radio.firmware : "Not answering",
+      radio.reachable ? `${radio.version} at ${radio.address} · ${radio.detail}` : radio.detail,
+      radio.reachable ? "ok" : "bad");
+  } else {
+    setTile("radio", linkHeadline(radioLink), `${radioLink.target} · ${linkTries(radioLink)}`, linkLevel(radioLink));
+  }
   const sw = state.switch;
   const lastMode = modeById(sw.lastMode);
   setTile("switch", sw.model || "Model not set",
-    (sw.driver === "manual" ? "Set by hand" : `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : ""),
+    (sw.driver === "manual" ? "Set by hand" : sw.driver === "hp1700" ? `Web page at ${sw.address}, read over SNMP` :
+      `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : ""),
     sw.driver === "manual" ? "warn" : "ok");
   const computer = state.computer;
   setTile("computer", (computer.addresses || []).join(", ") || "No address",
     computer.adapter + (computer.ok ? "" : " · not as the mode expects"), computer.ok ? "ok" : "warn");
-  setTile("fms", state.fms.running ? "Running" : "Not running", state.fms.url, state.fms.running ? "ok" : "warn");
+  const fmsLink = linkById("fms");
+  if (!state.fms.running && fmsLink && ["trying", "lost"].includes(fmsLink.state)) {
+    setTile("fms", linkHeadline(fmsLink), `${state.fms.url} · ${linkTries(fmsLink)}`, linkLevel(fmsLink));
+  } else {
+    setTile("fms", state.fms.running ? "Running" : "Not running", state.fms.url, state.fms.running ? "ok" : "warn");
+  }
 }
+
+// ---------------------------------------------------------------- Connections
+// Shared with the network map, which shows the same links on its things.
+const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", robot: "🤖", device: "🔌", phone: "📱" };
+const linkStates = {
+  connected: { label: "Connected", level: "ok" },
+  trying: { label: "Trying to connect", level: "trying" },
+  lost: { label: "Connection lost", level: "lost" },
+  off: { label: "Not needed now", level: "off" },
+};
+
+function linkById(id) { return ((state && state.links) || []).find((link) => link.id === id); }
+function linkLevel(link) { return (linkStates[link.state] || linkStates.off).level; }
+function linkHeadline(link) {
+  return link.state === "lost" ? "Lost, trying again" : (linkStates[link.state] || linkStates.off).label;
+}
+
+// For how long, as "42 s", "3 min 5 s" or "1 h 12 min".
+function duration(since) {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(since).getTime()) / 1000));
+  if (seconds < 60) return seconds + " s";
+  if (seconds < 3600) return Math.floor(seconds / 60) + " min" + (seconds % 60 ? " " + (seconds % 60) + " s" : "");
+  return Math.floor(seconds / 3600) + " h " + Math.floor((seconds % 3600) / 60) + " min";
+}
+
+function linkTries(link) {
+  const tries = link.attempts ? `${link.attempts} ${link.attempts === 1 ? "try" : "tries"} in ` : "for ";
+  return tries + duration(link.since);
+}
+
+// linkLine says how it is going, in a sentence.
+function linkLine(link) {
+  switch (link.state) {
+    case "connected":
+      return "Connected for " + duration(link.since) + (link.detail ? " · " + link.detail : "");
+    case "trying":
+      return (link.attempts ? `Trying for ${duration(link.since)}, ${link.attempts} ${link.attempts === 1 ? "try" : "tries"}`
+        : `Waiting for ${duration(link.since)}`) + (link.error ? " · " + link.error : "");
+    case "lost":
+      return `Lost ${duration(link.since)} ago, trying again` + (link.attempts ? ` (${link.attempts} ${link.attempts === 1 ? "try" : "tries"})` : "") +
+        (link.error ? " · " + link.error : "");
+  }
+  return link.error || "";
+}
+
+function linkPill(link) {
+  return el("span", { class: "link-pill " + linkLevel(link) },
+    el("i", { class: "link-pill-dot" }), linkStates[link.state] ? linkStates[link.state].label : link.state);
+}
+
+// linkStages draws the steps to connected, the one being waited for pulsing.
+function linkStages(link) {
+  if (!link.stages || !link.stages.length) return null;
+  const parts = [];
+  link.stages.forEach((stage, index) => {
+    if (index) parts.push(el("span", { class: "link-stage-bar " + (stage.state === "ok" ? "ok" : "") }));
+    parts.push(el("span", { class: "link-stage " + stage.state },
+      el("i", {}, stage.state === "ok" ? "✓" : ""), stage.name));
+  });
+  return el("div", { class: "link-stages" }, ...parts);
+}
+
+function linkRow(link) {
+  const level = linkLevel(link);
+  return el("div", { class: "link-row " + level },
+    el("div", { class: "link-icon" + (link.checking || level === "trying" || level === "lost" ? " busy" : "") },
+      linkIcons[link.kind] || "💻"),
+    el("div", { class: "link-body" },
+      el("div", { class: "link-top" },
+        el("span", { class: "link-name" }, link.name),
+        el("span", { class: "link-target muted" }, [link.target, link.state !== "off" ? link.by : ""]
+          .filter(Boolean).join(" · ")),
+        linkPill(link)),
+      linkStages(link),
+      el("div", { class: "link-line" }, linkLine(link))));
+}
+
+function renderLinks() {
+  const list = (state && state.links) || [];
+  const counts = { trying: 0, lost: 0, connected: 0 };
+  for (const link of list) if (counts[link.state] !== undefined) counts[link.state]++;
+  $("#links-summary").replaceChildren(...[
+    counts.lost ? el("span", { class: "link-pill lost" }, el("i", { class: "link-pill-dot" }), counts.lost + " lost") : null,
+    counts.trying ? el("span", { class: "link-pill trying" }, el("i", { class: "link-pill-dot" }), counts.trying + " trying") : null,
+    el("span", { class: "link-pill ok" }, el("i", { class: "link-pill-dot" }), counts.connected + " connected"),
+  ].filter(Boolean));
+  $("#links-list").replaceChildren(...list.map(linkRow));
+}
+// The times count up between updates.
+setInterval(() => { if (state && $("#page-field").classList.contains("active")) { renderLinks(); renderTiles(); } }, 1000);
 
 // ---------------------------------------------------------------- Automation
 let automation = null;
@@ -419,6 +612,12 @@ async function loadSetup() {
 }
 
 // bind makes an input that edits profile[path...].
+const switchDrivers = [
+  ["hp1700", "HP ProCurve 1700 (web page, read over SNMP)"],
+  ["procurve", "HP ProCurve with a command line (Telnet or SSH)"],
+  ["manual", "Another switch, by hand"],
+];
+
 function bind(path, options = {}) {
   let target = setup.profile;
   for (const key of path.slice(0, -1)) target = target[key] = target[key] || {};
@@ -460,14 +659,21 @@ function renderSetup() {
 
   cards.push(el("div", { class: "setup-card" },
     el("h3", {}, "Switch"),
-    el("p", { class: "muted" }, "An HP ProCurve: the app can set its VLANs over Telnet (on by default) or SSH. Press Identify to read the exact model from the switch."),
+    el("p", { class: "muted" }, setup.profile.switch.driver === "hp1700"
+      ? "An HP ProCurve 1700: it has only a web page, so a mode change shows the clicks to make on it, and the app reads the switch over SNMP (on from the factory) to show its ports and to go on once the VLANs match. The field network is VLAN 1, the only VLAN the switch's own address can be in."
+      : "An HP ProCurve with a command line: the app can set its VLANs over Telnet (on by default) or SSH. Press Identify to read the exact model from the switch."),
     el("div", { class: "row" },
-      field("Driver", bind(["switch", "driver"], { choices: [["procurve", "HP ProCurve (command line)"], ["manual", "By hand (web page)"]], rerender: true })),
-      field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))),
+      field("Driver", bind(["switch", "driver"], { choices: switchDrivers, rerender: true })),
+      setup.profile.switch.driver === "procurve"
+        ? field("Protocol", bind(["switch", "protocol"], { choices: [["telnet", "Telnet"], ["ssh", "SSH"]] }))
+        : setup.profile.switch.driver === "hp1700"
+          ? field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))
+          : null),
     el("div", { class: "row" },
-      field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
-      field("Username", bind(["switch", "username"], { placeholder: "manager (often empty)" }))),
-    el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password")),
+      field("Address", bind(["switch", "address"], { placeholder: setup.profile.switch.driver === "hp1700" ? "192.168.2.10" : "10.0.100.3" })),
+      setup.profile.switch.driver === "procurve" ? field("Username", bind(["switch", "username"], { placeholder: "manager (often empty)" })) : null),
+    setup.profile.switch.driver === "procurve"
+      ? el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password")) : null,
     field("Model", bind(["switch", "model"])),
     el("div", { class: "inline" },
       el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
@@ -556,7 +762,78 @@ async function saveSetup(quiet) {
   }
 }
 $("#setup-save").onclick = () => saveSetup(false).catch(() => {});
+$("#setup-guide").onclick = () => guide(0);
+
+// ---------------------------------------------------------------- First-run guide
+// Walks through what the field needs once: the adapter, the switch, the radio's password, the firmware, the field
+// devices' Wi-Fi, the firewall and Galaxia's admin password. Each page saves as it goes; Setup has all of it later.
+async function guide(step = 0) {
+  await loadSetup();
+  if (!setup) return;
+  const profile = setup.profile;
+  const pages = [
+    () => ["Welcome to Galaxia Field", el("div", {},
+      el("p", {}, "A few questions, once, and the field can switch modes with one press. Everything here is also on Setup later."),
+      field("Field name", bind(["field_name"])),
+      field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+        "This computer gets 10.0.100.5 on it in every mode."))],
+    () => ["The switch", el("div", {},
+      el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +
+        "so a mode change lists the clicks to make on that page, and the app reads the switch over SNMP to go on " +
+        "by itself once they are done. Its address from the factory is 192.168.2.10; this computer gets " +
+        "192.168.2.5 beside its field address to reach it. Keep SNMP on (it is from the factory)."),
+      field("Which switch", bind(["switch", "driver"], { choices: switchDrivers })),
+      el("div", { class: "row" },
+        field("Address", bind(["switch", "address"], { placeholder: "192.168.2.10" })),
+        field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))),
+      el("div", { class: "inline" }, el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
+        el("span", { class: "muted", id: "identify-result" })))],
+    () => ["The radio", el("div", {},
+      el("p", { class: "muted" }, "The VH-109's API password, if you set one on it. Leave it empty if you did not."),
+      secret("radioPassword", "Radio password"),
+      el("p", { class: "muted" }, "Firmware: put both .img.enc files from Vivid-Hosting in the firmware folder " +
+        "beside this app. The checksums of the current releases are built in."),
+      el("ul", {}, ((state && state.modes) || []).map((mode) =>
+        el("li", {}, mode.title + ": ", mode.blocker ? el("span", { class: "pill bad" }, mode.blocker)
+          : el("span", { class: "pill ok" }, "ready")))))],
+    () => ["Field devices and phones", el("div", {},
+      el("p", {}, "Plug a 2.4 GHz Wi-Fi router, set to access point mode, into switch port 9. Name its network ",
+        el("strong", {}, "galaxia-devices"), " with the password ", el("strong", {}, "galaxia-field"),
+        ", and let it hand out 10.0.100.100 to 10.0.100.199."),
+      el("p", { class: "muted" }, "ESP32s and Raspberry Pis running the code in field-devices/ join it as they " +
+        "are, and phones and tablets on it open Galaxia at http://10.0.100.5:8080."))],
+    () => ["Firewall", el("div", {},
+      el("p", { class: "muted" }, "Driver stations, field devices and phones reach this computer through Windows' " +
+        "firewall. This adds the rules they need."),
+      el("button", { class: "btn primary", onclick: async () => {
+        try { await api("/api/fix/fms/firewall", { method: "POST" }); toast("The firewall is open for the field."); }
+        catch (error) { toast(error.message, true); }
+      } }, "Open the firewall for the field"))],
+    () => ["Only the admin starts matches", el("div", {},
+      el("p", {}, "With an admin password on Galaxia, only the admin login can start a match: phones, tablets, " +
+        "scorers and referees cannot."),
+      state && state.fms.running
+        ? el("button", { class: "btn primary", onclick: () => lockFms(() => guide(5)) }, "Set Galaxia's admin password")
+        : el("p", { class: "muted" }, "Galaxia is not running now. Set it later: the Check on FMS mode offers it."))],
+  ];
+  const [title, body] = pages[step]();
+  const save = async () => { await saveSetup(true); };
+  const buttons = [];
+  if (step > 0) buttons.push(el("button", { class: "btn", onclick: async () => { await save(); guide(step - 1); } }, "Back"));
+  if (step < pages.length - 1) {
+    buttons.push(el("button", { class: "btn primary", onclick: async () => { await save(); guide(step + 1); } }, "Next"));
+  } else {
+    buttons.push(el("button", { class: "btn primary", onclick: async () => {
+      profile.setup_done = true;
+      await save();
+      closeModal();
+      toast("All set. Hold a mode's button to switch.");
+    } }, "Finish"));
+  }
+  modal(`${title}  (${step + 1} of ${pages.length})`, body, buttons);
+}
 
 connect();
 if (location.hash) showTab(location.hash.slice(1));
+api("/api/profile").then((profile) => { if (!profile.profile.setup_done) setTimeout(() => guide(0), 600); }).catch(() => {});
 setInterval(() => { if (state && state.change && state.change.state === "running") renderChange(); }, 1000);

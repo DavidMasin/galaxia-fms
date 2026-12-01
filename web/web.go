@@ -26,6 +26,8 @@ const (
 type Web struct {
 	arena           *field.Arena
 	templateHelpers template.FuncMap
+	// Access by address, set by the field app; see address_access.go.
+	access addressAccess
 	// Set when the game selection was changed while a match was on the field. The settings are reloaded, which
 	// is what takes the selection into use, once that match has been reset.
 	gameChangePending atomic.Bool
@@ -144,7 +146,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.newRoutes()
+	return web.addressGuard(web.newRoutes())
 }
 
 // newRoutes registers every route of the server.
@@ -221,6 +223,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /panels/scoring/{position}", web.scoringPanelHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}/manifest", web.scoringPanelManifestHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}/websocket", web.scoringPanelWebsocketHandler)
+	mux.HandleFunc("GET /panels/element", web.elementPanelHandler)
 	mux.HandleFunc("GET /panels/referee", web.refereePanelHandler)
 	mux.HandleFunc("GET /panels/referee/foul_list", web.refereePanelFoulListHandler)
 	mux.HandleFunc("GET /panels/referee/websocket", web.refereePanelWebsocketHandler)
@@ -279,6 +282,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
 	web.addDeviceRoutes(mux)
+	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
 	web.addWebhookRoutes(mux)

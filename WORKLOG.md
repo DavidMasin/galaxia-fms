@@ -1270,6 +1270,103 @@ have `button`, `count` and `light` channels.
 gpiozero's mock pins too. `install.sh` passes `sh -n`. **Not checked:** a real ESP32 or Pi, or `install.sh` on
 Raspberry Pi OS.
 
+## 2026-12-01 First release, v1.0.0
+
+David chose to publish the apps as a GitHub release. The release workflow still had Cheesy Arena's names and
+deprecated actions: it now names the bundles `galaxia-fms.<tag>.<os>.zip`, publishes with `gh release create`,
+adds a `firmware` folder to the Windows zip, and attaches `galaxia-field.exe` and `galaxia-ds.exe` on their own.
+A release can also be made by changing the new `VERSION` file on main (a pushed tag works too); this
+environment cannot push tags, so v1.0.0 came from `VERSION`.
+
+## 2026-12-01 Driver stations in control, checks, undo, guide, phones, health, timer
+
+David asked for every suggested follow-up, and for FMS mode with the driver stations enabling their own robots.
+
+- **Driver stations in control.** A Galaxia setting (Setup → Settings, and `/setup/field/driver_station_control`)
+  turns driver stations away, so each Driver Station runs on its own while the access point and VLANs stay as for
+  matches. The field app has a third mode for it; moving between it and FMS mode only flips the setting. The driver
+  station app's E-STOP falls back to the space bar there, and Match Play says so.
+- **No ProCurve routing needed.** Checking the earlier worry: the VH-109 practice firmware routes and gives out the
+  teams' addresses (docs/field-network.md, seen on this field 2026-11-27), so the switch only needs VLANs and the
+  driver station computer stays on DHCP. FMS modes now set Galaxia's matching network settings as a step
+  (`/setup/field/network`): access point configured, Layer 3 switch off.
+- **Checks before a change**, with fixes (Galaxia's network settings, the firewall rules, the admin password through
+  `/setup/field/lock`, which makes the field app's admin token first). **Undo** of a failed change. A **setup
+  guide** on first run.
+- **Phones as field elements**: `/panels/element`, a device with sdk `galaxia-phone` that can never start a match
+  (refused when bound, ignored at run time).
+- **Live health** beside the driver station app's stops, from `/setup/field/stations`.
+- **Practice timer** in the field app, shared by every screen, with Galaxia's sounds.
+- Galaxy icons for both app windows. Putting them on the exes needs the `akavel/rsrc` tool, which waits for David.
+
+**Checked:** Go tests for each part (device, web, field, fieldctl, both apps); the field app's guide, checks and
+timer in a browser against the simulated field; the phone page against a running `galaxia-fms -dev` (approved,
+counted, and a start_match binding refused); the driver station panel's health against the simulated field.
+**Not checked:** Windows (netsh firewall rules, the apps' windows), the real radio, switch and Driver Station.
+
+## 2026-12-01 Network map with access per port
+
+David asked for a diagram in the field app of everything connected to the FMS (computers, Raspberry Pis, robots),
+with cables showing where data travels, and for choosing from it what each computer on a switch port may reach and
+do.
+
+- **Galaxia** gained access by address (`/setup/field/access`): an address can be kept out of everything, or be
+  signed in as a role without a login. Galaxia also lists who is connected, with addresses (`/setup/field/clients`):
+  driver stations, field devices and the pages each computer has open.
+- **The field app's Network tab** puts the map together from the switch's port status and MAC table (read-only
+  ProCurve commands), this computer's ARP table, Galaxia's clients and the stations' health, and draws it with
+  live traffic along the cables. Per port: the network it reaches (field, a station's robot, a team's robot that
+  follows the team between matches, isolated, off), what it may do in Galaxia, and in the field app. Per device
+  (by MAC): the last two, which win over the port's. Network rules reach the switch on Apply (or with a mode
+  change); the rest at once.
+
+**Checked:** Go tests (Galaxia's grants and client list; the ProCurve and ARP parsers; the VLAN commands for each
+kind of rule, including a team moving station; the map, its traffic paths and the grants against the simulated
+field; a switch set up by hand), `-race` on fieldctl; the Network tab in a browser against the simulated field:
+rules saved from the panel and applied to the pretend switch. **Not checked:** the real ProCurve's `show
+mac-address` output (the parser follows the documented format), `arp -a` on David's Windows, and Galaxia's address
+grants on the real field network.
+
+## 2026-12-01 The switch is a ProCurve 1700-24
+
+David's switch is an HP ProCurve 1700-24. Its Management and Configuration Guide (July 2009) gives it a web page
+behind a password, no command line, Telnet or SSH, and a read-only SNMP agent; its own address is in VLAN 1 and
+cannot be moved. The ProCurve driver's commands cannot reach it.
+
+- **A driver for it** (`hp1700`): a mode change lists the clicks for its page in an order the page allows (ports
+  join VLANs, then PVIDs, then ports leave VLANs), works out from the switch's VLANs read over SNMP what still
+  differs, and goes on by itself once the switch matches. The network map reads its ports' links and MAC tables
+  over SNMP (gosnmp, a new dependency).
+- **The field network is VLAN 1** on it. A profile that still named the switch as the defaults did becomes a 1700
+  profile when loaded: driver, address 192.168.2.10 (the factory one, with 192.168.2.5 for this computer beside
+  its field address), and VLAN 100 moved to VLAN 1 in every mode.
+- On the map, a 1700's port cannot be switched off or follow a team.
+
+**Checked:** Go tests with a pretend SNMP agent: the clicks from a factory switch to FMS mode and back, the check
+that finds a trunk sending a station's VLAN untagged, reading ports and MAC addresses, identifying the model; a mode
+change that waits and goes on once the switch matches; the profile move to VLAN 1. **Not checked:** the real
+switch: whether it answers SNMP v2c with `public`, its Q-BRIDGE-MIB tables, and how a port in several VLANs tags
+what it sends.
+
+## 2026-12-01 What the field is trying to connect to
+
+David asked for the dashboard to show when the field is trying to connect to a device or a robot.
+
+- **Connections** (`fieldctl/links.go`): the app follows the radio, the switch (over SNMP, on a 1700), Galaxia, each
+  station's robot, the normal-mode robot and each approved field device. Each one is connected, trying, lost or not
+  needed, with since when, this app's failed tries in a row and the last reason. A robot's link shows its three
+  steps (driver station, robot radio, robot code) and which one it is waiting on.
+- **Field tab**: a Connections panel under the tiles; the radio and Galaxia tiles say "Trying to connect" with
+  the tries while they do not answer. Times count up every second.
+- **Network tab**: a thing still being reached gets a turning dashed ring and a moving radio link, its label says
+  what it waits for, and its panel shows the steps.
+- The simulated field has team 1690 at Blue 2 with its driver station up and its radio not linked, and a field
+  device that has not connected, so both show as trying.
+
+**Checked:** Go tests for the states (trying, connected, lost, off and back), a robot's steps, the links in FMS
+and normal mode, the switch link over the pretend SNMP agent, and the map nodes carrying them; screenshots of the
+Field and Network tabs on the simulated field. **Not checked:** on the real field.
+
 ## 2026-12-01 17:33 - The team E-stop display: what the second port added
 
 Two sessions ported Cheesy Arena pull request [#321](https://github.com/Team254/cheesy-arena/pull/321) at the

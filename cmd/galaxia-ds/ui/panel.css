@@ -19,3 +19,9 @@ body { background: #07090e; }
 .stop.fired { animation: fired .9s ease; }
 @keyframes fired { 0%, 100% { filter: none; } 30% { filter: brightness(1.8); } }
 .field { font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.health { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: 12px; }
+.health .item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: #111827; border: 1px solid #1f2937; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.health .item .dot { width: 8px; height: 8px; }
+.health .ok .dot { background: var(--green); }
+.health .warn .dot { background: var(--amber); }
+.health .bad .dot { background: var(--red); }

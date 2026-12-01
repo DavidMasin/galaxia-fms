@@ -543,6 +543,19 @@ UI for configuring event settings.
               </div>
             </fieldset>
             <fieldset class="mb-4">
+              <legend>Driver Stations in Control</legend>
+              <p>For practice on the field network: the FMS turns driver stations away, so each Driver Station enables
+                and disables its own robot as it does away from a field. The access point and switch stay set up for the
+                loaded match. The FMS's E-stops and A-stops do nothing while this is on: use the Driver Station's own.</p>
+              <div class="row mb-3">
+                <label class="col-lg-8 control-label" for="driverStationsInControl">Driver stations in control</label>
+                <div class="col-lg-1 checkbox">
+                  <input type="checkbox" id="driverStationsInControl" name="driverStationsInControl"
+                    {{if .DriverStationsInControl}} checked{{end}}>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="mb-4">
               <legend>Driver Station Lite Mode</legend>
               <p>When enabled, the Driver Station software will prompt teams to allow Cheesy Arena to connect rather
                 than automatically connecting, and will preserve the ability to use the spacebar for robot

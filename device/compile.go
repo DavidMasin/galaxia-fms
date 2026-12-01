@@ -560,6 +560,11 @@ func (c *compiler) fieldAction(binding *inputBinding, known bool) {
 	if known && !binding.digital {
 		fail("field actions take a digital input; %q is %s", def.Channel, binding.channelType)
 	}
+	if action.Field == ActionStartMatch {
+		if manifest := c.env.Manifests[def.Device]; manifest != nil && manifest.SDK == PhoneSDK {
+			fail("%q is a phone or tablet, which cannot start a match", def.Device)
+		}
+	}
 	binding.kind = actionTrigger
 	switch action.Field {
 	case ActionEStop, ActionAStop, ActionFieldStop:

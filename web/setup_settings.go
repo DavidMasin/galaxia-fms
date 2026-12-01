@@ -273,6 +273,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	eventSettings.TeamSignBlue3Id, _ = strconv.Atoi(r.PostFormValue("teamSignBlue3Id"))
 	eventSettings.TeamSignBlueTimerId, _ = strconv.Atoi(r.PostFormValue("teamSignBlueTimerId"))
 	eventSettings.UseLiteUdpPort = r.PostFormValue("useLiteUdpPort") == "on"
+	eventSettings.DriverStationsInControl = r.PostFormValue("driverStationsInControl") == "on"
 	eventSettings.BlackmagicAddresses = r.PostFormValue("blackmagicAddresses")
 	eventSettings.CompanionAddress = r.PostFormValue("companionAddress")
 	eventSettings.CompanionPort, _ = strconv.Atoi(r.PostFormValue("companionPort"))

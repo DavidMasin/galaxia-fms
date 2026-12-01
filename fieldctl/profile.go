@@ -35,6 +35,10 @@ type Profile struct {
 	Switch  SwitchSettings         `yaml:"switch" json:"switch"`
 	Adapter string                 `yaml:"network_adapter" json:"networkAdapter"`
 	Modes   map[string]*ModeConfig `yaml:"modes" json:"modes"`
+	// Who may do what from each switch port and device, set on the Network tab. See network.go.
+	Network NetworkSettings `yaml:"network,omitempty" json:"network"`
+	// The first-run guide has been through once.
+	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
 	path string
 }
@@ -61,7 +65,8 @@ type RadioSettings struct {
 // SwitchSettings describes the field switch and how to reach it.
 type SwitchSettings struct {
 	Model string `yaml:"model" json:"model"`
-	// procurve (HP ProCurve and Aruba switches with the ProVision command line) or manual. See switch.go.
+	// procurve (HP ProCurve and Aruba switches with the ProVision command line), hp1700 (the web-managed ProCurve
+	// 1700 series, read over SNMP; see hp1700.go) or manual. See switch.go.
 	Driver   string `yaml:"driver" json:"driver"`
 	Address  string `yaml:"address" json:"address"`
 	Protocol string `yaml:"protocol" json:"protocol"` // ssh or telnet
@@ -69,6 +74,8 @@ type SwitchSettings struct {
 	Password string `yaml:"password,omitempty" json:"-"`
 	// The enable password, for switches that ask for one.
 	Enable string `yaml:"enable,omitempty" json:"-"`
+	// The SNMP read community, for switches read over SNMP; empty is "public".
+	Community string `yaml:"community,omitempty" json:"community"`
 	// Physical port numbers by role: red1..blue3, ap, fms, and any others the field uses.
 	Ports map[string]int `yaml:"ports" json:"ports"`
 }
@@ -86,6 +93,14 @@ type ModeConfig struct {
 	Address AddressMode `yaml:"address" json:"address"`
 	// start, stop or leave: whether the FMS should run in this mode.
 	Fms string `yaml:"fms" json:"fms"`
+	// With the FMS running: "fms" (or empty) for the FMS to enable robots, "own" for each driver station to enable
+	// its own while the field's network stays as it is for matches.
+	DriverStations string `yaml:"driver_stations,omitempty" json:"driverStations"`
+}
+
+// DriverStationsInControl reports whether this mode leaves enabling robots to the driver stations.
+func (mode *ModeConfig) DriverStationsInControl() bool {
+	return mode.DriverStations == "own"
 }
 
 // RadioMode is the radio in one mode.
@@ -191,11 +206,22 @@ func DefaultProfile() *Profile {
 				Address:     address,
 				Fms:         "start",
 			},
+			"fms-ds": {
+				Title:          "FMS mode, driver stations in control",
+				Description:    "The field set up for matches, but each driver station enables its own robot.",
+				Color:          "#a855f7",
+				Order:          2,
+				Radio:          RadioMode{Address: "10.0.100.2", VersionContains: "AP"},
+				Switch:         SwitchMode{Ports: fmsVlans},
+				Address:        address,
+				Fms:            "start",
+				DriverStations: "own",
+			},
 			"normal": {
 				Title:       "Normal mode",
 				Description: "Practice without the FMS. One robot links to the VH-109 as a plain access point.",
 				Color:       "#22c55e",
-				Order:       2,
+				Order:       3,
 				Radio: RadioMode{
 					Address: "192.168.69.1", VersionContains: "",
 					TeamAccessPoint: &TeamAccessPoint{TeamNumber: 5987},
@@ -213,6 +239,8 @@ func LoadProfile(path string) (*Profile, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		profile := DefaultProfile()
+		// David's switch is a ProCurve 1700-24.
+		profile.UseHP1700()
 		profile.path = path
 		return profile, profile.Save()
 	}
@@ -227,10 +255,41 @@ func LoadProfile(path string) (*Profile, error) {
 	if err = profile.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
-	if profile.addDevicesPort() {
+	added := profile.addDevicesPort()
+	// A profile that still names the switch as the defaults did was made before the app knew it is a 1700.
+	if profile.Switch.Model == oldDefaultSwitchModel {
+		added = profile.UseHP1700() || added
+	}
+	added = profile.addDriverStationMode() || added
+	if added {
 		return profile, profile.Save()
 	}
 	return profile, nil
+}
+
+// addDriverStationMode adds FMS mode with the driver stations in control to a profile saved before it existed, made
+// from that profile's own FMS mode.
+func (profile *Profile) addDriverStationMode() bool {
+	fms := profile.Modes["fms"]
+	if fms == nil || profile.Modes["fms-ds"] != nil {
+		return false
+	}
+	for _, mode := range profile.Modes {
+		if mode.DriverStationsInControl() {
+			return false
+		}
+	}
+	mode := *fms
+	defaults := DefaultProfile().Modes["fms-ds"]
+	mode.Title, mode.Description, mode.Color, mode.DriverStations = defaults.Title, defaults.Description,
+		defaults.Color, "own"
+	mode.Fms = "start"
+	mode.Order = 0
+	for _, other := range profile.Modes {
+		mode.Order = max(mode.Order, other.Order+1)
+	}
+	profile.Modes["fms-ds"] = &mode
+	return true
 }
 
 // addDevicesPort gives a profile saved before the field devices' port existed that port, when the default port
@@ -289,14 +348,27 @@ func (profile *Profile) Validate() error {
 		problems = append(problems, "no modes are defined")
 	}
 	switch profile.Switch.Driver {
-	case "manual", "procurve":
+	case "manual", "procurve", "hp1700":
 	default:
-		problems = append(problems, fmt.Sprintf("switch driver %q is not procurve or manual", profile.Switch.Driver))
+		problems = append(problems, fmt.Sprintf("switch driver %q is not procurve, hp1700 or manual",
+			profile.Switch.Driver))
 	}
-	if profile.Switch.Driver != "manual" {
-		if profile.Switch.Address == "" {
-			problems = append(problems, "the switch needs an address for its driver")
+	if profile.Switch.Driver != "manual" && profile.Switch.Address == "" {
+		problems = append(problems, "the switch needs an address for its driver")
+	}
+	if profile.Switch.Driver == "hp1700" {
+		// The 1700's own address is in VLAN 1 and cannot be moved: the FMS computer must be there to reach it.
+		for id, mode := range profile.Modes {
+			if mode == nil {
+				continue
+			}
+			if fms, ok := mode.Switch.Ports["fms"]; ok && fms.Untagged != 1 {
+				problems = append(problems, fmt.Sprintf("mode %s: on a ProCurve 1700 the FMS computer's port must be "+
+					"in VLAN 1, where the switch's own address is, not %d", id, fms.Untagged))
+			}
 		}
+	}
+	if profile.Switch.Driver == "procurve" {
 		if profile.Switch.Protocol != "ssh" && profile.Switch.Protocol != "telnet" {
 			problems = append(problems, "switch protocol must be ssh or telnet")
 		}
@@ -318,6 +390,16 @@ func (profile *Profile) Validate() error {
 					problems = append(problems, fmt.Sprintf("mode %s: port %s: VLAN %d is out of range", id, role, vlan))
 				}
 			}
+		}
+		switch mode.DriverStations {
+		case "", "fms":
+		case "own":
+			if mode.Fms != "start" {
+				problems = append(problems, fmt.Sprintf("mode %s: driver stations in control needs fms: start", id))
+			}
+		default:
+			problems = append(problems, fmt.Sprintf("mode %s: driver_stations %q is not fms or own", id,
+				mode.DriverStations))
 		}
 		switch mode.Address.Kind {
 		case "dhcp", "leave", "":
@@ -345,6 +427,7 @@ func (profile *Profile) Validate() error {
 			problems = append(problems, fmt.Sprintf("mode %s: fms must be start, stop or leave", id))
 		}
 	}
+	problems = append(problems, profile.validateNetwork()...)
 	if len(problems) > 0 {
 		sort.Strings(problems)
 		return errors.New(strings.Join(problems, "; "))

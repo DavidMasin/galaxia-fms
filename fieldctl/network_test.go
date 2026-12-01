@@ -1,0 +1,203 @@
+package fieldctl
+
+import (
+	"github.com/stretchr/testify/assert"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestNormalizeMacAndVendor(t *testing.T) {
+	assert.Equal(t, "00:1b:3f:a1:b2:c3", NormalizeMac("001b3f-a1b2c3"))
+	assert.Equal(t, "b8:27:eb:01:02:03", NormalizeMac("B8-27-EB-01-02-03"))
+	assert.Equal(t, "", NormalizeMac("nope"))
+	assert.Equal(t, "Raspberry Pi", Vendor("b8:27:eb:01:02:03"))
+	assert.Equal(t, "private address (a phone or tablet)", Vendor("7a:11:22:33:44:55"))
+}
+
+func TestParseArp(t *testing.T) {
+	windows := `
+Interface: 10.0.100.5 --- 0x7
+  Internet Address      Physical Address      Type
+  10.0.100.2            00-80-2f-11-22-33     dynamic
+  10.0.100.20           b8-af-67-00-00-12     dynamic
+  10.0.100.255          ff-ff-ff-ff-ff-ff     static
+  224.0.0.22            01-00-5e-00-00-16     static
+`
+	assert.Equal(t, []Neighbor{{"10.0.100.2", "00:80:2f:11:22:33"}, {"10.0.100.20", "b8:af:67:00:00:12"}},
+		ParseArp(windows))
+	linux := "IP address       HW type     Flags       HW address            Mask     Device\n" +
+		"10.0.100.41      0x1         0x2         24:0a:c4:12:34:56     *        eth0\n" +
+		"10.0.100.99      0x1         0x0         00:00:00:00:00:00     *        eth0\n"
+	assert.Equal(t, []Neighbor{{"10.0.100.41", "24:0a:c4:12:34:56"}}, ParseArp(linux))
+}
+
+func TestParseSwitchSnapshot(t *testing.T) {
+	interfaces := `
+ Status and Counters - Port Status
+
+                  | Intrusion                           MDI   Flow  Bcast
+  Port  Type      | Alert     Enabled Status Mode       Mode  Ctrl  Limit
+  ----- --------- + --------- ------- ------ ---------- ----- ----- ------
+  1     100/1000T | No        Yes     Up     1000FDx    MDIX  off   0
+  2     100/1000T | No        Yes     Down   1000FDx    MDI   off   0
+  14    100/1000T | No        No      Down   1000FDx    MDI   off   0
+`
+	macs := `
+ Status and Counters - Port Address Table
+
+  MAC Address   Port   VLAN
+  ------------- ------ ----
+  d07e28-110001 1      10
+  b8af67-000012 1      10
+  0080 junk
+`
+	snapshot := ParseSwitchSnapshot(interfaces, macs)
+	assert.Equal(t, 3, len(snapshot.Ports))
+	assert.Equal(t, SwitchPort{Port: 1, Enabled: true, Up: true, Speed: "1000FDx", Macs: []MacEntry{
+		{"d0:7e:28:11:00:01", 10}, {"b8:af:67:00:00:12", 10}}}, snapshot.Ports[0])
+	assert.False(t, snapshot.Ports[2].Enabled)
+}
+
+func TestPortRulesOnTheSwitch(t *testing.T) {
+	defer DefaultProfile().SetTeamStations(map[int]string{})
+	profile := DefaultProfile()
+	assert.Nil(t, profile.SetPortAccess(12, &PortAccess{Network: NetworkField, Access: Access{Galaxia: "scorer"}}))
+	assert.Nil(t, profile.SetPortAccess(13, &PortAccess{Network: NetworkStation, Station: "blue2"}))
+	assert.Nil(t, profile.SetPortAccess(14, &PortAccess{Network: NetworkOff}))
+	assert.Nil(t, profile.SetPortAccess(15, &PortAccess{Network: NetworkTeam, Team: 5987}))
+	assert.Nil(t, profile.SetPortAccess(16, &PortAccess{Network: NetworkIsolated}))
+	// A role's port keeps the network its modes give it, and nonsense is refused.
+	assert.NotNil(t, profile.SetPortAccess(1, &PortAccess{Network: NetworkField}))
+	assert.Nil(t, profile.SetPortAccess(1, &PortAccess{Access: Access{Galaxia: "read-only"}}))
+	assert.NotNil(t, profile.SetPortAccess(17, &PortAccess{Network: NetworkStation, Station: "green1"}))
+	assert.NotNil(t, profile.SetPortAccess(17, &PortAccess{Access: Access{Galaxia: "boss"}}))
+	assert.Nil(t, profile.Network.Ports[17])
+
+	commands := strings.Join(ProCurveCommands(profile, "fms"), "\n")
+	assert.Contains(t, commands, "vlan 100\nname \"FIELD\"\nuntagged 7-9,12\nexit")
+	assert.Contains(t, commands, "vlan 50\nname \"BLUE2\"\nuntagged 5,13\ntagged 7\nexit")
+	// The team is not on the field, so its port has nothing to see.
+	assert.Contains(t, commands, "vlan 999\nname \"ISOLATED\"\nuntagged 14-16\nexit")
+	assert.Contains(t, commands, "interface 12 enable\ninterface 13 enable\ninterface 14 disable\n"+
+		"interface 15 enable\ninterface 16 enable\nwrite memory")
+
+	// The team plays in Red 3: its port moves there.
+	assert.True(t, profile.SetTeamStations(map[int]string{5987: "red3"}))
+	assert.False(t, profile.SetTeamStations(map[int]string{5987: "red3"}))
+	commands = strings.Join(ProCurveCommands(profile, "fms"), "\n")
+	assert.Contains(t, commands, "vlan 30\nname \"RED3\"\nuntagged 3,15\ntagged 7\nexit")
+
+	// In normal mode every station is on the field network, and so are the ports that see one.
+	commands = strings.Join(ProCurveCommands(profile, "normal"), "\n")
+	assert.Contains(t, commands, "untagged 1-9,12-13,15\n")
+}
+
+func TestNetworkMapAndGrants(t *testing.T) {
+	defer DefaultProfile().SetTeamStations(map[int]string{})
+	controller, hardware := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	controller.refreshHealth(t.Context())
+
+	// The scoring laptop on port 12 is a scorer in Galaxia; the visitor on port 14 is kept out of everything.
+	profile := controller.Profile
+	assert.Nil(t, profile.SetPortAccess(12, &PortAccess{Network: NetworkField,
+		Access: Access{Name: "Scoring laptop", Galaxia: "scorer", FieldApp: "control"}}))
+	assert.Nil(t, profile.SetPortAccess(14, &PortAccess{Access: Access{Galaxia: "blocked", FieldApp: "blocked"}}))
+	// The phone behind the devices Wi-Fi is a referee.
+	assert.Nil(t, profile.SetDeviceAccess("7A-11-22-33-44-55", &Access{Galaxia: "referee"}))
+
+	networkMap := controller.RefreshNetwork(t.Context())
+	nodes := map[string]MapNode{}
+	for _, node := range networkMap.Nodes {
+		nodes[node.Id] = node
+	}
+	assert.Equal(t, "Scoring laptop", nodes["mac:b8:af:67:00:00:12"].Name)
+	assert.Equal(t, "/panels/scoring/red_near", nodes["mac:b8:af:67:00:00:12"].Page)
+	assert.Equal(t, "Driver station 5987", nodes["mac:d0:7e:28:11:00:01"].Name)
+	assert.Equal(t, "red1", nodes["mac:d0:7e:28:11:00:01"].Station)
+	assert.Equal(t, "router", nodes["mac:50:c7:bf:aa:00:09"].Kind)
+	assert.Equal(t, "phone", nodes["mac:7a:11:22:33:44:55"].Kind)
+	assert.Equal(t, "mac:50:c7:bf:aa:00:09", nodes["mac:7a:11:22:33:44:55"].Parent)
+	assert.Equal(t, "Hub light", nodes["mac:24:0a:c4:12:34:56"].Name)
+	assert.Equal(t, "robot", nodes["robot-R1"].Kind)
+	_, ownSeen := nodes["mac:00:e0:4c:68:00:05"]
+	assert.False(t, ownSeen)
+
+	flows := map[string]Flow{}
+	for _, flow := range networkMap.Flows {
+		flows[flow.From+">"+flow.To] = flow
+	}
+	// The driver station reaches the FMS through the field radio, which routes between the station's network and
+	// the field's; it reaches its robot through the radio too.
+	assert.Equal(t, []string{"mac:d0:7e:28:11:00:01", "switch", "radio", "switch", "fms"},
+		flows["mac:d0:7e:28:11:00:01>fms"].Path)
+	assert.Equal(t, []string{"mac:d0:7e:28:11:00:01", "switch", "radio", "robot-R1"},
+		flows["mac:d0:7e:28:11:00:01>robot-R1"].Path)
+	assert.Equal(t, []string{"mac:24:0a:c4:12:34:56", "mac:50:c7:bf:aa:00:09", "switch", "fms"},
+		flows["mac:24:0a:c4:12:34:56>fms"].Path)
+	assert.True(t, flows["fms>radio"].Active)
+
+	assert.Equal(t, []AddressGrant{
+		{Address: "10.0.100.20", Name: "Scoring laptop", Access: "scorer"},
+		{Address: "10.0.100.30", Name: "Computer 10.0.100.30", Access: "blocked"},
+		{Address: "10.0.100.60", Name: "Referee phone", Access: "referee"},
+	}, hardware.FmsGrants())
+	assert.Equal(t, "control", controller.FieldAppAccess("10.0.100.20"))
+	assert.Equal(t, "blocked", controller.FieldAppAccess("10.0.100.30"))
+
+	// Port 12's network is saved but not on the switch until Apply.
+	assert.True(t, networkMap.Pending)
+	var port12 MapPort
+	for _, port := range networkMap.Switch.Ports {
+		if port.Port == 12 {
+			port12 = port
+		}
+	}
+	assert.Equal(t, 100, port12.Vlan)
+	assert.Contains(t, port12.Reach, "Galaxia")
+	assert.Nil(t, controller.ApplyNetwork("test"))
+	deadline := time.Now().Add(10 * time.Second)
+	for controller.NetworkMap(t.Context()).Apply.Running || controller.NetworkMap(t.Context()).Pending {
+		if time.Now().After(deadline) {
+			t.Fatal("the rules never reached the switch")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	assert.Empty(t, controller.NetworkMap(t.Context()).Apply.Error)
+}
+
+func TestNetworkMapWithSwitchSetByHand(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	controller.Hardware = &manualSwitchHardware{controller.Hardware.(*SimulatedHardware)}
+	assert.Nil(t, controller.Profile.SetDeviceAccess("b8:af:67:00:00:12", &Access{Name: "Scoring laptop",
+		Galaxia: "scorer"}))
+	networkMap := controller.RefreshNetwork(t.Context())
+	assert.False(t, networkMap.Switch.Read)
+	assert.Contains(t, networkMap.Problems[0], "set up by hand")
+	var laptop *MapNode
+	for i, node := range networkMap.Nodes {
+		if node.Mac == "b8:af:67:00:00:12" {
+			laptop = &networkMap.Nodes[i]
+		}
+	}
+	// The switch cannot say where it is plugged in, but its rule still holds by its MAC address.
+	if assert.NotNil(t, laptop) {
+		assert.Equal(t, 0, laptop.Port)
+		assert.Equal(t, "scorer", laptop.Effective.Galaxia)
+		assert.Equal(t, "10.0.100.20", laptop.Ip)
+	}
+	assert.NotNil(t, controller.ApplyNetwork("test"), "the switch's mode is not known yet")
+	controller.lastSwitchMode = "fms"
+	assert.Nil(t, controller.ApplyNetwork("test"))
+	deadline := time.Now().Add(5 * time.Second)
+	for !controller.NetworkMap(t.Context()).Apply.Manual {
+		if time.Now().After(deadline) {
+			t.Fatal("a switch set up by hand never asked for the commands to be typed")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	controller.ConfirmNetworkByHand()
+	assert.False(t, controller.NetworkMap(t.Context()).Apply.Manual)
+}

@@ -109,7 +109,8 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
 
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the
-field app without touching any hardware.
+field app without touching any hardware. Ready-built copies are on the repository's Releases page; changing the
+version in `VERSION` on main (or pushing a `v*` tag) publishes a new release.
 
 ## Field devices
 

@@ -1275,4 +1275,5 @@ Raspberry Pi OS.
 David chose to publish the apps as a GitHub release. The release workflow still had Cheesy Arena's names and
 deprecated actions: it now names the bundles `galaxia-fms.<tag>.<os>.zip`, publishes with `gh release create`,
 adds a `firmware` folder to the Windows zip, and attaches `galaxia-field.exe` and `galaxia-ds.exe` on their own.
-Tagged v1.0.0.
+A release can also be made by changing the new `VERSION` file on main (a pushed tag works too); this
+environment cannot push tags, so v1.0.0 came from `VERSION`.

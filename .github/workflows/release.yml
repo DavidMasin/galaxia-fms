@@ -1,9 +1,13 @@
-# A tag such as v1.0.0 builds Galaxia FMS for Linux, macOS and Windows and publishes them as a GitHub release. The
-# Windows zip also holds the field app (galaxia-field.exe) and the driver station app (galaxia-ds.exe).
+# A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
+# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe) and the driver station app (galaxia-ds.exe).
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - main
+    paths:
+      - VERSION
 name: Create Release
 permissions:
   contents: write
@@ -23,10 +27,16 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Choose the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; else version="v$(tr -d ' \n' < VERSION)"; fi
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version is already released"; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Build the bundles
         run: |
           set -e
-          version="${GITHUB_REF_NAME}"
+          version="$VERSION"
           bundle() {
             rm -rf galaxia-fms
             mkdir galaxia-fms
@@ -50,7 +60,7 @@ jobs:
 
       - name: Publish the release
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Galaxia FMS $GITHUB_REF_NAME" --notes "Galaxia FMS for Linux, macOS and Windows.
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes "Galaxia FMS for Linux, macOS and Windows.
 
           On Windows, the zip holds Galaxia FMS (galaxia-fms.exe), the field app for the FMS computer (galaxia-field.exe), with a firmware folder for the VH-109 images, and the driver station app (galaxia-ds.exe). The two apps are also attached on their own. See docs/field-modes.md." \
             galaxia-fms.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe

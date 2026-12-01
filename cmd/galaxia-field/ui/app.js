@@ -482,7 +482,7 @@ function renderSetup() {
   for (const [id, mode] of Object.entries(modes)) {
     const radio = mode.radio || (mode.radio = {});
     const upload = el("input", { type: "file", accept: ".bin,.tar,.img,.age,*" });
-    const checksum = el("input", { placeholder: "SHA-256 from Vivid-Hosting's release page" });
+    const checksum = el("input", { placeholder: "Built in for current releases; paste another SHA-256 here" });
     checksum.value = radio.checksum || "";
     checksum.onchange = () => { radio.checksum = checksum.value.trim(); };
     upload.onchange = async () => {

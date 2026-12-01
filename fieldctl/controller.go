@@ -305,18 +305,20 @@ func (controller *Controller) Refresh(ctx context.Context) {
 
 // blocker says what keeps a mode change from starting, found before anything is touched.
 func (controller *Controller) blocker(target, current string) string {
-	mode := controller.Profile.Modes[target]
-	if target == current || mode.Radio.Firmware == "" {
+	if target == current || controller.Simulated {
 		return ""
 	}
-	path := controller.Profile.Resolve(mode.Radio.Firmware)
-	if _, err := os.Stat(path); err != nil && !controller.Simulated {
-		return fmt.Sprintf("The firmware file %s is missing.", mode.Radio.Firmware)
-	}
-	if _, err := FirmwareChecksum(path, mode.Radio.Checksum); err != nil && !controller.Simulated {
-		return "The firmware's checksum is not set."
+	if _, _, err := controller.Profile.Firmware(target); err != nil {
+		return capitalize(err.Error()) + "."
 	}
 	return ""
+}
+
+func capitalize(text string) string {
+	if text == "" {
+		return text
+	}
+	return strings.ToUpper(text[:1]) + text[1:]
 }
 
 func addressesMatch(want AddressMode, have []string) bool {

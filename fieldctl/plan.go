@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -172,15 +173,11 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 			"into the access point port?", radioAddresses(profile))
 	}
 	controller.log(step, "Found the radio at %s, running %s.", currentAddress, current.Version)
-	if mode.Radio.Firmware == "" {
-		return fmt.Errorf("the radio is not in %s and no firmware file is set for it on Setup", mode.Title)
-	}
-	path := profile.Resolve(mode.Radio.Firmware)
-	checksum, err := FirmwareChecksum(path, mode.Radio.Checksum)
+	path, checksum, err := profile.Firmware(target)
 	if err != nil && !controller.Simulated {
 		return err
 	}
-	controller.log(step, "Uploading %s.", mode.Radio.Firmware)
+	controller.log(step, "Uploading %s.", filepath.Base(path))
 	lastPercent := -1
 	err = controller.Hardware.Radio(currentAddress).UploadFirmware(ctx, path, checksum, func(sent, total int64) {
 		if total <= 0 {

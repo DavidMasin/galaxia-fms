@@ -64,13 +64,17 @@ mode shows the switch commands before anything is sent.
 
 ### Radio firmware files
 
-Download both from Vivid-Hosting: the access point variant for FMS mode
+Download both from Vivid-Hosting: the practice access point variant for FMS mode
 ([FMS AP firmware releases](https://frc-radio.vivid-hosting.net/access-points/fms-ap-firmware-releases)) and the
 ordinary VH-109 firmware for normal mode
-([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). On Setup, choose each file
-for its mode and paste the SHA-256 the release page gives beside it: the radio checks the firmware against it once
-it has decrypted it. The files are kept in a `firmware` folder beside the app. A `.sha256` file beside an image
-works too.
+([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). Put both `.img` files in a
+`firmware` folder beside `galaxia-field.exe`. The app tells them apart by name: a name with "practice", "AP" or
+"access point" in it is the FMS mode image, any other is the normal mode image. Choosing a file for a mode on Setup
+works too, and wins.
+
+The radio checks each image against a SHA-256 once it has decrypted it. The checksums of the current releases are
+built in (practice AP `31a98e7a…2b4b`, radio `77575f49…6315`), so nothing needs pasting. For another release, paste
+its SHA-256 on Setup or put a `.sha256` file beside the image.
 
 Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
 images. Use current releases for both modes.

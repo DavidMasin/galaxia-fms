@@ -1231,3 +1231,15 @@ R2's E-stop in the FMS.
 ProCurve's prompts and answers (written from its documented command line, with a test against a scripted
 session), and flashing the radio (the API's documented endpoint; Vivid-Hosting's checksum is needed). The first
 FMS mode switch on the field should be watched.
+
+## 2026-12-01 Firmware found in a folder, checksums built in
+
+David asked whether the field app carries the firmware and its checksums. It now finds the images itself: `.img`
+files in a `firmware` folder beside `galaxia-field.exe`, told apart by name ("practice", "AP" or "access point"
+means the FMS mode image). The SHA-256s of the current practice AP and VH-109 releases, which David sent and which
+match Vivid-Hosting's release pages, are built in; a checksum pasted on Setup or a `.sha256` file still wins, and a
+mistyped one is an error rather than quietly replaced. The images themselves are not in the repository or the exe
+(Vivid-Hosting distributes them, and they are over 30 MB).
+
+**Checked:** a test for finding both images by name and their checksums; `go vet`, `go test` for the field apps.
+**Not checked:** a real flash.

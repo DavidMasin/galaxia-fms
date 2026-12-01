@@ -1,0 +1,172 @@
+// A client for the parts of Galaxia FMS's own web API the field app uses: the devices, the bindings and the game.
+// The field app runs on the FMS computer, so it reaches the FMS at localhost, where the pages are open unless
+// logins have been turned on (then the profile's API token is sent).
+
+package fieldctl
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/gamedef"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Fms talks to Galaxia FMS.
+type Fms struct {
+	Url    string
+	Token  string
+	Client *http.Client
+}
+
+func NewFms(settings FmsSettings) *Fms {
+	return &Fms{Url: strings.TrimRight(settings.Url, "/"), Token: settings.Token,
+		Client: &http.Client{Timeout: 8 * time.Second}}
+}
+
+func (fms *Fms) request(ctx context.Context, method, path string, body any, result any) error {
+	var reader io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(data)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, fms.Url+path, reader)
+	if err != nil {
+		return err
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	request.Header.Set("Accept", "application/json")
+	if fms.Token != "" {
+		request.Header.Set("Authorization", "Bearer "+fms.Token)
+	}
+	response, err := fms.Client.Do(request)
+	if err != nil {
+		return fmt.Errorf("Galaxia FMS does not answer at %s; is it running?", fms.Url)
+	}
+	defer response.Body.Close()
+	data, _ := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+		return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Users and API Tokens " +
+			"and put it in the field app's Setup")
+	}
+	if response.StatusCode/100 != 2 {
+		var problem struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(data, &problem) == nil && problem.Error != "" {
+			return fmt.Errorf("Galaxia FMS: %s", problem.Error)
+		}
+		return fmt.Errorf("Galaxia FMS answered %s", response.Status)
+	}
+	if result != nil {
+		return json.Unmarshal(data, result)
+	}
+	return nil
+}
+
+// DevicesState is the part of the Devices page's state the field app reads.
+type DevicesState struct {
+	Game    string        `json:"game"`
+	Profile string        `json:"profile"`
+	Devices []device.Info `json:"devices"`
+}
+
+func (fms *Fms) Devices(ctx context.Context) (*DevicesState, error) {
+	state := &DevicesState{}
+	return state, fms.request(ctx, http.MethodGet, "/setup/devices/state", nil, state)
+}
+
+// Approve approves a pending device, which pins the token it presented.
+func (fms *Fms) Approve(ctx context.Context, id string) error {
+	return fms.request(ctx, http.MethodPost, "/setup/devices/"+url.PathEscape(id)+"/approve", nil, nil)
+}
+
+// BindingsState is the binding set in force.
+type BindingsState struct {
+	Game     string             `json:"game"`
+	Profile  string             `json:"profile"`
+	Stations []string           `json:"stations"`
+	Set      *device.BindingSet `json:"set"`
+	Error    string             `json:"error"`
+}
+
+func (fms *Fms) Bindings(ctx context.Context) (*BindingsState, error) {
+	state := &BindingsState{}
+	return state, fms.request(ctx, http.MethodGet, "/setup/bindings/state", nil, state)
+}
+
+// SaveBindings replaces the binding set; the FMS checks it first and refuses it whole if anything is wrong.
+func (fms *Fms) SaveBindings(ctx context.Context, set *device.BindingSet) error {
+	return fms.request(ctx, http.MethodPost, "/setup/bindings/save", set, nil)
+}
+
+// Game reads and parses a game definition.
+func (fms *Fms) Game(ctx context.Context, id string) (*gamedef.Game, error) {
+	var response struct {
+		Yaml string `json:"yaml"`
+	}
+	if err := fms.request(ctx, http.MethodGet, "/api/v1/games/"+url.PathEscape(id), nil, &response); err != nil {
+		return nil, err
+	}
+	game, diagnostics := gamedef.Parse([]byte(response.Yaml))
+	if game == nil {
+		return nil, fmt.Errorf("the game %s does not load: %v", id, diagnostics)
+	}
+	return game, nil
+}
+
+// AddBindings adds input bindings to the set in force, replacing any with the same id.
+func (fms *Fms) AddBindings(ctx context.Context, inputs []*device.InputBinding) error {
+	state, err := fms.Bindings(ctx)
+	if err != nil {
+		return err
+	}
+	set := state.Set
+	if set == nil {
+		set = &device.BindingSet{}
+	}
+	for _, input := range inputs {
+		replaced := false
+		for i, existing := range set.Inputs {
+			if existing.ID == input.ID {
+				set.Inputs[i] = input
+				replaced = true
+			}
+		}
+		if !replaced {
+			set.Inputs = append(set.Inputs, input)
+		}
+	}
+	return fms.SaveBindings(ctx, set)
+}
+
+// RemoveBindings takes input bindings out of the set in force by id.
+func (fms *Fms) RemoveBindings(ctx context.Context, ids []string) error {
+	state, err := fms.Bindings(ctx)
+	if err != nil || state.Set == nil {
+		return err
+	}
+	remove := map[string]bool{}
+	for _, id := range ids {
+		remove[id] = true
+	}
+	kept := state.Set.Inputs[:0]
+	for _, input := range state.Set.Inputs {
+		if !remove[input.ID] {
+			kept = append(kept, input)
+		}
+	}
+	state.Set.Inputs = kept
+	return fms.SaveBindings(ctx, state.Set)
+}

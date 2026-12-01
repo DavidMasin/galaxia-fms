@@ -1,0 +1,187 @@
+# Field modes and the driver station app
+
+Two small Windows programs sit beside Galaxia FMS:
+
+| Program | Runs on | Does |
+|---------|---------|------|
+| `galaxia-field.exe` | the FMS computer | Switches the whole field between **FMS mode** and **normal mode** with one press: the radio's firmware, the switch's VLANs, this computer's address and Galaxia FMS itself. Adds field automation. Answers the driver station app. |
+| `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the FRC Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
+
+Both open in a window of their own (Edge in app mode) and keep their settings in a YAML file beside the program.
+
+## Building them
+
+```bash
+go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field
+go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
+```
+
+`-H=windowsgui` keeps a console window from opening. Each writes a log beside itself (`galaxia-field.log`,
+`galaxia-ds.log`). A release's Windows bundle has both.
+
+Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
+anywhere on the driver station computer.
+
+## The two modes
+
+What the modes are, as Vivid-Hosting describes them for a VH-109
+([Practicing At Home](https://frc-radio.vivid-hosting.net/overview/practicing-at-home),
+[VH-109 to VH-113 Conversion](https://frc-radio.vivid-hosting.net/access-points/vh-109-to-vh-113-conversion)):
+
+| | FMS mode | Normal mode |
+|---|---|---|
+| Field VH-109 firmware | the access point (practice) variant | the ordinary radio firmware, set to **Access Point mode** for one team |
+| Radio's address | `10.0.100.2` | `192.168.69.1` (its fixed management address on the wired port) |
+| Robot radio | linked to its team's SSID, which Galaxia sets per match | linked to the field VH-109 as at home |
+| Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and VLAN 100 untagged | every port in VLAN 100, nothing tagged |
+| FMS computer | `10.0.100.5`, plus `192.168.69.5` to reach the radio in either mode | the same |
+| Galaxia FMS | started | left as it is |
+
+The FMS computer's port and the switch's own address stay in VLAN 100 in both modes, so the app never cuts
+itself off from the switch half way through. All of this is in `galaxia-field.yaml` and on the app's Setup tab;
+nothing about the modes is fixed in code.
+
+## Switching
+
+On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
+hold is there because a change flashes the radio. The app then runs these steps and shows each one live:
+
+1. **This computer's address.** Set with `netsh`, which needs an administrator: the app asks Windows for that when
+   it starts. Skipped when the address is already right.
+2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
+   commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
+3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
+   not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
+   [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
+   the radio to come back on the other side, up to six minutes. **Do not unplug the radio while this runs.**
+4. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
+   radio's `/configuration`, so the robot's radio links to it.
+5. **Start Galaxia FMS** (FMS mode).
+6. **Check everything.** The radio answers in the new mode and the FMS answers.
+
+A step that finds things already right is skipped, so running a mode again is a quick check. **What changes?** on a
+mode shows the switch commands before anything is sent.
+
+### Radio firmware files
+
+Download both from Vivid-Hosting: the access point variant for FMS mode
+([FMS AP firmware releases](https://frc-radio.vivid-hosting.net/access-points/fms-ap-firmware-releases)) and the
+ordinary VH-109 firmware for normal mode
+([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). On Setup, choose each file
+for its mode and paste the SHA-256 the release page gives beside it: the radio checks the firmware against it once
+it has decrypted it. The files are kept in a `firmware` folder beside the app. A `.sha256` file beside an image
+works too.
+
+Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
+images. Use current releases for both modes.
+
+### The switch: HP ProCurve
+
+ProCurve switches set VLANs per VLAN. For FMS mode, with the default ports (stations on 1 to 6, the access point
+on 7, the FMS computer on 8), the app sends:
+
+```text
+configure
+vlan 10
+name "RED1"
+untagged 1
+tagged 7
+exit
+...
+vlan 100
+name "FIELD"
+untagged 7-8
+exit
+write memory
+end
+```
+
+and for normal mode `vlan 100` / `untagged 1-8`, then `no tagged 7` in VLANs 10 to 60. A port is untagged in one
+VLAN only, so making it untagged in its new VLAN takes it out of the old one.
+
+To let the app reach the switch:
+
+- Give the switch an address in VLAN 100, such as `10.0.100.3`, from its console or menu
+  (`vlan 100 ip address 10.0.100.3 255.255.255.0`). Telnet is on by default on ProCurve switches; SSH needs
+  `crypto key generate ssh` and `ip ssh`. The app also speaks the older ciphers these switches use.
+- On Setup, choose the ProCurve driver, the protocol, the address and the manager password (leave the user name
+  empty if the switch has none), then **Identify the switch**: the app logs in, reads the model from
+  `show system-information` and fills it in. Nothing is changed by identifying.
+- ProCurve 1800 and 1810 switches have no command line, only a web page. With those, keep the manual driver: the
+  app shows what to set and waits.
+
+## Field automation
+
+The Automation tab turns what you want into Galaxia bindings, without writing YAML. Each card is a **recipe**:
+pick the sensor, the score element and the alliance, see the binding it makes, and press **Add to Galaxia**. The
+binding goes into the binding set in force (the game and field profile chosen in Galaxia), where the Bindings page
+shows it too. Built in:
+
+| Recipe | Makes |
+|--------|-------|
+| Count game pieces | a counter or beam break that increments a score element |
+| Time while held | a switch that runs a timer element while it reads 1 |
+| Mark it done | a button that sets a yes/no element |
+| Start button | a button that starts the match |
+| Station stop button | an E-stop or A-stop for one station |
+
+Recipes are files in the `automations` folder beside the app. To add one, copy a recipe and change it; it is a
+card the next time the tab opens. A recipe has a title, an icon, a description, the questions it asks (`needs`),
+and the bindings, written as Galaxia binding YAML with the answers filled in by Go templates:
+
+```yaml
+title: Count game pieces
+icon: "🔢"
+description: A beam break or a counter adds one to a score element for every piece it sees.
+needs:
+  - { id: sensor, kind: device_channel, label: Sensor, types: [counter, digital] }
+  - { id: element, kind: score_element, label: Score element it counts, types: [counter, number] }
+  - { id: alliance, kind: alliance, label: Alliance that scores }
+inputs:
+  - id: "count-{{.sensor.device}}-{{.sensor.channel}}"
+    device: "{{.sensor.device}}"
+    channel: "{{.sensor.channel}}"
+    action: { score: "{{.element}}", op: increment, alliance: "{{.alliance}}" }
+```
+
+The kinds of question are `device_channel` (`.x.device`, `.x.channel`, `.x.type`), `score_element`, `alliance`,
+`station`, `phases` (a list; `{{join .x ", "}}`), `choice` (from `choices`) and anything else as text. A score
+element counted per robot gets a robot question of its own. The device itself is any Galaxia field device: see
+[devices.md](devices.md) and the [first sensor tutorial](tutorial-first-sensor.md).
+
+## The driver station app
+
+- **Screen.** The app draws your screens as Windows arranges them. Click one; **Identify screens** shows each
+  screen's number on it. **Arrange now** starts the Driver Station and Elastic if they are not running (the Driver
+  Station often starts Elastic itself, so the app waits a moment first), then puts the Driver Station along the
+  bottom at its own size, the stop panel beside it, and Elastic over the rest. It can do this when it starts, and
+  put a window back when it leaves that screen.
+- **Station and stops.** Choose the station you drive from. The stop panel is a Galaxia device: the first time
+  the field is in FMS mode, the field app approves it and binds its E-stop and A-stop to your station, and does so
+  again when you change station. A press then stops your station through the FMS and latches, as the Driver
+  Station's own stop does. When the FMS is not running, E-STOP presses the Driver Station's space bar instead, and
+  A-STOP is off. **The Driver Station's own space bar stays the primary E-stop.**
+- **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
+  address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
+
+The field app's API is open to the driver station app on the field network, as Galaxia's pages are. To limit it,
+set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
+open on the FMS computer.
+
+## Trying it without the field
+
+`galaxia-field.exe -simulate` runs against a pretend field (its own profile, `galaxia-field-simulated.yaml`): the
+radio takes a few seconds to "flash" and comes back on the other firmware, and the switch answers like a ProCurve.
+Nothing on the network is touched. The driver station app runs on any computer; away from Windows its screens are
+pretend.
+
+## Ports
+
+| Port | What |
+|------|------|
+| 8770 (TCP) | the field app's page and API |
+| 8771 (UDP) | the field app's beacon |
+| 8780 (TCP, this computer only) | the driver station app's page |
+
+The first time the field app starts, Windows asks whether to let it through the firewall: allow it on private
+networks, or the driver station app cannot reach it.

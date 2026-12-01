@@ -1,0 +1,478 @@
+// The field app's web server: its own page, a JSON API, and a stream of the field's state, used by the page and by
+// driver station apps elsewhere on the network.
+
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"go.yaml.in/yaml/v3"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed ui
+var uiFiles embed.FS
+
+type server struct {
+	controller *fieldctl.Controller
+	profile    *fieldctl.Profile
+	recipeDir  string
+	mutex      sync.Mutex
+}
+
+func (s *server) fms() *fieldctl.Fms {
+	return fieldctl.NewFms(s.profile.Fms)
+}
+
+func (s *server) routes() http.Handler {
+	mux := http.NewServeMux()
+	ui, _ := fs.Sub(uiFiles, "ui")
+	mux.Handle("GET /", http.FileServer(http.FS(ui)))
+	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	mux.HandleFunc("GET /api/state", s.stateHandler)
+	mux.HandleFunc("GET /api/events", s.eventsHandler)
+	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))
+	mux.HandleFunc("POST /api/cancel", s.guard(s.cancelHandler))
+	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
+	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
+	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
+	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
+	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
+	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
+	mux.HandleFunc("POST /api/switch/identify", s.local(s.identifyHandler))
+	mux.HandleFunc("GET /api/automation", s.local(s.automationHandler))
+	mux.HandleFunc("POST /api/automation/preview", s.local(s.automationPreviewHandler))
+	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
+	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
+	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
+	return sameOrigin(mux)
+}
+
+// sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
+// cannot switch the field. The app's own page sends its own origin; the driver station app calls from its program,
+// which sends none.
+func sameOrigin(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+			writeError(w, http.StatusForbidden, "requests from other pages are refused")
+			return
+		}
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			writeError(w, http.StatusForbidden, "requests from other pages are refused")
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+
+func isLocal(r *http.Request) bool {
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// guard lets this computer through, and another one only with the field key when one is set.
+func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		key := s.profile.Key
+		host, _, _ := net.SplitHostPort(r.Host)
+		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1")
+		if !local && key != "" &&
+			subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Field-Key")), []byte(key)) != 1 {
+			writeError(w, http.StatusForbidden, "this field has a key: enter it in the driver station app")
+			return
+		}
+		handler(w, r)
+	}
+}
+
+// local keeps the setup, which holds passwords, to this computer.
+func (s *server) local(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		if !isLocal(r) || host != "localhost" && host != "127.0.0.1" {
+			writeError(w, http.StatusForbidden, "setup is only open on the field computer")
+			return
+		}
+		handler(w, r)
+	}
+}
+
+func writeJson(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJson(w, status, map[string]string{"error": message})
+}
+
+func readJson(r *http.Request, value any) error {
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(value)
+}
+
+func (s *server) stateHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, s.controller.State())
+}
+
+// eventsHandler streams the field's state as server-sent events, each a whole state.
+func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "streaming is not supported")
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	states, cancel := s.controller.Subscribe()
+	defer cancel()
+	keepAlive := time.NewTicker(15 * time.Second)
+	defer keepAlive.Stop()
+	var last []byte
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case state := <-states:
+			data, _ := json.Marshal(state)
+			if string(data) == string(last) {
+				continue
+			}
+			last = data
+			fmt.Fprintf(w, "data: %s\n\n", data)
+			flusher.Flush()
+		case <-keepAlive.C:
+			fmt.Fprint(w, ": keep-alive\n\n")
+			flusher.Flush()
+		}
+	}
+}
+
+func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Mode string `json:"mode"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	log.Printf("Mode change to %s asked for by %s", request.Mode, r.RemoteAddr)
+	if err := s.controller.Start(request.Mode); err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, fieldctl.ErrBusy) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"started": true})
+}
+
+func (s *server) cancelHandler(w http.ResponseWriter, r *http.Request) {
+	s.controller.Cancel()
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *server) confirmHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Step string `json:"step"`
+	}
+	_ = readJson(r, &request)
+	s.controller.ConfirmManual(request.Step)
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *server) dismissHandler(w http.ResponseWriter, r *http.Request) {
+	s.controller.DismissChange()
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// planHandler shows what a mode change would send to the switch, before anything is sent.
+func (s *server) planHandler(w http.ResponseWriter, r *http.Request) {
+	mode := r.PathValue("mode")
+	if s.profile.Modes[mode] == nil {
+		writeError(w, http.StatusNotFound, "there is no such mode")
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{
+		"vlans":    fieldctl.PlanVlans(s.profile, mode),
+		"commands": s.controller.Hardware.Switch().Commands(mode),
+		"ports":    s.profile.Switch.Ports,
+	})
+}
+
+// profileView is the profile as Setup edits it: secrets are never sent back, only whether they are set.
+type profileView struct {
+	// The profile with the file's own names, without its secrets.
+	Profile  map[string]any  `json:"profile"`
+	Secrets  map[string]bool `json:"secrets"`
+	Adapters []string        `json:"adapters"`
+	Path     string          `json:"path"`
+}
+
+func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	data, _ := yaml.Marshal(s.profile)
+	plain := map[string]any{}
+	_ = yaml.Unmarshal(data, &plain)
+	delete(plain, "key")
+	for _, section := range []string{"radio", "switch", "fms"} {
+		if values, ok := plain[section].(map[string]any); ok {
+			for _, secret := range []string{"password", "enable", "token"} {
+				delete(values, secret)
+			}
+		}
+	}
+	writeJson(w, http.StatusOK, profileView{
+		Profile: plain,
+		Secrets: map[string]bool{
+			"radioPassword":  s.profile.Radio.Password != "",
+			"switchPassword": s.profile.Switch.Password != "",
+			"switchEnable":   s.profile.Switch.Enable != "",
+			"fmsToken":       s.profile.Fms.Token != "",
+			"key":            s.profile.Key != "",
+		},
+		Adapters: s.controller.Hardware.Adapters(),
+		Path:     s.profile.Resolve("galaxia-field.yaml"),
+	})
+}
+
+// profilePostHandler takes the whole profile as YAML-compatible JSON, plus any secrets that are to change.
+func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Profile json.RawMessage   `json:"profile"`
+		Secrets map[string]string `json:"secrets"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the setup does not read")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	// JSON is YAML, and the YAML tags are what the profile file uses; the page sends those names.
+	updated := &fieldctl.Profile{}
+	if err := yaml.Unmarshal(request.Profile, updated); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	updated.Key, updated.Radio.Password = s.profile.Key, s.profile.Radio.Password
+	updated.Switch.Password, updated.Switch.Enable = s.profile.Switch.Password, s.profile.Switch.Enable
+	updated.Fms.Token = s.profile.Fms.Token
+	for name, value := range request.Secrets {
+		switch name {
+		case "radioPassword":
+			updated.Radio.Password = value
+		case "switchPassword":
+			updated.Switch.Password = value
+		case "switchEnable":
+			updated.Switch.Enable = value
+		case "fmsToken":
+			updated.Fms.Token = value
+		case "key":
+			updated.Key = value
+		}
+	}
+	if err := updated.Validate(); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	// Change the profile in place, so that the controller and every handler see it.
+	path := s.profile.Resolve("galaxia-field.yaml")
+	*s.profile = *updated
+	s.profile.SetPath(path)
+	if err := s.profile.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, map[string]bool{"saved": true})
+}
+
+// firmwareHandler keeps an uploaded firmware image in the firmware folder and points the mode at it.
+func (s *server) firmwareHandler(w http.ResponseWriter, r *http.Request) {
+	modeId := r.PathValue("mode")
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "the firmware did not arrive")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "no firmware file")
+		return
+	}
+	defer file.Close()
+	name := filepath.Base(header.Filename)
+	relative := filepath.Join("firmware", name)
+	target := s.profile.Resolve(relative)
+	if err = os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out, err := os.Create(target)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err = io.Copy(out, file); err != nil {
+		out.Close()
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out.Close()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	mode := s.profile.Modes[modeId]
+	if mode == nil {
+		writeError(w, http.StatusNotFound, "there is no such mode")
+		return
+	}
+	mode.Radio.Firmware = filepath.ToSlash(relative)
+	if checksum := strings.TrimSpace(r.FormValue("checksum")); checksum != "" {
+		mode.Radio.Checksum = checksum
+	}
+	if err = s.profile.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, map[string]string{"firmware": mode.Radio.Firmware})
+}
+
+func (s *server) identifyHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	identity, err := s.controller.Hardware.Switch().Identify(ctx)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if identity.Model != "" || identity.ProductCode != "" {
+		s.mutex.Lock()
+		s.profile.Switch.Model = strings.TrimSpace("HP " + strings.TrimPrefix(identity.Model, "HP ") + " " +
+			identity.ProductCode)
+		_ = s.profile.Save()
+		s.mutex.Unlock()
+		go s.controller.Refresh(context.Background())
+	}
+	writeJson(w, http.StatusOK, identity)
+}
+
+func (s *server) recipes() ([]*fieldctl.Recipe, []string) {
+	recipes, problems := fieldctl.LoadRecipes(s.recipeDir)
+	var messages []string
+	for _, problem := range problems {
+		messages = append(messages, problem.Error())
+	}
+	return recipes, messages
+}
+
+func (s *server) automationHandler(w http.ResponseWriter, r *http.Request) {
+	recipes, problems := s.recipes()
+	response := map[string]any{"recipes": recipes, "problems": problems, "folder": s.recipeDir}
+	options, _, err := fieldctl.LoadAutomationOptions(r.Context(), s.fms())
+	response["options"] = options
+	if err != nil {
+		response["fmsError"] = err.Error()
+	}
+	writeJson(w, http.StatusOK, response)
+}
+
+type automationRequest struct {
+	Recipe  string         `json:"recipe"`
+	Answers map[string]any `json:"answers"`
+}
+
+func (s *server) renderAutomation(r *http.Request) ([]*device.InputBinding, []byte, error) {
+	var request automationRequest
+	if err := readJson(r, &request); err != nil {
+		return nil, nil, err
+	}
+	recipes, _ := s.recipes()
+	var recipe *fieldctl.Recipe
+	for _, candidate := range recipes {
+		if candidate.Id == request.Recipe {
+			recipe = candidate
+		}
+	}
+	if recipe == nil {
+		return nil, nil, fmt.Errorf("there is no recipe %q", request.Recipe)
+	}
+	_, game, err := fieldctl.LoadAutomationOptions(r.Context(), s.fms())
+	if err != nil {
+		return nil, nil, err
+	}
+	bindings, err := recipe.Render(request.Answers, game)
+	if err != nil {
+		return nil, nil, err
+	}
+	text, _ := yaml.Marshal(map[string]any{"inputs": bindings})
+	return bindings, text, nil
+}
+
+func (s *server) automationPreviewHandler(w http.ResponseWriter, r *http.Request) {
+	_, text, err := s.renderAutomation(r)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]string{"yaml": string(text)})
+}
+
+func (s *server) automationAddHandler(w http.ResponseWriter, r *http.Request) {
+	bindings, _, err := s.renderAutomation(r)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err = s.fms().AddBindings(r.Context(), bindings); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"added": true})
+}
+
+func (s *server) automationRemoveHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Id string `json:"id"`
+	}
+	if err := readJson(r, &request); err != nil || request.Id == "" {
+		writeError(w, http.StatusBadRequest, "which binding?")
+		return
+	}
+	if err := s.fms().RemoveBindings(r.Context(), []string{request.Id}); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"removed": true})
+}
+
+func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
+	var panel fieldctl.StopPanel
+	if err := readJson(r, &panel); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	if err := fieldctl.JoinStopPanel(r.Context(), s.fms(), panel); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	log.Printf("Stop panel %s bound to %s", panel.DeviceId, panel.Station)
+	writeJson(w, http.StatusOK, map[string]bool{"joined": true})
+}

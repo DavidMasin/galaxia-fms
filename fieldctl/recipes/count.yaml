@@ -1,0 +1,31 @@
+# Counts game pieces: every piece a sensor sees adds to a score element.
+title: Count game pieces
+icon: "🔢"
+description: A beam break or a counter adds one to a score element for every piece it sees.
+needs:
+  - id: sensor
+    kind: device_channel
+    label: Sensor
+    types: [counter, digital]
+  - id: element
+    kind: score_element
+    label: Score element it counts
+    types: [counter, number]
+  - id: alliance
+    kind: alliance
+    label: Alliance that scores
+  - id: phases
+    kind: phases
+    label: Only during
+    optional: true
+inputs:
+  - id: "count-{{.sensor.device}}-{{.sensor.channel}}"
+    device: "{{.sensor.device}}"
+    channel: "{{.sensor.channel}}"
+    {{- if eq .sensor.type "digital"}}
+    min_interval_ms: 100
+    {{- end}}
+    {{- if .phases}}
+    phases: [{{join .phases ", "}}]
+    {{- end}}
+    action: { score: "{{.element}}", op: increment, alliance: "{{.alliance}}" }

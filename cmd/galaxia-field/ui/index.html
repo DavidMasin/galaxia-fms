@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxia Field</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%234f8cff'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="backdrop"></div>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><span></span></div>
+    <div>
+      <div class="brand-name">Galaxia Field</div>
+      <div class="brand-sub" id="field-name">Field control</div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="field">Field</button>
+    <button class="tab" data-tab="automation">Automation</button>
+    <button class="tab" data-tab="setup">Setup</button>
+  </nav>
+  <div class="live" id="live"><span class="dot"></span><span id="live-text">Connecting</span></div>
+</header>
+
+<main>
+  <!-- Field: the mode, the switch between modes, and what each part of the field is doing. -->
+  <section class="page active" id="page-field">
+    <div class="sim-banner hidden" id="sim-banner">Simulated field: nothing real is touched. Start without <code>-simulate</code> to drive the real field.</div>
+    <div class="hero">
+      <div class="hero-label">The field is in</div>
+      <div class="hero-mode" id="hero-mode">…</div>
+      <div class="hero-desc" id="hero-desc"></div>
+    </div>
+
+    <div class="modes" id="modes"></div>
+
+    <div class="change hidden" id="change">
+      <div class="change-head">
+        <div>
+          <div class="change-title" id="change-title"></div>
+          <div class="change-sub" id="change-sub"></div>
+        </div>
+        <div class="change-actions">
+          <button class="btn ghost" id="change-cancel">Cancel</button>
+          <button class="btn" id="change-dismiss">Close</button>
+        </div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+
+    <div class="tiles" id="tiles">
+      <div class="tile" id="tile-radio">
+        <div class="tile-icon">📡</div>
+        <div class="tile-body"><div class="tile-title">Radio</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+        <div class="tile-state"></div>
+      </div>
+      <div class="tile" id="tile-switch">
+        <div class="tile-icon">🔀</div>
+        <div class="tile-body"><div class="tile-title">Switch</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+        <div class="tile-state"></div>
+      </div>
+      <div class="tile" id="tile-computer">
+        <div class="tile-icon">🖥️</div>
+        <div class="tile-body"><div class="tile-title">This computer</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+        <div class="tile-state"></div>
+      </div>
+      <div class="tile" id="tile-fms">
+        <div class="tile-icon">🏁</div>
+        <div class="tile-body"><div class="tile-title">Galaxia FMS</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+        <div class="tile-state"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Automation: recipe cards that become Galaxia bindings. -->
+  <section class="page" id="page-automation">
+    <div class="section-head">
+      <div>
+        <h2>Field automation</h2>
+        <p class="muted">Pick what you want the field to do. The app writes the Galaxia binding for you. Each card is a recipe file in <code id="recipe-folder">automations</code>: copy one to make your own.</p>
+      </div>
+      <button class="btn ghost" id="automation-refresh">Refresh</button>
+    </div>
+    <div class="notice hidden" id="automation-notice"></div>
+    <div class="recipes" id="recipes"></div>
+    <h3 class="subhead">Bindings in Galaxia now <span class="muted" id="automation-context"></span></h3>
+    <div class="existing" id="existing"></div>
+  </section>
+
+  <!-- Setup: the field profile, as forms. -->
+  <section class="page" id="page-setup">
+    <div class="section-head">
+      <div>
+        <h2>Setup</h2>
+        <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code> beside the app. Everything here can also be edited in that file.</p>
+      </div>
+      <button class="btn primary" id="setup-save">Save</button>
+    </div>
+    <div class="notice hidden" id="setup-notice"></div>
+    <div class="setup-grid" id="setup"></div>
+  </section>
+</main>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" id="modal-close">✕</button></div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot"></div>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

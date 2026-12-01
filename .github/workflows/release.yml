@@ -97,6 +97,8 @@ jobs:
           rm -rf cheesy-arena*
           mkdir cheesy-arena
           GOOS=windows GOARCH=amd64 go build -o cheesy-arena/
+          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o cheesy-arena/galaxia-field.exe ./cmd/galaxia-field
+          GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o cheesy-arena/galaxia-ds.exe ./cmd/galaxia-ds
           cp -r ${{ env.ASSET_FILES }} cheesy-arena/
           zip -r -X ${{ env.WINDOWS_X64_FILENAME }} cheesy-arena
 

@@ -1,0 +1,22 @@
+# Marks something done: a button or a limit switch sets a yes/no element.
+title: Mark it done
+icon: "✅"
+description: A button or limit switch sets a yes/no element when it is pressed, for tasks like "lever pulled".
+needs:
+  - id: sensor
+    kind: device_channel
+    label: Button or switch
+    types: [digital]
+  - id: element
+    kind: score_element
+    label: Yes/no element
+    types: [boolean]
+  - id: alliance
+    kind: alliance
+    label: Alliance
+inputs:
+  - id: "done-{{.sensor.device}}-{{.sensor.channel}}"
+    device: "{{.sensor.device}}"
+    channel: "{{.sensor.channel}}"
+    debounce_ms: 30
+    action: { score: "{{.element}}", op: set, value: true, alliance: "{{.alliance}}" }

@@ -1,0 +1,15 @@
+# Starts the match from a big button on the field.
+title: Start button
+icon: "▶️"
+description: A button that starts the match, once every start condition is met.
+needs:
+  - id: button
+    kind: device_channel
+    label: Button
+    types: [digital]
+inputs:
+  - id: "start-{{.button.device}}-{{.button.channel}}"
+    device: "{{.button.device}}"
+    channel: "{{.button.channel}}"
+    debounce_ms: 30
+    action: { field: start_match }

@@ -1,0 +1,449 @@
+// The controller behind the field app: it watches what mode the field is in, and changes it, step by step, telling
+// every open window (the field app's own and any driver station's) what it is doing.
+
+package fieldctl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Step states.
+const (
+	StepPending = "pending"
+	StepRunning = "running"
+	StepDone    = "done"
+	StepSkipped = "skipped"
+	StepFailed  = "failed"
+	// Waiting for David to do something by hand and press Done.
+	StepWaiting = "waiting"
+)
+
+// Step is one part of a mode change.
+type Step struct {
+	Id       string   `json:"id"`
+	Title    string   `json:"title"`
+	Detail   string   `json:"detail"`
+	State    string   `json:"state"`
+	Progress float64  `json:"progress"` // 0 to 1, or -1 when not known
+	Log      []string `json:"log"`
+	Error    string   `json:"error,omitempty"`
+	// What to do by hand, for a waiting step.
+	Manual []string `json:"manual,omitempty"`
+	run    func(ctx context.Context, step *Step) error
+}
+
+// Change is one mode change, under way or finished.
+type Change struct {
+	Target   string    `json:"target"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished"`
+	State    string    `json:"state"` // running, done, failed, cancelled
+	Steps    []*Step   `json:"steps"`
+}
+
+// FieldState is what both apps show.
+type FieldState struct {
+	FieldName string `json:"fieldName"`
+	// The mode the field looks to be in, from the radio; "" when it cannot tell.
+	Mode       string         `json:"mode"`
+	Modes      []ModeView     `json:"modes"`
+	Radio      RadioView      `json:"radio"`
+	Switch     SwitchView     `json:"switch"`
+	Computer   ComputerView   `json:"computer"`
+	Fms        FmsView        `json:"fms"`
+	Change     *Change        `json:"change"`
+	Simulated  bool           `json:"simulated"`
+	Checked    time.Time      `json:"checked"`
+	Stations   []string       `json:"stations"`
+	Automation AutomationView `json:"automation"`
+}
+
+type ModeView struct {
+	Id          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Color       string `json:"color"`
+	// Why the mode cannot be switched to yet, if it cannot.
+	Blocker string `json:"blocker,omitempty"`
+}
+
+type RadioView struct {
+	Reachable bool   `json:"reachable"`
+	Address   string `json:"address"`
+	Version   string `json:"version"`
+	Firmware  string `json:"firmware"` // "field access point", "radio (access point)", "radio (robot)"
+	Linked    int    `json:"linked"`
+	Detail    string `json:"detail"`
+}
+
+type SwitchView struct {
+	Model    string `json:"model"`
+	Driver   string `json:"driver"`
+	Address  string `json:"address"`
+	LastMode string `json:"lastMode"`
+	Detail   string `json:"detail"`
+}
+
+type ComputerView struct {
+	Adapter   string   `json:"adapter"`
+	Addresses []string `json:"addresses"`
+	Ok        bool     `json:"ok"`
+}
+
+type FmsView struct {
+	Running bool   `json:"running"`
+	Url     string `json:"url"`
+	// Where a driver station reaches it, for the driver station app's stop panel.
+	DriverStationUrl string `json:"driverStationUrl"`
+}
+
+type AutomationView struct {
+	Recipes int `json:"recipes"`
+}
+
+// Controller owns the field's state.
+type Controller struct {
+	Profile   *Profile
+	Hardware  Hardware
+	Simulated bool
+
+	mutex       sync.Mutex
+	state       FieldState
+	cancel      context.CancelFunc
+	manualDone  chan string
+	subscribers map[chan FieldState]struct{}
+	// The switch's mode is only known from the app's own changes; it remembers the last one.
+	lastSwitchMode string
+	statePath      string
+}
+
+func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
+	controller := &Controller{
+		Profile: profile, Hardware: hardware, Simulated: simulated, manualDone: make(chan string, 4),
+		subscribers: map[chan FieldState]struct{}{},
+	}
+	controller.statePath = profile.Resolve("galaxia-field.state")
+	if data, err := os.ReadFile(controller.statePath); err == nil {
+		controller.lastSwitchMode = strings.TrimSpace(string(data))
+	}
+	controller.state.FieldName = profile.FieldName
+	controller.state.Simulated = simulated
+	return controller
+}
+
+// Subscribe returns a channel of states, the first at once; cancel stops it.
+func (controller *Controller) Subscribe() (<-chan FieldState, func()) {
+	channel := make(chan FieldState, 8)
+	controller.mutex.Lock()
+	controller.subscribers[channel] = struct{}{}
+	state := controller.snapshotLocked()
+	controller.mutex.Unlock()
+	channel <- state
+	return channel, func() {
+		controller.mutex.Lock()
+		delete(controller.subscribers, channel)
+		controller.mutex.Unlock()
+	}
+}
+
+func (controller *Controller) snapshotLocked() FieldState {
+	state := controller.state
+	if state.Change != nil {
+		change := *state.Change
+		change.Steps = make([]*Step, len(state.Change.Steps))
+		for i, step := range state.Change.Steps {
+			copied := *step
+			copied.Log = append([]string(nil), step.Log...)
+			if len(copied.Log) > 200 {
+				copied.Log = copied.Log[len(copied.Log)-200:]
+			}
+			change.Steps[i] = &copied
+		}
+		state.Change = &change
+	}
+	return state
+}
+
+// State returns the field's state as last seen.
+func (controller *Controller) State() FieldState {
+	controller.mutex.Lock()
+	defer controller.mutex.Unlock()
+	return controller.snapshotLocked()
+}
+
+func (controller *Controller) publish() {
+	controller.mutex.Lock()
+	state := controller.snapshotLocked()
+	for channel := range controller.subscribers {
+		select {
+		case channel <- state:
+		default:
+		}
+	}
+	controller.mutex.Unlock()
+}
+
+// update changes the state under the lock and tells everyone.
+func (controller *Controller) update(change func(state *FieldState)) {
+	controller.mutex.Lock()
+	change(&controller.state)
+	controller.mutex.Unlock()
+	controller.publish()
+}
+
+// Run watches the field every few seconds until ctx ends.
+func (controller *Controller) Run(ctx context.Context) {
+	for {
+		controller.Refresh(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+// radioMatches says whether the radio, as it answered, is in the mode.
+func radioMatches(mode *ModeConfig, status *RadioStatus) error {
+	if mode.Radio.TeamAccessPoint == nil && !status.IsAccessPointFirmware() {
+		return fmt.Errorf("the radio runs its ordinary firmware (%s)", status.Mode)
+	}
+	if mode.Radio.TeamAccessPoint != nil && status.IsAccessPointFirmware() {
+		return fmt.Errorf("the radio runs the field access point firmware")
+	}
+	if mode.Radio.VersionContains != "" && !strings.Contains(status.Version, mode.Radio.VersionContains) {
+		return fmt.Errorf("the radio's firmware is %q, not one with %q", status.Version, mode.Radio.VersionContains)
+	}
+	return nil
+}
+
+// Refresh looks at the field once.
+func (controller *Controller) Refresh(ctx context.Context) {
+	profile := controller.Profile
+	radio := RadioView{Detail: "No answer from the radio at any mode's address."}
+	mode := ""
+	seen := map[string]bool{}
+	for _, id := range profile.ModeIds() {
+		address := profile.Modes[id].Radio.Address
+		if address == "" || seen[address] {
+			continue
+		}
+		seen[address] = true
+		checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		status, err := controller.Hardware.Radio(address).Status(checkCtx)
+		cancel()
+		if err != nil {
+			continue
+		}
+		radio = RadioView{Reachable: true, Address: address, Version: status.Version}
+		if status.IsAccessPointFirmware() {
+			radio.Firmware = "Field access point firmware"
+			for _, station := range status.StationStatuses {
+				if station != nil && station.IsLinked {
+					radio.Linked++
+				}
+			}
+			radio.Detail = fmt.Sprintf("%d robot(s) linked", radio.Linked)
+		} else {
+			radio.Firmware = "Radio firmware, " + strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(status.Mode,
+				"TEAM_"), "_", " "))
+			radio.Detail = fmt.Sprintf("Team %d", status.TeamNumber)
+			if status.NetworkStatus6 != nil && status.NetworkStatus6.IsLinked {
+				radio.Linked = 1
+			}
+		}
+		for _, candidate := range profile.ModeIds() {
+			if profile.Modes[candidate].Radio.Address == address &&
+				radioMatches(profile.Modes[candidate], status) == nil {
+				mode = candidate
+				break
+			}
+		}
+		break
+	}
+	addresses, _ := controller.Hardware.AdapterAddresses(profile.Adapter)
+	computer := ComputerView{Adapter: profile.Adapter, Addresses: addresses}
+	if m := profile.Modes[mode]; m != nil {
+		computer.Ok = addressesMatch(m.Address, addresses)
+	}
+	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
+		DriverStationUrl: profile.Fms.DriverStationUrl}
+	controller.mutex.Lock()
+	lastSwitchMode := controller.lastSwitchMode
+	controller.mutex.Unlock()
+	controller.update(func(state *FieldState) {
+		state.FieldName = profile.FieldName
+		state.Mode = mode
+		state.Radio = radio
+		state.Computer = computer
+		state.Fms = fms
+		state.Checked = time.Now()
+		state.Stations = StationRoles
+		state.Switch = SwitchView{
+			Model: profile.Switch.Model, Driver: profile.Switch.Driver, Address: profile.Switch.Address,
+			LastMode: lastSwitchMode,
+		}
+		if profile.Switch.Driver == "manual" {
+			state.Switch.Detail = "Set by hand"
+		}
+		state.Modes = nil
+		for _, id := range profile.ModeIds() {
+			m := profile.Modes[id]
+			state.Modes = append(state.Modes, ModeView{
+				Id: id, Title: m.Title, Description: m.Description, Color: m.Color,
+				Blocker: controller.blocker(id, mode),
+			})
+		}
+	})
+}
+
+// blocker says what keeps a mode change from starting, found before anything is touched.
+func (controller *Controller) blocker(target, current string) string {
+	mode := controller.Profile.Modes[target]
+	if target == current || mode.Radio.Firmware == "" {
+		return ""
+	}
+	path := controller.Profile.Resolve(mode.Radio.Firmware)
+	if _, err := os.Stat(path); err != nil && !controller.Simulated {
+		return fmt.Sprintf("The firmware file %s is missing.", mode.Radio.Firmware)
+	}
+	if _, err := FirmwareChecksum(path, mode.Radio.Checksum); err != nil && !controller.Simulated {
+		return "The firmware's checksum is not set."
+	}
+	return ""
+}
+
+func addressesMatch(want AddressMode, have []string) bool {
+	if want.Kind != "static" {
+		return true
+	}
+	wanted := []string{want.Ip}
+	for _, extra := range want.Extra {
+		ip, _, _ := SplitAddress(extra)
+		wanted = append(wanted, ip)
+	}
+	for _, ip := range wanted {
+		found := false
+		for _, address := range have {
+			if strings.HasPrefix(address, ip+"/") {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// ErrBusy says a change is already under way.
+var ErrBusy = errors.New("a mode change is already under way")
+
+// Start begins a change to the target mode, unless one is under way.
+func (controller *Controller) Start(target string) error {
+	mode := controller.Profile.Modes[target]
+	if mode == nil {
+		return fmt.Errorf("there is no mode %q", target)
+	}
+	controller.mutex.Lock()
+	if controller.state.Change != nil && controller.state.Change.State == "running" {
+		controller.mutex.Unlock()
+		return ErrBusy
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	controller.cancel = cancel
+	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target)}
+	controller.state.Change = change
+	for len(controller.manualDone) > 0 {
+		<-controller.manualDone
+	}
+	controller.mutex.Unlock()
+	controller.publish()
+	go controller.run(ctx, change)
+	return nil
+}
+
+// Cancel stops a change between steps; a firmware upload already sent carries on in the radio.
+func (controller *Controller) Cancel() {
+	controller.mutex.Lock()
+	cancel := controller.cancel
+	controller.mutex.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// ConfirmManual tells a waiting step that David has done its part.
+func (controller *Controller) ConfirmManual(stepId string) {
+	controller.manualDone <- stepId
+}
+
+// DismissChange clears a finished change from the screen.
+func (controller *Controller) DismissChange() {
+	controller.update(func(state *FieldState) {
+		if state.Change != nil && state.Change.State != "running" {
+			state.Change = nil
+		}
+	})
+}
+
+func (controller *Controller) run(ctx context.Context, change *Change) {
+	failed := false
+	for _, step := range change.Steps {
+		if ctx.Err() != nil {
+			break
+		}
+		controller.update(func(*FieldState) { step.State = StepRunning; step.Progress = -1 })
+		err := step.run(ctx, step)
+		controller.update(func(*FieldState) {
+			switch {
+			case errors.Is(err, errSkip):
+				step.State = StepSkipped
+			case err != nil:
+				step.State = StepFailed
+				step.Error = err.Error()
+				if ctx.Err() != nil {
+					step.Error = "Cancelled."
+				}
+			default:
+				step.State = StepDone
+				step.Progress = 1
+			}
+		})
+		if err != nil && !errors.Is(err, errSkip) {
+			failed = true
+			break
+		}
+	}
+	controller.update(func(state *FieldState) {
+		change.Finished = time.Now()
+		switch {
+		case ctx.Err() != nil:
+			change.State = "cancelled"
+		case failed:
+			change.State = "failed"
+		default:
+			change.State = "done"
+		}
+	})
+	controller.Refresh(context.Background())
+}
+
+// errSkip ends a step that had nothing to do.
+var errSkip = errors.New("nothing to do")
+
+func (controller *Controller) log(step *Step, format string, args ...any) {
+	controller.update(func(*FieldState) {
+		step.Log = append(step.Log, time.Now().Format("15:04:05")+"  "+fmt.Sprintf(format, args...))
+	})
+}
+
+func (controller *Controller) setDetail(step *Step, detail string, progress float64) {
+	controller.update(func(*FieldState) { step.Detail = detail; step.Progress = progress })
+}

@@ -1,0 +1,252 @@
+package dsctl
+
+import (
+	"fmt"
+	"golang.org/x/sys/windows"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	user32                   = windows.NewLazySystemDLL("user32.dll")
+	shcore                   = windows.NewLazySystemDLL("shcore.dll")
+	dwmapi                   = windows.NewLazySystemDLL("dwmapi.dll")
+	procEnumDisplayMonitors  = user32.NewProc("EnumDisplayMonitors")
+	procGetMonitorInfo       = user32.NewProc("GetMonitorInfoW")
+	procEnumWindows          = user32.NewProc("EnumWindows")
+	procIsWindowVisible      = user32.NewProc("IsWindowVisible")
+	procGetWindowThreadPid   = user32.NewProc("GetWindowThreadProcessId")
+	procGetWindowTextLength  = user32.NewProc("GetWindowTextLengthW")
+	procGetWindow            = user32.NewProc("GetWindow")
+	procGetWindowRect        = user32.NewProc("GetWindowRect")
+	procSetWindowPos         = user32.NewProc("SetWindowPos")
+	procShowWindow           = user32.NewProc("ShowWindow")
+	procIsZoomed             = user32.NewProc("IsZoomed")
+	procIsIconic             = user32.NewProc("IsIconic")
+	procSetForegroundWindow  = user32.NewProc("SetForegroundWindow")
+	procKeybdEvent           = user32.NewProc("keybd_event")
+	procSetDpiAwarenessCtx   = user32.NewProc("SetProcessDpiAwarenessContext")
+	procGetDpiForMonitor     = shcore.NewProc("GetDpiForMonitor")
+	procDwmGetWindowAttrib   = dwmapi.NewProc("DwmGetWindowAttribute")
+	procEnumDisplayDevices   = user32.NewProc("EnumDisplayDevicesW")
+	procFindWindow           = user32.NewProc("FindWindowW")
+	enumMonitorsCallback     = syscall.NewCallback(enumMonitorsProc)
+	enumWindowsCallback      = syscall.NewCallback(enumWindowsProc)
+	collectedMonitors        []Monitor
+	collectedWindows         []windowCandidate
+	monitorInfoFlagPrimary   = uint32(1)
+	dwmExtendedFrameBounds   = uintptr(9)
+	gwOwner                  = uintptr(4)
+	swRestore                = uintptr(9)
+	swpNoZOrder              = uintptr(0x0004)
+	swpNoActivate            = uintptr(0x0010)
+	swpShowWindow            = uintptr(0x0040)
+	vkSpace                  = uintptr(0x20)
+	keyEventFKeyUp           = uintptr(0x0002)
+	dpiAwarenessPerMonitorV2 = ^uintptr(3) // -4
+)
+
+type winRect struct{ Left, Top, Right, Bottom int32 }
+
+func (r winRect) rect() Rect {
+	return Rect{X: int(r.Left), Y: int(r.Top), Width: int(r.Right - r.Left), Height: int(r.Bottom - r.Top)}
+}
+
+type monitorInfoEx struct {
+	Size    uint32
+	Monitor winRect
+	Work    winRect
+	Flags   uint32
+	Device  [32]uint16
+}
+
+type displayDevice struct {
+	Size         uint32
+	DeviceName   [32]uint16
+	DeviceString [128]uint16
+	StateFlags   uint32
+	DeviceID     [128]uint16
+	DeviceKey    [128]uint16
+}
+
+// SetDpiAware makes window positions physical pixels on every screen, whatever its scaling.
+func SetDpiAware() {
+	if procSetDpiAwarenessCtx.Find() == nil {
+		_, _, _ = procSetDpiAwarenessCtx.Call(dpiAwarenessPerMonitorV2)
+	}
+}
+
+func enumMonitorsProc(handle, hdc, rect, data uintptr) uintptr {
+	info := monitorInfoEx{}
+	info.Size = uint32(unsafe.Sizeof(info))
+	if ok, _, _ := procGetMonitorInfo.Call(handle, uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return 1
+	}
+	monitor := Monitor{
+		Id: windows.UTF16ToString(info.Device[:]), Bounds: info.Monitor.rect(), Work: info.Work.rect(),
+		Primary: info.Flags&monitorInfoFlagPrimary != 0, Scale: 1,
+	}
+	if procGetDpiForMonitor.Find() == nil {
+		var dpiX, dpiY uint32
+		if result, _, _ := procGetDpiForMonitor.Call(handle, 0, uintptr(unsafe.Pointer(&dpiX)),
+			uintptr(unsafe.Pointer(&dpiY))); result == 0 && dpiX > 0 {
+			monitor.Scale = float64(dpiX) / 96
+		}
+	}
+	device := displayDevice{}
+	device.Size = uint32(unsafe.Sizeof(device))
+	name, _ := windows.UTF16PtrFromString(monitor.Id)
+	if ok, _, _ := procEnumDisplayDevices.Call(uintptr(unsafe.Pointer(name)), 0, uintptr(unsafe.Pointer(&device)),
+		0); ok != 0 {
+		monitor.Name = windows.UTF16ToString(device.DeviceString[:])
+	}
+	collectedMonitors = append(collectedMonitors, monitor)
+	return 1
+}
+
+// Monitors lists the screens, left to right.
+func Monitors() ([]Monitor, error) {
+	collectedMonitors = nil
+	if ok, _, err := procEnumDisplayMonitors.Call(0, 0, enumMonitorsCallback, 0); ok == 0 {
+		return nil, err
+	}
+	monitors := collectedMonitors
+	sort.Slice(monitors, func(i, j int) bool {
+		if monitors[i].Bounds.X != monitors[j].Bounds.X {
+			return monitors[i].Bounds.X < monitors[j].Bounds.X
+		}
+		return monitors[i].Bounds.Y < monitors[j].Bounds.Y
+	})
+	for i := range monitors {
+		if monitors[i].Name == "" || strings.Contains(monitors[i].Name, "Generic") {
+			monitors[i].Name = fmt.Sprintf("Screen %d", i+1)
+		}
+	}
+	return monitors, nil
+}
+
+type windowCandidate struct {
+	handle uintptr
+	pid    uint32
+	area   int
+}
+
+func enumWindowsProc(handle, data uintptr) uintptr {
+	if visible, _, _ := procIsWindowVisible.Call(handle); visible == 0 {
+		return 1
+	}
+	if owner, _, _ := procGetWindow.Call(handle, gwOwner); owner != 0 {
+		return 1
+	}
+	if length, _, _ := procGetWindowTextLength.Call(handle); length == 0 {
+		return 1
+	}
+	var pid uint32
+	_, _, _ = procGetWindowThreadPid.Call(handle, uintptr(unsafe.Pointer(&pid)))
+	var rect winRect
+	_, _, _ = procGetWindowRect.Call(handle, uintptr(unsafe.Pointer(&rect)))
+	collectedWindows = append(collectedWindows, windowCandidate{handle: handle, pid: pid,
+		area: int(rect.Right-rect.Left) * int(rect.Bottom-rect.Top)})
+	return 1
+}
+
+func processImage(pid uint32) string {
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(process)
+	buffer := make([]uint16, windows.MAX_PATH)
+	size := uint32(len(buffer))
+	if err = windows.QueryFullProcessImageName(process, 0, &buffer[0], &size); err != nil {
+		return ""
+	}
+	return windows.UTF16ToString(buffer[:size])
+}
+
+// Window is a program's main window.
+type Window struct {
+	handle uintptr
+}
+
+// FindWindow returns the largest visible top-level window of the program with this file name, or nil.
+func FindWindow(exeName string) *Window {
+	collectedWindows = nil
+	_, _, _ = procEnumWindows.Call(enumWindowsCallback, 0)
+	var best *windowCandidate
+	names := map[uint32]string{}
+	for i := range collectedWindows {
+		candidate := &collectedWindows[i]
+		name, ok := names[candidate.pid]
+		if !ok {
+			name = strings.ToLower(filepath.Base(processImage(candidate.pid)))
+			names[candidate.pid] = name
+		}
+		if name == strings.ToLower(exeName) && (best == nil || candidate.area > best.area) {
+			best = candidate
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	return &Window{handle: best.handle}
+}
+
+// FindWindowByTitle returns the top-level window with exactly this title, or nil.
+func FindWindowByTitle(title string) *Window {
+	text, _ := windows.UTF16PtrFromString(title)
+	handle, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(text)))
+	if handle == 0 {
+		return nil
+	}
+	return &Window{handle: handle}
+}
+
+// Rect is where the window shows, without Windows 10's invisible resize borders.
+func (window *Window) Rect() Rect {
+	var frame winRect
+	if procDwmGetWindowAttrib.Find() == nil {
+		if result, _, _ := procDwmGetWindowAttrib.Call(window.handle, dwmExtendedFrameBounds,
+			uintptr(unsafe.Pointer(&frame)), unsafe.Sizeof(frame)); result == 0 {
+			return frame.rect()
+		}
+	}
+	_, _, _ = procGetWindowRect.Call(window.handle, uintptr(unsafe.Pointer(&frame)))
+	return frame.rect()
+}
+
+// Place moves and sizes the window so that what shows of it fills target exactly.
+func (window *Window) Place(target Rect) {
+	if zoomed, _, _ := procIsZoomed.Call(window.handle); zoomed != 0 {
+		_, _, _ = procShowWindow.Call(window.handle, swRestore)
+	}
+	if iconic, _, _ := procIsIconic.Call(window.handle); iconic != 0 {
+		_, _, _ = procShowWindow.Call(window.handle, swRestore)
+	}
+	var outer winRect
+	_, _, _ = procGetWindowRect.Call(window.handle, uintptr(unsafe.Pointer(&outer)))
+	visible := window.Rect()
+	left, top := visible.X-int(outer.Left), visible.Y-int(outer.Top)
+	right, bottom := int(outer.Right)-visible.Right(), int(outer.Bottom)-visible.Bottom()
+	_, _, _ = procSetWindowPos.Call(window.handle, 0,
+		uintptr(target.X-left), uintptr(target.Y-top),
+		uintptr(target.Width+left+right), uintptr(target.Height+top+bottom),
+		swpNoZOrder|swpNoActivate|swpShowWindow)
+}
+
+// Focus brings the window to the front.
+func (window *Window) Focus() {
+	_, _, _ = procSetForegroundWindow.Call(window.handle)
+}
+
+// PressSpace presses the space bar, which the FRC Driver Station takes as an E-stop.
+func PressSpace() {
+	_, _, _ = procKeybdEvent.Call(vkSpace, 0x39, 0, 0)
+	_, _, _ = procKeybdEvent.Call(vkSpace, 0x39, keyEventFKeyUp, 0)
+}
+
+// Supported says whether this computer can arrange windows.
+const Supported = true

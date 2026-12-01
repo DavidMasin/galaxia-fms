@@ -1,0 +1,85 @@
+package main
+
+import (
+	"errors"
+	"github.com/DavidMasin/galaxia-fms/dsctl"
+	"go.yaml.in/yaml/v3"
+	"os"
+	"strings"
+)
+
+// settings is galaxia-ds.yaml.
+type settings struct {
+	// The screen the Driver Station, Elastic and the stops go on, as Windows names it (\\.\DISPLAY2).
+	Monitor string `yaml:"monitor" json:"monitor"`
+	// The station this driver station plays at, R1 to B3: the stops are bound to it.
+	Station string `yaml:"station" json:"station"`
+	// The field app's address, host:port; empty finds it on the network.
+	Field    string `yaml:"field" json:"field"`
+	FieldKey string `yaml:"field_key,omitempty" json:"-"`
+	// Where the programs are; empty finds them where they are usually installed.
+	DriverStation string `yaml:"driver_station" json:"driverStation"`
+	Elastic       string `yaml:"elastic" json:"elastic"`
+	PanelWidth    int    `yaml:"panel_width" json:"panelWidth"`
+	// Arrange the screen when the app starts, and put windows back when they are moved or restarted.
+	ArrangeOnStart bool `yaml:"arrange_on_start" json:"arrangeOnStart"`
+	KeepArranged   bool `yaml:"keep_arranged" json:"keepArranged"`
+	// The stop panel's identity in Galaxia.
+	DeviceId string `yaml:"device_id" json:"deviceId"`
+	Token    string `yaml:"token" json:"-"`
+
+	path string
+}
+
+func loadSettings(path string) (*settings, error) {
+	loaded := &settings{Station: "R1", ArrangeOnStart: true, KeepArranged: true}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if err == nil {
+		if err = yaml.Unmarshal(data, loaded); err != nil {
+			return nil, err
+		}
+	}
+	loaded.path = path
+	if loaded.DeviceId == "" {
+		host, _ := os.Hostname()
+		loaded.DeviceId = deviceId(host)
+	}
+	if loaded.Token == "" {
+		loaded.Token = dsctl.NewToken()
+	}
+	return loaded, loaded.save()
+}
+
+// deviceId makes a Galaxia device id from the computer's name: lowercase letters, digits and dashes.
+func deviceId(host string) string {
+	var builder strings.Builder
+	builder.WriteString("ds-")
+	for _, r := range strings.ToLower(host) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			builder.WriteRune(r)
+		default:
+			builder.WriteRune('-')
+		}
+	}
+	id := strings.Trim(builder.String(), "-")
+	if len(id) > 40 {
+		id = id[:40]
+	}
+	if id == "ds" {
+		id = "ds-panel"
+	}
+	return id
+}
+
+func (s *settings) save() error {
+	data, err := yaml.Marshal(s)
+	if err != nil {
+		return err
+	}
+	header := "# Galaxia Driver Station settings. Change them in the app, or here.\n"
+	return os.WriteFile(s.path, append([]byte(header), data...), 0o600)
+}

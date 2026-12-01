@@ -1,0 +1,22 @@
+# Times how long something stays somewhere: a platform switch, a zone sensor.
+title: Time while held
+icon: "⏱️"
+description: A timer element runs while a switch or sensor reads 1, for climbs, parking and zones.
+needs:
+  - id: sensor
+    kind: device_channel
+    label: Switch or sensor
+    types: [digital]
+  - id: element
+    kind: score_element
+    label: Timer element
+    types: [timer]
+  - id: alliance
+    kind: alliance
+    label: Alliance
+inputs:
+  - id: "hold-{{.sensor.device}}-{{.sensor.channel}}"
+    device: "{{.sensor.device}}"
+    channel: "{{.sensor.channel}}"
+    debounce_ms: 50
+    action: { score: "{{.element}}", op: hold, alliance: "{{.alliance}}" }

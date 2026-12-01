@@ -1,0 +1,82 @@
+// galaxia-ds is the driver station computer's app: it gives one chosen screen to the FRC Driver Station, Elastic
+// and a stop panel, keeps them there, and shows and changes the field's mode through the field app on the FMS
+// computer. It keeps its settings in galaxia-ds.yaml beside it.
+
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/dsctl"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+func main() {
+	exe, _ := os.Executable()
+	dir := filepath.Dir(exe)
+	settingsPath := flag.String("settings", filepath.Join(dir, "galaxia-ds.yaml"), "The app's settings")
+	port := flag.Int("port", fieldctl.DriverStationPort, "The port the app's pages listen on")
+	noWindow := flag.Bool("no-window", false, "Do not open the app window")
+	flag.Parse()
+	startLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
+
+	url := fmt.Sprintf("http://localhost:%d/", *port)
+	if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port)); err != nil {
+		if !*noWindow {
+			_, _ = fieldctl.OpenAppWindow(url, mainWindow())
+		}
+		return
+	} else {
+		listener.Close()
+	}
+	dsctl.SetDpiAware()
+
+	settings, err := loadSettings(*settingsPath)
+	if err != nil {
+		log.Fatalf("Galaxia Driver Station could not read its settings: %v", err)
+	}
+	app := newApp(settings, *port)
+	ctx := context.Background()
+	go app.run(ctx)
+
+	server := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", *port), Handler: app.routes(),
+		ReadHeaderTimeout: 10 * time.Second}
+	log.Printf("Galaxia Driver Station is at %s", url)
+	if !*noWindow {
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			_, _ = fieldctl.OpenAppWindow(url, mainWindow())
+			if settings.ArrangeOnStart {
+				time.Sleep(time.Second)
+				if err := app.arrange(); err != nil {
+					log.Printf("Arranging on start: %v", err)
+				}
+			}
+		}()
+	}
+	if err = server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+func mainWindow() fieldctl.WindowPlacement {
+	return fieldctl.WindowPlacement{X: 120, Y: 80, Width: 1180, Height: 820,
+		ProfileDir: filepath.Join(os.TempDir(), "galaxia-ds-window")}
+}
+
+func startLog(path string) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	log.SetOutput(io.MultiWriter(os.Stderr, file))
+}

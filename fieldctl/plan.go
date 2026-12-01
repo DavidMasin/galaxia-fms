@@ -1,0 +1,313 @@
+// The steps of a mode change, in the order that keeps everything reachable: this computer first gets both the
+// field address and the radio's management address, the switch moves its VLANs (the FMS port and the switch's own
+// address stay in VLAN 100 throughout), and only then is the radio flashed, since it comes back on the other side.
+
+package fieldctl
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+)
+
+func (controller *Controller) plan(target string) []*Step {
+	profile := controller.Profile
+	mode := profile.Modes[target]
+	var steps []*Step
+
+	if mode.Address.Kind == "static" || mode.Address.Kind == "dhcp" {
+		steps = append(steps, &Step{
+			Id: "address", Title: "This computer's address",
+			Detail: describeAddress(mode.Address, profile.Adapter),
+			run: func(ctx context.Context, step *Step) error {
+				have, _ := controller.Hardware.AdapterAddresses(profile.Adapter)
+				if mode.Address.Kind == "static" && addressesMatch(mode.Address, have) {
+					controller.log(step, "Already has %s.", strings.Join(have, ", "))
+					return errSkip
+				}
+				controller.log(step, "Setting %s.", describeAddress(mode.Address, profile.Adapter))
+				if err := controller.Hardware.SetAddress(ctx, profile.Adapter, mode.Address); err != nil {
+					return err
+				}
+				// Windows takes a moment to bring a new static address up.
+				time.Sleep(2 * time.Second)
+				have, _ = controller.Hardware.AdapterAddresses(profile.Adapter)
+				controller.log(step, "Now %s.", strings.Join(have, ", "))
+				return nil
+			},
+		})
+	}
+
+	if len(mode.Switch.Ports) > 0 {
+		driver := controller.Hardware.Switch()
+		commands := driver.Commands(target)
+		step := &Step{Id: "switch", Title: "Switch VLANs", Detail: describeVlans(profile, target)}
+		step.run = func(ctx context.Context, step *Step) error {
+			controller.log(step, "%d commands for the %s.", len(commands), nonEmpty(profile.Switch.Model, "switch"))
+			err := driver.Apply(ctx, target, func(line string) { controller.log(step, "%s", line) })
+			if err == ErrManualStep {
+				controller.update(func(*FieldState) {
+					step.State = StepWaiting
+					step.Manual = manualVlanInstructions(profile, target)
+				})
+				controller.log(step, "Waiting for the VLANs to be set by hand.")
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-controller.manualDone:
+				}
+				controller.update(func(*FieldState) { step.State = StepRunning; step.Manual = nil })
+				err = nil
+			}
+			if err != nil {
+				return err
+			}
+			controller.mutex.Lock()
+			controller.lastSwitchMode = target
+			controller.mutex.Unlock()
+			_ = os.WriteFile(controller.statePath, []byte(target), 0o600)
+			return nil
+		}
+		steps = append(steps, step)
+	}
+
+	steps = append(steps, &Step{
+		Id: "radio", Title: "Radio firmware", Detail: describeRadio(profile, mode),
+		run: func(ctx context.Context, step *Step) error { return controller.flashRadio(ctx, step, target) },
+	})
+
+	if mode.Radio.TeamAccessPoint != nil {
+		steps = append(steps, &Step{
+			Id: "radio-config", Title: "Radio as an access point",
+			Detail: fmt.Sprintf("Team %d, so the robot's radio links to it", mode.Radio.TeamAccessPoint.TeamNumber),
+			run: func(ctx context.Context, step *Step) error {
+				return controller.configureTeamAccessPoint(ctx, step, mode)
+			},
+		})
+	}
+
+	switch mode.Fms {
+	case "start":
+		steps = append(steps, &Step{
+			Id: "fms", Title: "Start Galaxia FMS", Detail: profile.Fms.Url,
+			run: func(ctx context.Context, step *Step) error {
+				if controller.Hardware.FmsRunning(ctx) {
+					controller.log(step, "Already running.")
+					return errSkip
+				}
+				return controller.Hardware.StartFms(ctx)
+			},
+		})
+	case "stop":
+		steps = append(steps, &Step{
+			Id: "fms", Title: "Stop Galaxia FMS", Detail: "Not needed in this mode",
+			run: func(ctx context.Context, step *Step) error {
+				if !controller.Hardware.FmsRunning(ctx) {
+					return errSkip
+				}
+				return controller.Hardware.StopFms(ctx)
+			},
+		})
+	}
+
+	steps = append(steps, &Step{
+		Id: "verify", Title: "Check everything", Detail: "The radio answers in the new mode",
+		run: func(ctx context.Context, step *Step) error {
+			radio := controller.Hardware.Radio(mode.Radio.Address)
+			status, err := radio.Status(ctx)
+			if err != nil {
+				return fmt.Errorf("the radio does not answer at %s: %w", mode.Radio.Address, err)
+			}
+			if err = radioMatches(mode, status); err != nil {
+				return err
+			}
+			controller.log(step, "Radio: %s, %s.", status.Version, nonEmpty(status.Mode, "field access point"))
+			if mode.Fms == "start" && !controller.Hardware.FmsRunning(ctx) {
+				return fmt.Errorf("Galaxia FMS is not answering at %s", profile.Fms.Url)
+			}
+			controller.log(step, "%s is ready.", mode.Title)
+			return nil
+		},
+	})
+	for _, step := range steps {
+		step.State = StepPending
+		step.Progress = -1
+	}
+	return steps
+}
+
+// flashRadio finds the radio wherever it is, and flashes it if it is not on this mode's firmware.
+func (controller *Controller) flashRadio(ctx context.Context, step *Step, target string) error {
+	profile := controller.Profile
+	mode := profile.Modes[target]
+	var current *RadioStatus
+	currentAddress := ""
+	for _, id := range profile.ModeIds() {
+		address := profile.Modes[id].Radio.Address
+		if address == "" {
+			continue
+		}
+		status, err := controller.Hardware.Radio(address).Status(ctx)
+		if err == nil {
+			current, currentAddress = status, address
+			break
+		}
+	}
+	if current != nil && currentAddress == mode.Radio.Address && radioMatches(mode, current) == nil {
+		controller.log(step, "The radio already runs %s at %s.", current.Version, currentAddress)
+		return errSkip
+	}
+	if current == nil {
+		// It may be rebooting from a change a moment ago.
+		controller.setDetail(step, "Looking for the radio", -1)
+		status, err := WaitForRadio(ctx, controller.Hardware.Radio(mode.Radio.Address), 20*time.Second,
+			func(status *RadioStatus) error { return radioMatches(mode, status) }, nil)
+		if err == nil {
+			controller.log(step, "The radio already runs %s.", status.Version)
+			return errSkip
+		}
+		return fmt.Errorf("the radio does not answer at any mode's address (%s); is it powered and plugged "+
+			"into the access point port?", radioAddresses(profile))
+	}
+	controller.log(step, "Found the radio at %s, running %s.", currentAddress, current.Version)
+	if mode.Radio.Firmware == "" {
+		return fmt.Errorf("the radio is not in %s and no firmware file is set for it on Setup", mode.Title)
+	}
+	path := profile.Resolve(mode.Radio.Firmware)
+	checksum, err := FirmwareChecksum(path, mode.Radio.Checksum)
+	if err != nil && !controller.Simulated {
+		return err
+	}
+	controller.log(step, "Uploading %s.", mode.Radio.Firmware)
+	lastPercent := -1
+	err = controller.Hardware.Radio(currentAddress).UploadFirmware(ctx, path, checksum, func(sent, total int64) {
+		if total <= 0 {
+			return
+		}
+		fraction := float64(sent) / float64(total)
+		if percent := int(fraction * 100); percent/5 != lastPercent/5 {
+			lastPercent = percent
+			controller.setDetail(step, fmt.Sprintf("Uploading, %d%%", percent), fraction*0.3)
+		}
+	})
+	if err != nil {
+		return fmt.Errorf("the upload failed: %w", err)
+	}
+	controller.log(step, "The radio took the firmware. It flashes and reboots now: two to three minutes. Do not "+
+		"unplug it.")
+	start := time.Now()
+	const flashTime = 6 * time.Minute
+	status, err := WaitForRadio(ctx, controller.Hardware.Radio(mode.Radio.Address), flashTime,
+		func(status *RadioStatus) error { return radioMatches(mode, status) },
+		func(elapsed time.Duration, err error) {
+			fraction := 0.3 + 0.65*min(1, elapsed.Seconds()/150)
+			controller.setDetail(step, fmt.Sprintf("Flashing and rebooting, %s", elapsed.Round(time.Second)),
+				fraction)
+		})
+	if err != nil {
+		return err
+	}
+	controller.log(step, "Back after %s, running %s.", time.Since(start).Round(time.Second), status.Version)
+	return nil
+}
+
+func (controller *Controller) configureTeamAccessPoint(ctx context.Context, step *Step, mode *ModeConfig) error {
+	config := *mode.Radio.TeamAccessPoint
+	radio := controller.Hardware.Radio(mode.Radio.Address)
+	status, err := radio.Status(ctx)
+	if err != nil {
+		return err
+	}
+	if status.Mode == "TEAM_ACCESS_POINT" && status.TeamNumber == config.TeamNumber {
+		controller.log(step, "Already an access point for team %d.", config.TeamNumber)
+		return errSkip
+	}
+	controller.log(step, "Configuring access point mode for team %d.", config.TeamNumber)
+	if err = radio.ConfigureTeamAccessPoint(ctx, config); err != nil {
+		return err
+	}
+	_, err = WaitForRadio(ctx, radio, 2*time.Minute, func(status *RadioStatus) error {
+		if status.Mode != "TEAM_ACCESS_POINT" || status.Status != "ACTIVE" {
+			return fmt.Errorf("still %s", strings.ToLower(nonEmpty(status.Status, "configuring")))
+		}
+		return nil
+	}, func(elapsed time.Duration, err error) {
+		controller.setDetail(step, fmt.Sprintf("Applying, %s", elapsed.Round(time.Second)), -1)
+	})
+	return err
+}
+
+func radioAddresses(profile *Profile) string {
+	var addresses []string
+	for _, id := range profile.ModeIds() {
+		if address := profile.Modes[id].Radio.Address; address != "" {
+			addresses = append(addresses, address)
+		}
+	}
+	return strings.Join(addresses, ", ")
+}
+
+func describeAddress(address AddressMode, adapter string) string {
+	switch address.Kind {
+	case "dhcp":
+		return fmt.Sprintf("%s takes an address by DHCP", adapter)
+	case "static":
+		text := fmt.Sprintf("%s: %s", adapter, address.Ip)
+		for _, extra := range address.Extra {
+			ip, _, _ := SplitAddress(extra)
+			text += " and " + ip
+		}
+		return text
+	}
+	return "Left as it is"
+}
+
+func describeVlans(profile *Profile, modeId string) string {
+	vlans := map[int]bool{}
+	for _, ports := range profile.Modes[modeId].Switch.Ports {
+		vlans[ports.Untagged] = true
+	}
+	if len(vlans) == 1 {
+		for vlan := range vlans {
+			return fmt.Sprintf("Every port in VLAN %d", vlan)
+		}
+	}
+	return fmt.Sprintf("Stations on their own VLANs, the access point on a trunk (%d VLANs)", len(vlans))
+}
+
+func describeRadio(profile *Profile, mode *ModeConfig) string {
+	if mode.Radio.TeamAccessPoint != nil {
+		return "Vivid-Hosting radio firmware, at " + mode.Radio.Address
+	}
+	return "Field access point firmware, at " + mode.Radio.Address
+}
+
+// manualVlanInstructions is the layout as a person sets it on a switch's web page.
+func manualVlanInstructions(profile *Profile, modeId string) []string {
+	var lines []string
+	for _, plan := range PlanVlans(profile, modeId) {
+		var parts []string
+		if len(plan.Untagged) > 0 {
+			parts = append(parts, "untagged on ports "+PortList(plan.Untagged))
+		}
+		if len(plan.Tagged) > 0 {
+			parts = append(parts, "tagged on ports "+PortList(plan.Tagged))
+		}
+		if len(plan.Untag) > 0 {
+			parts = append(parts, "no longer tagged on ports "+PortList(plan.Untag))
+		}
+		if len(parts) > 0 {
+			lines = append(lines, fmt.Sprintf("VLAN %d (%s): %s", plan.Vlan, plan.Name, strings.Join(parts, "; ")))
+		}
+	}
+	return lines
+}
+
+func nonEmpty(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}

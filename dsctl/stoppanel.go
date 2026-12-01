@@ -1,0 +1,256 @@
+package dsctl
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"github.com/gorilla/websocket"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+// StopPanel is the driver station app's E-stop and A-stop, joined to Galaxia FMS as a field device over the
+// device WebSocket. The FMS latches a stop as it does a driver station's own. It is never the only stop path: the
+// FRC Driver Station's space bar stays the primary E-stop.
+type StopPanel struct {
+	DeviceId string
+	Token    string
+
+	mutex     sync.Mutex
+	fmsUrl    string
+	conn      *websocket.Conn
+	state     PanelState
+	listeners map[chan PanelState]struct{}
+	wake      chan struct{}
+}
+
+// PanelState is what the panel page shows about the link to the FMS.
+type PanelState struct {
+	FmsUrl    string `json:"fmsUrl"`
+	Connected bool   `json:"connected"`
+	Approved  bool   `json:"approved"`
+	Error     string `json:"error"`
+	EStop     bool   `json:"estop"`
+	AStop     bool   `json:"astop"`
+	// What a press does now: "fms" (through the FMS), "driver-station" (the space bar) or "none".
+	Route string `json:"route"`
+}
+
+// NewToken makes a device token, kept in the app's settings so the FMS's approval holds across restarts.
+func NewToken() string {
+	data := make([]byte, 32)
+	_, _ = rand.Read(data)
+	return base64.RawURLEncoding.EncodeToString(data)
+}
+
+func NewStopPanel(deviceId, token string) *StopPanel {
+	return &StopPanel{DeviceId: deviceId, Token: token, listeners: map[chan PanelState]struct{}{},
+		wake: make(chan struct{}, 1)}
+}
+
+// SetFms points the panel at an FMS ("http://10.0.100.5:8080"), or at none with "".
+func (panel *StopPanel) SetFms(fmsUrl string) {
+	panel.mutex.Lock()
+	changed := panel.fmsUrl != fmsUrl
+	panel.fmsUrl = fmsUrl
+	if changed && panel.conn != nil {
+		panel.conn.Close()
+	}
+	panel.mutex.Unlock()
+	if changed {
+		select {
+		case panel.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (panel *StopPanel) Subscribe() (<-chan PanelState, func()) {
+	channel := make(chan PanelState, 4)
+	panel.mutex.Lock()
+	panel.listeners[channel] = struct{}{}
+	channel <- panel.snapshotLocked()
+	panel.mutex.Unlock()
+	return channel, func() {
+		panel.mutex.Lock()
+		delete(panel.listeners, channel)
+		panel.mutex.Unlock()
+	}
+}
+
+func (panel *StopPanel) snapshotLocked() PanelState {
+	state := panel.state
+	state.FmsUrl = panel.fmsUrl
+	switch {
+	case state.Connected && state.Approved:
+		state.Route = "fms"
+	case Supported:
+		state.Route = "driver-station"
+	default:
+		state.Route = "none"
+	}
+	return state
+}
+
+func (panel *StopPanel) State() PanelState {
+	panel.mutex.Lock()
+	defer panel.mutex.Unlock()
+	return panel.snapshotLocked()
+}
+
+func (panel *StopPanel) update(change func(*PanelState)) {
+	panel.mutex.Lock()
+	change(&panel.state)
+	state := panel.snapshotLocked()
+	for channel := range panel.listeners {
+		select {
+		case channel <- state:
+		default:
+		}
+	}
+	panel.mutex.Unlock()
+}
+
+var manifest = map[string]any{
+	"proto": 1, "name": "Driver station stop panel", "fw": "galaxia-ds",
+	"channels": []map[string]any{
+		{"id": "estop", "dir": "in", "type": "digital", "name": "E-stop"},
+		{"id": "astop", "dir": "in", "type": "digital", "name": "A-stop"},
+	},
+}
+
+// Run keeps the panel connected to the FMS until ctx ends, trying again every few seconds.
+func (panel *StopPanel) Run(ctx context.Context, joined func()) {
+	for ctx.Err() == nil {
+		panel.mutex.Lock()
+		fmsUrl := panel.fmsUrl
+		panel.mutex.Unlock()
+		if fmsUrl != "" {
+			err := panel.session(ctx, fmsUrl, joined)
+			panel.update(func(state *PanelState) {
+				state.Connected, state.Approved = false, false
+				if err != nil {
+					state.Error = err.Error()
+				}
+			})
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-panel.wake:
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+func (panel *StopPanel) session(ctx context.Context, fmsUrl string, joined func()) error {
+	address, err := url.Parse(fmsUrl)
+	if err != nil {
+		return err
+	}
+	address.Scheme = strings.Replace(strings.Replace(address.Scheme, "https", "wss", 1), "http", "ws", 1)
+	address.Path = "/api/v1/devices/ws"
+	dialer := websocket.Dialer{HandshakeTimeout: 4 * time.Second}
+	conn, _, err := dialer.DialContext(ctx, address.String(), nil)
+	if err != nil {
+		return fmt.Errorf("Galaxia FMS does not answer at %s", fmsUrl)
+	}
+	defer conn.Close()
+	panel.mutex.Lock()
+	panel.conn = conn
+	panel.mutex.Unlock()
+	hello := map[string]any{"type": "hello", "id": panel.DeviceId, "token": panel.Token, "manifest": withId(panel.DeviceId)}
+	if err = conn.WriteJSON(hello); err != nil {
+		return err
+	}
+	panel.update(func(state *PanelState) { state.Connected, state.Error = true, "" })
+	for {
+		_ = conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+		_, data, err := conn.ReadMessage()
+		if err != nil {
+			if closeErr, ok := err.(*websocket.CloseError); ok && closeErr.Code == 1012 {
+				return nil // Approved or given a new token: connect again at once.
+			}
+			if closeErr, ok := err.(*websocket.CloseError); ok && closeErr.Text != "" {
+				return fmt.Errorf("Galaxia closed the link: %s", closeErr.Text)
+			}
+			return fmt.Errorf("the link to Galaxia dropped")
+		}
+		var message struct {
+			Type     string `json:"type"`
+			Approved bool   `json:"approved"`
+			Error    string `json:"error"`
+		}
+		if json.Unmarshal(data, &message) != nil || message.Type != "welcome" {
+			continue
+		}
+		panel.update(func(state *PanelState) { state.Approved, state.Error = message.Approved, message.Error })
+		if message.Approved {
+			// The stops start released, as the FMS reads a first 0 as no edge.
+			panel.send("estop", 0)
+			panel.send("astop", 0)
+		}
+		if joined != nil {
+			go joined()
+		}
+	}
+}
+
+func withId(id string) map[string]any {
+	copied := map[string]any{"id": id}
+	for key, value := range manifest {
+		copied[key] = value
+	}
+	return copied
+}
+
+func (panel *StopPanel) send(channel string, value int) error {
+	panel.mutex.Lock()
+	defer panel.mutex.Unlock()
+	if panel.conn == nil {
+		return fmt.Errorf("not linked to Galaxia")
+	}
+	_ = panel.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	return panel.conn.WriteJSON(map[string]any{"type": "in", "ch": channel, "v": value})
+}
+
+// Press stops the robot: through the FMS when the panel is linked and approved, otherwise by the Driver Station's
+// own space bar (an E-stop only; there is no A-stop without the FMS).
+func (panel *StopPanel) Press(kind string) (string, error) {
+	state := panel.State()
+	if kind != "estop" && kind != "astop" {
+		return "", fmt.Errorf("unknown stop %q", kind)
+	}
+	if state.Route == "fms" {
+		if err := panel.send(kind, 1); err == nil {
+			panel.update(func(state *PanelState) {
+				if kind == "estop" {
+					state.EStop = true
+				} else {
+					state.AStop = true
+				}
+			})
+			// Released after a moment: the FMS has latched it by then, as a driver station stop latches.
+			go func() {
+				time.Sleep(1500 * time.Millisecond)
+				_ = panel.send(kind, 0)
+				panel.update(func(state *PanelState) { state.EStop, state.AStop = false, false })
+			}()
+			return "fms", nil
+		}
+	}
+	if kind == "estop" && Supported {
+		if window := FindWindow(DriverStationExe); window != nil {
+			window.Focus()
+			time.Sleep(60 * time.Millisecond)
+			PressSpace()
+			return "driver-station", nil
+		}
+		return "", fmt.Errorf("the Driver Station is not running")
+	}
+	return "", fmt.Errorf("an A-stop needs the field in FMS mode")
+}

@@ -1,0 +1,124 @@
+package fieldctl
+
+import (
+	"github.com/stretchr/testify/assert"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func simulatedController(t *testing.T, start string) (*Controller, *SimulatedHardware) {
+	profile := DefaultProfile()
+	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
+	for id, mode := range profile.Modes {
+		mode.Radio.Firmware = "firmware/" + id + ".bin"
+	}
+	hardware := NewSimulatedHardware(profile, start)
+	hardware.Speed = 200
+	radioPollInterval = 20 * time.Millisecond
+	return NewController(profile, hardware, true), hardware
+}
+
+func waitForChange(t *testing.T, controller *Controller) *Change {
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		if change := controller.State().Change; change != nil && change.State != "running" {
+			return change
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the change did not finish")
+	return nil
+}
+
+func TestModeChangeToFmsAndBack(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.Refresh(t.Context())
+	assert.Equal(t, "normal", controller.State().Mode)
+
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, ErrBusy, controller.Start("fms"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	states := map[string]string{}
+	for _, step := range change.Steps {
+		states[step.Id] = step.State
+	}
+	assert.Equal(t, map[string]string{"address": StepSkipped, "switch": StepDone, "radio": StepDone,
+		"fms": StepDone, "verify": StepDone}, states)
+	assert.Equal(t, "fms", controller.State().Mode)
+	assert.True(t, controller.State().Fms.Running)
+
+	assert.Nil(t, controller.Start("normal"))
+	change = waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	assert.Equal(t, "normal", controller.State().Mode)
+	assert.Equal(t, "normal", controller.State().Switch.LastMode)
+}
+
+func TestModeChangeAgainSkipsWhatIsRight(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "radio" {
+			assert.Equal(t, StepSkipped, step.State)
+		}
+	}
+}
+
+func TestModeChangeWaitsForManualSwitch(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.Hardware = &manualSwitchHardware{controller.Hardware.(*SimulatedHardware)}
+	assert.Nil(t, controller.Start("fms"))
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		change := controller.State().Change
+		if change.Steps[1].State == StepWaiting {
+			assert.NotEmpty(t, change.Steps[1].Manual)
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the switch step never waited")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	controller.ConfirmManual("switch")
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+}
+
+type manualSwitchHardware struct {
+	*SimulatedHardware
+}
+
+func (hardware *manualSwitchHardware) Switch() SwitchDriver {
+	return &ManualSwitch{profile: hardware.Profile}
+}
+
+func TestProfileValidate(t *testing.T) {
+	assert.Nil(t, DefaultProfile().Validate())
+	profile := DefaultProfile()
+	profile.Switch.Driver = "netgear"
+	profile.Modes["fms"].Address.Ip = "nope"
+	profile.Modes["fms"].Switch.Ports["red1"] = PortVlans{Untagged: 5000}
+	err := profile.Validate()
+	if assert.NotNil(t, err) {
+		assert.Contains(t, err.Error(), "netgear")
+		assert.Contains(t, err.Error(), "nope")
+		assert.Contains(t, err.Error(), "5000")
+	}
+}
+
+func TestProfileRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-field.yaml")
+	profile, err := LoadProfile(path)
+	assert.Nil(t, err)
+	profile.Switch.Password = "pw"
+	assert.Nil(t, profile.Save())
+	again, err := LoadProfile(path)
+	assert.Nil(t, err)
+	assert.Equal(t, "pw", again.Switch.Password)
+	assert.Equal(t, 5987, again.Modes["normal"].Radio.TeamAccessPoint.TeamNumber)
+	assert.Equal(t, []string{"fms", "normal"}, again.ModeIds())
+}

@@ -1199,3 +1199,35 @@ log: the test job and the race job each ran 20 packages, with no data race repor
 **For David's field computer:** `git pull` on `main`, `go build`, restart `galaxia-fms.exe`. Its stored settings
 (network security on, radio only) are read as "Configure the access point" on and "Configure the Layer 3 switch"
 off, so the field behaves as before. Nothing of this has been tried on the field itself.
+
+## 2026-12-01 08:40 UTC - The field app and the driver station app
+
+David asked for an easy switch between FMS mode and normal mode (radio firmware through the radio's API, the
+switch's VLANs), easy field automation such as counting, and an app on the driver station computer (a separate
+machine, also his code computer) that puts the Driver Station, Elastic and E/A stops on a screen he chooses. He
+suggested two exe files. Asked, he said the switch is an HP ProCurve (model unknown), and that normal mode is two
+radios: the robot's in Robot Mode and the field VH-109 on the ordinary VH-109 firmware as an access point.
+
+**Done.** Two programs in this module, described in `docs/field-modes.md`:
+- `cmd/galaxia-field` with `fieldctl`: the field profile (`galaxia-field.yaml`), a client for
+  `patfair/frc-radio-api` (`/status`, `/configuration`, `/firmware`), a ProCurve driver over Telnet or SSH that
+  sends per-VLAN commands worked out from each mode's port layout (plus a manual driver that shows the table and
+  waits), `netsh` for the computer's addresses, starting Galaxia, and a step runner with live progress. The FMS port
+  and the switch's own address stay in VLAN 100 in both modes. Automation recipes (`fieldctl/recipes`, copied to an
+  `automations` folder) render Galaxia input bindings and add them through `/setup/bindings/save`.
+- `cmd/galaxia-ds` with `dsctl`: screens from `EnumDisplayMonitors`, windows found by process and placed with
+  `SetWindowPos` (DPI aware, without the invisible borders), the layout (Driver Station bottom left at its own
+  size, stops beside it, Elastic above), and the stop panel as a Galaxia WebSocket device whose E-stop and A-stop
+  the field app approves and binds to the chosen station. Without the FMS, E-STOP presses the Driver Station's
+  space bar.
+
+**Checked here (Linux, no field hardware):** `go test ./...` and the race detector on the new packages; `go vet`
+for Linux and Windows. The field app with `-simulate` switched normal to FMS and back, driven in a browser. With a
+real `galaxia-fms -dev` and a simulated counter device: a "count game pieces" recipe was added and exported by the
+FMS as the expected binding; the driver station app's stop panel was approved and bound to R2, and its E-STOP set
+R2's E-stop in the FMS.
+
+**Not checked:** anything on Windows or real hardware: the window placement, the monitor list, `netsh`, the
+ProCurve's prompts and answers (written from its documented command line, with a test against a scripted
+session), and flashing the radio (the API's documented endpoint; Vivid-Hosting's checksum is needed). The first
+FMS mode switch on the field should be watched.

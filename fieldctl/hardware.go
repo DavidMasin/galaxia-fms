@@ -1,0 +1,167 @@
+// What a mode change touches, behind one interface, so that the plan runs the same against the real field and
+// against the simulated one the app offers for trying it out.
+
+package fieldctl
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// Hardware is everything a mode change reaches.
+type Hardware interface {
+	Radio(address string) RadioApi
+	Switch() SwitchDriver
+	// AdapterAddresses lists the IPv4 addresses with masks ("10.0.100.5/24") on the named network adapter.
+	AdapterAddresses(adapter string) ([]string, error)
+	Adapters() []string
+	SetAddress(ctx context.Context, adapter string, address AddressMode) error
+	FmsRunning(ctx context.Context) bool
+	StartFms(ctx context.Context) error
+	StopFms(ctx context.Context) error
+}
+
+// RadioApi is the part of the radio's API a mode change uses.
+type RadioApi interface {
+	Status(ctx context.Context) (*RadioStatus, error)
+	UploadFirmware(ctx context.Context, path, checksum string, progress func(sent, total int64)) error
+	ConfigureTeamAccessPoint(ctx context.Context, config TeamAccessPoint) error
+}
+
+// RealHardware is the field itself.
+type RealHardware struct {
+	Profile *Profile
+}
+
+func (real *RealHardware) Radio(address string) RadioApi {
+	return NewRadio(address, real.Profile.Radio.Password)
+}
+
+func (real *RealHardware) Switch() SwitchDriver {
+	return NewSwitchDriver(real.Profile)
+}
+
+func (real *RealHardware) Adapters() []string {
+	interfaces, _ := net.Interfaces()
+	var names []string
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagLoopback == 0 {
+			names = append(names, iface.Name)
+		}
+	}
+	return names
+}
+
+func (real *RealHardware) AdapterAddresses(adapter string) ([]string, error) {
+	iface, err := net.InterfaceByName(adapter)
+	if err != nil {
+		return nil, fmt.Errorf("no network adapter called %q", adapter)
+	}
+	addresses, err := iface.Addrs()
+	if err != nil {
+		return nil, err
+	}
+	var result []string
+	for _, address := range addresses {
+		if network, ok := address.(*net.IPNet); ok && network.IP.To4() != nil {
+			result = append(result, network.String())
+		}
+	}
+	return result, nil
+}
+
+// SetAddress gives the adapter its addresses with netsh, which needs an administrator: the field app asks Windows
+// for that when it starts.
+func (real *RealHardware) SetAddress(ctx context.Context, adapter string, address AddressMode) error {
+	if runtime.GOOS != "windows" {
+		return fmt.Errorf("setting the address is only done on Windows; set it by hand here")
+	}
+	var commands [][]string
+	name := "name=" + adapter
+	switch address.Kind {
+	case "dhcp":
+		commands = append(commands, []string{"interface", "ipv4", "set", "address", name, "dhcp"})
+	case "static":
+		command := []string{"interface", "ipv4", "set", "address", name, "static", address.Ip, address.Mask}
+		if address.Gateway != "" {
+			command = append(command, address.Gateway)
+		}
+		commands = append(commands, command)
+		for _, extra := range address.Extra {
+			ip, mask, _ := SplitAddress(extra)
+			commands = append(commands, []string{"interface", "ipv4", "add", "address", name, ip, mask})
+		}
+	default:
+		return nil
+	}
+	for _, command := range commands {
+		output, err := exec.CommandContext(ctx, "netsh", command...).CombinedOutput()
+		text := strings.TrimSpace(string(output))
+		// Adding an address the adapter already has is not a failure.
+		if err != nil && !strings.Contains(strings.ToLower(text), "already exists") {
+			if strings.Contains(strings.ToLower(text), "elevation") || strings.Contains(text, "administrator") {
+				return fmt.Errorf("Windows wants an administrator for this: start the field app with " +
+					"\"Run as administrator\"")
+			}
+			return fmt.Errorf("netsh %s: %s", strings.Join(command, " "), text)
+		}
+	}
+	return nil
+}
+
+func (real *RealHardware) FmsRunning(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, real.Profile.Fms.Url+"/api/v1/games", nil)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return false
+	}
+	response.Body.Close()
+	return true
+}
+
+func (real *RealHardware) StartFms(ctx context.Context) error {
+	if real.FmsRunning(ctx) {
+		return nil
+	}
+	exe := real.Profile.Resolve(real.Profile.Fms.Exe)
+	if _, err := os.Stat(exe); err != nil {
+		return fmt.Errorf("Galaxia FMS is not at %s; set its place on Setup", exe)
+	}
+	command := exec.Command(exe, real.Profile.Fms.Args...)
+	command.Dir = filepath.Dir(exe)
+	detach(command)
+	if err := command.Start(); err != nil {
+		return err
+	}
+	go func() { _ = command.Wait() }()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		if real.FmsRunning(ctx) {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("Galaxia FMS started but its web page did not answer at %s", real.Profile.Fms.Url)
+}
+
+func (real *RealHardware) StopFms(ctx context.Context) error {
+	name := filepath.Base(real.Profile.Fms.Exe)
+	var command *exec.Cmd
+	if runtime.GOOS == "windows" {
+		command = exec.CommandContext(ctx, "taskkill", "/IM", name)
+	} else {
+		command = exec.CommandContext(ctx, "pkill", "-x", strings.TrimSuffix(name, ".exe"))
+	}
+	_ = command.Run()
+	return nil
+}

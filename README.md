@@ -95,6 +95,22 @@ robots over several matches: a team stays on the access point when its station e
 another team is given its station or it is given another station itself. After a restart, Galaxia FMS leaves the
 access point as it finds it until a team is given a station, and then keeps only the teams it has put on since.
 
+## Field modes and the driver station app
+
+Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.md) explains both.
+
+* **`galaxia-field.exe`**, on the FMS computer, switches the field between FMS mode and normal mode with one
+  press: it flashes the VH-109 with the access point or the ordinary firmware through its API, sets the HP
+  ProCurve switch's VLANs, gives the computer its addresses and starts Galaxia. Its Automation tab turns recipes
+  ("count game pieces", "time while held", a start button, a station stop) into bindings, and new recipes are
+  YAML files.
+* **`galaxia-ds.exe`**, on the driver station computer, puts the FRC Driver Station, Elastic and an E-stop and
+  A-stop panel on the screen you choose, and shows and switches the field's mode.
+
+Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
+`go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the
+field app without touching any hardware.
+
 ## Licence
 
 Galaxia FMS is a modified version of Cheesy Arena and is covered by Team 254's licence terms in

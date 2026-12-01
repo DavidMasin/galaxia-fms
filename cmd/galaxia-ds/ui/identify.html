@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; place-items: center; height: 100vh; background: radial-gradient(circle, #1d2a4d, #0a0d14); overflow: hidden; }
+  .n { font-size: 150px; font-weight: 800; line-height: 1; background: linear-gradient(135deg, #4f8cff, #a78bfa); -webkit-background-clip: text; color: transparent; animation: pop .3s ease; }
+  .name { color: var(--muted); text-align: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div><div class="n" id="n"></div><div class="name" id="name"></div></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  document.getElementById("n").textContent = params.get("n");
+  document.getElementById("name").textContent = params.get("name") || "";
+</script>
+</body>
+</html>

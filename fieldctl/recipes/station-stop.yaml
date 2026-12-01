@@ -1,0 +1,21 @@
+# A wired or wireless stop button for one station. Never the only stop: the driver station's own stays primary.
+title: Station stop button
+icon: "🛑"
+description: An E-stop or A-stop button for one driver station. Use a normally-closed safety channel if you can.
+needs:
+  - id: button
+    kind: device_channel
+    label: Stop button
+    types: [digital]
+  - id: station
+    kind: station
+    label: Station
+  - id: stop
+    kind: choice
+    label: Kind of stop
+    choices: [estop, astop]
+inputs:
+  - id: "{{.stop}}-{{lower .station}}-{{.button.device}}"
+    device: "{{.button.device}}"
+    channel: "{{.button.channel}}"
+    action: { field: "{{.stop}}", station: "{{.station}}" }

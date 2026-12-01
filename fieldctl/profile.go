@@ -1,0 +1,355 @@
+// The field profile: what the field's hardware is and what each field mode asks of it. It is a YAML file kept
+// beside galaxia-field.exe, written with defaults on first start, so that a new switch or a new firmware file is a
+// change to a file rather than to code.
+
+package fieldctl
+
+import (
+	"errors"
+	"fmt"
+	"go.yaml.in/yaml/v3"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// The ports the field app and the driver station app listen on.
+const (
+	FieldAppPort      = 8770
+	DiscoveryPort     = 8771
+	DriverStationPort = 8780
+)
+
+// Profile is the whole field description.
+type Profile struct {
+	// Shown in both apps, so that two fields are never mixed up.
+	FieldName string `yaml:"field_name" json:"fieldName"`
+	// A shared key the driver station app must present to change anything. Empty leaves the field app open, as
+	// Galaxia's own pages are by default.
+	Key     string                 `yaml:"key,omitempty" json:"-"`
+	Fms     FmsSettings            `yaml:"fms" json:"fms"`
+	Radio   RadioSettings          `yaml:"radio" json:"radio"`
+	Switch  SwitchSettings         `yaml:"switch" json:"switch"`
+	Adapter string                 `yaml:"network_adapter" json:"networkAdapter"`
+	Modes   map[string]*ModeConfig `yaml:"modes" json:"modes"`
+	// Where the profile was read from; firmware paths are relative to its folder.
+	path string
+}
+
+// FmsSettings says where Galaxia FMS is and how to start it.
+type FmsSettings struct {
+	// The FMS program, relative to the profile's folder unless absolute.
+	Exe  string   `yaml:"exe" json:"exe"`
+	Args []string `yaml:"args,omitempty" json:"args"`
+	// The FMS web address as seen from this computer.
+	Url string `yaml:"url" json:"url"`
+	// The address driver stations reach the FMS at, for the driver station app's stop panel.
+	DriverStationUrl string `yaml:"driver_station_url" json:"driverStationUrl"`
+	// A Galaxia API token with the admin role, needed only once logins are turned on in Galaxia.
+	Token string `yaml:"token,omitempty" json:"-"`
+}
+
+// RadioSettings describes the Vivid-Hosting radio that serves the field.
+type RadioSettings struct {
+	Model    string `yaml:"model" json:"model"`
+	Password string `yaml:"password,omitempty" json:"-"`
+}
+
+// SwitchSettings describes the field switch and how to reach it.
+type SwitchSettings struct {
+	Model string `yaml:"model" json:"model"`
+	// procurve (HP ProCurve and Aruba switches with the ProVision command line) or manual. See switch.go.
+	Driver   string `yaml:"driver" json:"driver"`
+	Address  string `yaml:"address" json:"address"`
+	Protocol string `yaml:"protocol" json:"protocol"` // ssh or telnet
+	Username string `yaml:"username" json:"username"`
+	Password string `yaml:"password,omitempty" json:"-"`
+	// The enable password, for switches that ask for one.
+	Enable string `yaml:"enable,omitempty" json:"-"`
+	// Physical port numbers by role: red1..blue3, ap, fms, and any others the field uses.
+	Ports map[string]int `yaml:"ports" json:"ports"`
+}
+
+// ModeConfig is one field mode: what the radio, the switch, this computer and the FMS should look like in it.
+type ModeConfig struct {
+	Title       string `yaml:"title" json:"title"`
+	Description string `yaml:"description" json:"description"`
+	// A colour for the mode in both apps.
+	Color string `yaml:"color" json:"color"`
+	Order int    `yaml:"order" json:"order"`
+
+	Radio   RadioMode   `yaml:"radio" json:"radio"`
+	Switch  SwitchMode  `yaml:"switch" json:"switch"`
+	Address AddressMode `yaml:"address" json:"address"`
+	// start, stop or leave: whether the FMS should run in this mode.
+	Fms string `yaml:"fms" json:"fms"`
+}
+
+// RadioMode is the radio in one mode.
+type RadioMode struct {
+	// The radio's API address in this mode, for example 10.0.100.2.
+	Address string `yaml:"address" json:"address"`
+	// Text the radio's reported firmware version contains in this mode, for example "AP_PRACTICE". The mode is
+	// taken to be in force on the radio when it does.
+	VersionContains string `yaml:"version_contains" json:"versionContains"`
+	// The firmware image to flash when the radio is not in this mode, relative to the profile's folder. Empty
+	// means the app never flashes for this mode, only checks.
+	Firmware string `yaml:"firmware,omitempty" json:"firmware"`
+	// The SHA-256 Vivid-Hosting publishes beside the firmware, which the radio checks after decrypting it. Empty
+	// uses a .sha256 file beside the image.
+	Checksum string `yaml:"checksum,omitempty" json:"checksum"`
+	// For the robot radio firmware: the configuration that makes it an access point for one robot, sent to its
+	// /configuration endpoint once it runs this mode's firmware. Nil sends nothing.
+	TeamAccessPoint *TeamAccessPoint `yaml:"team_access_point,omitempty" json:"teamAccessPoint"`
+}
+
+// TeamAccessPoint is a VH-109 running the ordinary radio firmware in "access point" mode, as Vivid-Hosting's
+// "Practicing At Home" page describes, for the robot radio of one team to link to.
+type TeamAccessPoint struct {
+	TeamNumber int    `yaml:"team_number" json:"teamNumber"`
+	WpaKey6    string `yaml:"wpa_key_6ghz,omitempty" json:"-"`
+	WpaKey24   string `yaml:"wpa_key_24ghz,omitempty" json:"-"`
+	SsidSuffix string `yaml:"ssid_suffix,omitempty" json:"ssidSuffix"`
+	// 0 lets the radio choose.
+	Channel int `yaml:"channel,omitempty" json:"channel"`
+}
+
+// SwitchMode is the switch's VLAN layout in one mode.
+type SwitchMode struct {
+	// Each port role, as in SwitchSettings.Ports, and what it carries.
+	Ports map[string]PortVlans `yaml:"ports" json:"ports"`
+	// Commands sent as they are, after the generated ones, for anything the layout cannot say.
+	ExtraCommands []string `yaml:"extra_commands,omitempty" json:"extraCommands"`
+}
+
+// PortVlans is one port's VLANs: an access port carries Untagged only; a trunk also carries Tagged.
+type PortVlans struct {
+	Untagged int   `yaml:"untagged" json:"untagged"`
+	Tagged   []int `yaml:"tagged,omitempty" json:"tagged"`
+}
+
+// AddressMode is this computer's field network address in one mode.
+type AddressMode struct {
+	// dhcp, static or leave.
+	Kind    string `yaml:"kind" json:"kind"`
+	Ip      string `yaml:"ip,omitempty" json:"ip"`
+	Mask    string `yaml:"mask,omitempty" json:"mask"`
+	Gateway string `yaml:"gateway,omitempty" json:"gateway"`
+	// More addresses on the same adapter, as "address/mask", for example the radio's management subnet
+	// 192.168.69.5/255.255.255.0, so the radio can be reached whichever firmware it runs.
+	Extra []string `yaml:"extra,omitempty" json:"extra"`
+}
+
+// The station roles, in the order the FMS numbers them.
+var StationRoles = []string{"red1", "red2", "red3", "blue1", "blue2", "blue3"}
+
+// DefaultProfile is David's field: a VH-109 that runs Vivid-Hosting's practice access point firmware in FMS mode
+// and the ordinary radio firmware in access point mode in normal mode, and an HP ProCurve switch. The FMS computer's
+// port and the switch's own address stay in VLAN 100 in both modes, so the app never cuts itself off: FMS mode puts
+// each station in its own VLAN, 10 to 60, tagged to the access point; normal mode puts every port in VLAN 100.
+func DefaultProfile() *Profile {
+	stationVlans := []int{10, 20, 30, 40, 50, 60}
+	ports := map[string]int{"ap": 7, "fms": 8}
+	fmsVlans := map[string]PortVlans{
+		"ap":  {Untagged: 100, Tagged: stationVlans},
+		"fms": {Untagged: 100},
+	}
+	normalVlans := map[string]PortVlans{"ap": {Untagged: 100}, "fms": {Untagged: 100}}
+	for i, role := range StationRoles {
+		ports[role] = i + 1
+		fmsVlans[role] = PortVlans{Untagged: stationVlans[i]}
+		normalVlans[role] = PortVlans{Untagged: 100}
+	}
+	address := AddressMode{
+		Kind: "static", Ip: "10.0.100.5", Mask: "255.255.255.0", Gateway: "10.0.100.2",
+		Extra: []string{"192.168.69.5/255.255.255.0"},
+	}
+	return &Profile{
+		FieldName: "Galaxia field",
+		Fms: FmsSettings{
+			Exe: "galaxia-fms.exe", Url: "http://localhost:8080", DriverStationUrl: "http://10.0.100.5:8080",
+		},
+		Radio: RadioSettings{Model: "VH-109"},
+		Switch: SwitchSettings{
+			Model: "HP ProCurve", Driver: "manual", Address: "10.0.100.3", Protocol: "telnet", Ports: ports,
+		},
+		Adapter: "Ethernet",
+		Modes: map[string]*ModeConfig{
+			"fms": {
+				Title:       "FMS mode",
+				Description: "Galaxia runs the matches. Up to six robots, each team on its own VLAN.",
+				Color:       "#4f8cff",
+				Order:       1,
+				Radio:       RadioMode{Address: "10.0.100.2", VersionContains: "AP"},
+				Switch:      SwitchMode{Ports: fmsVlans},
+				Address:     address,
+				Fms:         "start",
+			},
+			"normal": {
+				Title:       "Normal mode",
+				Description: "Practice without the FMS. One robot links to the VH-109 as a plain access point.",
+				Color:       "#22c55e",
+				Order:       2,
+				Radio: RadioMode{
+					Address: "192.168.69.1", VersionContains: "",
+					TeamAccessPoint: &TeamAccessPoint{TeamNumber: 5987},
+				},
+				Switch:  SwitchMode{Ports: normalVlans},
+				Address: address,
+				Fms:     "leave",
+			},
+		},
+	}
+}
+
+// LoadProfile reads the profile at path, writing the default one there first if there is none.
+func LoadProfile(path string) (*Profile, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		profile := DefaultProfile()
+		profile.path = path
+		return profile, profile.Save()
+	}
+	if err != nil {
+		return nil, err
+	}
+	profile := &Profile{}
+	if err = yaml.Unmarshal(data, profile); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	profile.path = path
+	if err = profile.Validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return profile, nil
+}
+
+// Save writes the profile back to where it was read from.
+func (profile *Profile) Save() error {
+	data, err := yaml.Marshal(profile)
+	if err != nil {
+		return err
+	}
+	header := "# Galaxia field profile: the field's hardware and what each mode asks of it.\n" +
+		"# Edit it here or from the field app's Setup tab. See docs/field-modes.md.\n"
+	return os.WriteFile(profile.path, append([]byte(header), data...), 0o600)
+}
+
+// SetPath says where Save writes, for a profile that was not read from a file.
+func (profile *Profile) SetPath(path string) {
+	profile.path = path
+}
+
+// Resolve turns a path from the profile into one on disk.
+func (profile *Profile) Resolve(path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(filepath.Dir(profile.path), path)
+}
+
+var modeIdPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// Validate checks what would otherwise fail half way through a mode change.
+func (profile *Profile) Validate() error {
+	var problems []string
+	if len(profile.Modes) == 0 {
+		problems = append(problems, "no modes are defined")
+	}
+	switch profile.Switch.Driver {
+	case "manual", "procurve":
+	default:
+		problems = append(problems, fmt.Sprintf("switch driver %q is not procurve or manual", profile.Switch.Driver))
+	}
+	if profile.Switch.Driver != "manual" {
+		if profile.Switch.Address == "" {
+			problems = append(problems, "the switch needs an address for its driver")
+		}
+		if profile.Switch.Protocol != "ssh" && profile.Switch.Protocol != "telnet" {
+			problems = append(problems, "switch protocol must be ssh or telnet")
+		}
+	}
+	for id, mode := range profile.Modes {
+		if !modeIdPattern.MatchString(id) {
+			problems = append(problems, fmt.Sprintf("mode id %q must be lowercase letters, digits and dashes", id))
+		}
+		if mode == nil {
+			problems = append(problems, fmt.Sprintf("mode %s is empty", id))
+			continue
+		}
+		for role, vlans := range mode.Switch.Ports {
+			if _, ok := profile.Switch.Ports[role]; !ok {
+				problems = append(problems, fmt.Sprintf("mode %s: port %q has no number under switch.ports", id, role))
+			}
+			for _, vlan := range append([]int{vlans.Untagged}, vlans.Tagged...) {
+				if vlan < 1 || vlan > 4094 {
+					problems = append(problems, fmt.Sprintf("mode %s: port %s: VLAN %d is out of range", id, role, vlan))
+				}
+			}
+		}
+		switch mode.Address.Kind {
+		case "dhcp", "leave", "":
+		case "static":
+			for _, address := range []string{mode.Address.Ip, mode.Address.Mask} {
+				if net.ParseIP(address).To4() == nil {
+					problems = append(problems, fmt.Sprintf("mode %s: %q is not an IPv4 address", id, address))
+				}
+			}
+			if mode.Address.Gateway != "" && net.ParseIP(mode.Address.Gateway).To4() == nil {
+				problems = append(problems, fmt.Sprintf("mode %s: gateway %q is not an IPv4 address", id,
+					mode.Address.Gateway))
+			}
+			for _, extra := range mode.Address.Extra {
+				if _, _, err := SplitAddress(extra); err != nil {
+					problems = append(problems, fmt.Sprintf("mode %s: %v", id, err))
+				}
+			}
+		default:
+			problems = append(problems, fmt.Sprintf("mode %s: address kind must be dhcp, static or leave", id))
+		}
+		switch mode.Fms {
+		case "start", "stop", "leave", "":
+		default:
+			problems = append(problems, fmt.Sprintf("mode %s: fms must be start, stop or leave", id))
+		}
+	}
+	if len(problems) > 0 {
+		sort.Strings(problems)
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
+}
+
+// SplitAddress reads "address/mask", with the mask as dotted quad or prefix length.
+func SplitAddress(text string) (string, string, error) {
+	address, mask, ok := strings.Cut(text, "/")
+	if !ok || net.ParseIP(address).To4() == nil {
+		return "", "", fmt.Errorf("%q is not an address/mask", text)
+	}
+	if net.ParseIP(mask).To4() != nil {
+		return address, mask, nil
+	}
+	if _, network, err := net.ParseCIDR(text); err == nil {
+		return address, net.IP(network.Mask).String(), nil
+	}
+	return "", "", fmt.Errorf("%q is not an address/mask", text)
+}
+
+// ModeIds lists the modes in their display order.
+func (profile *Profile) ModeIds() []string {
+	ids := make([]string, 0, len(profile.Modes))
+	for id := range profile.Modes {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := profile.Modes[ids[i]], profile.Modes[ids[j]]
+		if a.Order != b.Order {
+			return a.Order < b.Order
+		}
+		return ids[i] < ids[j]
+	})
+	return ids
+}

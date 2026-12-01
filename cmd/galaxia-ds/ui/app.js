@@ -1,0 +1,256 @@
+"use strict";
+// Galaxia Driver Station: the driver station computer's page.
+const $ = (selector) => document.querySelector(selector);
+const el = (tag, attributes = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") node.className = value;
+    else if (key === "style") node.style.cssText = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+};
+
+async function api(path, body) {
+  const init = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const response = await fetch(path, init);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+function toast(message, error = false) {
+  const node = $("#toast");
+  node.textContent = message;
+  node.className = "toast" + (error ? " error" : "");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => node.classList.add("hidden"), 4000);
+}
+
+let state = null;
+
+async function refresh() {
+  try {
+    state = await api("/api/state");
+    render();
+  } catch (error) {
+    $("#live").className = "live bad";
+    $("#live-text").textContent = "App not answering";
+  }
+}
+
+function render() {
+  renderField();
+  renderStations();
+  renderMonitors();
+  renderPrograms();
+  $("#opt-start").checked = state.settings.arrangeOnStart;
+  $("#opt-keep").checked = state.settings.keepArranged;
+  const message = $("#message");
+  const text = state.message || (state.supported ? "" : "This computer is not Windows: screens are pretend and windows are not moved.");
+  message.className = "notice " + (state.message ? "error" : "info") + (text ? "" : " hidden");
+  message.textContent = text;
+}
+
+function holdButton(label, color, action) {
+  const fill = el("div", { class: "fill" });
+  const button = el("button", { class: "hold", style: `--accent:${color}` }, fill, el("span", {}, label));
+  let start = 0, frame = 0;
+  const reset = () => { cancelAnimationFrame(frame); start = 0; fill.style.width = "0"; };
+  const tick = (time) => {
+    if (!start) start = time;
+    const fraction = Math.min(1, (time - start) / 900);
+    fill.style.width = fraction * 100 + "%";
+    if (fraction >= 1) { reset(); action(); return; }
+    frame = requestAnimationFrame(tick);
+  };
+  button.addEventListener("pointerdown", (event) => {
+    if (button.disabled) return;
+    button.setPointerCapture(event.pointerId);
+    frame = requestAnimationFrame(tick);
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(type, reset);
+  return button;
+}
+
+function renderField() {
+  const field = state.field;
+  const live = $("#live");
+  if (!field.found) {
+    live.className = "live bad";
+    $("#live-text").textContent = "Field not found";
+    $("#field-mode").textContent = "No field";
+    $("#field-mode").style.color = "var(--muted)";
+    $("#field-desc").textContent = field.error || "Start Galaxia Field on the FMS computer.";
+    $("#field-pills").replaceChildren();
+    $("#field-buttons").replaceChildren();
+    $("#field-progress").classList.add("hidden");
+    return;
+  }
+  const fieldState = field.state;
+  live.className = "live ok";
+  $("#live-text").textContent = `${fieldState.fieldName} · ${field.address}`;
+  const mode = (fieldState.modes || []).find((m) => m.id === fieldState.mode);
+  $("#field-mode").textContent = mode ? mode.title : "Unknown mode";
+  $("#field-mode").style.color = mode ? mode.color : "var(--muted)";
+  $("#field-desc").textContent = mode ? mode.description : "The field app cannot tell which mode the radio is in.";
+  const pill = (text, level) => el("span", { class: "pill " + level }, text);
+  $("#field-pills").replaceChildren(
+    pill("Radio: " + (fieldState.radio.reachable ? fieldState.radio.firmware : "not answering"), fieldState.radio.reachable ? "ok" : "bad"),
+    pill("FMS: " + (fieldState.fms.running ? "running" : "off"), fieldState.fms.running ? "ok" : "warn"),
+    fieldState.simulated ? pill("Simulated field", "warn") : null);
+
+  const change = fieldState.change;
+  const progress = $("#field-progress");
+  const running = change && change.state === "running";
+  if (change) {
+    progress.classList.remove("hidden");
+    const target = (fieldState.modes || []).find((m) => m.id === change.target);
+    const steps = change.steps || [];
+    const finished = steps.filter((step) => ["done", "skipped"].includes(step.state)).length;
+    const current = steps.find((step) => ["running", "waiting", "failed"].includes(step.state));
+    $("#progress-title").textContent = {
+      running: "Switching to " + (target ? target.title : change.target),
+      done: (target ? target.title : change.target) + " is ready",
+      failed: "The switch stopped", cancelled: "Cancelled",
+    }[change.state];
+    let fraction = finished / Math.max(1, steps.length);
+    if (current && current.progress > 0) fraction += current.progress / steps.length;
+    $("#progress-bar").style.width = (change.state === "done" ? 100 : fraction * 100) + "%";
+    $("#progress-step").textContent = current ? `${current.title}: ${current.error || current.detail}` : "";
+  } else {
+    progress.classList.add("hidden");
+  }
+  const buttons = (fieldState.modes || []).filter((m) => m.id !== fieldState.mode).map((m) => {
+    const button = holdButton("Hold: switch to " + m.title, m.color, async () => {
+      try { await api("/api/field/mode", { mode: m.id }); toast("Switching to " + m.title); refresh(); }
+      catch (error) { toast(error.message, true); }
+    });
+    button.disabled = running || !!m.blocker;
+    if (m.blocker) button.title = m.blocker;
+    return button;
+  });
+  if (change && !running) {
+    buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/dismiss", {}).then(refresh) }, "Clear"));
+  }
+  if (running) buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/cancel", {}) }, "Cancel"));
+  const key = JSON.stringify([fieldState.modes, fieldState.mode, running, !!change]);
+  if ($("#field-buttons").dataset.key !== key) {
+    $("#field-buttons").dataset.key = key;
+    $("#field-buttons").replaceChildren(...buttons);
+  }
+}
+
+function renderStations() {
+  const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
+  const key = state.settings.station;
+  if ($("#stations").dataset.key !== key) {
+    $("#stations").dataset.key = key;
+    $("#stations").replaceChildren(...stations.map((station) => el("button", {
+      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key ? " active" : ""),
+      onclick: () => saveSettings({ station }),
+    }, station)));
+  }
+  const panel = state.panel;
+  const route = $("#route");
+  route.className = "route " + panel.route;
+  route.replaceChildren(el("span", { class: "dot" }), {
+    fms: `Stops go through Galaxia FMS to ${state.settings.station}`,
+    "driver-station": "No FMS: E-stop presses the Driver Station's space bar",
+    none: "Stops are not linked",
+  }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));
+}
+
+function renderMonitors() {
+  const monitors = state.monitors || [];
+  const box = $("#monitors");
+  const key = JSON.stringify([monitors, state.chosen, state.preview]);
+  if (box.dataset.key === key || !monitors.length) return;
+  box.dataset.key = key;
+  const minX = Math.min(...monitors.map((m) => m.bounds.x)), minY = Math.min(...monitors.map((m) => m.bounds.y));
+  const maxX = Math.max(...monitors.map((m) => m.bounds.x + m.bounds.width));
+  const maxY = Math.max(...monitors.map((m) => m.bounds.y + m.bounds.height));
+  const width = box.clientWidth || 1000, height = 300;
+  const scale = Math.min((width - 20) / (maxX - minX), (height - 10) / (maxY - minY));
+  const offsetX = (width - (maxX - minX) * scale) / 2;
+  const gap = 6;
+  box.replaceChildren(...monitors.map((monitor, index) => {
+    const chosen = monitor.id === state.chosen;
+    const node = el("div", {
+      class: "monitor" + (chosen ? " chosen" : ""),
+      style: `left:${offsetX + (monitor.bounds.x - minX) * scale + gap / 2}px;top:${(monitor.bounds.y - minY) * scale}px;` +
+        `width:${monitor.bounds.width * scale - gap}px;height:${monitor.bounds.height * scale - gap}px`,
+      onclick: () => saveSettings({ monitor: monitor.id }),
+      title: monitor.id,
+    }, el("div", { class: "monitor-label" }, el("b", {}, String(index + 1)),
+      `${monitor.name} · ${monitor.bounds.width}×${monitor.bounds.height}${monitor.primary ? " · main" : ""}`));
+    if (chosen) {
+      const zone = (rect, cls, label) => el("div", {
+        class: "zone " + cls,
+        style: `left:${(rect.x - monitor.bounds.x) * scale}px;top:${(rect.y - monitor.bounds.y) * scale}px;` +
+          `width:${rect.width * scale - 2}px;height:${rect.height * scale - 2}px`,
+      }, label);
+      node.append(zone(state.preview.dashboard, "dash", "ELASTIC"), zone(state.preview.driverStation, "ds", "DRIVER STATION"),
+        zone(state.preview.panel, "stops", "STOPS"));
+    }
+    return node;
+  }));
+}
+
+function renderPrograms() {
+  const programs = state.programs;
+  const card = (title, program, settingKey) => {
+    const input = el("input", { value: state.settings[settingKey] || "", placeholder: program.path || "Not found: paste its path" });
+    input.onchange = () => saveSettings({ [settingKey]: input.value });
+    return el("div", { class: "program" },
+      el("div", { class: "program-name" }, title,
+        el("span", { class: "pill " + (program.running ? "ok" : program.path ? "" : "bad") },
+          program.running ? "Running" : program.path ? "Not running" : "Not found")),
+      input);
+  };
+  const key = JSON.stringify([programs, state.settings.driverStation, state.settings.elastic]);
+  if ($("#programs").dataset.key === key) return;
+  $("#programs").dataset.key = key;
+  $("#programs").replaceChildren(card("FRC Driver Station", programs.driverStation, "driverStation"),
+    card("Elastic", programs.elastic, "elastic"));
+}
+
+async function saveSettings(change) {
+  try {
+    state = await api("/api/settings", { ...state.settings, ...change });
+    render();
+  } catch (error) { toast(error.message, true); }
+}
+
+$("#arrange").onclick = async () => {
+  const button = $("#arrange");
+  button.disabled = true;
+  button.textContent = "Arranging…";
+  try {
+    const result = await api("/api/arrange", {});
+    toast(result.warning ? "Arranged, but: " + result.warning : "Arranged", !!result.warning);
+  } catch (error) { toast(error.message, true); }
+  button.disabled = false;
+  button.textContent = "Arrange now";
+  refresh();
+};
+$("#identify").onclick = () => api("/api/identify", {}).catch((error) => toast(error.message, true));
+$("#opt-start").onchange = (event) => saveSettings({ arrangeOnStart: event.target.checked });
+$("#opt-keep").onchange = (event) => saveSettings({ keepArranged: event.target.checked });
+$("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() });
+$("#key-save").onclick = () => api("/api/field-key", { key: $("#key-input").value }).then(() => toast("Field key saved"));
+for (const kind of ["estop", "astop"]) {
+  $("#test-" + kind).onclick = async () => {
+    try { const result = await api("/api/stop", { kind }); toast(`${kind.toUpperCase()} sent (${result.route})`); }
+    catch (error) { toast(error.message, true); }
+  };
+}
+refresh().then(() => { $("#field-input").value = state.settings.field || ""; });
+setInterval(refresh, 1200);
+window.addEventListener("resize", () => { $("#monitors").dataset.key = ""; render(); });

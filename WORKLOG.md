@@ -1269,3 +1269,10 @@ have `button`, `count` and `light` channels.
 `galaxia-fms -dev`, waited as pending, and reconnected approved after `/setup/devices/rpi-vm/approve`; with
 gpiozero's mock pins too. `install.sh` passes `sh -n`. **Not checked:** a real ESP32 or Pi, or `install.sh` on
 Raspberry Pi OS.
+
+## 2026-12-01 First release, v1.0.0
+
+David chose to publish the apps as a GitHub release. The release workflow still had Cheesy Arena's names and
+deprecated actions: it now names the bundles `galaxia-fms.<tag>.<os>.zip`, publishes with `gh release create`,
+adds a `firmware` folder to the Windows zip, and attaches `galaxia-field.exe` and `galaxia-ds.exe` on their own.
+Tagged v1.0.0.

@@ -111,6 +111,12 @@ Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/gala
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the
 field app without touching any hardware.
 
+## Field devices
+
+[field-devices/](field-devices/) has code to put on an ESP32 or a Raspberry Pi as it is: the board joins the field
+devices' Wi-Fi, finds the FMS and waits on Setup → Devices to be approved, with a button, a counter and a light
+ready to bind. The [SDKs](sdk/) and [examples](examples/) go further.
+
 ## Licence
 
 Galaxia FMS is a modified version of Cheesy Arena and is covered by Team 254's licence terms in

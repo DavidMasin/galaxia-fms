@@ -18,6 +18,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `web/`, `templates/`, `static/` | HTTP handlers, pages, browser code |
 | `cmd/galaxia-field/`, `fieldctl/` | The field app: field modes (radio firmware, switch VLANs, addresses), automation recipes |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
+| `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.

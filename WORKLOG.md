@@ -1255,3 +1255,17 @@ if port 9 is free. docs/field-modes.md has a "Wireless field devices" section.
 
 **Checked:** the ProCurve command tests (now `untagged 7-9` and `1-9`), a test that an old profile gains the port,
 `go vet`, `go test` for the field apps. **Not checked:** a real access point on the ProCurve.
+
+## 2026-12-01 Ready-to-run field devices
+
+David asked for Arduino and Raspberry Pi folders with code that connects to the FMS as it is. `field-devices/`
+has an ESP32 PlatformIO/Arduino sketch and a Raspberry Pi program with `install.sh` (venv, GPIO packages, the
+field devices' Wi-Fi via NetworkManager, a systemd service). Both expect the defaults: Wi-Fi `galaxia-devices` /
+`galaxia-field` on the access point in switch port 9, the FMS at 10.0.100.5. Each names itself from the board
+(`esp32-` + MAC end, `rpi-` + hostname) and makes and keeps its own token, so one build serves many boards. Both
+have `button`, `count` and `light` channels.
+
+**Checked:** the ESP32 sketch builds with PlatformIO (espressif32 8.0.0). The Pi program connected to a local
+`galaxia-fms -dev`, waited as pending, and reconnected approved after `/setup/devices/rpi-vm/approve`; with
+gpiozero's mock pins too. `install.sh` passes `sh -n`. **Not checked:** a real ESP32 or Pi, or `install.sh` on
+Raspberry Pi OS.

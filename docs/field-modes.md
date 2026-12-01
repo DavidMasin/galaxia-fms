@@ -177,11 +177,13 @@ open on the FMS computer.
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,
 which is for robots. Any cheap Wi-Fi router set to access point (bridge) mode will do: plug it into port 9, which
 stays in VLAN 100 with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
-VLAN 100 hands out addresses, so let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the
-devices' addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
-firewall). A board with no Wi-Fi, such as an Arduino Uno, plugs into the FMS computer's USB instead
-([USB serial](devices.md#usb-serial)). The kits: [ESP32 / Arduino](../sdk/arduino/),
-[Pico W](../sdk/micropython/), [Raspberry Pi / Python](../sdk/python/).
+VLAN 100 hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
+code expects), and let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the devices'
+addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
+firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](../field-devices/). A board with
+no Wi-Fi, such as an Arduino Uno, plugs into the FMS computer's USB instead ([USB serial](devices.md#usb-serial)).
+The kits: [ESP32 / Arduino](../sdk/arduino/), [Pico W](../sdk/micropython/), [Raspberry Pi /
+Python](../sdk/python/).
 
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.

@@ -187,8 +187,13 @@ func (sim *SimulatedHardware) StationHealth(ctx context.Context) ([]StationHealt
 	}
 	stations := []StationHealth{{Station: "R1", Team: 5987, DriverStation: !sim.dsControl, RadioLinked: true,
 		RobotLinked: !sim.dsControl, Battery: 12.4, TripTimeMs: 4, SignalNoise: 38}}
+	// Team 1690's driver station is up at Blue 2, and its robot's radio has not linked yet.
 	for _, id := range []string{"R2", "R3", "B1", "B2", "B3"} {
-		stations = append(stations, StationHealth{Station: id})
+		station := StationHealth{Station: id}
+		if id == "B2" && !sim.dsControl {
+			station.Team, station.DriverStation = 1690, true
+		}
+		stations = append(stations, station)
 	}
 	return stations, nil
 }
@@ -237,12 +242,15 @@ func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, erro
 			 "address": "10.0.100.41"},
 			{"id": "rpi-scoring", "name": "Scoring table buttons", "state": "approved", "sdk": "galaxia-python",
 			 "online": true, "address": "10.0.100.42"},
+			{"id": "esp32-654321", "name": "Goal sensor", "state": "approved", "sdk": "galaxia-esp32",
+			 "online": false, "address": ""},
 			{"id": "phone-a1b2c3", "name": "Referee phone", "state": "approved", "sdk": "galaxia-phone",
 			 "online": true, "address": "10.0.100.60"}],
 		"web": [{"address": "10.0.100.20", "lastSeen": %q, "who": "", "page": "/panels/scoring/red_near"},
 			{"address": "10.0.100.60", "lastSeen": %q, "who": "", "page": "/panels/element"}]}`,
 		map[bool]string{true: "", false: `{"station": "R1", "team": 5987, "address": "10.59.87.20",
-			"robotLinked": true, "radioLinked": true}`}[sim.dsControl],
+			"robotLinked": true, "radioLinked": true},
+			{"station": "B2", "team": 1690, "address": "10.16.90.20", "robotLinked": false, "radioLinked": false}`}[sim.dsControl],
 		time.Now().Format(time.RFC3339), time.Now().Format(time.RFC3339))
 	if err := json.Unmarshal([]byte(data), clients); err != nil {
 		return nil, err

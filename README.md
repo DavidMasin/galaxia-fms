@@ -106,7 +106,9 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   YAML files. It checks everything before a change and fixes what it can, puts the field back when a change fails,
   has a third mode where the driver stations enable their own robots, and a practice match timer. Its Network
   tab draws everything on the field network live, with the traffic along the cables, and sets per switch port and
-  device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app.
+  device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
+  Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
+  each field device) and what it is waiting for.
 * **`galaxia-ds.exe`**, on the driver station computer, puts the FRC Driver Station, Elastic and an E-stop and
   A-stop panel on the screen you choose, with the station's live health under it, and shows and switches the
   field's mode.

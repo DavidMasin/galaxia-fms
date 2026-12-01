@@ -1,0 +1,126 @@
+package fieldctl
+
+import (
+	"context"
+	"errors"
+	"github.com/stretchr/testify/assert"
+	"testing"
+	"time"
+)
+
+func TestLinkStates(t *testing.T) {
+	all := links{}
+	start := time.Now()
+	link := all.get("radio", "radio", "Field radio", "10.0.100.2", "This app")
+	assert.Equal(t, LinkOff, link.State)
+
+	link.report(errors.New("no answer"), true, start)
+	link.report(errors.New("no answer"), true, start.Add(3*time.Second))
+	assert.Equal(t, LinkTrying, link.State)
+	assert.Equal(t, 2, link.Attempts)
+	assert.Equal(t, start, link.Since, "still trying since the first failure")
+
+	link.report(nil, true, start.Add(6*time.Second))
+	assert.Equal(t, LinkConnected, link.State)
+	assert.Equal(t, 0, link.Attempts)
+	assert.Empty(t, link.Error)
+
+	link.report(errors.New("no answer"), true, start.Add(9*time.Second))
+	assert.Equal(t, LinkLost, link.State, "it answered before")
+	assert.Equal(t, start.Add(9*time.Second), link.Since)
+
+	link.off("not wanted", start.Add(12*time.Second))
+	link.report(errors.New("no answer"), false, start.Add(15*time.Second))
+	assert.Equal(t, LinkTrying, link.State, "off starts afresh")
+	assert.Equal(t, 0, link.Attempts, "only this app's own tries are counted")
+}
+
+func TestRobotStages(t *testing.T) {
+	stages, err := robotStages(StationHealth{Team: 1690})
+	assert.ErrorContains(t, err, "1690's driver station")
+	assert.Equal(t, []LinkStage{{"Driver station", "trying"}, {"Robot radio", "waiting"}, {"Robot code", "waiting"}},
+		stages)
+
+	stages, err = robotStages(StationHealth{Team: 1690, DriverStation: true})
+	assert.ErrorContains(t, err, "robot radio")
+	assert.Equal(t, "ok", stages[0].State)
+	assert.Equal(t, "trying", stages[1].State)
+
+	stages, err = robotStages(StationHealth{Team: 1690, DriverStation: true, RadioLinked: true})
+	assert.ErrorContains(t, err, "robot code")
+	assert.Equal(t, "trying", stages[2].State)
+
+	_, err = robotStages(StationHealth{Team: 1690, DriverStation: true, RadioLinked: true, RobotLinked: true})
+	assert.NoError(t, err)
+}
+
+func linkOf(state FieldState, id string) *Link {
+	for _, link := range state.Links {
+		if link.Id == id {
+			return &link
+		}
+	}
+	return nil
+}
+
+func TestLinksInFmsMode(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	ctx := context.Background()
+	assert.NoError(t, hardware.StartFms(ctx))
+	controller.Refresh(ctx)
+	controller.refreshHealth(ctx)
+	state := controller.State()
+
+	assert.Equal(t, LinkConnected, linkOf(state, "radio").State)
+	assert.Equal(t, LinkConnected, linkOf(state, "fms").State)
+	if !assert.NotNil(t, linkOf(state, "robot-R1")) {
+		return
+	}
+	assert.Equal(t, LinkConnected, linkOf(state, "robot-R1").State)
+	robot := linkOf(state, "robot-B2")
+	if assert.NotNil(t, robot) {
+		assert.Equal(t, LinkTrying, robot.State)
+		assert.Equal(t, "Robot 1690", robot.Name)
+		assert.Equal(t, "trying", robot.Stages[1].State)
+	}
+	assert.Nil(t, linkOf(state, "robot-R2"), "no team there")
+	assert.Equal(t, LinkConnected, linkOf(state, "device:esp32-123456").State)
+	assert.Equal(t, LinkTrying, linkOf(state, "device:esp32-654321").State)
+	assert.Equal(t, "radio", state.Links[0].Id, "the field's own pieces first")
+
+	// The map tells the profile where each team plays, which the app keeps for every profile.
+	defer controller.Profile.SetTeamStations(map[int]string{})
+	networkMap := controller.RefreshNetwork(ctx)
+	for _, node := range networkMap.Nodes {
+		if node.Id == "robot-B2" {
+			assert.Equal(t, LinkTrying, node.Link.State)
+		}
+	}
+}
+
+func TestLinksInNormalMode(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	ctx := context.Background()
+	controller.Refresh(ctx)
+	state := controller.State()
+
+	assert.Equal(t, LinkOff, linkOf(state, "fms").State, "normal mode stops Galaxia")
+	robot := linkOf(state, "robot-team")
+	if assert.NotNil(t, robot) {
+		assert.Equal(t, LinkTrying, robot.State)
+		assert.Contains(t, robot.Error, "5987")
+	}
+	assert.Nil(t, linkOf(state, "robot-R1"), "no stations without Galaxia")
+}
+
+func TestSwitchLink(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	controller.Profile.Switch.Driver, controller.Profile.Switch.Address = "hp1700", "10.0.100.3"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go controller.watchSwitch(ctx)
+	assert.Eventually(t, func() bool {
+		link := linkOf(controller.State(), "switch")
+		return link != nil && link.State == LinkConnected
+	}, 2*time.Second, 10*time.Millisecond)
+}

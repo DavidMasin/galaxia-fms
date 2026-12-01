@@ -233,7 +233,7 @@
         const parent = positions[node.parent];
         if (!parent) continue;
         cables.append(svgEl("line", { x1: at.x, y1: at.y, x2: parent.x, y2: parent.y,
-          class: "wireless" + (node.online ? "" : " offline") }));
+          class: "wireless" + (reaching(node) ? " trying" : node.online ? "" : " offline") }));
         continue;
       }
       if (!node.port) continue;
@@ -309,19 +309,22 @@
         access.galaxia ? ({ "read-only": "👁", referee: "🏳", scorer: "✎", admin: "★" })[access.galaxia] : null;
       const label = (node.name || kindNames[node.kind] || "").slice(0, 22);
       const big = node.kind === "fms" || node.kind === "radio";
+      const trying = reaching(node);
       things.append(svgEl("g", {
-        class: "node" + (node.online ? "" : " offline") + (isSelected ? " selected" : ""),
+        class: "node" + (trying ? " " + node.link.state : node.online ? "" : " offline") + (isSelected ? " selected" : ""),
         transform: `translate(${at.x},${at.y})`, onclick: () => select({ type: "node", id: node.id }),
       },
         svgEl("title", {}, [node.name, node.detail, node.ip, node.mac].filter(Boolean).join("\n")),
+        trying ? svgEl("circle", { r: big ? 44 : 37, class: "link-ring" }) : null,
         svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring,
           filter: isSelected ? "url(#glow)" : null }),
         svgEl("text", { class: "node-icon", y: big ? 10 : 9 }, icons[node.kind] || "💻"),
         svgEl("circle", { cx: big ? 26 : 21, cy: big ? -26 : -21, r: 6, class: node.online ? "led on" : "led" }),
         badge ? svgEl("text", { x: big ? -28 : -24, y: big ? -22 : -17, class: "node-badge" }, badge) : null,
         svgEl("text", { y: big ? 58 : 50, class: "node-name" }, label),
-        svgEl("text", { y: big ? 76 : 67, class: "node-sub" },
-          node.kind === "robot" ? node.detail : node.ip || (node.port ? "port " + node.port : "")),
+        svgEl("text", { y: big ? 76 : 67, class: "node-sub" + (trying ? " " + node.link.state : "") },
+          trying ? reachingText(node.link) :
+            node.kind === "robot" ? node.detail : node.ip || (node.port ? "port " + node.port : "")),
       ));
     }
 
@@ -520,8 +523,12 @@
     ].filter(([, value]) => value);
     const parts = [
       el("div", { class: "net-panel-title" }, el("span", { class: "net-big-icon" }, icons[node.kind] || "💻"), node.name),
-      el("div", { class: "net-tags" }, tag(node.online ? "Online" : "Not seen lately", node.online ? "ok" : ""),
+      el("div", { class: "net-tags" }, reaching(node) ? null : tag(node.online ? "Online" : "Not seen lately", node.online ? "ok" : ""),
         node.detail && node.detail !== node.ip ? tag(node.detail) : null),
+      node.link && node.link.state !== "off" ? el("div", { class: "net-link " + linkLevel(node.link) },
+        el("div", { class: "link-top" }, el("span", { class: "link-name" }, "Connection"),
+          el("span", { class: "link-target muted" }, node.link.by), linkPill(node.link)),
+        linkStages(node.link), el("div", { class: "link-line" }, linkLine(node.link))) : null,
       el("dl", { class: "net-info" }, ...info.flatMap(([key, value]) => [el("dt", {}, key), el("dd", {}, value)])),
     ];
     if (flows.length) {
@@ -561,6 +568,14 @@
         el("button", { class: "btn primary", onclick: () => saveDevice(node.mac, rule) }, "Save")),
     );
     return parts;
+  }
+
+  // reaching says whether the field is still trying to reach the thing, or lost it and is trying again.
+  function reaching(node) { return node.link && (node.link.state === "trying" || node.link.state === "lost"); }
+  function reachingText(link) {
+    const stage = (link.stages || []).find((s) => s.state === "trying");
+    if (stage) return "waiting: " + stage.name.toLowerCase();
+    return link.state === "lost" ? "lost, trying again" : "trying to connect…";
   }
 
   function tag(text, level = "", color = null) {

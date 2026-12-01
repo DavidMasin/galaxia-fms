@@ -68,6 +68,8 @@ type FieldState struct {
 	Checked    time.Time       `json:"checked"`
 	Stations   []string        `json:"stations"`
 	Automation AutomationView  `json:"automation"`
+	// What the field is trying to reach, and how that is going; see links.go.
+	Links []Link `json:"links"`
 }
 
 type ModeView struct {
@@ -131,6 +133,8 @@ type Controller struct {
 	statePath      string
 	// The network map; see networkmap.go.
 	network networkState
+	// What the field is trying to reach; see links.go.
+	links links
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -213,6 +217,7 @@ func (controller *Controller) update(change func(state *FieldState)) {
 // Run watches the field every few seconds until ctx ends, and the stations' health every second.
 func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchNetwork(ctx)
+	go controller.watchSwitch(ctx)
 	go func() {
 		for {
 			select {
@@ -253,16 +258,20 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	radio := RadioView{Detail: "No answer from the radio at any mode's address."}
 	mode := ""
 	seen := map[string]bool{}
+	var tried, failures []string
 	for _, id := range profile.ModeIds() {
-		address := profile.Modes[id].Radio.Address
-		if address == "" || seen[address] {
-			continue
+		if address := profile.Modes[id].Radio.Address; address != "" && !seen[address] {
+			seen[address] = true
+			tried = append(tried, address)
 		}
-		seen[address] = true
+	}
+	controller.checkingLink("radio", "radio", nonEmpty(profile.Radio.Model, "Field radio"), strings.Join(tried, ", "))
+	for _, address := range tried {
 		checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		status, err := controller.Hardware.Radio(address).Status(checkCtx)
 		cancel()
 		if err != nil {
+			failures = append(failures, address+": "+shortError(err))
 			continue
 		}
 		radio = RadioView{Reachable: true, Address: address, Version: status.Version}
@@ -318,9 +327,13 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
 		DriverStationUrl: profile.Fms.DriverStationUrl}
 	var health []StationHealth
+	var clients *FmsClients
 	if fms.Running {
 		health, _ = controller.Hardware.StationHealth(ctx)
+		clients, _ = controller.Hardware.FmsClients(ctx)
 	}
+	controller.trackField(profile.Modes[mode], radio, failures, fms)
+	controller.trackDevices(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()
@@ -363,6 +376,7 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 		return
 	}
 	health, err := controller.Hardware.StationHealth(ctx)
+	controller.trackRobots(health, err)
 	if err != nil {
 		return
 	}

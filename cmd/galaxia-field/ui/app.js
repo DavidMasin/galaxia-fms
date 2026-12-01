@@ -102,6 +102,7 @@ function render() {
   renderModes(changing);
   renderChange();
   renderTiles();
+  renderLinks();
 }
 
 function renderModes(changing) {
@@ -338,9 +339,14 @@ function setTile(id, main, sub, level) {
 
 function renderTiles() {
   const radio = state.radio;
-  setTile("radio", radio.reachable ? radio.firmware : "Not answering",
-    radio.reachable ? `${radio.version} at ${radio.address} · ${radio.detail}` : radio.detail,
-    radio.reachable ? "ok" : "bad");
+  const radioLink = linkById("radio");
+  if (radio.reachable || !radioLink || !["trying", "lost"].includes(radioLink.state)) {
+    setTile("radio", radio.reachable ? radio.firmware : "Not answering",
+      radio.reachable ? `${radio.version} at ${radio.address} · ${radio.detail}` : radio.detail,
+      radio.reachable ? "ok" : "bad");
+  } else {
+    setTile("radio", linkHeadline(radioLink), `${radioLink.target} · ${linkTries(radioLink)}`, linkLevel(radioLink));
+  }
   const sw = state.switch;
   const lastMode = modeById(sw.lastMode);
   setTile("switch", sw.model || "Model not set",
@@ -350,8 +356,103 @@ function renderTiles() {
   const computer = state.computer;
   setTile("computer", (computer.addresses || []).join(", ") || "No address",
     computer.adapter + (computer.ok ? "" : " · not as the mode expects"), computer.ok ? "ok" : "warn");
-  setTile("fms", state.fms.running ? "Running" : "Not running", state.fms.url, state.fms.running ? "ok" : "warn");
+  const fmsLink = linkById("fms");
+  if (!state.fms.running && fmsLink && ["trying", "lost"].includes(fmsLink.state)) {
+    setTile("fms", linkHeadline(fmsLink), `${state.fms.url} · ${linkTries(fmsLink)}`, linkLevel(fmsLink));
+  } else {
+    setTile("fms", state.fms.running ? "Running" : "Not running", state.fms.url, state.fms.running ? "ok" : "warn");
+  }
 }
+
+// ---------------------------------------------------------------- Connections
+// Shared with the network map, which shows the same links on its things.
+const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", robot: "🤖", device: "🔌", phone: "📱" };
+const linkStates = {
+  connected: { label: "Connected", level: "ok" },
+  trying: { label: "Trying to connect", level: "trying" },
+  lost: { label: "Connection lost", level: "lost" },
+  off: { label: "Not needed now", level: "off" },
+};
+
+function linkById(id) { return ((state && state.links) || []).find((link) => link.id === id); }
+function linkLevel(link) { return (linkStates[link.state] || linkStates.off).level; }
+function linkHeadline(link) {
+  return link.state === "lost" ? "Lost, trying again" : (linkStates[link.state] || linkStates.off).label;
+}
+
+// For how long, as "42 s", "3 min 5 s" or "1 h 12 min".
+function duration(since) {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(since).getTime()) / 1000));
+  if (seconds < 60) return seconds + " s";
+  if (seconds < 3600) return Math.floor(seconds / 60) + " min" + (seconds % 60 ? " " + (seconds % 60) + " s" : "");
+  return Math.floor(seconds / 3600) + " h " + Math.floor((seconds % 3600) / 60) + " min";
+}
+
+function linkTries(link) {
+  const tries = link.attempts ? `${link.attempts} ${link.attempts === 1 ? "try" : "tries"} in ` : "for ";
+  return tries + duration(link.since);
+}
+
+// linkLine says how it is going, in a sentence.
+function linkLine(link) {
+  switch (link.state) {
+    case "connected":
+      return "Connected for " + duration(link.since) + (link.detail ? " · " + link.detail : "");
+    case "trying":
+      return (link.attempts ? `Trying for ${duration(link.since)}, ${link.attempts} ${link.attempts === 1 ? "try" : "tries"}`
+        : `Waiting for ${duration(link.since)}`) + (link.error ? " · " + link.error : "");
+    case "lost":
+      return `Lost ${duration(link.since)} ago, trying again` + (link.attempts ? ` (${link.attempts} ${link.attempts === 1 ? "try" : "tries"})` : "") +
+        (link.error ? " · " + link.error : "");
+  }
+  return link.error || "";
+}
+
+function linkPill(link) {
+  return el("span", { class: "link-pill " + linkLevel(link) },
+    el("i", { class: "link-pill-dot" }), linkStates[link.state] ? linkStates[link.state].label : link.state);
+}
+
+// linkStages draws the steps to connected, the one being waited for pulsing.
+function linkStages(link) {
+  if (!link.stages || !link.stages.length) return null;
+  const parts = [];
+  link.stages.forEach((stage, index) => {
+    if (index) parts.push(el("span", { class: "link-stage-bar " + (stage.state === "ok" ? "ok" : "") }));
+    parts.push(el("span", { class: "link-stage " + stage.state },
+      el("i", {}, stage.state === "ok" ? "✓" : ""), stage.name));
+  });
+  return el("div", { class: "link-stages" }, ...parts);
+}
+
+function linkRow(link) {
+  const level = linkLevel(link);
+  return el("div", { class: "link-row " + level },
+    el("div", { class: "link-icon" + (link.checking || level === "trying" || level === "lost" ? " busy" : "") },
+      linkIcons[link.kind] || "💻"),
+    el("div", { class: "link-body" },
+      el("div", { class: "link-top" },
+        el("span", { class: "link-name" }, link.name),
+        el("span", { class: "link-target muted" }, [link.target, link.state !== "off" ? link.by : ""]
+          .filter(Boolean).join(" · ")),
+        linkPill(link)),
+      linkStages(link),
+      el("div", { class: "link-line" }, linkLine(link))));
+}
+
+function renderLinks() {
+  const list = (state && state.links) || [];
+  const counts = { trying: 0, lost: 0, connected: 0 };
+  for (const link of list) if (counts[link.state] !== undefined) counts[link.state]++;
+  $("#links-summary").replaceChildren(...[
+    counts.lost ? el("span", { class: "link-pill lost" }, el("i", { class: "link-pill-dot" }), counts.lost + " lost") : null,
+    counts.trying ? el("span", { class: "link-pill trying" }, el("i", { class: "link-pill-dot" }), counts.trying + " trying") : null,
+    el("span", { class: "link-pill ok" }, el("i", { class: "link-pill-dot" }), counts.connected + " connected"),
+  ].filter(Boolean));
+  $("#links-list").replaceChildren(...list.map(linkRow));
+}
+// The times count up between updates.
+setInterval(() => { if (state && $("#page-field").classList.contains("active")) { renderLinks(); renderTiles(); } }, 1000);
 
 // ---------------------------------------------------------------- Automation
 let automation = null;

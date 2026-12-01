@@ -89,6 +89,8 @@ type MapNode struct {
 	Effective Access  `json:"effective"`
 	// Its rules need an address the app does not know yet.
 	NoAddress bool `json:"noAddress,omitempty"`
+	// Whether the field is reaching it, and how that is going, for what the field keeps trying to reach.
+	Link *Link `json:"link,omitempty"`
 }
 
 // Flow is data travelling between two things, along the cables in Path.
@@ -124,6 +126,7 @@ type networkInputs struct {
 	clients    *FmsClients
 	health     []StationHealth
 	fmsRunning bool
+	links      map[string]*Link
 }
 
 var stationIds = map[string]string{"R1": "red1", "R2": "red2", "R3": "red3", "B1": "blue1", "B2": "blue2",
@@ -330,6 +333,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 				byIp[device.Address] = node
 			}
 			node.Kind, node.Name, node.Online = "device", device.Name, device.Online
+			node.Link = in.links["device:"+device.Id]
 			node.Detail = "Field device " + device.Id
 			if device.Sdk == "galaxia-phone" {
 				node.Kind, node.Detail = "phone", "Phone or tablet as a field element"
@@ -367,8 +371,24 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	}
 	if mode != nil && mode.Radio.TeamAccessPoint != nil && mode.Radio.TeamAccessPoint.TeamNumber > 0 {
 		team := mode.Radio.TeamAccessPoint.TeamNumber
-		add(&MapNode{Id: "robot-team", Kind: "robot", Name: fmt.Sprintf("Robot %d", team),
+		node := add(&MapNode{Id: "robot-team", Kind: "robot", Name: fmt.Sprintf("Robot %d", team),
 			Detail: "Linked to the field radio as at home", Team: team, Parent: "radio", Wireless: true, Online: true})
+		if link := in.links["robot-team"]; link != nil && link.State != LinkConnected {
+			node.Detail, node.Online = "Not linked to the field radio yet", false
+		}
+	}
+	for _, id := range []string{"radio", "switch"} {
+		if node := nodes[id]; node != nil {
+			node.Link = in.links[id]
+			if node.Link != nil && (node.Link.State == LinkTrying || node.Link.State == LinkLost) {
+				node.Online = false
+			}
+		}
+	}
+	for _, id := range order {
+		if node := nodes[id]; node.Kind == "robot" {
+			node.Link = in.links[id]
+		}
 	}
 
 	// Names and access.
@@ -632,6 +652,7 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 	running := controller.state.Fms.Running
 	health := append([]StationHealth(nil), controller.state.Health...)
 	snapshot, inspected := controller.network.snapshot, controller.network.inspected
+	linked := controller.linksLocked()
 	controller.mutex.Unlock()
 
 	var problems []string
@@ -665,7 +686,7 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 	}
 	networkMap := buildNetworkMap(networkInputs{profile: profile, rules: profile.NetworkRules(), mode: mode,
 		snapshot: snapshot, neighbors: neighbors, ownMacs: controller.Hardware.OwnMacs(), clients: clients,
-		health: health, fmsRunning: running})
+		health: health, fmsRunning: running, links: linked})
 	networkMap.Simulated = controller.Simulated
 	networkMap.Problems = problems
 	if mode != "" {

@@ -1347,3 +1347,22 @@ that finds a trunk sending a station's VLAN untagged, reading ports and MAC addr
 change that waits and goes on once the switch matches; the profile move to VLAN 1. **Not checked:** the real
 switch: whether it answers SNMP v2c with `public`, its Q-BRIDGE-MIB tables, and how a port in several VLANs tags
 what it sends.
+
+## 2026-12-01 What the field is trying to connect to
+
+David asked for the dashboard to show when the field is trying to connect to a device or a robot.
+
+- **Connections** (`fieldctl/links.go`): the app follows the radio, the switch (over SNMP, on a 1700), Galaxia, each
+  station's robot, the normal-mode robot and each approved field device. Each one is connected, trying, lost or not
+  needed, with since when, this app's failed tries in a row and the last reason. A robot's link shows its three
+  steps (driver station, robot radio, robot code) and which one it is waiting on.
+- **Field tab**: a Connections panel under the tiles; the radio and Galaxia tiles say "Trying to connect" with
+  the tries while they do not answer. Times count up every second.
+- **Network tab**: a thing still being reached gets a turning dashed ring and a moving radio link, its label says
+  what it waits for, and its panel shows the steps.
+- The simulated field has team 1690 at Blue 2 with its driver station up and its radio not linked, and a field
+  device that has not connected, so both show as trying.
+
+**Checked:** Go tests for the states (trying, connected, lost, off and back), a robot's steps, the links in FMS
+and normal mode, the switch link over the pretend SNMP agent, and the map nodes carrying them; screenshots of the
+Field and Network tabs on the simulated field. **Not checked:** on the real field.

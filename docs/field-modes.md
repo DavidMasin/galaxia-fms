@@ -281,6 +281,27 @@ a light) that can never start a match ([devices.md](devices.md#phones-and-tablet
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
 
+## Connections
+
+The Field tab's **Connections** panel lists everything the field is reaching, and anything it is still trying to
+reach, with what it is waiting for:
+
+| | Checked by | Every |
+|---|---|---|
+| **Field radio** | this app asks it, at every mode's radio address | 3 s |
+| **Switch** (ProCurve 1700) | this app asks it over SNMP; other drivers only reach it during a mode change | 10 s |
+| **Galaxia FMS** | this app asks it; "not needed" in a mode that stops it | 3 s |
+| **Each robot** in a station | Galaxia, through its driver station, in three steps: the driver station connects to Galaxia, the robot's radio links to the field radio, the robot's code answers the driver station | 1 s |
+| **The robot** in normal mode | the field radio: whether the robot's radio has linked to it | 3 s |
+| **Each field device** Galaxia has approved | Galaxia, which waits for the device to connect | 3 s |
+
+Each one is **connected**, **trying to connect** (it has not answered since it was wanted), **connection lost** (it
+answered before and stopped; the app keeps trying), or **not needed now**. The row says for how long, how many of
+this app's tries failed in a row, and why the last one did ("192.168.69.1: no answer"). For a robot, the step it
+is stuck on spins and the steps after it wait. The radio and Galaxia tiles show the same while they do not answer,
+and on the **Network** tab anything still being reached has a dashed, turning ring, its radio link moves, and its
+panel shows the steps.
+
 ## Network map and access
 
 The **Network** tab draws everything on the field network, live: this computer, the switch with each port's link

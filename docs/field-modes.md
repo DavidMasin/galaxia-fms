@@ -372,7 +372,8 @@ Closing the field app's window leaves the app running. Started again in the othe
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and
 start the one asked for; started the same way, it only brings up the running one's window.
 
-To try the whole set on one computer: `galaxia-fms.exe -dev -db simulation.db` (then http://localhost:8080),
+To try the whole set on one computer, double-click `start-simulation.bat` beside the .exe files (it is in the
+Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (then http://localhost:8080),
 `galaxia-field.exe -simulate` and `galaxia-ds.exe`. In PowerShell, start each with `.\` in front. The simulated
 field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080.
 

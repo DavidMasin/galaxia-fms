@@ -1,5 +1,5 @@
 # A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
-# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe) and the driver station app (galaxia-ds.exe).
+# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe), the driver station app (galaxia-ds.exe) and start-simulation.bat, which tries all three on one computer.
 on:
   push:
     tags:
@@ -52,11 +52,12 @@ jobs:
           bundle windows amd64
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
+          cp tools/start-simulation.bat galaxia-fms/
           mkdir galaxia-fms/firmware
           printf 'Put the VH-109 firmware images (.img.enc) from Vivid-Hosting here: the practice access point one and the\nordinary radio one. See docs/field-modes.md.\n' > galaxia-fms/firmware/README.txt
           zip -qr -X "galaxia-fms.$version.windows.x64.zip" galaxia-fms
           mkdir apps
-          cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe apps/
+          cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe galaxia-fms/start-simulation.bat apps/
 
       - name: Publish the release
         run: |
@@ -69,4 +70,4 @@ jobs:
               > "$notes"
           fi
           gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes-file "$notes" \
-            galaxia-fms.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe
+            galaxia-fms.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe apps/start-simulation.bat

@@ -20,3 +20,6 @@
 *.db binary
 *.zip binary
 *.gz binary
+
+# Windows batch files need CRLF.
+*.bat text eol=crlf

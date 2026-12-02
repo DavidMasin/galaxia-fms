@@ -1474,3 +1474,6 @@ start the one asked for. Started the same way, it still only brings up the windo
 ./cmd/galaxia-field` (new `TestQuitIsOnlyOpenHere`); on Linux, a real-field app replaced by a `-simulate` start, and a
 same-mode start leaving it alone. The Windows dialog was not tried on Windows. A preview build is in the project
 files; VERSION is unchanged.
+
+Released as v1.1.3 at David's request ("publish"), with `tools/start-simulation.bat` added to the Windows zip and
+attached on its own.

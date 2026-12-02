@@ -129,7 +129,7 @@ func TestEventSettingsTeamBandwidthLimit(t *testing.T) {
 	db := setupTestDb(t)
 	defer db.Close()
 
-	// A record written before the limit existed gets the default, and one saved with no limit keeps none.
+	// A record written before the limit existed gets the default value, with the limit off.
 	old, err := db.GetEventSettings()
 	assert.Nil(t, err)
 	old.TeamBandwidthLimitMbps, old.TeamBandwidthLimitSet = 0, false
@@ -137,10 +137,12 @@ func TestEventSettingsTeamBandwidthLimit(t *testing.T) {
 	loaded, err := db.GetEventSettings()
 	assert.Nil(t, err)
 	assert.Equal(t, 4.0, loaded.TeamBandwidthLimitMbps)
+	assert.False(t, loaded.TeamBandwidthLimitEnabled)
 
-	loaded.TeamBandwidthLimitMbps = 0
+	loaded.TeamBandwidthLimitEnabled, loaded.TeamBandwidthLimitMbps = true, 7
 	assert.Nil(t, db.UpdateEventSettings(loaded))
 	loaded, err = db.GetEventSettings()
 	assert.Nil(t, err)
-	assert.Equal(t, 0.0, loaded.TeamBandwidthLimitMbps)
+	assert.True(t, loaded.TeamBandwidthLimitEnabled)
+	assert.Equal(t, 7.0, loaded.TeamBandwidthLimitMbps)
 }

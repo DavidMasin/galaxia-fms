@@ -13,6 +13,14 @@ func TestBandwidthLimit(t *testing.T) {
 	defer events.Close()
 	assert.Equal(t, 4.0, arena.EventSettings.TeamBandwidthLimitMbps)
 
+	// Off, which it is unless turned on, nobody is ever over it and nothing is published.
+	arena.AllianceStations["R2"].WifiStatus.MBits = 50
+	arena.checkBandwidth(time.Now())
+	assert.False(t, arena.AllianceStations["R2"].Bandwidth.OverLimit)
+	assert.Equal(t, 0.0, arena.AllianceStations["R2"].Bandwidth.LimitMbps)
+	assert.Empty(t, drainEvents(events))
+	arena.EventSettings.TeamBandwidthLimitEnabled = true
+
 	// Before the match a team over the limit is shown, but nothing is counted.
 	start := time.Now()
 	red2 := arena.AllianceStations["R2"]
@@ -49,8 +57,8 @@ func TestBandwidthLimit(t *testing.T) {
 		assert.Equal(t, 6.25, data["peakMbps"])
 	}
 
-	// With no limit nobody is ever over it.
-	arena.EventSettings.TeamBandwidthLimitMbps = 0
+	// Turned off again, nobody is over it.
+	arena.EventSettings.TeamBandwidthLimitEnabled = false
 	red2.WifiStatus.MBits = 50
 	arena.checkBandwidth(now.Add(6 * time.Second))
 	assert.False(t, red2.Bandwidth.OverLimit)

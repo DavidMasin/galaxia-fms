@@ -40,8 +40,12 @@ func TestSimulatedAccessPoint(t *testing.T) {
 	assert.Equal(t, 0, snapshot[0].TeamId)
 	assert.False(t, snapshot[0].RadioLinked)
 
-	// Red 2 goes over the usual limit for ten seconds in every minute.
+	// Only while the limit is on does Red 2 go over it, for ten seconds in every minute.
 	now = simulated.start.Add(17 * time.Second)
+	assert.Nil(t, ap.updateMonitoring())
+	snapshot, _ = ap.Snapshot()
+	assert.Less(t, snapshot[1].MBits, 4.0)
+	simulated.SetBursts(true)
 	assert.Nil(t, ap.updateMonitoring())
 	snapshot, _ = ap.Snapshot()
 	assert.Greater(t, snapshot[1].MBits, 4.5)
@@ -51,7 +55,8 @@ func TestSimulatedAccessPoint(t *testing.T) {
 func TestSimulatedBandwidth(t *testing.T) {
 	for second := 0.0; second < 120; second += 0.5 {
 		for i, station := range simulatedStations {
-			mbps := simulatedBandwidth(station, i, second)
+			mbps := simulatedBandwidth(station, i, second, true)
+			assert.Less(t, simulatedBandwidth(station, i, second, false), 4.0)
 			_, bursts := simulatedBursts[station]
 			into := second - 60*float64(int(second/60))
 			bursting := bursts && into >= simulatedBursts[station] && into < simulatedBursts[station]+10

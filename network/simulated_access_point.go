@@ -1,8 +1,8 @@
 // A pretend field access point, for the simulated field (galaxia-fms -simulate-access-point): it answers the same
 // API as the real one (github.com/patfair/frc-radio-api) from inside the FMS, so that everything the FMS does with
 // an access point can be tried on any computer. Each team put on it links at once, and uses a made-up amount of
-// bandwidth that drifts between 1 and 3 Mbps, except that Red 2 and Blue 2 each go over 5 Mbps for ten seconds in
-// every minute, to show what a team over the bandwidth limit looks like.
+// bandwidth that drifts between 1 and 3 Mbps. While the per-team bandwidth limit is on, Red 2 and Blue 2 also go over
+// 5 Mbps for ten seconds in every minute, to show what a team over the limit looks like.
 
 package network
 
@@ -40,6 +40,14 @@ type SimulatedAccessPointApi struct {
 	channel      int
 	stations     map[string]stationConfiguration
 	configuredAt time.Time
+	bursts       bool
+}
+
+// SetBursts says whether Red 2 and Blue 2 go over 5 Mbps for ten seconds a minute: only while the limit is on.
+func (sim *SimulatedAccessPointApi) SetBursts(on bool) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.bursts = on
 }
 
 func NewSimulatedAccessPoint() *SimulatedAccessPointApi {
@@ -96,7 +104,7 @@ func (sim *SimulatedAccessPointApi) status() accessPointStatus {
 		}
 		status.StationStatuses[station] = &stationStatus{
 			Ssid: config.Ssid, IsLinked: true, RxRateMbps: 573.5, TxRateMbps: 288.2, SignalNoiseRatio: 38 + i,
-			BandwidthUsedMbps: simulatedBandwidth(station, i, now.Sub(sim.start).Seconds()),
+			BandwidthUsedMbps: simulatedBandwidth(station, i, now.Sub(sim.start).Seconds(), sim.bursts),
 			ConnectionQuality: "excellent",
 		}
 	}
@@ -104,10 +112,10 @@ func (sim *SimulatedAccessPointApi) status() accessPointStatus {
 }
 
 // simulatedBandwidth is the made-up traffic of the robot at the given station, the given number of seconds after
-// the simulated access point started.
-func simulatedBandwidth(station string, index int, seconds float64) float64 {
+// the simulated access point started, with or without the bursts over the limit.
+func simulatedBandwidth(station string, index int, seconds float64, bursts bool) float64 {
 	mbps := 1.0 + 0.35*float64(index) + 0.4*math.Sin(seconds/5+float64(index))
-	if burst, ok := simulatedBursts[station]; ok {
+	if burst, ok := simulatedBursts[station]; ok && bursts {
 		if into := math.Mod(seconds, 60) - burst; into >= 0 && into < 10 {
 			mbps += 3.8
 		}

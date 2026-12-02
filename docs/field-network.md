@@ -93,8 +93,9 @@ without the check should not start telling driver stations they are in the wrong
 FRC fields hold each robot to a share of the Wi-Fi (4 Mbps for years). On this field nothing can do that: the access
 point's API ([frc-radio-api](https://github.com/patfair/frc-radio-api)) takes SSIDs, keys, a channel and VLANs but no
 bandwidth cap, and the ProCurve 1700's only "rate limit" is broadcast storm control in frames per second, one value for
-every port. So Galaxia watches instead. Setup > Settings > Field has **Team bandwidth limit (Mbps)**, 4 by default and
-0 for none. Each second the access point reports every robot's traffic, sent and received together, as a five-second
+every port. So Galaxia can watch instead. It is optional: Setup > Settings > Field has **Limit each team's bandwidth**, off
+by default, and **Team bandwidth limit (Mbps)**, 4 unless changed and kept while the limit is off. While it is off
+nothing is shown, recorded or published. While it is on, each second the access point reports every robot's traffic, sent and received together, as a five-second
 average; a team over the limit is shown in red on Match Play and both field monitors, the FMS-style monitor says how
 long it has been over in the match, the FMS log says when it went over, and a `station.bandwidth` event is published
 when it goes over and when it comes back under (with its peak and its time over the limit since the match started).
@@ -107,8 +108,8 @@ CLI-managed ProCurves have `rate-limit all`; each driver station's port carries 
 traffic the robot sends to anything else), or a router between the driver stations and the access point.
 
 In the simulated field (`galaxia-fms -simulate-access-point`, which `start-simulation.bat` uses) a pretend access point
-inside the FMS links every team put on it, with traffic between 1 and 3 Mbps, except that Red 2 and Blue 2 each go
-over 5 Mbps for ten seconds in every minute.
+inside the FMS links every team put on it, with traffic between 1 and 3 Mbps. While the limit is on, Red 2 and Blue 2
+also go over 5 Mbps for ten seconds in every minute.
 
 ## A Layer 3 Cisco switch
 

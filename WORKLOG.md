@@ -1494,3 +1494,20 @@ pages need no login. What was missing was a way to find it and a check for what 
   itself, which means it is in router mode and hides the screens behind its address.
 - Tests: `TestWifiProblems`, `TestBlockedWifiPortShowsOnTheMap`, `TestFieldAddress`, `TestSetupDisplays`; both pages
   and the audience display checked in a browser against `-dev` and `-simulate`. Not tried with a real TV on the C54.
+
+## 2026-12-02 Pre-match check: one light per station
+
+David asked for a pre-match check. Before a match, each station's position number on Match Play is now a green or
+red light, with each item and what was seen on hover: driver station connected (and in the right station), robot
+radio linked, robot linked, battery at least `PreMatchMinBatteryVolts` (12 V by default, 0 leaves it out), and,
+when Galaxia sets up the access point, the access point ACTIVE on firmware whose version holds `PreMatchApFirmware`
+(`AP_PRACTICE` by default) with the team's network on it. The access point's `/status` version was read by the
+field app but not by the FMS; `network.AccessPoint` now keeps it. Bypassed and empty stations have no light; with
+driver stations in control only the access point's view of the robot radio is checked, since the FMS sees nothing
+else. Setup → Settings → Pre-Match Check has the settings, and **A red light stops the match from starting** (off by
+default) adds the failing stations to the start conditions. Records from before get the defaults on load.
+
+**Checked.** New `TestStationCheck`, `TestPreMatchCheckRequiredToStart`, `TestSetupSettingsPreMatchCheck`; `go test
+./...` passes. In a browser against `-dev` with two simulated driver stations (254 at 12.6 V, 1114 at 11.4 V) and
+5987 with none: R1 green, R2 red on the battery, B1 red, empty stations unlit. The access point items were tested only
+in Go, not against a real VH-109.

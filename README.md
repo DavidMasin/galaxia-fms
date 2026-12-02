@@ -100,6 +100,17 @@ robots over several matches: a team stays on the access point when its station e
 another team is given its station or it is given another station itself. After a restart, Galaxia FMS leaves the
 access point as it finds it until a team is given a station, and then keeps only the teams it has put on since.
 
+## Pre-match check
+
+Before a match, each station's position number on Match Play is a light: green when the station is ready, red when
+it is not, with what failed when you hover it. It checks that the driver station is connected in the right station,
+the robot's radio and the robot are linked, the battery reads at least the set voltage (12 V unless changed), and,
+when Galaxia sets up the access point, that the access point is active on the practice firmware (its version holds
+`AP_PRACTICE`) with the team's network. A bypassed or empty station has no light. With driver stations in control
+the FMS sees only the robot's radio, so that is all it checks. Setup → Settings → Pre-Match Check sets the voltage
+(0 leaves the battery out) and the firmware text, and can make a red light stop the match from starting; otherwise
+the light is advice.
+
 ## Field modes and the driver station app
 
 Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.md) explains both.

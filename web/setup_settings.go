@@ -130,6 +130,27 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The pre-match check, likewise left alone by a form without it.
+	preMatchMinBatteryVolts := eventSettings.PreMatchMinBatteryVolts
+	preMatchApFirmware := eventSettings.PreMatchApFirmware
+	preMatchCheckRequired := eventSettings.PreMatchCheckRequired
+	if r.PostForm.Has("preMatchMinBatteryVolts") {
+		raw := strings.TrimSpace(r.PostFormValue("preMatchMinBatteryVolts"))
+		preMatchMinBatteryVolts = 0
+		if raw != "" {
+			value, err := strconv.ParseFloat(raw, 64)
+			if err != nil || math.IsNaN(value) || value < 0 || value > 20 {
+				web.renderSettingsWithStatus(
+					w, r, "The pre-match battery voltage must be a number of volts from 0 (not checked) to 20.",
+					activeSettingsTab, http.StatusOK,
+				)
+				return
+			}
+			preMatchMinBatteryVolts = value
+		}
+		preMatchApFirmware = strings.TrimSpace(r.PostFormValue("preMatchApFirmware"))
+		preMatchCheckRequired = r.PostFormValue("preMatchCheckRequired") == "on"
+	}
 	if mqttPorts[0] != 0 && mqttPorts[0] == mqttPorts[1] {
 		web.renderSettingsWithStatus(
 			w, r, "The device MQTT port and the MQTT over WebSocket port must differ.", activeSettingsTab,
@@ -249,6 +270,9 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	eventSettings.PlcAddress = r.PostFormValue("plcAddress")
 	eventSettings.DeviceMqttPort, eventSettings.DeviceMqttWsPort = mqttPorts[0], mqttPorts[1]
 	eventSettings.CountdownMode = countdownMode
+	eventSettings.PreMatchMinBatteryVolts = preMatchMinBatteryVolts
+	eventSettings.PreMatchApFirmware = preMatchApFirmware
+	eventSettings.PreMatchCheckRequired = preMatchCheckRequired
 	if fieldProfile != eventSettings.FieldProfile {
 		profile, err := web.arena.Database.GetFieldProfileByName(fieldProfile)
 		if err != nil {

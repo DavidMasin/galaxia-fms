@@ -275,7 +275,9 @@ UI for controlling match play and viewing team connection and field status.
 {{end}}
 {{define "matchPlayTeam"}}
 <div class="row mb-2" id="status{{.color}}{{.position}}">
-  <div class="col-lg-1">{{.position}}</div>
+  <div class="col-lg-1 col-no-padding">
+    <div class="station-check" title="Pre-match check">{{.position}}</div>
+  </div>
   <div class="col-lg-3">
     <input type="number" class="team-number form-control"
       onchange="$('#substituteTeams').prop('disabled', false);">

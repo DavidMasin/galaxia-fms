@@ -1511,3 +1511,29 @@ default) adds the failing stations to the start conditions. Records from before 
 ./...` passes. In a browser against `-dev` with two simulated driver stations (254 at 12.6 V, 1114 at 11.4 V) and
 5987 with none: R1 green, R2 red on the battery, B1 red, empty stations unlit. The access point items were tested only
 in Go, not against a real VH-109.
+
+## 2026-12-02 Match logs by team, and a match export to send a team
+
+**Asked:** David chose every idea from the coordinator's list; this thread took two of them: match logs per team
+(voltage, packet loss and trip time for every match) and a replay and export of each match as a file per team. Other
+threads have the pre-match check, bandwidth limits, queuing and the audience display.
+
+**What was already there.** The arena already writes a CSV per team per play (`static/logs`, every 0.5 s: links,
+battery, lost packets, round trip, radio), Run → Match Logs shows them for scheduled matches with a connection
+report, and the journal keeps every bus event. Missing: a way to see one team across matches, any way to see test
+matches (they are not stored, so the per-match page could not find them), and a file to hand a team.
+
+**Done**
+- `/match_logs/team/<n>`: every play of a team, newest first, test matches included: verdict, lowest battery, time
+  under 7 V, packets lost, round trip average and worst, robot disconnected. Match Logs has a team picker.
+- `/match_logs/file/<log>`: the existing log page for any one play, which is how test matches are reached.
+- `/match_logs/file/<log>/export`: a zip with `replay.html` (self-contained, Chart.js inside, works offline: battery,
+  round trip and lost packets charts with phase marks, a play/scrub timeline showing links, mode, battery and the
+  events up to that moment), `telemetry.csv`, `events.jsonl` (the match's events from the journal: from the
+  countdown to the next match being loaded, or five minutes after it ended), `match.json` and a `README.txt`.
+- `/match_logs/export/<matchId>`: every team's plays of a scheduled match in one zip, a folder per team.
+- The CSV reading moved into `readMatchLogFile` so both pages share it. No change to what the arena records.
+
+**Checked.** New tests in `web/team_match_logs_test.go` (log names, picking a match's events out of the journal,
+the team page, both exports); `go test ./...` passes. In a browser against `-dev` with a synthetic 155 s test match:
+the team page, and the replay page at desktop and phone width, with no console errors.

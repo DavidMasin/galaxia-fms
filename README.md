@@ -37,6 +37,12 @@ robot during the match, or A-stops it before the match to sit out autonomous. Th
 buttons always win over it. Its buttons work for a referee's or admin's login, made from the display's own banner
 and kept for 16 hours; every press is logged and kept in the journal.
 
+Every robot's battery voltage, lost packets and round trip are logged every half second of every match, test
+matches included. Run → Match Logs shows them by match or by team (`/match_logs/team/<number>`), with a connection
+report for each match. Download there gives a zip file to send to a team: a replay page that opens in any browser
+without the FMS (charts, a timeline to play back, the field's events), the robot's log as CSV, the events of the
+match from the journal, and the result. "Download all" on a scheduled match gives every team's, a folder each.
+
 A read API, an event stream and data exports are under `/api/v1`, described in
 [docs/openapi.yaml](docs/openapi.yaml). Every event is also written to a file per day in a `journal` folder
 beside the database. Webhooks send the same events to a program of yours, signed and retried;

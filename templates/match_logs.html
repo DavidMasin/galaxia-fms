@@ -7,6 +7,14 @@ UI for listing matches and their logs.
 {{define "title"}}Match Logs{{end}}
 {{define "body"}}
 <div class="row">
+  <form class="d-flex flex-wrap align-items-center gap-2 mb-3" action="/match_logs/team" method="get">
+    <label for="teamLogs" class="fw-semibold">Logs by team</label>
+    <input id="teamLogs" name="team" type="number" min="1" class="form-control form-control-sm" style="width: 8em"
+      list="teamsWithLogs" placeholder="Team" required>
+    <datalist id="teamsWithLogs">{{range .Teams}}<option value="{{.}}">{{end}}</datalist>
+    <button type="submit" class="btn btn-primary btn-sm">Show</button>
+    {{range .Teams}}<a href="/match_logs/team/{{.}}" class="btn btn-outline-secondary btn-sm">{{.}}</a>{{end}}
+  </form>
   <ul class="nav nav-tabs">
     <li>
       <a href="#Practice" class="nav-link{{if eq .CurrentMatchType practiceMatch }} active{{end}}" data-bs-toggle="tab">
@@ -35,6 +43,7 @@ UI for listing matches and their logs.
             <th>Time</th>
             <th class="text-center">Red Alliance</th>
             <th class="text-center">Blue Alliance</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -63,6 +72,10 @@ UI for listing matches and their logs.
               <a href="/match_logs/{{$match.Id}}/B3/log" target="_blank"><b class="btn btn-primary btn-sm btn-logs">
                 {{index $match.BlueTeams 2}}
               </b></a>
+            </td>
+            <td class="bg-{{$match.ColorClass}} text-end">
+              <a href="/match_logs/export/{{$match.Id}}" class="btn btn-outline-secondary btn-sm"
+                title="Every team's logs and the match events, a folder per team">Download all</a>
             </td>
           </tr>
           {{end}}

@@ -15,6 +15,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 )
 
 // wifiScreen is a display a TV, laptop or phone on the field Wi-Fi can open, offered with its address and a QR code.
@@ -36,6 +37,24 @@ var wifiScreens = []wifiScreen{
 	{"Standings", "The rankings.", "/displays/rankings"},
 	{"Bracket", "The playoff bracket.", "/displays/bracket"},
 	{"Phones and tablets", "Galaxia's home page: scoring and referee panels and every display.", "/"},
+}
+
+// tabletScreens are the referee and scoring panels offered for phones and tablets on the field Wi-Fi: the head
+// referee's, a line referee's, and one per scoring panel of the game.
+func (web *Web) tabletScreens() []wifiScreen {
+	screens := []wifiScreen{
+		{"Head referee", "Sees every foul and who called it, reviews the score, gives cards and commits the match.",
+			"/panels/referee"},
+		{"Line referee", "Calls fouls from a phone and says when it is done. Open one on each referee's phone.",
+			"/panels/referee?hr=false"},
+	}
+	for _, panel := range web.arena.ScoringPanels() {
+		screens = append(screens, wifiScreen{
+			"Scoring: " + panel.Name, "The scoring panel for this position; it commits after the match.",
+			"/panels/scoring/" + url.PathEscape(panel.ID),
+		})
+	}
+	return screens
 }
 
 // fieldAddress is where a computer on the field network, the field Wi-Fi included, reaches Galaxia: the field
@@ -69,7 +88,12 @@ func (web *Web) displaysGetHandler(w http.ResponseWriter, r *http.Request) {
 		DisplayTypeNames map[field.DisplayType]string
 		FieldAddress     string
 		Screens          []wifiScreen
-	}{web.arena.EventSettings, field.DisplayTypeNames, fieldAddress(r.Host, addresses), wifiScreens}
+		Tablets          []wifiScreen
+		LoginsOn         bool
+	}{
+		web.arena.EventSettings, field.DisplayTypeNames, fieldAddress(r.Host, addresses), wifiScreens,
+		web.tabletScreens(), web.authEnabled(),
+	}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)

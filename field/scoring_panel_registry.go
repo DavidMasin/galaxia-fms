@@ -10,6 +10,11 @@ import (
 	"sync"
 )
 
+// LineRefereePosition is the position under which the line referees' tablets are registered: each says when it is
+// done calling fouls for the match, as a scoring panel commits. It cannot clash with a game's panel ids, which are
+// plain identifiers.
+const LineRefereePosition = "referee:line"
+
 type ScoringPanelRegistry struct {
 	scoringPanels map[string]map[*websocket.Websocket]bool // The score committed state for each panel.
 	mutex         sync.Mutex
@@ -70,6 +75,17 @@ func (registry *ScoringPanelRegistry) SetScoreCommitted(position string, ws *web
 	defer registry.mutex.Unlock()
 
 	registry.scoringPanels[position][ws] = true
+}
+
+// Sets the score committed state back to false for the given panel, as when a line referee calls another foul after
+// saying they were done.
+func (registry *ScoringPanelRegistry) ClearScoreCommitted(position string, ws *websocket.Websocket) {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+
+	if _, ok := registry.scoringPanels[position][ws]; ok {
+		registry.scoringPanels[position][ws] = false
+	}
 }
 
 // Removes a panel from the registry, referenced by its websocket pointer.

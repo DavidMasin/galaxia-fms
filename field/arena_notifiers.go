@@ -592,11 +592,21 @@ func (arena *Arena) generateScoringStatusMessage() any {
 		}
 	}
 
+	// The line referees' tablets, which say when they are done calling fouls. Nobody has to use one, so having none
+	// does not hold anything up.
+	lineReferees := positionStatus{
+		NumPanels:      arena.ScoringPanelRegistry.GetNumPanels(LineRefereePosition),
+		NumPanelsReady: arena.GetNumScoreCommitted(LineRefereePosition),
+	}
+	lineReferees.Ready = lineReferees.NumPanelsReady >= lineReferees.NumPanels
+
 	return &struct {
 		RefereeScoreReady bool
 		PositionStatuses  map[string]positionStatus
+		LineReferees      positionStatus
 	}{
 		arena.RefereeScoreReady(),
 		positionStatuses,
+		lineReferees,
 	}
 }

@@ -36,6 +36,27 @@ UI for configuring the field displays.
       </div>
       {{end}}
     </div>
+    <legend class="mt-4">Referee and scoring tablets</legend>
+    <p>
+      Phones and tablets on the same Wi-Fi open these the same way.{{if .LoginsOn}} Galaxia has logins, so each one
+      asks for a login with the referee or scorer role first (Setup &gt; Users).{{end}} A line referee's phone asks
+      for the referee's name, which the head referee sees beside each foul.
+    </p>
+    <div class="wifi-screens">
+      {{range .Tablets}}
+      <div class="wifi-screen card">
+        <div class="card-body">
+          <a class="wifi-screen-qr" href="{{$.FieldAddress}}{{.Path}}" data-url="{{$.FieldAddress}}{{.Path}}"
+            title="Scan to open {{.Name}}" target="_blank" rel="noopener"></a>
+          <div>
+            <div class="fw-bold">{{.Name}}</div>
+            <div class="small">{{.Detail}}</div>
+            <code class="small wifi-screen-url">{{$.FieldAddress}}{{.Path}}</code>
+          </div>
+        </div>
+      </div>
+      {{end}}
+    </div>
   </div>
 </div>
 <div class="row">

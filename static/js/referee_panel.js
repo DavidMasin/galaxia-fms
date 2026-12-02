@@ -1,14 +1,22 @@
 // Copyright 2023 Team 254. All Rights Reserved.
 // Author: pat@patfairbank.com (Patrick Fairbank)
 //
-// Client-side logic for the referee interface. The alliances, the foul types, the cards and the scoring elements a
+// Client-side logic for the referee panel. The alliances, the foul types, the cards and the scoring elements a
 // referee may change come from the active game (see game_view.js); nothing here names any of them.
+//
+// The panel is the head referee's unless its address says hr=false. A line referee's tablet only calls fouls,
+// corrects its own, and says when it is done; the head referee's panel also sees who called each foul, reviews the
+// score, gives cards and commits the match.
 
 var websocket;
 let foulsHashCode = 0;
 let scoreIsReady = false;
 let isPostMatch = false;
 let isPlayoff = false;
+
+const urlParams = new URLSearchParams(window.location.search);
+const isHeadReferee = urlParams.get("hr") !== "false";
+const nameStorageKey = "galaxia.refereeName";
 
 // What the server has told us so far. Messages can arrive in any order, so each handler stores what it was given and
 // the panel is drawn from whatever is there.
@@ -27,6 +35,11 @@ const maxListedChanges = 4;
 let changesSignature = "";
 let messageTimer = null;
 
+// Whether this line referee's tablet has said it is done with the match, and the foul ids already seen, so that a new
+// one can be shown as new.
+let saidDone = false;
+let seenFoulIds = null;
+
 // Returns the team at a robot position of an alliance as the match load message describes it, or null.
 const teamObjectAt = function (allianceId, robot) {
   if (lastMatchLoad === null) {
@@ -42,12 +55,16 @@ const teamAt = function (allianceId, robot) {
 };
 
 // Returns the alliance's part of the latest score if it belongs to the game the panel was drawn from, or null.
-const allianceState = function (allianceId) {
+const allianceScore = function (allianceId) {
   if (lastScore === null || !GameView.isReady() || lastScore.gameHash !== GameView.view.hash) {
     return null;
   }
-  const alliance = lastScore.alliances[allianceId];
-  return alliance ? alliance.state : null;
+  return lastScore.alliances[allianceId] || null;
+};
+
+const allianceState = function (allianceId) {
+  const score = allianceScore(allianceId);
+  return score ? score.state : null;
 };
 
 const getClock = function () {
@@ -62,18 +79,29 @@ const getClock = function () {
   };
 };
 
-// Shows a message at the top of the panel for a few seconds.
-const showMessage = function (text) {
+// Shows a message at the top of the panel for a few seconds. ok marks a confirmation rather than a refusal.
+const showMessage = function (text, ok) {
   window.clearTimeout(messageTimer);
-  $("#panelMessage").text(text).show();
+  $("#panelMessage").text(text).toggleClass("ok", ok === true).show();
   messageTimer = window.setTimeout(function () {
     $("#panelMessage").hide();
-  }, 5000);
+  }, ok === true ? 2000 : 5000);
+};
+
+// A short buzz, where the phone can, so that a referee watching the field knows the press counted.
+const buzz = function () {
+  if (navigator.vibrate) {
+    navigator.vibrate(40);
+  }
 };
 
 // Sends a foul of the given type against an alliance to the server to add it to the list.
 const addFoul = function (allianceId, foulType) {
   websocket.send("foul", {alliance: allianceId, type: foulType});
+  buzz();
+  const alliance = GameView.alliance(allianceId);
+  const type = GameView.foulType(foulType);
+  showMessage(`${type ? type.name : foulType}: ${alliance ? alliance.name : allianceId}`, true);
 };
 
 // Changes the type, the robot or the rule of a foul. changed holds the properties to change.
@@ -95,6 +123,49 @@ const updateFoul = function (allianceId, foulId, changed) {
 // Removes the foul with the given id from the list.
 const removeFoul = function (allianceId, foulId) {
   websocket.send("foul", {alliance: allianceId, remove: foulId});
+};
+
+// Tells the head referee that this line referee has called every foul of the match.
+const sayDone = function () {
+  websocket.send("done");
+  saidDone = true;
+  buzz();
+  renderDone();
+};
+
+// Asks the line referee for the name the head referee sees beside their fouls.
+const askName = function () {
+  const choices = $("#nameChoices").empty();
+  if (GameView.isReady()) {
+    GameView.alliances().forEach(function (alliance) {
+      const side = alliance.name + " side";
+      choices.append($("<button type='button'></button>").text(side).on("click", function () { setName(side); }));
+    });
+  }
+  $("#nameInput").val(urlParams.get("name") || "");
+  // Through Bootstrap itself: its jQuery plugin may not be there yet when the page has just loaded.
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("nameDialog")).show();
+};
+
+// Keeps the line referee's name in the address, which the server reads, and on this tablet for next time.
+const setName = function (name) {
+  name = (name || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  if (name === "") {
+    $("#nameInput").focus();
+    return;
+  }
+  try {
+    window.localStorage.setItem(nameStorageKey, name);
+  } catch (e) {
+    // Without storage the name is asked for again next time.
+  }
+  if (name === urlParams.get("name")) {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("nameDialog")).hide();
+    return;
+  }
+  urlParams.set("name", name);
+  // The connection names the referee when it opens, so a new name needs a new one.
+  window.location.replace(window.location.pathname + "?" + urlParams.toString());
 };
 
 // Returns the card to ask for when a team's card button is pressed: the cards of the game are stepped through in
@@ -165,13 +236,42 @@ var signalReset = function () {
   websocket.send("signalReset");
 };
 
-// Shows confirmation modal if not all scores are ready, otherwise directly commits and posts.
+// Returns what the head referee is still waiting for before committing: scoring panels that have not committed and
+// line referees who have not said they are done.
+const waitingFor = function () {
+  const data = lastScoringStatus;
+  const waiting = [];
+  if (data === null || !GameView.isReady()) {
+    return waiting;
+  }
+  ScoreControls.panels(GameView.view).forEach(function (panel) {
+    const status = data.PositionStatuses[panel.id];
+    if (status && !status.Ready) {
+      waiting.push(status.NumPanels === 0 ? `${panel.name}: no tablet open` :
+        `${panel.name}: ${status.NumPanelsReady} of ${status.NumPanels} committed`);
+    }
+  });
+  const lineReferees = data.LineReferees;
+  if (lineReferees && !lineReferees.Ready) {
+    waiting.push(`Line referees: ${lineReferees.NumPanelsReady} of ${lineReferees.NumPanels} done`);
+  }
+  return waiting;
+};
+
+// Shows a confirmation if anyone is not done yet, and otherwise commits and posts straight away.
 var confirmCommit = function () {
-  if (scoreIsReady) {
+  if (!isPostMatch) {
+    return;
+  }
+  const waiting = waitingFor();
+  if (waiting.length === 0) {
     commitAndPost();
     return;
   }
-
+  const list = $("#confirmCommitWaiting").empty();
+  waiting.forEach(function (text) {
+    list.append($("<li></li>").text(text));
+  });
   $("#confirmCommit").modal("show");
 };
 
@@ -186,8 +286,8 @@ const panelAlliances = function () {
   return GameView.alliances().slice().reverse();
 };
 
-// Builds everything that depends on the game: the card buttons, the foul buttons and the scoring controls. Called
-// when the game arrives or changes and when a match is loaded.
+// Builds everything that depends on the game: the card buttons, the foul buttons, the review and the scoring
+// controls. Called when the game arrives or changes and when a match is loaded.
 const rebuild = function () {
   if (!GameView.isReady()) {
     return;
@@ -197,56 +297,74 @@ const rebuild = function () {
   // One box of card buttons per alliance: a button for the alliance as a whole, which is used in the playoffs,
   // and one for each station.
   const cardsContainer = $("#allianceCards").empty();
-  GameView.alliances().forEach(function (alliance, index) {
+  panelAlliances().forEach(function (alliance) {
+    const index = GameView.allianceIndex(alliance.id);
     const box = $("<div class='alliance-cards'></div>").attr("data-alliance-index", index).appendTo(cardsContainer);
     const allianceButton = $("<button type='button' class='team-card playoff-alliance-card'></button>")
       .attr("data-alliance", alliance.id).attr("data-position", 0);
     allianceButton.on("click", function () { pressCardButton(this); });
     box.append(allianceButton);
     for (let position = 1; position <= view.allianceSize; position++) {
-      const stationButton = $("<div class='team-card station-card'></div>").attr("data-alliance", alliance.id)
-        .attr("data-position", position).attr("data-station", ScoreControls.stationId(index, position));
+      const stationButton = $("<button type='button' class='team-card station-card'></button>")
+        .attr("data-alliance", alliance.id).attr("data-position", position)
+        .attr("data-station", ScoreControls.stationId(index, position));
       stationButton.on("click", function () { pressCardButton(this); });
       box.append(stationButton);
     }
   });
 
-  // One button per alliance and type of foul.
+  // One column of foul buttons per alliance, one button per type of foul.
   const foulButtons = $("#foulButtons").empty();
   panelAlliances().forEach(function (alliance) {
-    const row = $("<div class='foul-button-row'></div>").appendTo(foulButtons);
+    const column = $("<div class='foul-column'></div>").attr("data-alliance-index", GameView.allianceIndex(alliance.id))
+      .appendTo(foulButtons);
+    column.append($("<div class='foul-column-title'></div>").text(alliance.name));
     view.foulTypes.forEach(function (foulType) {
-      const button = $("<div class='foul-button'></div>").attr("data-alliance-index", GameView.allianceIndex(alliance.id))
-        .text(alliance.name + " " + foulType.name);
+      const button = $("<button type='button' class='foul-button'></button>").text(foulType.name)
+        .attr("title", `${foulType.name} by ${alliance.name}`);
       button.on("click", function () { addFoul(alliance.id, foulType.id); });
-      row.append(button);
+      column.append(button);
     });
+  });
+
+  // One box per alliance for the review of the score.
+  const review = $("#reviewAlliances").empty();
+  panelAlliances().forEach(function (alliance) {
+    review.append(
+      $("<div class='review-alliance'></div>").attr("data-alliance-index", GameView.allianceIndex(alliance.id))
+        .attr("data-alliance", alliance.id)
+        .append($("<div class='review-name'></div>").text(alliance.name))
+        .append($("<div class='review-score'>-</div>"))
+        .append($("<ul class='review-rows'></ul>"))
+    );
   });
 
   // The scoring elements a referee may change, for the field and then for each alliance.
   const elementsContainer = $("#refereeElements").empty();
   controls = [];
-  const refereeElements = view.elements.filter(function (element) {
-    return !element.hidden && element.edit.includes("referee");
-  }).sort(function (a, b) {
-    return a.order - b.order;
-  });
-  const sendScore = function (command) {
-    websocket.send("score", command);
-  };
-  const fieldElements = refereeElements.filter(function (element) { return element.scope === "field"; });
-  const allianceElements = refereeElements.filter(function (element) { return element.scope !== "field"; });
-  if (fieldElements.length > 0) {
-    controls = controls.concat(
-      ScoreControls.buildSection(elementsContainer, {allianceId: "", elements: fieldElements}, teamAt, sendScore)
-    );
-  }
-  if (allianceElements.length > 0) {
-    panelAlliances().forEach(function (alliance) {
-      controls = controls.concat(ScoreControls.buildSection(
-        elementsContainer, {allianceId: alliance.id, elements: allianceElements}, teamAt, sendScore
-      ));
+  if (isHeadReferee) {
+    const refereeElements = view.elements.filter(function (element) {
+      return !element.hidden && element.edit.includes("referee");
+    }).sort(function (a, b) {
+      return a.order - b.order;
     });
+    const sendScore = function (command) {
+      websocket.send("score", command);
+    };
+    const fieldElements = refereeElements.filter(function (element) { return element.scope === "field"; });
+    const allianceElements = refereeElements.filter(function (element) { return element.scope !== "field"; });
+    if (fieldElements.length > 0) {
+      controls = controls.concat(
+        ScoreControls.buildSection(elementsContainer, {allianceId: "", elements: fieldElements}, teamAt, sendScore)
+      );
+    }
+    if (allianceElements.length > 0) {
+      panelAlliances().forEach(function (alliance) {
+        controls = controls.concat(ScoreControls.buildSection(
+          elementsContainer, {allianceId: alliance.id, elements: allianceElements}, teamAt, sendScore
+        ));
+      });
+    }
   }
 
   foulsHashCode = 0;
@@ -261,6 +379,9 @@ const refresh = function () {
   const clock = getClock();
   isPostMatch = clock.state === "POST_MATCH";
   isPlayoff = lastMatchLoad !== null && lastMatchLoad.Match.Type === matchTypePlayoff;
+
+  // A foul can be called from the start of the match until it is committed.
+  $(".foul-button").prop("disabled", clock.state === "PRE_MATCH" || clock.state === "COUNTDOWN");
 
   let title = "Cards";
   if (!isPostMatch) {
@@ -309,9 +430,14 @@ const refresh = function () {
   const newFoulsHashCode = hashObject([fouls, lastMatchLoad === null ? null : lastMatchLoad.Teams]);
   if (newFoulsHashCode !== foulsHashCode) {
     foulsHashCode = newFoulsHashCode;
-    fetch("/panels/referee/foul_list")
+    const count = fouls.reduce(function (total, list) { return total + list.length; }, 0);
+    $("#foulCount").text(count > 0 ? `(${count})` : "");
+    fetch("/panels/referee/foul_list" + window.location.search)
       .then(response => response.text())
-      .then(html => $("#foulList").html(html));
+      .then(function (html) {
+        $("#foulList").html(html);
+        markNewFouls();
+      });
   }
 
   // Scoring controls.
@@ -320,8 +446,73 @@ const refresh = function () {
     const raw = ScoreControls.rawValue(score, entry.element, entry.allianceId, entry.robot);
     entry.control.update(raw, score !== null && ScoreControls.editable(entry.element, "referee", clock), clock);
   });
+  renderReview();
   renderChanges();
   renderScoringStatus();
+  renderDone();
+};
+
+// Briefly outlines the fouls that were not in the list last time it was drawn, so that a referee sees where the
+// foul they just called went.
+const markNewFouls = function () {
+  const ids = $("#foulList .foul").map(function () { return $(this).attr("data-foul-id"); }).get();
+  if (seenFoulIds !== null) {
+    ids.forEach(function (id) {
+      if (!seenFoulIds.has(id)) {
+        $(`#foulList .foul[data-foul-id="${id}"]`).addClass("new");
+      }
+    });
+  }
+  seenFoulIds = new Set(ids);
+};
+
+// Shows each alliance's score as it stands, with its breakdown and the points it gets from the other alliances'
+// fouls, for the head referee to check before committing.
+const renderReview = function () {
+  if (!isHeadReferee) {
+    return;
+  }
+  GameView.alliances().forEach(function (alliance) {
+    const box = $(`.review-alliance[data-alliance="${alliance.id}"]`);
+    const score = allianceScore(alliance.id);
+    if (score === null) {
+      box.find(".review-score").text("-");
+      box.find(".review-rows").empty();
+      return;
+    }
+    box.find(".review-score").text(formatPoints(score.score));
+    const rows = box.find(".review-rows").empty();
+    (score.breakdown || []).forEach(function (row) {
+      rows.append($("<li></li>").append($("<span></span>").text(row.name))
+        .append($("<span></span>").text(formatPoints(row.value))));
+    });
+    const fouls = (score.state && score.state.fouls) || [];
+    const byType = {};
+    fouls.forEach(function (foul) {
+      byType[foul.type] = (byType[foul.type] || 0) + 1;
+    });
+    const called = Object.keys(byType).map(function (typeId) {
+      const type = GameView.foulType(typeId);
+      return `${byType[typeId]} ${type ? type.name : typeId}`;
+    });
+    rows.append($("<li class='review-fouls'></li>")
+      .append($("<span></span>").text(called.length > 0 ? "Called: " + called.join(", ") : "No fouls called"))
+      .append($("<span></span>")));
+    const cards = Object.entries((score.state && score.state.cards) || {}).filter(function (entry) {
+      return entry[1];
+    }).map(function (entry) {
+      const card = GameView.card(entry[1]);
+      const team = teamAt(alliance.id, parseInt(entry[0]));
+      return `${team || "#" + entry[0]} ${card ? card.name : entry[1]}`;
+    });
+    if (cards.length > 0) {
+      rows.append($("<li></li>").append($("<span></span>").text("Cards: " + cards.join(", "))).append("<span></span>"));
+    }
+  });
+};
+
+const formatPoints = function (points) {
+  return Number.isInteger(points) ? String(points) : points.toFixed(1);
 };
 
 // Shows a card on a team's button: the button takes the colour the game gives the card.
@@ -334,7 +525,7 @@ const setCardAppearance = function (button, cardId) {
 
 // Lists the latest changes to the scoring elements shown here, newest first, each with a button to undo it.
 const renderChanges = function () {
-  if (!GameView.isReady()) {
+  if (!GameView.isReady() || !isHeadReferee) {
     return;
   }
   const clock = getClock();
@@ -370,16 +561,13 @@ const renderChanges = function () {
   });
 };
 
-// Shows which scoring panels have committed, with one badge per panel position of the game.
+// Shows which scoring panels have committed and how many line referees are done, one badge each.
 const renderScoringStatus = function () {
   const data = lastScoringStatus;
-  if (data === null || !GameView.isReady()) {
+  if (data === null || !GameView.isReady() || !isHeadReferee) {
     return;
   }
-  if (data.RefereeScoreReady) {
-    $("#commitButton").attr("data-enabled", false);
-  }
-  const container = $("#scoringStatuses").empty();
+  const container = $("#readiness").empty();
   ScoreControls.panels(GameView.view).forEach(function (panel) {
     const status = data.PositionStatuses[panel.id];
     if (!status) {
@@ -390,17 +578,50 @@ const renderScoringStatus = function () {
         .attr("data-present", status.NumPanels > 0).attr("data-ready", status.Ready)
     );
   });
+  const lineReferees = data.LineReferees;
+  if (lineReferees) {
+    container.append(
+      $("<div class='scoring-status'></div>")
+        .text(`Line referees ${lineReferees.NumPanelsReady}/${lineReferees.NumPanels} done`)
+        .attr("data-present", lineReferees.NumPanels > 0).attr("data-ready", lineReferees.Ready)
+    );
+  }
 
-  scoreIsReady = Object.values(data.PositionStatuses).every(status => status.Ready);
+  scoreIsReady = waitingFor().length === 0;
+  if (data.RefereeScoreReady) {
+    $("#commitButton").attr("data-enabled", false);
+  }
 
-  // Make the button visually distinct if not all refs have committed.
-  // HR can still press the button with confirm modal.
-  $("#commitButton").toggleClass("disabled", !scoreIsReady);
+  // Make the button visually distinct if not everyone is done. The head referee can still press it, and is asked
+  // to confirm.
+  $("#commitButton").toggleClass("waiting", !scoreIsReady);
+};
+
+// Shows a line referee whether they can say they are done, and whether they have.
+const renderDone = function () {
+  if (isHeadReferee) {
+    return;
+  }
+  const button = $("#doneButton");
+  button.prop("disabled", !isPostMatch);
+  button.attr("data-done", isPostMatch && saidDone);
+  if (!isPostMatch) {
+    button.text("Done calling fouls");
+    $("#doneStatus").text("Say you are done once the match is over, so the head referee knows every foul is in.");
+  } else if (saidDone) {
+    button.text("Done ✓");
+    $("#doneStatus").text("The head referee can see you are done. Calling or changing a foul takes that back.");
+  } else {
+    button.text("Done calling fouls");
+    $("#doneStatus").text("The match is over. Press this once every foul you saw is in.");
+  }
 };
 
 // Handles a websocket message to update the teams for the current match.
 var handleMatchLoad = function (data) {
   lastMatchLoad = data;
+  saidDone = false;
+  seenFoulIds = null;
   $("#matchName").text(data.Match.LongName);
   rebuild();
 };
@@ -408,6 +629,12 @@ var handleMatchLoad = function (data) {
 // Handles a websocket message to update the match status.
 const handleMatchTime = function (data) {
   lastMatchTime = data;
+  translateMatchTime(data, function (matchState, matchStateText, countdownSec, phase) {
+    $("#matchState").text(matchStateText);
+    $("#phaseName").text(phase === null ? "" : phase.name);
+    $("#matchTime").text(matchState === "IN_MATCH" || matchState === "TIMEOUT_ACTIVE" ?
+      getCountdownString(countdownSec) : "");
+  });
   refresh();
 };
 
@@ -438,6 +665,12 @@ const handleScoreChange = function (data) {
     });
     changes = changes.slice(-maxStoredChanges);
   }
+  // A line referee who changes a foul after saying they were done is not done any more; the server says the same.
+  if (!isHeadReferee && saidDone && data.change.element === "foul" && data.change.source &&
+    data.change.source.name === urlParams.get("name")) {
+    saidDone = false;
+    renderDone();
+  }
   renderChanges();
 };
 
@@ -462,16 +695,8 @@ const hashObject = function (object) {
   return h;
 };
 
-$(function () {
-  // Read the configuration for this display from the URL query string.
-  var urlParams = new URLSearchParams(window.location.search);
-  $(".headRef-dependent").attr("data-hr", urlParams.get("hr"));
-  $("#panelMessage").hide();
-
-  // Draw the panel when the game arrives, and again whenever it changes.
-  GameView.onChange(rebuild);
-
-  // Set up the websocket back to the server.
+// Opens the connection to the server, which reads from the address whose panel this is.
+const connect = function () {
   websocket = new CheesyWebsocket("/panels/referee/websocket", {
     game: function (event) {
       handleGame(event.data);
@@ -499,4 +724,50 @@ $(function () {
       showMessage(event.data);
     },
   });
+};
+
+$(function () {
+  $("body").addClass(isHeadReferee ? "head-referee" : "line-referee");
+  $("#panelMessage").hide();
+
+  // Draw the panel when the game arrives, and again whenever it changes.
+  GameView.onChange(rebuild);
+
+  if (isHeadReferee) {
+    connect();
+    return;
+  }
+
+  // A line referee's tablet is named so the head referee knows who called what. A name given before on this tablet is
+  // used again.
+  $("#nameInput").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      setName($(this).val());
+    }
+  });
+  let name = urlParams.get("name");
+  if (!name) {
+    try {
+      name = window.localStorage.getItem(nameStorageKey);
+    } catch (e) {
+      name = null;
+    }
+    if (name) {
+      urlParams.set("name", name);
+      window.history.replaceState(null, "", window.location.pathname + "?" + urlParams.toString());
+    }
+  }
+  $("#refereeName").text(name || "Line referee");
+  connect();
+  if (!name) {
+    // The alliances are offered as names once the game has arrived.
+    askName();
+    GameView.onChange(function () {
+      if ($("#nameDialog").hasClass("show")) {
+        const typed = $("#nameInput").val();
+        askName();
+        $("#nameInput").val(typed);
+      }
+    });
+  }
 });

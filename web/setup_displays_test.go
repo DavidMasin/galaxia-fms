@@ -23,6 +23,10 @@ func TestSetupDisplays(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Open a display on a TV, laptop or phone")
 	assert.Contains(t, recorder.Body.String(), `:8080/displays/audience?background=%23000"`)
 	assert.Contains(t, recorder.Body.String(), "qrcode-generator")
+	// So do the referee tablets and one scoring panel per position of the game.
+	assert.Contains(t, recorder.Body.String(), `:8080/panels/referee"`)
+	assert.Contains(t, recorder.Body.String(), `:8080/panels/referee?hr=false"`)
+	assert.Contains(t, recorder.Body.String(), `:8080/panels/scoring/red_near"`)
 }
 
 func TestFieldAddress(t *testing.T) {

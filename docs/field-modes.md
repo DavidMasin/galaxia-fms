@@ -300,6 +300,11 @@ Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: s
 displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
 a light) that can never start a match ([devices.md](devices.md#phones-and-tablets-as-field-elements)).
 
+Referee tablets: the head referee opens `/panels/referee` (every foul and who called it, the score to review,
+cards, Commit & Post) and each line referee `/panels/referee?hr=false` on their phone, which asks for their name
+once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup > Displays have QR codes for both; Setup >
+Displays also has one per scoring panel. If Galaxia has logins, each phone logs in once with the referee role.
+
 ### Screens on the Wi-Fi: the audience display on a TV
 
 The same Wi-Fi serves screens. A TV, projector laptop or phone that joins `galaxia-devices` opens the audience

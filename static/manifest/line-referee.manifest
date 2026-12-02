@@ -1,0 +1,13 @@
+{
+  "name": "Line referee",
+  "icons": [
+    {
+      "src": "/static/img/panel-icon.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "scope": "/panels/referee",
+  "start_url": "/panels/referee?hr=false",
+  "display": "standalone"
+}

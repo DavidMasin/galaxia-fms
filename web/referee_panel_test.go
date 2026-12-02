@@ -9,6 +9,8 @@ import (
 	"github.com/DavidMasin/galaxia-fms/websocket"
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -377,4 +379,123 @@ func TestRefereePanelWebsocketPlayoffCards(t *testing.T) {
 	ws.Write("card", map[string]any{"alliance": "red", "robot": 2, "card": "yellow"})
 	assert.Eventually(t, func() bool { return len(cards("red")) == 1 }, time.Second, 10*time.Millisecond)
 	assert.Equal(t, map[int]string{2: "yellow"}, cards("red"))
+}
+
+func TestRefereePanelLineReferees(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Nil(t, web.arena.LoadMatch(&model.Match{Type: model.Test, ShortName: "T", Red1: 256, Blue1: 1680}))
+
+	server, wsUrl := web.startTestServer()
+	defer server.Close()
+	dial := func(query string) *websocket.Websocket {
+		conn, _, err := gorillawebsocket.DefaultDialer.Dial(wsUrl+"/panels/referee/websocket"+query, nil)
+		assert.Nil(t, err)
+		t.Cleanup(func() { conn.Close() })
+		ws := websocket.NewTestWebsocket(conn)
+		readWebsocketType(t, ws, "game")
+		return ws
+	}
+	lineReferees := func() (int, int) {
+		var numPanels, numDone int
+		web.arena.Do(func() {
+			numPanels = web.arena.ScoringPanelRegistry.GetNumPanels(field.LineRefereePosition)
+			numDone = web.arena.ScoringPanelRegistry.GetNumScoreCommitted(field.LineRefereePosition)
+		})
+		return numPanels, numDone
+	}
+
+	// Each line referee's tablet is counted; the head referee's is not.
+	headRef := dial("")
+	nearRef := dial("?hr=false&name=Red%20%20side%20")
+	farRef := dial("?hr=false&name=Blue%20side")
+	assert.Eventually(t, func() bool { n, _ := lineReferees(); return n == 2 }, time.Second, 10*time.Millisecond)
+
+	// A line referee calls fouls, which are credited to them by name.
+	startTestMatch(t, web)
+	nearRef.Write("foul", map[string]any{"alliance": "red", "type": "major"})
+	assert.Eventually(
+		t, func() bool { return len(liveState(t, web).Alliances["red"].Fouls) == 1 }, time.Second, 10*time.Millisecond,
+	)
+	farRef.Write("foul", map[string]any{"alliance": "blue", "type": "minor"})
+	assert.Eventually(
+		t,
+		func() bool {
+			state := liveState(t, web)
+			return len(state.Alliances["red"].Fouls) == 1 && len(state.Alliances["blue"].Fouls) == 1
+		},
+		time.Second,
+		10*time.Millisecond,
+	)
+	state := liveState(t, web)
+	redFoul, blueFoul := state.Alliances["red"].Fouls[0].ID, state.Alliances["blue"].Fouls[0].ID
+
+	// The head referee's list says who called each foul and lets them change any of them; a line referee's only
+	// lets them change their own. The newest foul comes first.
+	body := web.getHttpResponse("/panels/referee/foul_list").Body.String()
+	assert.Contains(t, body, `class="foul-caller">Red side<`)
+	assert.Contains(t, body, `class="foul-caller">Blue side<`)
+	assert.NotContains(t, body, `data-editable="false"`)
+	assert.Less(t, strings.Index(body, "Blue side"), strings.Index(body, "Red side"))
+	body = web.getHttpResponse("/panels/referee/foul_list?hr=false&name=Red%20side").Body.String()
+	assert.Equal(t, 1, strings.Count(body, `data-editable="true"`))
+	assert.Equal(t, 1, strings.Count(body, `data-editable="false"`))
+	assert.Equal(t, 1, strings.Count(body, `class="delete-button"`))
+
+	// A line referee cannot change another's call, nor do what only the head referee does.
+	nearRef.Write("foul", map[string]any{"alliance": "blue", "remove": blueFoul})
+	assert.Contains(t, readWebsocketUntil(t, nearRef, "error"), "Only the head referee can change a foul")
+	nearRef.Write("card", map[string]any{"alliance": "red", "robot": 1, "card": "yellow"})
+	assert.Contains(t, readWebsocketUntil(t, nearRef, "error"), "Only the head referee's panel")
+	nearRef.Write("commitAndPost", nil)
+	assert.Contains(t, readWebsocketUntil(t, nearRef, "error"), "Only the head referee's panel")
+	// Their own call they can correct; it stays theirs.
+	nearRef.Write("foul", map[string]any{"alliance": "red", "update": redFoul, "type": "major", "robot": 1})
+	assert.Eventually(
+		t, func() bool { return liveState(t, web).Alliances["red"].Fouls[0].Robot == 1 }, time.Second, 10*time.Millisecond,
+	)
+	body = web.getHttpResponse("/panels/referee/foul_list?hr=false&name=Red%20side").Body.String()
+	assert.Equal(t, 1, strings.Count(body, `data-editable="true"`))
+
+	// Done only counts once the match is over.
+	nearRef.Write("done", nil)
+	assert.Contains(t, readWebsocketUntil(t, nearRef, "error"), "not over")
+	endTestMatch(web)
+	nearRef.Write("done", nil)
+	farRef.Write("done", nil)
+	assert.Eventually(t, func() bool { _, done := lineReferees(); return done == 2 }, time.Second, 10*time.Millisecond)
+	status := readWebsocketUntil(t, headRef, "scoringStatus").(map[string]any)
+	for status["LineReferees"].(map[string]any)["NumPanelsReady"].(float64) < 2 {
+		status = readWebsocketUntil(t, headRef, "scoringStatus").(map[string]any)
+	}
+	assert.Equal(t, true, status["LineReferees"].(map[string]any)["Ready"])
+
+	// Calling another foul after saying done takes it back.
+	farRef.Write("foul", map[string]any{"alliance": "blue", "type": "minor"})
+	assert.Eventually(t, func() bool { _, done := lineReferees(); return done == 1 }, time.Second, 10*time.Millisecond)
+
+	// The head referee commits; the next match starts with nobody done.
+	headRef.Write("commitAndPost", nil)
+	assert.Eventually(
+		t, locked(web, func() bool { return web.arena.MatchState == field.PreMatch }), time.Second, 10*time.Millisecond,
+	)
+	assert.Eventually(t, func() bool { _, done := lineReferees(); return done == 0 }, time.Second, 10*time.Millisecond)
+}
+
+func TestRefereePanelRole(t *testing.T) {
+	for _, test := range []struct {
+		query string
+		head  bool
+		name  string
+	}{
+		{"", true, "Head referee"},
+		{"?hr=true", true, "Head referee"},
+		{"?hr=false", false, "Line referee"},
+		{"?hr=false&name=%20Red%20%20near%20", false, "Red near"},
+		{"?hr=false&name=" + strings.Repeat("%C3%A9", 40), false, strings.Repeat("é", maxRefereeNameLength)},
+	} {
+		request := httptest.NewRequest("GET", "/panels/referee"+test.query, nil)
+		role := refereePanelRoleOf(request)
+		assert.Equal(t, test.head, role.HeadReferee, test.query)
+		assert.Equal(t, test.name, role.Name, test.query)
+	}
 }

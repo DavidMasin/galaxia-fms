@@ -1,0 +1,25 @@
+/* The practice queue's join page and operator page. Alliance colours come from the game (game_view.js). */
+
+.queue-join {
+  min-height: 100vh;
+}
+.queue-teams {
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+.queue-alliance {
+  white-space: nowrap;
+}
+.queue-vs {
+  font-weight: normal;
+  opacity: 0.6;
+  margin: 0 0.25em;
+}
+.queue-mine {
+  border-left: 4px solid var(--bs-success);
+}
+.queue-qr svg {
+  width: 100%;
+  height: auto;
+  background: #fff;
+}

@@ -282,3 +282,13 @@ $(function () {
     }
   });
 });
+
+// Draws the QR code of each display a screen on the field Wi-Fi can open.
+$(function () {
+  $(".wifi-screen-qr").each(function () {
+    const qr = qrcode(0, "M");
+    qr.addData($(this).data("url"));
+    qr.make();
+    $(this).html(qr.createSvgTag({cellSize: 4, margin: 2, scalable: true}));
+  });
+});

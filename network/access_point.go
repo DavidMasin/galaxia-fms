@@ -36,6 +36,7 @@ type AccessPoint struct {
 	// Whether a team stays on the access point when its station empties, until another team takes the station.
 	keepTeams        bool
 	Status           string
+	Version          string // The firmware version the access point last reported, such as VH-109_AP_PRACTICE_1.2.9.
 	TeamWifiStatuses [6]*TeamWifiStatus
 	// What the access point was last asked for, and whether it has been asked for anything yet.
 	lastConfiguredTeams   [6]*model.Team
@@ -69,6 +70,7 @@ type stationConfiguration struct {
 type accessPointStatus struct {
 	Channel         int                       `json:"channel"`
 	Status          string                    `json:"status"`
+	Version         string                    `json:"version"`
 	StationStatuses map[string]*stationStatus `json:"stationStatuses"`
 }
 
@@ -110,6 +112,7 @@ func (ap *AccessPoint) SetSettings(
 	ap.networkSecurityEnabled = networkSecurityEnabled
 	ap.keepTeams = keepTeams
 	ap.Status = "UNKNOWN"
+	ap.Version = ""
 	ap.TeamWifiStatuses = wifiStatuses
 	ap.revision++
 }
@@ -128,6 +131,13 @@ func (ap *AccessPoint) GetStatus() string {
 	ap.mutex.Lock()
 	defer ap.mutex.Unlock()
 	return ap.Status
+}
+
+// GetVersion returns the firmware version the access point last reported, or "" if it has not reported one.
+func (ap *AccessPoint) GetVersion() string {
+	ap.mutex.Lock()
+	defer ap.mutex.Unlock()
+	return ap.Version
 }
 
 // Snapshot returns a copy of what the access point last reported about each station's radio link, in the order red
@@ -297,6 +307,7 @@ func (ap *AccessPoint) updateMonitoring() error {
 	ap.mutex.Lock()
 	defer ap.mutex.Unlock()
 	ap.revision++
+	ap.Version = apStatus.Version
 	if ap.Status != apStatus.Status {
 		log.Printf("Access point status changed from %s to %s.", ap.Status, apStatus.Status)
 		ap.Status = apStatus.Status

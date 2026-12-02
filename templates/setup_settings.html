@@ -555,6 +555,35 @@ UI for configuring event settings.
               </div>
             </fieldset>
             <fieldset class="mb-4">
+              <legend>Pre-Match Check</legend>
+              <p>Match Play shows one light per station before a match: green when the driver station is connected in
+                the right station, the robot's radio and the robot are linked, the battery reads at least the voltage
+                below, and (when Galaxia sets up the access point) the access point is active on the firmware below
+                with the team's network. A bypassed or empty station has no light.</p>
+              <div class="row mb-3">
+                <label class="col-lg-6 control-label" for="preMatchMinBatteryVolts">Lowest battery (V)</label>
+                <div class="col-lg-6">
+                  <input type="number" class="form-control" id="preMatchMinBatteryVolts" name="preMatchMinBatteryVolts"
+                    min="0" max="20" step="0.1" value="{{.PreMatchMinBatteryVolts}}" placeholder="0 to leave out">
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label class="col-lg-6 control-label" for="preMatchApFirmware">Access point firmware contains</label>
+                <div class="col-lg-6">
+                  <input type="text" class="form-control" id="preMatchApFirmware" name="preMatchApFirmware"
+                    value="{{.PreMatchApFirmware}}" placeholder="Empty: any firmware">
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label class="col-lg-8 control-label" for="preMatchCheckRequired">A red light stops the match from
+                  starting</label>
+                <div class="col-lg-1 checkbox">
+                  <input type="checkbox" id="preMatchCheckRequired" name="preMatchCheckRequired"
+                    {{if .PreMatchCheckRequired}} checked{{end}}>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="mb-4">
               <legend>Driver Stations in Control</legend>
               <p>For practice on the field network: the FMS turns driver stations away, so each Driver Station enables
                 and disables its own robot as it does away from a field. The access point and switch stay set up for the
@@ -925,7 +954,7 @@ UI for configuring event settings.
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-hidden="true"></button>
       </div>
       <div class="modal-body">
-        <p>Are you sure you want to clear all practice match data?</p>
+        <p>Are you sure you want to clear all practice match data? This also empties the practice queue.</p>
         <p>The database will automatically be backed up.</p>
       </div>
       <div class="modal-footer">

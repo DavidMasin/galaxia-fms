@@ -70,6 +70,9 @@ func newHP1700(profile *Profile) *HP1700 {
 const (
 	oidSysDescr        = ".1.3.6.1.2.1.1.1.0"
 	oidSysName         = ".1.3.6.1.2.1.1.5.0"
+	oidSysUpTime       = ".1.3.6.1.2.1.1.3.0"
+	oidIfInErrors      = ".1.3.6.1.2.1.2.2.1.14"
+	oidIfOutErrors     = ".1.3.6.1.2.1.2.2.1.20"
 	oidIfAdminStatus   = ".1.3.6.1.2.1.2.2.1.7"
 	oidIfOperStatus    = ".1.3.6.1.2.1.2.2.1.8"
 	oidIfSpeed         = ".1.3.6.1.2.1.2.2.1.5"
@@ -173,6 +176,31 @@ func (driver *HP1700) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
 			}
 		}
 	}
+	// The error counters and the switch's uptime are for the Health tab; a switch that does not say leaves them 0.
+	for _, counter := range []struct {
+		oid string
+		set func(*SwitchPort, uint64)
+	}{
+		{oidIfInErrors, func(port *SwitchPort, value uint64) { port.InErrors = value }},
+		{oidIfOutErrors, func(port *SwitchPort, value uint64) { port.OutErrors = value }},
+	} {
+		if values, err := driver.walk(reader, counter.oid); err == nil {
+			for _, pdu := range values {
+				if port := ports[lastIndex(pdu.Name)]; port != nil {
+					counter.set(port, gosnmp.ToBigInt(pdu.Value).Uint64())
+				}
+			}
+		}
+	}
+	var uptime time.Duration
+	if packet, err := reader.Get([]string{oidSysUpTime}); err == nil {
+		for _, pdu := range packet.Variables {
+			if pdu.Name == oidSysUpTime && pdu.Value != nil {
+				// Hundredths of a second.
+				uptime = time.Duration(gosnmp.ToBigInt(pdu.Value).Int64()) * 10 * time.Millisecond
+			}
+		}
+	}
 	// Bridge ports are usually the interfaces' numbers; the base port table says when they are not.
 	ifIndex := map[int]int{}
 	if bases, err := driver.walk(reader, oidBasePortIfIndex); err == nil {
@@ -208,7 +236,7 @@ func (driver *HP1700) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
 			}
 		}
 	}
-	snapshot := &SwitchSnapshot{}
+	snapshot := &SwitchSnapshot{Uptime: uptime}
 	for port := 1; port <= HP1700PortCount; port++ {
 		snapshot.Ports = append(snapshot.Ports, *ports[port])
 	}

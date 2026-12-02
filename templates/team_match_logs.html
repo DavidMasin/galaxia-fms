@@ -1,0 +1,66 @@
+{{/*
+Every match one team has a log for, newest first, with how its robot's connection held up in each.
+*/}}
+{{define "title"}}Match Logs - Team {{.Team}}{{end}}
+{{define "body"}}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <h3 class="mb-0">Match logs: team {{.Team}}</h3>
+  <a href="/match_logs" class="btn btn-outline-secondary btn-sm">All matches</a>
+</div>
+{{if not .Plays}}
+<p>No match log has been recorded for team {{.Team}} yet. One appears for every match the team plays, test matches
+  included.</p>
+{{else}}
+<p class="text-body-secondary">One row for every time the team played. Download gives a zip file to send to the team:
+  a replay page that opens in any browser, the robot's log as CSV, and the field events of the match.</p>
+<table class="table table-striped table-hover align-middle">
+  <thead>
+    <tr>
+      <th>When</th>
+      <th>Match</th>
+      <th>Station</th>
+      <th>Connection</th>
+      <th class="text-end">Lowest battery</th>
+      <th class="text-end">Brownout risk</th>
+      <th class="text-end">Packets lost</th>
+      <th class="text-end">Round trip avg / worst</th>
+      <th class="text-end">Robot disconnected</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range $play := .Plays}}
+    <tr>
+      <td class="text-nowrap">{{.When}}</td>
+      <td class="text-nowrap">{{.Match}}</td>
+      <td>{{.Station}}</td>
+      {{if .ReadFailed}}
+      <td colspan="6" class="text-danger">The log could not be read: {{.ReadFailed}}</td>
+      {{else}}
+      {{with .Report}}
+      <td>
+        <span class="badge {{if eq .Verdict "good"}}text-bg-success{{else if eq .Verdict "watch"}}text-bg-warning{{else}}text-bg-danger{{end}}"
+          title="{{range .Findings}}{{.}} {{end}}">
+          {{if eq .Verdict "good"}}Good{{else if eq .Verdict "watch"}}Worth a look{{else}}Problems{{end}}</span>
+      </td>
+      <td class="text-end">{{if .BatteryVolts.Count}}{{printf "%.2f" .BatteryVolts.Min}} V{{else}}-{{end}}</td>
+      <td class="text-end text-nowrap">{{if .LowBatterySamples}}<span class="text-danger">{{printf "%.1f" $play.LowSec}} s under
+          {{printf "%.0f" $.BrownoutRiskVolts}} V</span>{{else}}-{{end}}</td>
+      <td class="text-end text-nowrap">{{.LostPackets}} ({{printf "%.1f" .LossPercent}}%)</td>
+      <td class="text-end">{{if .TripTimeMs.Count}}{{printf "%.0f" .TripTimeMs.Average}} /
+        {{printf "%.0f" .TripTimeMs.Max}} ms{{else}}-{{end}}</td>
+      <td class="text-end">{{printf "%.1f" .RobotDownSec}} s</td>
+      {{end}}
+      {{end}}
+      <td class="text-nowrap text-end">
+        <a href="{{.ViewUrl}}" class="btn btn-outline-primary btn-sm">View</a>
+        <a href="{{.ExportUrl}}" class="btn btn-primary btn-sm">Download</a>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}
+{{define "script"}}
+{{end}}

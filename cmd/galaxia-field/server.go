@@ -79,6 +79,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
 	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
+	mux.HandleFunc("GET /api/health", s.guard(s.healthHandler))
+	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
 	mux.HandleFunc("POST /api/network/apply", s.local(s.networkApplyHandler))
@@ -169,6 +171,7 @@ func readJson(r *http.Request, value any) error {
 // of its own to close it from, since closing the window leaves it running.
 func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Closing, to make way for another start of the app")
+	s.controller.SaveHealth()
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
@@ -640,6 +643,17 @@ func (s *server) networkHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJson(w, http.StatusOK, s.controller.NetworkMap(ctx))
+}
+
+// healthHandler is the field hardware's health over the event so far, for the Health tab.
+func (s *server) healthHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, s.controller.HealthReport())
+}
+
+// healthResetHandler starts a new event: the history so far is cleared.
+func (s *server) healthResetHandler(w http.ResponseWriter, r *http.Request) {
+	s.controller.ResetHealth()
+	writeJson(w, http.StatusOK, s.controller.HealthReport())
 }
 
 // networkPortHandler sets one port's rule: {"network": "station", "station": "red1", "galaxia": "read-only",

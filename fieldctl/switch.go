@@ -401,6 +401,8 @@ type SwitchInspector interface {
 // SwitchSnapshot is each port's link and the MAC addresses the switch has learned on it.
 type SwitchSnapshot struct {
 	Ports []SwitchPort `json:"ports"`
+	// How long the switch has been up, when it says (over SNMP).
+	Uptime time.Duration `json:"uptime,omitempty"`
 }
 
 // SwitchPort is one port as the switch sees it.
@@ -410,6 +412,9 @@ type SwitchPort struct {
 	Up      bool       `json:"up"`
 	Speed   string     `json:"speed"`
 	Macs    []MacEntry `json:"macs"`
+	// The switch's error counters for the port (bad frames received, frames it could not send), when it says.
+	InErrors  uint64 `json:"inErrors,omitempty"`
+	OutErrors uint64 `json:"outErrors,omitempty"`
 }
 
 // MacEntry is a MAC address learned on a port, in a VLAN (0 when the switch does not say).

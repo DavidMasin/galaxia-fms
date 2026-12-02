@@ -771,6 +771,41 @@ func TestSetupSettingsApKeepTeams(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "const accessPointKeepsTeams = false;")
 }
 
+func TestSetupSettingsPreMatchCheck(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Equal(t, 12.0, web.arena.EventSettings.PreMatchMinBatteryVolts)
+	assert.Equal(t, "AP_PRACTICE", web.arena.EventSettings.PreMatchApFirmware)
+
+	// A form without the fields leaves the check as it is.
+	recorder := web.postHttpResponse("/setup/settings", "name=Check Event")
+	assert.Equal(t, 303, recorder.Code)
+	assert.Equal(t, 12.0, web.arena.EventSettings.PreMatchMinBatteryVolts)
+
+	recorder = web.postHttpResponse(
+		"/setup/settings", "preMatchMinBatteryVolts=12.4&preMatchApFirmware=PRACTICE&preMatchCheckRequired=on",
+	)
+	assert.Equal(t, 303, recorder.Code)
+	settings, err := web.arena.Database.GetEventSettings()
+	assert.Nil(t, err)
+	assert.Equal(t, 12.4, settings.PreMatchMinBatteryVolts)
+	assert.Equal(t, "PRACTICE", settings.PreMatchApFirmware)
+	assert.True(t, settings.PreMatchCheckRequired)
+	recorder = web.getHttpResponse("/setup/settings")
+	assert.Contains(t, recorder.Body.String(), `value="12.4"`)
+
+	// Empty leaves the battery out; it stays out when read back.
+	recorder = web.postHttpResponse("/setup/settings", "preMatchMinBatteryVolts=&preMatchApFirmware=")
+	assert.Equal(t, 303, recorder.Code)
+	settings, _ = web.arena.Database.GetEventSettings()
+	assert.Equal(t, 0.0, settings.PreMatchMinBatteryVolts)
+	assert.Equal(t, "", settings.PreMatchApFirmware)
+	assert.False(t, settings.PreMatchCheckRequired)
+
+	recorder = web.postHttpResponse("/setup/settings", "preMatchMinBatteryVolts=lots")
+	assert.Equal(t, 200, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), "The pre-match battery voltage must be a number")
+}
+
 func TestSetupSettingsTeamBandwidthLimit(t *testing.T) {
 	web := setupTestWeb(t)
 

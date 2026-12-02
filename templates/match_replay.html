@@ -1,0 +1,315 @@
+{{/*
+The replay page inside a team's match export: one file, opened in a browser without the FMS. The data and the chart
+library are written into it, so it works offline and can be sent on.
+*/}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --good: #1f8a4c; --watch: #b7791f; --poor: #c53030; --accent: #2b6cb0; --cursor: #d53f8c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #9aa3b5; --line: #2c3340;
+      --good: #48bb78; --watch: #ecc94b; --poor: #fc8181; --accent: #63b3ed; --cursor: #f687b3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+    margin-top: 14px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 13px;
+    color: #fff; vertical-align: middle; }
+  .badge.good { background: var(--good); } .badge.watch { background: var(--watch); }
+  .badge.poor { background: var(--poor); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+  .tile { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+  .tile .label { font-size: 12px; color: var(--muted); }
+  .tile .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  ul.findings { margin: 8px 0 0; padding-left: 20px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controls input[type=range] { flex: 1 1 260px; }
+  button, select { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); cursor: pointer; }
+  #clock { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 90px; }
+  .now { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 6px; margin: 2px 4px 2px 0; font-size: 13px;
+    color: #fff; }
+  .chip.on { background: var(--good); } .chip.off { background: var(--poor); }
+  .chart { position: relative; height: 210px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.t { white-space: nowrap; font-variant-numeric: tabular-nums; width: 70px; }
+  td.type { white-space: nowrap; width: 190px; }
+  td.data { color: var(--muted); word-break: break-word; }
+  tr.event { cursor: pointer; }
+  tr.future { opacity: 0.4; }
+  tr.current td { background: color-mix(in srgb, var(--cursor) 14%, transparent); }
+  .events { max-height: 420px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <div class="muted" id="subtitle"></div>
+
+  <section class="card">
+    <h2>Connection <span id="verdict" class="badge"></span></h2>
+    <ul class="findings" id="findings"></ul>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <button id="play" type="button">Play</button>
+      <select id="speed" aria-label="Playback speed">
+        <option value="1">1x</option><option value="2">2x</option><option value="4" selected>4x</option>
+        <option value="10">10x</option>
+      </select>
+      <input id="scrub" type="range" step="0.1" aria-label="Match time">
+      <span id="clock"></span>
+    </div>
+    <div class="now" id="now"></div>
+  </section>
+
+  <section class="card" id="charts">
+    <h2>Battery voltage</h2><div class="chart"><canvas id="voltChart"></canvas></div>
+    <h2 style="margin-top:14px">Round trip, driver station to robot</h2>
+    <div class="chart"><canvas id="tripChart"></canvas></div>
+    <h2 style="margin-top:14px">Packets lost</h2><div class="chart"><canvas id="lostChart"></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2>Field events</h2>
+    <div class="events"><table><tbody id="events"></tbody></table></div>
+  </section>
+</main>
+<script>{{.ChartScript}}</script>
+<script>
+const replay = {{.Data}};
+const samples = replay.samples || [];
+const events = replay.events || [];
+const report = replay.report || {};
+const fmt = (value, digits) => Number(value).toFixed(digits);
+const $ = (id) => document.getElementById(id);
+
+$("title").textContent = "Team " + replay.team + ", " + replay.match;
+let subtitle = "Played " + replay.played + (replay.station ? ", station " + replay.station : "");
+if (replay.result && replay.result.scores) {
+  const scores = Object.keys(replay.result.scores).sort()
+    .map((alliance) => alliance + " " + replay.result.scores[alliance]).join(", ");
+  subtitle += ". Result: " + scores + (replay.result.winner ? ", won by " + replay.result.winner : "");
+}
+$("subtitle").textContent = subtitle;
+
+const verdicts = {good: "Good", watch: "Worth a look", poor: "Problems"};
+$("verdict").textContent = verdicts[report.verdict] || "";
+$("verdict").className = "badge " + (report.verdict || "");
+for (const finding of report.findings || []) {
+  const item = document.createElement("li");
+  item.textContent = finding;
+  $("findings").appendChild(item);
+}
+const tiles = [
+  ["Lowest battery", report.batteryVolts && report.batteryVolts.count ? fmt(report.batteryVolts.min, 2) + " V" : "-"],
+  ["Packets lost", (report.lostPackets || 0) + " (" + fmt(report.lossPercent || 0, 1) + "%)"],
+  ["Average round trip", report.tripTimeMs && report.tripTimeMs.count ? fmt(report.tripTimeMs.average, 0) + " ms" : "-"],
+  ["Robot disconnected", fmt(report.robotDownSec || 0, 1) + " s"],
+];
+for (const [label, value] of tiles) {
+  const tile = document.createElement("div");
+  tile.className = "tile";
+  tile.innerHTML = '<div class="label"></div><div class="value"></div>';
+  tile.children[0].textContent = label;
+  tile.children[1].textContent = value;
+  $("tiles").appendChild(tile);
+}
+
+// Phases come from the events, so the charts can be marked with them.
+const phases = events.filter((e) => e.type === "match.phase_changed" && e.data && e.data.phase)
+  .map((e) => ({t: e.t, name: e.data.phase}));
+const phaseAt = (t) => {
+  let name = t < 0 ? "before the match" : "";
+  for (const phase of phases) if (phase.t <= t) name = phase.name;
+  return name;
+};
+
+const times = samples.map((s) => s.t).concat(events.map((e) => e.t));
+const start = Math.floor(Math.min(0, ...times));
+const end = Math.ceil(Math.max(1, ...times));
+const scrub = $("scrub");
+scrub.min = start; scrub.max = end; scrub.value = start;
+
+// The sample at or just before a time.
+const sampleAt = (t) => {
+  let found = null;
+  for (const sample of samples) {
+    if (sample.t > t) break;
+    found = sample;
+  }
+  return found;
+};
+
+const eventRows = [];
+for (const event of events) {
+  const row = document.createElement("tr");
+  row.className = "event";
+  const data = event.data === undefined ? "" : JSON.stringify(event.data);
+  row.innerHTML = '<td class="t"></td><td class="type"></td><td class="data"></td>';
+  row.children[0].textContent = fmt(event.t, 1) + " s";
+  row.children[1].textContent = event.type;
+  row.children[2].textContent = data.length > 160 ? data.slice(0, 160) + "..." : data;
+  row.addEventListener("click", () => seek(event.t));
+  $("events").appendChild(row);
+  eventRows.push(row);
+}
+if (events.length === 0) {
+  $("events").innerHTML = '<tr><td class="muted">The field recorded no events for this match.</td></tr>';
+}
+
+let current = start;
+const charts = [];
+
+function showNow(t) {
+  const sample = sampleAt(t);
+  const now = $("now");
+  now.innerHTML = "";
+  const add = (label, html) => {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.innerHTML = '<div class="label"></div><div class="value" style="font-size:16px"></div>';
+    tile.children[0].textContent = label;
+    tile.children[1].innerHTML = html;
+    now.appendChild(tile);
+  };
+  const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  add("Phase", escape(phaseAt(t) || "-"));
+  if (!sample) {
+    add("Robot", "no data yet");
+  } else {
+    const chip = (name, on) => '<span class="chip ' + (on ? "on" : "off") + '">' + name + "</span>";
+    add("Links", chip("DS", sample.ds) + chip("Radio", sample.radio) + chip("RIO", sample.rio) +
+      chip("Robot", sample.robot));
+    let mode = sample.enabled ? (sample.auto ? "Auto, enabled" : "Teleop, enabled") : "Disabled";
+    if (sample.estop) mode += ", E-stopped";
+    if (sample.astop) mode += ", A-stopped";
+    add("Mode", escape(mode));
+    const low = sample.v > 0 && sample.v < replay.brownoutVolts;
+    add("Battery", '<span style="color:' + (low ? "var(--poor)" : "inherit") + '">' +
+      (sample.v > 0 ? fmt(sample.v, 2) + " V" : "-") + "</span>");
+    add("Round trip", sample.robot ? sample.trip + " ms" : "-");
+  }
+  let last = -1;
+  events.forEach((event, i) => {
+    eventRows[i].classList.toggle("future", event.t > t);
+    if (event.t <= t) last = i;
+  });
+  eventRows.forEach((row, i) => row.classList.toggle("current", i === last));
+}
+
+function seek(t) {
+  current = Math.max(start, Math.min(end, t));
+  scrub.value = current;
+  $("clock").textContent = fmt(current, 1) + " s";
+  showNow(current);
+  for (const chart of charts) chart.draw();
+}
+
+let playing = null;
+$("play").addEventListener("click", () => {
+  if (playing) {
+    clearInterval(playing);
+    playing = null;
+    $("play").textContent = "Play";
+    return;
+  }
+  if (current >= end) seek(start);
+  $("play").textContent = "Pause";
+  let last = performance.now();
+  playing = setInterval(() => {
+    const now = performance.now();
+    seek(current + (now - last) / 1000 * Number($("speed").value));
+    last = now;
+    if (current >= end) $("play").click();
+  }, 100);
+});
+scrub.addEventListener("input", () => seek(Number(scrub.value)));
+
+if (window.Chart) {
+  const style = getComputedStyle(document.documentElement);
+  const color = (name) => style.getPropertyValue(name).trim();
+  Chart.defaults.color = color("--muted");
+  Chart.defaults.borderColor = color("--line");
+  // Draws the phase starts and the playback cursor over every chart.
+  const markers = {
+    id: "markers",
+    afterDatasetsDraw(chart) {
+      const {ctx, chartArea, scales} = chart;
+      ctx.save();
+      ctx.font = "11px system-ui, sans-serif";
+      let labelEnd = -Infinity;
+      for (const phase of phases) {
+        const x = scales.x.getPixelForValue(phase.t);
+        ctx.strokeStyle = color("--line");
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+        // A short phase would put its name over the next one's; those names wait for the cursor panel.
+        if (x + 3 >= labelEnd) {
+          ctx.fillStyle = color("--muted");
+          ctx.fillText(phase.name, x + 3, chartArea.top + 10);
+          labelEnd = x + 3 + ctx.measureText(phase.name).width + 6;
+        }
+      }
+      const x = scales.x.getPixelForValue(current);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = color("--cursor");
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+      ctx.restore();
+    },
+  };
+  const make = (id, label, values, options) => {
+    const chart = new Chart($(id), {
+      type: options.bar ? "bar" : "line",
+      data: {datasets: [{label, data: values, borderColor: color("--accent"), backgroundColor: color("--accent"),
+        pointRadius: 0, borderWidth: 2, spanGaps: false, barThickness: 2}].concat(options.extra || [])},
+      options: {
+        animation: false, maintainAspectRatio: false, parsing: false,
+        interaction: {mode: "nearest", axis: "x", intersect: false},
+        plugins: {legend: {display: false}},
+        // The same x axis and y axis width on every chart, so that a moment lines up from one chart to the next.
+        scales: {x: {type: "linear", min: start, max: end, offset: false, title: {display: true, text: "seconds"}},
+          y: Object.assign({beginAtZero: !!options.zero, afterFit: (axis) => { axis.width = 44; }}, options.y || {})},
+      },
+      plugins: [markers],
+    });
+    chart.canvas.addEventListener("click", (event) => {
+      seek(chart.scales.x.getValueForPixel(Chart.helpers.getRelativePosition(event, chart).x));
+    });
+    charts.push(chart);
+  };
+  const volts = samples.map((s) => ({x: s.t, y: s.robot && s.v > 0 ? s.v : null}));
+  make("voltChart", "Battery (V)", volts, {
+    y: {suggestedMin: 6, suggestedMax: 13.5},
+    extra: [{label: "Brownout risk", data: [{x: start, y: replay.brownoutVolts}, {x: end, y: replay.brownoutVolts}],
+      borderColor: color("--poor"), borderDash: [6, 4], pointRadius: 0, borderWidth: 1}],
+  });
+  make("tripChart", "Round trip (ms)", samples.map((s) => ({x: s.t, y: s.robot ? s.trip : null})), {zero: true});
+  make("lostChart", "Packets lost", samples.map((s) => ({x: s.t, y: s.lost})), {zero: true, bar: true});
+} else {
+  $("charts").innerHTML = '<p class="muted">The charts need the chart library, which was not packed into this ' +
+    "file. The timeline and events below still work.</p>";
+}
+
+seek(start);
+</script>
+</body>
+</html>

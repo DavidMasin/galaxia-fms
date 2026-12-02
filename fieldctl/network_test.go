@@ -223,3 +223,37 @@ func TestNetworkMapListsAreNeverNull(t *testing.T) {
 	assert.Contains(t, string(encoded), `"flows":[]`)
 	assert.Contains(t, string(encoded), `"ports":[]`)
 }
+
+func TestWifiProblems(t *testing.T) {
+	// The field Wi-Fi in access point mode, open to Galaxia: nothing to say.
+	networkMap := &NetworkMap{
+		Switch: MapSwitch{Ports: []MapPort{{Port: 8, Role: "fms"}, {Port: 9, Role: "devices"}}},
+		Nodes: []MapNode{{Id: "mac:50:c7:bf:aa:00:09", Kind: "router", Port: 9, Ip: "10.0.100.9"},
+			{Id: "mac:7a:11:22:33:44:55", Kind: "phone", Port: 9, Ip: "10.0.100.60", Page: "/displays/audience"}},
+	}
+	assert.Empty(t, wifiProblems(networkMap))
+
+	// The port kept out of Galaxia, and the router asking for pages itself, as it does in router mode.
+	networkMap.Switch.Ports[1].Rule = &PortAccess{Access: Access{Galaxia: "blocked"}}
+	networkMap.Nodes[0].Page = "/displays/audience"
+	problems := wifiProblems(networkMap)
+	require.Len(t, problems, 2)
+	assert.Contains(t, problems[0], "Port 9, the field Wi-Fi, is kept out of Galaxia")
+	assert.Contains(t, problems[1], "router mode")
+	assert.Contains(t, problems[1], "10.0.100.9")
+
+	// The same rule on another port is that port's business.
+	networkMap = &NetworkMap{Switch: MapSwitch{Ports: []MapPort{{Port: 14,
+		Rule: &PortAccess{Access: Access{Galaxia: "blocked"}}}, {Port: 9, Role: "devices"}}}}
+	assert.Empty(t, wifiProblems(networkMap))
+}
+
+func TestBlockedWifiPortShowsOnTheMap(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	defer func() { _ = controller.Profile.SetPortAccess(9, nil) }()
+	assert.Nil(t, controller.Profile.SetPortAccess(9, &PortAccess{Access: Access{Galaxia: "blocked"}}))
+	networkMap := controller.RefreshNetwork(t.Context())
+	assert.Contains(t, strings.Join(networkMap.Problems, "\n"), "the field Wi-Fi, is kept out of Galaxia")
+}

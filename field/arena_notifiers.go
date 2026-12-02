@@ -29,6 +29,7 @@ type ArenaNotifiers struct {
 	MatchLoadNotifier                  *websocket.Notifier
 	MatchTimeNotifier                  *websocket.Notifier
 	PlaySoundNotifier                  *websocket.Notifier
+	PracticeQueueNotifier              *websocket.Notifier
 	RealtimeScoreNotifier              *websocket.Notifier
 	ReloadDisplaysNotifier             *websocket.Notifier
 	ScoreChangeNotifier                *websocket.Notifier
@@ -152,6 +153,7 @@ func (arena *Arena) configureNotifiers() {
 	arena.MatchLoadNotifier = websocket.NewNotifier("matchLoad", arena.GenerateMatchLoadMessage)
 	arena.MatchTimeNotifier = websocket.NewNotifier("matchTime", arena.generateMatchTimeMessage)
 	arena.PlaySoundNotifier = websocket.NewNotifier("playSound", nil)
+	arena.PracticeQueueNotifier = websocket.NewNotifier("practiceQueue", arena.generatePracticeQueueMessage)
 	arena.RealtimeScoreNotifier = websocket.NewNotifier("realtimeScore", arena.generateRealtimeScoreMessage)
 	arena.ReloadDisplaysNotifier = websocket.NewNotifier("reload", nil)
 	arena.ScoreChangeNotifier = websocket.NewNotifier("scoreChange", nil)
@@ -165,8 +167,8 @@ func (arena *Arena) configureNotifiers() {
 		arena.AllianceSelectionNotifier, arena.AllianceStationDisplayModeNotifier, arena.ArenaStatusNotifier,
 		arena.AudienceDisplayModeNotifier, arena.CountdownNotifier, arena.EventStatusNotifier, arena.GameNotifier,
 		arena.LowerThirdNotifier,
-		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.RealtimeScoreNotifier, arena.ScorePostedNotifier,
-		arena.ScoringStatusNotifier,
+		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeQueueNotifier, arena.RealtimeScoreNotifier,
+		arena.ScorePostedNotifier, arena.ScoringStatusNotifier,
 	} {
 		notifier.SetProducerLocker(arena)
 	}
@@ -199,6 +201,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		MatchState
 		CanStartMatch         bool
 		StartMatchConditions  []string
+		StationChecks         map[string]*StationCheck
 		AccessPointStatus     string
 		SwitchStatus          string
 		RedSCCStatus          string
@@ -213,6 +216,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
+		arena.StationChecks(),
 		arena.accessPoint.GetStatus(),
 		arena.networkSwitch.GetStatus(),
 		arena.redSCC.GetStatus(),

@@ -300,6 +300,20 @@ Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: s
 displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
 a light) that can never start a match ([devices.md](devices.md#phones-and-tablets-as-field-elements)).
 
+### Screens on the Wi-Fi: the audience display on a TV
+
+The same Wi-Fi serves screens. A TV, projector laptop or phone that joins `galaxia-devices` opens the audience
+display, and every other display, from Galaxia at `http://10.0.100.5:8080`, with nothing to set up: port 9 is on the
+field network in every mode, the firewall rules from Setup already let port 8080 in, and displays need no login.
+The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Display Configuration** (also
+**Display > On a TV or phone**) list them with a QR code each. The audience display is offered on black
+(`background=%23000`) rather than the chroma-key green it has for a video overlay. Opening `/display` on a TV once
+and choosing what it shows from Display Configuration means the TV never needs its address typed again.
+
+Two things stop it, and the Network tab says so when it sees either: a rule that keeps port 9 out of Galaxia (block
+single devices instead), and a Wi-Fi router left in router mode, which hides everything on its Wi-Fi behind its own
+address. Set the router's operation mode to access point.
+
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
 
@@ -315,6 +329,7 @@ reach, with what it is waiting for:
 | **Galaxia FMS** | this app asks it; "not needed" in a mode that stops it | 3 s |
 | **Each robot** in a station | Galaxia, through its driver station, in three steps: the driver station connects to Galaxia, the robot's radio links to the field radio, the robot's code answers the driver station | 1 s |
 | **The robot** in normal mode | the field radio: whether the robot's radio has linked to it | 3 s |
+| **Field devices Wi-Fi** (the access point on the `devices` port, a TP-Link Archer C54 by default) | this app, by that switch port's link, read over SNMP; unknown with a switch it cannot read | 10 s |
 | **Each field device** Galaxia has approved | Galaxia, which waits for the device to connect | 3 s |
 
 Each one is **connected**, **trying to connect** (it has not answered since it was wanted), **connection lost** (it
@@ -323,6 +338,27 @@ this app's tries failed in a row, and why the last one did ("192.168.69.1: no an
 is stuck on spins and the steps after it wait. The radio and Galaxia tiles show the same while they do not answer,
 and on the **Network** tab anything still being reached has a dashed, turning ring, its radio link moves, and its
 panel shows the steps.
+
+## Health over the event
+
+The **Health** tab keeps the field hardware's record over the whole event, so that after a day of matches you can
+see what let the field down and when:
+
+- For each thing in **Connections** (radio, switch, Galaxia, the field devices' Wi-Fi, each robot and each field
+  device): a timeline from the start of the event (green connected, amber trying, red lost, grey not needed,
+  striped while the field app was not running), its **uptime** (time connected over the time it was needed, so a
+  mode that does not use Galaxia does not count against it), how often it **dropped** (connected, then lost), and
+  how many checks **failed**. Click a row for each reason it was not connected, how many times, and when last.
+- **Switch ports** (ProCurve 1700 over SNMP, and the simulated switch): each port's link now, how often its cable
+  lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
+  Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
+  logged.
+- **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
+
+The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the
+simulated field) and survives closing and starting the app. **Start a new event** clears it; **Download report**
+saves it as a CSV file first. In the simulated field the goal sensor comes and goes every minute and a half, and
+port 14 picks up errors, so there is something to see.
 
 ## Network map and access
 

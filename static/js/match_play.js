@@ -185,8 +185,27 @@ const updateStartMatchTooltip = function (conditions) {
   }
 }
 
+// Shows a station's pre-match check: its position turns green or red before a match, and says why when hovered.
+const updateStationCheck = function (station, check, isPreMatch) {
+  const light = $(`#status${station} .station-check`);
+  if (!isPreMatch || !check || check.Light === "off") {
+    light.removeAttr("data-status-ok");
+    light.attr("title", check && check.Light === "off" && isPreMatch ?
+      "Pre-match check: not checked (bypassed or no team)" : "Pre-match check");
+    return;
+  }
+  light.attr("data-status-ok", check.Light === "green");
+  const lines = (check.Items || []).map(item => `${item.Ok ? "✓" : "✗"} ${item.Name}: ${item.Detail}`);
+  light.attr("title", `Pre-match check: ${check.Light === "green" ? "ready" : "not ready"}\n${lines.join("\n")}`);
+}
+
 // Handles a websocket message to update the team connection status.
 const handleArenaStatus = function (data) {
+  const isPreMatch = matchStates[data.MatchState] === "PRE_MATCH";
+  $.each(data.AllianceStations, function (station) {
+    updateStationCheck(station, data.StationChecks ? data.StationChecks[station] : null, isPreMatch);
+  });
+
   // Update the team status view.
   $.each(data.AllianceStations, function (station, stationStatus) {
     const wifiStatus = stationStatus.WifiStatus;

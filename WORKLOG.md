@@ -1664,3 +1664,31 @@ which is kept while the limit is off and must be above 0. While it is off no sta
 or published, and the simulated access point leaves out Red 2's and Blue 2's bursts over 5 Mbps (the arena tells it
 on loading the settings). Tests updated: `TestBandwidthLimit`, `TestSimulatedAccessPoint`, `TestSimulatedBandwidth`,
 `TestSetupSettingsTeamBandwidthLimit`, `TestEventSettingsTeamBandwidthLimit`; `go test ./...` and `go vet` pass.
+
+## 2026-12-02 Referee tablets
+
+David asked for fouls and scoring to be entered from phones on the field Wi-Fi. The referee panel inherited from
+Cheesy Arena already did fouls, cards and Commit & Post, but was laid out for landscape iPads (sizes in vw, tiny on a
+phone) and made no difference between referees beyond hiding parts of the page.
+
+- The referee panel is laid out for phones held upright as well as tablets: big foul buttons in one column per
+  alliance, a card per foul with 48 px robot buttons and the rule picker, a sticky header with the match clock, a
+  buzz and a confirmation on each call. The head referee's panel goes to two columns from 900 px wide.
+- Line referee tablets (`/panels/referee?hr=false`): ask for a name once (kept on the phone), credit each call to
+  it, may correct or delete only their own fouls, and after the match say "Done calling fouls". Calling or changing a
+  foul afterwards takes that back. The server refuses a line referee's cards, bypass, signals, score changes and
+  commit.
+- Head referee (`/panels/referee`): sees who called each foul (from the change that added it) and can change any;
+  a Review and commit box shows each alliance's score with its breakdown, the fouls called and the cards; badges for
+  the scoring panels and the line referees; Commit & Post lists who is not done before committing anyway. Match Play
+  also shows a line referee badge when any are open. Line referees never hold up the commit or the stack light.
+- QR codes: the field app's "Screens on the field Wi-Fi" has Head referee and Line referee; Setup > Displays has
+  them and one per scoring panel of the game, and says when a login is needed.
+- The Panel menu says "Line Referee"; the line referee's home-screen manifest opens the line referee panel, and
+  neither is locked to landscape any more.
+
+**Checked.** New tests `TestRefereePanelLineReferees`, `TestRefereePanelRole`, more in `TestSetupDisplays`;
+`go test ./...`, `go vet` and gofmt pass. In headless Chromium against `-dev`: two line referees (iPhone 13 and
+Pixel 7 sizes) and a head referee on a 1180 px tablet through a test match: the name prompt, calls credited by name,
+only one's own fouls editable, Done, the head referee's review and badges, and the commit confirmation listing who
+is not done. Not tried on real phones on the field Wi-Fi.

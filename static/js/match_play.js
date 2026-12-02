@@ -512,6 +512,13 @@ const handleScoringStatus = function (data) {
       .attr("data-present", status.NumPanels > 0).attr("data-ready", status.Ready);
     container.append("<br/>", badge);
   });
+  // The line referees' tablets, shown only when there are any; they do not hold up the commit.
+  const lineReferees = data.LineReferees;
+  if (lineReferees && lineReferees.NumPanels > 0) {
+    container.append("<br/>", $("<span class='badge badge-scoring'></span>")
+      .text(`Line referees ${lineReferees.NumPanelsReady}/${lineReferees.NumPanels}`)
+      .attr("data-present", true).attr("data-ready", lineReferees.Ready));
+  }
 };
 
 // Handles a websocket message to update the alliance station display screen selector.

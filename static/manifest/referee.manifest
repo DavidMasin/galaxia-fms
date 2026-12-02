@@ -1,5 +1,5 @@
 {
-  "name": "Referee",
+  "name": "Head referee",
   "icons": [
     {
       "src": "/static/img/panel-icon.png",
@@ -9,6 +9,5 @@
   ],
   "scope": "/panels/referee",
   "start_url": "/panels/referee",
-  "display": "standalone",
-  "orientation": "landscape"
+  "display": "standalone"
 }

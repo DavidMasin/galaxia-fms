@@ -790,6 +790,8 @@ const wifiScreens = [
   ["Queueing", "The next matches, for the queue.", "/displays/queueing"],
   ["Standings", "The rankings.", "/displays/rankings"],
   ["Bracket", "The playoff bracket.", "/displays/bracket"],
+  ["Head referee", "On a tablet: every foul and who called it, the score to review, cards, and Commit & Post.", "/panels/referee"],
+  ["Line referee", "On each referee's phone: big foul buttons, the referee's name on each call, and a Done button.", "/panels/referee?hr=false"],
   ["Phones and tablets", "Galaxia's home page: scoring and referee panels and every display.", "/"],
 ];
 
@@ -804,7 +806,8 @@ function renderScreens(profile) {
   const base = ((profile && profile.fms && profile.fms.driverStationUrl) || "http://10.0.100.5:8080").replace(/\/+$/, "");
   const ssid = "galaxia-devices", password = "galaxia-field";
   $("#screens-how").replaceChildren("Join the Wi-Fi ", el("strong", {}, ssid), " (password ", el("strong", {}, password),
-    ") on the TV or laptop, then scan a code or type the address. Displays need no login. The Wi-Fi router on port " +
+    ") on the TV, laptop or phone, then scan a code or type the address. Displays need no login; referee and " +
+    "scoring panels ask for one if Galaxia has logins. The Wi-Fi router on port " +
     ((profile && profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9) +
     " must be in access point mode, not router mode.");
   $("#screens-list").replaceChildren(...wifiScreens.map(([name, detail, path]) => {

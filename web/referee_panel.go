@@ -10,6 +10,9 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -19,8 +22,47 @@ import (
 	"github.com/mitchellh/mapstructure"
 )
 
-// Who the audit log says made the changes that come from the referee panel.
-var refereeSource = scoring.Source{Kind: scoring.SourceReferee, ID: "referee", Name: "Referee"}
+// Who the audit log says made the changes that come from the head referee's panel.
+var refereeSource = scoring.Source{Kind: scoring.SourceReferee, ID: "head-referee", Name: "Head referee"}
+
+// maxRefereeNameLength limits the name a line referee gives their tablet.
+const maxRefereeNameLength = 30
+
+// refereePanelRole is which kind of referee panel a request comes from. The panel is the head referee's unless its
+// address says hr=false; a line referee's tablet then names its referee (or where they stand) with name=.
+type refereePanelRole struct {
+	HeadReferee bool
+	Name        string
+}
+
+func refereePanelRoleOf(r *http.Request) refereePanelRole {
+	if r.URL.Query().Get("hr") != "false" {
+		return refereePanelRole{HeadReferee: true, Name: refereeSource.Name}
+	}
+	name := strings.Join(strings.Fields(r.URL.Query().Get("name")), " ")
+	for utf8.RuneCountInString(name) > maxRefereeNameLength {
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	if name == "" {
+		name = "Line referee"
+	}
+	return refereePanelRole{Name: name}
+}
+
+// source is who the audit log says made the changes that come from the panel.
+func (role refereePanelRole) source() scoring.Source {
+	if role.HeadReferee {
+		return refereeSource
+	}
+	return scoring.Source{Kind: scoring.SourceReferee, ID: "line-referee", Name: role.Name}
+}
+
+// mayEdit reports whether the panel may correct or take back a foul called by the given source: the head referee
+// any foul, a line referee their own.
+func (role refereePanelRole) mayEdit(calledBy scoring.Source) bool {
+	return role.HeadReferee || calledBy == role.source()
+}
 
 // refereeFoulOption is one choice offered for a property of a foul.
 type refereeFoulOption struct {
@@ -44,6 +86,8 @@ type refereeFoul struct {
 	AllianceId    string
 	AllianceIndex int
 	TypeName      string
+	CalledBy      string // Who called the foul, or who last corrected it.
+	Editable      bool   // Whether the panel the list is for may correct or take back the foul.
 	Types         []refereeFoulOption
 	Rules         []refereeFoulOption
 	Teams         []refereeFoulTeam
@@ -63,7 +107,8 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		*model.EventSettings
-	}{web.arena.EventSettings}
+		HeadReferee bool
+	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee}
 	err = template.ExecuteTemplate(w, "base_no_navbar", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -73,6 +118,10 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template for when the foul list is updated.
 func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userHasRole(w, r, model.RoleReferee) {
+		return
+	}
+
 	template, err := web.parseFiles("templates/referee_panel_foul_list.html")
 	if err != nil {
 		handleWebErr(w, err)
@@ -86,7 +135,7 @@ func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Reque
 	}
 	data := struct {
 		Fouls []refereeFoul
-	}{buildRefereeFouls(web.arena.Game, matchResult)}
+	}{buildRefereeFouls(web.arena.Game, matchResult, refereePanelRoleOf(r))}
 	err = template.ExecuteTemplate(w, "referee_panel_foul_list", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -94,8 +143,16 @@ func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// buildRefereeFouls lists the fouls of a result, alliance by alliance, with the choices the game offers for each.
-func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult) []refereeFoul {
+// buildRefereeFouls lists the fouls of a result, alliance by alliance, with the choices the game offers for each and
+// who called it, for the given panel. The newest foul comes first, as that is the one a referee goes on to fill in.
+func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult, role refereePanelRole) []refereeFoul {
+	// A foul's id is the sequence number of the change that added it, so that change says who called it.
+	calledBy := make(map[int]scoring.Source)
+	for _, change := range matchResult.Changes {
+		if change.Element == scoring.TargetFoul && change.Op == scoring.OpAdd {
+			calledBy[change.Seq] = change.Source
+		}
+	}
 	fouls := []refereeFoul{}
 	for index, alliance := range g.Alliances.List {
 		allianceState := matchResult.State.Alliances[alliance.ID]
@@ -106,6 +163,7 @@ func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult) []refere
 		for i, foul := range allianceState.Fouls {
 			listed := refereeFoul{
 				Foul: foul, Number: i + 1, AllianceId: alliance.ID, AllianceIndex: index, TypeName: foul.Type,
+				CalledBy: calledBy[foul.ID].Name, Editable: role.mayEdit(calledBy[foul.ID]),
 			}
 			for _, foulType := range g.Fouls.Types {
 				if foulType.ID == foul.Type {
@@ -137,6 +195,7 @@ func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult) []refere
 			fouls = append(fouls, listed)
 		}
 	}
+	slices.SortStableFunc(fouls, func(a, b refereeFoul) int { return b.ID - a.ID })
 	return fouls
 }
 
@@ -146,6 +205,9 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	role := refereePanelRoleOf(r)
+	source := role.source()
+
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		handleWebErr(w, err)
@@ -153,10 +215,21 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	}
 	defer closeWebsocket(ws)
 
-	// Tell the panel what has been scored so far, so that it can offer to undo it.
+	// Tell the panel what has been scored so far, so that it can offer to undo it. A line referee's tablet is
+	// counted, so that the head referee can see when every line referee is done calling fouls.
 	web.withArena(ws, func() {
+		if !role.HeadReferee {
+			web.arena.ScoringPanelRegistry.RegisterPanel(field.LineRefereePosition, ws)
+			web.arena.ScoringStatusNotifier.Notify()
+		}
 		web.writeScoreChangeHistory(ws)
 	})
+	if !role.HeadReferee {
+		defer web.arena.Do(func() {
+			web.arena.ScoringPanelRegistry.UnregisterPanel(field.LineRefereePosition, ws)
+			web.arena.ScoringStatusNotifier.Notify()
+		})
+	}
 
 	// Subscribe the websocket to the notifiers whose messages will be passed on to the client, in a separate goroutine.
 	go ws.HandleNotifiers(
@@ -183,9 +256,20 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		}
 
 		web.withArena(ws, func() {
+			if !role.HeadReferee && headRefereeCommands[messageType] {
+				writeWebsocketError(ws, "Only the head referee's panel can do that.")
+				return
+			}
 			switch messageType {
+			case "done":
+				if web.arena.MatchState != field.PostMatch {
+					writeWebsocketError(ws, "The match is not over yet.")
+					return
+				}
+				web.arena.ScoringPanelRegistry.SetScoreCommitted(field.LineRefereePosition, ws)
+				web.arena.ScoringStatusNotifier.Notify()
 			case "score", "undo":
-				if err = web.handleScoreCommand(messageType, data, refereeSource); err != nil {
+				if err = web.handleScoreCommand(messageType, data, source); err != nil {
 					writeWebsocketError(ws, err.Error())
 					return
 				}
@@ -203,17 +287,29 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					writeWebsocketError(ws, err.Error())
 					return
 				}
+				if (args.Remove != 0 || args.Update != 0) && !role.HeadReferee {
+					foulId := max(args.Remove, args.Update)
+					if calledBy, found := web.foulCaller(foulId); !found || !role.mayEdit(calledBy) {
+						writeWebsocketError(ws, "Only the head referee can change a foul another referee called.")
+						return
+					}
+				}
 				switch {
 				case args.Remove != 0:
-					err = web.removeFoul(args.Alliance, args.Remove)
+					err = web.removeFoul(args.Alliance, args.Remove, source)
 				case args.Update != 0:
-					err = web.updateFoul(args.Alliance, args.Update, args.Type, args.Rule, args.Robot)
+					err = web.updateFoul(args.Alliance, args.Update, args.Type, args.Rule, args.Robot, source)
 				default:
-					err = web.addFoul(args.Alliance, args.Type, args.Rule, args.Robot, "")
+					err = web.addFoul(args.Alliance, args.Type, args.Rule, args.Robot, "", source)
 				}
 				if err != nil {
 					writeWebsocketError(ws, err.Error())
 					return
+				}
+				if !role.HeadReferee {
+					// A line referee who said they were done and then changes a call is not done any more.
+					web.arena.ScoringPanelRegistry.ClearScoreCommitted(field.LineRefereePosition, ws)
+					web.arena.ScoringStatusNotifier.Notify()
 				}
 			case "card":
 				args := struct {
@@ -226,7 +322,7 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					writeWebsocketError(ws, err.Error())
 					return
 				}
-				if err = web.giveCard(args.Alliance, args.Robot, args.Card); err != nil {
+				if err = web.giveCard(args.Alliance, args.Robot, args.Card, source); err != nil {
 					writeWebsocketError(ws, err.Error())
 					return
 				}
@@ -268,6 +364,26 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// headRefereeCommands are what only the head referee's panel may do: a line referee's tablet calls fouls.
+var headRefereeCommands = map[string]bool{
+	"score": true, "undo": true, "card": true, "toggleBypass": true, "signalVolunteers": true, "signalReset": true,
+	"commitAndPost": true,
+}
+
+// foulCaller returns who called the foul with the given id in the loaded match.
+func (web *Web) foulCaller(foulId int) (scoring.Source, bool) {
+	matchResult, err := web.arena.BuildMatchResult()
+	if err != nil {
+		return scoring.Source{}, false
+	}
+	for _, change := range matchResult.Changes {
+		if change.Seq == foulId && change.Element == scoring.TargetFoul && change.Op == scoring.OpAdd {
+			return change.Source, true
+		}
+	}
+	return scoring.Source{}, false
+}
+
 // foulRule returns the rule a referee cited if the game's catalogue lists it for the given type of foul, and
 // otherwise no rule: the same rule number can stand for different fouls, and a citation that does not go with the
 // foul's type would be read as something the referee did not call.
@@ -283,22 +399,22 @@ func foulRule(g *gamedef.Game, foulType, rule string) string {
 // addFoul calls a foul of the given type against an alliance. robot is the position of the offending robot, or zero
 // if the foul is not attributed. phase, if not empty, is the phase the foul is recorded in; the arena only lets a
 // referee name one once the match is over.
-func (web *Web) addFoul(allianceId, foulType, rule string, robot int, phase string) error {
+func (web *Web) addFoul(allianceId, foulType, rule string, robot int, phase string, source scoring.Source) error {
 	_, err := web.arena.ApplyScoreChange(
 		scoring.Change{
 			Alliance: allianceId, Robot: robot, Element: scoring.TargetFoul, Op: scoring.OpAdd, Value: foulType,
-			Rule: foulRule(web.arena.Game, foulType, rule), Bucket: phase, Source: refereeSource,
+			Rule: foulRule(web.arena.Game, foulType, rule), Bucket: phase, Source: source,
 		},
 	)
 	return err
 }
 
 // removeFoul takes back the foul with the given id.
-func (web *Web) removeFoul(allianceId string, foulId int) error {
+func (web *Web) removeFoul(allianceId string, foulId int, source scoring.Source) error {
 	_, err := web.arena.ApplyScoreChange(
 		scoring.Change{
 			Alliance: allianceId, Element: scoring.TargetFoul, Op: scoring.OpRemove, Value: foulId,
-			Source: refereeSource,
+			Source: source,
 		},
 	)
 	return err
@@ -307,7 +423,9 @@ func (web *Web) removeFoul(allianceId string, foulId int) error {
 // updateFoul changes the type, the rule cited or the robot of a foul that has already been called. A foul is never
 // modified in place, so that the audit log shows what was called and when it was corrected: the old foul is removed
 // and the corrected one added, which gives it a new id.
-func (web *Web) updateFoul(allianceId string, foulId int, foulType, rule string, robot int) error {
+func (web *Web) updateFoul(
+	allianceId string, foulId int, foulType, rule string, robot int, source scoring.Source,
+) error {
 	matchResult, err := web.arena.BuildMatchResult()
 	if err != nil {
 		return err
@@ -332,7 +450,7 @@ func (web *Web) updateFoul(allianceId string, foulId int, foulType, rule string,
 	removal, err := web.arena.ApplyScoreChange(
 		scoring.Change{
 			Alliance: allianceId, Element: scoring.TargetFoul, Op: scoring.OpRemove, Value: foulId,
-			Source: refereeSource,
+			Source: source,
 		},
 	)
 	if err != nil {
@@ -343,9 +461,9 @@ func (web *Web) updateFoul(allianceId string, foulId int, foulType, rule string,
 	if web.arena.Game.Phase(existing.Phase) != nil {
 		phase = existing.Phase
 	}
-	if err = web.addFoul(allianceId, foulType, rule, robot, phase); err != nil {
+	if err = web.addFoul(allianceId, foulType, rule, robot, phase, source); err != nil {
 		// Put the foul back as it was rather than lose it.
-		if _, undoErr := web.arena.UndoScoreChange(removal.Seq, refereeSource); undoErr != nil {
+		if _, undoErr := web.arena.UndoScoreChange(removal.Seq, source); undoErr != nil {
 			log.Printf("Failed to restore foul %d after a failed correction: %v", foulId, undoErr)
 		}
 		return err
@@ -379,7 +497,7 @@ func resolveCard(g *gamedef.Game, requested, current string, carried bool) (stri
 // giveCard gives a card to the robot at the given position of an alliance, or clears it if card is empty. In a
 // playoff match an alliance wins or loses as one, so position zero gives the card to the alliance as a whole: to
 // every one of its robot positions.
-func (web *Web) giveCard(allianceId string, robot int, requested string) error {
+func (web *Web) giveCard(allianceId string, robot int, requested string, source scoring.Source) error {
 	g := web.arena.Game
 	allianceIndex := web.arena.AllianceIndex(allianceId)
 	if allianceIndex < 0 {
@@ -421,7 +539,7 @@ func (web *Web) giveCard(allianceId string, robot int, requested string) error {
 		_, err = web.arena.ApplyScoreChange(
 			scoring.Change{
 				Alliance: allianceId, Robot: position, Element: scoring.TargetCard, Op: scoring.OpSet, Value: card,
-				Source: refereeSource,
+				Source: source,
 			},
 		)
 		if err != nil {

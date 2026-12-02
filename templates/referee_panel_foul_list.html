@@ -1,31 +1,55 @@
 {{define "referee_panel_foul_list"}}
 {{range $foul := .Fouls}}
-<div class="foul" data-alliance-index="{{$foul.AllianceIndex}}" data-foul-id="{{$foul.ID}}">
-  <div>{{$foul.Number}}</div>
-  <select class="type-select"
-    onchange="updateFoul('{{$foul.AllianceId}}', {{$foul.ID}}, {type: this.value});">
-    {{range $type := $foul.Types}}
-    <option value="{{$type.Id}}"{{if $type.Selected}} selected{{end}}>{{$type.Name | html}}</option>
+<div class="foul" data-alliance-index="{{$foul.AllianceIndex}}" data-foul-id="{{$foul.ID}}"
+  data-editable="{{$foul.Editable}}">
+  <div class="foul-header">
+    <span class="foul-number">{{$foul.Number}}</span>
+    {{if $foul.Editable}}
+    <select class="type-select" aria-label="Type of foul"
+      onchange="updateFoul('{{$foul.AllianceId}}', {{$foul.ID}}, {type: this.value});">
+      {{range $type := $foul.Types}}
+      <option value="{{$type.Id}}"{{if $type.Selected}} selected{{end}}>{{$type.Name | html}}</option>
+      {{end}}
+    </select>
+    {{else}}
+    <span class="foul-type">{{$foul.TypeName | html}}</span>
     {{end}}
-  </select>
-  <div class="team-buttons">
-    {{range $team := $foul.Teams}}
-    <div class="team-button"{{if $team.Selected}} data-selected="true"{{end}}
-      onclick="updateFoul('{{$foul.AllianceId}}', {{$foul.ID}}, {robot: {{if $team.Selected}}0{{else}}{{$team.Position}}{{end}}});">
-      {{if $team.TeamId}}{{$team.TeamId}}{{else}}#{{$team.Position}}{{end}}
-    </div>
+    <span class="foul-caller">{{$foul.CalledBy | html}}</span>
+    {{if $foul.Editable}}
+    <button type="button" class="delete-button" onclick="removeFoul('{{$foul.AllianceId}}', {{$foul.ID}});">
+      Delete
+    </button>
     {{end}}
   </div>
-  <select class="rule-select"
+  <div class="team-buttons">
+    {{range $team := $foul.Teams}}
+    {{if $foul.Editable}}
+    <button type="button" class="team-button"{{if $team.Selected}} data-selected="true"{{end}}
+      onclick="updateFoul('{{$foul.AllianceId}}', {{$foul.ID}}, {robot: {{if $team.Selected}}0{{else}}{{$team.Position}}{{end}}});">
+      {{if $team.TeamId}}{{$team.TeamId}}{{else}}#{{$team.Position}}{{end}}
+    </button>
+    {{else if $team.Selected}}
+    <span class="team-button" data-selected="true">
+      {{if $team.TeamId}}{{$team.TeamId}}{{else}}#{{$team.Position}}{{end}}
+    </span>
+    {{end}}
+    {{end}}
+  </div>
+  {{if $foul.Editable}}
+  <select class="rule-select" aria-label="Rule"
     onchange="updateFoul('{{$foul.AllianceId}}', {{$foul.ID}}, {rule: this.value});">
-    <option value=""{{if not $foul.Rule}} selected{{end}}>No Rule Selected</option>
+    <option value=""{{if not $foul.Rule}} selected{{end}}>No rule picked</option>
     {{range $rule := $foul.Rules}}
     <option value="{{$rule.Id}}"{{if $rule.Selected}} selected{{end}} title="{{$rule.Text | html}}">
       {{$rule.Id}} [{{$foul.TypeName | html}}]: {{$rule.Name | html}}
     </option>
     {{end}}
   </select>
-  <div class="delete-button" onclick="removeFoul('{{$foul.AllianceId}}', {{$foul.ID}});">Delete</div>
+  {{else}}
+  {{range $rule := $foul.Rules}}{{if $rule.Selected}}<div class="foul-rule">{{$rule.Id}}: {{$rule.Name | html}}</div>{{end}}{{end}}
+  {{end}}
 </div>
+{{else}}
+<p class="hint">No fouls called yet.</p>
 {{end}}
 {{end}}

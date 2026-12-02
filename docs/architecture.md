@@ -428,7 +428,14 @@ A refused command is answered with an `error` message that says why; nothing is 
 
 - `score` only changes scoring elements. Fouls, cards and the disqualification flag are refused there, because
   the commands of their own apply the rules that go with them. The source of a scoring panel's changes is
-  `{kind: scorer, id: <panel id>, name: <panel name>}`; the referee panel's is `{kind: referee, id: referee}`.
+  `{kind: scorer, id: <panel id>, name: <panel name>}`; the head referee's panel's is
+  `{kind: referee, id: head-referee, name: Head referee}` and a line referee's tablet's
+  `{kind: referee, id: line-referee, name: <the name it was given>}`.
+- A line referee's tablet (`/panels/referee?hr=false&name=...`) only calls fouls and corrects or removes its own
+  (a foul's caller is the source of the change that added it); `score`, `undo`, `card`, `toggleBypass`, the signals
+  and `commitAndPost` are the head referee's. Its `done` after the match counts it under the scoring panel registry's
+  `referee:line` position, shown as `LineReferees` in the `scoringStatus` message; calling or changing a foul takes
+  that back. Line referees inform the head referee and never hold up the commit.
 - `foul` with `update` corrects the type, the rule or the robot of a foul that was already called. A foul is
   never modified in place: the old one is removed and the corrected one added, so it gets a new id and the audit
   log shows both. The new foul keeps the phase of the old one where the arena lets a referee name a phase (after

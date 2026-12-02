@@ -2,46 +2,29 @@
   Copyright 2023 Team 254. All Rights Reserved.
   Author: pat@patfairbank.com (Patrick Fairbank)
 
-  Alliance colours come from the --alliance-<index>-color variables that game_view.js sets from the active game.
+  Styles for the referee panel, for phones held upright as well as tablets. Everything a finger presses is at least
+  48 px. Alliance colours come from the --alliance-<index>-color variables that game_view.js sets from the active game.
 */
 html {
   -webkit-user-select: none;
-  -moz-user-select: none;
+  user-select: none;
   overscroll-behavior: none;
 }
 body {
-  background-color: #222;
+  background-color: #1c1c1c;
+  color: #fff;
+  font-family: system-ui, sans-serif;
   overscroll-behavior: none;
-}
-h3 {
-  color: #ccc;
-  font-size: 1.5vw;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .container {
-  padding-top: 1vw;
-  width: 100%;
   max-width: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: #fff;
+  padding: 0;
 }
-#matchName {
-  font-size: 2vw;
-}
-#panelMessage {
-  margin: 0.5vw 0;
-  padding: 0.5vw 1.5vw;
-  border-radius: 0.5vw;
-  font-size: 1.5vw;
-  color: #000;
-  background-color: #ffc107;
-}
-#refereePanel {
-  width: 98%;
-  display: flex;
-  flex-direction: row;
+body.line-referee .hr-only,
+body.head-referee .line-only {
+  display: none !important;
 }
 [data-alliance-index="0"] {
   --alliance-color: var(--alliance-0-color, #777);
@@ -55,188 +38,368 @@ h3 {
 [data-alliance-index="3"] {
   --alliance-color: var(--alliance-3-color, #777);
 }
-#cards {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-#cards[data-hr="false"] {
-  display: none;
-}
-.alliance-cards {
-  margin-bottom: 1vw;
-  padding: 0.5vw 1vw;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  border: 1px solid #666;
-  border-radius: 1vw;
-  background-color: #2a2a2a;
-  background-color: color-mix(in srgb, var(--alliance-color) 22%, #1c1c1c);
-}
-.team-card.bypassed-status {
-  background-color: #dc3545;
-}
-.team-card {
-  margin: 0.5vw 0;
-  width: 10vw;
-  height: 3.5vw;
-  font-size: 2.5vw;
-  background-color: #444;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 0.2vw;
-  border: 0.3vw solid transparent;
-  box-sizing: border-box;
-  text-shadow: 0 0 0.3vw #000;
-}
-.playoff-alliance-card {
-  font-size: 1.6vw;
-  white-space: nowrap;
+button {
+  font: inherit;
   color: inherit;
 }
-/* A team that comes into the match with a card from an earlier one. */
-.team-card[data-carried="true"] {
-  border: 0.3vw dashed #fff;
+
+#banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background-color: #2b3035;
+  border-bottom: 2px solid #495057;
 }
-#scoringStatuses {
-  margin-top: 0.5vw;
+.banner-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 1.15rem;
+  font-weight: 700;
 }
-.scoring-status {
-  margin-top: 0.5vw;
-  min-width: 8vw;
-  padding: 0.2vw 0.5vw;
-  border-radius: 0.5vw;
-  background-color: #e66;
-  font-size: 0.8vw;
+#refereeName {
+  min-height: 40px;
+  padding: 2px 12px;
+  border: 1px solid #6c757d;
+  border-radius: 20px;
+  background-color: #343a40;
+}
+#matchName {
+  font-weight: 400;
+  color: #ced4da;
+}
+#clock {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+#phaseName {
+  font-weight: 700;
+  margin: 0 6px;
+}
+#panelMessage {
+  position: sticky;
+  top: 56px;
+  z-index: 9;
+  padding: 10px 14px;
+  font-size: 1.05rem;
   color: #000;
+  background-color: #ffc107;
 }
-.scoring-status[data-ready=true] {
-  background-color: #0c6;
+#panelMessage.ok {
+  background-color: #20c997;
 }
-.scoring-status[data-present=false] {
-  background-color: #666;
+
+#refereePanel {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
-#fouls {
+@media (min-width: 900px) {
+  body.head-referee #refereePanel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.panel-column {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  flex-grow: 1;
+  gap: 12px;
+  min-width: 0;
 }
+section {
+  padding: 10px 12px 12px;
+  border: 1px solid #3a3f44;
+  border-radius: 12px;
+  background-color: #24282c;
+}
+section h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #adb5bd;
+}
+.hint {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: #adb5bd;
+}
+
+/* Foul buttons: one column per alliance, the far side of the field first as a referee facing the field sees it. */
 #foulButtons {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1vw 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-.foul-button-row {
+.foul-column {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  gap: 8px;
+}
+.foul-column-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--alliance-color);
+  filter: brightness(1.4);
 }
 .foul-button {
-  min-width: 13vw;
-  height: 6vw;
-  padding: 0 1vw;
-  font-size: 2.2vw;
-  font-weight: bold;
-  text-align: center;
-  line-height: 1.1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0 0.6vw;
-  border-radius: 1vw;
+  min-height: 72px;
+  padding: 8px;
+  border: 2px solid var(--alliance-color);
+  border-radius: 12px;
   background-color: #555;
-  background-color: color-mix(in srgb, var(--alliance-color) 75%, #000);
+  background-color: color-mix(in srgb, var(--alliance-color) 70%, #000);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.foul-button:active,
+.foul-button.pressed {
+  transform: scale(0.97);
+  background-color: color-mix(in srgb, var(--alliance-color) 95%, #fff);
+}
+.foul-button:disabled {
+  opacity: 0.35;
+}
+
+#doneButton {
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  border-radius: 12px;
+  background-color: #198754;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+#doneButton:disabled {
+  background-color: #495057;
+  opacity: 0.6;
+}
+#doneButton[data-done="true"] {
+  background-color: #0f5132;
+}
+
+/* The fouls called, newest first. */
+#foulCount {
+  color: #fff;
 }
 #foulList {
-  margin: 1vw 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .foul {
-  margin-top: 1vw;
-  height: 4vw;
   display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 1.8vw;
-  border-radius: 0.5vw;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-left: 8px solid var(--alliance-color);
+  border-radius: 10px;
   background-color: #555;
-  background-color: color-mix(in srgb, var(--alliance-color) 75%, #000);
+  background-color: color-mix(in srgb, var(--alliance-color) 30%, #222);
+  font-size: 1.05rem;
 }
-.foul > * {
-  margin: 0 1vw;
+.foul.new {
+  animation: foul-new 1.5s ease-out;
+}
+@keyframes foul-new {
+  from {
+    box-shadow: 0 0 0 4px #fff;
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.foul[data-editable="false"] {
+  opacity: 0.8;
+}
+.foul-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.foul-number {
+  min-width: 1.6em;
+  font-weight: 700;
+  text-align: center;
+}
+.foul-type {
+  font-weight: 700;
+}
+.foul-caller {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  color: #ced4da;
+  text-align: right;
+}
+.type-select,
+.rule-select {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 8px;
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  font-size: 1rem;
 }
 .type-select {
-  width: 12vw;
-  height: 3vw;
-  color: #fff;
-  background-color: rgba(255, 255, 255, 0.1);
-  border: 0;
-  border-radius: 0.2vw;
+  flex: 0 1 auto;
+  font-weight: 700;
 }
-.team-buttons {
-  display: flex;
-  flex-direction: row;
-}
-.team-button {
-  width: 6vw;
-  height: 3vw;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 0.2vw;
-}
-.team-button[data-selected="true"] {
-  border: solid 0.2vw #fff;
-}
-.rule-select {
-  width: 25vw;
-  height: 3vw;
-  color: #fff;
-  background-color: rgba(0, 0, 0, 0.1);
-  border: 0;
-  border-radius: 0.2vw;
-}
-.type-select option, .rule-select option {
+.type-select option,
+.rule-select option {
   background-color: #222;
   color: #fff;
 }
-.delete-button {
-  width: 6vw;
-  height: 3vw;
+.team-buttons {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: #444;
-  border-radius: 0.2vw;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-#controlButtons {
-  width: 100%;
-  margin: 1vw 0;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-}
-#controlButtons[data-hr="false"] {
+.team-buttons:empty {
   display: none;
 }
-.control-button {
-  width: 20vw;
-  height: 4vw;
-  font-size: 2.2vw;
+.team-button {
+  flex: 1 1 0;
+  min-width: 64px;
+  min-height: 48px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 0 1vw;
-  border-radius: 0.2vw;
-  opacity: 0.3;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.35);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.control-button[data-enabled=true] {
+span.team-button {
+  flex: 0 0 auto;
+  padding: 0 12px;
+}
+.team-button[data-selected="true"] {
+  border-color: #fff;
+  background-color: color-mix(in srgb, var(--alliance-color) 80%, #000);
+}
+.foul-rule {
+  font-size: 0.95rem;
+  color: #ced4da;
+}
+.delete-button {
+  min-height: 48px;
+  min-width: 72px;
+  padding: 0 12px;
+  border: 1px solid #6c757d;
+  border-radius: 8px;
+  background-color: #343a40;
+}
+
+/* The head referee's review of the score before committing. */
+#reviewAlliances {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.review-alliance {
+  padding: 8px 10px;
+  border-top: 6px solid var(--alliance-color);
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--alliance-color) 22%, #1c1c1c);
+}
+.review-name {
+  font-weight: 700;
+}
+.review-score {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.review-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  color: #ced4da;
+}
+.review-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-rows li span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.review-rows li.review-fouls {
+  margin-top: 4px;
+  color: #fff;
+  font-weight: 600;
+}
+#readiness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.scoring-status {
+  padding: 4px 10px;
+  border-radius: 14px;
+  background-color: #e66;
+  font-size: 0.9rem;
+  color: #000;
+}
+.scoring-status[data-ready="true"] {
+  background-color: #0c6;
+}
+.scoring-status[data-present="false"] {
+  background-color: #666;
+  color: #fff;
+}
+#controlButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.control-button {
+  flex: 1 1 140px;
+  min-height: 56px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  opacity: 0.35;
+}
+.control-button[data-enabled="true"] {
   opacity: 1;
+}
+#commitButton {
+  flex-basis: 100%;
+  min-height: 64px;
+  font-size: 1.3rem;
+  background-color: #26c;
+}
+#commitButton.waiting {
+  background-color: #5a6a8a;
 }
 #volunteerButton {
   background-color: #90c;
@@ -244,28 +407,58 @@ h3 {
 #resetButton {
   background-color: #093;
 }
-#commitButton {
-  background-color: #26c;
+
+/* Cards, or bypass and disable before and during the match. */
+#allianceCards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-#commitButton.disabled {
-  background-color: #666;
+.alliance-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--alliance-color) 22%, #1c1c1c);
+}
+.team-card {
+  min-height: 56px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-color: #444;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-shadow: 0 0 4px #000;
+  cursor: pointer;
+}
+.team-card.bypassed-status {
+  background-color: #dc3545;
+}
+.playoff-alliance-card {
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+/* A team that comes into the match with a card from an earlier one. */
+.team-card[data-carried="true"] {
+  border: 3px dashed #fff;
 }
 
 /* The scoring elements a referee may change, and the list of the latest changes to them. */
-#refereeScoring {
-  width: 100%;
-  padding: 0 1vw;
-}
-#refereeScoring[data-hr="false"] {
+#refereeScoring:not(:has(.score-section)) {
   display: none;
 }
 #refereeElements {
   display: flex;
   flex-wrap: wrap;
-  gap: 1vw;
+  gap: 10px;
 }
 #refereeElements .score-section {
-  flex: 1 1 30vw;
+  flex: 1 1 260px;
   margin-bottom: 0;
   text-align: left;
 }
@@ -277,19 +470,19 @@ h3 {
 }
 #changes {
   list-style: none;
-  margin: 0.5vw 0 0;
+  margin: 8px 0 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5vw;
+  gap: 6px;
 }
 .change {
   display: flex;
   align-items: center;
-  gap: 0.6vw;
-  padding: 0.3vw 0.6vw;
+  gap: 8px;
+  padding: 4px 8px;
   border: 1px solid #555;
-  border-radius: 0.5vw;
+  border-radius: 8px;
   background-color: #2b2b2b;
   font-size: 0.95rem;
 }
@@ -301,7 +494,7 @@ h3 {
   opacity: 0.6;
 }
 .change-undo {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   color: #fff;
   background-color: #6c4a00;
@@ -310,4 +503,19 @@ h3 {
 }
 .change-undo:disabled {
   opacity: 0.4;
+}
+
+#nameChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#nameChoices button {
+  flex: 1 1 40%;
+  min-height: 52px;
+  border: 1px solid #6c757d;
+  border-radius: 10px;
+  background-color: #343a40;
+  font-size: 1.05rem;
 }

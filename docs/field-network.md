@@ -88,6 +88,28 @@ addresses of its team and routes them to the FMS unchanged. That has not been se
 firmware and on whether driver stations take their address from it or have a fixed one, and a field that works
 without the check should not start telling driver stations they are in the wrong place.
 
+## The per-team bandwidth limit
+
+FRC fields hold each robot to a share of the Wi-Fi (4 Mbps for years). On this field nothing can do that: the access
+point's API ([frc-radio-api](https://github.com/patfair/frc-radio-api)) takes SSIDs, keys, a channel and VLANs but no
+bandwidth cap, and the ProCurve 1700's only "rate limit" is broadcast storm control in frames per second, one value for
+every port. So Galaxia watches instead. Setup > Settings > Field has **Team bandwidth limit (Mbps)**, 4 by default and
+0 for none. Each second the access point reports every robot's traffic, sent and received together, as a five-second
+average; a team over the limit is shown in red on Match Play and both field monitors, the FMS-style monitor says how
+long it has been over in the match, the FMS log says when it went over, and a `station.bandwidth` event is published
+when it goes over and when it comes back under (with its peak and its time over the limit since the match started).
+
+A team that wants to know how it does on a real field still has to keep its own traffic down: on this field nothing
+drops its packets when it goes over.
+
+A cap would need something in the path of the traffic that can shape it: a switch with per-port rate limits (some
+CLI-managed ProCurves have `rate-limit all`; each driver station's port carries its team's traffic, though not
+traffic the robot sends to anything else), or a router between the driver stations and the access point.
+
+In the simulated field (`galaxia-fms -simulate-access-point`, which `start-simulation.bat` uses) a pretend access point
+inside the FMS links every team put on it, with traffic between 1 and 3 Mbps, except that Red 2 and Blue 2 each go
+over 5 Mbps for ten seconds in every minute.
+
 ## A Layer 3 Cisco switch
 
 Cheesy Arena's setup, unchanged: a Vivid-Hosting VH-113 access point and a Cisco Catalyst 3500-series switch,

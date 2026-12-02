@@ -354,6 +354,18 @@ UI for configuring event settings.
                   </select>
                 </div>
               </div>
+              <div class="row mb-3">
+                <label class="col-lg-6 control-label" for="teamBandwidthLimitMbps">Team bandwidth limit (Mbps)</label>
+                <div class="col-lg-6">
+                  <input type="number" class="form-control" id="teamBandwidthLimitMbps" name="teamBandwidthLimitMbps"
+                    min="0" max="1000" step="0.1" value="{{.TeamBandwidthLimitMbps}}" placeholder="0: no limit">
+                </div>
+              </div>
+              <p class="form-text">What each robot may send and receive together, as the access point measures it
+                (a five-second average). A team over it is shown in red on Match Play and the field monitors, and the
+                time it spends over it in a match is recorded. Nothing on the field can slow a team down to it: the
+                access point's API and the ProCurve 1700 have no bandwidth cap. FRC fields have used 4 Mbps; 0 turns
+                the limit off.</p>
             </fieldset>
             <fieldset class="mb-4">
               <legend>Network Switch</legend>

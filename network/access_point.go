@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -101,6 +102,10 @@ func (ap *AccessPoint) SetSettings(
 ) {
 	ap.mutex.Lock()
 	defer ap.mutex.Unlock()
+	if SimulatedAccessPoint != nil {
+		// The simulated field: the pretend access point is always there, and always configured for each match.
+		address, networkSecurityEnabled = strings.TrimPrefix(simulatedAccessPointUrl, "http://"), true
+	}
 	ap.apiUrl = fmt.Sprintf("http://%s", address)
 	ap.password = password
 	ap.channel = channel
@@ -110,6 +115,15 @@ func (ap *AccessPoint) SetSettings(
 	ap.Version = ""
 	ap.TeamWifiStatuses = wifiStatuses
 	ap.revision++
+}
+
+// accessPointClient returns the client the access point is reached with: the simulated one when there is one.
+func accessPointClient(timeout time.Duration) *http.Client {
+	client := &http.Client{Timeout: timeout}
+	if SimulatedAccessPoint != nil {
+		client.Transport = SimulatedAccessPoint
+	}
+	return client
 }
 
 // GetStatus returns the state of the access point: UNKNOWN, CONFIGURING, ACTIVE, ERROR, or what it reports itself.
@@ -222,8 +236,7 @@ func (ap *AccessPoint) configure(newTeams *[6]*model.Team) error {
 	if password != "" {
 		httpRequest.Header.Add("Authorization", fmt.Sprintf("Bearer %s", password))
 	}
-	httpClient := http.Client{Timeout: time.Second * 3}
-	httpResponse, err := httpClient.Do(httpRequest)
+	httpResponse, err := accessPointClient(time.Second * 3).Do(httpRequest)
 	if err != nil {
 		return err
 	}
@@ -263,8 +276,7 @@ func (ap *AccessPoint) updateMonitoring() error {
 	if password != "" {
 		httpRequest.Header.Add("Authorization", fmt.Sprintf("Bearer %s", password))
 	}
-	var httpClient http.Client
-	httpResponse, err := httpClient.Do(httpRequest)
+	httpResponse, err := accessPointClient(0).Do(httpRequest)
 	if err != nil {
 		ap.setStatus("ERROR")
 		return fmt.Errorf("failed to fetch access point status: %v", err)

@@ -12,7 +12,6 @@ let currentMatchId;
 let redSide;
 let blueSide;
 const lowBatteryThreshold = 8;
-const highBtuThreshold = 7.0;
 
 // The last message of each kind, kept so that the display can be drawn again when the game arrives or changes.
 let lastMatchTime = null;
@@ -140,7 +139,7 @@ const handleArenaStatus = function (data) {
       teamBatteryElement.attr("data-status-ok", batteryOkay);
       teamBatteryElement.text(dsConn.BatteryVoltage.toFixed(1) + "V");
 
-      const btuOkay = wifiStatus.MBits < highBtuThreshold && dsConn.RobotLinked;
+      const btuOkay = !stationStatus.Bandwidth.OverLimit && dsConn.RobotLinked;
       teamStatsElement.attr("data-status-ok", btuOkay);
       if (wifiStatus.MBits >= 0.01) {
         teamBandwidthElement.text(wifiStatus.MBits.toFixed(2));

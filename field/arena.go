@@ -14,6 +14,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/plc"
@@ -75,6 +76,7 @@ type Arena struct {
 	NexusClient      *partner.NexusClient
 	BlackmagicClient *partner.BlackmagicClient
 	CompanionClient  *partner.CompanionClient
+	Obs              *obs.Director
 	AllianceStations map[string]*AllianceStation
 	Displays         map[string]*Display
 	displayRevision  uint64
@@ -152,6 +154,8 @@ type Arena struct {
 	// own lock, on its own goroutine; the arena reads them only through its Snapshot, in readAccessPoint.
 	apWifiStatuses [6]network.TeamWifiStatus
 	apRevision     uint64
+	// When checkBandwidth last ran, to count the time each team spends over the bandwidth limit.
+	lastBandwidthCheck time.Time
 }
 
 // The stations in the order the access point reports them.
@@ -176,6 +180,7 @@ type AllianceStation struct {
 	Bypass       bool
 	Team         *model.Team
 	WifiStatus   network.TeamWifiStatus
+	Bandwidth    BandwidthStatus
 	aStopReset   bool
 	// Whether a physical A-stop (the PLC's button or a field device) was held on the last pass of the arena loop.
 	physicalAStop bool
@@ -228,6 +233,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	}
 	arena.newLighting()
 	arena.newWebhooks()
+	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
 	err = arena.LoadSettings()
 	if err != nil {
@@ -316,6 +322,7 @@ func (arena *Arena) LoadSettings() error {
 	arena.TbaClient = partner.NewTbaClient(settings.TbaEventCode, settings.TbaSecretId, settings.TbaSecret)
 	arena.NexusClient = partner.NewNexusClient(settings.TbaEventCode, settings.NexusAutoQueueKey)
 	arena.BlackmagicClient = partner.NewBlackmagicClient(settings.BlackmagicAddresses)
+	arena.Obs.Configure(ObsSettings(settings))
 
 	// Initialize Companion client with event configurations
 	companionEventConfigs := map[partner.CompanionEvent]partner.CompanionEventConfig{
@@ -647,6 +654,7 @@ func (arena *Arena) StartMatch() error {
 // starts the match, after the robots have been enabled, so that none of it delays them.
 func (arena *Arena) openMatchRecords() {
 	arena.recordBypassedStations()
+	arena.resetBandwidthRecords()
 	arena.updateCycleTime(arena.CurrentMatch.StartedAt)
 	for _, allianceStation := range arena.AllianceStations {
 		if allianceStation.Team != nil {
@@ -767,6 +775,7 @@ func (arena *Arena) SetAudienceDisplayMode(mode string) {
 	if arena.AudienceDisplayMode != mode {
 		arena.AudienceDisplayMode = mode
 		arena.AudienceDisplayModeNotifier.Notify()
+		arena.Obs.AudienceModeChanged(mode)
 		if mode == "score" {
 			arena.PlaySound("match_result")
 			go arena.CompanionClient.SendEvent(partner.EventShowFinalScore)
@@ -799,6 +808,7 @@ func (arena *Arena) Update() {
 
 func (arena *Arena) update() {
 	arena.readAccessPoint()
+	arena.checkBandwidth(time.Now())
 	if arena.MatchState == PreMatch {
 		arena.applyPendingGame()
 	}
@@ -1009,6 +1019,7 @@ func (arena *Arena) Run() {
 	}
 	arena.startJournal()
 	arena.startWebhooks()
+	arena.Obs.Start()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and
@@ -1236,7 +1247,7 @@ func (arena *Arena) setupNetwork(teams [6]*model.Team, isPreload bool) {
 	// them, so that neither the arena loop nor whoever loaded the match waits for the network. The access point and
 	// the switch are configured independently: with a Layer 2 switch the access point routes and gives out the
 	// teams' addresses, and nothing configures the switch (see docs/field-network.md).
-	if arena.EventSettings.NetworkSecurityEnabled {
+	if arena.EventSettings.NetworkSecurityEnabled || network.SimulatedAccessPoint != nil {
 		accessPoint := &arena.accessPoint
 		go func() {
 			if err := accessPoint.ConfigureTeamWifi(teams); err != nil {

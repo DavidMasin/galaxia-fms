@@ -48,6 +48,11 @@ A read API, an event stream and data exports are under `/api/v1`, described in
 beside the database. Webhooks send the same events to a program of yours, signed and retried;
 they are set up on Setup → Webhooks and explained in [docs/webhooks.md](docs/webhooks.md).
 
+Matches can be recorded and streamed with OBS Studio: Galaxia switches OBS's scenes as the match goes, records each
+match to a file named after it, puts the score bar over the camera as a transparent browser source, and starts and
+stops a YouTube stream. It is set up on Setup → OBS and Streaming and explained in
+[docs/obs-and-streaming.md](docs/obs-and-streaming.md).
+
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
 - They turn on with an admin password (Setup → Settings) or with the first user (Setup → Users and API Tokens).
 - Users have a role: admin, scorer (scoring panels and match review edits), referee (the referee panel and the

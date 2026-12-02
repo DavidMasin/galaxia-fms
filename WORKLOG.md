@@ -1602,3 +1602,56 @@ team changed), the CAN script against a made-up `/sys`, and shellcheck has no wa
 **Not checked.** Nothing ran on a real Pi, and `provision.ps1` was not run at all (no PowerShell here). Open on the
 hardware: whether the image's Driver Station link forwards `/sys/battery`, whether something else already publishes
 it, and the HAT's crystal frequency (the kit assumes 16 MHz unless told).
+
+## 2026-12-02 Recording and streaming matches with OBS
+
+David asked to connect Galaxia to OBS, or another way, to record matches and stream live to YouTube. Milestone 9 had
+planned OBS automation and nothing of it existed; the audience display already had a transparent background for
+OBS (`background=transparent`).
+
+- New package `obs`: a small obs-websocket 5 client (Hello, Identify with the SHA-256 challenge, requests, events)
+  over gorilla/websocket rather than `goobs`, since only nine requests and three events are used and the tests can
+  stand in for OBS with a plain websocket server. The Director follows `match.*` on the bus on a goroutine of its
+  own, so the arena never waits on OBS: scene on `match.loaded`, scene and recording on `match.countdown` (or
+  `match.started` without a countdown), a timed stop after `match.ended`/`match.aborted`, a stop on
+  `match.countdown_cancelled`, the results scene when the audience display shows the score. It reconnects with
+  backoff, sets the profile's file name format only around StartRecord, and leaves a recording it did not start
+  alone.
+- Event settings: `Obs*` fields; a record from before gets OBS off, `localhost:4455`, recording each match, 15 s
+  after the match.
+- Setup → OBS and Streaming (`/setup/obs`): connection and match settings, Go live / End stream, Record until
+  stopped, the browser source addresses with fixed display ids, and a log of what was done. Saving there only
+  reconfigures OBS, not the field network as Setup → Settings does.
+- [docs/obs-and-streaming.md](docs/obs-and-streaming.md): OBS setup, scenes, connecting, what happens in a match,
+  and the YouTube setup (account connection or stream key, encoder settings, internet beside the field network).
+
+**Checked.** `go test ./...` passes; new tests in `obs` (against a fake OBS server: per-match files, the tail and an
+early next start, a start still being written out, a called-off start, a recording started by hand, stream and
+recording commands, reconnecting, a wrong password) and `web/setup_obs_test.go`. In a browser against `-dev` and a
+fake OBS: saved the settings, ran a test match, saw the scene switch, the recording start with the countdown and stop
+3 s after the abort with the file listed, the results scene on "show score", and Go live. The overlay source renders
+transparent in headless Chrome. **Not tried with real OBS** or a real YouTube stream.
+## 2026-12-02 Per-team bandwidth limit
+
+David asked for each team to be held to a bandwidth limit, as on an FRC field (about 4 Mbps). Nothing on his field
+can cap it: the access point's API (frc-radio-api, read from its source) has no bandwidth setting, and the ProCurve
+1700-24's "Rate Limits" page is broadcast storm control in frames per second for all ports at once (its manual,
+p. 2-11). So the FMS watches and shows it instead.
+
+- Setup > Settings > Field: **Team bandwidth limit (Mbps)**, 4 by default, 0 for none (`TeamBandwidthLimitMbps`;
+  records from before get 4 on load).
+- `field/bandwidth.go`: each pass of the arena loop compares each station's access point reading with the limit;
+  in a match it keeps the peak and the time over the limit, reset when the match starts. Going over or back under is
+  logged and published as `station.bandwidth` (listed for webhooks and in docs/architecture.md).
+- Match Play's DS box, the field monitor's BWU and the FMS-style monitor turn red for a team over the limit (they
+  used a fixed 7 Mbps before); the FMS-style monitor shows the limit and the seconds over it.
+- Simulated field: `galaxia-fms -simulate-access-point` (added to `tools/start-simulation.bat`) answers the access
+  point API from inside the FMS. Teams link at once with 1-3 Mbps; Red 2 and Blue 2 go over 5 Mbps for ten seconds
+  a minute.
+- docs/field-network.md says what is measured, why nothing is capped, and what a cap would need.
+
+**Checked.** New tests: `TestBandwidthLimit`, `TestSimulatedAccessPoint`, `TestSimulatedBandwidth`,
+`TestSetupSettingsTeamBandwidthLimit`, `TestEventSettingsTeamBandwidthLimit`; `go test ./...` and `go vet` pass. In a
+browser against `-dev -simulate-access-point`, with the arena status given connected driver stations: Red 2 and Blue 2
+go red on all three pages during their bursts, and the FMS-style monitor counts their seconds over. Not tried on
+the field. The new `start-simulation.bat` needs the next build of `galaxia-fms.exe`: an older one refuses the flag.

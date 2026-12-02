@@ -299,6 +299,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
 	web.addWebhookRoutes(mux)
+	web.addObsRoutes(mux)
 	web.addUserRoutes(mux)
 	return mux
 }

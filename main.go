@@ -33,9 +33,15 @@ func main() {
 		&network.ServerIpAddress, "server-ip", network.DefaultServerIpAddress,
 		"IP address the driver station listeners bind to (ignored with -dev)",
 	)
+	simulateAccessPoint := flag.Bool(
+		"simulate-access-point", false, "Use a pretend field access point inside the FMS, for the simulated field",
+	)
 	httpPort := flag.Int("port", defaultHttpPort, "Port the web interface is served on")
 	eventDbPath := flag.String("db", defaultEventDbPath, "Path of the event database file")
 	flag.Parse()
+	if *simulateAccessPoint {
+		network.SimulatedAccessPoint = network.NewSimulatedAccessPoint()
+	}
 
 	arena, err := field.NewArena(*eventDbPath)
 	if err != nil {

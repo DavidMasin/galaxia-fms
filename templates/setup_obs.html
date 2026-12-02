@@ -1,0 +1,141 @@
+{{/*
+The OBS page: the connection to OBS Studio, what the FMS does with it during a match, the stream and recording
+buttons, and the pages to add to OBS as browser sources. Drawn from /setup/obs/state by static/js/setup_obs.js.
+*/}}
+{{define "title"}}OBS and Streaming{{end}}
+{{define "body"}}
+<div id="obsPage">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h3 class="me-auto mb-0">OBS and Streaming</h3>
+    <span class="badge text-bg-secondary" id="obsConnection">Off</span>
+  </div>
+  <p class="text-secondary">
+    The FMS drives OBS Studio through its WebSocket server: it switches scenes as the match goes, records each match
+    to a file named after it, and starts and stops the stream to YouTube or anywhere else OBS streams to. How to set
+    up OBS and a YouTube stream is in <code>docs/obs-and-streaming.md</code>.
+  </p>
+  <div id="obsMessages"></div>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <form id="obsSettings">
+        <fieldset class="mb-4">
+          <legend>Connection</legend>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="obsEnabled">
+            <label class="form-check-label" for="obsEnabled">Drive OBS from the FMS</label>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="obsAddress">OBS WebSocket address</label>
+            <input type="text" class="form-control font-monospace" id="obsAddress" placeholder="localhost:4455">
+            <div class="form-text">
+              <code>localhost:4455</code> when OBS runs on this computer; otherwise the OBS computer's address. Both
+              are in OBS under Tools → WebSocket Server Settings → Show Connect Info.
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="obsPassword">Server password</label>
+            <input type="password" class="form-control" id="obsPassword" autocomplete="new-password">
+            <div class="form-text" id="obsPasswordHelp"></div>
+          </div>
+        </fieldset>
+        <fieldset class="mb-4">
+          <legend>During a match</legend>
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="obsRecordMatches">
+            <label class="form-check-label" for="obsRecordMatches">Record each match to a file of its own</label>
+          </div>
+          <div class="form-text mb-3">
+            Recording starts with the countdown and is named after the event and the match, for example
+            <code>Galaxia Scrimmage Q12 2026-12-02 18-30-05.mkv</code>, in OBS's recording folder. A start that is
+            called off stops it. While OBS is already recording something started by hand, matches are left in that
+            recording.
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="obsRecordAfterSec">Keep recording after the match ends for</label>
+            <div class="input-group" style="max-width: 14rem">
+              <input type="number" class="form-control" id="obsRecordAfterSec" min="0" max="600">
+              <span class="input-group-text">seconds</span>
+            </div>
+            <div class="form-text">For the reactions and the final score. The next match's start ends it early.</div>
+          </div>
+          <datalist id="obsSceneList"></datalist>
+          <div class="row g-2 mb-1">
+            <div class="col-sm-4">
+              <label class="form-label" for="obsPreMatchScene">Scene when a match is loaded</label>
+              <input type="text" class="form-control" id="obsPreMatchScene" list="obsSceneList">
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="obsMatchScene">Scene for the countdown and match</label>
+              <input type="text" class="form-control" id="obsMatchScene" list="obsSceneList">
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="obsResultsScene">Scene when the score is shown</label>
+              <input type="text" class="form-control" id="obsResultsScene" list="obsSceneList">
+            </div>
+          </div>
+          <div class="form-text">
+            Names of scenes in OBS; the list offers the ones OBS has once it is connected. Leave one empty and the FMS
+            leaves the scene alone at that moment.
+          </div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary" id="obsSave">Save</button>
+        <button type="button" class="btn btn-outline-secondary" id="obsConnect">Connect now</button>
+      </form>
+    </div>
+
+    <div class="col-lg-6">
+      <fieldset class="mb-4">
+        <legend>Now</legend>
+        <dl class="row mb-2" id="obsNow">
+          <dt class="col-sm-4">OBS</dt>
+          <dd class="col-sm-8" id="obsVersion">–</dd>
+          <dt class="col-sm-4">Scene</dt>
+          <dd class="col-sm-8" id="obsScene">–</dd>
+          <dt class="col-sm-4">Stream</dt>
+          <dd class="col-sm-8" id="obsStream">–</dd>
+          <dt class="col-sm-4">Recording</dt>
+          <dd class="col-sm-8" id="obsRecording">–</dd>
+          <dt class="col-sm-4">Last file</dt>
+          <dd class="col-sm-8 text-break font-monospace small" id="obsLastFile">–</dd>
+        </dl>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-danger" data-command="startStream">
+            <i class="bi bi-broadcast"></i> Go live
+          </button>
+          <button type="button" class="btn btn-outline-danger" data-command="stopStream">End stream</button>
+          <button type="button" class="btn btn-outline-secondary" data-command="startRecording">
+            <i class="bi bi-record-circle"></i> Record until stopped
+          </button>
+          <button type="button" class="btn btn-outline-secondary" data-command="stopRecording">Stop recording</button>
+        </div>
+        <div class="form-text">
+          Go live streams to wherever OBS is set to stream (Settings → Stream in OBS). Record until stopped makes one
+          long recording, for a whole practice session, instead of a file per match.
+        </div>
+      </fieldset>
+
+      <fieldset class="mb-4">
+        <legend>Browser sources for OBS</legend>
+        <p class="small text-secondary mb-2">
+          Add each as a Browser source in OBS, 1920 × 1080. The backgrounds are transparent, so they go on top of the
+          camera. Tick "Control audio via OBS" on the match overlay to put the match sounds in the stream.
+        </p>
+        <div class="mb-2">
+          <label class="form-label small" for="obsFmsAddress">The FMS's address as the OBS computer reaches it</label>
+          <input type="text" class="form-control form-control-sm font-monospace" id="obsFmsAddress">
+        </div>
+        <div id="obsSources"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>What the FMS did</legend>
+        <ul class="list-unstyled small mb-0" id="obsLog"></ul>
+      </fieldset>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_obs.js"></script>
+{{end}}

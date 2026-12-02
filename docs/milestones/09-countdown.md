@@ -4,7 +4,8 @@ Finished 2026-11-22. How it works is in [docs/architecture.md](../architecture.m
 part is in [docs/game-definition.md](../game-definition.md#match) and the devices' part in
 [docs/devices.md](../devices.md).
 
-This is the countdown only. The rest of milestone 9 (OBS automation, camera recording, theming) is not started;
+This is the countdown only. Of the rest of milestone 9, OBS automation came later
+([docs/obs-and-streaming.md](../obs-and-streaming.md)); camera recording and theming are not started;
 see [What is left](#what-is-left).
 
 ## What works
@@ -108,7 +109,8 @@ case was the browser drawing something afresh in the middle of the animation:
 
 ## What is left
 
-Of milestone 9: OBS automation (scenes by match state, recording per match), camera recording with ffmpeg,
+Of milestone 9: camera recording with ffmpeg,
 theming (logo, colours, fonts and replaceable sounds from the settings page), and choosing the spoken line from
 the settings page rather than the game file. The plan's "exactly one display plays audio" is a per-display
-option, not enforced.
+option, not enforced. OBS automation (scenes by match state, a recording per match, the stream) was added on
+2026-12-02; see [docs/obs-and-streaming.md](../obs-and-streaming.md).

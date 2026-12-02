@@ -11,7 +11,6 @@ let currentMatchId;
 let redSide;
 let blueSide;
 const lowBatteryThreshold = 8;
-const highBtuThreshold = 7.0;
 const minBatteryTracker = {};
 const disconnectTracker = { radio: {}, rio: {} };
 
@@ -206,9 +205,10 @@ const handleArenaStatus = function (data) {
         teamBatteryParent.removeAttr("data-status-ok");
       }
 
+      const bandwidth = stationStatus.Bandwidth;
       if (wifiStatus.MBits >= 0.01) {
-        teamBandwidthElement.text(wifiStatus.MBits.toFixed(3) + " Mbps");
-        if (dsConn.RobotLinked && wifiStatus.MBits >= highBtuThreshold) {
+        teamBandwidthElement.html(wifiStatus.MBits.toFixed(3) + " Mbps" + bandwidthLimitText(bandwidth));
+        if (bandwidth.OverLimit) {
           teamBandwidthParent.attr("data-status-ok", false);
         } else {
           teamBandwidthParent.removeAttr("data-status-ok");
@@ -216,7 +216,7 @@ const handleArenaStatus = function (data) {
         teamTripTimeElement.text(dsConn.DsRobotTripTimeMs + " ms");
         teamMissedPacketsElement.text(dsConn.MissedPacketCount);
       } else {
-        teamBandwidthElement.text("0.000 Mbps");
+        teamBandwidthElement.html("0.000 Mbps" + bandwidthLimitText(bandwidth));
         teamBandwidthParent.removeAttr("data-status-ok");
         teamTripTimeElement.text("0 ms");
         teamMissedPacketsElement.text("0");
@@ -465,3 +465,16 @@ $(function () {
     },
   });
 });
+
+// Returns the line under a team's bandwidth that gives the limit and, once the team has been over it in the match,
+// for how long.
+const bandwidthLimitText = function (bandwidth) {
+  if (!bandwidth || !bandwidth.LimitMbps) {
+    return "";
+  }
+  let text = "Limit " + bandwidth.LimitMbps;
+  if (bandwidth.SecondsOver >= 1) {
+    text += ", " + Math.round(bandwidth.SecondsOver) + " s over";
+  }
+  return ' <span class="fms-stat-sub">' + text + "</span>";
+};

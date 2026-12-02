@@ -1,0 +1,44 @@
+# Practice schedule and queue
+
+Galaxia has two ways to fill the field with practice matches. Both make ordinary practice matches, so Match Play,
+the queueing display, match logs and reports treat them the same.
+
+## A fixed practice schedule
+
+**Setup > Match Scheduling > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
+Use it when you know who is coming and want everyone to get the same number of matches.
+
+## The self-serve queue
+
+For an open practice field, where teams turn up when they are ready:
+
+1. Teams join from a phone at `http://<field computer>/queue` (no login), or by scanning the QR code on the
+   queueing display. They type their team number and, if they like, a note such as who is driving. A team can be in
+   the line once. The page then shows the line and the practice matches still to play, with their own team marked.
+2. The operator opens **Run > Practice Queue**. It lists who is waiting, lets the operator add a team by hand, move
+   teams up or down, or take them out, and has one button: **Make the next match from the front of the line**.
+3. That button takes the first teams in line (as many as the game has stations, or fewer if chosen) and makes the
+   next practice match, alternating between the alliances: the first team to the first station of the first alliance,
+   the second to the first station of the second, and so on. The match is added after any practice schedule. If only
+   the test match is on the field it is loaded at once; otherwise Match Play reaches it when the matches before it are
+   done.
+4. With **Send them to the back of the line afterwards** ticked, the teams are moved to the back of the line instead of
+   taken out, so a small group can keep rotating without rejoining.
+
+The line is stored in the event database, so it survives a restart. **Clear Practice Data** on the Settings page
+empties it along with the practice matches. At most 60 teams can wait at once.
+
+## The pit screen
+
+The **queueing display** (`/displays/queueing`) is the "next up" screen. With a practice match or only the test
+match on the field it shows:
+
+- the practice matches still to play, labelled On Field, On Deck, Up In 2 and so on, and
+- a **Waiting to play** panel with the first ten teams in line (a rule marks where each match made from the line
+  would end) and the QR code that opens the join page.
+
+The QR code points at the address the display itself was opened with, so open the display on the pit screen using
+the address phones will use too: on David's field that is `http://10.0.100.5:8080/displays/queueing`, and phones on
+the field devices Wi-Fi (`galaxia-devices`) then join at `http://10.0.100.5:8080/queue` (see
+[field-modes.md](field-modes.md#screens-on-the-wi-fi-the-audience-display-on-a-tv)). A phone on mobile data or
+another network cannot reach the field computer, so it cannot join.

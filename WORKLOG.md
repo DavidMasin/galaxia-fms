@@ -1551,3 +1551,21 @@ matches (they are not stored, so the per-match page could not find them), and a 
 **Checked.** New tests in `web/team_match_logs_test.go` (log names, picking a match's events out of the journal,
 the team page, both exports); `go test ./...` passes. In a browser against `-dev` with a synthetic 155 s test match:
 the team page, and the replay page at desktop and phone width, with no console errors.
+
+## 2026-12-02 Practice schedule and self-serve queue
+
+David asked for a practice schedule and queue with a "next up" screen in the pits. Upstream already has practice
+schedule generation and a queueing display, so those stay; what was missing was the self-serve queue from the plan
+(section 9).
+
+- `model.QueueEntry` (stored), `field/practice_queue.go`: join, leave, move, and make the next practice match from the
+  front of the line (alternating alliances, appended after the practice schedule, loaded at once if only the test
+  match is on the field, optionally sending the teams to the back of the line). A new `practiceQueue` notifier.
+- `/queue`: the join page for phones, no login. `/practice/queue` (Run > Practice Queue): the operator's page.
+- The queueing display shows the waiting line and a join QR code with practice or test matches on the field, lists
+  the practice matches waiting while the test match is on, and no longer prints 0 for an empty station.
+- Clear Practice Data also empties the line. `docs/practice-queue.md` explains it.
+
+**Checked.** New tests in `field/practice_queue_test.go` and `web/practice_queue_test.go`; `go test ./...` and go vet
+pass. In a browser against `-dev`: joined from an emulated phone, made matches on the operator page, and watched the
+queueing display update live. Not tried on the field hardware or from a real phone on the field Wi-Fi.

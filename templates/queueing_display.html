@@ -18,7 +18,22 @@ Display that shows upcoming matches and timing information.
       <div class="col-lg-5">Match Queue</div>
       <div class="col-lg-5 text-end">{{.EventSettings.Name}}</div>
     </div>
-    <div id="matches"></div>
+    <div class="row g-0">
+      <div class="col">
+        <div id="matches"></div>
+      </div>
+      <div id="practiceQueue" class="col-lg-3 pe-4" style="display: none;">
+        <div class="card card-body">
+          <h2 class="practice-queue-title">Waiting to play</h2>
+          <ol id="practiceQueueEntries" class="practice-queue-entries"></ol>
+          <div id="practiceQueueMore" class="practice-queue-more"></div>
+          <div class="practice-queue-join">
+            <div id="practiceQueueQr" class="practice-queue-qr"></div>
+            <div>Scan to get in line<br/><span id="practiceQueueUrl"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="row justify-content-center">
       <div id="earlyLateMessage" class="col-lg-10"></div>
     </div>
@@ -32,5 +47,7 @@ Display that shows upcoming matches and timing information.
   <script src="/static/js/game_view.js"></script>
   <script src="/static/js/match_timing.js"></script>
   <script src="/static/js/display_shared.js"></script>
+  <script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+  <script src="/static/js/practice_queue.js"></script>
   <script src="/static/js/queueing_display.js"></script>
 </html>

@@ -1555,3 +1555,32 @@ schedule generation and a queueing display, so those stay; what was missing was 
 **Checked.** New tests in `field/practice_queue_test.go` and `web/practice_queue_test.go`; `go test ./...` and go vet
 pass. In a browser against `-dev`: joined from an emulated phone, made matches on the operator page, and watched the
 queueing display update live. Not tried on the field hardware or from a real phone on the field Wi-Fi.
+
+## 2026-12-02 Recording and streaming matches with OBS
+
+David asked to connect Galaxia to OBS, or another way, to record matches and stream live to YouTube. Milestone 9 had
+planned OBS automation and nothing of it existed; the audience display already had a transparent background for
+OBS (`background=transparent`).
+
+- New package `obs`: a small obs-websocket 5 client (Hello, Identify with the SHA-256 challenge, requests, events)
+  over gorilla/websocket rather than `goobs`, since only nine requests and three events are used and the tests can
+  stand in for OBS with a plain websocket server. The Director follows `match.*` on the bus on a goroutine of its
+  own, so the arena never waits on OBS: scene on `match.loaded`, scene and recording on `match.countdown` (or
+  `match.started` without a countdown), a timed stop after `match.ended`/`match.aborted`, a stop on
+  `match.countdown_cancelled`, the results scene when the audience display shows the score. It reconnects with
+  backoff, sets the profile's file name format only around StartRecord, and leaves a recording it did not start
+  alone.
+- Event settings: `Obs*` fields; a record from before gets OBS off, `localhost:4455`, recording each match, 15 s
+  after the match.
+- Setup → OBS and Streaming (`/setup/obs`): connection and match settings, Go live / End stream, Record until
+  stopped, the browser source addresses with fixed display ids, and a log of what was done. Saving there only
+  reconfigures OBS, not the field network as Setup → Settings does.
+- [docs/obs-and-streaming.md](docs/obs-and-streaming.md): OBS setup, scenes, connecting, what happens in a match,
+  and the YouTube setup (account connection or stream key, encoder settings, internet beside the field network).
+
+**Checked.** `go test ./...` passes; new tests in `obs` (against a fake OBS server: per-match files, the tail and an
+early next start, a start still being written out, a called-off start, a recording started by hand, stream and
+recording commands, reconnecting, a wrong password) and `web/setup_obs_test.go`. In a browser against `-dev` and a
+fake OBS: saved the settings, ran a test match, saw the scene switch, the recording start with the countdown and stop
+3 s after the abort with the file listed, the results scene on "show score", and Go live. The overlay source renders
+transparent in headless Chrome. **Not tried with real OBS** or a real YouTube stream.

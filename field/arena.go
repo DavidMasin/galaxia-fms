@@ -14,6 +14,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/plc"
@@ -75,6 +76,7 @@ type Arena struct {
 	NexusClient      *partner.NexusClient
 	BlackmagicClient *partner.BlackmagicClient
 	CompanionClient  *partner.CompanionClient
+	Obs              *obs.Director
 	AllianceStations map[string]*AllianceStation
 	Displays         map[string]*Display
 	displayRevision  uint64
@@ -228,6 +230,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	}
 	arena.newLighting()
 	arena.newWebhooks()
+	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
 	err = arena.LoadSettings()
 	if err != nil {
@@ -316,6 +319,7 @@ func (arena *Arena) LoadSettings() error {
 	arena.TbaClient = partner.NewTbaClient(settings.TbaEventCode, settings.TbaSecretId, settings.TbaSecret)
 	arena.NexusClient = partner.NewNexusClient(settings.TbaEventCode, settings.NexusAutoQueueKey)
 	arena.BlackmagicClient = partner.NewBlackmagicClient(settings.BlackmagicAddresses)
+	arena.Obs.Configure(ObsSettings(settings))
 
 	// Initialize Companion client with event configurations
 	companionEventConfigs := map[partner.CompanionEvent]partner.CompanionEventConfig{
@@ -767,6 +771,7 @@ func (arena *Arena) SetAudienceDisplayMode(mode string) {
 	if arena.AudienceDisplayMode != mode {
 		arena.AudienceDisplayMode = mode
 		arena.AudienceDisplayModeNotifier.Notify()
+		arena.Obs.AudienceModeChanged(mode)
 		if mode == "score" {
 			arena.PlaySound("match_result")
 			go arena.CompanionClient.SendEvent(partner.EventShowFinalScore)
@@ -1009,6 +1014,7 @@ func (arena *Arena) Run() {
 	}
 	arena.startJournal()
 	arena.startWebhooks()
+	arena.Obs.Start()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and

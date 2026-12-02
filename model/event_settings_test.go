@@ -39,6 +39,9 @@ func TestEventSettingsReadWrite(t *testing.T) {
 			PreMatchMinBatteryVolts:    12,
 			PreMatchApFirmware:         "AP_PRACTICE",
 			PreMatchCheckSaved:         true,
+			ObsAddress:                 DefaultObsAddress,
+			ObsRecordMatches:           true,
+			ObsRecordAfterSec:          DefaultObsRecordAfterSec,
 		},
 		*eventSettings,
 	)

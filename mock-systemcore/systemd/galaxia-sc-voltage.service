@@ -1,0 +1,11 @@
+[Unit]
+Description=Mock SystemCore battery voltage (publishes /sys/battery)
+After=can-bringup.service
+
+[Service]
+ExecStart=/usr/local/sbin/galaxia-sc voltage-run
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

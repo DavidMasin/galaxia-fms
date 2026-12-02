@@ -1,5 +1,6 @@
 # A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
 # Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe), the driver station app (galaxia-ds.exe) and start-simulation.bat, which tries all three on one computer.
+# A separate zip holds the mock SystemCore kit (mock-systemcore/) with its voltage program built for a Raspberry Pi 5.
 on:
   push:
     tags:
@@ -58,6 +59,13 @@ jobs:
           zip -qr -X "galaxia-fms.$version.windows.x64.zip" galaxia-fms
           mkdir apps
           cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe galaxia-fms/start-simulation.bat apps/
+          # The mock SystemCore kit: the scripts with the voltage program built for a Raspberry Pi 5.
+          rm -rf galaxia-mock-systemcore
+          cp -r mock-systemcore galaxia-mock-systemcore
+          rm -f galaxia-mock-systemcore/kit_test.go
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o galaxia-mock-systemcore/bin/galaxia-sc-agent \
+            ./cmd/galaxia-sc-agent
+          zip -qr -X "galaxia-mock-systemcore.$version.zip" galaxia-mock-systemcore
 
       - name: Publish the release
         run: |
@@ -66,8 +74,8 @@ jobs:
           if [ ! -f "$notes" ]; then
             notes=default-notes.md
             printf '%s\n\n%s\n' "Galaxia FMS for Linux, macOS and Windows." \
-              "On Windows, the zip holds Galaxia FMS (galaxia-fms.exe), the field app for the FMS computer (galaxia-field.exe), with a firmware folder for the VH-109 images, and the driver station app (galaxia-ds.exe). The two apps are also attached on their own. See docs/field-modes.md." \
+              "On Windows, the zip holds Galaxia FMS (galaxia-fms.exe), the field app for the FMS computer (galaxia-field.exe), with a firmware folder for the VH-109 images, and the driver station app (galaxia-ds.exe). The two apps are also attached on their own. See docs/field-modes.md. galaxia-mock-systemcore is the kit that sets up a Raspberry Pi 5 as a mock SystemCore; its README.md has the steps." \
               > "$notes"
           fi
           gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes-file "$notes" \
-            galaxia-fms.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe apps/start-simulation.bat
+            galaxia-fms.*.zip galaxia-mock-systemcore.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe apps/start-simulation.bat

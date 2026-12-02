@@ -1,0 +1,13 @@
+[Unit]
+Description=Mock SystemCore team address (10.TE.AM.2)
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+ExecStart=/usr/local/sbin/galaxia-sc-net
+ExecStopPost=/usr/local/sbin/galaxia-sc-net --remove
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

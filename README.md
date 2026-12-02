@@ -140,6 +140,14 @@ Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/gala
 field app without touching any hardware. Ready-built copies are on the repository's Releases page; changing the
 version in `VERSION` on main (or pushing a `v*` tag) publishes a new release.
 
+## Mock SystemCore
+
+[mock-systemcore/](mock-systemcore/) sets up a Raspberry Pi 5 with the FIRST SystemCore image, a CAN HAT and a
+CANivore as a robot controller for this field, for teams still waiting for a SystemCore: the team address
+(10.TE.AM.2), the CAN buses robot code expects, and a battery voltage for the Driver Station and the FMS. Its
+README has the steps from an empty SD card to a robot on the field, and each release has the kit ready as
+`galaxia-mock-systemcore.<version>.zip`.
+
 ## Field devices
 
 [field-devices/](field-devices/) has code to put on an ESP32 or a Raspberry Pi as it is: the board joins the field

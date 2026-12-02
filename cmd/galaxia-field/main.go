@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -38,12 +39,15 @@ func main() {
 	startLog(filepath.Join(filepath.Dir(*profilePath), "galaxia-field.log"))
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
-	// A second start only brings up the window of the first.
+	// A second start only brings up the window of the first, unless it asks for the other field (real or
+	// simulated): the first keeps running after its window closes, so it would otherwise be reopened in the wrong one.
 	if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", *port)); err != nil {
-		if !*noWindow {
-			_, _ = fieldctl.OpenAppWindow(url, windowPlacement(*profilePath))
+		if !replaceRunning(*port, *simulate) {
+			if !*noWindow {
+				_, _ = fieldctl.OpenAppWindow(url, windowPlacement(*profilePath))
+			}
+			return
 		}
-		return
 	} else {
 		listener.Close()
 	}
@@ -93,6 +97,51 @@ func main() {
 	if err = httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fail(err)
 	}
+}
+
+// replaceRunning is for a start that finds the app already running on its port. If the running one is on the other
+// field (real or simulated), it offers to close it, and says whether it did and the port is free again.
+func replaceRunning(port int, simulate bool) bool {
+	client := &http.Client{Timeout: 2 * time.Second}
+	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	response, err := client.Get(base + "/api/state")
+	if err != nil {
+		return false
+	}
+	var state struct {
+		Simulated bool `json:"simulated"`
+	}
+	err = json.NewDecoder(response.Body).Decode(&state)
+	response.Body.Close()
+	if err != nil || state.Simulated == simulate {
+		return false
+	}
+	running, wanted := "the real field", "the simulated field"
+	if state.Simulated {
+		running, wanted = "the simulated field", "the real field"
+	}
+	if !askYesNo("Galaxia Field is already running", fmt.Sprintf(
+		"Galaxia Field is already running for %s.\n\nClose it and start %s instead?", running, wanted)) {
+		return false
+	}
+	request, _ := http.NewRequest("POST", base+"/api/quit", nil)
+	request.Host = fmt.Sprintf("localhost:%d", port)
+	if response, err = client.Do(request); err != nil {
+		return false
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return false
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+		if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port)); err == nil {
+			listener.Close()
+			return true
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	fail(fmt.Errorf("the Galaxia Field that was running did not close; end galaxia-field.exe in Task Manager"))
+	return false
 }
 
 func windowPlacement(profilePath string) fieldctl.WindowPlacement {

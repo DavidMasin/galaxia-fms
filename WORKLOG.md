@@ -1463,3 +1463,14 @@ radio: its card shows FMS mode's file and address instead of a chooser, a file u
 and profiles from v1.1.x move over on start (a file chosen only on the driver station mode moves to FMS mode). Setup
 also shows a file found by name in the firmware folder instead of "None yet". Tests: `go test ./fieldctl ./cmd/...`;
 the Setup card checked in the simulated field app. Not tried on the field computer; reaches David in the next release.
+
+## 2026-12-02 Starting the simulated field app while the real one runs
+
+David tried the field app on his own computer: started without `-simulate` first, then with it. Closing the window
+leaves the app running, and a second start only reopened the running app's window, so he got the real field app,
+trying to reach a VH-109 and a ProCurve that were not there. A second start now reads the running app's state and,
+when it is on the other field (real or simulated), asks whether to close it (a new local-only `POST /api/quit`) and
+start the one asked for. Started the same way, it still only brings up the window. Tests: `go test
+./cmd/galaxia-field` (new `TestQuitIsOnlyOpenHere`); on Linux, a real-field app replaced by a `-simulate` start, and a
+same-mode start leaving it alone. The Windows dialog was not tried on Windows. A preview build is in the project
+files; VERSION is unchanged.

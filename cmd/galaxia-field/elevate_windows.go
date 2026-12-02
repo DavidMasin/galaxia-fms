@@ -42,3 +42,14 @@ func showError(title, message string) {
 	m, _ := windows.UTF16PtrFromString(message)
 	_, _, _ = messageBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
 }
+
+// askYesNo puts a question up and says whether Yes was pressed.
+func askYesNo(title, message string) bool {
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	messageBox := user32.NewProc("MessageBoxW")
+	t, _ := windows.UTF16PtrFromString(title)
+	m, _ := windows.UTF16PtrFromString(message)
+	// MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND; IDYES is 6.
+	answer, _, _ := messageBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x4|0x20|0x10000)
+	return answer == 6
+}

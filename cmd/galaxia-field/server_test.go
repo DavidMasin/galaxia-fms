@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,4 +73,16 @@ func TestFirmwareForSharedRadioGoesToItsOwner(t *testing.T) {
 	assert.Equal(t, "firmware/VH-109_AP_PRACTICE.img.enc", s.profile.Modes["fms"].Radio.Firmware)
 	assert.Equal(t, s.profile.Modes["fms"].Radio.Firmware, s.profile.Modes["fms-ds"].Radio.Firmware)
 	assert.Equal(t, "firmware/VH-109_AP_PRACTICE.img.enc", s.firmwareFiles()["fms-ds"])
+}
+
+func TestQuitIsOnlyOpenHere(t *testing.T) {
+	quits := make(chan int, 1)
+	quit = func(code int) { quits <- code }
+	defer func() { quit = os.Exit }()
+	handler := testServer(t).routes()
+	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/quit", "10.0.100.20:5000", "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/quit", "127.0.0.1:5000", "localhost:8770",
+		map[string]string{"Origin": "http://evil.example"}))
+	assert.Equal(t, http.StatusOK, request(handler, "POST", "/api/quit", "127.0.0.1:5000", "localhost:8770", nil))
+	assert.Equal(t, 0, <-quits)
 }

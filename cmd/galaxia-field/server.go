@@ -30,6 +30,9 @@ import (
 //go:embed ui
 var uiFiles embed.FS
 
+// quit ends the app; the tests replace it.
+var quit = os.Exit
+
 var audioName = regexp.MustCompile(`^[a-z0-9_]+\.wav$`)
 
 type server struct {
@@ -61,6 +64,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
 	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
 	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
@@ -159,6 +163,17 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 func readJson(r *http.Request, value any) error {
 	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(value)
+}
+
+// quitHandler closes the app, for a start of the app on the other field (real or simulated): the app has no window
+// of its own to close it from, since closing the window leaves it running.
+func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Closing, to make way for another start of the app")
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		quit(0)
+	}()
 }
 
 func (s *server) stateHandler(w http.ResponseWriter, r *http.Request) {

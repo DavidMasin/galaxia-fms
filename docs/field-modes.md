@@ -368,6 +368,14 @@ radio takes a few seconds to "flash" and comes back on the other firmware, and t
 Nothing on the network is touched. The driver station app runs on any computer; away from Windows its screens are
 pretend.
 
+Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
+real field app runs, or without it while the simulated one runs), it asks whether to close the running one and
+start the one asked for; started the same way, it only brings up the running one's window.
+
+To try the whole set on one computer: `galaxia-fms.exe -dev -db simulation.db` (then http://localhost:8080),
+`galaxia-field.exe -simulate` and `galaxia-ds.exe`. In PowerShell, start each with `.\` in front. The simulated
+field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080.
+
 ## Ports
 
 | Port | What |

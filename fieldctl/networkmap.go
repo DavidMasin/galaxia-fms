@@ -628,6 +628,37 @@ func (controller *Controller) withApply(networkMap *NetworkMap) *NetworkMap {
 	return &copied
 }
 
+// wifiProblems says what keeps TVs, laptops and phones on the field devices' Wi-Fi from Galaxia's pages, the
+// audience display among them. The port's network is the modes' to decide and stays on the FMS's in every mode, so
+// what is left is a rule keeping the port out of Galaxia, and a Wi-Fi router left in router mode: it hides everything
+// behind its own address, so Galaxia sees the router asking for pages, and per-device rules cannot tell them apart.
+func wifiProblems(networkMap *NetworkMap) []string {
+	var problems []string
+	devicesPort := 0
+	for _, port := range networkMap.Switch.Ports {
+		if port.Role != "devices" {
+			continue
+		}
+		devicesPort = port.Port
+		if port.Rule != nil && port.Rule.Galaxia == AddressBlocked {
+			problems = append(problems, fmt.Sprintf("Port %d, the field Wi-Fi, is kept out of Galaxia: no TV, laptop, "+
+				"phone or field device on the Wi-Fi can open the audience display or any other page. Choose "+
+				"another Galaxia access for the port, and block single devices instead.", port.Port))
+		}
+	}
+	for _, node := range networkMap.Nodes {
+		if node.Kind == "router" && node.Port == devicesPort && devicesPort > 0 && node.Page != "" {
+			problems = append(problems, fmt.Sprintf("The Wi-Fi router on port %d asks Galaxia for pages itself, so it "+
+				"is in router mode: whatever joins its Wi-Fi hides behind its address %s. Set its operation mode to "+
+				"access point, so TVs and phones get field addresses and their own rules.", devicesPort, node.Ip))
+		}
+	}
+	return problems
+}
+
+// AddressBlocked is the Galaxia access that keeps a computer out.
+const AddressBlocked = "blocked"
+
 // fillLists turns every empty list into [] rather than null, which the Network tab loops over: a field with no
 // flows yet (nothing talking, or a switch that cannot be read) sent "flows": null and broke the tab.
 func (networkMap *NetworkMap) fillLists() {
@@ -716,7 +747,7 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 		snapshot: snapshot, neighbors: neighbors, ownMacs: controller.Hardware.OwnMacs(), clients: clients,
 		health: health, fmsRunning: running, links: linked})
 	networkMap.Simulated = controller.Simulated
-	networkMap.Problems = problems
+	networkMap.Problems = append(problems, wifiProblems(networkMap)...)
 	if mode != "" {
 		networkMap.Commands = controller.Hardware.Switch().Commands(mode)
 	}

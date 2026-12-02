@@ -765,6 +765,7 @@ async function saveSetup(quiet) {
   try {
     await api("/api/profile", { method: "POST", body: { profile: setup.profile, secrets } });
     for (const key of Object.keys(secrets)) delete secrets[key];
+    renderScreens(setup.profile);
     if (!quiet) {
       toast("Saved");
       loadSetup();
@@ -777,6 +778,45 @@ async function saveSetup(quiet) {
 }
 $("#setup-save").onclick = () => saveSetup(false).catch(() => {});
 $("#setup-guide").onclick = () => guide(0);
+
+// ---------------------------------------------------------------- Screens on the field Wi-Fi
+// Galaxia's displays need no login, and the field devices' Wi-Fi is on the FMS's network in every mode, so a TV or
+// laptop that joins it opens them at Galaxia's field address. The audience display is on black there rather than
+// the chroma-key green it has for a video overlay. Galaxia's Setup > Displays page offers the same list.
+const wifiScreens = [
+  ["Audience display", "The match timer, live score and results, for a TV or projector.", "/displays/audience?background=%23000"],
+  ["Any screen", "Shows its number until you choose what it shows on Galaxia's Setup > Displays, so a TV is set up once.", "/display"],
+  ["Field monitor", "Each station's driver station, radio and robot.", "/displays/field_monitor"],
+  ["Queueing", "The next matches, for the queue.", "/displays/queueing"],
+  ["Standings", "The rankings.", "/displays/rankings"],
+  ["Bracket", "The playoff bracket.", "/displays/bracket"],
+  ["Phones and tablets", "Galaxia's home page: scoring and referee panels and every display.", "/"],
+];
+
+function qrButton(url, onclick) {
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  return el("button", { class: "screen-qr", title: "Show larger", onclick, html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) });
+}
+
+function renderScreens(profile) {
+  const base = ((profile && profile.fms && profile.fms.driverStationUrl) || "http://10.0.100.5:8080").replace(/\/+$/, "");
+  const ssid = "galaxia-devices", password = "galaxia-field";
+  $("#screens-how").replaceChildren("Join the Wi-Fi ", el("strong", {}, ssid), " (password ", el("strong", {}, password),
+    ") on the TV or laptop, then scan a code or type the address. Displays need no login. The Wi-Fi router on port " +
+    ((profile && profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9) +
+    " must be in access point mode, not router mode.");
+  $("#screens-list").replaceChildren(...wifiScreens.map(([name, detail, path]) => {
+    const url = base + path;
+    const big = () => modal(name, el("div", { class: "screen-big" }, qrButton(url),
+      el("a", { href: url, target: "_blank", rel: "noopener" }, url),
+      el("p", { class: "muted" }, "On the Wi-Fi " + ssid + ", password " + password + ".")));
+    return el("div", { class: "screen" }, qrButton(url, big),
+      el("div", {}, el("div", { class: "screen-name" }, name), el("div", { class: "screen-detail muted" }, detail),
+        el("a", { class: "screen-url", href: url, target: "_blank", rel: "noopener" }, url)));
+  }));
+}
 
 // ---------------------------------------------------------------- First-run guide
 // Walks through what the field needs once: the adapter, the switch, the radio's password, the firmware, the field
@@ -849,5 +889,9 @@ async function guide(step = 0) {
 
 connect();
 if (location.hash) showTab(location.hash.slice(1));
-api("/api/profile").then((profile) => { if (!profile.profile.setup_done) setTimeout(() => guide(0), 600); }).catch(() => {});
+renderScreens(null);
+api("/api/profile").then((profile) => {
+  renderScreens(profile.profile);
+  if (!profile.profile.setup_done) setTimeout(() => guide(0), 600);
+}).catch(() => {});
 setInterval(() => { if (state && state.change && state.change.state === "running") renderChange(); }, 1000);

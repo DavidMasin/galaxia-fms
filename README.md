@@ -37,6 +37,12 @@ robot during the match, or A-stops it before the match to sit out autonomous. Th
 buttons always win over it. Its buttons work for a referee's or admin's login, made from the display's own banner
 and kept for 16 hours; every press is logged and kept in the journal.
 
+Every robot's battery voltage, lost packets and round trip are logged every half second of every match, test
+matches included. Run → Match Logs shows them by match or by team (`/match_logs/team/<number>`), with a connection
+report for each match. Download there gives a zip file to send to a team: a replay page that opens in any browser
+without the FMS (charts, a timeline to play back, the field's events), the robot's log as CSV, the events of the
+match from the journal, and the result. "Download all" on a scheduled match gives every team's, a folder each.
+
 A read API, an event stream and data exports are under `/api/v1`, described in
 [docs/openapi.yaml](docs/openapi.yaml). Every event is also written to a file per day in a `journal` folder
 beside the database. Webhooks send the same events to a program of yours, signed and retried;
@@ -99,6 +105,17 @@ drop and link again. **Keep teams on the access point between matches** stops th
 robots over several matches: a team stays on the access point when its station empties, and comes off only when
 another team is given its station or it is given another station itself. After a restart, Galaxia FMS leaves the
 access point as it finds it until a team is given a station, and then keeps only the teams it has put on since.
+
+## Pre-match check
+
+Before a match, each station's position number on Match Play is a light: green when the station is ready, red when
+it is not, with what failed when you hover it. It checks that the driver station is connected in the right station,
+the robot's radio and the robot are linked, the battery reads at least the set voltage (12 V unless changed), and,
+when Galaxia sets up the access point, that the access point is active on the practice firmware (its version holds
+`AP_PRACTICE`) with the team's network. A bypassed or empty station has no light. With driver stations in control
+the FMS sees only the robot's radio, so that is all it checks. Setup → Settings → Pre-Match Check sets the voltage
+(0 leaves the battery out) and the firmware text, and can make a red light stop the match from starting; otherwise
+the light is advice.
 
 ## Field modes and the driver station app
 

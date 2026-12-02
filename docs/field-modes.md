@@ -300,6 +300,20 @@ Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: s
 displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
 a light) that can never start a match ([devices.md](devices.md#phones-and-tablets-as-field-elements)).
 
+### Screens on the Wi-Fi: the audience display on a TV
+
+The same Wi-Fi serves screens. A TV, projector laptop or phone that joins `galaxia-devices` opens the audience
+display, and every other display, from Galaxia at `http://10.0.100.5:8080`, with nothing to set up: port 9 is on the
+field network in every mode, the firewall rules from Setup already let port 8080 in, and displays need no login.
+The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Display Configuration** (also
+**Display > On a TV or phone**) list them with a QR code each. The audience display is offered on black
+(`background=%23000`) rather than the chroma-key green it has for a video overlay. Opening `/display` on a TV once
+and choosing what it shows from Display Configuration means the TV never needs its address typed again.
+
+Two things stop it, and the Network tab says so when it sees either: a rule that keeps port 9 out of Galaxia (block
+single devices instead), and a Wi-Fi router left in router mode, which hides everything on its Wi-Fi behind its own
+address. Set the router's operation mode to access point.
+
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.
 

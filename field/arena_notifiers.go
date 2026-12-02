@@ -199,6 +199,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		MatchState
 		CanStartMatch         bool
 		StartMatchConditions  []string
+		StationChecks         map[string]*StationCheck
 		AccessPointStatus     string
 		SwitchStatus          string
 		RedSCCStatus          string
@@ -213,6 +214,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
+		arena.StationChecks(),
 		arena.accessPoint.GetStatus(),
 		arena.networkSwitch.GetStatus(),
 		arena.redSCC.GetStatus(),

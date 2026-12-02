@@ -1289,6 +1289,7 @@ func (arena *Arena) getStartMatchConditions() []string {
 	}
 
 	conditions = append(conditions, arena.getAllianceStationStartConditions(arena.activeStationIds()...)...)
+	conditions = append(conditions, arena.preMatchCheckConditions()...)
 
 	if arena.Plc.IsEnabled() {
 		if !arena.Plc.IsHealthy() {

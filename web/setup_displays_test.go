@@ -19,6 +19,20 @@ func TestSetupDisplays(t *testing.T) {
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Display Configuration - Untitled Event - Galaxia FMS")
 	assert.Contains(t, recorder.Body.String(), "YouTube Stream</option>")
+	// Screens on the field Wi-Fi get every display at the field address, with a QR code each.
+	assert.Contains(t, recorder.Body.String(), "Open a display on a TV, laptop or phone")
+	assert.Contains(t, recorder.Body.String(), `:8080/displays/audience?background=%23000"`)
+	assert.Contains(t, recorder.Body.String(), "qrcode-generator")
+}
+
+func TestFieldAddress(t *testing.T) {
+	// The field address when this computer has it, whatever the page was opened as.
+	local := []string{"192.168.1.20", "10.0.100.5"}
+	assert.Equal(t, "http://10.0.100.5:8080", fieldAddress("localhost:8080", local))
+	assert.Equal(t, "http://10.0.100.5:9000", fieldAddress("127.0.0.1:9000", local))
+	// Otherwise the address the page was opened at.
+	assert.Equal(t, "http://192.168.1.20:8080", fieldAddress("192.168.1.20:8080", []string{"192.168.1.20"}))
+	assert.Equal(t, "http://10.0.100.5:8080", fieldAddress("localhost", nil))
 }
 
 func TestSetupDisplaysWebsocket(t *testing.T) {

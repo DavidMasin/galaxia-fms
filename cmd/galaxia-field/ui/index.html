@@ -21,6 +21,7 @@
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="field">Field</button>
     <button class="tab" data-tab="network">Network</button>
+    <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
     <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer ↗</a>
@@ -125,6 +126,30 @@
     </div>
   </section>
 
+  <!-- Health: uptime, drops and errors for the field hardware over the whole event. -->
+  <section class="page" id="page-health">
+    <div class="section-head">
+      <div>
+        <h2>Field health</h2>
+        <p class="muted">How the field hardware has done over the whole event: how much of the time each piece was up when it was needed, how often it dropped and why. It is kept when this app restarts, until you start a new event.</p>
+      </div>
+      <div class="net-actions">
+        <button class="btn ghost" id="health-download">Download report</button>
+        <button class="btn" id="health-reset">Start a new event</button>
+      </div>
+    </div>
+    <div class="notice hidden" id="health-notice"></div>
+    <div class="health-stats" id="health-stats"></div>
+    <div class="health-group" id="health-groups"></div>
+    <h3 class="subhead">Switch ports <span class="muted" id="health-switch-note"></span></h3>
+    <div class="health-ports" id="health-ports"></div>
+    <div class="health-log-head">
+      <h3 class="subhead">What happened</h3>
+      <label class="muted health-filter"><input type="checkbox" id="health-problems"> Problems only</label>
+    </div>
+    <div class="health-log" id="health-log"></div>
+  </section>
+
   <!-- Automation: recipe cards that become Galaxia bindings. -->
   <section class="page" id="page-automation">
     <div class="section-head">
@@ -166,5 +191,6 @@
 <script src="qrcode.js"></script>
 <script src="app.js"></script>
 <script src="network.js"></script>
+<script src="health.js"></script>
 </body>
 </html>

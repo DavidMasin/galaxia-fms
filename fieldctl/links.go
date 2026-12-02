@@ -7,6 +7,7 @@ package fieldctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -22,9 +23,10 @@ const (
 
 // Link is one thing the field keeps trying to reach.
 type Link struct {
-	// radio, switch, fms, robot-R1 (by station), robot-team (normal mode's robot), device:<Galaxia's id>.
+	// radio, switch, fms, devices-ap (the field devices' Wi-Fi, seen on its switch port), robot-R1 (by station),
+	// robot-team (normal mode's robot), device:<Galaxia's id>.
 	Id string `json:"id"`
-	// radio, switch, fms, robot, device, phone.
+	// radio, switch, fms, router, robot, device, phone.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
 	// The address or addresses tried.
@@ -68,10 +70,12 @@ func linkOrder(id string) int {
 		return 1
 	case id == "fms":
 		return 2
-	case strings.HasPrefix(id, "robot-"):
+	case id == "devices-ap":
 		return 3
+	case strings.HasPrefix(id, "robot-"):
+		return 4
 	}
-	return 4
+	return 5
 }
 
 func (all links) get(id, kind, name, target, by string) *Link {
@@ -177,8 +181,10 @@ func (controller *Controller) linkUpdate(change func(all links, now time.Time)) 
 	if controller.links == nil {
 		controller.links = links{}
 	}
-	change(controller.links, time.Now())
+	now := time.Now()
+	change(controller.links, now)
 	controller.state.Links = controller.links.list()
+	controller.health.ObserveLinks(controller.state.Links, now)
 	controller.mutex.Unlock()
 	controller.publish()
 }
@@ -328,12 +334,20 @@ func (controller *Controller) trackField(mode *ModeConfig, radio RadioView, fail
 // switchCheckInterval is how often the switch is asked whether it is there.
 const switchCheckInterval = 10 * time.Second
 
-// watchSwitch asks a switch the app can read (over SNMP) whether it is there; the others are off.
+// switchReadable says whether the app reads the switch on its own: the ProCurve 1700 over SNMP, and the simulated
+// field's. A switch with a command line is only reached while a mode change sets it.
+func (controller *Controller) switchReadable() bool {
+	profile := controller.Profile
+	return controller.Simulated || profile.Switch.Driver == "hp1700" && profile.Switch.Address != ""
+}
+
+// watchSwitch asks a switch the app can read whether it is there, and reads its ports for the Health tab and the
+// field devices' access point; the others are off.
 func (controller *Controller) watchSwitch(ctx context.Context) {
 	for {
 		profile := controller.Profile
 		name := nonEmpty(profile.Switch.Model, "Field switch")
-		if profile.Switch.Driver == "hp1700" && profile.Switch.Address != "" {
+		if controller.switchReadable() {
 			controller.checkingLink("switch", "switch", name, profile.Switch.Address)
 			checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			identity, err := controller.Hardware.Switch().Identify(checkCtx)
@@ -351,6 +365,11 @@ func (controller *Controller) watchSwitch(ctx context.Context) {
 					link.Detail = strings.TrimSpace(identity.Model + " " + identity.Firmware)
 				}
 			})
+			if err == nil {
+				controller.readSwitchPorts(ctx)
+			} else {
+				controller.trackDevicesAccessPoint(nil, errors.New("the switch does not answer"))
+			}
 		} else {
 			controller.linkUpdate(func(all links, now time.Time) {
 				reason := "Set by hand, so the app does not reach it"
@@ -359,6 +378,7 @@ func (controller *Controller) watchSwitch(ctx context.Context) {
 				}
 				all.get("switch", "switch", name, profile.Switch.Address, "Checked by this app").off(reason, now)
 			})
+			controller.trackDevicesAccessPoint(nil, nil)
 		}
 		select {
 		case <-ctx.Done():
@@ -366,4 +386,94 @@ func (controller *Controller) watchSwitch(ctx context.Context) {
 		case <-time.After(switchCheckInterval):
 		}
 	}
+}
+
+// readSwitchPorts reads every port's link and error counters (sharing a read the network map made moments ago),
+// for the health record and the field devices' access point.
+func (controller *Controller) readSwitchPorts(ctx context.Context) {
+	inspector, ok := controller.Hardware.Switch().(SwitchInspector)
+	if !ok {
+		return
+	}
+	controller.mutex.Lock()
+	snapshot, inspected := controller.network.snapshot, controller.network.inspected
+	controller.mutex.Unlock()
+	var err error
+	if snapshot == nil || time.Since(inspected) > 4*time.Second {
+		readCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		snapshot, err = inspector.Inspect(readCtx)
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		controller.mutex.Lock()
+		controller.network.snapshot, controller.network.inspected = snapshot, time.Now()
+		controller.mutex.Unlock()
+	}
+	roles := map[int]string{}
+	for role, port := range controller.Profile.Switch.Ports {
+		roles[port] = role
+	}
+	controller.health.ObserveSwitch(snapshot, err, roles, time.Now())
+	controller.trackDevicesAccessPoint(snapshot, err)
+}
+
+// trackDevicesAccessPoint follows the field devices' Wi-Fi access point by its switch port's link: it has no
+// address of its own the app knows. With no switch read (nil, nil), or none that worked, nothing can be said.
+func (controller *Controller) trackDevicesAccessPoint(snapshot *SwitchSnapshot, readErr error) {
+	port, ok := controller.Profile.Switch.Ports["devices"]
+	controller.linkUpdate(func(all links, now time.Time) {
+		if !ok || port == 0 {
+			delete(all, "devices-ap")
+			return
+		}
+		name := nonEmpty(controller.Profile.DevicesAccessPoint, "Field devices Wi-Fi")
+		link := all.get("devices-ap", "router", name, fmt.Sprintf("Switch port %d", port), "Seen on its switch port")
+		if snapshot == nil {
+			reason := "Unknown: the app does not read this switch"
+			if readErr != nil {
+				reason = "Unknown: " + readErr.Error()
+			}
+			link.off(reason, now)
+			return
+		}
+		for _, read := range snapshot.Ports {
+			if read.Port != port {
+				continue
+			}
+			switch {
+			case !read.Enabled:
+				link.report(fmt.Errorf("Switch port %d is turned off", port), true, now)
+			case !read.Up:
+				link.report(fmt.Errorf("No link on switch port %d: is the access point powered and plugged in?",
+					port), true, now)
+			default:
+				link.report(nil, true, now)
+				link.Detail = fmt.Sprintf("Link up at %s", nonEmpty(read.Speed, "an unknown speed"))
+				if len(read.Macs) > 1 {
+					link.Detail += fmt.Sprintf(" · %d devices behind it", len(read.Macs)-1)
+				}
+			}
+			return
+		}
+		link.off(fmt.Sprintf("The switch has no port %d", port), now)
+	})
+}
+
+// HealthReport is the field's health over the event so far.
+func (controller *Controller) HealthReport() HealthReport {
+	return controller.health.Report(time.Now(), controller.Simulated)
+}
+
+// SaveHealth writes the health record now, before the app closes.
+func (controller *Controller) SaveHealth() {
+	controller.health.Save(time.Now(), true)
+}
+
+// ResetHealth starts a new event.
+func (controller *Controller) ResetHealth() {
+	controller.mutex.Lock()
+	list := controller.links.list()
+	controller.mutex.Unlock()
+	controller.health.Reset(list, time.Now())
 }

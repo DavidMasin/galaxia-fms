@@ -135,6 +135,8 @@ type Controller struct {
 	network networkState
 	// What the field is trying to reach; see links.go.
 	links links
+	// How that went over the whole event; see health.go.
+	health *Health
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -151,6 +153,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	}
 	controller.state.FieldName = profile.FieldName
 	controller.state.Simulated = simulated
+	controller.health = NewHealth(profile.healthPath(), time.Now())
 	return controller
 }
 
@@ -218,6 +221,7 @@ func (controller *Controller) update(change func(state *FieldState)) {
 func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchNetwork(ctx)
 	go controller.watchSwitch(ctx)
+	go controller.health.KeepSaved(ctx)
 	go func() {
 		for {
 			select {

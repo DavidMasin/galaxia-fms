@@ -60,6 +60,7 @@ function showTab(name) {
   if (name === "automation") loadAutomation();
   if (name === "setup") loadSetup();
   if (window.networkTab) window.networkTab(name === "network");
+  if (window.healthTab) window.healthTab(name === "health");
   history.replaceState(null, "", "#" + name);
 }
 
@@ -366,7 +367,7 @@ function renderTiles() {
 
 // ---------------------------------------------------------------- Connections
 // Shared with the network map, which shows the same links on its things.
-const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", robot: "🤖", device: "🔌", phone: "📱" };
+const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", router: "📶", robot: "🤖", device: "🔌", phone: "📱" };
 const linkStates = {
   connected: { label: "Connected", level: "ok" },
   trying: { label: "Trying to connect", level: "trying" },

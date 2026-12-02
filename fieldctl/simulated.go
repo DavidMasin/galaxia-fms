@@ -31,6 +31,9 @@ type SimulatedHardware struct {
 	firewall    bool
 	teamAp      *TeamAccessPoint
 	grants      []AddressGrant
+	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
+	// and a field device that comes and goes.
+	started time.Time
 }
 
 // simulatedThings is what is plugged into the pretend switch: port, MAC address, address on the field network
@@ -52,7 +55,7 @@ var simulatedThings = []struct {
 
 func NewSimulatedHardware(profile *Profile, startMode string) *SimulatedHardware {
 	sim := &SimulatedHardware{
-		Profile: profile, Speed: 1, radioMode: startMode, switchMode: startMode,
+		Profile: profile, Speed: 1, radioMode: startMode, switchMode: startMode, started: time.Now(),
 		addresses: []string{"10.0.100.5/24", "192.168.69.5/24"},
 	}
 	if mode := profile.Modes[startMode]; mode != nil && mode.Radio.TeamAccessPoint != nil {
@@ -236,22 +239,22 @@ func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, erro
 		return nil, errors.New("Galaxia FMS is not running")
 	}
 	clients := &FmsClients{}
-	data := fmt.Sprintf(`{"driverStations": [%s],
+	data := fmt.Sprintf(`{"driverStations": [%[1]s],
 		"devices": [
 			{"id": "esp32-123456", "name": "Hub light", "state": "approved", "sdk": "galaxia-esp32", "online": true,
 			 "address": "10.0.100.41"},
 			{"id": "rpi-scoring", "name": "Scoring table buttons", "state": "approved", "sdk": "galaxia-python",
 			 "online": true, "address": "10.0.100.42"},
 			{"id": "esp32-654321", "name": "Goal sensor", "state": "approved", "sdk": "galaxia-esp32",
-			 "online": false, "address": ""},
+			 "online": %[2]t, "address": ""},
 			{"id": "phone-a1b2c3", "name": "Referee phone", "state": "approved", "sdk": "galaxia-phone",
 			 "online": true, "address": "10.0.100.60"}],
-		"web": [{"address": "10.0.100.20", "lastSeen": %q, "who": "", "page": "/panels/scoring/red_near"},
-			{"address": "10.0.100.60", "lastSeen": %q, "who": "", "page": "/panels/element"}]}`,
+		"web": [{"address": "10.0.100.20", "lastSeen": %[3]q, "who": "", "page": "/panels/scoring/red_near"},
+			{"address": "10.0.100.60", "lastSeen": %[4]q, "who": "", "page": "/panels/element"}]}`,
 		map[bool]string{true: "", false: `{"station": "R1", "team": 5987, "address": "10.59.87.20",
 			"robotLinked": true, "radioLinked": true},
 			{"station": "B2", "team": 1690, "address": "10.16.90.20", "robotLinked": false, "radioLinked": false}`}[sim.dsControl],
-		time.Now().Format(time.RFC3339), time.Now().Format(time.RFC3339))
+		sim.goalSensorOnline(), time.Now().Format(time.RFC3339), time.Now().Format(time.RFC3339))
 	if err := json.Unmarshal([]byte(data), clients); err != nil {
 		return nil, err
 	}
@@ -263,6 +266,13 @@ func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, erro
 		}
 	}
 	return clients, nil
+}
+
+// goalSensorOnline makes the goal sensor come and go, so that the Health tab has drops to show: it is away for its
+// first 45 seconds, then there for a minute and a half and away for a minute and a half, over and over.
+func (sim *SimulatedHardware) goalSensorOnline() bool {
+	phase := int(time.Since(sim.started)/(45*time.Second)) % 4
+	return phase == 1 || phase == 2
 }
 
 func (sim *SimulatedHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
@@ -370,7 +380,9 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 		layout = sw.sim.Profile.portLayout(mode)
 	}
 	power := sw.sim.Profile.portPower()
-	snapshot := &SwitchSnapshot{}
+	// Up since a while before the app started, with a cable at port 14 that picks up errors now and then.
+	running := time.Since(sw.sim.started)
+	snapshot := &SwitchSnapshot{Uptime: 3*time.Hour + running}
 	for port := 1; port <= 24; port++ {
 		entry := SwitchPort{Port: port, Enabled: true, Speed: "1000FDx"}
 		if on, ruled := power[port]; ruled && !on {
@@ -385,6 +397,10 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 				}
 				entry.Macs = append(entry.Macs, MacEntry{Mac: thing.mac, Vlan: vlan})
 			}
+		}
+		if port == 14 {
+			entry.InErrors = 1200 + uint64(running/(25*time.Second))
+			entry.OutErrors = 40 + uint64(running/(4*time.Minute))
 		}
 		snapshot.Ports = append(snapshot.Ports, entry)
 	}

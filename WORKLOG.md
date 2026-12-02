@@ -1477,3 +1477,18 @@ files; VERSION is unchanged.
 
 Released as v1.1.3 at David's request ("publish"), with `tools/start-simulation.bat` added to the Windows zip and
 attached on its own.
+
+## 2026-12-02 Health tab: the field hardware over the whole event
+
+David asked for a health page for the field hardware. The field app's new **Health** tab records every connection
+the Field tab follows (VH-109, switch, Galaxia, each robot and field device) over the whole event: a timeline,
+uptime while it was needed, drops, failed checks and each reason. New: the field devices' access point (TP-Link
+Archer C54 on the `devices` port, `devices_access_point` in the profile) is followed by its switch port's link, and
+the ProCurve 1700 is read for each port's `ifInErrors`/`ifOutErrors` and the switch's uptime (restarts are logged).
+The record is kept in `<profile>-health.json`, saved every 15 s and on quit, survives restarts (the time the app was
+closed shows as a gap), and is cleared by "Start a new event"; "Download report" saves a CSV. The simulated field
+now reads its switch, has a goal sensor that comes and goes and errors on port 14.
+
+**Checked.** New tests in `fieldctl/health_test.go` and the SNMP test; `go test ./...` passes. The tab checked in a
+browser against `-simulate` at desktop and phone width. Not tried on the real ProCurve; whether the 1700 answers the
+error counters over SNMP is untested (the tab shows 0 errors if it does not).

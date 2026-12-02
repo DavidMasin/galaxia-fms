@@ -29,12 +29,14 @@ type Profile struct {
 	FieldName string `yaml:"field_name" json:"fieldName"`
 	// A shared key the driver station app must present to change anything. Empty leaves the field app open, as
 	// Galaxia's own pages are by default.
-	Key     string                 `yaml:"key,omitempty" json:"-"`
-	Fms     FmsSettings            `yaml:"fms" json:"fms"`
-	Radio   RadioSettings          `yaml:"radio" json:"radio"`
-	Switch  SwitchSettings         `yaml:"switch" json:"switch"`
-	Adapter string                 `yaml:"network_adapter" json:"networkAdapter"`
-	Modes   map[string]*ModeConfig `yaml:"modes" json:"modes"`
+	Key     string         `yaml:"key,omitempty" json:"-"`
+	Fms     FmsSettings    `yaml:"fms" json:"fms"`
+	Radio   RadioSettings  `yaml:"radio" json:"radio"`
+	Switch  SwitchSettings `yaml:"switch" json:"switch"`
+	Adapter string         `yaml:"network_adapter" json:"networkAdapter"`
+	// The Wi-Fi access point field devices join, on the switch's "devices" port; a name for the Health tab.
+	DevicesAccessPoint string                 `yaml:"devices_access_point,omitempty" json:"devicesAccessPoint"`
+	Modes              map[string]*ModeConfig `yaml:"modes" json:"modes"`
 	// Who may do what from each switch port and device, set on the Network tab. See network.go.
 	Network NetworkSettings `yaml:"network,omitempty" json:"network"`
 	// The first-run guide has been through once.
@@ -198,7 +200,8 @@ func DefaultProfile() *Profile {
 		Switch: SwitchSettings{
 			Model: "HP ProCurve", Driver: "manual", Address: "10.0.100.3", Protocol: "telnet", Ports: ports,
 		},
-		Adapter: "Ethernet",
+		Adapter:            "Ethernet",
+		DevicesAccessPoint: "TP-Link Archer C54",
 		Modes: map[string]*ModeConfig{
 			"fms": {
 				Title:       "FMS mode",
@@ -385,6 +388,15 @@ func (profile *Profile) Save() error {
 // SetPath says where Save writes, for a profile that was not read from a file.
 func (profile *Profile) SetPath(path string) {
 	profile.path = path
+}
+
+// healthPath is where the field's health over the event is kept: beside the profile, named after it, so that the
+// simulated field keeps its own. Empty for a profile that was not read from a file.
+func (profile *Profile) healthPath() string {
+	if profile.path == "" {
+		return ""
+	}
+	return strings.TrimSuffix(profile.path, filepath.Ext(profile.path)) + "-health.json"
 }
 
 // Resolve turns a path from the profile into one on disk.

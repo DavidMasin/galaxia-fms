@@ -315,6 +315,7 @@ reach, with what it is waiting for:
 | **Galaxia FMS** | this app asks it; "not needed" in a mode that stops it | 3 s |
 | **Each robot** in a station | Galaxia, through its driver station, in three steps: the driver station connects to Galaxia, the robot's radio links to the field radio, the robot's code answers the driver station | 1 s |
 | **The robot** in normal mode | the field radio: whether the robot's radio has linked to it | 3 s |
+| **Field devices Wi-Fi** (the access point on the `devices` port, a TP-Link Archer C54 by default) | this app, by that switch port's link, read over SNMP; unknown with a switch it cannot read | 10 s |
 | **Each field device** Galaxia has approved | Galaxia, which waits for the device to connect | 3 s |
 
 Each one is **connected**, **trying to connect** (it has not answered since it was wanted), **connection lost** (it
@@ -323,6 +324,27 @@ this app's tries failed in a row, and why the last one did ("192.168.69.1: no an
 is stuck on spins and the steps after it wait. The radio and Galaxia tiles show the same while they do not answer,
 and on the **Network** tab anything still being reached has a dashed, turning ring, its radio link moves, and its
 panel shows the steps.
+
+## Health over the event
+
+The **Health** tab keeps the field hardware's record over the whole event, so that after a day of matches you can
+see what let the field down and when:
+
+- For each thing in **Connections** (radio, switch, Galaxia, the field devices' Wi-Fi, each robot and each field
+  device): a timeline from the start of the event (green connected, amber trying, red lost, grey not needed,
+  striped while the field app was not running), its **uptime** (time connected over the time it was needed, so a
+  mode that does not use Galaxia does not count against it), how often it **dropped** (connected, then lost), and
+  how many checks **failed**. Click a row for each reason it was not connected, how many times, and when last.
+- **Switch ports** (ProCurve 1700 over SNMP, and the simulated switch): each port's link now, how often its cable
+  lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
+  Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
+  logged.
+- **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
+
+The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the
+simulated field) and survives closing and starting the app. **Start a new event** clears it; **Download report**
+saves it as a CSV file first. In the simulated field the goal sensor comes and goes every minute and a half, and
+port 14 picks up errors, so there is something to see.
 
 ## Network map and access
 

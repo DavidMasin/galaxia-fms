@@ -142,6 +142,8 @@ func TestHP1700Inspect(t *testing.T) {
 		{Name: oidQFdbPort + ".1.208.126.40.17.0.1", Type: gosnmp.Integer, Value: 1},
 		{Name: oidQFdbPort + ".1.36.10.196.18.52.86", Type: gosnmp.Integer, Value: 9},
 	}
+	objects[oidIfInErrors] = ints(oidIfInErrors, map[int]int{9: 17})
+	objects[oidSysUpTime] = []gosnmp.SnmpPDU{{Name: oidSysUpTime, Type: gosnmp.TimeTicks, Value: uint32(360000)}}
 	objects[oidSysDescr] = []gosnmp.SnmpPDU{{Name: oidSysDescr, Type: gosnmp.OctetString,
 		Value: []byte("ProCurve J9080A Switch 1700-24, revision VA.02.03")}}
 	driver := newHP1700(profile)
@@ -153,6 +155,8 @@ func TestHP1700Inspect(t *testing.T) {
 		Macs: []MacEntry{{"d0:7e:28:11:00:01", 1}}}, snapshot.Ports[0])
 	assert.False(t, snapshot.Ports[1].Up)
 	assert.Equal(t, "24:0a:c4:12:34:56", snapshot.Ports[8].Macs[0].Mac)
+	assert.Equal(t, uint64(17), snapshot.Ports[8].InErrors)
+	assert.Equal(t, time.Hour, snapshot.Uptime)
 	identity, err := driver.Identify(context.Background())
 	assert.Nil(t, err)
 	assert.Equal(t, "J9080A", identity.ProductCode)

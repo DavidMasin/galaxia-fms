@@ -1477,3 +1477,20 @@ files; VERSION is unchanged.
 
 Released as v1.1.3 at David's request ("publish"), with `tools/start-simulation.bat` added to the Windows zip and
 attached on its own.
+
+## 2026-12-02 The audience display on a TV over the field Wi-Fi
+
+David asked whether Galaxia's audience display (Cheesy Arena's) could just be opened through the field devices'
+Wi-Fi, the TP-Link Archer C54 on port 9, rather than building a new one. It already can: port 9 is untagged in
+VLAN 100 with the FMS in both modes, the firewall rule opens TCP 8080, Galaxia listens on every address, and display
+pages need no login. What was missing was a way to find it and a check for what can break it.
+
+- Field app, Field tab: **Screens on the field Wi-Fi**, the audience display (on black, not chroma-key green), any
+  screen (`/display`), field monitor, queueing, standings, bracket and the home page, each with a QR code at the
+  profile's driver station URL (`http://10.0.100.5:8080`); a click shows it large.
+- Galaxia, Setup > Display Configuration (and Display > On a TV or phone): the same list, at the field address when
+  this computer has it (`fieldAddress`).
+- Network tab problems (`wifiProblems`): port 9 kept out of Galaxia by a rule, and the Wi-Fi router asking for pages
+  itself, which means it is in router mode and hides the screens behind its address.
+- Tests: `TestWifiProblems`, `TestBlockedWifiPortShowsOnTheMap`, `TestFieldAddress`, `TestSetupDisplays`; both pages
+  and the audience display checked in a browser against `-dev` and `-simulate`. Not tried with a real TV on the C54.

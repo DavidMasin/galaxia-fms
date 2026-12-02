@@ -20,6 +20,13 @@ const (
 	CountdownOff   = "off"
 )
 
+// Where OBS is looked for, and how long a match's recording goes on after the match, unless the settings say
+// otherwise.
+const (
+	DefaultObsAddress        = "localhost:4455"
+	DefaultObsRecordAfterSec = 15
+)
+
 // The ports field devices reach the MQTT broker on, unless the settings say otherwise.
 const (
 	DefaultDeviceMqttPort   = 1883
@@ -140,6 +147,14 @@ type EventSettings struct {
 	PreMatchApFirmware               string             // Text the access point's firmware version must hold.
 	PreMatchCheckRequired            bool               // A station failing the pre-match check stops the start.
 	PreMatchCheckSaved               bool               // False in a record written before the check existed.
+	ObsEnabled                       bool               // The FMS drives OBS Studio through obs-websocket.
+	ObsAddress                       string             // host:port of obs-websocket; never stored empty.
+	ObsPassword                      string
+	ObsRecordMatches                 bool // Each match is recorded to a file named after it.
+	ObsRecordAfterSec                int  // How long a match's recording goes on after it ends.
+	ObsPreMatchScene                 string
+	ObsMatchScene                    string
+	ObsResultsScene                  string
 	// The traffic each team's robot may use, in megabits per second, sent and received together as the access point
 	// measures it; 0 is no limit. Nothing on the field can hold a team to it, so a team over it is shown and recorded.
 	TeamBandwidthLimitMbps float64
@@ -218,6 +233,10 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 			eventSettings.PreMatchApFirmware = DefaultPreMatchApFirmware
 			eventSettings.PreMatchCheckSaved = true
 		}
+		if eventSettings.ObsAddress == "" {
+			// A record written before OBS could be driven; the address is never stored empty.
+			eventSettings.setObsDefaults()
+		}
 		return &eventSettings, nil
 	}
 
@@ -246,11 +265,19 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 		TeamBandwidthLimitMbps:     DefaultTeamBandwidthLimitMbps,
 		TeamBandwidthLimitSet:      true,
 	}
+	eventSettings.setObsDefaults()
 
 	if err := database.eventSettingsTable.create(&eventSettings); err != nil {
 		return nil, err
 	}
 	return &eventSettings, nil
+}
+
+// setObsDefaults gives OBS the settings it starts with: off, looked for on this computer, recording each match.
+func (eventSettings *EventSettings) setObsDefaults() {
+	eventSettings.ObsAddress = DefaultObsAddress
+	eventSettings.ObsRecordMatches = true
+	eventSettings.ObsRecordAfterSec = DefaultObsRecordAfterSec
 }
 
 func (database *Database) UpdateEventSettings(eventSettings *EventSettings) error {

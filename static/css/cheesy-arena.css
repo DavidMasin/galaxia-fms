@@ -161,6 +161,20 @@
 .bypass-status {
   cursor: pointer;
 }
+/* The pre-match check's light, which carries the station's position. */
+.station-check {
+  border: 1px solid transparent;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  line-height: 25px;
+  margin: 0 auto;
+  cursor: help;
+}
+.station-check[data-status-ok] {
+  border-color: #999;
+  color: #000;
+}
 [data-status-ok="true"], [data-status-ternary="2"] {
   background-color: #0e8;
 }

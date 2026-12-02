@@ -13,8 +13,41 @@ import (
 	"github.com/mitchellh/mapstructure"
 	"io"
 	"log"
+	"net"
 	"net/http"
 )
+
+// wifiScreen is a display a TV, laptop or phone on the field Wi-Fi can open, offered with its address and a QR code.
+type wifiScreen struct {
+	Name   string
+	Detail string
+	Path   string
+}
+
+// wifiScreens are the displays offered for screens on the field Wi-Fi. The audience display is on black rather than
+// the chroma-key green it has for a video overlay, since on the Wi-Fi it is usually a TV or a projector.
+var wifiScreens = []wifiScreen{
+	{"Audience display", "The match timer, live score and results, on black for a TV or projector.",
+		"/displays/audience?background=%23000"},
+	{"Any screen", "Shows its number until you choose what it shows in the table below, so a TV is set up once.",
+		"/display"},
+	{"Field monitor", "Each station's driver station, radio and robot.", "/displays/field_monitor"},
+	{"Queueing", "The next matches, for the queue.", "/displays/queueing"},
+	{"Standings", "The rankings.", "/displays/rankings"},
+	{"Bracket", "The playoff bracket.", "/displays/bracket"},
+	{"Phones and tablets", "Galaxia's home page: scoring and referee panels and every display.", "/"},
+}
+
+// fieldAddress is where a computer on the field network, the field Wi-Fi included, reaches Galaxia: the field
+// address if this computer has it, as the page's own address says nothing when it was opened as localhost.
+func fieldAddress(requestHost string, local []string) string {
+	port := "8080"
+	if _, requestPort, err := net.SplitHostPort(requestHost); err == nil && requestPort != "" {
+		port = requestPort
+	}
+	host := deviceHostCandidates(requestHost, local)[0]
+	return "http://" + net.JoinHostPort(host, port)
+}
 
 // Shows the displays configuration page.
 func (web *Web) displaysGetHandler(w http.ResponseWriter, r *http.Request) {
@@ -27,10 +60,16 @@ func (web *Web) displaysGetHandler(w http.ResponseWriter, r *http.Request) {
 		handleWebErr(w, err)
 		return
 	}
+	var addresses []string
+	web.arena.Unlocked(func() {
+		addresses = localIpv4Addresses()
+	})
 	data := struct {
 		*model.EventSettings
 		DisplayTypeNames map[field.DisplayType]string
-	}{web.arena.EventSettings, field.DisplayTypeNames}
+		FieldAddress     string
+		Screens          []wifiScreen
+	}{web.arena.EventSettings, field.DisplayTypeNames, fieldAddress(r.Host, addresses), wifiScreens}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)

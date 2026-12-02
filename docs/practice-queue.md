@@ -38,5 +38,7 @@ match on the field it shows:
   would end) and the QR code that opens the join page.
 
 The QR code points at the address the display itself was opened with, so open the display on the pit screen using
-the address phones will use too. A phone can only join if it can reach the field computer, for example on the field
-devices Wi-Fi; a phone on mobile data or another network cannot.
+the address phones will use too: on David's field that is `http://10.0.100.5:8080/displays/queueing`, and phones on
+the field devices Wi-Fi (`galaxia-devices`) then join at `http://10.0.100.5:8080/queue` (see
+[field-modes.md](field-modes.md#screens-on-the-wi-fi-the-audience-display-on-a-tv)). A phone on mobile data or
+another network cannot reach the field computer, so it cannot join.

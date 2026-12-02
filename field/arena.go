@@ -299,6 +299,9 @@ func (arena *Arena) LoadSettings() error {
 		settings.ApKeepTeams,
 		accessPointWifiStatuses,
 	)
+	if network.SimulatedAccessPoint != nil {
+		network.SimulatedAccessPoint.SetBursts(settings.TeamBandwidthLimitEnabled)
+	}
 	// Nothing has been reported under these settings yet; the stations keep what they have until something is.
 	_, arena.apRevision = arena.accessPoint.Snapshot()
 	arena.networkSwitch = network.NewSwitch(settings.SwitchAddress, settings.SwitchPassword)

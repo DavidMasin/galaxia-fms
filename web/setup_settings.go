@@ -183,21 +183,25 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The per-team bandwidth limit, in megabits per second; blank or 0 is no limit.
+	// The per-team bandwidth limit: whether it is on, and how many megabits per second, which is kept while it is off.
+	// A form without the limit leaves both as they are.
+	teamBandwidthLimitEnabled := eventSettings.TeamBandwidthLimitEnabled
 	teamBandwidthLimit := eventSettings.TeamBandwidthLimitMbps
 	if r.PostForm.Has("teamBandwidthLimitMbps") {
-		value := strings.TrimSpace(r.PostFormValue("teamBandwidthLimitMbps"))
-		teamBandwidthLimit = 0
-		if value != "" {
+		teamBandwidthLimitEnabled = r.PostFormValue("teamBandwidthLimitEnabled") == "on"
+		if value := strings.TrimSpace(r.PostFormValue("teamBandwidthLimitMbps")); value != "" {
 			limit, err := strconv.ParseFloat(value, 64)
-			if err != nil || limit < 0 || limit > 1000 || math.IsNaN(limit) {
+			if err != nil || !(limit > 0 && limit <= 1000) {
 				web.renderSettingsWithStatus(
-					w, r, "The team bandwidth limit must be a number of Mbps from 0 to 1000; 0 is no limit.",
+					w, r, "The team bandwidth limit must be a number of Mbps above 0 and up to 1000.",
 					activeSettingsTab, http.StatusOK,
 				)
 				return
 			}
 			teamBandwidthLimit = limit
+		}
+		if teamBandwidthLimitEnabled && teamBandwidthLimit <= 0 {
+			teamBandwidthLimit = model.DefaultTeamBandwidthLimitMbps
 		}
 	}
 
@@ -276,6 +280,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	eventSettings.ApAddress = r.PostFormValue("apAddress")
 	eventSettings.ApPassword = r.PostFormValue("apPassword")
 	eventSettings.ApChannel, _ = strconv.Atoi(r.PostFormValue("apChannel"))
+	eventSettings.TeamBandwidthLimitEnabled = teamBandwidthLimitEnabled
 	eventSettings.TeamBandwidthLimitMbps = teamBandwidthLimit
 	eventSettings.SwitchAddress = r.PostFormValue("switchAddress")
 	eventSettings.SwitchPassword = r.PostFormValue("switchPassword")

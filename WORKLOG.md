@@ -1622,3 +1622,12 @@ p. 2-11). So the FMS watches and shows it instead.
 browser against `-dev -simulate-access-point`, with the arena status given connected driver stations: Red 2 and Blue 2
 go red on all three pages during their bursts, and the FMS-style monitor counts their seconds over. Not tried on
 the field. The new `start-simulation.bat` needs the next build of `galaxia-fms.exe`: an older one refuses the flag.
+
+## 2026-12-02 The bandwidth limit is optional
+
+David wants the per-team bandwidth limit to be something he turns on. Settings > Field now has **Limit each team's
+bandwidth** (`TeamBandwidthLimitEnabled`, off by default and off for every existing record) beside the Mbps value,
+which is kept while the limit is off and must be above 0. While it is off no station is flagged, nothing is recorded
+or published, and the simulated access point leaves out Red 2's and Blue 2's bursts over 5 Mbps (the arena tells it
+on loading the settings). Tests updated: `TestBandwidthLimit`, `TestSimulatedAccessPoint`, `TestSimulatedBandwidth`,
+`TestSetupSettingsTeamBandwidthLimit`, `TestEventSettingsTeamBandwidthLimit`; `go test ./...` and `go vet` pass.

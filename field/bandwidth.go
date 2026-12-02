@@ -11,7 +11,7 @@ import (
 
 // BandwidthStatus is how a station's team stands against the limit.
 type BandwidthStatus struct {
-	LimitMbps   float64 // The limit, 0 when there is none.
+	LimitMbps   float64 // The limit, 0 when it is off.
 	OverLimit   bool    // Whether the access point's last reading is over the limit.
 	PeakMbps    float64 // The highest reading since the match started.
 	SecondsOver float64 // The time spent over the limit since the match started.
@@ -26,7 +26,10 @@ func (arena *Arena) checkBandwidth(now time.Time) {
 		elapsed = now.Sub(arena.lastBandwidthCheck).Seconds()
 	}
 	arena.lastBandwidthCheck = now
-	limit := arena.EventSettings.TeamBandwidthLimitMbps
+	limit := 0.0
+	if arena.EventSettings.TeamBandwidthLimitEnabled {
+		limit = arena.EventSettings.TeamBandwidthLimitMbps
+	}
 	inMatch := arena.MatchState == InMatch
 	for _, stationIds := range fieldStationIds {
 		for _, stationId := range stationIds {

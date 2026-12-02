@@ -810,19 +810,33 @@ func TestSetupSettingsTeamBandwidthLimit(t *testing.T) {
 	web := setupTestWeb(t)
 
 	recorder := web.getHttpResponse("/setup/settings")
+	assert.Contains(t, recorder.Body.String(), `name="teamBandwidthLimitEnabled"`)
 	assert.Contains(t, recorder.Body.String(), `name="teamBandwidthLimitMbps"`)
+	assert.False(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
 	assert.Equal(t, 4.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
 
-	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=7.5")
+	recorder = web.postHttpResponse(
+		"/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitEnabled=on&teamBandwidthLimitMbps=7.5",
+	)
 	assert.Equal(t, 303, recorder.Code, recorder.Body.String())
+	assert.True(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
 	assert.Equal(t, 7.5, web.arena.EventSettings.TeamBandwidthLimitMbps)
 
-	// A form without the field keeps the limit; a blank one turns it off; a wrong one is refused.
+	// A form without the limit leaves it as it is.
 	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field")
+	assert.True(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
 	assert.Equal(t, 7.5, web.arena.EventSettings.TeamBandwidthLimitMbps)
-	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=")
-	assert.Equal(t, 0.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
-	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=-2")
-	assert.Contains(t, recorder.Body.String(), "The team bandwidth limit must be a number")
-	assert.Equal(t, 0.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
+
+	// Turned off, it keeps its value for when it is turned on again.
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=7.5")
+	assert.False(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
+	assert.Equal(t, 7.5, web.arena.EventSettings.TeamBandwidthLimitMbps)
+
+	for _, value := range []string{"0", "-2", "lots"} {
+		recorder = web.postHttpResponse(
+			"/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitEnabled=on&teamBandwidthLimitMbps="+value,
+		)
+		assert.Contains(t, recorder.Body.String(), "The team bandwidth limit must be a number", value)
+		assert.False(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
+	}
 }

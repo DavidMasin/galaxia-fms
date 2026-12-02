@@ -155,10 +155,12 @@ type EventSettings struct {
 	ObsPreMatchScene                 string
 	ObsMatchScene                    string
 	ObsResultsScene                  string
-	// The traffic each team's robot may use, in megabits per second, sent and received together as the access point
-	// measures it; 0 is no limit. Nothing on the field can hold a team to it, so a team over it is shown and recorded.
-	TeamBandwidthLimitMbps float64
-	TeamBandwidthLimitSet  bool // False in a record written before the limit existed, which gets the default on load.
+	// Whether each team's robot is held to TeamBandwidthLimitMbps: the traffic it may use, in megabits per second,
+	// sent and received together as the access point measures it. Nothing on the field can hold a team to it, so a
+	// team over it is shown and recorded. Off unless turned on.
+	TeamBandwidthLimitEnabled bool
+	TeamBandwidthLimitMbps    float64
+	TeamBandwidthLimitSet     bool // False in a record written before the limit existed, which gets the default on load.
 }
 
 const (

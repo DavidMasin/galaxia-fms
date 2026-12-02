@@ -36,6 +36,8 @@ func TestEventSettingsReadWrite(t *testing.T) {
 			DeviceMqttPort:             1883,
 			DeviceMqttWsPort:           8083,
 			NetworkSettingsSplit:       true,
+			TeamBandwidthLimitMbps:     4,
+			TeamBandwidthLimitSet:      true,
 		},
 		*eventSettings,
 	)
@@ -115,4 +117,24 @@ func TestEventSettingsNetworkSplit(t *testing.T) {
 	assert.Nil(t, err)
 	assert.False(t, loaded.NetworkSecurityEnabled)
 	assert.True(t, loaded.SwitchManagementEnabled)
+}
+
+func TestEventSettingsTeamBandwidthLimit(t *testing.T) {
+	db := setupTestDb(t)
+	defer db.Close()
+
+	// A record written before the limit existed gets the default, and one saved with no limit keeps none.
+	old, err := db.GetEventSettings()
+	assert.Nil(t, err)
+	old.TeamBandwidthLimitMbps, old.TeamBandwidthLimitSet = 0, false
+	assert.Nil(t, db.eventSettingsTable.update(old))
+	loaded, err := db.GetEventSettings()
+	assert.Nil(t, err)
+	assert.Equal(t, 4.0, loaded.TeamBandwidthLimitMbps)
+
+	loaded.TeamBandwidthLimitMbps = 0
+	assert.Nil(t, db.UpdateEventSettings(loaded))
+	loaded, err = db.GetEventSettings()
+	assert.Nil(t, err)
+	assert.Equal(t, 0.0, loaded.TeamBandwidthLimitMbps)
 }

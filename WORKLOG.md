@@ -1477,3 +1477,28 @@ files; VERSION is unchanged.
 
 Released as v1.1.3 at David's request ("publish"), with `tools/start-simulation.bat` added to the Windows zip and
 attached on its own.
+
+## 2026-12-02 Per-team bandwidth limit
+
+David asked for each team to be held to a bandwidth limit, as on an FRC field (about 4 Mbps). Nothing on his field
+can cap it: the access point's API (frc-radio-api, read from its source) has no bandwidth setting, and the ProCurve
+1700-24's "Rate Limits" page is broadcast storm control in frames per second for all ports at once (its manual,
+p. 2-11). So the FMS watches and shows it instead.
+
+- Setup > Settings > Field: **Team bandwidth limit (Mbps)**, 4 by default, 0 for none (`TeamBandwidthLimitMbps`;
+  records from before get 4 on load).
+- `field/bandwidth.go`: each pass of the arena loop compares each station's access point reading with the limit;
+  in a match it keeps the peak and the time over the limit, reset when the match starts. Going over or back under is
+  logged and published as `station.bandwidth` (listed for webhooks and in docs/architecture.md).
+- Match Play's DS box, the field monitor's BWU and the FMS-style monitor turn red for a team over the limit (they
+  used a fixed 7 Mbps before); the FMS-style monitor shows the limit and the seconds over it.
+- Simulated field: `galaxia-fms -simulate-access-point` (added to `tools/start-simulation.bat`) answers the access
+  point API from inside the FMS. Teams link at once with 1-3 Mbps; Red 2 and Blue 2 go over 5 Mbps for ten seconds
+  a minute.
+- docs/field-network.md says what is measured, why nothing is capped, and what a cap would need.
+
+**Checked.** New tests: `TestBandwidthLimit`, `TestSimulatedAccessPoint`, `TestSimulatedBandwidth`,
+`TestSetupSettingsTeamBandwidthLimit`, `TestEventSettingsTeamBandwidthLimit`; `go test ./...` and `go vet` pass. In a
+browser against `-dev -simulate-access-point`, with the arena status given connected driver stations: Red 2 and Blue 2
+go red on all three pages during their bursts, and the FMS-style monitor counts their seconds over. Not tried on
+the field. The new `start-simulation.bat` needs the next build of `galaxia-fms.exe`: an older one refuses the flag.

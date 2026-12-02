@@ -136,7 +136,14 @@ type EventSettings struct {
 	DeviceMqttWsPort                 int                // Port of MQTT over WebSocket for devices; 0 turns it off.
 	DeviceSerialPorts                string             // Ports devices are plugged into, comma-separated.
 	CountdownMode                    string             // CountdownGame, CountdownQuick or CountdownOff.
+	// The traffic each team's robot may use, in megabits per second, sent and received together as the access point
+	// measures it; 0 is no limit. Nothing on the field can hold a team to it, so a team over it is shown and recorded.
+	TeamBandwidthLimitMbps float64
+	TeamBandwidthLimitSet  bool // False in a record written before the limit existed, which gets the default on load.
 }
+
+// DefaultTeamBandwidthLimitMbps is the per-team limit a new event starts with, the figure FRC fields have used.
+const DefaultTeamBandwidthLimitMbps = 4
 
 // SerialPorts returns the serial ports field devices are plugged into, which the FMS keeps open: none unless some
 // were chosen.
@@ -190,6 +197,10 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 			eventSettings.DeviceMqttPort = DefaultDeviceMqttPort
 			eventSettings.DeviceMqttWsPort = DefaultDeviceMqttWsPort
 		}
+		if !eventSettings.TeamBandwidthLimitSet {
+			eventSettings.TeamBandwidthLimitMbps = DefaultTeamBandwidthLimitMbps
+			eventSettings.TeamBandwidthLimitSet = true
+		}
 		return &eventSettings, nil
 	}
 
@@ -212,6 +223,8 @@ func (database *Database) GetEventSettings() (*EventSettings, error) {
 		DeviceMqttPort:             DefaultDeviceMqttPort,
 		DeviceMqttWsPort:           DefaultDeviceMqttWsPort,
 		NetworkSettingsSplit:       true,
+		TeamBandwidthLimitMbps:     DefaultTeamBandwidthLimitMbps,
+		TeamBandwidthLimitSet:      true,
 	}
 
 	if err := database.eventSettingsTable.create(&eventSettings); err != nil {
@@ -224,5 +237,6 @@ func (database *Database) UpdateEventSettings(eventSettings *EventSettings) erro
 	// What is stored now says in SwitchManagementEnabled whether the switch is configured.
 	eventSettings.RadioOnlyNetwork = false
 	eventSettings.NetworkSettingsSplit = true
+	eventSettings.TeamBandwidthLimitSet = true
 	return database.eventSettingsTable.update(eventSettings)
 }

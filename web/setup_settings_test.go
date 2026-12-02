@@ -770,3 +770,24 @@ func TestSetupSettingsApKeepTeams(t *testing.T) {
 	recorder = web.getHttpResponse("/match_play")
 	assert.Contains(t, recorder.Body.String(), "const accessPointKeepsTeams = false;")
 }
+
+func TestSetupSettingsTeamBandwidthLimit(t *testing.T) {
+	web := setupTestWeb(t)
+
+	recorder := web.getHttpResponse("/setup/settings")
+	assert.Contains(t, recorder.Body.String(), `name="teamBandwidthLimitMbps"`)
+	assert.Equal(t, 4.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
+
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=7.5")
+	assert.Equal(t, 303, recorder.Code, recorder.Body.String())
+	assert.Equal(t, 7.5, web.arena.EventSettings.TeamBandwidthLimitMbps)
+
+	// A form without the field keeps the limit; a blank one turns it off; a wrong one is refused.
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field")
+	assert.Equal(t, 7.5, web.arena.EventSettings.TeamBandwidthLimitMbps)
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=")
+	assert.Equal(t, 0.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&teamBandwidthLimitMbps=-2")
+	assert.Contains(t, recorder.Body.String(), "The team bandwidth limit must be a number")
+	assert.Equal(t, 0.0, web.arena.EventSettings.TeamBandwidthLimitMbps)
+}

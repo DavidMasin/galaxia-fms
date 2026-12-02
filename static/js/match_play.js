@@ -195,7 +195,9 @@ const handleArenaStatus = function (data) {
     if (stationStatus.DsConn) {
       // Format the driver station status box.
       const dsConn = stationStatus.DsConn;
-      $("#status" + station + " .ds-status").attr("data-status-ok", dsConn.DsLinked);
+      // A team over the bandwidth limit is shown in red, with its bandwidth.
+      const overLimit = stationStatus.Bandwidth.OverLimit;
+      $("#status" + station + " .ds-status").attr("data-status-ok", dsConn.DsLinked && !overLimit);
       if (dsConn.DsLinked) {
         $("#status" + station + " .ds-status").text(wifiStatus.MBits.toFixed(2) + "Mb");
       } else {

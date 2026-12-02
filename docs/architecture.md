@@ -519,6 +519,7 @@ screen.
 | `score.changed` | the `scoring.Change` |
 | `score.undone` | the reverting `scoring.Change` |
 | `station.status` | `station`, `team`, `changed` (which of the following changed), `driverStation`, `robot`, `radio`, `eStop`, `aStop`, `bypass` |
+| `station.bandwidth` | `station`, `team`, `overLimit`, `mbps` (the access point's reading), `limitMbps`, `peakMbps` and `secondsOver` (since the match started): published when a team goes over the per-team bandwidth limit or comes back under it |
 | `station.stop_command` | `station`, `command` (`estop`, `astop`, `astop_release`), `accepted`, `reason` (when refused), `display`, `nickname`, `address`, `user`: a stop command from a team E-stop display |
 | `field.reset`, `field.volunteers` | none |
 | `system.started` | `game`: the id of the active game. Published once, when the arena starts running. |

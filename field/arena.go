@@ -152,6 +152,8 @@ type Arena struct {
 	// own lock, on its own goroutine; the arena reads them only through its Snapshot, in readAccessPoint.
 	apWifiStatuses [6]network.TeamWifiStatus
 	apRevision     uint64
+	// When checkBandwidth last ran, to count the time each team spends over the bandwidth limit.
+	lastBandwidthCheck time.Time
 }
 
 // The stations in the order the access point reports them.
@@ -176,6 +178,7 @@ type AllianceStation struct {
 	Bypass       bool
 	Team         *model.Team
 	WifiStatus   network.TeamWifiStatus
+	Bandwidth    BandwidthStatus
 	aStopReset   bool
 	// Whether a physical A-stop (the PLC's button or a field device) was held on the last pass of the arena loop.
 	physicalAStop bool
@@ -647,6 +650,7 @@ func (arena *Arena) StartMatch() error {
 // starts the match, after the robots have been enabled, so that none of it delays them.
 func (arena *Arena) openMatchRecords() {
 	arena.recordBypassedStations()
+	arena.resetBandwidthRecords()
 	arena.updateCycleTime(arena.CurrentMatch.StartedAt)
 	for _, allianceStation := range arena.AllianceStations {
 		if allianceStation.Team != nil {
@@ -799,6 +803,7 @@ func (arena *Arena) Update() {
 
 func (arena *Arena) update() {
 	arena.readAccessPoint()
+	arena.checkBandwidth(time.Now())
 	if arena.MatchState == PreMatch {
 		arena.applyPendingGame()
 	}
@@ -1236,7 +1241,7 @@ func (arena *Arena) setupNetwork(teams [6]*model.Team, isPreload bool) {
 	// them, so that neither the arena loop nor whoever loaded the match waits for the network. The access point and
 	// the switch are configured independently: with a Layer 2 switch the access point routes and gives out the
 	// teams' addresses, and nothing configures the switch (see docs/field-network.md).
-	if arena.EventSettings.NetworkSecurityEnabled {
+	if arena.EventSettings.NetworkSecurityEnabled || network.SimulatedAccessPoint != nil {
 		accessPoint := &arena.accessPoint
 		go func() {
 			if err := accessPoint.ConfigureTeamWifi(teams); err != nil {

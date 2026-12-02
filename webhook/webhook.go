@@ -106,6 +106,8 @@ var EventTypes = []EventType{
 	{Type: "score.undone", Group: "Score", Description: "A score change was undone."},
 	{Type: "station.status", Group: "Field",
 		Description: "A driver station, robot, radio, stop or bypass changed at a station."},
+	{Type: "station.bandwidth", Group: "Field",
+		Description: "A team went over the per-team bandwidth limit, or came back under it."},
 	{Type: "station.stop_command", Group: "Field",
 		Description: "A team E-stop display asked for an E-stop or an A-stop, carried out or refused."},
 	{Type: "field.reset", Group: "Field", Description: "The field was signalled safe for field reset."},

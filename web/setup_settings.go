@@ -162,6 +162,24 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The per-team bandwidth limit, in megabits per second; blank or 0 is no limit.
+	teamBandwidthLimit := eventSettings.TeamBandwidthLimitMbps
+	if r.PostForm.Has("teamBandwidthLimitMbps") {
+		value := strings.TrimSpace(r.PostFormValue("teamBandwidthLimitMbps"))
+		teamBandwidthLimit = 0
+		if value != "" {
+			limit, err := strconv.ParseFloat(value, 64)
+			if err != nil || limit < 0 || limit > 1000 || math.IsNaN(limit) {
+				web.renderSettingsWithStatus(
+					w, r, "The team bandwidth limit must be a number of Mbps from 0 to 1000; 0 is no limit.",
+					activeSettingsTab, http.StatusOK,
+				)
+				return
+			}
+			teamBandwidthLimit = limit
+		}
+	}
+
 	var playoffType model.PlayoffType
 	numAlliances := 0
 	playoffTypeValue := r.PostFormValue("playoffType")
@@ -237,6 +255,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	eventSettings.ApAddress = r.PostFormValue("apAddress")
 	eventSettings.ApPassword = r.PostFormValue("apPassword")
 	eventSettings.ApChannel, _ = strconv.Atoi(r.PostFormValue("apChannel"))
+	eventSettings.TeamBandwidthLimitMbps = teamBandwidthLimit
 	eventSettings.SwitchAddress = r.PostFormValue("switchAddress")
 	eventSettings.SwitchPassword = r.PostFormValue("switchPassword")
 	eventSettings.SCCManagementEnabled = r.PostFormValue("sccManagementEnabled") == "on"

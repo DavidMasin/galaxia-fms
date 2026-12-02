@@ -1,0 +1,13 @@
+[Unit]
+Description=Mock SystemCore CAN buses (can_s0 to can_s4, robot_heartbeat)
+After=network-pre.target systemd-modules-load.service
+Wants=network-pre.target
+Before=robot.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/galaxia-sc-can
+
+[Install]
+WantedBy=multi-user.target

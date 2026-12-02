@@ -1570,6 +1570,39 @@ schedule generation and a queueing display, so those stay; what was missing was 
 pass. In a browser against `-dev`: joined from an emulated phone, made matches on the operator page, and watched the
 queueing display update live. Not tried on the field hardware or from a real phone on the field Wi-Fi.
 
+## 2026-12-02 Mock SystemCore kit
+
+David's team has no SystemCore yet and runs a Raspberry Pi 5 with a CAN HAT and a CANivore in its place. He asked
+for a start-to-finish way to set up a new Pi that works with the FMS and the rest of this system and reports its
+voltage. His setup was read from his earlier bring-up session: the FIRST SystemCore alpha image, a dual MCP2515 HAT
+(spi0.1 is `can_s0`, spi0.0 is `can_s1`, 1 Mbit), the CANivore as its own bus, vcan stand-ins for the buses the HAL
+insists on, and `robot_heartbeat` loaded after them.
+
+**What the field needed.** Nothing: the FMS reads a robot's voltage from its Driver Station packet and finds a robot
+by its team address. So the work is all on the Pi, and no FMS, field app or driver station app code changed.
+
+**Done**
+- `mock-systemcore/`: `install.sh` (settings in `/etc/galaxia-systemcore.conf`, the HAT's overlays in the boot
+  configuration when none are there, three services), `provision.ps1` (finds the Pi from Windows, copies the kit,
+  runs the installer), `galaxia-sc check` (goes through the image, buses, CANivore, network and voltage and says
+  what to do about each failure), and a README with the steps from an empty card to a robot on the field.
+- `galaxia-sc-can`: his bring-up script made configurable (which controller is which bus, restart after bus-off,
+  optional `can_d` buses for newer WPILib). `galaxia-sc-net`: keeps 10.TE.AM.2 on the wired port beside the image's
+  own address and answers from it, without touching the image's network manager.
+- `cmd/galaxia-sc-agent`: publishes the battery voltage to `/sys/battery` on the image's system NetworkTables
+  server (port 6810), where WPILib alpha-6 reads it, from a PDP or PDH status frame on any CAN bus, else a topic of
+  the robot program, else a fixed value; 0 when there is none. `nt4/`: the small NetworkTables 4.1 client it uses.
+- The release workflow attaches `galaxia-mock-systemcore.<version>.zip` with the program built for the Pi.
+
+**Checked.** `go test ./...` and go vet pass, with new tests in `nt4/`, `cmd/galaxia-sc-agent/` and
+`mock-systemcore/` (the installer into a scratch folder). The agent republished a robot topic to `/sys/battery`
+between two real ntcore servers. The address keeper was tried in a network namespace (address lost, port down,
+team changed), the CAN script against a made-up `/sys`, and shellcheck has no warnings for the scripts.
+
+**Not checked.** Nothing ran on a real Pi, and `provision.ps1` was not run at all (no PowerShell here). Open on the
+hardware: whether the image's Driver Station link forwards `/sys/battery`, whether something else already publishes
+it, and the HAT's crystal frequency (the kit assumes 16 MHz unless told).
+
 ## 2026-12-02 Recording and streaming matches with OBS
 
 David asked to connect Galaxia to OBS, or another way, to record matches and stream live to YouTube. Milestone 9 had

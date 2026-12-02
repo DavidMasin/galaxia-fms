@@ -1,0 +1,114 @@
+#!/bin/bash
+# Brings up the CAN buses of a mock SystemCore at boot, before the robot program starts.
+#
+# The robot program (WPILib's HAL) refuses to start unless can_s0 to can_s4 all exist. On a real SystemCore they
+# are five controllers on the board. Here each one is either a controller of the CAN HAT, found by where it sits
+# on the Pi's SPI so that the order the kernel finds them in does not matter, or a virtual bus that carries
+# nothing. A CANivore on USB is separate from all of this: its driver makes its own interface, and robot code
+# reaches it by the CANivore's name.
+#
+# Last, this loads the robot_heartbeat kernel module. It makes /dev/mrccan, through which the Driver Station's
+# enable reaches the motor controllers, and it only loads once CAN interfaces exist.
+#
+# Settings: /etc/galaxia-systemcore.conf. Follows David Masin's diy-can-setup.sh.
+set +e
+
+CONF="${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}"
+CAN_S0=spi0.1 CAN_S1=spi0.0 CAN_S2='' CAN_S3='' CAN_S4=''
+CAN_BITRATE=1000000 CAN_RESTART_MS=100 CAN_FORCE_VIRTUAL=0 CAN_D_BUSES=0
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+# The switch the earlier script used still works.
+[ -e /etc/diy-can-virtual-only ] && CAN_FORCE_VIRTUAL=1
+
+say() { echo "galaxia-sc-can: $*"; }
+
+# Prints the network interface of the CAN controller at an SPI position such as spi0.1, if there is one.
+interface_at() {
+  local device
+  for device in /sys/class/net/*/device; do
+    [ -e "$device" ] || continue
+    if [ "$(basename "$(readlink -f "$device")")" = "$1" ]; then
+      basename "$(dirname "$device")"
+      return 0
+    fi
+  done
+  return 1
+}
+
+make_virtual() { # name
+  if ! ip link show "$1" >/dev/null 2>&1; then
+    ip link add "$1" type vcan
+    # The size of a CAN FD frame, so that programs which expect CAN FD can open it.
+    ip link set "$1" mtu 72
+  fi
+  ip link set "$1" up
+}
+
+setup_bus() { # SPI position ("" for a virtual bus), name
+  local current=""
+  if [ "$CAN_FORCE_VIRTUAL" != 1 ] && [ -n "$1" ]; then
+    current="$(interface_at "$1")"
+  fi
+  if [ -z "$current" ]; then
+    make_virtual "$2"
+    if [ -n "$1" ] && [ "$CAN_FORCE_VIRTUAL" != 1 ]; then
+      say "$2 is VIRTUAL: no CAN controller at $1"
+    else
+      say "$2 is virtual"
+    fi
+    return
+  fi
+  ip link set "$current" down
+  if [ "$current" != "$2" ]; then
+    # A virtual bus of that name may be left from an earlier run without the HAT.
+    ip link delete "$2" 2>/dev/null
+    ip link set "$current" name "$2"
+  fi
+  ip link set "$2" type can bitrate "$CAN_BITRATE" || say "WARNING: $2 did not take the bitrate $CAN_BITRATE"
+  if [ "${CAN_RESTART_MS:-0}" -gt 0 ] 2>/dev/null; then
+    ip link set "$2" type can restart-ms "$CAN_RESTART_MS"
+  fi
+  ip link set "$2" txqueuelen 1000
+  ip link set "$2" up
+  say "$2 is the CAN controller at $1 ($current), $CAN_BITRATE bit/s"
+}
+
+modprobe vcan 2>/dev/null
+
+# The HAT's controllers take a few seconds to appear after boot. Only wait when the boot configuration says a
+# HAT is fitted, so a Pi without one does not hold the robot program back.
+hat_expected=0
+for config in /boot/firmware/config.txt /boot/config.txt; do
+  grep -qs '^[[:space:]]*dtoverlay=mcp251' "$config" && hat_expected=1
+done
+if [ "$CAN_FORCE_VIRTUAL" != 1 ] && [ "$hat_expected" = 1 ]; then
+  for _ in $(seq 1 12); do
+    found=1
+    for position in $CAN_S0 $CAN_S1 $CAN_S2 $CAN_S3 $CAN_S4; do
+      interface_at "$position" >/dev/null || found=0
+    done
+    [ "$found" = 1 ] && break
+    sleep 1
+  done
+fi
+
+setup_bus "$CAN_S0" can_s0
+setup_bus "$CAN_S1" can_s1
+setup_bus "$CAN_S2" can_s2
+setup_bus "$CAN_S3" can_s3
+setup_bus "$CAN_S4" can_s4
+
+if [ "${CAN_D_BUSES:-0}" -gt 0 ] 2>/dev/null; then
+  for number in $(seq 0 $((CAN_D_BUSES - 1))); do
+    make_virtual "can_d$number"
+  done
+  say "can_d0 to can_d$((CAN_D_BUSES - 1)) are virtual"
+fi
+
+if modprobe robot_heartbeat; then
+  say "robot_heartbeat is loaded"
+else
+  say "WARNING: robot_heartbeat did not load. Motors will stay disabled. Is this the SystemCore image?"
+fi
+exit 0

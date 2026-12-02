@@ -397,6 +397,12 @@ The roles' ports (stations, radio, this computer, devices) keep the network thei
 get Galaxia and app rules. This computer can never be kept out or given a role. An address is only as trustworthy
 as the port it comes from: anyone plugged into a port with a role gets that role.
 
+## A mock SystemCore as the robot
+
+A Raspberry Pi 5 with the FIRST SystemCore image stands in for a SystemCore in every mode once it has the kit in
+[mock-systemcore/](../mock-systemcore/README.md): it answers at 10.TE.AM.2 behind the robot radio and reports a
+battery voltage through its Driver Station, so the field, the FMS and both apps need no setting for it.
+
 ## Trying it without the field
 
 `galaxia-field.exe -simulate` runs against a pretend field (its own profile, `galaxia-field-simulated.yaml`): the

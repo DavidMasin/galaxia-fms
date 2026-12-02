@@ -1,0 +1,152 @@
+#!/bin/bash
+# Keeps the robot's team address, 10.TE.AM.2, on the Pi's wired port.
+#
+# A Driver Station looks for its robot at 10.TE.AM.2, at home and on a field. The SystemCore image only gives the
+# Pi an address that a network hands out, or a 169.254 one. This adds the team address beside whatever the image
+# set up, without touching the image's own network settings, and puts it back if anything removes it (a cable
+# pulled, a radio restarting). It also makes the team address the one the Pi answers from on that network.
+#
+#   galaxia-sc-net            keep the address, for ever (what the service runs)
+#   galaxia-sc-net --print    say which address and port would be used, and stop
+#   galaxia-sc-net --once     set it once and stop
+#   galaxia-sc-net --remove   take the address off again
+#
+# Settings: /etc/galaxia-systemcore.conf (TEAM, ROBOT_IFACE, ROBOT_ADDRESS).
+
+CONF="${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}"
+STATE="${GALAXIA_SC_RUN:-/run}/galaxia-sc-net"
+TEAM=0 ROBOT_IFACE=auto ROBOT_ADDRESS=''
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+
+say() { echo "galaxia-sc-net: $*"; }
+
+# Prints the address with its prefix length, such as 10.59.87.2/24.
+team_address() {
+  if [ -n "$ROBOT_ADDRESS" ]; then
+    case "$ROBOT_ADDRESS" in
+      */*) echo "$ROBOT_ADDRESS" ;;
+      *) echo "$ROBOT_ADDRESS/24" ;;
+    esac
+    return 0
+  fi
+  case "$TEAM" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  # A leading zero would make the shell read the number as octal.
+  local team=$((10#$TEAM))
+  [ "$team" -ge 1 ] && [ "$team" -le 25599 ] || return 1
+  echo "10.$((team / 100)).$((team % 100)).2/24"
+}
+
+# Prints the network an address is in, such as 10.59.87.0/24. Only whole-byte prefixes are worked out; for any
+# other the answering address is left to the kernel.
+network_of() {
+  local address="${1%/*}" prefix="${1#*/}"
+  local a b c
+  IFS=. read -r a b c _ <<<"$address"
+  case "$prefix" in
+    24) echo "$a.$b.$c.0/24" ;;
+    16) echo "$a.$b.0.0/16" ;;
+    8) echo "$a.0.0.0/8" ;;
+  esac
+}
+
+robot_interface() {
+  if [ "$ROBOT_IFACE" != auto ] && [ -n "$ROBOT_IFACE" ]; then
+    echo "$ROBOT_IFACE"
+    return 0
+  fi
+  if [ -e /sys/class/net/eth0 ]; then
+    echo eth0
+    return 0
+  fi
+  local path name
+  for path in /sys/class/net/*; do
+    name="$(basename "$path")"
+    # A wired port: Ethernet, a real device behind it, not Wi-Fi and not CAN.
+    [ "$(cat "$path/type" 2>/dev/null)" = 1 ] || continue
+    [ -e "$path/device" ] || continue
+    [ -e "$path/wireless" ] && continue
+    echo "$name"
+    return 0
+  done
+  return 1
+}
+
+remove_address() { # address/prefix, interface
+  ip addr del "$1" dev "$2" 2>/dev/null && say "took $1 off $2"
+}
+
+# Puts the address on the port if it is not there, and makes it the one the Pi answers from.
+ensure() {
+  local wanted="$1" port="$2" network
+  [ -e "/sys/class/net/$port" ] || return 1
+  # Nothing may have switched the port on when no network answered at boot.
+  ip link show "$port" | grep -q '[<,]UP[,>]' || ip link set "$port" up
+  if ! ip -4 -o addr show dev "$port" | grep -qF " ${wanted} "; then
+    if ip addr add "$wanted" brd + dev "$port"; then
+      say "$wanted is on $port"
+    else
+      return 1
+    fi
+  fi
+  # When the network also hands the Pi an address in the same range, replies would leave from that one. Name
+  # the team address as the source for its network, ahead of any route that was added with a higher metric.
+  network="$(network_of "$wanted")"
+  if [ -n "$network" ] && ! ip -4 route show "$network" dev "$port" | grep -v metric | grep -qF "src ${wanted%/*}"; then
+    ip route replace "$network" dev "$port" src "${wanted%/*}" 2>/dev/null
+  fi
+  return 0
+}
+
+wanted="$(team_address)"
+port="$(robot_interface)"
+
+case "${1:-}" in
+  --print)
+    if [ -z "$wanted" ]; then
+      echo "no team number is set (TEAM in $CONF)"
+      exit 1
+    fi
+    echo "$wanted on ${port:-no wired port}"
+    exit 0
+    ;;
+  --remove)
+    if [ -r "$STATE" ]; then
+      read -r old_address old_port <"$STATE"
+      remove_address "$old_address" "$old_port"
+      rm -f "$STATE"
+    fi
+    exit 0
+    ;;
+esac
+
+if [ -z "$wanted" ]; then
+  say "no team number is set: run  sudo galaxia-sc team <number>"
+  # Stay up, so the service does not restart in a loop; a change of settings restarts it.
+  [ "${1:-}" = --once ] && exit 1
+  exec sleep infinity
+fi
+
+# An address this script put on earlier, for another team or port, comes off.
+if [ -r "$STATE" ]; then
+  read -r old_address old_port <"$STATE"
+  if [ "$old_address" != "$wanted" ] || [ "$old_port" != "$port" ]; then
+    remove_address "$old_address" "$old_port"
+  fi
+fi
+
+if [ "${1:-}" = --once ]; then
+  [ -n "$port" ] && ensure "$wanted" "$port" && echo "$wanted $port" >"$STATE"
+  exit $?
+fi
+
+say "keeping $wanted on ${port:-the first wired port that appears}"
+while true; do
+  [ -n "$port" ] || port="$(robot_interface)"
+  if [ -n "$port" ] && ensure "$wanted" "$port"; then
+    echo "$wanted $port" >"$STATE"
+  fi
+  sleep 2
+done

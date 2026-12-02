@@ -1,0 +1,199 @@
+# Mock SystemCore kit
+
+Turns a Raspberry Pi 5 that runs the FIRST SystemCore image into a robot controller the Galaxia field treats like a
+real one: it answers at the team's address (10.TE.AM.2) behind the robot radio, its CAN HAT and CANivore are the
+buses robot code expects, and it reports a battery voltage to the Driver Station and so to the FMS.
+
+The kit adds three small services and one command to the image. It does not replace anything the image has: the
+robot program (`robot.service`), the Driver Station link (`mrccomm.service`) and the image's own network setup stay
+as they are.
+
+| Piece | What it does |
+|-------|--------------|
+| `can-bringup.service` | Names the CAN HAT's two buses `can_s0` and `can_s1`, makes the missing SystemCore buses as virtual ones, then loads the `robot_heartbeat` module so enabling reaches the motor controllers |
+| `galaxia-sc-net.service` | Keeps 10.TE.AM.2 on the wired port, beside whatever address the image gives it |
+| `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
+| `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
+
+**What has been tried.** The scripts were tried on a Linux computer with made-up hardware, and the voltage program
+against real NetworkTables servers. As of 2026-12-02 none of it has run on a real Pi. The steps below say where that
+matters, and `galaxia-sc check` is there to find what differs on yours.
+
+## What you need
+
+- Raspberry Pi 5, a microSD card (16 GB or more), power for the Pi from the robot (5 V, 5 A).
+- A dual MCP2515 CAN HAT on the Pi's header (SPI0, interrupts on GPIO 25 and GPIO 23). Optional: with `--no-hat`
+  the robot uses the CANivore alone.
+- A CANivore on one of the Pi's USB ports.
+- A robot radio (VH-109) and an Ethernet cable from the Pi to it.
+- For the voltage: a PDP or PDH on any of the CAN buses, or one line in the robot program (see
+  [Battery voltage](#battery-voltage)).
+- A Windows computer with the Driver Station, which is also where you run the setup from.
+
+## 1. Flash the card
+
+Write the FIRST SystemCore alpha image for the Raspberry Pi 5 to the card with Raspberry Pi Imager or balenaEtcher,
+the same image and the same way as your first mock SystemCore. Use it unchanged: the kit needs the image's own
+kernel (it has the `robot_heartbeat` module) and its `systemcore` user (password `systemcore`).
+
+## 2. Put the hardware together
+
+1. Seat the CAN HAT on the Pi with the power off.
+2. Read the crystal beside each MCP2515 chip on the HAT: a small silver can stamped `16.000`, `12.000` or `8.000`.
+   That is megahertz, and the kit must be told it (step 4). A wrong value looks like a bus that never hears
+   anything, or goes bus-off as soon as a device is powered.
+3. Wire the HAT's CAN_0 to the first CAN chain and CAN_1 to the second one. Each chain needs 120 ohm at both ends
+   (60 ohm between CANH and CANL with the power off). Switch the HAT's terminating resistor on only where the HAT
+   is an end of the chain.
+4. Plug the CANivore into a USB port, with its own CAN chain terminated the same way.
+5. Plug the Pi's Ethernet into your computer for now. Power it and wait about a minute.
+
+## 3. Get the kit
+
+Download `galaxia-mock-systemcore.<version>.zip` from the repository's Releases page and unpack it. It holds this
+folder with the voltage program ready-built in `bin/`.
+
+From a clone of the repository instead, build that program first (Go, any computer):
+
+    cd galaxia-fms
+    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o mock-systemcore/bin/galaxia-sc-agent ./cmd/galaxia-sc-agent
+
+On Windows PowerShell, set them one by one first: `$env:GOOS="linux"; $env:GOARCH="arm64"; $env:CGO_ENABLED="0"`.
+
+## 4. Install it on the Pi
+
+**From Windows, one step.** In PowerShell, in the unpacked folder:
+
+    powershell -ExecutionPolicy Bypass -File .\provision.ps1 -Team 5987
+
+Add `-HatOscillator 8000000` (or `12000000`) when the crystal is not 16 MHz, and `-NoHat` for a Pi without the HAT.
+It finds the Pi (at `systemcore.local`, or the 169.254 address a Pi wired straight to the computer has), copies the
+kit over and installs it. It asks for the password `systemcore` two or three times. If it cannot find the Pi, give
+the address: `-Pi 169.254.x.x`.
+
+**By hand.** Copy the folder and run the installer on the Pi:
+
+    scp -r . systemcore@systemcore.local:galaxia-mock-systemcore
+    ssh systemcore@systemcore.local
+    cd galaxia-mock-systemcore
+    sudo bash install.sh --team 5987 --hat-oscillator 16000000
+
+Then restart the Pi (`sudo reboot`): the CAN HAT lines in the boot configuration only work from the next start.
+
+What the installer changes: it adds the three services and the `galaxia-sc` command under `/usr/local/sbin`, writes
+`/etc/galaxia-systemcore.conf`, and, when the boot configuration has no CAN HAT lines yet, adds these to
+`/boot/firmware/config.txt` (the old file is kept as `config.txt.before-galaxia`):
+
+    dtparam=spi=on
+    dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
+    dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+
+A Pi that already has HAT lines keeps them untouched. Running the installer again is safe, and it keeps your settings.
+`sudo bash install.sh --uninstall` takes the services off again.
+
+## 5. Check it
+
+After the restart, on the Pi (it now also answers at 10.TE.AM.2, for team 5987 that is `ssh systemcore@10.59.87.2`
+once your computer has an address in 10.59.87.x; `systemcore.local` keeps working):
+
+    galaxia-sc check
+
+It prints a line for each thing the robot needs: the image, the five buses, the HAT and the CANivore, the team
+address, the Driver Station link and the voltage. Every failure says what to do. With no device powered on a bus,
+"has heard nothing yet" is expected. `galaxia-sc status` is the short version.
+
+## 6. Robot code
+
+- The HAT's buses are `CANBus.systemcore(0)` (CAN_0, `can_s0`) and `CANBus.systemcore(1)` (CAN_1, `can_s1`). The
+  CANivore is `new CANBus("<its name>")`, the name Phoenix Tuner shows (yours is `reefmaster`).
+- Deploy as before. Once the Pi is behind the radio, the deploy finds it at 10.TE.AM.2.
+- The kit leaves the Pi's hostname alone, because the image reads its own team number from it.
+
+## 7. Behind the robot radio
+
+Move the Pi's Ethernet cable from your computer to the robot radio. Set the radio up for your team as for any robot:
+team number and WPA key, the same key as the team has in Galaxia under Setup → Teams. The radio is 10.TE.AM.1 and
+the Pi is 10.TE.AM.2.
+
+- **Normal mode** (the field radio is an ordinary access point): the driver station computer joins through the
+  field radio, the Driver Station is set to your team number, and it finds the robot at 10.TE.AM.2.
+- **FMS mode** (the field radio runs the practice access point firmware): the driver station computer is plugged
+  into its station's switch port and gets a 10.TE.AM.x address from the field. In Galaxia the station shows the
+  Driver Station, the radio and the robot linked, and the battery voltage next to them. Match logs record the
+  voltage.
+
+Nothing else changes on the FMS, the field app or the driver station app for a mock SystemCore: they see a robot.
+
+## Battery voltage
+
+The FMS takes each robot's voltage from its Driver Station, and the Driver Station takes it from the controller. A
+real SystemCore measures its own supply. A Pi cannot, so `galaxia-sc-voltage.service` supplies the number, writing
+it to the image's system server (NetworkTables on port 6810, topic `/sys/battery`), from the first of these it
+finds:
+
+1. **A PDP or PDH on CAN.** It listens on every CAN bus, the HAT's and the CANivore's, for the status frame a
+   CTRE PDP or a REV PDH sends by itself. Nothing to configure.
+2. **The robot program.** It reads a number from the robot's NetworkTables. Publish the voltage of any motor
+   controller under `/Galaxia/BatteryVoltage`, each loop:
+
+       private final DoublePublisher battery =
+           NetworkTableInstance.getDefault().getDoubleTopic("/Galaxia/BatteryVoltage").publish();
+       ...
+       battery.set(kraken.getSupplyVoltage().getValueAsDouble());
+
+   An AdvantageKit output works as it is: the default list already has
+   `/AdvantageKit/RealOutputs/Kraken/SupplyVoltage`. Other topics go in `VOLTAGE_TOPICS`.
+3. **A fixed value**, for a bench supply: `VOLTAGE_SOURCE=fixed` and `VOLTAGE_FIXED=12.0`.
+
+With no source it writes 0, so a robot that reports nothing shows 0 V and not a made-up healthy number.
+`galaxia-sc voltage` shows what it finds right now.
+
+**Not yet confirmed on a Pi:** that the image's Driver Station link passes `/sys/battery` on to the Driver Station.
+The WPILib source for alpha-6 reads the voltage from that topic, which is why the kit writes there. `galaxia-sc
+check` prints who publishes it. If the Driver Station still shows no voltage with the check green, send the check's
+output: the fix is in this service, not on the field.
+
+## Settings
+
+`/etc/galaxia-systemcore.conf` on the Pi holds everything, with a comment on each line. After a change run
+`sudo galaxia-sc apply` (CAN settings need a restart of the Pi).
+
+| Want | Do |
+|------|-----|
+| Another team number | `sudo galaxia-sc team 1234` |
+| HAT buses swapped | exchange the values of `CAN_S0` and `CAN_S1` |
+| CANivore only, HAT fitted | `CAN_FORCE_VIRTUAL=1` |
+| Robot program stops with `ioctl(SIOCGIFINDEX) for CAN can_d0 failed` | `CAN_D_BUSES=20` |
+| Another crystal | edit `oscillator=` on both `dtoverlay=mcp2515` lines in `/boot/firmware/config.txt`, restart |
+| Another wired port to the radio | `ROBOT_IFACE=eth1` |
+
+**A second Pi.** Repeat steps 1 to 5 with its team number. A card copied from a working Pi also works: start it and
+run `sudo galaxia-sc team <number>`.
+
+## When something is wrong
+
+Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
+
+| What you see | Likely cause |
+|--------------|--------------|
+| Robot program restarts with a CAN `ioctl` error | A SystemCore bus is missing: `systemctl status can-bringup` |
+| Motors never enable, Driver Station shows enabled | `robot_heartbeat` is not loaded or `/dev/mrccan` is missing: the check says which |
+| The Driver Station went to E-stop and stays there | Space or Enter was pressed. `sudo systemctl restart robot` clears it |
+| A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
+| No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
+| 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |
+| The voltage jumps between two values | Something else also publishes `/sys/battery` (the check warns): set `VOLTAGE_SOURCE=off` |
+
+`/etc/diy-can-virtual-only`, the switch of the earlier hand-made setup, still works: while that file exists all
+five buses are virtual.
+
+## Files
+
+    install.sh                  the installer (run on the Pi)
+    provision.ps1               finds the Pi and runs the installer from Windows
+    galaxia-systemcore.conf     the settings, copied to /etc
+    sbin/galaxia-sc             check, status, team, apply, voltage, logs
+    sbin/galaxia-sc-can         CAN bring-up, run once at start
+    sbin/galaxia-sc-net         the team address keeper
+    systemd/                    the three services
+    bin/galaxia-sc-agent        the voltage program (in the release zip; source in cmd/galaxia-sc-agent)

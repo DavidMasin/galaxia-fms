@@ -9,8 +9,40 @@ var websocket;
 // list of matches is replaced.
 var lastMatchTime = null;
 
+// How many waiting teams the practice queue panel lists before it says how many more there are.
+const maxPracticeQueueShown = 10;
+
+// Whether the practice queue panel is shown: with a practice match or only the test match on the field.
+var showPracticeQueue = false;
+
+// Fills the practice queue panel with the teams waiting, a line between the teams of each match it would make.
+var handlePracticeQueue = function (data) {
+  const entries = $("#practiceQueueEntries").empty();
+  data.Entries.slice(0, maxPracticeQueueShown).forEach(function (entry, index) {
+    const item = $("<li>").text(entry.TeamId);
+    if (entry.Note) {
+      item.append($("<span class='note'>").text(entry.Note));
+    }
+    if (index > 0 && data.MatchSize && index % data.MatchSize === 0) {
+      item.addClass("match-break");
+    }
+    entries.append(item);
+  });
+  const more = data.Entries.length - maxPracticeQueueShown;
+  $("#practiceQueueMore").text(
+    data.Entries.length === 0 ? "Nobody yet." : more > 0 ? `and ${more} more` : ""
+  );
+};
+
 // Handles a websocket message to update the teams for the current match.
 var handleMatchLoad = function (data) {
+  showPracticeQueue = data.Match.Type <= 1; // Test or practice.
+  $("#practiceQueue").toggle(showPracticeQueue);
+  refreshMatches();
+};
+
+// Fetches the list of upcoming matches again.
+var refreshMatches = function () {
   fetch("/displays/queueing/match_load")
     .then(response => response.text())
     .then(html => {
@@ -39,6 +71,9 @@ var handleEventStatus = function (data) {
 };
 
 $(function () {
+  $("#practiceQueueUrl").text(PracticeQueue.joinUrl());
+  PracticeQueue.drawJoinQr("#practiceQueueQr", 4);
+
   // Draw the clock again when the game arrives or changes.
   GameView.onChange(function () {
     if (lastMatchTime !== null) {
@@ -59,6 +94,11 @@ $(function () {
     },
     matchTime: function (event) {
       handleMatchTime(event.data);
+    },
+    practiceQueue: function (event) {
+      handlePracticeQueue(event.data);
+      // A match made from the queue joins the list of upcoming matches.
+      refreshMatches();
     },
   });
 });

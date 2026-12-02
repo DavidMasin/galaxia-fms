@@ -1,0 +1,86 @@
+{{/*
+The operator's page for the self-serve practice queue: who is waiting, and the button that makes the next practice
+match from the front of the line.
+*/}}
+{{define "title"}}Practice Queue{{end}}
+{{define "body"}}
+<link href="/static/css/practice_queue.css" rel="stylesheet">
+<div class="row">
+  <div class="col-lg-5">
+    <div class="card card-body bg-body-tertiary mb-3">
+      <legend>Make the next match</legend>
+      <div class="row g-2 align-items-center mb-2">
+        <div class="col-auto">
+          <label for="teamCount" class="col-form-label">Teams</label>
+        </div>
+        <div class="col-auto">
+          <select id="teamCount" class="form-select">
+            {{range $i := seq .MatchSize}}
+            <option value="{{$i}}"{{if eq $i $.MatchSize}} selected{{end}}>{{$i}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="col">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="rejoin">
+            <label class="form-check-label" for="rejoin">Send them to the back of the line afterwards</label>
+          </div>
+        </div>
+      </div>
+      <button id="makeMatch" class="btn btn-success w-100">Make the next match from the front of the line</button>
+      <div id="makeMessage" class="mt-2"></div>
+      <p class="text-body-secondary small mt-2 mb-0">
+        The match is added after the practice schedule. If only the test match is on the field it is loaded at once;
+        otherwise <a href="/match_play">Match Play</a> moves on to it when the matches before it are done.
+      </p>
+    </div>
+
+    <div class="card card-body bg-body-tertiary mb-3">
+      <legend>Practice matches still to play</legend>
+      <ul id="matches" class="list-group"></ul>
+    </div>
+
+    <div class="card card-body bg-body-tertiary mb-3">
+      <legend>Joining</legend>
+      <div class="row">
+        <div class="col-4 queue-qr" id="joinQr"></div>
+        <div class="col-8">
+          Teams join from their phones at <a id="joinUrl" target="_blank"></a>, or by scanning this code. The
+          <a href="/displays/queueing" target="_blank">queueing display</a> shows the same code and the line, for a
+          screen in the pits.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card card-body bg-body-tertiary">
+      <legend>Waiting</legend>
+      <form id="addForm" class="row g-2 mb-3" autocomplete="off">
+        <div class="col-3">
+          <input type="number" min="1" max="99999" class="form-control" name="team" placeholder="Team" required/>
+        </div>
+        <div class="col-6">
+          <input type="text" class="form-control" name="note" maxlength="40" placeholder="Note (optional)"/>
+        </div>
+        <div class="col-3">
+          <button type="submit" class="btn btn-primary w-100">Add to line</button>
+        </div>
+      </form>
+      <div id="queueMessage"></div>
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr><th>#</th><th>Team</th><th>Note</th><th>Joined</th><th></th></tr>
+        </thead>
+        <tbody id="entries"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+<script src="/static/js/game_view.js"></script>
+<script src="/static/js/practice_queue.js"></script>
+<script src="/static/js/practice_queue_operator.js"></script>
+{{end}}

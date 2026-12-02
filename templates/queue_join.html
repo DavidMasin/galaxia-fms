@@ -1,0 +1,50 @@
+{{/*
+The page a team opens from the QR code on the queueing display to put itself in line for a practice match.
+*/}}
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Practice Queue - {{.EventSettings.Name}} - Galaxia FMS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="shortcut icon" href="/static/img/favicon.ico">
+    <link rel="stylesheet" href="/static/css/lib/bootstrap.min.css"/>
+    <link rel="stylesheet" href="/static/css/practice_queue.css"/>
+  </head>
+  <body class="queue-join" data-bs-theme="dark">
+    <div class="container py-3">
+      <h1 class="h3 mb-0">Practice queue</h1>
+      <div class="text-body-secondary mb-3">{{.EventSettings.Name}}</div>
+
+      <form id="joinForm" class="card card-body mb-3" autocomplete="off">
+        <div class="mb-2">
+          <label for="team" class="form-label">Team number</label>
+          <input type="number" inputmode="numeric" min="1" max="99999" class="form-control form-control-lg" id="team"
+            name="team" required/>
+        </div>
+        <div class="mb-3">
+          <label for="note" class="form-label">Note <span class="text-body-secondary">(optional)</span></label>
+          <input type="text" class="form-control" id="note" name="note" maxlength="{{.MaxNoteLength}}"
+            placeholder="Driver, or what you want to practise"/>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">Get in line</button>
+        <div id="joinMessage" class="mt-3" role="status"></div>
+      </form>
+
+      <h2 class="h5">Up next on the field</h2>
+      <ul id="matches" class="list-group mb-3"></ul>
+
+      <h2 class="h5">Waiting</h2>
+      <ol id="entries" class="list-group list-group-numbered mb-3"></ol>
+      <p class="text-body-secondary small">
+        Need to leave the line or change something? Ask the field operator.
+      </p>
+    </div>
+  </body>
+  <script src="/static/js/lib/jquery.min.js"></script>
+  <script src="/static/js/lib/jquery.json-2.4.min.js"></script>
+  <script src="/static/js/lib/jquery.websocket-0.0.1.js"></script>
+  <script src="/static/js/cheesy-websocket.js"></script>
+  <script src="/static/js/game_view.js"></script>
+  <script src="/static/js/practice_queue.js"></script>
+  <script src="/static/js/queue_join.js"></script>
+</html>

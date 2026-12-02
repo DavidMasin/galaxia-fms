@@ -44,7 +44,14 @@ func (web *Web) queueingDisplayHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template containing the list of matches.
 func (web *Web) queueingDisplayMatchLoadHandler(w http.ResponseWriter, r *http.Request) {
-	matches, err := web.arena.Database.GetMatchesByType(web.arena.CurrentMatch.Type, false)
+	// With only the test match on the field, the practice matches waiting to be played are what is coming: on a
+	// practice field that is the usual state between matches made from the practice queue.
+	matchType := web.arena.CurrentMatch.Type
+	nothingOnField := matchType == model.Test
+	if nothingOnField {
+		matchType = model.Practice
+	}
+	matches, err := web.arena.Database.GetMatchesByType(matchType, false)
 	if err != nil {
 		handleWebErr(w, err)
 		return
@@ -62,7 +69,7 @@ func (web *Web) queueingDisplayMatchLoadHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 	for i, match := range matches {
-		if match.IsComplete() || match.TypeOrder < web.arena.CurrentMatch.TypeOrder {
+		if match.IsComplete() || !nothingOnField && match.TypeOrder < web.arena.CurrentMatch.TypeOrder {
 			continue
 		}
 		upcomingMatches = append(upcomingMatches, match)
@@ -90,12 +97,18 @@ func (web *Web) queueingDisplayMatchLoadHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	labels := []string{"On Field", "On Deck", "Up In 2", "Up In 3", "Up In 4", "Up In 5"}
+	if nothingOnField {
+		labels = labels[1:]
+	}
 	data := struct {
 		Matches           []model.Match
+		Labels            []string
 		RedOffFieldTeams  [][]int
 		BlueOffFieldTeams [][]int
 	}{
 		upcomingMatches,
+		labels,
 		redOffFieldTeamsByMatch,
 		blueOffFieldTeamsByMatch,
 	}
@@ -129,6 +142,7 @@ func (web *Web) queueingDisplayWebsocketHandler(w http.ResponseWriter, r *http.R
 		web.arena.MatchLoadNotifier,
 		web.arena.MatchTimeNotifier,
 		web.arena.EventStatusNotifier,
+		web.arena.PracticeQueueNotifier,
 		web.arena.ReloadDisplaysNotifier,
 	)
 }

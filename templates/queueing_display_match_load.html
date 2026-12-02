@@ -7,17 +7,7 @@
           <div class="row">
             <div class="col-lg-4 ps-4">
               <h1 class="mt-2">
-                {{if eq $i 0}}
-                On Field
-                {{else if eq $i 1}}
-                On Deck
-                {{else if eq $i 2}}
-                Up In 2
-                {{else if eq $i 3}}
-                Up In 3
-                {{else if eq $i 4}}
-                Up In 4
-                {{end}}
+                {{index $.Labels $i}}
               </h1>
             </div>
             <div class="col-lg-3">
@@ -27,7 +17,7 @@
               <h1 class="mt-2">{{$match.Time.Local.Format "3:04 PM"}}</h1>
             </div>
           </div>
-          {{if eq $i 0}}
+          {{if eq (index $.Labels $i) "On Field"}}
           <div class="row mt-3">
             <div id="matchState" class="col-lg-4 ps-4"></div>
             <div id="matchTime" class="col-lg-3"></div>
@@ -35,15 +25,17 @@
           {{end}}
         </div>
         <div class="col-lg-1 avatars text-end">
-          <img class="avatar" src="/api/teams/{{$match.Red1}}/avatar"/><br/>
-          <img class="avatar" src="/api/teams/{{$match.Red2}}/avatar"/><br/>
-          <img class="avatar" src="/api/teams/{{$match.Red3}}/avatar"/>
+          {{if $match.Red1}}<img class="avatar" src="/api/teams/{{$match.Red1}}/avatar"/>{{end}}<br/>
+          {{if $match.Red2}}<img class="avatar" src="/api/teams/{{$match.Red2}}/avatar"/>{{end}}<br/>
+          {{if $match.Red3}}<img class="avatar" src="/api/teams/{{$match.Red3}}/avatar"/>{{end}}
         </div>
         <div class="col-lg-2 red-teams">
           {{if $match.Red1}}
           <div class="row">
             <div class="col-lg-8">
-              {{$match.Red1}}<br/>{{$match.Red2}}<br/>{{$match.Red3}}
+              {{if $match.Red1}}{{$match.Red1}}{{end}}<br/>
+              {{if $match.Red2}}{{$match.Red2}}{{end}}<br/>
+              {{if $match.Red3}}{{$match.Red3}}{{end}}
               {{range $team := (index $.RedOffFieldTeams $i) }}
               <br/>{{$team}}
               {{end}}
@@ -70,7 +62,9 @@
               {{end}}
             </div>
             <div class="col-lg-8">
-              {{$match.Blue1}}<br/>{{$match.Blue2}}<br/>{{$match.Blue3}}
+              {{if $match.Blue1}}{{$match.Blue1}}{{end}}<br/>
+              {{if $match.Blue2}}{{$match.Blue2}}{{end}}<br/>
+              {{if $match.Blue3}}{{$match.Blue3}}{{end}}
               {{range $team := (index $.BlueOffFieldTeams $i) }}
               <br/>{{$team}}
               {{end}}
@@ -79,9 +73,9 @@
           {{end}}
         </div>
         <div class="col-lg-1 avatars">
-          <img class="avatar" src="/api/teams/{{$match.Blue1}}/avatar"/><br/>
-          <img class="avatar" src="/api/teams/{{$match.Blue2}}/avatar"/><br/>
-          <img class="avatar" src="/api/teams/{{$match.Blue3}}/avatar"/>
+          {{if $match.Blue1}}<img class="avatar" src="/api/teams/{{$match.Blue1}}/avatar"/>{{end}}<br/>
+          {{if $match.Blue2}}<img class="avatar" src="/api/teams/{{$match.Blue2}}/avatar"/>{{end}}<br/>
+          {{if $match.Blue3}}<img class="avatar" src="/api/teams/{{$match.Blue3}}/avatar"/>{{end}}
         </div>
       </div>
     </div>

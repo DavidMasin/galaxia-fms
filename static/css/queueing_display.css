@@ -39,6 +39,7 @@ body {
 }
 .red-teams, .blue-teams {
   font-family: FuturaLTBold;
+  white-space: nowrap;
   line-height: 48px;
   font-size: 42px;
 }
@@ -83,4 +84,46 @@ body {
   border: 1px solid #333;
   font-size: 25px;
   font-weight: bold;
+}
+/* The practice queue: who is waiting, and the code that opens the join page. Shown with practice and test matches. */
+.practice-queue-title {
+  font-family: "FuturaLTBold";
+  font-size: 32px;
+  text-transform: uppercase;
+}
+.practice-queue-entries {
+  font-family: FuturaLTBold;
+  font-size: 34px;
+  line-height: 44px;
+  padding-left: 1.6em;
+  margin-bottom: 0;
+}
+.practice-queue-entries .note {
+  font-family: sans-serif;
+  font-size: 18px;
+  color: #555;
+  margin-left: 0.4em;
+}
+.practice-queue-entries .match-break {
+  border-top: 2px solid #888;
+}
+.practice-queue-more {
+  font-size: 22px;
+  color: #555;
+}
+.practice-queue-join {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 20px;
+  color: #333;
+}
+.practice-queue-qr {
+  flex: 0 0 140px;
+}
+.practice-queue-qr svg {
+  width: 140px;
+  height: 140px;
+  background: #fff;
 }

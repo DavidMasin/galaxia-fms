@@ -662,6 +662,11 @@ func (web *Web) clearDbHandler(w http.ResponseWriter, r *http.Request) {
 			handleWebErr(w, err)
 			return
 		}
+		if err = web.arena.Database.TruncateQueueEntries(); err != nil {
+			handleWebErr(w, err)
+			return
+		}
+		web.arena.PracticeQueueNotifier.Notify()
 	case model.Qualification:
 		if err = web.deleteMatchDataForType(model.Qualification); err != nil {
 			handleWebErr(w, err)

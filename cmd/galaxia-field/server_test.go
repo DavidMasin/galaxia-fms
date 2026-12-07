@@ -86,3 +86,15 @@ func TestQuitIsOnlyOpenHere(t *testing.T) {
 	assert.Equal(t, http.StatusOK, request(handler, "POST", "/api/quit", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, 0, <-quits)
 }
+
+// The steps of a change were planned from the profile as it was, so the setup is not saved under them.
+func TestSetupIsNotSavedDuringAModeChange(t *testing.T) {
+	s := testServer(t)
+	handler := s.routes()
+	// The simulated field takes several seconds over a change at its real speed.
+	assert.Nil(t, s.controller.Start("fms"))
+	assert.Equal(t, http.StatusConflict, request(handler, "POST", "/api/profile", "127.0.0.1:5000", "localhost:8770", nil))
+	assert.Equal(t, http.StatusConflict, request(handler, "POST", "/api/firmware/fms", "127.0.0.1:5000",
+		"localhost:8770", nil))
+	s.controller.Cancel()
+}

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/stretchr/testify/assert"
 	"testing"
 )
@@ -63,4 +64,17 @@ func TestFieldStations(t *testing.T) {
 	assert.Len(t, stations, 6)
 	assert.Equal(t, "R1", stations[0]["station"])
 	assert.Equal(t, false, stations[0]["driverStation"])
+}
+
+// The field app reads whether a match is under way, to refuse to switch the field's mode in the middle of one.
+func TestFieldStatusMatchRunning(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Contains(t, web.getHttpResponse("/setup/field/status").Body.String(), `"matchRunning":false`)
+	web.arena.MatchState = field.InMatch
+	assert.Contains(t, web.getHttpResponse("/setup/field/status").Body.String(), `"matchRunning":true`)
+	web.arena.MatchState = field.Countdown
+	assert.Contains(t, web.getHttpResponse("/setup/field/status").Body.String(), `"matchRunning":true`)
+	// A timeout or a break on the clock enables no robot.
+	web.arena.MatchState = field.TimeoutActive
+	assert.Contains(t, web.getHttpResponse("/setup/field/status").Body.String(), `"matchRunning":false`)
 }

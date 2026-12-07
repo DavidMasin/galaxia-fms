@@ -137,6 +137,10 @@ type Controller struct {
 	links links
 	// How that went over the whole event; see health.go.
 	health *Health
+	// From the last look at the field, for blocker: the modes whose firmware the radio already runs, and whether
+	// Galaxia has a match under way. Guarded by mutex.
+	radioReady   map[string]bool
+	matchRunning bool
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -262,6 +266,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	radio := RadioView{Detail: "No answer from the radio at any mode's address."}
 	mode := ""
 	seen := map[string]bool{}
+	radioReady := map[string]bool{}
 	var tried, failures []string
 	for _, id := range profile.ModeIds() {
 		if address := profile.Modes[id].Radio.Address; address != "" && !seen[address] {
@@ -297,6 +302,11 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		}
 		// Modes that share the radio's firmware (FMS mode with or without the driver stations in control) are told
 		// apart by asking Galaxia.
+		for _, candidate := range profile.ModeIds() {
+			if m := profile.Modes[candidate]; m.Radio.Address == address && radioMatches(m, status) == nil {
+				radioReady[candidate] = true
+			}
+		}
 		var dsControl *bool
 		for _, candidate := range profile.ModeIds() {
 			m := profile.Modes[candidate]
@@ -332,9 +342,13 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		DriverStationUrl: profile.Fms.DriverStationUrl}
 	var health []StationHealth
 	var clients *FmsClients
+	matchRunning := false
 	if fms.Running {
 		health, _ = controller.Hardware.StationHealth(ctx)
 		clients, _ = controller.Hardware.FmsClients(ctx)
+		if status, err := controller.Hardware.FieldStatus(ctx); err == nil && status != nil {
+			matchRunning = status.MatchRunning
+		}
 	}
 	controller.trackField(profile.Modes[mode], radio, failures, fms)
 	controller.trackDevices(clients)
@@ -360,6 +374,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		if profile.Switch.Driver == "hp1700" {
 			state.Switch.Detail = "Set on its web page, checked over SNMP"
 		}
+		controller.radioReady, controller.matchRunning = radioReady, matchRunning
 		state.Modes = nil
 		for _, id := range profile.ModeIds() {
 			m := profile.Modes[id]
@@ -387,15 +402,31 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 	controller.update(func(state *FieldState) { state.Health = health })
 }
 
-// blocker says what keeps a mode change from starting, found before anything is touched.
+// blocker says what keeps a mode change from starting, found before anything is touched. Running the mode the field
+// is in again is never blocked: it only puts right what is not. The caller holds the mutex.
 func (controller *Controller) blocker(target, current string) string {
-	if target == current || controller.Simulated {
+	if target == current {
+		return ""
+	}
+	if controller.matchRunning {
+		// Moving the VLANs or flashing the radio would cut every robot off in the middle of the match.
+		return "A match is running in Galaxia: wait for it to end, or abort it on Match Play."
+	}
+	if controller.Simulated || controller.radioReady[target] {
+		// The radio already runs this mode's firmware, so no file is needed.
 		return ""
 	}
 	if _, _, err := controller.Profile.Firmware(target); err != nil {
 		return capitalize(err.Error()) + "."
 	}
 	return ""
+}
+
+// Busy says whether a mode change is under way.
+func (controller *Controller) Busy() bool {
+	controller.mutex.Lock()
+	defer controller.mutex.Unlock()
+	return controller.state.Change != nil && controller.state.Change.State == "running"
 }
 
 func capitalize(text string) string {
@@ -461,6 +492,17 @@ func (controller *Controller) start(target string, undo bool) error {
 		controller.mutex.Unlock()
 		return ErrBusy
 	}
+	if controller.network.apply.Running {
+		// The Network tab is sending the switch its VLANs: two layouts must not be sent at once.
+		controller.mutex.Unlock()
+		return ErrBusy
+	}
+	// What the page shows as a blocker is refused here too, for the driver station app and for a page that has
+	// not caught up, before anything is touched.
+	if blocker := controller.blocker(target, controller.state.Mode); blocker != "" {
+		controller.mutex.Unlock()
+		return errors.New(blocker)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	controller.cancel = cancel
 	change := &Change{Target: target, Started: time.Now(), State: "running", Steps: controller.plan(target),
@@ -489,9 +531,24 @@ func (controller *Controller) Cancel() {
 	}
 }
 
-// ConfirmManual tells a waiting step that David has done its part.
+// ConfirmManual tells a waiting step that David has done its part. With no step waiting it does nothing, so that a
+// second press cannot pile up and answer a later step.
 func (controller *Controller) ConfirmManual(stepId string) {
-	controller.manualDone <- stepId
+	controller.mutex.Lock()
+	waiting := false
+	if change := controller.state.Change; change != nil && change.State == "running" {
+		for _, step := range change.Steps {
+			waiting = waiting || step.State == StepWaiting
+		}
+	}
+	controller.mutex.Unlock()
+	if !waiting {
+		return
+	}
+	select {
+	case controller.manualDone <- stepId:
+	default:
+	}
 }
 
 // DismissChange clears a finished change from the screen.
@@ -504,9 +561,10 @@ func (controller *Controller) DismissChange() {
 }
 
 func (controller *Controller) run(ctx context.Context, change *Change) {
-	failed := false
+	failed, cancelled := false, false
 	for _, step := range change.Steps {
 		if ctx.Err() != nil {
+			cancelled = true
 			break
 		}
 		controller.update(func(*FieldState) { step.State = StepRunning; step.Progress = -1 })
@@ -527,7 +585,8 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			}
 		})
 		if err != nil && !errors.Is(err, errSkip) {
-			failed = true
+			// A step that failed for its own reasons is a failure even if Cancel was pressed a moment later.
+			failed, cancelled = true, ctx.Err() != nil
 			break
 		}
 	}
@@ -536,8 +595,9 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 	controller.Refresh(context.Background())
 	controller.update(func(state *FieldState) {
 		change.Finished = time.Now()
+		// Cancel pressed after the last step finished cancels nothing: the change is done.
 		switch {
-		case ctx.Err() != nil:
+		case cancelled:
 			change.State = "cancelled"
 		case failed:
 			change.State = "failed"

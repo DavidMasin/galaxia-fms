@@ -81,6 +81,8 @@ type fieldStatus struct {
 	AccessPointPasswordSet bool   `json:"accessPointPasswordSet"`
 	// The Layer 3 (Cisco) switch is configured for every match.
 	SwitchManaged bool `json:"switchManaged"`
+	// A match is under way, so the field app must not switch the field's mode.
+	MatchRunning bool `json:"matchRunning"`
 }
 
 func (web *Web) fieldStatusHandler(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +98,7 @@ func (web *Web) fieldStatusHandler(w http.ResponseWriter, r *http.Request) {
 		AccessPointAddress:      settings.ApAddress,
 		AccessPointPasswordSet:  settings.ApPassword != "",
 		SwitchManaged:           settings.SwitchManagementEnabled,
+		MatchRunning:            web.arena.MatchState == field.Countdown || web.arena.MatchState == field.InMatch,
 	})
 }
 

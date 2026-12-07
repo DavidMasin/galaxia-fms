@@ -67,7 +67,8 @@ func newDirectorFixture(t *testing.T, settings Settings) *directorFixture {
 	fixture.director.Configure(settings)
 	fixture.director.Start()
 	t.Cleanup(fixture.director.Stop)
-	fixture.waitFor("connected", func(status Status) bool { return status.Connected })
+	// Connected shows a moment before the first read of OBS's version and scenes has come back.
+	fixture.waitFor("connected", func(status Status) bool { return status.Connected && status.ObsVersion != "" })
 	return fixture
 }
 

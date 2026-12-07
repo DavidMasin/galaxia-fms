@@ -238,6 +238,7 @@ shows it too. Built in:
 | Time while held | a switch that runs a timer element while it reads 1 |
 | Mark it done | a button that sets a yes/no element |
 | Start button | a button that starts the match |
+| Ready-to-start button | a button that must be pressed before each match can start, with "Require the start button" on in the FMS's Settings > Field |
 | Station stop button | an E-stop or A-stop for one station |
 
 Recipes are files in the `automations` folder beside the app. To add one, copy a recipe and change it; it is a

@@ -456,7 +456,8 @@ robot-scope elements. An `analog` binding may set `threshold` (and `hysteresis`)
 
 | Action | Effect |
 |--------|--------|
-| `start_match` | Starts the match, if every start condition is met |
+| `start_match` | Starts the match, if every start condition is met. With the start button required, it counts as a press of it first |
+| `start_gate` | Presses the start button: with **Require the start button** on (Settings > Field), the loaded match cannot start until it is pressed. It starts nothing itself; a phone may be one |
 | `abort_match` | Aborts the match |
 | `estop`, `astop` | Emergency or autonomous stop of `station`, latched as for a driver station stop |
 | `field_stop` | Aborts the match and holds every robot disabled, like the field E-stop |
@@ -491,6 +492,8 @@ Added, about input bindings:
 - Outside a match, and once the score grace after it has passed, score actions do nothing and are not reported as
   refusals. `phases` lets through input in the score grace after one of its phases ended, as the score credits it to
   that phase.
+- `start_gate` is refused unless the start button is required, and outside the time before a match. A press counts
+  for the loaded match only: starting the match uses it up, and loading or resetting a match takes it back.
 - `field_reset` and `volunteers` are refused while a match is in progress. `commit` and `next_match` are carried out
   by the web layer, off the arena loop; if it refuses, the refusal shows on the device.
 - A refusal shows on the device (with how many times in a row it happened) and is published as `device.refused` at
@@ -526,7 +529,9 @@ outputs:
 
 - `when` and the expressions inside `look` use the game's live expression names (see
   [game-definition.md](game-definition.md#live)), plus `stations` (by station id: `team`, `connected`, `ready`,
-  `estop`, `astop`, `bypass`), `field_reset`, `volunteers` and `fault`.
+  `estop`, `astop`, `bypass`), `field_reset`, `volunteers`, `fault`, and `start_gate` (`on`: the start button is
+  required; `pressed`: it has been pressed for the loaded match), so that a lamp in the button can show
+  `start_gate.on && !start_gate.pressed`.
 - `alliance` sets `own`. The colour `"alliance"` means that alliance's colour from the game.
 - `on` fires a pulse on an event instead: `match.start`, `match.end`, `match.abort`, `phase.<id>.start`,
   `phase.<id>.end`, `cue.<id>`, `score.posted`, and from the countdown to a match `countdown.start`,

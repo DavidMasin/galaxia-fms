@@ -210,6 +210,8 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		FieldEStop            bool
 		IsFtaReady            bool
 		PlcArmorBlockStatuses map[string]bool
+		StartGateEnabled      bool
+		StartGatePressed      bool
 	}{
 		arena.CurrentMatch.Id,
 		arena.AllianceStations,
@@ -225,6 +227,8 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.Plc.GetFieldEStop(),
 		arena.Plc.IsFtaReady(),
 		arena.Plc.GetArmorBlockStatuses(),
+		arena.EventSettings.StartGateEnabled,
+		arena.StartGatePressed,
 	}
 }
 

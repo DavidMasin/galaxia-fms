@@ -27,9 +27,10 @@ const SCORE_ACTIONS = [
 // The word between a score action and its element.
 const ACTION_LINKS = {increment: "to", decrement: "from", hold: "of", timer_start: "of", timer_stop: "of"};
 const FIELD_ACTIONS = [
-  ["start_match", "start the match"], ["abort_match", "abort the match"], ["estop", "E-stop station"],
-  ["astop", "A-stop station"], ["field_stop", "stop the whole field"], ["field_reset", "signal field reset"],
-  ["volunteers", "call the volunteers"], ["commit", "commit and post the score"], ["next_match", "load the next match"],
+  ["start_match", "start the match"], ["start_gate", "let the match start (start button)"],
+  ["abort_match", "abort the match"], ["estop", "E-stop station"], ["astop", "A-stop station"],
+  ["field_stop", "stop the whole field"], ["field_reset", "signal field reset"], ["volunteers", "call the volunteers"],
+  ["commit", "commit and post the score"], ["next_match", "load the next match"],
 ];
 const STOP_ACTIONS = ["estop", "astop", "field_stop"];
 const PATTERNS = ["solid", "blink", "pulse", "chase", "rainbow", "progress", "off"];
@@ -1240,7 +1241,9 @@ const BindingsPage = {
       picks.push({value: "phase == '" + phase.id + "'", label: "during " + phase.name});
     });
     picks.push({value: "field_reset", label: "field reset is signalled"},
-      {value: "volunteers", label: "volunteers are called"}, {value: "fault", label: "a device has a fault"});
+      {value: "volunteers", label: "volunteers are called"}, {value: "fault", label: "a device has a fault"},
+      {value: "start_gate.on && !start_gate.pressed", label: "the start button waits to be pressed"},
+      {value: "start_gate.pressed", label: "the start button has been pressed"});
     (GameView.view.live || []).forEach(function (live) {
       const target = live.scope === "field" ? "field." + live.id : (binding.alliance ? "own." + live.id :
         (GameView.alliances()[0] ? GameView.alliances()[0].id + "." + live.id : live.id));

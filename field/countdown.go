@@ -121,6 +121,7 @@ func (arena *Arena) startCountdown() {
 
 	arena.countdown = countdown
 	arena.MatchState = Countdown
+	arena.clearStartGate() // Each match needs its own press.
 	arena.refreshBusContext()
 
 	// From here on nobody belongs on the field, and the audience watches the match.

@@ -21,6 +21,7 @@ const (
 	ActionVolunteers = "volunteers"
 	ActionCommit     = "commit"
 	ActionNextMatch  = "next_match"
+	ActionStartGate  = "start_gate"
 )
 
 // OpHold runs a timer element while a digital input is 1. The other score operations are scoring's own.

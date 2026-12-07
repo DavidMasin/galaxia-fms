@@ -119,7 +119,13 @@ func (arena *Arena) updateDevices() {
 		var err error
 		switch action.Action {
 		case device.ActionStartMatch:
+			// A start button on the field is a press of the start gate as well (a phone never gets here).
+			if arena.EventSettings.StartGateEnabled && arena.MatchState == PreMatch {
+				arena.PressStartGate()
+			}
 			err = arena.StartMatch()
+		case device.ActionStartGate:
+			err = arena.PressStartGate()
 		case device.ActionAbortMatch:
 			err = arena.AbortMatch()
 		case device.ActionFieldReset, device.ActionVolunteers:
@@ -180,6 +186,7 @@ func (arena *Arena) deviceSnapshot() *device.Snapshot {
 	return &device.Snapshot{
 		Time: time.Now(), Game: arena.Game, Clock: clock, Scores: scores, Stations: stations,
 		FieldReset: arena.FieldReset, Volunteers: arena.FieldVolunteers, Events: arena.takeDeviceEvents(),
+		StartGateOn: arena.EventSettings.StartGateEnabled, StartGatePressed: arena.StartGatePressed,
 		CountdownGoAt: arena.countdown.goAt, CountdownBeats: arena.countdown.beats,
 		Eval: func(program *rules.Program, own string, extra map[string]any) (any, error) {
 			arena.scoreMutex.Lock()

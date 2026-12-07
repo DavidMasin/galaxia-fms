@@ -9,7 +9,7 @@ import (
 )
 
 // OutputRoots returns the names an output expression may use: the game's live names (with own when perAlliance is
-// set), plus stations, field_reset, volunteers and fault.
+// set), plus stations, field_reset, volunteers, start_gate and fault.
 func OutputRoots(game *gamedef.Game, stations []string, perAlliance bool) map[string]*rules.Shape {
 	return outputRoots(game, stations, perAlliance)
 }

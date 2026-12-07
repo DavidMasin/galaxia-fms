@@ -1692,3 +1692,24 @@ phone) and made no difference between referees beyond hiding parts of the page.
 Pixel 7 sizes) and a head referee on a 1180 px tablet through a test match: the name prompt, calls credited by name,
 only one's own fouls editable, Done, the head referee's review and badges, and the commit confirmation listing who
 is not done. Not tried on real phones on the field Wi-Fi.
+
+## 2026-12-07 A start button that lets the match start
+
+David asked for an option where a device or button must be pressed before a match can start.
+
+- Settings > Field has **Require the start button** (`StartGateEnabled`, off by default and for existing records).
+  While it is on, "the start button on the field has not been pressed" is a start condition, so Start Match stays
+  off until it is pressed. Match Play shows a Start Button badge (Not pressed / Pressed) while it is on.
+- The button is any field device input bound to the new field action `start_gate` ("let the match start (start
+  button)" on the Bindings page, or the field app's new "Ready-to-start button" recipe). It starts nothing itself.
+  The ready-made ESP32 and Pi devices in `field-devices/` work as it, with their `button` channel; so does a phone's
+  hold button on `/panels/element` (a phone still cannot start a match). A device bound to `start_match` counts as a
+  press first and then starts the match.
+- A press counts only before a match, for the loaded match: starting the match (the countdown) uses it up, and
+  loading or resetting a match takes it back. Outside that, or with the option off, a press is refused on the device.
+- Output bindings see `start_gate.on` and `start_gate.pressed`, so a lamp in the button can light while it waits.
+
+**Checked.** New tests `TestStartGate`, `TestStartGateDevices` (field), `TestSetupSettingsStartGate` (web),
+`TestStartGateRecipe` (fieldctl); `go test ./...`, `go vet` and gofmt pass. In headless Chromium against `-dev`:
+turned on in Settings, a virtual device's button bound to `start_gate`, Start Match off until the button was pressed,
+on after, and the badge back to Not pressed once the match started. Not tried with a physical button on the field.

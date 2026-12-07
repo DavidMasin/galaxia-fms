@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="space" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#2a1b5e"/><stop offset="0.55" stop-color="#140d33"/><stop offset="1" stop-color="#05040f"/></radialGradient>
+    <radialGradient id="sunglow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fde68a" stop-opacity="0.75"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sun" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
+    <radialGradient id="red" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#fca5a5"/><stop offset="0.6" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient>
+    <radialGradient id="blue" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#bfdbfe"/><stop offset="0.6" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></radialGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="56"/></clipPath>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#space)"/>
+  <g clip-path="url(#tile)">
+  <circle cx="89.9" cy="52.6" r="1.2" fill="#fff" opacity="0.44"/>
+  <circle cx="135.8" cy="99.0" r="1.2" fill="#fff" opacity="0.95"/>
+  <circle cx="66.4" cy="38.6" r="3" fill="#fff" opacity="0.44"/>
+  <circle cx="39.6" cy="111.7" r="1.2" fill="#fff" opacity="0.97"/>
+  <circle cx="156.2" cy="145.9" r="1.2" fill="#fff" opacity="0.75"/>
+  <circle cx="105.7" cy="230.9" r="1.2" fill="#fff" opacity="0.73"/>
+  <circle cx="48.8" cy="110.5" r="1.2" fill="#fff" opacity="0.74"/>
+  <circle cx="141.0" cy="167.3" r="1.2" fill="#fff" opacity="0.75"/>
+  <circle cx="158.0" cy="100.4" r="1.2" fill="#fff" opacity="0.74"/>
+  <circle cx="153.7" cy="127.2" r="3" fill="#fff" opacity="0.87"/>
+  <circle cx="120.6" cy="219.5" r="2.2" fill="#fff" opacity="0.58"/>
+  <circle cx="191.6" cy="171.0" r="1.6" fill="#fff" opacity="0.45"/>
+  <circle cx="84.9" cy="126.9" r="2.2" fill="#fff" opacity="0.84"/>
+  <circle cx="82.2" cy="231.7" r="1.2" fill="#fff" opacity="0.71"/>
+  <circle cx="55.6" cy="93.9" r="3" fill="#fff" opacity="0.65"/>
+  <circle cx="227.8" cy="36.8" r="2.2" fill="#fff" opacity="0.60"/>
+  <circle cx="95.6" cy="127.3" r="3" fill="#fff" opacity="0.44"/>
+  <circle cx="40.2" cy="78.3" r="1.2" fill="#fff" opacity="0.44"/>
+  <circle cx="171.5" cy="159.8" r="3" fill="#fff" opacity="0.57"/>
+  <circle cx="103.3" cy="164.4" r="1.2" fill="#fff" opacity="0.96"/>
+  <circle cx="96.8" cy="152.0" r="3" fill="#fff" opacity="0.44"/>
+  <circle cx="185.9" cy="47.9" r="1.6" fill="#fff" opacity="0.64"/>
+  <circle cx="218.0" cy="127.2" r="1.6" fill="#fff" opacity="0.67"/>
+  <circle cx="138.7" cy="210.8" r="3" fill="#fff" opacity="0.92"/>
+  <circle cx="80.1" cy="109.7" r="2.2" fill="#fff" opacity="0.81"/>
+  <circle cx="102.2" cy="69.8" r="1.2" fill="#fff" opacity="0.51"/>
+  <circle cx="70.1" cy="70.4" r="3" fill="#fff" opacity="0.90"/>
+  <circle cx="59.4" cy="80.9" r="1.6" fill="#fff" opacity="0.65"/>
+  <circle cx="99.8" cy="142.3" r="1.6" fill="#fff" opacity="0.81"/>
+  <circle cx="131.3" cy="153.4" r="1.2" fill="#fff" opacity="0.67"/>
+  <ellipse cx="128" cy="128" rx="100" ry="36" fill="none" stroke="#ef4444" stroke-width="9" transform="rotate(30 128 128)"/>
+  <ellipse cx="128" cy="128" rx="100" ry="36" fill="none" stroke="#3b82f6" stroke-width="9" transform="rotate(-30 128 128)"/>
+  <circle cx="128" cy="128" r="62" fill="url(#sunglow)"/>
+  <circle cx="128" cy="128" r="36" fill="url(#sun)"/>
+  <circle cx="214.6" cy="178.0" r="19" fill="url(#red)"/>
+  <circle cx="41.4" cy="178.0" r="19" fill="url(#blue)"/>
+  </g>
+</svg>

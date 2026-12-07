@@ -38,7 +38,11 @@ func main() {
 	)
 	httpPort := flag.Int("port", defaultHttpPort, "Port the web interface is served on")
 	eventDbPath := flag.String("db", defaultEventDbPath, "Path of the event database file")
+	noWindow := flag.Bool("no-window", false, "Do not open the app window on Windows")
 	flag.Parse()
+	if !*noWindow && !prepareWindow(*httpPort, *eventDbPath) {
+		return
+	}
 	if *simulateAccessPoint {
 		network.SimulatedAccessPoint = network.NewSimulatedAccessPoint()
 	}
@@ -54,6 +58,9 @@ func main() {
 		log.Fatalln("Error during startup: ", err)
 	}
 	go web.ServeWebInterface(*httpPort)
+	if !*noWindow {
+		go openWindow(*httpPort, arena)
+	}
 
 	// Run the arena state machine in the main thread.
 	arena.Run()

@@ -87,6 +87,14 @@ func TestQuitIsOnlyOpenHere(t *testing.T) {
 	assert.Equal(t, 0, <-quits)
 }
 
+func TestCloseQuestion(t *testing.T) {
+	assert.Contains(t, closeQuestion(fieldctl.FieldState{}), "Close Galaxia Field?")
+	running := fieldctl.FieldState{Change: &fieldctl.Change{State: "running"}}
+	assert.Contains(t, closeQuestion(running), "still under way")
+	done := fieldctl.FieldState{Change: &fieldctl.Change{State: "done"}}
+	assert.NotContains(t, closeQuestion(done), "still under way")
+}
+
 // The steps of a change were planned from the profile as it was, so the setup is not saved under them.
 func TestSetupIsNotSavedDuringAModeChange(t *testing.T) {
 	s := testServer(t)

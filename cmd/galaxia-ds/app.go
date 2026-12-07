@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"io"
@@ -13,8 +14,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +33,7 @@ type app struct {
 	discovered map[string]fieldctl.Beacon
 	arranged   *arrangement
 	lastJoin   string
-	panelCmd   interface{ Kill() error }
+	panelView  *desktop.Window
 	message    string
 }
 
@@ -268,14 +267,15 @@ func (a *app) openPanel(place dsctl.Rect) {
 		window.Place(place)
 		return
 	}
-	command, err := fieldctl.OpenAppWindow(fmt.Sprintf("http://localhost:%d/panel.html", a.port),
-		fieldctl.WindowPlacement{X: place.X, Y: place.Y, Width: place.Width, Height: place.Height,
-			ProfileDir: filepath.Join(os.TempDir(), "galaxia-ds-panel")})
-	if err == nil && command != nil {
+	view, err := desktop.Open(desktop.Options{Title: dsctl.PanelTitle,
+		URL:    fmt.Sprintf("http://localhost:%d/panel.html", a.port),
+		Placed: true, X: place.X, Y: place.Y, Width: place.Width, Height: place.Height})
+	if err == nil {
 		a.mutex.Lock()
-		a.panelCmd = command.Process
+		a.panelView = view
 		a.mutex.Unlock()
-		// Browsers place app windows themselves at first; put it right once it shows.
+		// Browsers place app windows themselves at first, and Place allows for the invisible resize borders; put it
+		// right once it shows.
 		go func() {
 			for i := 0; i < 20; i++ {
 				time.Sleep(300 * time.Millisecond)
@@ -318,6 +318,16 @@ func (a *app) keepArranged() {
 	}
 }
 
+// closePanel closes the stop panel's window, when the app closes.
+func (a *app) closePanel() {
+	a.mutex.Lock()
+	view := a.panelView
+	a.mutex.Unlock()
+	if view != nil {
+		view.Close()
+	}
+}
+
 // identify shows each screen's number on it for a few seconds.
 func (a *app) identify() error {
 	monitors, err := dsctl.Monitors()
@@ -328,14 +338,14 @@ func (a *app) identify() error {
 		size := 260
 		x := monitor.Bounds.X + (monitor.Bounds.Width-size)/2
 		y := monitor.Bounds.Y + (monitor.Bounds.Height-size)/2
-		command, err := fieldctl.OpenAppWindow(fmt.Sprintf("http://localhost:%d/identify.html?n=%d&name=%s",
-			a.port, i+1, strings.ReplaceAll(monitor.Name, " ", "%20")),
-			fieldctl.WindowPlacement{X: x, Y: y, Width: size, Height: size,
-				ProfileDir: filepath.Join(os.TempDir(), fmt.Sprintf("galaxia-ds-identify-%d", i))})
-		if err == nil && command != nil {
+		view, err := desktop.Open(desktop.Options{Title: fmt.Sprintf("Screen %d", i+1),
+			URL: fmt.Sprintf("http://localhost:%d/identify.html?n=%d&name=%s",
+				a.port, i+1, strings.ReplaceAll(monitor.Name, " ", "%20")),
+			Placed: true, X: x, Y: y, Width: size, Height: size})
+		if err == nil {
 			go func() {
 				time.Sleep(3500 * time.Millisecond)
-				_ = command.Process.Kill()
+				view.Close()
 			}()
 		}
 	}

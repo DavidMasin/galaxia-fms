@@ -592,6 +592,20 @@ UI for configuring event settings.
               </div>
             </fieldset>
             <fieldset class="mb-4">
+              <legend>Start Button</legend>
+              <p>A button on the field that must be pressed before each match can start: Start Match stays off until
+                it is. Any field device input bound to <em>let the match start (start button)</em> on the Bindings page
+                is such a button, a phone's hold button too; a button bound to <em>start the match</em> counts as
+                pressed and starts it. A press counts for the loaded match only, and is used up when it starts.</p>
+              <div class="row mb-3">
+                <label class="col-lg-8 control-label" for="startGateEnabled">Require the start button</label>
+                <div class="col-lg-1 checkbox">
+                  <input type="checkbox" id="startGateEnabled" name="startGateEnabled"
+                    {{if .StartGateEnabled}} checked{{end}}>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="mb-4">
               <legend>Driver Stations in Control</legend>
               <p>For practice on the field network: the FMS turns driver stations away, so each Driver Station enables
                 and disables its own robot as it does away from a field. The access point and switch stay set up for the

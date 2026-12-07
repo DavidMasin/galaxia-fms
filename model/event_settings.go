@@ -147,6 +147,7 @@ type EventSettings struct {
 	PreMatchApFirmware               string             // Text the access point's firmware version must hold.
 	PreMatchCheckRequired            bool               // A station failing the pre-match check stops the start.
 	PreMatchCheckSaved               bool               // False in a record written before the check existed.
+	StartGateEnabled                 bool               // A start button on the field must be pressed before each match.
 	ObsEnabled                       bool               // The FMS drives OBS Studio through obs-websocket.
 	ObsAddress                       string             // host:port of obs-websocket; never stored empty.
 	ObsPassword                      string

@@ -24,6 +24,9 @@ type Snapshot struct {
 	Stations   map[string]StationState
 	FieldReset bool
 	Volunteers bool
+	// The start button: whether it is turned on, and whether it has been pressed for the loaded match.
+	StartGateOn      bool
+	StartGatePressed bool
 	// Events are the match events since the last snapshot: match.start, match.end, match.abort, phase.<id>.start,
 	// phase.<id>.end, cue.<id>, score.posted, and countdown.start, countdown.beat, countdown.go and
 	// countdown.cancel.
@@ -117,8 +120,8 @@ func (m *Manager) UpdateOutputs(snapshot *Snapshot) {
 	}
 }
 
-// outputExtraRoots are the names output expressions see besides the game's: stations, field_reset, volunteers and
-// fault. The caller holds mu.
+// outputExtraRoots are the names output expressions see besides the game's: stations, field_reset, volunteers,
+// start_gate and fault. The caller holds mu.
 func (m *Manager) outputExtraRoots(snapshot *Snapshot) map[string]any {
 	stations := make(map[string]any, len(m.stations))
 	for _, id := range m.stations {
@@ -130,7 +133,8 @@ func (m *Manager) outputExtraRoots(snapshot *Snapshot) map[string]any {
 	}
 	return map[string]any{
 		"stations": stations, "field_reset": snapshot.FieldReset, "volunteers": snapshot.Volunteers,
-		"fault": len(m.faults) > 0,
+		"fault":      len(m.faults) > 0,
+		"start_gate": map[string]any{"on": snapshot.StartGateOn, "pressed": snapshot.StartGatePressed},
 	}
 }
 

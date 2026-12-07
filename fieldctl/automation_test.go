@@ -88,3 +88,15 @@ func TestInstallRecipesKeepsChanges(t *testing.T) {
 	assert.Empty(t, problems)
 	assert.NotEmpty(t, recipes)
 }
+
+func TestStartGateRecipe(t *testing.T) {
+	bindings, err := findRecipe(t, "start-gate").Render(map[string]any{
+		"button": map[string]any{"device": "esp32-3c71bf", "channel": "button"},
+	}, nil)
+	assert.Nil(t, err)
+	if assert.Len(t, bindings, 1) {
+		assert.Equal(t, "start-gate-esp32-3c71bf-button", bindings[0].ID)
+		assert.Equal(t, "start_gate", bindings[0].Action.Field)
+		assert.Equal(t, 30, bindings[0].DebounceMs)
+	}
+}

@@ -125,7 +125,10 @@ function renderModes(changing) {
         el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check"),
         el("button", { class: "btn ghost", onclick: () => previewMode(mode) }, "What changes?")),
       mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
-        el("a", { href: "#setup", onclick: () => showTab("setup"), style: "color:inherit" }, "Fix it in Setup")) : null);
+        // Only a missing firmware file is Setup's to fix; a match under way just has to end.
+        /firmware/i.test(mode.blocker)
+          ? el("a", { href: "#setup", onclick: () => showTab("setup"), style: "color:inherit" }, "Fix it in Setup")
+          : null) : null);
   }));
 }
 

@@ -51,22 +51,30 @@ func (controller *Controller) plan(target string) []*Step {
 			controller.mutex.Lock()
 			lastId := controller.lastSwitchMode
 			controller.mutex.Unlock()
+			manual, byHand := driver.(ManualSwitchDriver)
+			differs := false
+			if byHand {
+				// A switch the app can read but not set: nothing to do when it already has the mode's VLANs. What
+				// it reads counts for more than what the app remembers setting, which a change made on the
+				// switch's own page since would have left wrong.
+				differences, err := manual.Verify(ctx, target)
+				switch {
+				case err != nil:
+					controller.log(step, "Could not read the switch's VLANs: %v", err)
+				case differences == "":
+					controller.log(step, "The switch already has this mode's VLANs (read over SNMP).")
+					return controller.switchSet(target, commands)
+				default:
+					differs = true
+				}
+			}
 			// Moving between two modes with the same VLANs leaves the switch alone; running a mode again sets them.
 			last := profile.Modes[lastId]
-			if last != nil && lastId != target && reflect.DeepEqual(last.Switch.Ports, mode.Switch.Ports) {
+			if !differs && last != nil && lastId != target && reflect.DeepEqual(last.Switch.Ports, mode.Switch.Ports) {
 				controller.log(step, "The switch already has this mode's VLANs (%s).", last.Title)
 				return errSkip
 			}
-			manual, byHand := driver.(ManualSwitchDriver)
-			if byHand {
-				// A switch the app can read but not set: nothing to do when it already has the mode's VLANs.
-				if differences, err := manual.Verify(ctx, target); err == nil && differences == "" {
-					controller.log(step, "The switch already has this mode's VLANs (read over SNMP).")
-					return controller.switchSet(target, commands)
-				} else if err != nil {
-					controller.log(step, "Could not read the switch's VLANs: %v", err)
-				}
-			} else {
+			if !byHand {
 				controller.log(step, "%d commands for the %s.", len(commands), nonEmpty(profile.Switch.Model, "switch"))
 			}
 			err := driver.Apply(ctx, target, func(line string) { controller.log(step, "%s", line) })
@@ -384,6 +392,13 @@ func (controller *Controller) waitForSwitch(ctx context.Context, step *Step, man
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-controller.manualDone:
+			if manual != nil {
+				// David says it is done; the change goes on, but he is told if the switch says otherwise.
+				if differences, err := manual.Verify(ctx, target); err == nil && differences != "" {
+					controller.log(step, "Done was pressed, but the switch still reads differently: %s. Going on; "+
+						"if robots do not link, set these and run the mode again.", differences)
+				}
+			}
 			return nil
 		case <-time.After(switchPollInterval):
 		}

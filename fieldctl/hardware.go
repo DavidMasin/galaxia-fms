@@ -171,21 +171,46 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 		if real.FmsRunning(ctx) {
 			return nil
 		}
-		time.Sleep(time.Second)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
 	}
 	return fmt.Errorf("Galaxia FMS started but its web page did not answer at %s", real.Profile.Fms.Url)
 }
 
+// StopFms asks Galaxia to close, and ends it if it does not: started without a window, it has nothing a polite
+// request reaches. Its database is safe to end at any moment.
 func (real *RealHardware) StopFms(ctx context.Context) error {
 	name := filepath.Base(real.Profile.Fms.Exe)
-	var command *exec.Cmd
-	if runtime.GOOS == "windows" {
-		command = exec.CommandContext(ctx, "taskkill", "/IM", name)
-	} else {
-		command = exec.CommandContext(ctx, "pkill", "-x", strings.TrimSuffix(name, ".exe"))
+	for _, force := range []bool{false, true} {
+		var command *exec.Cmd
+		switch {
+		case runtime.GOOS == "windows" && force:
+			command = exec.CommandContext(ctx, "taskkill", "/F", "/IM", name)
+		case runtime.GOOS == "windows":
+			command = exec.CommandContext(ctx, "taskkill", "/IM", name)
+		case force:
+			command = exec.CommandContext(ctx, "pkill", "-9", "-x", strings.TrimSuffix(name, ".exe"))
+		default:
+			command = exec.CommandContext(ctx, "pkill", "-x", strings.TrimSuffix(name, ".exe"))
+		}
+		hideWindow(command)
+		_ = command.Run()
+		for attempt := 0; attempt < 5; attempt++ {
+			if !real.FmsRunning(ctx) {
+				return nil
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Second):
+			}
+		}
 	}
-	_ = command.Run()
-	return nil
+	return fmt.Errorf("Galaxia FMS still answers at %s after being asked to stop; close it by hand",
+		real.Profile.Fms.Url)
 }
 
 func (real *RealHardware) DriverStationControl(ctx context.Context) (bool, error) {

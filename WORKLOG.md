@@ -1692,3 +1692,30 @@ phone) and made no difference between referees beyond hiding parts of the page.
 Pixel 7 sizes) and a head referee on a 1180 px tablet through a test match: the name prompt, calls credited by name,
 only one's own fouls editable, Done, the head referee's review and badges, and the commit confirmation listing who
 is not done. Not tried on real phones on the field Wi-Fi.
+
+## 2026-12-07 The three Windows programs are desktop apps
+
+David said the apps looked like a web browser and asked for real desktop apps. The field and driver station apps
+opened Edge in app mode (Edge's title bar, icon and menu), and Galaxia FMS opened nothing: a console and a browser tab.
+
+- New package `desktop/`: a native window per page on Windows, drawn by WebView2 through `github.com/jchv/go-webview2`
+  (pure Go, so the cross-build from Linux still works without cgo). Each app's own icon, title and taskbar entry; no
+  browser bar or tabs. Browser data goes to `%LocalAppData%\Galaxia\<program>`. Without the WebView2 runtime it falls
+  back to Edge or Chrome app mode (moved here from `fieldctl/appwindow.go`).
+- **Galaxia FMS** opens its own window (1440x900, centred) once its web server answers; `-no-window` keeps it
+  without. Started by a double-click, the field app or `start-simulation.bat`, it lets go of its console and logs to
+  `galaxia-fms.log` beside the database; from a Command Prompt it keeps logging there, and `game ...` is unchanged.
+- **Closing** a main window closes its program after a Yes/No question (the title bar X and Alt+F4 only; the field
+  app's `taskkill` of Galaxia FMS is not asked). The question says when a match or a mode change is running.
+  Before this, the field and driver station apps ran on with no window after it closed.
+- **A second start** brings the open window to the front.
+- Driver station app: the stop panel and the Identify screens are native windows too (the panel keeps its title,
+  so arranging finds it as before).
+- **Icons and names in the .exe files**: `tools/winres` (a module of its own) writes `rsrc_windows_amd64.syso` for each
+  program from `tools/winres/icons/` (field and DS icons from the project files; a new FMS icon, a sun with a red and a
+  blue orbit, in place of Cheesy Arena's logo), with the product name, version and a per-monitor DPI manifest. The
+  release workflow runs it before building. `start-simulation.bat` no longer opens a browser tab for Galaxia FMS.
+
+**Checked:** `go test ./...`, `go vet` (also with `GOOS=windows` for the new code), gofmt; the three Windows builds
+carry the icon, version and manifest resources (read back with pefile). **Not checked:** the windows themselves on
+Windows (no Windows here); David is trying the builds.

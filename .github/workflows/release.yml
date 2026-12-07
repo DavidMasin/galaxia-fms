@@ -38,6 +38,8 @@ jobs:
         run: |
           set -e
           version="$VERSION"
+          # The Windows icons, names and versions (see tools/winres), written again so the version is this one.
+          (cd tools/winres && go run .)
           bundle() {
             rm -rf galaxia-fms
             mkdir galaxia-fms

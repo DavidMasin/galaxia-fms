@@ -86,3 +86,11 @@ func TestQuitIsOnlyOpenHere(t *testing.T) {
 	assert.Equal(t, http.StatusOK, request(handler, "POST", "/api/quit", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, 0, <-quits)
 }
+
+func TestCloseQuestion(t *testing.T) {
+	assert.Contains(t, closeQuestion(fieldctl.FieldState{}), "Close Galaxia Field?")
+	running := fieldctl.FieldState{Change: &fieldctl.Change{State: "running"}}
+	assert.Contains(t, closeQuestion(running), "still under way")
+	done := fieldctl.FieldState{Change: &fieldctl.Change{State: "done"}}
+	assert.NotContains(t, closeQuestion(done), "still under way")
+}

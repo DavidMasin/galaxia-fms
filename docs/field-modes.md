@@ -7,7 +7,26 @@ Two small Windows programs sit beside Galaxia FMS:
 | `galaxia-field.exe` | the FMS computer | Switches the whole field between **FMS mode** and **normal mode** with one press: the radio's firmware, the switch's VLANs, this computer's address and Galaxia FMS itself. Adds field automation. Answers the driver station app. |
 | `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
 
-Both open in a window of their own (Edge in app mode) and keep their settings in a YAML file beside the program.
+Both keep their settings in a YAML file beside the program.
+
+### Windows of their own
+
+On Windows, `galaxia-fms.exe`, `galaxia-field.exe` and `galaxia-ds.exe` are desktop programs: each opens its own
+window with its own icon and title and no browser bar or tabs, and shows in the taskbar under its own name. The page
+inside is drawn by WebView2, the Edge engine that Windows 10 and 11 already have (code in `desktop/`). The pages are
+still served as before, so tablets, phones, the audience display and other computers open them in a browser.
+
+- **Closing the window closes the program.** It asks first, since the driver station apps, phones and tablets lose
+  it (and says so when a match or a mode change is running). When the field app stops Galaxia FMS it closes it
+  without asking.
+- **Starting a program again** brings its open window to the front instead of starting a second one.
+- **Galaxia FMS** no longer leaves a console window open when it is started by a double-click, by the field app or by
+  `start-simulation.bat`; its log goes to `galaxia-fms.log` beside the database. Started from a Command Prompt it
+  logs there as before, and `galaxia-fms game ...` works as always. `-no-window` starts it without a window.
+- Without WebView2 (rare: very old Windows 10), the field and driver station apps fall back to Edge or Chrome in app
+  mode as before, and Galaxia FMS opens no window.
+- The icons, names and versions in the .exe files come from `rsrc_windows_amd64.syso` files that
+  `tools/winres` writes (`cd tools/winres && go run .`); the release workflow runs it so the version is current.
 
 ## Building them
 

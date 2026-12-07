@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"io"
@@ -31,8 +32,8 @@ func main() {
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port)); err != nil {
-		if !*noWindow {
-			_, _ = fieldctl.OpenAppWindow(url, mainWindow())
+		if !*noWindow && !desktop.ShowExisting(windowTitle) {
+			_, _ = desktop.Open(mainWindow(url))
 		}
 		return
 	} else {
@@ -54,13 +55,21 @@ func main() {
 	if !*noWindow {
 		go func() {
 			time.Sleep(300 * time.Millisecond)
-			_, _ = fieldctl.OpenAppWindow(url, mainWindow())
+			window, err := desktop.Open(mainWindow(url))
 			if settings.ArrangeOnStart {
 				time.Sleep(time.Second)
 				if err := app.arrange(); err != nil {
 					log.Printf("Arranging on start: %v", err)
 				}
 			}
+			if err != nil || !window.Native() {
+				// A browser window may close at any time without the app; the app runs on as before.
+				return
+			}
+			<-window.Done()
+			log.Printf("The window was closed; closing")
+			app.closePanel()
+			os.Exit(0)
 		}()
 	}
 	if err = server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -68,9 +77,15 @@ func main() {
 	}
 }
 
-func mainWindow() fieldctl.WindowPlacement {
-	return fieldctl.WindowPlacement{X: 120, Y: 80, Width: 1180, Height: 820,
-		ProfileDir: filepath.Join(os.TempDir(), "galaxia-ds-window")}
+const windowTitle = "Galaxia Driver Station"
+
+// mainWindow is the app's window. Closing it closes the app and the stop panel with it, so it asks first.
+func mainWindow(url string) desktop.Options {
+	return desktop.Options{Title: windowTitle, URL: url, Width: 1180, Height: 820,
+		CloseQuestion: func() string {
+			return "Close Galaxia Driver Station?\n\nThe stop panel closes with it, and windows are no longer kept " +
+				"in place."
+		}}
 }
 
 func startLog(path string) {

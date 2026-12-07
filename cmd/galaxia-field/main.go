@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"io"
 	"log"
@@ -40,11 +41,12 @@ func main() {
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	// A second start only brings up the window of the first, unless it asks for the other field (real or
-	// simulated): the first keeps running after its window closes, so it would otherwise be reopened in the wrong one.
+	// simulated), which it offers to close first.
 	if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", *port)); err != nil {
 		if !replaceRunning(*port, *simulate) {
-			if !*noWindow {
-				_, _ = fieldctl.OpenAppWindow(url, windowPlacement(*profilePath))
+			if !*noWindow && !desktop.ShowExisting(windowTitle) {
+				// The first was started without a window, or shows its page in a browser.
+				_, _ = desktop.Open(windowOptions(url, nil))
 			}
 			return
 		}
@@ -91,7 +93,15 @@ func main() {
 	if !*noWindow {
 		go func() {
 			time.Sleep(300 * time.Millisecond)
-			_, _ = fieldctl.OpenAppWindow(url, windowPlacement(*profilePath))
+			window, err := desktop.Open(windowOptions(url, controller))
+			if err != nil || !window.Native() {
+				// A browser window may close at any time without the app; the app runs on as before.
+				return
+			}
+			<-window.Done()
+			log.Printf("The window was closed; closing")
+			controller.SaveHealth()
+			quit(0)
 		}()
 	}
 	if err = httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -144,9 +154,25 @@ func replaceRunning(port int, simulate bool) bool {
 	return false
 }
 
-func windowPlacement(profilePath string) fieldctl.WindowPlacement {
-	return fieldctl.WindowPlacement{Width: 1280, Height: 860, X: 80, Y: 60,
-		ProfileDir: filepath.Join(os.TempDir(), "galaxia-field-window")}
+const windowTitle = "Galaxia Field"
+
+// windowOptions is the app's window. Closing it closes the app, so it asks first: the driver station apps and the
+// phones lose the field app, and a mode change cut short leaves the field half changed.
+func windowOptions(url string, controller *fieldctl.Controller) desktop.Options {
+	options := desktop.Options{Title: windowTitle, URL: url, Width: 1280, Height: 860}
+	if controller != nil {
+		options.CloseQuestion = func() string { return closeQuestion(controller.State()) }
+	}
+	return options
+}
+
+func closeQuestion(state fieldctl.FieldState) string {
+	if state.Change != nil && state.Change.State == "running" {
+		return "A mode change is still under way. Closing Galaxia Field now stops it and leaves the field half " +
+			"changed.\n\nClose anyway?"
+	}
+	return "Close Galaxia Field?\n\nThe driver station apps and the phones on the field lose the field app until " +
+		"you start it again. The field stays in the mode it is in."
 }
 
 // startLog writes the log to a file as well, since the Windows app has no console.

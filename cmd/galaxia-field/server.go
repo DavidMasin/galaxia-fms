@@ -167,8 +167,8 @@ func readJson(r *http.Request, value any) error {
 	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(value)
 }
 
-// quitHandler closes the app, for a start of the app on the other field (real or simulated): the app has no window
-// of its own to close it from, since closing the window leaves it running.
+// quitHandler closes the app, for a start of the app on the other field (real or simulated), which offers to close
+// the one running when it finds the port taken.
 func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Closing, to make way for another start of the app")
 	s.controller.SaveHealth()

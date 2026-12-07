@@ -66,7 +66,8 @@ Logins are off until you want them: every page is open, as on a practice field n
 1. Clone this repository and open a terminal in it.
 1. Build with `go build`.
 1. Run `./galaxia-fms` (`galaxia-fms.exe` on Windows) from the repository directory.
-1. Open http://localhost:8080 in a browser (Google Chrome recommended).
+1. Open http://localhost:8080 in a browser (Google Chrome recommended). On Windows, `galaxia-fms.exe` opens in a window
+   of its own; see [docs/field-modes.md](docs/field-modes.md#windows-of-their-own).
 
 Startup options:
 

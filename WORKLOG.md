@@ -1693,6 +1693,57 @@ Pixel 7 sizes) and a head referee on a 1180 px tablet through a test match: the 
 only one's own fouls editable, Done, the head referee's review and badges, and the commit confirmation listing who
 is not done. Not tried on real phones on the field Wi-Fi.
 
+## 2026-12-08 Review of the whole system, mode switching first
+
+David asked for a check of everything, mainly how the field moves between modes. Read: all of `fieldctl/` and
+`cmd/galaxia-field/` (the controller, the plan's steps, the radio, firmware, switch drivers, preflight, the network
+map's Apply, the server), the driver station app's use of the field's state and its stop panel, and Galaxia's side
+of driver station control (`web/setup_field.go`, `field/driver_station_connection.go`). The rest was checked by
+running it: gofmt, `go vet` (also with every analyzer on for the packages written for Galaxia), `go test -race
+./...`, and every GET page of `galaxia-fms -dev`; the practice queue's public join, the match log file pages and the
+device WebSocket's keep-alive were read for what they accept.
+
+**Fixed (all in the field app unless said)**
+- A mode change could start in the middle of a match and flash the radio or move the VLANs under six robots.
+  Galaxia's `/setup/field/status` now says `matchRunning` (countdown or in match); the field app shows it as the
+  mode's blocker and refuses the change. Running the current mode again stays allowed.
+- Blockers were only shown on the page: `Start` did not check them, so the driver station app, or a page a few
+  seconds behind, could start a change that set the address, had David click through the switch's VLANs, and only
+  then failed for a missing firmware file. `start` refuses now, before anything is touched (Undo too).
+- A missing firmware file blocked FMS mode <-> FMS mode with the driver stations in control, which never flash.
+  The blocker is skipped when the radio already runs the mode's firmware.
+- The switch step trusted the mode it remembered setting over the switch: going between two modes with the same
+  VLANs was skipped even if the switch no longer had them. A switch the app can read is read first. Done pressed
+  while it still reads differently is logged in the step.
+- A mode change could start while the Network tab's Apply was sending the switch another layout (the other way
+  round was already refused).
+- Cancel pressed after the last step had finished (during the final look at the field) marked a finished change
+  "cancelled" and offered to put it back.
+- Done pressed with nothing waiting stayed in a queue of four; a fifth press hung its request for good, and an old
+  press could answer a later step. It is dropped now.
+- Setup and firmware uploads are refused while a change runs (the steps hold the profile as it was).
+- `StopFms` (a mode with `fms: stop`; none of the default modes) asked Galaxia to close and reported success
+  whatever happened; started without a window it never closed. It now waits, ends it, and fails if it still answers.
+  `StartFms` stops waiting when the change is cancelled.
+- The page offered "Fix it in Setup" for every blocker; only for a firmware one now.
+- `TestDirectorRecordsEachMatch` (OBS) failed now and then under the race detector: it read the scene list a moment
+  before the first read of OBS came back. The fixture waits for it. No bug in the director.
+
+**Found, not changed**
+- The field profile is one struct shared by the watch loops and the Setup handlers without a lock; saving Setup
+  swaps it in place while a loop may be reading it. Rare, local only, and a crash would need bad luck; a proper fix
+  is a lock or a copy per save.
+- In normal mode `radioMatches` takes any ordinary firmware as normal mode, so the field shows Normal mode even if
+  the field radio is in robot radio mode rather than access point mode (running the mode again puts it right).
+- Printing a PDF report holds the arena for about 170 ms (logged by the arena itself); avoid it during a match.
+- No key is set on the field app by default, so any computer on the field network can ask for a mode change
+  (documented; the Network tab or a key closes it).
+
+**Checked.** New tests: `TestModeChangeRefusedDuringMatch`, `TestModeChangeRefusedWithoutFirmware`,
+`TestConfirmWithNothingWaitingDoesNotPileUp`, `TestModeChangeRefusedWhileNetworkIsApplied`,
+`TestSwitchReadBeatsRememberedMode`, `TestSetupIsNotSavedDuringAModeChange`, `TestFieldStatusMatchRunning`.
+Not tried on the field: none of this was run against the real VH-109 or the ProCurve.
+
 ## 2026-12-07 A start button that lets the match start
 
 David asked for an option where a device or button must be pressed before a match can start.

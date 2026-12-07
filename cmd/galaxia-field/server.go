@@ -415,6 +415,11 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the setup does not read")
 		return
 	}
+	if s.controller.Busy() {
+		// The steps of the change under way were planned from the profile as it was.
+		writeError(w, http.StatusConflict, "a mode change is under way: save the setup once it has finished")
+		return
+	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	// JSON is YAML, and the YAML tags are what the profile file uses; the page sends those names.
@@ -465,6 +470,10 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 // firmwareHandler keeps an uploaded firmware image in the firmware folder and points the mode at it.
 func (s *server) firmwareHandler(w http.ResponseWriter, r *http.Request) {
 	modeId := r.PathValue("mode")
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: add the firmware once it has finished")
+		return
+	}
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
 		writeError(w, http.StatusBadRequest, "the firmware did not arrive")
 		return

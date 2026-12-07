@@ -168,3 +168,89 @@ func TestUndoAfterCancelledChange(t *testing.T) {
 	assert.Equal(t, "fms", change.From)
 	assert.Equal(t, "normal", controller.State().Mode)
 }
+
+func TestModeChangeRefusedDuringMatch(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	hardware.mutex.Lock()
+	hardware.field.MatchRunning = true
+	hardware.mutex.Unlock()
+	controller.Refresh(t.Context())
+
+	err := controller.Start("normal")
+	if assert.NotNil(t, err) {
+		assert.Contains(t, err.Error(), "match is running")
+	}
+	assert.NotNil(t, controller.Start("fms-ds"))
+	for _, mode := range controller.State().Modes {
+		assert.Equal(t, mode.Id != "fms", mode.Blocker != "", mode.Id)
+	}
+	// Nothing was touched.
+	assert.Equal(t, "fms", controller.State().Mode)
+	assert.Equal(t, "done", controller.State().Change.State)
+
+	hardware.mutex.Lock()
+	hardware.field.MatchRunning = false
+	hardware.mutex.Unlock()
+	controller.Refresh(t.Context())
+	assert.Nil(t, controller.Start("normal"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+}
+
+func TestModeChangeRefusedWithoutFirmware(t *testing.T) {
+	profile := DefaultProfile()
+	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
+	hardware := NewSimulatedHardware(profile, "fms")
+	hardware.Speed = 200
+	radioPollInterval = 20 * time.Millisecond
+	// Not the simulated field: the firmware files count, and there are none.
+	controller := NewController(profile, hardware, false)
+	controller.Refresh(t.Context())
+	assert.Equal(t, "fms", controller.State().Mode)
+
+	// Normal mode needs a flash, so it is refused before the address or the switch is touched.
+	err := controller.Start("normal")
+	if assert.NotNil(t, err) {
+		assert.Contains(t, err.Error(), "No firmware for Normal mode")
+	}
+	assert.Nil(t, controller.State().Change)
+	assert.Equal(t, "", controller.State().Switch.LastMode)
+
+	// The other FMS mode runs the firmware the radio already has: no file is needed.
+	for _, mode := range controller.State().Modes {
+		assert.Equal(t, mode.Id == "normal", mode.Blocker != "", mode.Id)
+	}
+	assert.Nil(t, controller.Start("fms-ds"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Equal(t, "fms-ds", controller.State().Mode)
+}
+
+func TestConfirmWithNothingWaitingDoesNotPileUp(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.Hardware = &manualSwitchHardware{controller.Hardware.(*SimulatedHardware)}
+	// More presses than the channel holds, with no change at all: none blocks, none is kept.
+	for i := 0; i < 10; i++ {
+		controller.ConfirmManual("switch")
+	}
+	assert.Nil(t, controller.Start("fms"))
+	deadline := time.Now().Add(5 * time.Second)
+	for controller.State().Change.Steps[1].State != StepWaiting {
+		if time.Now().After(deadline) {
+			t.Fatal("the switch step never waited")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	assert.Equal(t, StepWaiting, controller.State().Change.Steps[1].State, "an old press answered the step")
+	controller.ConfirmManual("switch")
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+}
+
+func TestModeChangeRefusedWhileNetworkIsApplied(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.mutex.Lock()
+	controller.network.apply.Running = true
+	controller.mutex.Unlock()
+	assert.Equal(t, ErrBusy, controller.Start("fms"))
+}

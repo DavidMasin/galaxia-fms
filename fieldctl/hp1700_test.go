@@ -218,3 +218,26 @@ func TestModeChangeGoesOnOnceTheSwitchIsSetByHand(t *testing.T) {
 		}
 	}
 }
+
+// What the switch reads counts for more than the mode the app remembers setting: a mode with the same VLANs as the
+// remembered one is not skipped when the switch no longer has them.
+func TestSwitchReadBeatsRememberedMode(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	switchPollInterval = 20 * time.Millisecond
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Equal(t, "fms", controller.State().Switch.LastMode)
+
+	sw := &byHandSwitch{simulatedSwitch: &simulatedSwitch{sim: hardware}}
+	controller.Hardware = &byHandHardware{SimulatedHardware: hardware, sw: sw}
+	assert.Nil(t, controller.Start("fms-ds"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "switch" {
+			assert.Equal(t, StepDone, step.State)
+			assert.Contains(t, strings.Join(step.Log, "\n"), "Waiting for the VLANs to be set by hand")
+		}
+	}
+	assert.Equal(t, "fms-ds", controller.State().Switch.LastMode)
+}

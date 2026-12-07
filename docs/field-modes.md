@@ -111,6 +111,25 @@ is not locked out. Add scorer and referee logins on Galaxia's Setup → Users.
 **The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
 1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
 
+### When a change is refused
+
+A change is refused before anything is touched, on the page (the mode's button is greyed, with the reason under it)
+and for the driver station app alike, when:
+
+- **a match is running in Galaxia** (from its countdown to its end): moving the VLANs or flashing the radio would
+  cut every robot off. Wait for the match to end, or abort it on Match Play. Running the mode the field is already
+  in is still allowed, since it only puts right what is not.
+- **the mode's firmware file is missing** and the radio does not already run that firmware. Going between FMS mode
+  and FMS mode with the driver stations in control needs no file: it is the same firmware.
+- another change, or the Network tab's Apply, is still under way.
+
+Setup cannot be saved, and no firmware file added, while a change is under way.
+
+The switch step reads the switch first (on a switch it can read, such as the ProCurve 1700): what the switch says
+counts for more than the mode the app remembers setting, so VLANs changed on the switch's own page since are
+caught. Pressing **Done** while the switch still reads differently goes on, with a line in the step's log saying
+what differs.
+
 ### When a change fails
 
 A change that fails or is cancelled part way offers **Put it back to** the mode the field was in, which runs that

@@ -195,6 +195,8 @@ type FieldStatus struct {
 	AccessPointAddress      string `json:"accessPointAddress"`
 	AccessPointPasswordSet  bool   `json:"accessPointPasswordSet"`
 	SwitchManaged           bool   `json:"switchManaged"`
+	// A match is under way (from its countdown to its end), when the field must not be switched.
+	MatchRunning bool `json:"matchRunning"`
 }
 
 func (fms *Fms) FieldStatus(ctx context.Context) (*FieldStatus, error) {

@@ -840,3 +840,21 @@ func TestSetupSettingsTeamBandwidthLimit(t *testing.T) {
 		assert.False(t, web.arena.EventSettings.TeamBandwidthLimitEnabled)
 	}
 }
+
+func TestSetupSettingsStartGate(t *testing.T) {
+	web := setupTestWeb(t)
+
+	recorder := web.getHttpResponse("/setup/settings")
+	assert.Contains(t, recorder.Body.String(), `name="startGateEnabled"`)
+	assert.False(t, web.arena.EventSettings.StartGateEnabled)
+
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field&startGateEnabled=on")
+	assert.Equal(t, 303, recorder.Code, recorder.Body.String())
+	assert.True(t, web.arena.EventSettings.StartGateEnabled)
+	settings, _ := web.arena.Database.GetEventSettings()
+	assert.True(t, settings.StartGateEnabled)
+
+	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field")
+	assert.Equal(t, 303, recorder.Code, recorder.Body.String())
+	assert.False(t, web.arena.EventSettings.StartGateEnabled)
+}

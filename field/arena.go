@@ -114,6 +114,7 @@ type Arena struct {
 	EventStatus                       EventStatus
 	FieldVolunteers                   bool
 	FieldReset                        bool
+	StartGatePressed                  bool // The start button was pressed for the loaded match (see start_gate.go).
 	AudienceDisplayMode               string
 	SavedMatch                        *model.Match
 	SavedMatchResult                  *model.MatchResult
@@ -518,6 +519,7 @@ func (arena *Arena) LoadMatch(match *model.Match) error {
 	}
 
 	// Reset the arena state and realtime scores.
+	arena.clearStartGate()
 	arena.resetScore()
 	arena.ScoringPanelRegistry.resetScoreCommitted()
 	arena.Plc.ResetMatch()
@@ -715,6 +717,7 @@ func (arena *Arena) ResetMatch() error {
 	arena.refreshBusContext()
 	arena.closeTeamMatchLogs()
 	arena.matchAborted = false
+	arena.clearStartGate()
 	for _, allianceStation := range arena.AllianceStations {
 		allianceStation.Bypass = false
 	}
@@ -1304,6 +1307,7 @@ func (arena *Arena) getStartMatchConditions() []string {
 
 	conditions = append(conditions, arena.getAllianceStationStartConditions(arena.activeStationIds()...)...)
 	conditions = append(conditions, arena.preMatchCheckConditions()...)
+	conditions = append(conditions, arena.startGateConditions()...)
 
 	if arena.Plc.IsEnabled() {
 		if !arena.Plc.IsHealthy() {

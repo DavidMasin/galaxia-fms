@@ -355,6 +355,11 @@ const handleArenaStatus = function (data) {
     $("#plc" + name + "Status").attr("data-ready", status);
   });
   $("#ftaReady").attr("data-ready", data.IsFtaReady);
+
+  // The start button, when it is required: green once pressed for the loaded match.
+  $("#startGate").toggleClass("d-none", !data.StartGateEnabled);
+  $("#startGateStatus").attr("data-ready", data.StartGatePressed);
+  $("#startGateStatus").text(data.StartGatePressed ? "Pressed" : "Not pressed");
 };
 
 // Handles a websocket message to update the teams for the current match.

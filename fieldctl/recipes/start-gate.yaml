@@ -1,0 +1,16 @@
+# Lets the match start: a button on the field that must be pressed before each match, when Settings > Field has
+# "Require the start button" on. It starts nothing itself; the operator still presses Start Match.
+title: Ready-to-start button
+icon: "🟢"
+description: A button on the field that must be pressed before each match can start (turn on "Require the start button" in the FMS's Settings > Field).
+needs:
+  - id: button
+    kind: device_channel
+    label: Button
+    types: [digital]
+inputs:
+  - id: "start-gate-{{.button.device}}-{{.button.channel}}"
+    device: "{{.button.device}}"
+    channel: "{{.button.channel}}"
+    debounce_ms: 30
+    action: { field: start_gate }

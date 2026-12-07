@@ -147,8 +147,8 @@ func TestBindingErrors(t *testing.T) {
 		{`{ id: x, device: Box, channel: button, action: { field: start_match } }`,
 			`device "Box" is not a valid device id`},
 		{`{ id: x, device: box, channel: button, action: { field: launch } }`,
-			`field action must be start_match, abort_match, estop, astop, field_stop, field_reset, volunteers, ` +
-				`commit or next_match, not "launch"`},
+			`field action must be start_match, start_gate, abort_match, estop, astop, field_stop, field_reset, ` +
+				`volunteers, commit or next_match, not "launch"`},
 		{`{ id: x, device: box, channel: button, action: { field: estop, station: R4 } }`,
 			`estop needs the station it stops, one of B1, B2, B3, R1, R2, R3; "R4" is not`},
 		{`{ id: x, device: box, channel: button, action: { field: field_stop, station: R1 } }`,

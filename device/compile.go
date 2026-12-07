@@ -47,7 +47,7 @@ var (
 	}
 	fieldActions = map[string]bool{
 		ActionStartMatch: true, ActionAbortMatch: true, ActionEStop: true, ActionAStop: true, ActionFieldStop: true,
-		ActionFieldReset: true, ActionVolunteers: true, ActionCommit: true, ActionNextMatch: true,
+		ActionFieldReset: true, ActionVolunteers: true, ActionCommit: true, ActionNextMatch: true, ActionStartGate: true,
 	}
 	scoreOps = map[string]bool{
 		scoring.OpIncrement: true, scoring.OpDecrement: true, scoring.OpSet: true, scoring.OpToggle: true,
@@ -552,8 +552,8 @@ func (c *compiler) fieldAction(binding *inputBinding, known bool) {
 	}
 	if !fieldActions[action.Field] {
 		fail(
-			"field action must be start_match, abort_match, estop, astop, field_stop, field_reset, volunteers, "+
-				"commit or next_match, not %q", action.Field,
+			"field action must be start_match, start_gate, abort_match, estop, astop, field_stop, field_reset, "+
+				"volunteers, commit or next_match, not %q", action.Field,
 		)
 		return
 	}
@@ -812,6 +812,7 @@ func outputRoots(game *gamedef.Game, stations []string, perAlliance bool) map[st
 	roots["stations"] = rules.Obj(byStation)
 	roots["field_reset"] = rules.BoolShape
 	roots["volunteers"] = rules.BoolShape
+	roots["start_gate"] = rules.Obj(map[string]*rules.Shape{"on": rules.BoolShape, "pressed": rules.BoolShape})
 	roots["fault"] = rules.BoolShape
 	return roots
 }

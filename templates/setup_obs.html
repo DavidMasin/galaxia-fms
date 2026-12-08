@@ -7,12 +7,15 @@ buttons, and the pages to add to OBS as browser sources. Drawn from /setup/obs/s
 <div id="obsPage">
   <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
     <h3 class="me-auto mb-0">OBS and Streaming</h3>
+    <a class="btn btn-outline-info btn-sm" href="/setup/obs/guide" id="obsGuideLink">
+      <i class="bi bi-book"></i> Setup guide
+    </a>
     <span class="badge text-bg-secondary" id="obsConnection">Off</span>
   </div>
   <p class="text-secondary">
     The FMS drives OBS Studio through its WebSocket server: it switches scenes as the match goes, records each match
     to a file named after it, and starts and stops the stream to YouTube or anywhere else OBS streams to. How to set
-    up OBS and a YouTube stream is in <code>docs/obs-and-streaming.md</code>.
+    up OBS, its scenes and a YouTube stream, step by step, is in the <a href="/setup/obs/guide">setup guide</a>.
   </p>
   <div id="obsMessages"></div>
 

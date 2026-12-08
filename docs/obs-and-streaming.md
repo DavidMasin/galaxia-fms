@@ -12,7 +12,8 @@ Once it is set up:
 - **Go live** and **End stream** on Galaxia's OBS page start and stop the stream to YouTube (or anywhere else OBS
   streams to).
 
-Everything here is on **Setup → OBS and Streaming** in Galaxia.
+Everything here is on **Setup → OBS and Streaming** in Galaxia. The same guide is in the app: **Setup guide** at the
+top of that page (`/setup/obs/guide`, in `templates/setup_obs_guide.html`); change both together.
 
 ## 1. Set up OBS
 

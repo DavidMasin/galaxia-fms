@@ -1792,7 +1792,7 @@ opened Edge in app mode (Edge's title bar, icon and menu), and Galaxia FMS opene
 carry the icon, version and manifest resources (read back with pefile). **Not checked:** the windows themselves on
 Windows (no Windows here); David is trying the builds.
 
-## 2026-12-08: OBS setup guide inside the app
+## 2026-12-08 OBS setup guide inside the app
 
 David asked for the OBS and streaming instructions in the application, so an operator at the field does not need the
 docs folder.

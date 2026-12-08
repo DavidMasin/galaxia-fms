@@ -33,6 +33,22 @@ func TestObsPage(t *testing.T) {
 	assert.False(t, state.Status.Connected)
 }
 
+func TestObsGuidePage(t *testing.T) {
+	web := setupTestWeb(t)
+
+	recorder := web.getHttpResponse("/setup/obs")
+	assert.Contains(t, recorder.Body.String(), `href="/setup/obs/guide"`)
+
+	recorder = web.getHttpResponse("/setup/obs/guide")
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	body := recorder.Body.String()
+	for _, text := range []string{"Set up OBS", "Scenes and sources", "Connect Galaxia to OBS",
+		"What happens in a match", "Streaming to YouTube", "Internet on a field without it", "Other ways to record",
+		"Enable WebSocket server", "YouTube - RTMPS", "6000 Kbps"} {
+		assert.Contains(t, body, text)
+	}
+}
+
 func TestObsSettingsSave(t *testing.T) {
 	web := setupTestWeb(t)
 

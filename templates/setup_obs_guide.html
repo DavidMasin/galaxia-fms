@@ -1,0 +1,213 @@
+{{/*
+The OBS setup guide: how to set up OBS Studio, its scenes and sources, connect it to the FMS, and stream to YouTube.
+Opened from the OBS page. The same text is in docs/obs-and-streaming.md; change both together.
+*/}}
+{{define "title"}}OBS Setup Guide{{end}}
+{{define "body"}}
+<div id="obsGuide" class="pb-5">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h3 class="me-auto mb-0">Recording and streaming matches with OBS</h3>
+    <a class="btn btn-outline-secondary btn-sm" href="/setup/obs"><i class="bi bi-arrow-left"></i> OBS and Streaming</a>
+  </div>
+
+  <div class="row g-4">
+    <nav class="col-lg-3 order-lg-2">
+      <div class="sticky-lg-top pt-lg-3">
+        <div class="small text-secondary text-uppercase mb-1">On this page</div>
+        <ul class="list-unstyled small mb-0" id="obsGuideContents">
+          <li><a href="#obs-guide-setup">1. Set up OBS</a></li>
+          <li><a href="#obs-guide-scenes">2. Scenes and sources</a></li>
+          <li><a href="#obs-guide-connect">3. Connect Galaxia to OBS</a></li>
+          <li><a href="#obs-guide-match">4. What happens in a match</a></li>
+          <li><a href="#obs-guide-youtube">5. Streaming to YouTube</a></li>
+          <li class="ps-3"><a href="#obs-guide-internet">Internet on a field without it</a></li>
+          <li><a href="#obs-guide-other">6. Other ways to record</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="col-lg-9 order-lg-1" style="max-width: 52rem">
+      <p>
+        Galaxia FMS drives <a href="https://obsproject.com" target="_blank" rel="noopener">OBS Studio</a> (version 28 or
+        newer) through its built-in WebSocket server. Once it is set up:
+      </p>
+      <ul>
+        <li>each match is recorded to its own file, named after the event and the match, from the countdown until a few
+          seconds after the match ends;</li>
+        <li>OBS switches scenes as the match goes: one when a match is loaded, one for the countdown and the match, one
+          when the final score is shown;</li>
+        <li>the score bar, timer and countdown come from Galaxia's audience display, added to OBS as a browser source
+          with a transparent background, so they sit on top of the camera;</li>
+        <li><strong>Go live</strong> and <strong>End stream</strong> on the
+          <a href="/setup/obs">OBS and Streaming</a> page start and stop the stream to YouTube (or anywhere else OBS
+          streams to).</li>
+      </ul>
+
+      <h4 class="mt-4" id="obs-guide-setup">1. Set up OBS</h4>
+      <p>
+        OBS can run on the FMS computer or on a separate streaming laptop. A separate laptop is kinder to the FMS:
+        encoding video is hard work, and the FMS should never stutter in a match. Either way, OBS needs to reach Galaxia
+        on port 8080, and for a live stream it needs the internet.
+      </p>
+      <ol>
+        <li>Install OBS Studio.</li>
+        <li>In OBS, <strong>Tools → WebSocket Server Settings</strong>: tick <strong>Enable WebSocket server</strong>.
+          Keep the port (4455) and the authentication, and click <strong>Show Connect Info</strong> to see the server
+          IP and password.</li>
+        <li>If OBS runs on another computer, let port 4455 through that computer's firewall (Windows asks the first time
+          OBS listens; allow it on private networks).</li>
+        <li><strong>Settings → Output → Recording</strong>: choose the recording path, and the format
+          <strong>MKV</strong> or <strong>Hybrid MP4</strong> (or <strong>Fragmented MP4</strong> on older versions).
+          These survive a crash or a power cut; a plain MP4 that is not closed properly cannot be played. OBS can remux
+          MKV to MP4 later (File → Remux Recordings).</li>
+      </ol>
+
+      <h4 class="mt-4" id="obs-guide-scenes">2. Scenes and sources</h4>
+      <p>Make three scenes, for example:</p>
+      <table class="table table-sm">
+        <thead><tr><th>Scene</th><th>What is in it</th></tr></thead>
+        <tbody>
+          <tr><td class="text-nowrap"><code>Pre-match</code></td><td>Camera, and the match overlay (it shows the intro screen when Match
+            Play's audience display buttons are set to it)</td></tr>
+          <tr><td class="text-nowrap"><code>Match</code></td><td>Camera, and the match overlay on top</td></tr>
+          <tr><td class="text-nowrap"><code>Results</code></td><td>The match overlay on its own: the final score screen fills it</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Add more if you like (<code>Rankings</code>, <code>Bracket</code>, a break screen); the FMS only switches
+        between the three it is given, and the operator can switch to any scene in OBS at any time.
+      </p>
+      <p>
+        <strong>The camera</strong>: in each scene, <strong>+ → Video Capture Device</strong>, and choose the webcam or
+        capture card.
+      </p>
+      <p>
+        <strong>The match overlay</strong>: <strong>+ → Browser</strong>, and paste the address from the
+        <a href="/setup/obs">OBS and Streaming</a> page under <strong>Browser sources for OBS → Match overlay</strong>.
+        Set width 1920 and height 1080. Tick <strong>Control audio via OBS</strong> to put the match sounds (the
+        countdown, the buzzers) into the stream and the recordings. Add the same source to the other scenes with
+        <strong>Add Existing</strong>, so there is one copy that stays connected.
+      </p>
+      <p>
+        The OBS page lists the address as the FMS computer's own browser sees it. If OBS runs on another computer,
+        change <strong>The FMS's address as the OBS computer reaches it</strong> to the FMS's address on that network
+        first, for example <code>http://10.0.100.5:8080</code> on the field network. The other sources (rankings,
+        upcoming matches, playoff bracket) are for scenes between matches.
+      </p>
+      <p>
+        Each source has a fixed display id (<code>obs-audience</code> and so on), so OBS reloading it does not add new
+        displays to <a href="/setup/displays">Setup → Display Configuration</a>.
+      </p>
+
+      <h4 class="mt-4" id="obs-guide-connect">3. Connect Galaxia to OBS</h4>
+      <p>On <a href="/setup/obs">Setup → OBS and Streaming</a>:</p>
+      <ol>
+        <li>Tick <strong>Drive OBS from the FMS</strong>.</li>
+        <li><strong>OBS WebSocket address</strong>: <code>localhost:4455</code> when OBS runs on the FMS computer;
+          otherwise the address from OBS's Show Connect Info, for example <code>10.0.100.40:4455</code>.</li>
+        <li><strong>Server password</strong>: the one from Show Connect Info. The page never shows it again; leave the
+          box empty to keep it.</li>
+        <li>Under <strong>During a match</strong>, choose whether to record each match, how long to keep recording after
+          the match ends (15 seconds to start with), and the three scene names. Once OBS is connected, the scene boxes
+          offer the scenes OBS has.</li>
+        <li><strong>Save</strong>. The badge at the top turns green, and <strong>Now</strong> shows the OBS version and
+          the scene on air.</li>
+      </ol>
+      <p>
+        If it stays red, the line under <strong>Now → OBS</strong> and the log at the bottom say why: OBS not running,
+        the WebSocket server off, a firewall, or a wrong password. Galaxia tries again by itself every few seconds (up
+        to every 30 seconds); <strong>Connect now</strong> tries at once.
+      </p>
+
+      <h4 class="mt-4" id="obs-guide-match">4. What happens in a match</h4>
+      <table class="table table-sm">
+        <thead><tr><th>On the field</th><th>What Galaxia asks OBS to do</th></tr></thead>
+        <tbody>
+          <tr><td>A match is loaded</td><td>Switch to the pre-match scene</td></tr>
+          <tr><td>Start is pressed (the countdown)</td><td>Switch to the match scene; start recording, named
+            <code>&lt;event&gt; &lt;match&gt; &lt;date&gt; &lt;time&gt;</code></td></tr>
+          <tr><td>The match ends or is aborted</td><td>Keep recording for the seconds set, then stop</td></tr>
+          <tr><td>The next match starts before that</td><td>Stop the last recording there, and start a new one for this
+            match</td></tr>
+          <tr><td>The start is called off</td><td>Stop the recording, and go back to the pre-match scene</td></tr>
+          <tr><td>Match Play shows the final score</td><td>Switch to the results scene</td></tr>
+        </tbody>
+      </table>
+      <p>
+        File names use the match's short name (<code>Q12</code>, <code>P3</code>, <code>F1</code>), and
+        <code>Test match</code> for the test match; for example
+        <code>Galaxia Scrimmage Q12 2026-12-02 18-30-05.mkv</code>. The date and time come from OBS, so a replayed match
+        never overwrites the first one. The file name format in OBS's own settings is put back as soon as recording has
+        started, so a recording started by hand in OBS keeps its usual name.
+      </p>
+      <p>
+        If OBS is already recording something started by hand (or with <strong>Record until stopped</strong>), Galaxia
+        leaves it alone and matches stay in that recording. <strong>Record until stopped</strong> is for a whole
+        practice session in one file.
+      </p>
+      <p>The log at the bottom of the OBS page lists each recording with the file it was saved to.</p>
+
+      <h4 class="mt-4" id="obs-guide-youtube">5. Streaming to YouTube</h4>
+      <p>The stream key and the encoder settings live in OBS; Galaxia only starts and stops it.</p>
+      <h5 class="mt-3">Once, on YouTube</h5>
+      <ol>
+        <li>Sign in to <a href="https://studio.youtube.com" target="_blank" rel="noopener">YouTube Studio</a> with the
+          channel's account, and click <strong>Create → Go live</strong>. The first time, YouTube asks to verify the
+          channel with a phone number, and live streaming becomes available up to 24 hours later. Do this well before
+          the event.</li>
+      </ol>
+      <h5 class="mt-3">Once, in OBS</h5>
+      <ol start="2">
+        <li><strong>Settings → Stream</strong>: Service <strong>YouTube - RTMPS</strong>, then <strong>Connect Account
+          (recommended)</strong> and sign in. OBS then creates and manages the broadcast for you, with a
+          <strong>Manage Broadcast</strong> button in OBS's controls for the title, description, privacy (Public,
+          Unlisted or Private) and the "stream starts and ends" options.
+          <ul>
+            <li>Alternatively, <strong>Use Stream Key</strong>: copy the stream key from YouTube Studio → Go live →
+              Stream, and paste it here. Keep the key secret; anyone with it can stream to the channel.</li>
+          </ul>
+        </li>
+        <li><strong>Settings → Output → Streaming</strong> (with Output Mode <strong>Advanced</strong> to see
+          everything): video encoder <strong>NVIDIA NVENC</strong> or <strong>AMD/Intel hardware</strong> if the
+          computer has it (it leaves the processor free), otherwise <strong>x264</strong>; rate control
+          <strong>CBR</strong>; bitrate <strong>6000 Kbps</strong> for 1080p at 30 frames per second, or
+          <strong>4500 Kbps</strong> for 720p; keyframe interval <strong>2 s</strong>. Lower the bitrate if the upload
+          is slow: it should be at most about two thirds of the measured upload speed.</li>
+        <li><strong>Settings → Video</strong>: output resolution 1920×1080 (or 1280×720), 30 frames per second.</li>
+        <li><strong>Settings → Audio</strong>: if there is a microphone for an announcer, add it here.</li>
+      </ol>
+      <h5 class="mt-3">At the event</h5>
+      <ol start="6">
+        <li>Open YouTube Studio's live control room if you want to watch the stream health.</li>
+        <li>On the <a href="/setup/obs">OBS and Streaming</a> page press <strong>Go live</strong>.
+          <strong>Now → Stream</strong> shows <strong>LIVE</strong> once OBS is streaming, and the log says when the
+          connection drops and OBS reconnects.</li>
+        <li>At the end, <strong>End stream</strong>. With "Connect Account", YouTube ends the broadcast and keeps the
+          recording of it on the channel.</li>
+      </ol>
+      <p>
+        Recording and streaming are independent: each match is still recorded to its own file on the OBS computer while
+        the whole session streams.
+      </p>
+
+      <h4 class="mt-4" id="obs-guide-internet">Internet on a field without it</h4>
+      <p>
+        The field network has no internet. The streaming computer needs a second way out: its Wi-Fi on the venue's
+        network or a phone's hotspot, with the field on its Ethernet. Windows sends internet traffic over the connection
+        that has a gateway, and the field network's traffic over the Ethernet, so both work at once. Check the upload
+        speed there before the event.
+      </p>
+
+      <h4 class="mt-4" id="obs-guide-other">6. Other ways to record</h4>
+      <ul>
+        <li><strong>A capture without OBS.</strong> Any recorder that can show a web page can show the match overlay
+          address over a camera.</li>
+        <li><strong>Your own program.</strong> The event stream (<code>/api/v1/events/stream</code>) and
+          <a href="/setup/webhooks">webhooks</a> carry <code>match.countdown</code>, <code>match.started</code>,
+          <code>match.ended</code> and the rest, for a recorder or overlay of your own.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "script"}}{{end}}

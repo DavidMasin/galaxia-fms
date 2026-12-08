@@ -1791,3 +1791,17 @@ opened Edge in app mode (Edge's title bar, icon and menu), and Galaxia FMS opene
 **Checked:** `go test ./...`, `go vet` (also with `GOOS=windows` for the new code), gofmt; the three Windows builds
 carry the icon, version and manifest resources (read back with pefile). **Not checked:** the windows themselves on
 Windows (no Windows here); David is trying the builds.
+
+## 2026-12-08 OBS setup guide inside the app
+
+David asked for the OBS and streaming instructions in the application, so an operator at the field does not need the
+docs folder.
+
+- New page **Setup → OBS and Streaming → Setup guide** (`/setup/obs/guide`, `templates/setup_obs_guide.html`): the
+  whole of `docs/obs-and-streaming.md` (setting up OBS, scenes and sources, connecting Galaxia, what happens in a
+  match, streaming to YouTube, internet on the field network, other ways to record), with a contents list beside it
+  and links back to the OBS page, Display Configuration and Webhooks. The OBS page has a **Setup guide** button next
+  to its title, and its introduction links there instead of naming the docs file.
+- The doc says the guide is also in the app; the two are to be changed together.
+
+**Checked:** `go test ./...`, `go vet`, gofmt; both pages in a browser against `-dev`.

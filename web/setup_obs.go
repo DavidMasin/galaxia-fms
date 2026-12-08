@@ -39,6 +39,7 @@ type obsState struct {
 
 func (web *Web) addObsRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/obs", web.obsPageHandler)
+	mux.HandleFunc("GET /setup/obs/guide", web.obsGuideHandler)
 	mux.HandleFunc("GET /setup/obs/state", web.obsStateHandler)
 	mux.HandleFunc("POST /setup/obs/settings", web.obsSettingsHandler)
 	mux.HandleFunc("POST /setup/obs/command", web.obsCommandHandler)
@@ -49,6 +50,23 @@ func (web *Web) obsPageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	template, err := web.parseFiles("templates/setup_obs.html", "templates/base.html")
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+	data := struct{ *model.EventSettings }{web.arena.EventSettings}
+	if err = template.ExecuteTemplate(w, "base", data); err != nil {
+		handleWebErr(w, err)
+	}
+}
+
+// obsGuideHandler serves the step-by-step guide to setting up OBS and a YouTube stream, so that an operator at the
+// field can follow it without the docs folder.
+func (web *Web) obsGuideHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	template, err := web.parseFiles("templates/setup_obs_guide.html", "templates/base.html")
 	if err != nil {
 		handleWebErr(w, err)
 		return

@@ -2257,3 +2257,12 @@ real field's, so a session of trying things filled the real field's log with pre
 is now named after the profile: the real field's stays galaxia-field.log, the simulation's is
 galaxia-field-simulated.log. docs/field-modes.md says so. Checked by starting the simulated field; vet, the field
 app's tests, the Windows build.
+
+## 2026-12-09 Thirty-sixth pass: the field app's address typed in the driver station app
+
+When the driver station app cannot hear the field app's beacon (a station's own network in FMS mode), it asks for
+the field app's address. Typed as "10.0.100.5" it tried port 80 and said the field app did not answer; pasted as
+the page's address ("http://10.0.100.5:8770/") it made "http://http://..." and failed the same way. Either form now
+works: the scheme and path are dropped and the field app's port 8770 is added when none is given, both when typed in
+the app and when written by hand in galaxia-ds.yaml. Test: `TestNormalizeFieldAddress`; checked with the driver
+station app given "127.0.0.1" finding the simulated field app. vet, the app's tests, the Windows build.

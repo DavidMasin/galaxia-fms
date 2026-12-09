@@ -19,6 +19,9 @@ type Beacon struct {
 	FieldName string `json:"fieldName"`
 	Port      int    `json:"port"`
 	Mode      string `json:"mode"`
+	// Simulated marks a field app started with -simulate. Driver station apps only take one from their own computer,
+	// so that trying the app on a laptop on the field network never draws the real driver stations to it.
+	Simulated bool `json:"simulated,omitempty"`
 	// Filled in by the receiver from the packet's source.
 	Address string `json:"address"`
 }

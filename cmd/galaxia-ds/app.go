@@ -74,6 +74,9 @@ func newApp(settings *settings, port int) *app {
 func (a *app) run(ctx context.Context) {
 	go func() {
 		_ = fieldctl.Listen(ctx, func(beacon fieldctl.Beacon) {
+			if !takeBeacon(beacon, localNetworks()) {
+				return
+			}
 			a.mutex.Lock()
 			a.discovered[beacon.Address] = beacon
 			a.heard[beacon.Address] = time.Now()
@@ -160,6 +163,29 @@ func (a *app) fieldCandidates(local []*net.IPNet) []string {
 		return first < second
 	})
 	return candidates
+}
+
+// takeBeacon says whether a field app's beacon is one to join. A simulated field app counts only on this computer
+// (the one-computer simulation): one on another computer of the field network is someone trying the app, and the
+// real driver stations must not follow it.
+func takeBeacon(beacon fieldctl.Beacon, local []*net.IPNet) bool {
+	if !beacon.Simulated {
+		return true
+	}
+	host, _, err := net.SplitHostPort(beacon.Address)
+	ip := net.ParseIP(host)
+	if err != nil || ip == nil {
+		return false
+	}
+	if ip.IsLoopback() {
+		return true
+	}
+	for _, network := range local {
+		if network.IP.Equal(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // localNetworks lists this computer's IPv4 networks.

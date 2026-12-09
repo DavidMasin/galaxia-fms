@@ -2232,3 +2232,8 @@ simulated field's page. gofmt, vet, fieldctl and field app tests.
 The driver station app showed "FMS: off" in warning colour in normal mode, where Galaxia not running is how it
 should be. It now says "off (not used in this mode)" in green there, and keeps the warning for a mode that runs
 Galaxia. Checked in a browser: the driver station app against the simulated field in normal mode.
+
+## 2026-12-09 Thirty-third pass: the field app's Galaxia tile in normal mode
+
+As in the driver station app, the field app's Galaxia FMS tile warned "Not running" in normal mode, where that is
+expected. It now adds "not used in this mode" and shows no warning there. Checked on the simulated field's page.

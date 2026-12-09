@@ -82,7 +82,8 @@ func LoadRecipes(dir string) ([]*Recipe, []error) {
 	var recipes []*Recipe
 	var problems []error
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
+		extension := strings.ToLower(filepath.Ext(entry.Name()))
+		if entry.IsDir() || extension != ".yaml" && extension != ".yml" {
 			continue
 		}
 		data, err := fs.ReadFile(fsys, filepath.ToSlash(filepath.Join(root, entry.Name())))
@@ -90,7 +91,7 @@ func LoadRecipes(dir string) ([]*Recipe, []error) {
 			problems = append(problems, err)
 			continue
 		}
-		recipe, err := ParseRecipe(strings.TrimSuffix(entry.Name(), ".yaml"), data)
+		recipe, err := ParseRecipe(strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), data)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", entry.Name(), err))
 			continue

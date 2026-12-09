@@ -2515,3 +2515,9 @@ which gives no port reads), the last write could be an hour old, so an hour the 
 "the field app was not running", and its uptime was lost. The record is now also written at least once a minute.
 New test: an hour of steady Galaxia then a stop counts the hour as up (before: nothing wanted, uptime -1). Full
 tests, race on fieldctl, gofmt, vet.
+
+## 2026-12-09 Sixty-second pass: an automation recipe saved as .yml shows up
+
+The Automation tab reads every recipe file in the automations folder, but only files ending in `.yaml`: one saved
+as `.yml` (the other usual spelling) was skipped without a word, so the new card simply never appeared. `.yml` is
+now read too, and the recipes README says so. New test. fieldctl and app tests, gofmt, vet.

@@ -2174,3 +2174,13 @@ or its port was taken, it ended at once with the reason only in its log: on Wind
 says why in a message box, as the field app does, and for the settings names the file and what deleting it costs
 (approving the stop panel in Galaxia again). Checked by starting it with a broken settings file. vet, dsctl and
 app tests, the Windows build.
+
+## 2026-12-09 Twenty-sixth pass: "Connected?" on the team list in fms-ds
+
+Galaxia marks a team as having connected when its robot is linked at a match start, for the team list report's
+"Connected?" column. With the driver stations in control it heard from no driver station, so no team was ever
+marked. A robot radio linked to the access point now counts there, as it does for starting the match. Test:
+`TestSaveTeamHasConnectedWithTheDriverStationsInControl` (seen failing before the fix). gofmt, vet, field and web
+tests. Also noted, not changed: Linux builds of the apps (galaxia-ds, galaxia-field, galaxia-fms) are tracked at
+the top of the repository; Windows builds them from source, and one of this session's commits (pass 16) updated
+the galaxia-ds one by accident.

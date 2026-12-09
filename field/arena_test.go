@@ -524,3 +524,25 @@ func TestReloadGamesAnnouncesChanges(t *testing.T) {
 	assert.Equal(t, "", event.Match, "no match is in progress")
 	assert.NotNil(t, arena.Games.Get("ball-count"))
 }
+
+func TestSaveTeamHasConnectedWithTheDriverStationsInControl(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.EventSettings.DriverStationsInControl = true
+	arena.EventSettings.NetworkSecurityEnabled = true
+	arena.Database.CreateTeam(&model.Team{Id: 101})
+	arena.Database.CreateTeam(&model.Team{Id: 102})
+	match := model.Match{Red1: 101, Red2: 102}
+	arena.Database.CreateMatch(&match)
+	arena.LoadMatch(&match)
+	arena.AllianceStations["R1"].WifiStatus.RadioLinked = true
+	for _, station := range []string{"R2", "R3", "B1", "B2", "B3"} {
+		arena.AllianceStations[station].Bypass = true
+	}
+	assert.Nil(t, arena.StartMatch())
+
+	// No driver station reaches the field; the robot radio linked to the access point counts.
+	team, _ := arena.Database.GetTeamById(101)
+	assert.True(t, team.HasConnected)
+	team, _ = arena.Database.GetTeamById(102)
+	assert.False(t, team.HasConnected)
+}

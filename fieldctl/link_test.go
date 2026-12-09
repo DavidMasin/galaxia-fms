@@ -29,3 +29,20 @@ func TestOtherStopPanelsOnTheSameStation(t *testing.T) {
 	others, _ = OtherStopPanels(t.Context(), fms, StopPanel{DeviceId: "ds-c", Station: "B2"})
 	assert.Empty(t, others)
 }
+
+// With logins on, Galaxia sends a request without a token it takes to its login page: the field app says to make a
+// token, rather than that a login page does not read as JSON.
+func TestFmsSaysWhenItWantsALogin(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			_, _ = w.Write([]byte("<!DOCTYPE html><html>log in</html>"))
+			return
+		}
+		http.Redirect(w, r, "/login?redirect="+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	_, err := NewFms(FmsSettings{Url: server.URL}).Devices(t.Context())
+	assert.ErrorContains(t, err, "wants a login")
+	_, err = NewFms(FmsSettings{Url: server.URL, Token: "old"}).Bindings(t.Context())
+	assert.ErrorContains(t, err, "did not take the field app's API token")
+}

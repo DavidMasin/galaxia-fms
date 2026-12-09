@@ -2226,3 +2226,9 @@ The field app's "This computer" tile said only "not as the mode expects" when th
 gives it (the switch's 192.168.2.5, say), without saying which or what to do. It now names the missing addresses
 and says that holding "Run the checks again" on the mode sets them. Test: `TestMissingAddresses`; checked on the
 simulated field's page. gofmt, vet, fieldctl and field app tests.
+
+## 2026-12-09 Thirty-second pass: "FMS: off" in normal mode
+
+The driver station app showed "FMS: off" in warning colour in normal mode, where Galaxia not running is how it
+should be. It now says "off (not used in this mode)" in green there, and keeps the warning for a mode that runs
+Galaxia. Checked in a browser: the driver station app against the simulated field in normal mode.

@@ -254,3 +254,20 @@ func TestModeChangeRefusedWhileNetworkIsApplied(t *testing.T) {
 	controller.mutex.Unlock()
 	assert.Equal(t, ErrBusy, controller.Start("fms"))
 }
+
+func TestAMatchStartedSinceTheLastLookStopsAChange(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.NoError(t, hardware.StartFms(t.Context()))
+	controller.Refresh(t.Context())
+	assert.Equal(t, "fms", controller.State().Mode)
+
+	// A match starts in Galaxia between two looks at the field.
+	hardware.mutex.Lock()
+	hardware.field.MatchRunning = true
+	hardware.mutex.Unlock()
+	err := controller.Start("normal")
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "A match is running")
+	}
+	assert.Nil(t, controller.State().Change)
+}

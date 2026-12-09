@@ -2470,3 +2470,12 @@ scrubber recorded that number for every second the robot was gone. The voltage i
 report already takes as no reading, whenever the Driver Station says the robot is not linked (it already was when
 the Driver Station itself went). New test: robot linked at 12 V, then the robot goes and the DS stays: 0 V (12 V
 before). Full tests, race on field, gofmt, vet.
+
+## 2026-12-09 Fifty-seventh pass: the driver station app reads a station typed by hand
+
+galaxia-ds.yaml can be edited by hand, and a station written as `r2` (or with spaces) was taken as it was: no
+station button lit, the switch-port line named a blue port (it read the first letter as "not R"), and the stop panel
+was bound to a station Galaxia does not have. The station is now read as R1 to B3 whatever its case, one that is not
+a station falls back to R1, and the app's settings call refuses one with "the station is R1, R2, R3, B1, B2 or B3".
+Checked in the browser: a file with `station: r2` shows R2 lit and switch port 2, and is saved back as R2; a POST
+with X9 gets 400. New settings test; DS app tests with race, gofmt, vet, Windows build.

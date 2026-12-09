@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/stretchr/testify/assert"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -21,4 +22,22 @@ func TestSettingsKeepTheirToken(t *testing.T) {
 	again, err := loadSettings(path)
 	assert.Nil(t, err)
 	assert.Equal(t, first.Token, again.Token)
+}
+
+func TestAStationTypedByHandIsRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-ds.yaml")
+	assert.Nil(t, os.WriteFile(path, []byte("station: \" b2 \"\n"), 0o600))
+	loaded, err := loadSettings(path)
+	assert.Nil(t, err)
+	assert.Equal(t, "B2", loaded.Station)
+
+	assert.Nil(t, os.WriteFile(path, []byte("station: blue\n"), 0o600))
+	loaded, err = loadSettings(path)
+	assert.Nil(t, err)
+	assert.Equal(t, "R1", loaded.Station)
+
+	for _, wrong := range []string{"", "R4", "X1", "R12"} {
+		_, ok := normalizeStation(wrong)
+		assert.False(t, ok, wrong)
+	}
 }

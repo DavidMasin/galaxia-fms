@@ -1853,3 +1853,40 @@ hundreds of times over with the race detector.
 names, device names), the field app's and the DS app's guards against other web pages, the mock SystemCore scripts,
 the practice queue, the start gate, the countdown and abort paths.
 **Checked:** `go test ./...`, `-race` on the changed packages, `go vet`, gofmt, the Windows build.
+
+## 2026-12-09 Mock SystemCore: one-step setup from the image, and the voltage's way to the field
+
+David asked to give an image file "or whatever you need" and have the Pi come out configured, and how the voltage
+reaches the Driver Station.
+
+**Done**
+- `cmd/galaxia-sc-setup` (`galaxia-sc-setup.exe` in releases, and in the kit's zip): takes the FIRST SystemCore
+  image (`.img`, or packed as `.xz`, `.gz`, `.zip`) or the boot drive of a card it was written to, plus the team
+  number and the HAT's crystal, asked for when not given. It writes a copy of the image (the original is never
+  changed) whose boot partition has a `galaxia` folder with the kit, the answers (`setup.txt`) and a script, and
+  `cmdline.txt` words (`systemd.run=`, as Raspberry Pi Imager uses) that make the Pi run the script once at its
+  first start. The program carries the kit and the voltage program inside. Writing into the image's FAT partition
+  is its own small code (`fat.go`: FAT16 and FAT32, short names only), since no ready partition is at hand on
+  Windows.
+- `mock-systemcore/firstboot.sh`: that script. It takes the words out of `cmdline.txt` first, installs the kit with
+  `install.sh`, logs to `galaxia/setup.log` on the card, and has the next start leave `galaxia-sc check` as
+  `galaxia/check.txt` there, so the result is readable on any computer without logging in to the Pi.
+- Voltage: `galaxia-sc check` now names who reads `/sys/battery` (NetworkTables lists a topic's readers) and warns
+  when nothing does, which is the test of whether the image's Driver Station link passes it on. And a fallback in
+  the arena (`field/robot_voltage.go`): when a linked robot's Driver Station reports 0 V, the FMS reads
+  `/sys/battery` from the robot itself at 10.TE.AM.2:6810. It connects only then and hangs up when not needed.
+- `nt4.NewTestServer` moved out of the client's test file so that the field's test can use it.
+
+**Checked.** `go test ./...`, go vet and gofmt pass. New tests: the FAT code on FAT16 and FAT32 volumes (write,
+replace, folder growth, full volume), each checked with `fsck.fat` where it is installed; images with an MBR and
+with a GPT; packed images; the first-start script run into a scratch folder (with Windows line ends in the
+answers, without a HAT, and failing); the arena taking 12.5 V from a stand-in robot. By hand: images made with
+`mkfs.fat` and filled with `mtools` (long names, 90 files) were prepared and read back with `mtools`, and the
+other files were unchanged; systemd's own generator turned the `cmdline.txt` words into the expected unit; the
+check's "read by" against a real ntcore server.
+
+**Not checked.** Still nothing on a real Pi, and not with the real SystemCore image, which could not be downloaded
+here: that its boot partition is at `/boot/firmware` or `/boot` and that its systemd honours `systemd.run=` are
+assumptions (the fallback is running `setup.sh` by hand, as the README says). The Windows build of the setup
+program compiles but was only run on Linux. Whether the FMS computer can reach port 6810 on a robot in FMS mode
+depends on the field's routing, which was not tried.

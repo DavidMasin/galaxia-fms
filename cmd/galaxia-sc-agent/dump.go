@@ -5,26 +5,30 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-// dump prints the current value of every topic under prefix on a NetworkTables server and who publishes each,
-// one topic a line.
+// dump prints the current value of every topic under prefix on a NetworkTables server, who publishes it and who
+// reads it, one topic a line.
 func dump(ctx context.Context, out io.Writer, server string, prefix string, wait time.Duration) error {
-	client, err := nt4.Dial(ctx, server, "galaxia-sc-check")
+	const self = "galaxia-sc-check"
+	client, err := nt4.Dial(ctx, server, self)
 	if err != nil {
 		return fmt.Errorf("no NetworkTables server answers at %s: %w", server, err)
 	}
 	defer client.Close()
 
 	// The server lists a topic's publishers in a topic of its own, "$pub$" followed by the topic's name.
+	// "$sub$" lists its readers the same way, which is how the kit sees whether anything takes the voltage.
 	const publishersOf = "$pub$"
+	const subscribersOf = "$sub$"
 	var lock sync.Mutex
 	values := map[string]nt4.Value{}
-	err = client.Subscribe([]string{prefix, publishersOf + prefix}, true, func(value nt4.Value) {
+	err = client.Subscribe([]string{prefix, publishersOf + prefix, subscribersOf + prefix}, true, func(value nt4.Value) {
 		lock.Lock()
 		defer lock.Unlock()
 		values[value.Topic] = value
@@ -44,7 +48,7 @@ func dump(ctx context.Context, out io.Writer, server string, prefix string, wait
 	defer lock.Unlock()
 	var names []string
 	for name := range values {
-		if !strings.HasPrefix(name, publishersOf) {
+		if !strings.HasPrefix(name, publishersOf) && !strings.HasPrefix(name, subscribersOf) {
 			names = append(names, name)
 		}
 	}
@@ -55,8 +59,12 @@ func dump(ctx context.Context, out io.Writer, server string, prefix string, wait
 	for _, name := range names {
 		value := values[name]
 		fmt.Fprintf(out, "%s = %s (%s", name, show(value.Value), value.Type)
-		if who := publishers(values[publishersOf+name]); who != "" {
+		if who := clients(values[publishersOf+name], ""); who != "" {
 			fmt.Fprintf(out, ", published by %s", who)
+		}
+		// This program reads every topic it prints, so it is not a reader worth naming.
+		if who := clients(values[subscribersOf+name], self); who != "" {
+			fmt.Fprintf(out, ", read by %s", who)
 		}
 		fmt.Fprintln(out, ")")
 	}
@@ -74,18 +82,30 @@ func show(value any) string {
 	return text
 }
 
-// publishers names the clients in a "$pub$" value: a MessagePack list of {client, pubuid}.
-func publishers(value nt4.Value) string {
+// clients names the clients in a "$pub$" or "$sub$" value, a MessagePack list of maps with a "client" entry,
+// leaving out the one called except. The server itself has an empty name there.
+func clients(value nt4.Value, except string) string {
 	raw, ok := value.Value.([]byte)
 	if !ok {
 		return ""
 	}
 	list, _ := nt4.DecodeMessagePack(raw).([]any)
-	var clients []string
+	var names []string
 	for _, item := range list {
-		if fields, ok := item.(map[string]any); ok {
-			clients = append(clients, fmt.Sprint(fields["client"]))
+		fields, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		name := fmt.Sprint(fields["client"])
+		if except != "" && strings.HasPrefix(name, except+"@") {
+			continue
+		}
+		if name == "" {
+			name = "the server's own program"
+		}
+		if !slices.Contains(names, name) {
+			names = append(names, name)
 		}
 	}
-	return strings.Join(clients, ", ")
+	return strings.Join(names, ", ")
 }

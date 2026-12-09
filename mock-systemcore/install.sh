@@ -172,7 +172,8 @@ systemd daemon-reload
 systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES
 # The address and the voltage take effect now. The CAN buses wait for the reboot, so a running robot program
 # does not lose them under its feet.
-systemd restart galaxia-sc-net.service galaxia-sc-voltage.service
+# (Not during the Pi's first start from a prepared card, where nothing else runs yet: see firstboot.sh.)
+[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-voltage.service
 
 echo "5/5 Done"
 echo

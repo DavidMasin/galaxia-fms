@@ -218,9 +218,22 @@ check() {
       *"/sys/battery = "*) pass "the system server holds a battery voltage" ;;
       *) fail "the system server holds no battery voltage" ;;
     esac
-    if echo "$system" | grep '^/sys/battery' | grep -q 'published by .*,'; then
-      warn "more than one program publishes /sys/battery: the value may jump between them"
-    fi
+    local battery writers
+    battery="$(echo "$system" | grep '^/sys/battery = ')"
+    writers="${battery#*published by }"
+    writers="${writers%%, read by*}"
+    case "$writers" in
+      *,*) warn "more than one program publishes /sys/battery: the value may jump between them" ;;
+    esac
+    # Whoever reads the topic is what passes the voltage to the Driver Station.
+    case "$battery" in
+      "") ;;
+      *"read by "*) pass "the voltage is read by ${battery##*read by }: its way to the Driver Station" ;;
+      *)
+        warn "nothing on the Pi reads /sys/battery, so the Driver Station will show no voltage"
+        note "Galaxia FMS then reads it from the Pi itself (port 6810), so the field still shows and logs it"
+        ;;
+    esac
     # shellcheck disable=SC2046
     found_voltage="$("$AGENT" voltage -probe 1500ms $(voltage_flags) -topics "$VOLTAGE_TOPICS" 2>/dev/null)"
     note "sources right now (VOLTAGE_SOURCE=$VOLTAGE_SOURCE): ${found_voltage:-none}"

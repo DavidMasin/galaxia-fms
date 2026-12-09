@@ -934,6 +934,10 @@ func (arena *Arena) publishStationStatuses() {
 			if dsConn := allianceStation.DsConn; dsConn != nil {
 				status.driverStation, status.robot = dsConn.DsLinked, dsConn.RobotLinked
 				status.radio = dsConn.RadioLinked
+			} else if arena.EventSettings.DriverStationsInControl {
+				// The driver stations run their robots themselves: the field sees only the robot's radio.
+				status.robot = arena.robotConnected(allianceStation)
+				status.radio = allianceStation.WifiStatus.RadioLinked
 			}
 			last := arena.lastStationStatuses[stationId]
 			if status == last {

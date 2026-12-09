@@ -178,9 +178,7 @@ func (arena *Arena) deviceSnapshot() *device.Snapshot {
 		if allianceStation.Team != nil {
 			state.Team = allianceStation.Team.Id
 		}
-		if allianceStation.DsConn != nil {
-			state.Connected = allianceStation.DsConn.RobotLinked
-		}
+		state.Connected = arena.robotConnected(allianceStation)
 		stations[stationId] = state
 	}
 	return &device.Snapshot{

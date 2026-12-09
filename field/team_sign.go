@@ -361,7 +361,8 @@ func (sign *TeamSign) generateTeamNumberTexts(
 			frontColor = greenColor
 		} else if arena.FieldVolunteers {
 			frontColor = purpleColor
-		} else if allianceStation.DsConn != nil && !allianceStation.DsConn.RobotLinked && arena.MatchState == InMatch {
+		} else if arena.MatchState == InMatch && !arena.robotConnected(allianceStation) &&
+			(allianceStation.DsConn != nil || arena.EventSettings.DriverStationsInControl) {
 			// Blink the display to indicate that the robot is not linked while the match is in progress.
 			frontColor = blinkColor(allianceColor)
 		} else {
@@ -377,6 +378,13 @@ func (sign *TeamSign) generateTeamNumberTexts(
 	} else if arena.MatchState == PreMatch || arena.MatchState == TimeoutActive {
 		if allianceStation.Bypass {
 			message = "Bypassed"
+		} else if arena.EventSettings.DriverStationsInControl {
+			// The driver stations run their robots themselves; all the field knows is the robot's radio.
+			if arena.robotConnected(allianceStation) {
+				message = "Ready"
+			} else {
+				message = "No Radio"
+			}
 		} else if !allianceStation.Ethernet {
 			message = "Connect PC"
 		} else if allianceStation.DsConn == nil {

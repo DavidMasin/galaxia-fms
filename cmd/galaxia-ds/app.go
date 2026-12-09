@@ -42,7 +42,10 @@ type app struct {
 	arranged  *arrangement
 	lastJoin  string
 	panelView *desktop.Window
-	message   string
+	// The stop panel's problem, and apart from it the warning that this computer has the FMS computer's address:
+	// both can hold at once (that address keeps the panel from reaching Galaxia), so the page shows both.
+	message  string
+	conflict string
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -258,12 +261,7 @@ func (a *app) pollField(ctx context.Context) {
 		conflict = addressConflict(state.Fms.DriverStationUrl, address, hasLocalAddress)
 	}
 	a.mutex.Lock()
-	switch {
-	case conflict != "":
-		a.message = conflict
-	case strings.HasPrefix(a.message, addressConflictProblem):
-		a.message = ""
-	}
+	a.conflict = conflict
 	station := a.settings.Station
 	fmsUrl := stopsThroughFms(state, err, station)
 	if fmsUrl == "" && strings.HasPrefix(a.message, stopPanelProblem) {
@@ -370,10 +368,7 @@ func (a *app) joinField() {
 	}
 	a.panel.SetBound(true)
 	a.lastJoin = key
-	if strings.HasPrefix(a.message, stopPanelProblem) {
-		// Only the stop panel's own problem is over: a message about this computer's address still stands.
-		a.message = ""
-	}
+	a.message = ""
 	if len(joined.SharedWith) > 0 {
 		// Each driver station app starts on R1: one left there stops another station's robot, not its own.
 		a.message = fmt.Sprintf("%sthe stop panel of %s is also on %s: set each driver station app to the "+
@@ -594,7 +589,7 @@ func (a *app) state() appState {
 	}
 	return appState{
 		Settings: a.settings, Monitors: monitors, Chosen: chosen.Id, Preview: dsctl.ComputeLayout(chosen, options),
-		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: a.message,
+		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: strings.TrimSpace(a.conflict + " " + a.message),
 		Supported: dsctl.Supported, Fields: fields,
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},

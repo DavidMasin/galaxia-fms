@@ -128,18 +128,25 @@ func TestJoiningBindsTheStopsAndAgainAfterTheFmsChanges(t *testing.T) {
 	assert.True(t, a.panel.State().Bound)
 	assert.Empty(t, a.message, "the stop panel's problem is over")
 
-	// A join that works leaves a message about something else alone.
-	a.message = addressConflictProblem + "10.0.100.5, the FMS computer's address"
-	a.lastJoin = ""
+	// A join that works leaves the warning about this computer's address alone, and both show while both hold.
+	a.conflict = addressConflictProblem + "10.0.100.5, the FMS computer's address."
+	a.lastJoin, fail = "", true
 	a.joinField()
-	assert.Contains(t, a.message, addressConflictProblem)
-	a.message = ""
+	request := httptest.NewRequest(http.MethodGet, "http://localhost/api/state", nil)
+	recorder := httptest.NewRecorder()
+	a.routes().ServeHTTP(recorder, request)
+	assert.Contains(t, recorder.Body.String(), addressConflictProblem)
+	assert.Contains(t, recorder.Body.String(), stopPanelProblem)
+	a.lastJoin, fail = "", false
+	a.joinField()
+	assert.Equal(t, addressConflictProblem+"10.0.100.5, the FMS computer's address.", a.conflict)
+	a.conflict = ""
 
 	// Another FMS (or the same one after a mode without it) has no binding for the panel yet.
 	a.panel.SetFms("http://10.0.100.5:8080")
 	assert.False(t, a.panel.State().Bound)
 	a.joinField()
-	assert.Equal(t, 4, joins)
+	assert.Equal(t, 5, joins)
 	assert.True(t, a.panel.State().Bound)
 }
 

@@ -2575,3 +2575,10 @@ whatever it was, so the warning that this computer still has the FMS computer's 
 which keeps driver stations from reaching the FMS) vanished each time and came back on the next poll, flickering.
 A successful join now clears only the stop panel's own problem. Extended the join test (it failed before). DS app
 tests with race, gofmt, vet. A full `go test -race ./...` this pass was clean too.
+
+## 2026-12-09 Sixty-ninth pass: the driver station app shows both of its warnings
+
+Following the last pass: the warning that this computer has the FMS computer's address and the stop panel's own
+problem shared one message, and the usual case has both at once (with that address the panel cannot reach
+Galaxia), so the page swapped between them every second. They are now kept apart and shown together. Extended the
+join test to read the page's state with both. DS app tests with race, gofmt, vet, Windows build.

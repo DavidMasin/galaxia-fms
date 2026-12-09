@@ -150,22 +150,18 @@ func TestTeamEStopDisplayWebsocket(t *testing.T) {
 	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "when a match is not in progress")
 	assert.Equal(t, [2]bool{false, false}, pair(stationStops(web, "B2")))
 	ws.Write("aStop", nil)
-	readWebsocketUntil(t, ws, "arenaStatus")
-	assert.Equal(t, [2]bool{false, true}, pair(stationStops(web, "B2")))
+	waitForStops(t, web, "B2", [2]bool{false, true})
 	ws.Write("aStopRelease", nil)
-	readWebsocketUntil(t, ws, "arenaStatus")
-	assert.Equal(t, [2]bool{false, false}, pair(stationStops(web, "B2")))
+	waitForStops(t, web, "B2", [2]bool{false, false})
 
 	// During the autonomous phase, the display stops only its own station, and the A-stop cannot be released.
 	startTeamEStopTestMatch(t, web)
 	ws.Write("aStop", nil)
-	readWebsocketUntil(t, ws, "arenaStatus")
-	assert.Equal(t, [2]bool{false, true}, pair(stationStops(web, "B2")))
+	waitForStops(t, web, "B2", [2]bool{false, true})
 	ws.Write("aStopRelease", nil)
 	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "cannot release A-stop once the match has started")
 	ws.Write("eStop", nil)
-	readWebsocketUntil(t, ws, "arenaStatus")
-	assert.Equal(t, [2]bool{true, true}, pair(stationStops(web, "B2")))
+	waitForStops(t, web, "B2", [2]bool{true, true})
 	for _, station := range []string{"R1", "R2", "R3", "B1", "B3"} {
 		assert.Equal(t, [2]bool{false, false}, pair(stationStops(web, station)), station)
 	}
@@ -184,6 +180,14 @@ func TestTeamEStopDisplayWebsocket(t *testing.T) {
 
 	ws.Write("bogus", nil)
 	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "Invalid message type 'bogus'")
+}
+
+// waitForStops waits for a station's E-stop and A-stop to be as wanted. The arenaStatus that a stop sends cannot be
+// told from one already on its way (a match starting sends several), so the station itself is watched.
+func waitForStops(t *testing.T, web *Web, station string, want [2]bool) {
+	t.Helper()
+	assert.Eventually(t, func() bool { return pair(stationStops(web, station)) == want }, 5*time.Second,
+		5*time.Millisecond, "%s: want E-stop and A-stop %v, have %v", station, want, pair(stationStops(web, station)))
 }
 
 // pair turns two results into an array, so that both can be compared at once.
@@ -219,9 +223,7 @@ func TestTeamEStopDisplayWebsocketLogin(t *testing.T) {
 	log.SetOutput(&logBuffer)
 	defer log.SetOutput(os.Stderr)
 	ws2.Write("eStop", nil)
-	readWebsocketUntil(t, ws2, "arenaStatus")
-	eStop, _ := stationStops(web, "B2")
-	assert.True(t, eStop)
+	waitForStops(t, web, "B2", [2]bool{true, false})
 	assert.Contains(t, logBuffer.String(), "Team E-stop display 2 (nickname \"\", address 127.0.0.1:")
 	assert.Contains(t, logBuffer.String(), "station B2) sent eStop: accepted")
 
@@ -251,11 +253,9 @@ func TestTeamEStopDisplayWebsocketTimeout(t *testing.T) {
 			web.arena.MatchState = matchState
 		})
 		ws.Write("aStop", nil)
-		readWebsocketUntil(t, ws, "arenaStatus")
-		assert.Equal(t, [2]bool{false, true}, pair(stationStops(web, "R3")), matchState)
+		waitForStops(t, web, "R3", [2]bool{false, true})
 		ws.Write("aStopRelease", nil)
-		readWebsocketUntil(t, ws, "arenaStatus")
-		assert.Equal(t, [2]bool{false, false}, pair(stationStops(web, "R3")), matchState)
+		waitForStops(t, web, "R3", [2]bool{false, false})
 	}
 }
 
@@ -295,10 +295,8 @@ func TestTeamEStopDisplayWebsocketStationReadOnce(t *testing.T) {
 
 	startTeamEStopTestMatch(t, web)
 	ws.Write("eStop", nil)
-	readWebsocketUntil(t, ws, "arenaStatus")
-	eStop, _ := stationStops(web, "B1")
-	assert.True(t, eStop)
-	eStop, _ = stationStops(web, "R2")
+	waitForStops(t, web, "B1", [2]bool{true, false})
+	eStop, _ := stationStops(web, "R2")
 	assert.False(t, eStop)
 }
 

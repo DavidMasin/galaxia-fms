@@ -2023,3 +2023,11 @@ driver station app, the Windows build, JS tests.
 Checks: gofmt, vet, `go test ./...`, race on fieldctl, the Windows build, JS tests. One full run had a failure in
 the web package that did not come back in 13 more runs (alone and in full runs); its output was lost, so it is not
 known which test it was. The web package is not touched here.
+
+## 2026-12-09 Seventh pass: tests that failed now and then
+
+The web package failure seen once in the sixth pass came back under load: the team E-stop display tests read the
+next arenaStatus after a stop and then checked the station, but a status already on its way (a match starting sends
+several) could come first. They now wait for the station's stops to change. The product was right. Under load
+(other packages' tests running beside it): the web package 30 times at 1, 2 and 4 CPUs, and every other package 10
+times at 1 and 4 CPUs, all pass.

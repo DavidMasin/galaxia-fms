@@ -2094,3 +2094,10 @@ show the old mode for a few seconds. Looks now take turns. No new test (the over
 and field app tests pass with the race detector. Not changed, noted: Galaxia does not know when the field app is in
 the middle of a mode change, so a match can be started on Match Play while the radio flashes; the field app refuses
 the other way round.
+
+## 2026-12-09 Sixteenth pass: the simulation's address on the real field
+
+The one-computer simulation adds 10.0.100.5 to the computer it runs on (the driver station computer) until a
+restart or `simulation-address.ps1 -Remove`; on the real field that is the FMS computer's address. The driver station
+app now warns when it finds the field app on another computer while this one still has the FMS's address. Test:
+`TestAddressConflictWithTheFmsComputer`. gofmt, vet, `go test ./...`, the Windows build.

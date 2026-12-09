@@ -235,7 +235,17 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	a.field = view
 	a.mutex.Unlock()
+	conflict := ""
+	if err == nil {
+		conflict = addressConflict(state.Fms.DriverStationUrl, address, hasLocalAddress)
+	}
 	a.mutex.Lock()
+	switch {
+	case conflict != "":
+		a.message = conflict
+	case strings.HasPrefix(a.message, addressConflictProblem):
+		a.message = ""
+	}
 	station := a.settings.Station
 	fmsUrl := stopsThroughFms(state, err, station)
 	if fmsUrl == "" && strings.HasPrefix(a.message, stopPanelProblem) {
@@ -275,6 +285,41 @@ func stopsThroughFms(state *fieldctl.FieldState, err error, station string) stri
 		}
 	}
 	return state.Fms.DriverStationUrl
+}
+
+// addressConflictProblem begins the message shown when this computer has the FMS computer's address.
+const addressConflictProblem = "This computer has "
+
+// addressConflict says, when this computer has the address the FMS computer is reached at while the field app is on
+// another computer, that it must come off: the one-computer simulation adds it, until a restart or
+// simulation-address.ps1 -Remove, and on the real field it takes the FMS computer's address. hasAddress says whether
+// this computer has an address.
+func addressConflict(driverStationUrl, fieldAddress string, hasAddress func(string) bool) string {
+	parsed, err := url.Parse(driverStationUrl)
+	if err != nil || parsed.Hostname() == "" || net.ParseIP(parsed.Hostname()) == nil {
+		return ""
+	}
+	fmsIp := parsed.Hostname()
+	fieldHost, _, err := net.SplitHostPort(fieldAddress)
+	if err != nil {
+		return ""
+	}
+	if ip := net.ParseIP(fieldHost); ip == nil || ip.IsLoopback() || hasAddress(fieldHost) || !hasAddress(fmsIp) {
+		return ""
+	}
+	return addressConflictProblem + fmsIp + ", the FMS computer's address, left from the simulation: run " +
+		"simulation-address.ps1 -Remove as administrator (or restart), or driver stations and devices may not reach " +
+		"the FMS."
+}
+
+// hasLocalAddress says whether one of this computer's network adapters has the address.
+func hasLocalAddress(address string) bool {
+	for _, network := range localNetworks() {
+		if network.IP.String() == address {
+			return true
+		}
+	}
+	return false
 }
 
 // stopPanelProblem begins the message shown when the stop panel could not join Galaxia.

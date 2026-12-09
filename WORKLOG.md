@@ -1974,7 +1974,7 @@ never resolve, messages that mislead, assumptions that hold in one mode only). F
 - **Field app pages**. The Screens tab read the driver station address under a key the profile does not have, so
   its QR codes always used 10.0.100.5:8080; the guide's port 9 and addresses come from the profile now.
 
-Tests that fail before each change: `TestNoStationRobotsInNormalModeWithGalaxiaLeftRunning`,
+New tests (the first was seen to fail before its change): `TestNoStationRobotsInNormalModeWithGalaxiaLeftRunning`,
 `TestStationsInUseKeepsADriverStationThatReachedGalaxiaInNormalMode`, `TestPollFieldFindsTheAddressThatAnswers`,
 `TestStopsGoThroughTheFmsOnlyWhereItEnablesTheRobot`, `TestMatchCanStartWithDriverStationsInControl`,
 `TestPreflightNeedsNoFirmwareFileForTheFirmwareTheRadioRuns`. gofmt, vet, `go test ./...`, the race detector on

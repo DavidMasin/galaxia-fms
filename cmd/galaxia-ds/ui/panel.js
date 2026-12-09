@@ -76,13 +76,21 @@ function showHealth(field, stationId) {
     if (field.radio && field.radio.reachable) {
       item(field.radio.linked > 0 ? "ok" : "warn", field.radio.linked + " robot(s) on the field radio");
     }
+  } else if (health && !health.team) {
+    // Nothing can link before Galaxia has a team here: say that, not that the DS, radio and robot are missing.
+    item("warn", "No team in " + stationId + " in Galaxia's match");
   } else if (health) {
-    if (health.team) item("ok", "Team " + health.team);
+    item("ok", "Team " + health.team);
     item(health.driverStation ? "ok" : "warn", health.driverStation ? "DS linked" : "DS not on the FMS");
     item(health.radioLinked ? "ok" : "bad", health.radioLinked ? "Radio" : "No radio");
     item(health.robotLinked ? "ok" : "bad", health.robotLinked ? "Robot" : "No robot");
     if (health.robotLinked) {
-      item(health.battery >= 12 ? "ok" : health.battery >= 11 ? "warn" : "bad", health.battery.toFixed(1) + " V");
+      // 0 V is no reading (neither the Driver Station nor the robot gave one), not a flat battery.
+      if (health.battery > 0) {
+        item(health.battery >= 12 ? "ok" : health.battery >= 11 ? "warn" : "bad", health.battery.toFixed(1) + " V");
+      } else {
+        item("warn", "No battery reading");
+      }
       item(health.tripTimeMs <= 20 ? "ok" : "warn", health.tripTimeMs + " ms");
       item(health.missedPackets === 0 ? "ok" : "warn", health.missedPackets + " lost");
     }

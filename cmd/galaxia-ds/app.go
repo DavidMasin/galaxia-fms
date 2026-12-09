@@ -97,9 +97,12 @@ func (a *app) fieldAddress() string {
 }
 
 // errNoField is why there is no field app to talk to. Its beacon is a broadcast, which stays inside one network:
-// a driver station in a station's VLAN in FMS mode does not hear it, and needs the address typed in.
+// a driver station in a station's VLAN in FMS mode does not hear it, and needs the address typed in. Windows'
+// firewall also drops it when the app was let through on private networks only, as the field network, having no
+// internet, is usually counted as public.
 var errNoField = errors.New("no field app heard on this network yet: type its address (the FMS computer's, " +
-	"port 8770) if this driver station is on a station's own network")
+	"port 8770) if this driver station is on a station's own network, and check that Windows' firewall lets " +
+	"galaxia-ds in on public networks")
 
 // fieldCandidates lists the addresses to try for the field app, best first: the one typed in, or else the one that
 // last answered, then those on a network of this computer, then the most recently heard. The caller holds the mutex.

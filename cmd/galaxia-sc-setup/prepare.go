@@ -29,11 +29,41 @@ const (
 	firstRunUnit = "systemd.unit=kernel-command-line.target"
 )
 
-// What makes the Pi run the script at its next start and nothing else: systemd reads these words from the kernel
-// command line, runs the command in place of the normal start and restarts the Pi when it ends. The image mounts
-// the boot partition at /boot/firmware; /boot is where older ones do.
-const firstRunWords = `systemd.run="/bin/bash -c '. /boot/firmware/` + cardScript + ` || . /boot/` + cardScript +
-	`'" systemd.run_success_action=reboot systemd.run_failure_action=reboot ` + firstRunUnit
+// firstRunWords returns what makes the Pi run the script at its next start and nothing else: systemd reads these
+// words from the kernel command line, runs the command in place of the normal start and restarts the Pi when it
+// ends.
+//
+// The script is on the boot partition, which a Raspberry Pi OS mounts at /boot/firmware (older ones at /boot) and
+// the SystemCore image does not mount at all. So the command tries those two places and then mounts the
+// partition itself: the one whose number is known, or else the first few of the card that the root file system
+// (root=/dev/mmcblk0p5) is on. Each step either runs the script, which never returns, or fails and lets the
+// next one try. The command has no "$" or ";" in it, which systemd would read its own way.
+func firstRunWords(cmdline string, number int) string {
+	const script = cardScript
+	command := ". /boot/firmware/" + script + " || . /boot/" + script
+	if card := cardDevice(cmdline); card != "" {
+		numbers := []int{number}
+		if number == 0 {
+			numbers = []int{1, 2, 3}
+		}
+		for _, n := range numbers {
+			command += fmt.Sprintf(" || mount %s%d /mnt && . /mnt/%s", card, n, script)
+		}
+	}
+	return `systemd.run="/bin/bash -c '` + command + `'" systemd.run_success_action=reboot ` +
+		"systemd.run_failure_action=reboot " + firstRunUnit
+}
+
+var rootPattern = regexp.MustCompile(`(?:^| )root=(/dev/(?:mmcblk\d+p|nvme\d+n\d+p|sd[a-z]))\d+(?: |$)`)
+
+// cardDevice returns what the card's partitions are called on the Pi without their number, such as
+// "/dev/mmcblk0p", from the root= word of the kernel command line. Empty when that names no such device.
+func cardDevice(cmdline string) string {
+	if match := rootPattern.FindStringSubmatch(cmdline); match != nil {
+		return match[1]
+	}
+	return ""
+}
 
 var firstRunPattern = regexp.MustCompile(
 	` *systemd\.run="[^"]*"| *systemd\.run_(success|failure)_action=\S*| *systemd\.unit=kernel-command-line\.target`)
@@ -61,7 +91,7 @@ This folder makes the Raspberry Pi set itself up the first time it starts from t
   check.txt   appears about a minute after the second start: the kit's check of CAN, address and voltage
 
 Put the card in the Pi and power it. It restarts by itself once (about a minute), then it is ready.
-If setup.log never appears, log in to the Pi and run:  sudo bash /boot/firmware/galaxia/setup.sh
+If setup.log never appears, see "If the Pi starts as if nothing was done" in the kit's README.
 `
 
 // prepare puts the kit and its first-start script on a boot partition and makes the Pi run it. It returns
@@ -101,7 +131,8 @@ func prepare(v volume, a answers, kit []byte, script []byte) ([]string, error) {
 		}
 	}
 	// Last, so that a card that could not take the files still starts as before.
-	if err := v.WriteFile(cmdlineFile, []byte(cmdline+" "+firstRunWords+"\n")); err != nil {
+	words := firstRunWords(cmdline, v.Number())
+	if err := v.WriteFile(cmdlineFile, []byte(cmdline+" "+words+"\n")); err != nil {
 		return nil, fmt.Errorf("writing %s: %w", cmdlineFile, err)
 	}
 	return remarks, nil

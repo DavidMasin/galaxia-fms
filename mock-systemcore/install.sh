@@ -50,16 +50,46 @@ if [ -z "$ROOT" ] && [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 
+# Where the installer mounts the boot partition when the image does not (the SystemCore image).
+BOOT_MOUNT=/run/galaxia-boot
+trap 'umount "$BOOT_MOUNT" 2>/dev/null || true' EXIT
+
+# Prints the path of the Pi's config.txt. GALAXIA_SC_BOOT names the boot partition's folder when the caller
+# knows it (the first-start script does). Raspberry Pi OS mounts it under /boot. The SystemCore image mounts
+# nothing: it has a boot partition for each of its two systems, and the right one is the one whose cmdline.txt
+# names the root file system that is running.
 boot_config() {
-  local path
-  for path in "$ROOT/boot/firmware/config.txt" "$ROOT/boot/config.txt"; do
-    if [ -f "$path" ]; then
+  local path root card number
+  for path in "${GALAXIA_SC_BOOT:+$GALAXIA_SC_BOOT/config.txt}" "$ROOT/boot/firmware/config.txt" \
+    "$ROOT/boot/config.txt"; do
+    if [ -n "$path" ] && [ -f "$path" ]; then
       echo "$path"
       return 0
     fi
   done
+  [ -z "$ROOT" ] || return 1
+  root="$(findmnt -no SOURCE / 2>/dev/null)"
+  card="${root%"${root##*[!0-9]}"}"
+  [ -n "$card" ] && [ "$card" != "$root" ] || return 1
+  mkdir -p "$BOOT_MOUNT"
+  for number in 2 3 1; do
+    mount "$card$number" "$BOOT_MOUNT" 2>/dev/null || continue
+    if [ -f "$BOOT_MOUNT/config.txt" ] && grep -qs "root=$root\b" "$BOOT_MOUNT/cmdline.txt"; then
+      echo "$BOOT_MOUNT/config.txt"
+      return 0
+    fi
+    umount "$BOOT_MOUNT"
+  done
   return 1
 }
+
+# The SystemCore image's own services that set up its five on-board CAN controllers. On a Pi those are not
+# there: the first one fails on the virtual buses and tries again every few seconds, taking the HAT's buses down
+# each time. can-bringup.service does that work here.
+IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.service"
+DISABLED="$ROOT/etc/galaxia-systemcore.disabled"
+HAT_RECORD="$ROOT/etc/galaxia-systemcore.hat"
+ROBOT_DROPIN="$UNITS/robot.service.d/galaxia.conf"
 
 if [ "$uninstall" = yes ]; then
   echo "Taking the mock SystemCore kit off"
@@ -68,8 +98,16 @@ if [ "$uninstall" = yes ]; then
     rm -f "$UNITS/$service"
   done
   rm -f "$SBIN/galaxia-sc" "$SBIN/galaxia-sc-can" "$SBIN/galaxia-sc-net" "$SBIN/galaxia-sc-agent"
+  rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
-  echo "Left in place: $CONF, and the CAN HAT lines in the boot configuration."
+  if [ -f "$DISABLED" ]; then
+    # shellcheck disable=SC2046
+    systemd enable $(cat "$DISABLED") 2>/dev/null || true
+    echo "Switched the image's own CAN services back on: $(tr '\n' ' ' <"$DISABLED")"
+    rm -f "$DISABLED"
+  fi
+  echo "Left in place: $CONF, and the boot configuration: the CAN HAT's lines, and the image's own CAN lines"
+  echo "that were switched off (they start with #galaxia#; config.txt.before-galaxia is the file as it was)."
   echo "Without can-bringup.service the robot program will not start until something else makes can_s0 to can_s4."
   exit 0
 fi
@@ -147,6 +185,13 @@ elif grep -q '^[[:space:]]*dtoverlay=mcp251' "$config"; then
   grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config" | sed 's/^/      /'
 else
   cp "$config" "$config.before-galaxia"
+  # The SystemCore image sets up its own CAN controllers on pins the HAT uses (its chip selects, its data
+  # lines and one of its interrupts), and switches the HAT's SPI bus off. Those lines are switched off here.
+  sed -i -E 's/^[[:space:]]*(dtoverlay=(spi[1-6]-|sc-mcp25|i2c1,pins_10_11)|dtparam=spi=off)/#galaxia# &/' "$config"
+  if grep -q '^#galaxia# ' "$config"; then
+    echo "    Switched off in $config, because they use the HAT's pins:"
+    grep '^#galaxia# ' "$config" | sed 's/^#galaxia# /      /'
+  fi
   {
     echo
     echo "[all]"
@@ -159,6 +204,11 @@ else
   echo "    Added to $config (the old file is $config.before-galaxia):"
   tail -n 3 "$config" | sed 's/^/      /'
 fi
+# The CAN script and the check read this, since on the SystemCore image config.txt is not mounted later.
+rm -f "$HAT_RECORD"
+if [ "$hat" != no ] && config="$(boot_config)"; then
+  grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config" >"$HAT_RECORD" || rm -f "$HAT_RECORD"
+fi
 
 echo "4/5 Services"
 for service in $SERVICES; do
@@ -167,6 +217,20 @@ done
 # The image loads robot_heartbeat here, before any CAN interface exists, where it fails. can-bringup.service
 # loads it at the right moment.
 rm -f "$ROOT/etc/modules-load.d/robot_heartbeat.conf"
+for service in $IMAGE_CAN_SERVICES; do
+  for link in "$UNITS"/*.wants/"$service"; do
+    [ -e "$link" ] || [ -L "$link" ] || continue
+    rm -f "$link"
+    grep -qsx "$service" "$DISABLED" || echo "$service" >>"$DISABLED"
+    echo "    Switched off the image's own $service (can-bringup.service does its work on a Pi)"
+  done
+done
+if [ -f "$UNITS/robot.service" ]; then
+  # The image's robot.service waits 15 seconds at every start for all five buses to say "UP", which a virtual
+  # bus never says. can-bringup.service has them ready before it instead.
+  mkdir -p "$(dirname "$ROBOT_DROPIN")"
+  printf '[Unit]\nAfter=can-bringup.service\n\n[Service]\nExecStartPre=\n' >"$ROBOT_DROPIN"
+fi
 systemd daemon-reload
 # shellcheck disable=SC2086
 systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES

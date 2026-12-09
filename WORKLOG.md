@@ -1900,3 +1900,32 @@ plugged-in CANivore tells the Pi over USB: its product text, serial number and C
 
 **Checked.** shellcheck, and the check and status commands run on a computer with no CANivore. **Not checked:**
 with a CANivore attached, so what its USB product text holds is not known yet.
+
+## 2026-12-09 Mock SystemCore: fitted to the real image
+
+The SystemCore image could be downloaded after all (LimelightVision/systemcore-os-public, 2027.0.0-beta15, the
+`cm5` zip), and it is not laid out like a Raspberry Pi OS, which the one-step setup had assumed:
+
+- The card has a small partition that picks the system, a boot partition for each of two systems (A and B) and
+  the root file systems behind them. Nothing mounts a boot partition, so `/boot/firmware/galaxia/setup.sh` was
+  never going to be there. The `cmdline.txt` words now also mount the partition (its number is known from the
+  image, `root=` gives the card's device name) and run the script from `/mnt`. `install.sh` finds the boot
+  partition of the running system itself, and the first check mounts it to leave `check.txt`.
+- `config.txt` sets up the board's five MCP2518 controllers on SPI1 to SPI3 and I2C1 on pins the HAT uses (GPIO 7,
+  8, 9, 10, 11 and 25) and has `dtparam=spi=off`. The installer comments those lines out (`#galaxia#`) before it
+  adds the HAT's.
+- `limelight_canbusprocess.service` configures can_s0 to can_s4 as real controllers, fails on a virtual bus and
+  restarts every 5 s, taking the real buses down each time; `limelight_canbuswatchdog.service` goes with it. The
+  installer switches both off (and back on at uninstall). `robot.service` waits 15 s for five buses in state UP,
+  which a virtual bus never reports; a drop-in clears that.
+- Voltage: `MrcCommDaemon` has only subscribers for numbers and names `/sys/battery`, so it reads that topic, as
+  assumed. `limelight_iodaemon` may publish it too; the check names every publisher and says what to do then.
+
+**Checked.** The setup program on the real zip: the prepared boot partition passes `fsck.fat` and its other files
+are unchanged. The image's `/etc/systemd` and `config.txt` were copied out and the first start run against them
+in a scratch folder; systemd's generator on the image's `cmdline.txt` with the new words. New tests with the
+image's `config.txt` lines and services. `go test ./...`, vet, gofmt, shellcheck.
+
+**Not checked.** A start on a real Pi. The 2027.1.0 images David will use could not be found from here (only
+beta15 was reachable), so that they are laid out the same is an assumption. What `limelight_iodaemon` and the
+other image services do on a Pi without the board's hardware is unknown.

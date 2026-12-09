@@ -155,7 +155,8 @@ func TestFirstStartInstallsTheKitAndPutsTheCommandLineBack(t *testing.T) {
 	assert.Equal(t, "the voltage program", read(t, root, "usr/local/sbin/galaxia-sc-agent"))
 	assert.FileExists(t, filepath.Join(root, "usr/local/share/galaxia-mock-systemcore/install.sh"))
 	assert.Contains(t, read(t, root, "etc/systemd/system/galaxia-sc-firstcheck.service"),
-		filepath.Join(card, "galaxia/check.txt"))
+		"galaxia-sc first-check ")
+	assert.DirExists(t, filepath.Join(card, "galaxia"))
 	assert.Contains(t, log, "DONE")
 }
 
@@ -174,4 +175,90 @@ func TestAFailedFirstStartSaysSoAndDoesNotRunAgain(t *testing.T) {
 	assert.Equal(t, "console=tty1 rootwait\n", read(t, root, "boot/firmware/cmdline.txt"))
 	assert.Contains(t, read(t, root, "boot/firmware/galaxia/setup.log"), "FAILED")
 	assert.NoFileExists(t, filepath.Join(root, "etc/systemd/system/galaxia-sc-firstcheck.service"))
+}
+
+// The lines of the SystemCore image's config.txt that matter here: its own CAN controllers, on pins the HAT uses.
+const systemcoreConfig = `[all]
+kernel=Image
+dtparam=audio=off
+dtparam=spi=off
+enable_uart=1
+dtoverlay=spi2-2cs-pi5,cs0_pin=0,cs0_spidev=off,cs1_pin=24,cs1_spidev=off
+dtoverlay=sc-mcp2518-can0-spi2,oscillator=40000000,interrupt=22,spimaxfrequency=20000000
+dtoverlay=spi3-1cs,cs0_pin=27,cs0_spidev=off
+dtoverlay=sc-mcp2518-can2-spi3,oscillator=40000000,interrupt=9,spimaxfrequency=20000000
+dtoverlay=spi1-2cs,cs0_pin=25,cs0_spidev=off,cs1_pin=18,cs1_spidev=off
+dtoverlay=sc-mcp2518-can4-spi1-beta,oscillator=40000000,interrupt=8,spimaxfrequency=20000000
+dtoverlay=dwc2,dr_mode=peripheral
+dtoverlay=i2c1,pins_10_11
+`
+
+// newSystemcoreRoot stands for the SystemCore image: the boot partition is mounted nowhere under /boot, and the
+// image's own CAN services and robot.service are there.
+func newSystemcoreRoot(t *testing.T) (root string, boot string) {
+	root = newRoot(t)
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "boot")))
+	boot = filepath.Join(root, "mnt")
+	units := filepath.Join(root, "etc/systemd/system")
+	require.NoError(t, os.MkdirAll(boot, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(units, "default.target.wants"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(boot, "config.txt"), []byte(systemcoreConfig), 0o644))
+	for _, unit := range []string{"limelight_canbusprocess.service", "limelight_canbuswatchdog.service",
+		"limelight_hwmon.service", "robot.service"} {
+		require.NoError(t, os.WriteFile(filepath.Join(units, unit), []byte("[Service]\n"), 0o644))
+		require.NoError(t, os.Symlink("../"+unit, filepath.Join(units, "default.target.wants", unit)))
+	}
+	return root, boot
+}
+
+func TestInstallOnTheSystemcoreImageMakesRoomForTheHat(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	command := exec.Command("bash", "install.sh", "--team", "5987")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+
+	config := read(t, root, "mnt/config.txt")
+	for _, off := range []string{"dtparam=spi=off", "dtoverlay=spi2-2cs-pi5,", "dtoverlay=sc-mcp2518-can0-spi2,",
+		"dtoverlay=spi3-1cs,", "dtoverlay=sc-mcp2518-can2-spi3,", "dtoverlay=spi1-2cs,",
+		"dtoverlay=sc-mcp2518-can4-spi1-beta,", "dtoverlay=i2c1,pins_10_11"} {
+		assert.Contains(t, config, "\n#galaxia# "+off, off)
+	}
+	for _, kept := range []string{"kernel=Image", "dtparam=audio=off", "enable_uart=1", "dtoverlay=dwc2,dr_mode=peripheral"} {
+		assert.Contains(t, config, "\n"+kept+"\n", kept)
+	}
+	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n"+
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n")
+	assert.Equal(t, systemcoreConfig, read(t, root, "mnt/config.txt.before-galaxia"))
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.hat"), "dtoverlay=mcp2515-can0")
+
+	units := filepath.Join(root, "etc/systemd/system")
+	assert.NoFileExists(t, filepath.Join(units, "default.target.wants/limelight_canbusprocess.service"))
+	assert.NoFileExists(t, filepath.Join(units, "default.target.wants/limelight_canbuswatchdog.service"))
+	assert.FileExists(t, filepath.Join(units, "default.target.wants/limelight_hwmon.service"))
+	assert.FileExists(t, filepath.Join(units, "limelight_canbusprocess.service"))
+	assert.Equal(t, "limelight_canbusprocess.service\nlimelight_canbuswatchdog.service\n",
+		read(t, root, "etc/galaxia-systemcore.disabled"))
+	assert.Contains(t, read(t, root, "etc/systemd/system/robot.service.d/galaxia.conf"), "ExecStartPre=\n")
+
+	// Again: nothing is switched off twice, and the file as it was is kept.
+	again := exec.Command("bash", "install.sh")
+	again.Env = command.Env
+	output, err = again.CombinedOutput()
+	require.NoError(t, err, string(output))
+	assert.Equal(t, config, read(t, root, "mnt/config.txt"))
+	assert.Equal(t, systemcoreConfig, read(t, root, "mnt/config.txt.before-galaxia"))
+}
+
+func TestInstallOnTheSystemcoreImageWithoutAHatLeavesItsCanLinesAlone(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	command := exec.Command("bash", "install.sh", "--team", "5987", "--no-hat")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+	assert.Equal(t, systemcoreConfig, read(t, root, "mnt/config.txt"))
+	assert.NoFileExists(t, filepath.Join(root, "etc/galaxia-systemcore.hat"))
+	// The image's CAN service would still fail on the virtual buses.
+	assert.NoFileExists(t,
+		filepath.Join(root, "etc/systemd/system/default.target.wants/limelight_canbusprocess.service"))
 }

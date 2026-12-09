@@ -127,8 +127,16 @@ check() {
     esac
   done < <(can_buses)
   local config overlays=""
-  for config in /boot/firmware/config.txt /boot/config.txt; do
-    [ -r "$config" ] && overlays="$overlays$(grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config")"
+  # The installer's note of the HAT's lines comes first: the SystemCore image does not mount its config.txt.
+  for config in /etc/galaxia-systemcore.hat /boot/firmware/config.txt /boot/config.txt; do
+    [ -r "$config" ] || continue
+    overlays="$(grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config")"
+    break
+  done
+  for unit in limelight_canbusprocess limelight_canbuswatchdog; do
+    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+      fail "the image's own $unit.service is on and will keep taking the buses down: sudo systemctl disable --now $unit"
+    fi
   done
   if [ -n "$overlays" ]; then
     note "boot configuration: $(echo "$overlays" | tr '\n' ' ')"
@@ -228,7 +236,10 @@ check() {
     writers="${battery#*published by }"
     writers="${writers%%, read by*}"
     case "$writers" in
-      *,*) warn "more than one program publishes /sys/battery: the value may jump between them" ;;
+      *,*)
+        warn "more than one program publishes /sys/battery: the value may jump between them"
+        note "if the other one is the image's limelight_iodaemon: sudo systemctl disable --now limelight_iodaemon"
+        ;;
     esac
     # Whoever reads the topic is what passes the voltage to the Driver Station.
     case "$battery" in
@@ -300,6 +311,23 @@ case "${1:-}" in
   voltage-run)
     # shellcheck disable=SC2046
     exec "$AGENT" voltage $(voltage_flags) -topics "$VOLTAGE_TOPICS"
+    ;;
+  first-check)
+    # What a prepared card's second start runs once: leave the check on the card's boot partition, which the
+    # SystemCore image does not keep mounted. Arguments: the partition's device, and the file's path on it.
+    need_root "$@"
+    sleep 45
+    place="$(findmnt -no TARGET "$2" 2>/dev/null | head -n 1)"
+    mounted=""
+    if [ -z "$place" ]; then
+      place=/run/galaxia-boot
+      mkdir -p "$place"
+      mount "$2" "$place" && mounted=yes
+    fi
+    [ -d "$(dirname "$place/$3")" ] && check >"$place/$3" 2>&1
+    sync
+    [ -n "$mounted" ] && umount "$place"
+    systemctl disable galaxia-sc-firstcheck.service 2>/dev/null
     ;;
   logs)
     journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage

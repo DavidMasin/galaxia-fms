@@ -269,7 +269,7 @@ func TestAnImageIsPreparedInACopy(t *testing.T) {
 		require.NoError(t, err)
 		cmdline, err := v.ReadFile("cmdline.txt")
 		require.NoError(t, err)
-		assert.Equal(t, strings.TrimSpace(stockCmdline)+" "+firstRunWords+"\n", string(cmdline))
+		assert.Equal(t, strings.TrimSpace(stockCmdline)+" "+firstRunWords(stockCmdline, 1)+"\n", string(cmdline))
 		kit, err := v.ReadFile("galaxia/kit.tgz")
 		require.NoError(t, err)
 		assert.Equal(t, "the kit", string(kit))
@@ -343,7 +343,7 @@ func TestACardIsPreparedOnceHoweverOftenItIsRun(t *testing.T) {
 	}
 	cmdline, err := os.ReadFile(filepath.Join(card, "cmdline.txt"))
 	require.NoError(t, err)
-	assert.Equal(t, strings.TrimSpace(stockCmdline)+" "+firstRunWords+"\n", string(cmdline))
+	assert.Equal(t, strings.TrimSpace(stockCmdline)+" "+firstRunWords(stockCmdline, 0)+"\n", string(cmdline))
 	answersText, err := os.ReadFile(filepath.Join(card, "galaxia", "setup.txt"))
 	require.NoError(t, err)
 	assert.Contains(t, string(answersText), "\nTEAM=5987\n")
@@ -380,4 +380,27 @@ func TestTheVoltageProgramMustBeForThePi(t *testing.T) {
 	agent, err := findAgent(right)
 	require.NoError(t, err)
 	assert.Len(t, agent, 64)
+}
+
+func TestTheFirstRunCommandFindsTheBootPartition(t *testing.T) {
+	// The SystemCore image: the boot partition is not mounted, and its number is known from the image.
+	systemcore := "root=/dev/mmcblk0p5 rootwait console=tty1"
+	assert.Equal(t, "/dev/mmcblk0p", cardDevice(systemcore))
+	words := firstRunWords(systemcore, 2)
+	assert.Contains(t, words, `systemd.run="/bin/bash -c '. /boot/firmware/galaxia/setup.sh || . /boot/galaxia/setup.sh `+
+		`|| mount /dev/mmcblk0p2 /mnt && . /mnt/galaxia/setup.sh'" `)
+	assert.NotContains(t, words, "$")
+	assert.NotContains(t, words, ";")
+	assert.Empty(t, firstRunPattern.ReplaceAllString(" "+words, ""))
+
+	// A card prepared in place: the number is not known, so the first partitions are tried in turn.
+	words = firstRunWords(systemcore, 0)
+	for _, n := range []int{1, 2, 3} {
+		assert.Contains(t, words, fmt.Sprintf("|| mount /dev/mmcblk0p%d /mnt && . /mnt/galaxia/setup.sh", n))
+	}
+
+	assert.Equal(t, "/dev/sda", cardDevice("console=tty1 root=/dev/sda2 rootwait"))
+	// Raspberry Pi OS names the root partition another way, and mounts the boot partition itself.
+	assert.Empty(t, cardDevice(stockCmdline))
+	assert.NotContains(t, firstRunWords(stockCmdline, 1), "mount")
 }

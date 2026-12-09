@@ -64,10 +64,17 @@ func copyImage(source string, target string) error {
 	return out.Close()
 }
 
-// partitionStarts lists where the partitions of a disk image start, in bytes, from its partition table. The
-// start of the image itself comes first, for an image that is one bare volume.
-func partitionStarts(image io.ReaderAt) []int64 {
-	starts := []int64{0}
+// A partition of a disk image: its number as Linux counts them (0 for an image that is one bare volume) and
+// where it starts, in bytes.
+type partition struct {
+	number int
+	start  int64
+}
+
+// partitions lists the primary partitions of a disk image from its partition table. The image itself comes
+// first, for one that is a bare volume.
+func partitions(image io.ReaderAt) []partition {
+	starts := []partition{{0, 0}}
 	first := make([]byte, 512)
 	if _, err := image.ReadAt(first, 0); err != nil || first[510] != 0x55 || first[511] != 0xaa {
 		return starts
@@ -79,7 +86,7 @@ func partitionStarts(image io.ReaderAt) []int64 {
 		if kind == 0xee {
 			protective = true
 		} else if kind != 0 && start > 0 {
-			starts = append(starts, start*512)
+			starts = append(starts, partition{i + 1, start * 512})
 		}
 	}
 	if !protective {
@@ -102,7 +109,7 @@ func partitionStarts(image io.ReaderAt) []int64 {
 				break
 			}
 			if start := int64(le.Uint64(entry[32:])); start > 0 {
-				starts = append(starts, start*sector)
+				starts = append(starts, partition{int(i) + 1, start * sector})
 			}
 		}
 	}
@@ -115,13 +122,15 @@ func openImage(path string) (*imageVolume, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, start := range partitionStarts(file) {
-		fat, err := openFat(file, start)
+	for _, part := range partitions(file) {
+		fat, err := openFat(file, part.start)
 		if err != nil {
 			continue
 		}
+		// An image with two systems to switch between has a boot partition for each, and the first is the one
+		// a new card starts from.
 		if entry, err := fat.find(fat.root(), "cmdline.txt"); err == nil && entry != nil {
-			return &imageVolume{file: file, fat: fat}, nil
+			return &imageVolume{file: file, fat: fat, number: part.number}, nil
 		}
 	}
 	file.Close()

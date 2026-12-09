@@ -222,14 +222,20 @@ func (window *Window) Rect() Rect {
 	return frame.rect()
 }
 
-// Place moves and sizes the window so that what shows of it fills target exactly.
-func (window *Window) Place(target Rect) {
+// Restore takes the window out of being minimized or maximized, so that Rect gives its own size: a minimized
+// window's is the size of its title bar, a maximized one's the whole screen's.
+func (window *Window) Restore() {
 	if zoomed, _, _ := procIsZoomed.Call(window.handle); zoomed != 0 {
 		_, _, _ = procShowWindow.Call(window.handle, swRestore)
 	}
 	if iconic, _, _ := procIsIconic.Call(window.handle); iconic != 0 {
 		_, _, _ = procShowWindow.Call(window.handle, swRestore)
 	}
+}
+
+// Place moves and sizes the window so that what shows of it fills target exactly.
+func (window *Window) Place(target Rect) {
+	window.Restore()
 	var outer winRect
 	_, _, _ = procGetWindowRect.Call(window.handle, uintptr(unsafe.Pointer(&outer)))
 	visible := window.Rect()

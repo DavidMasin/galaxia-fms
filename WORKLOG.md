@@ -2200,3 +2200,11 @@ The voltage agent logged that it could not reach the SystemCore system server on
 connected, a lost connection and the retries that followed went unlogged, so its log read as if it were still
 publishing the battery voltage. It now logs the loss, and the next failure to reconnect. vet, the agent's tests,
 the arm64 build. Also run this pass: the whole suite with the race detector, all passing.
+
+## 2026-12-09 Twenty-ninth pass: arranging a minimized or maximized Driver Station
+
+Arranging keeps the FRC Driver Station at its own size and fits Elastic and the stop panel around it, but read that
+size before taking the window out of being minimized or maximized: minimized it is a title bar's size, so the
+Driver Station was put back as a sliver; maximized it is the whole screen's, so it took half the screen. The
+window is now restored before its size is read. vet (Linux and Windows), dsctl and app tests, the Windows build;
+not tried on a Windows screen from here, so worth one Arrange with the Driver Station minimized.

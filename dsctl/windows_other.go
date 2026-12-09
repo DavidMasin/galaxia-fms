@@ -24,6 +24,7 @@ func FindWindowByTitle(title string) *Window { return nil }
 
 func (window *Window) Rect() Rect        { return Rect{} }
 func (window *Window) Place(target Rect) {}
+func (window *Window) Restore()          {}
 func (window *Window) Focus()            {}
 
 func PressSpace() {}

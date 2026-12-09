@@ -409,7 +409,9 @@ func (a *app) arrange() error {
 	}
 	options := dsctl.LayoutOptions{PanelWidth: a.settings.PanelWidth}
 	if ds != nil {
-		// The Driver Station keeps its own size; the rest is fitted around it.
+		// The Driver Station keeps its own size; the rest is fitted around it. Minimized or maximized, its size is
+		// not its own until it is restored.
+		ds.Restore()
 		size := ds.Rect()
 		options.DriverStation = dsctl.Rect{Width: size.Width, Height: size.Height}
 	}

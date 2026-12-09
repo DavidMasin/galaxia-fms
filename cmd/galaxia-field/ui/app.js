@@ -378,7 +378,11 @@ function renderTiles() {
   if (!state.fms.running && fmsLink && ["trying", "lost"].includes(fmsLink.state)) {
     setTile("fms", linkHeadline(fmsLink), `${state.fms.url} · ${linkTries(fmsLink)}`, linkLevel(fmsLink));
   } else {
-    setTile("fms", state.fms.running ? "Running" : "Not running", state.fms.url, state.fms.running ? "ok" : "warn");
+    // Galaxia off is how it should be in a mode that does not use it (normal mode).
+    const current = modeById(state.mode);
+    const unused = !state.fms.running && current && !current.usesFms;
+    setTile("fms", state.fms.running ? "Running" : "Not running",
+      state.fms.url + (unused ? " · not used in this mode" : ""), state.fms.running || unused ? "ok" : "warn");
   }
 }
 

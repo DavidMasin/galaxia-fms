@@ -2549,3 +2549,12 @@ DS app tests.
 
 Also looked this pass for other pages that take Go's zero time ("0001-01-01") for a real one (as the Health tab
 did): the field app's links, change and network pages and Galaxia's device pages handle it; none left.
+
+## 2026-12-09 Sixty-sixth pass: Setup refuses two jobs on one switch port
+
+Setup → Switch ports took any number for each job, so a typo such as Blue 1 on 7 (the radio's port) was saved: each
+mode change then set that port's VLANs twice over, the last one winning, and the cable table told David to plug two
+cables into port 7. Saving now refuses it with "switch port 7 is given to both Field radio and Blue 1 driver
+station", and a negative or out-of-range port number too. A profile already on disk with this still loads, as with
+the other Setup-only checks. Tried against the simulated field's /api/profile. New profile test. Full tests, gofmt,
+vet.

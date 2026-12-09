@@ -124,3 +124,20 @@ func TestSwitchLink(t *testing.T) {
 		return link != nil && link.State == LinkConnected
 	}, 2*time.Second, 10*time.Millisecond)
 }
+
+func TestRobotsAreOffWhileDriverStationsAreInControl(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms-ds")
+	ctx := context.Background()
+	assert.NoError(t, hardware.StartFms(ctx))
+	assert.NoError(t, hardware.SetDriverStationControl(ctx, true))
+	controller.Refresh(ctx)
+	controller.refreshHealth(ctx)
+	state := controller.State()
+
+	assert.Equal(t, "fms-ds", state.Mode)
+	robot := linkOf(state, "robot-R1")
+	if assert.NotNil(t, robot) {
+		assert.Equal(t, LinkOff, robot.State, "Galaxia turns the driver stations away on purpose")
+		assert.Contains(t, robot.Error, "driver stations are in control")
+	}
+}

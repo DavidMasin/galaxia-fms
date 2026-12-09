@@ -2521,3 +2521,10 @@ tests, race on fieldctl, gofmt, vet.
 The Automation tab reads every recipe file in the automations folder, but only files ending in `.yaml`: one saved
 as `.yml` (the other usual spelling) was skipped without a word, so the new card simply never appeared. `.yml` is
 now read too, and the recipes README says so. New test. fieldctl and app tests, gofmt, vet.
+
+## 2026-12-09 Sixty-third pass: starting the field app does not log every cable coming up
+
+When the field app started again, it marked every switch port down until its first read, and that read then
+logged "Link up at 1 Gbps" on the Health tab for every port with a job (radio, this computer, Wi-Fi, each station),
+though none of those cables had gone anywhere. The first read after a start now only learns the links; a link that
+goes or comes after it is logged as before. New test. fieldctl tests with race, app tests, gofmt, vet.

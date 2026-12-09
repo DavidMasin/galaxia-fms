@@ -135,3 +135,26 @@ func TestASteadyFieldStillSavesWhenItStopped(t *testing.T) {
 	assert.InDelta(t, 60*60, report.Items[0].WantedSeconds, 0.001)
 	assert.Equal(t, 1.0, report.Uptime["fms"])
 }
+
+func TestARestartDoesNotRaiseEveryLink(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-field-health.json")
+	start := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	roles := map[int]string{7: "ap", 9: "devices"}
+	read := &SwitchSnapshot{Uptime: time.Hour, Ports: []SwitchPort{{Port: 7, Up: true}, {Port: 9, Up: true}}}
+	health := NewHealth(path, start)
+	health.ObserveSwitch(read, nil, roles, start)
+	health.Save(start, true)
+
+	again := NewHealth(path, start.Add(10*time.Minute))
+	read.Uptime += 10 * time.Minute
+	again.ObserveSwitch(read, nil, roles, start.Add(10*time.Minute))
+	for _, event := range again.Report(start.Add(10*time.Minute), false).Events {
+		assert.NotEqual(t, "port", event.Kind, event.Text)
+	}
+	// After that first read, a link that goes is seen as before.
+	read.Ports[1].Up = false
+	again.ObserveSwitch(read, nil, roles, start.Add(11*time.Minute))
+	report := again.Report(start.Add(11*time.Minute), false)
+	assert.Equal(t, "The cable lost its link", report.Events[0].Text)
+	assert.Equal(t, 1, report.Ports[1].Flaps)
+}

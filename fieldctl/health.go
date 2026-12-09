@@ -84,6 +84,9 @@ type HealthPort struct {
 	RawIn  uint64 `json:"rawIn"`
 	RawOut uint64 `json:"rawOut"`
 	Seen   bool   `json:"seen"`
+
+	// The app has just started: Up is not known yet, so the first read neither drops nor raises a link.
+	unknown bool
 }
 
 // HealthEvent is one thing that happened, for the log.
@@ -170,7 +173,7 @@ func NewHealth(path string, now time.Time) *Health {
 		item.State = healthGap
 	}
 	for _, port := range record.Ports {
-		port.Up = false
+		port.Up, port.unknown = false, true
 	}
 	if now.Sub(stopped) > time.Minute {
 		record.Events = append(record.Events, HealthEvent{Time: stopped, Kind: "app", State: healthGap,
@@ -357,7 +360,10 @@ func (health *Health) ObserveSwitch(snapshot *SwitchSnapshot, err error, roles m
 			port.Label += " · " + roleLabel(port.Role)
 		}
 		port.Speed = read.Speed
-		if port.Seen && port.Up && !read.Up {
+		if port.unknown {
+			// The first read since the app started: the link was not watched while it was closed.
+			port.unknown = false
+		} else if port.Seen && port.Up && !read.Up {
 			port.Flaps++
 			if port.Role != "" {
 				health.event(HealthEvent{Time: now, Id: fmt.Sprintf("port-%d", read.Port), Name: port.Label,

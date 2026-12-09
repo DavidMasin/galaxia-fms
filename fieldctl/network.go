@@ -30,7 +30,11 @@ const (
 	NetworkTeam     = "team"     // The network of whichever station a team is in.
 	NetworkIsolated = "isolated" // A VLAN with no other port in it.
 	NetworkOff      = "off"      // The port is switched off.
+	NetworkInternet = "internet" // The venue's internet, and nothing on the field (see internet.go).
 )
+
+// The internet choices for a phone or tablet on the field devices' Wi-Fi: empty follows Setup → Internet.
+var InternetAccessChoices = []string{"", "allow", "block"}
 
 // The Galaxia choices: empty leaves it to logins, "blocked" keeps the computer out, a role lets it in as that role.
 var GalaxiaAccessChoices = []string{"", "blocked", "read-only", "referee", "scorer", "admin"}
@@ -58,6 +62,9 @@ type Access struct {
 	Name     string `yaml:"name,omitempty" json:"name"`
 	Galaxia  string `yaml:"galaxia,omitempty" json:"galaxia"`
 	FieldApp string `yaml:"field_app,omitempty" json:"fieldApp"`
+	// For a phone or tablet on the field devices' Wi-Fi: "allow" or "block" the internet while it is on; empty
+	// follows Setup → Internet. See internet.go.
+	Internet string `yaml:"internet,omitempty" json:"internet"`
 }
 
 // PortAccess is one port's rule.
@@ -197,6 +204,9 @@ func validateAccess(where string, access Access) string {
 	if !containsString(FieldAppAccessChoices, access.FieldApp) {
 		return fmt.Sprintf("%s: field app access %q is not blocked or control", where, access.FieldApp)
 	}
+	if !containsString(InternetAccessChoices, access.Internet) {
+		return fmt.Sprintf("%s: internet %q is not allow or block", where, access.Internet)
+	}
 	return ""
 }
 
@@ -238,6 +248,10 @@ func (profile *Profile) validateNetwork() []string {
 		if problem := validateAccess(where, rule.Access); problem != "" {
 			problems = append(problems, problem)
 		}
+		if containsInt(profile.Internet.ports(), port) && rule.Network != NetworkLeave {
+			problems = append(problems, fmt.Sprintf("%s is the internet's port (Setup → Internet): it stays on the "+
+				"internet VLAN", where))
+		}
 		if role := profile.roleOfPort(port); role != "" && rule.Network != NetworkLeave {
 			problems = append(problems, fmt.Sprintf("%s is the %s port: the modes decide its network", where, role))
 		}
@@ -247,6 +261,10 @@ func (profile *Profile) validateNetwork() []string {
 		}
 		switch rule.Network {
 		case NetworkLeave, NetworkField, NetworkIsolated, NetworkOff:
+		case NetworkInternet:
+			if profile.Internet.Router == "" {
+				problems = append(problems, fmt.Sprintf("%s: the internet is not set up on Setup → Internet", where))
+			}
 		case NetworkStation:
 			if !containsString(StationRoles, rule.Station) {
 				problems = append(problems, fmt.Sprintf("%s: station %q is not red1 to blue3", where, rule.Station))
@@ -299,6 +317,11 @@ func (profile *Profile) accessVlan(mode *ModeConfig, rule *PortAccess) int {
 		return profile.Network.isolatedVlan()
 	case NetworkIsolated, NetworkOff:
 		return profile.Network.isolatedVlan()
+	case NetworkInternet:
+		if profile.Internet.Router != "" {
+			return profile.Internet.vlan()
+		}
+		return profile.Network.isolatedVlan()
 	}
 	return 0
 }
@@ -308,6 +331,12 @@ func (profile *Profile) portLayout(mode *ModeConfig) map[int]PortVlans {
 	layout := map[int]PortVlans{}
 	for role, vlans := range mode.Switch.Ports {
 		layout[profile.Switch.Ports[role]] = vlans
+	}
+	// The venue's internet cable and the Wi-Fi router's WAN port are on the internet VLAN in every mode.
+	for _, port := range profile.Internet.ports() {
+		if _, taken := layout[port]; !taken {
+			layout[port] = PortVlans{Untagged: profile.Internet.vlan()}
+		}
 	}
 	networkMutex.Lock()
 	defer networkMutex.Unlock()

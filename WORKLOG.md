@@ -2308,3 +2308,16 @@ a match was running, a phone joining in teleop say, took the phase it found as j
 sound at that moment; a page that saw a resume partway into a phase did the same. Now a page that first sees the
 match more than 1.5 s into a phase stays quiet until the next phase. Checked in the browser against the simulated
 field: the page that pressed Start played the start sound, a second page opened 3.5 s in played nothing.
+
+## 2026-12-09 Internet for the field, switched from the field app
+
+David asked for internet on the FMS computer and the field Wi-Fi's tablets and phones, switched on and off in the
+field app, with the venue's cable in the switch on VLANs. The venue's cable and the C54's WAN port go on an internet
+VLAN (900, ports 23 and 22) in every mode; the C54 goes into router mode with its LAN on the field's addresses
+(10.0.100.9), so phones keep reaching Galaxia. The field app turns the FMS computer's internet on and off with two
+half-routes to the C54 (10.0.0.0/8 stays pinned to the field radio) and answers the phones' name lookups, passing
+them on only while the internet is on and for the phones allowed (Setup, and per device on the Network tab). A port
+can be given "The venue's internet" on the Network tab. Turning it on waits for a running match. Setup → Internet has
+the steps (ProCurve 1700 clicks, cables, C54 pages) and a test of the switch, routes, router, internet, phones and
+field. docs/field-modes.md "Internet for the field". Tests: fieldctl internet_test.go; checked on the simulated
+field's page. gofmt, vet (also for Windows), the whole suite, race on fieldctl and the field app.

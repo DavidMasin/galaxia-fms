@@ -375,6 +375,7 @@ function renderTiles() {
     computer.adapter + (computer.ok ? "" : (computer.missing || []).length
       ? ` · missing ${computer.missing.join(", ")} (holding “Run the checks again” on the mode sets it)` : " · not as the mode expects"),
     computer.ok ? "ok" : "warn");
+  renderInternetTile();
   const fmsLink = linkById("fms");
   if (!state.fms.running && fmsLink && ["trying", "lost"].includes(fmsLink.state)) {
     setTile("fms", linkHeadline(fmsLink), `${state.fms.url} · ${linkTries(fmsLink)}`, linkLevel(fmsLink));
@@ -385,6 +386,84 @@ function renderTiles() {
     setTile("fms", state.fms.running ? "Running" : "Not running",
       state.fms.url + (unused ? " · not used in this mode" : ""), state.fms.running || unused ? "ok" : "warn");
   }
+}
+
+// ---------------------------------------------------------------- Internet
+// The internet through the field devices' Wi-Fi router, on the switch's internet VLAN: on and off here, set up on
+// Setup → Internet.
+function renderInternetTile() {
+  const internet = state.internet || {};
+  const toggle = $("#internet-toggle");
+  const test = $("#internet-test");
+  if (!internet.configured) {
+    setTile("internet", "Not set up", "Setup → Internet has the steps: the venue's cable goes into the switch on a VLAN of its own.", "off");
+    toggle.textContent = "Set it up";
+    toggle.onclick = () => { showTab("setup"); internetSteps(); };
+    test.classList.add("hidden");
+    return;
+  }
+  test.classList.remove("hidden");
+  const dns = internet.dns || {};
+  const who = internet.wifi ? "this computer and the Wi-Fi's phones and tablets" : "this computer and the phones the Network tab allows";
+  let sub = internet.on ? `For ${who}, through the Wi-Fi router at ${internet.router}` : `Off for ${who}`;
+  if (dns.clients) sub += ` · ${dns.clients} phone(s) asked lately`;
+  if (internet.error) sub = internet.error;
+  else if (dns.error) sub += " · " + dns.error;
+  else if (!internet.on && internet.blocker) sub += " · " + internet.blocker;
+  setTile("internet", internet.on ? "On" : "Off", sub, internet.error || dns.error ? "warn" : internet.on ? "ok" : "off");
+  toggle.textContent = internet.on ? "Turn off" : "Turn on";
+  toggle.disabled = !internet.on && !!internet.blocker;
+  toggle.onclick = () => setInternet(!internet.on);
+  test.onclick = testInternet;
+}
+
+async function setInternet(on) {
+  const toggle = $("#internet-toggle");
+  toggle.disabled = true;
+  try {
+    await api("/api/internet", { method: "POST", body: { on } });
+    toast(on ? "The internet is on." : "The internet is off.");
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    toggle.disabled = false;
+  }
+}
+
+async function internetSteps() {
+  try {
+    const result = await api("/api/internet/steps");
+    modal("Setting up the internet", el("div", {},
+      el("p", { class: "muted", style: "margin-top:0" }, "The venue's internet goes into the switch on a VLAN of its own, with the Wi-Fi router's WAN port. The router, in router mode on the field's addresses, is the field network's one way out. Robots and driver stations stay on their own VLANs and never reach it."),
+      el("ol", { class: "steps-list" }, result.steps.map((step) => el("li", {}, step)))),
+    [el("button", { class: "btn", onclick: closeModal }, "Close"),
+      el("button", { class: "btn primary", onclick: testInternet }, "Test the internet")]);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function testInternet() {
+  modal("Testing the internet", el("p", { class: "muted" }, el("span", { class: "spinner" }), " Asking the switch, the Wi-Fi router and the internet…"), []);
+  let result;
+  try {
+    result = await api("/api/internet/check", { method: "POST" });
+  } catch (error) {
+    modal("Testing the internet", el("p", { class: "notice error" }, error.message), [el("button", { class: "btn", onclick: closeModal }, "Close")]);
+    return;
+  }
+  const failed = result.checks.some((check) => check.state === "fail");
+  const rows = result.checks.map((check) => el("li", { class: "check" },
+    el("span", { class: "pill " + checkLevel[check.state] }, { ok: "OK", warn: "Note", fail: "Problem" }[check.state]),
+    el("div", {},
+      el("div", { class: "check-title" }, check.title),
+      el("div", { class: "muted", style: "font-size:13px" }, check.detail))));
+  modal("Testing the internet", el("div", {},
+    el("p", { class: "muted" }, failed ? "Something is not right yet: the line marked Problem says what to do. The field network itself is not changed by any of this." : "Everything checks out. Nothing on the field was changed by the test."),
+    el("ul", { class: "checks" }, rows)),
+  [el("button", { class: "btn ghost", onclick: internetSteps }, "Setup steps"),
+    el("button", { class: "btn ghost", onclick: testInternet }, "Test again"),
+    el("button", { class: "btn", onclick: closeModal }, "Close")]);
 }
 
 // ---------------------------------------------------------------- Connections
@@ -758,6 +837,24 @@ function renderSetup() {
         field("This computer", bind(["modes", id, "address", "kind"], { choices: [["static", "Static address"], ["dhcp", "DHCP"], ["leave", "Leave it"]] })))));
   }
 
+  const internet = profile.internet || (profile.internet = {});
+  const wifiBox = el("input", { type: "checkbox" });
+  wifiBox.checked = !!internet.wifi;
+  wifiBox.onchange = () => { internet.wifi = wifiBox.checked; };
+  cards.push(el("div", { class: "setup-card" },
+    el("h3", {}, "Internet"),
+    el("p", { class: "muted" }, "The venue's internet cable goes into the switch on a VLAN of its own, with the field Wi-Fi router's WAN port. The router, in router mode on the field's addresses, gives this computer and the Wi-Fi's phones the internet while it is on (the Internet tile on the Field tab). Leave the router's address empty for no internet."),
+    el("div", { class: "row" },
+      field("Wi-Fi router's address", bind(["internet", "router"], { placeholder: "10.0.100.9" }), "Its LAN address on the field network."),
+      field("Internet VLAN", bind(["internet", "vlan"], { type: "number", placeholder: "900" }))),
+    el("div", { class: "row" },
+      field("Venue's cable on port", bind(["internet", "uplink_port"], { type: "number", placeholder: "23" })),
+      field("Router's WAN on port", bind(["internet", "router_port"], { type: "number", placeholder: "22" }))),
+    el("label", { class: "check-box" }, wifiBox, "Phones and tablets on the Wi-Fi get the internet too (each can be changed on the Network tab)"),
+    el("div", { class: "inline" },
+      el("button", { class: "btn", onclick: internetSteps }, "Setup steps"),
+      el("button", { class: "btn", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } testInternet(); } }, "Test the internet"))));
+
   cards.push(el("div", { class: "setup-card" },
     el("h3", {}, "Galaxia FMS"),
     el("p", { class: "muted" }, "Where the FMS program is, for starting it in FMS mode."),
@@ -831,7 +928,7 @@ function renderScreens(profile) {
     ") on the TV, laptop or phone, then scan a code or type the address. Displays need no login; referee and " +
     "scoring panels ask for one if Galaxia has logins. The Wi-Fi router on port " +
     ((profile && profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9) +
-    " must be in access point mode, not router mode.");
+    " must be in access point mode, or in router mode only as Setup → Internet sets it up (its LAN on the field's own addresses).");
   $("#screens-list").replaceChildren(...wifiScreens.map(([name, detail, path]) => {
     const url = base + path;
     const big = () => modal(name, el("div", { class: "screen-big" }, qrButton(url),

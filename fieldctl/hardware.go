@@ -49,6 +49,13 @@ type Hardware interface {
 	// Everything connected to Galaxia, and the addresses it lets in or keeps out.
 	FmsClients(ctx context.Context) (*FmsClients, error)
 	SetFmsAccess(ctx context.Context, grants []AddressGrant) error
+	// The internet through the field devices' Wi-Fi router (see internet.go): turning it on or off, where this
+	// computer sends a packet for an address ("" for its own network), a name lookup on a DNS server (the number of
+	// answers), and the start of a web page.
+	SetInternet(ctx context.Context, routing InternetRouting, on bool) error
+	RouteNextHop(ctx context.Context, ip string) (string, error)
+	AskDns(ctx context.Context, server, name string) (int, error)
+	FetchText(ctx context.Context, url string) (string, error)
 }
 
 // RadioApi is the part of the radio's API a mode change uses.

@@ -139,6 +139,9 @@ func vlanName(profile *Profile, vlan int) string {
 	if vlan == profile.Network.isolatedVlan() {
 		return "ISOLATED"
 	}
+	if profile.Internet.Router != "" && vlan == profile.Internet.vlan() {
+		return "INTERNET"
+	}
 	return fmt.Sprintf("VLAN%d", vlan)
 }
 

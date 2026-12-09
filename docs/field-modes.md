@@ -365,8 +365,42 @@ The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup
 and choosing what it shows from Display Configuration means the TV never needs its address typed again.
 
 Two things stop it, and the Network tab says so when it sees either: a rule that keeps port 9 out of Galaxia (block
-single devices instead), and a Wi-Fi router left in router mode, which hides everything on its Wi-Fi behind its own
-address. Set the router's operation mode to access point.
+single devices instead), and a Wi-Fi router in router mode with a network of its own, which hides everything on its
+Wi-Fi behind its own address. Set the router's operation mode to access point, or set it up for the internet as
+below, where its LAN is on the field's own addresses and hides nothing.
+
+### Internet for the field
+
+The venue's internet can reach this computer, the phones and tablets on the field Wi-Fi, and any port chosen on the
+Network tab, switched on and off from the **Internet** tile on the Field tab. Setup → Internet has the steps, in the
+style of the switch's, and **Test the internet**.
+
+- **The switch.** The venue's cable goes into port 23 and the Wi-Fi router's WAN port into port 22, both in VLAN 900
+  (the internet VLAN) and in nothing else, in every mode: the modes' VLAN steps and checks keep them there. On the
+  1700 that is three clicks on its VLAN pages; the steps list them. A port given "The venue's internet" on the
+  Network tab joins VLAN 900 too: a guest laptop there gets the venue's network and nothing on the field.
+- **The Wi-Fi router** (the Archer C54) goes into router mode, with its WAN on Dynamic IP and its LAN set to
+  `10.0.100.9`/24, on the field's own addresses, so phones keep their `10.0.100.1xx` addresses and reach Galaxia as
+  before. Its DHCP hands out itself as the gateway and this computer (`10.0.100.5`) as the only DNS server.
+- **This computer** gets the internet from the router while it is on, through two half-routes (`0.0.0.0/1`,
+  `128.0.0.0/1`) on the field adapter, while `10.0.0.0/8` stays pinned to the field radio, as the driver stations'
+  networks need. The field address is never touched. The half-routes are gone after a restart; the app puts them back
+  when it starts if the internet was on, unless a match is running.
+- **Phones and tablets** ask this computer for names, and it passes the lookups to the router only while the
+  internet is on, and only for those allowed: all of them when Setup → Internet ticks it, and each one can be
+  allowed or kept off on the Network tab. Off stops names, which stops browsing and apps; an app that uses a bare IP
+  address still gets through the router, so unplug the router's WAN cable for a hard off.
+- **Robots and driver stations** are on the station VLANs, whose gateway is the field radio, and never reach the
+  router. In normal mode every station port is on the field network, so give driver stations static addresses there.
+- **During a match** the internet can be turned off but not on.
+
+Windows cannot share this computer's own internet onto the field network safely: its Internet Connection Sharing
+takes over the field adapter's address and starts a DHCP server on the field network. That is why the router does it.
+
+The test reads the switch's VLANs and links over SNMP, where this computer sends a driver station's address and an
+internet address, whether the router answers and looks names up (so it is in router mode with internet on its WAN),
+the internet itself, the phones' lookups (asking this computer, and how many phones asked lately), and the field
+radio and this computer's field address.
 
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.

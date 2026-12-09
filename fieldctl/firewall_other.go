@@ -12,3 +12,7 @@ func (real *RealHardware) FirewallOpen(ctx context.Context) (bool, error) {
 func (real *RealHardware) OpenFirewall(ctx context.Context) error {
 	return nil
 }
+
+func openDnsFirewall(ctx context.Context) error {
+	return nil
+}

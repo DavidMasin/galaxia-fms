@@ -2053,3 +2053,10 @@ network at the next change, which no robot radio joins. Setup now refuses a team
 WPA key outside 8 to 63 characters (`ValidateEdit`); a profile already on disk is not refused for them, so the app
 still starts. Test: `TestValidateTheRadiosTeamNetwork`. The field app's pages were also checked for keys read under
 the wrong name (the Screens tab bug of the third pass); none were left.
+
+## 2026-12-09 Eleventh pass: a match started a moment ago
+
+The field app refuses a mode change while a match runs, but went by the match state of its last look at the field,
+a few seconds old: a change pressed just after a match started would flash the radio and move the VLANs under its
+robots. Starting a change now asks Galaxia at that moment. Test: `TestAMatchStartedSinceTheLastLookStopsAChange`
+(fails before the change). gofmt, vet, `go test ./...`, the Windows build.

@@ -168,6 +168,12 @@ function renderStations() {
       onclick: () => saveSettings({ station }),
     }, station)));
   }
+  // Where this computer's cable goes, from the field app's switch ports.
+  const fieldState = state.field && state.field.found && state.field.state;
+  const role = (key[0] === "R" ? "red" : "blue") + key.slice(1);
+  const port = fieldState && fieldState.stationPorts && fieldState.stationPorts[role];
+  $("#station-port").textContent = port
+    ? `Plug this computer's network cable into switch port ${port}, the ${key} driver station port.` : "";
   const panel = state.panel;
   const route = $("#route");
   route.className = "route " + panel.route;

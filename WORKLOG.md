@@ -2436,3 +2436,11 @@ The second wiring pass, against the cable table of the last pass:
   switch cable goes into is not said anywhere, and is not guessed here: Vivid-Hosting's port map is the source.
 The duplicate station-name helper from the last pass was replaced by the one the map already had. fieldctl and
 field app tests, gofmt, vet.
+
+## 2026-12-09 Fifty-third pass: the driver station app says where its cable goes
+
+Following the wiring passes: the driver station app chooses its station (R1 to B3) but said nothing about which
+switch port that station is, so at the field the cable was a guess or a walk to the FMS computer's Setup. The field
+app's state now carries each station's switch port (`stationPorts`, from the profile), and the DS app shows, under
+the station buttons, "Plug this computer's network cable into switch port 6, the B3 driver station port." Checked in
+the browser with the simulated field: R2 says port 2, B3 port 6, no page errors. fieldctl and app tests, gofmt, vet.

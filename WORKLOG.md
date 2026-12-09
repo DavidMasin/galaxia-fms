@@ -2031,3 +2031,11 @@ next arenaStatus after a stop and then checked the station, but a status already
 several) could come first. They now wait for the station's stops to change. The product was right. Under load
 (other packages' tests running beside it): the web package 30 times at 1, 2 and 4 CPUs, and every other package 10
 times at 1 and 4 CPUs, all pass.
+
+## 2026-12-09 Eighth pass: the firewall on the driver station computer
+
+The docs said to let the field app through Windows' firewall on private networks. A field network has no internet,
+so Windows usually counts it as public, where such an app is blocked; the driver station app, which listens for the
+beacon, has the same problem on its own computer, and its "not found" message did not mention it. The docs now say
+to allow public networks too, for both apps, and the message names the firewall. Field device code, the Python
+SDK's reconnects and the field app's Galaxia login errors were read and left as they are.

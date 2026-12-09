@@ -249,3 +249,17 @@ func TestASimulatedFieldElsewhereIsNotJoined(t *testing.T) {
 	assert.True(t, takeBeacon(fieldctl.Beacon{Address: "10.0.100.20:8770", Simulated: true}, own), "this computer")
 	assert.True(t, takeBeacon(fieldctl.Beacon{Address: "127.0.0.1:8770", Simulated: true}, own), "this computer")
 }
+
+// A field app no longer heard (closed, moved, or a simulation that ended) is forgotten, so that it neither stays in
+// the list nor takes a turn from the field app that is there.
+func TestAFieldNoLongerHeardIsForgotten(t *testing.T) {
+	a := testApp(t)
+	now := time.Now()
+	for _, address := range []string{"10.0.100.5:8770", "10.0.100.7:8770"} {
+		a.discovered[address] = fieldctl.Beacon{Address: address}
+	}
+	a.heard["10.0.100.5:8770"] = now
+	a.heard["10.0.100.7:8770"] = now.Add(-time.Minute)
+	assert.Equal(t, []string{"10.0.100.5:8770"}, a.fieldCandidates(nil))
+	assert.Len(t, a.state().Fields, 1)
+}

@@ -135,7 +135,8 @@ func (controller *Controller) checkRadio(ctx context.Context) *Check {
 		}
 	}
 	check.State = CheckFail
-	check.Detail = "No answer at " + strings.Join(controller.radioAddresses(), " or ") + ". Is the radio on and in its port?"
+	check.Detail = "No answer at " + strings.Join(controller.radioAddresses(), " or ") + ". Is the radio on, and its cable in " +
+		radioPortText(controller.Profile) + "?"
 	return check
 }
 

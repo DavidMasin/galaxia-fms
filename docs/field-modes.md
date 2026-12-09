@@ -339,9 +339,10 @@ enable robots: the Driver Station does.
 ## Wireless field devices
 
 ESP32s, Pico Ws and Raspberry Pis join the field over Wi-Fi through their own 2.4 GHz access point, not the VH-109,
-which is for robots. Any cheap Wi-Fi router set to access point (bridge) mode will do: plug it into port 9, which
-stays in the field VLAN with the FMS in both modes, so devices work in FMS mode and normal mode alike. Nothing else on
-the field VLAN hands out addresses, so name its network `galaxia-devices` with the password `galaxia-field` (what that
+which is for robots. Any cheap Wi-Fi router set to access point (bridge) mode will do: plug one of its LAN ports into
+port 9, which stays in the field VLAN with the FMS in every mode, so devices work in FMS mode and normal mode alike.
+Nothing else on the field VLAN hands out addresses (in normal mode the station ports join that VLAN too, which is why
+Setup's cable table says to give a driver station a static address there if it cannot reach its robot), so name its network `galaxia-devices` with the password `galaxia-field` (what that
 code expects), and let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the devices'
 addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
 firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](../field-devices/). A board with

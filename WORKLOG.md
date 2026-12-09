@@ -2420,3 +2420,19 @@ when Setup → Internet had made it a router. Now:
 - The guide's Wi-Fi page says router mode and both cables once the internet is set up.
 Test: `TestWiringFollowsTheProfile`. Checked in the browser on the simulated field: the guide page and the Setup
 card, no page errors. docs/field-modes.md says where the table is.
+
+## 2026-12-09 Fifty-second pass: the rest of the cabling words
+
+The second wiring pass, against the cable table of the last pass:
+- The radio messages said "plugged into the access point port" and "in its port", which could mean either end. They
+  now name the switch port from the profile ("is it powered, and its cable in switch port 7?"), in the mode change
+  and in the checks.
+- The Network tab's map named the stations', radio's, this computer's and the Wi-Fi's ports, but not the internet's
+  two: with the internet set up they are now "Venue's internet" and "TP-Link Archer C54 WAN", as the table says.
+- docs/field-modes.md: plug one of the Wi-Fi router's LAN ports into port 9 (not "it"), and the note about normal
+  mode's station ports sharing the field VLAN.
+- The 1700's mode-change clicks and Setup → Internet's steps already name the same ports and VLANs as the table
+  (checked against the default and the internet profile); left as they are. Which of the VH-109's own ports the
+  switch cable goes into is not said anywhere, and is not guessed here: Vivid-Hosting's port map is the source.
+The duplicate station-name helper from the last pass was replaced by the one the map already had. fieldctl and
+field app tests, gofmt, vet.

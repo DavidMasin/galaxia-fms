@@ -2567,3 +2567,11 @@ phone that has no such app. It now says "This field has a key. Open the timer fr
 'Practice timer' link, or on the field computer itself." (that link carries the key). Checked in the browser
 against the simulated field with a key, from its network address: without ?key the new message, with it no
 message. App tests.
+
+## 2026-12-09 Sixty-eighth pass: binding the stops does not wipe another warning
+
+The driver station app shows one message at the top. When its stop panel joined Galaxia it cleared that message
+whatever it was, so the warning that this computer still has the FMS computer's address (left from the simulation,
+which keeps driver stations from reaching the FMS) vanished each time and came back on the next poll, flickering.
+A successful join now clears only the stop panel's own problem. Extended the join test (it failed before). DS app
+tests with race, gofmt, vet. A full `go test -race ./...` this pass was clean too.

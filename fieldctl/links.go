@@ -163,12 +163,16 @@ func robotStages(station StationHealth) ([]LinkStage, error) {
 	}
 	var stages []LinkStage
 	var err error
+	// Each stage shows what it is: a robot's radio links to the field radio whether or not its driver station has
+	// connected yet, so a linked radio is shown linked even while the driver station is waited for.
 	for _, step := range steps {
 		state := "ok"
-		if err != nil {
-			state = "waiting"
-		} else if !step.done {
+		switch {
+		case step.done:
+		case err == nil:
 			state, err = "trying", fmt.Errorf(step.why, station.Team)
+		default:
+			state = "waiting"
 		}
 		stages = append(stages, LinkStage{Name: step.name, State: state})
 	}

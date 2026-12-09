@@ -52,6 +52,12 @@ func TestRobotStages(t *testing.T) {
 
 	_, err = robotStages(StationHealth{Team: 1690, DriverStation: true, RadioLinked: true, RobotLinked: true})
 	assert.NoError(t, err)
+
+	// A robot switched on before its driver station: its radio is linked, and shown so.
+	stages, err = robotStages(StationHealth{Team: 1690, RadioLinked: true})
+	assert.ErrorContains(t, err, "1690's driver station")
+	assert.Equal(t, []LinkStage{{"Driver station", "trying"}, {"Robot radio", "ok"}, {"Robot code", "waiting"}},
+		stages)
 }
 
 func linkOf(state FieldState, id string) *Link {

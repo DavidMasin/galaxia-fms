@@ -3,7 +3,6 @@ package fieldctl
 import (
 	"context"
 	"fmt"
-	"strings"
 )
 
 // The inbound rules the field needs, by the name they are made with: Galaxia's pages and API, driver stations,
@@ -17,7 +16,7 @@ func (real *RealHardware) FirewallOpen(ctx context.Context) (bool, error) {
 	for _, rule := range firewallRules {
 		// Quietly: the app has no console, so each netsh would flash one up, and the checks run often.
 		output, err := runQuiet(ctx, "netsh", "advfirewall", "firewall", "show", "rule", "name="+rule.name)
-		if err != nil || !strings.Contains(output, rule.ports) {
+		if err != nil || !firewallRuleHasPorts(output, rule.ports) {
 			return false, nil
 		}
 	}

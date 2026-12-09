@@ -2359,3 +2359,11 @@ checks run), opening the firewall, and setting the adapter's addresses ran `nets
 flashed up, and took the focus, on the FMS computer. They now run hidden, as `arp`, `taskkill` and the internet
 commands already did. vet and the build for Windows and Linux, fieldctl tests; not watched on a Windows screen from
 here.
+
+## 2026-12-09 Forty-sixth pass: the firewall check read the ports as one string
+
+The "Firewall" check took the field's rules as made only if netsh listed their ports exactly as the app typed them
+("8080,8083,1883,8770,1750"). Windows may list a rule's ports in its own order or as a range, and then the check
+would warn that the firewall is closed however many times "Open it" was pressed. Now each port is looked for on its
+own, in any order or inside a range. Test: `TestFirewallRuleHasPorts`. vet and the build for Windows and Linux,
+fieldctl tests; not run against Windows' own netsh from here.

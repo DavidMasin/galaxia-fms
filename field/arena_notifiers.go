@@ -212,6 +212,8 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		PlcArmorBlockStatuses map[string]bool
 		StartGateEnabled      bool
 		StartGatePressed      bool
+		// Galaxia turns the driver stations away, so its stops reach no robot.
+		DriverStationsInControl bool
 	}{
 		arena.CurrentMatch.Id,
 		arena.AllianceStations,
@@ -229,6 +231,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.Plc.GetArmorBlockStatuses(),
 		arena.EventSettings.StartGateEnabled,
 		arena.StartGatePressed,
+		arena.EventSettings.DriverStationsInControl,
 	}
 }
 

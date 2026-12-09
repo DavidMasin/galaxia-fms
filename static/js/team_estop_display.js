@@ -29,6 +29,7 @@ var matchState = "";
 var currentPhase = null;
 var lastMatchTime = null;
 var errorMessageTimeout;
+var driverStationsInControl = false;
 
 // Returns true if the robots are currently in an autonomous phase of the game.
 var inAutoPhase = function () {
@@ -46,7 +47,8 @@ var isAStopReleasable = function () {
 // match can be released by tapping the button again until the match starts. Both are disabled while the display is
 // disconnected or not logged in.
 var updateStopButtons = function () {
-  var usable = connected && stationValid && authorized;
+  // With the driver stations in control the FMS turns them away, so its stops would reach no robot.
+  var usable = connected && stationValid && authorized && !driverStationsInControl;
   var eStopAvailable = matchState === "COUNTDOWN" || matchState === "IN_MATCH";
   $("#eStopButton")
     .prop("disabled", !usable || eStopped || !eStopAvailable)
@@ -125,6 +127,11 @@ var handleMatchLoad = function (data) {
 var handleArenaStatus = function (data) {
   var stationStatus = data.AllianceStations[station];
   lastArenaStatusTime = Date.now();
+  if (!!data.DriverStationsInControl !== driverStationsInControl) {
+    driverStationsInControl = !!data.DriverStationsInControl;
+    $("#dsInControlBanner").toggle(driverStationsInControl);
+    updateStopButtons();
+  }
   if (stationStatus) {
     if (stationStatus.AStop !== aStopped) {
       aStopIgnoreUntil = Date.now() + aStopDebounceMs;

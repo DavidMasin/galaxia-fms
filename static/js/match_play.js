@@ -231,7 +231,8 @@ const handleArenaStatus = function (data) {
       if (stationStatus.DsConn.SecondsSinceLastRobotLink > 1 && stationStatus.DsConn.SecondsSinceLastRobotLink < 1000) {
         $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed());
       } else {
-        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage.toFixed(1) + "V");
+        // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
+        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" : "-");
       }
     } else {
       $("#status" + station + " .ds-status").attr("data-status-ok", "");

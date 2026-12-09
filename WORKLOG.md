@@ -2498,3 +2498,11 @@ With a robot linked but no voltage from either the Driver Station or the robot's
 check's battery item read "0.0 V, needs 12.0 V", as if the battery were flat. It now reads "no reading from the
 Driver Station or the robot". It still fails, since a battery nobody can read cannot be passed. Extended the
 pre-match check test. Full tests, gofmt, vet.
+
+## 2026-12-09 Sixtieth pass: the displays show no battery reading as "-"
+
+Galaxia's field monitor, FTA field monitor and match play screens wrote "0.0V" (and "Min 0.0") for a station with
+no robot, no team, or no voltage reading, which reads like a flat battery. 0 V is no reading everywhere in Galaxia
+(the logs, the replay, the connection report, the pre-match check), so these now show "-", as the same displays
+already do for bandwidth and trip time with nothing to show. Checked in the browser against Galaxia with an empty
+event: both field monitors show "-" (they showed "0.0V"), match play loads, no page errors. Node and web tests.

@@ -29,9 +29,11 @@ type SimulatedHardware struct {
 	fmsRunning  bool
 	dsControl   bool
 	field       FieldStatus
-	firewall    bool
-	teamAp      *TeamAccessPoint
-	grants      []AddressGrant
+	// What Galaxia answers instead of its status, for the tests: a login it wants, say.
+	fieldStatusErr error
+	firewall       bool
+	teamAp         *TeamAccessPoint
+	grants         []AddressGrant
 	// The internet through the Wi-Fi router: its routes, as set.
 	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
@@ -162,6 +164,9 @@ func (sim *SimulatedHardware) FieldStatus(ctx context.Context) (*FieldStatus, er
 	defer sim.mutex.Unlock()
 	if !sim.fmsRunning {
 		return nil, errors.New("Galaxia FMS is not running")
+	}
+	if sim.fieldStatusErr != nil {
+		return nil, sim.fieldStatusErr
 	}
 	status := sim.field
 	status.DriverStationsInControl = sim.dsControl

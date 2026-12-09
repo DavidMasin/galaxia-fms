@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"errors"
 	"fmt"
 	"github.com/stretchr/testify/assert"
 	"path/filepath"
@@ -272,6 +273,29 @@ func TestAMatchStartedSinceTheLastLookStopsAChange(t *testing.T) {
 		assert.Contains(t, err.Error(), "A match is running")
 	}
 	assert.Nil(t, controller.State().Change)
+}
+
+// A Galaxia that runs but does not say whether a match is under way (it wants a login the field app has no token
+// for) stops a change, rather than counting as no match.
+func TestAGalaxiaThatDoesNotSayStopsAChange(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.NoError(t, hardware.StartFms(t.Context()))
+	controller.Refresh(t.Context())
+	hardware.mutex.Lock()
+	hardware.fieldStatusErr = errors.New("Galaxia FMS wants a login")
+	hardware.mutex.Unlock()
+	err := controller.Start("normal")
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "cannot tell whether a match is under way")
+		assert.Contains(t, err.Error(), "wants a login")
+	}
+	assert.Nil(t, controller.State().Change)
+
+	hardware.mutex.Lock()
+	hardware.fieldStatusErr = nil
+	hardware.mutex.Unlock()
+	assert.NoError(t, controller.Start("normal"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
 }
 
 func TestCancelWhileTheRadioFlashesSaysItFlashesAnyway(t *testing.T) {

@@ -434,6 +434,17 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 	controller.update(func(state *FieldState) { state.Health = health })
 }
 
+// liveMatchRunning asks Galaxia, if it runs, whether a match is under way now.
+func (controller *Controller) liveMatchRunning() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if !controller.Hardware.FmsRunning(ctx) {
+		return false
+	}
+	status, err := controller.Hardware.FieldStatus(ctx)
+	return err == nil && status != nil && status.MatchRunning
+}
+
 // blocker says what keeps a mode change from starting, found before anything is touched. Running the mode the field
 // is in again is never blocked: it only puts right what is not. The caller holds the mutex.
 func (controller *Controller) blocker(target, current string) string {
@@ -519,7 +530,13 @@ func (controller *Controller) start(target string, undo bool) error {
 	if mode == nil {
 		return fmt.Errorf("there is no mode %q", target)
 	}
+	// The match state the blocker goes by is as old as the last look at the field, a few seconds: a match started
+	// since must still stop a change that would cut its robots off, so Galaxia is asked now.
+	matchRunning := controller.liveMatchRunning()
 	controller.mutex.Lock()
+	if matchRunning {
+		controller.matchRunning = true
+	}
 	if controller.state.Change != nil && controller.state.Change.State == "running" {
 		controller.mutex.Unlock()
 		return ErrBusy

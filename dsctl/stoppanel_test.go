@@ -7,14 +7,18 @@ import (
 	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// fakeFms is the FMS's device WebSocket: it welcomes the panel as approved and hands over what the panel sends.
-func fakeFms(t *testing.T) (*httptest.Server, chan map[string]any, chan *websocket.Conn) {
+// fakeFms is the FMS's device WebSocket: it welcomes the panel as approved, sends its clock as Galaxia does (until
+// quiet is set), and hands over what the panel sends.
+func fakeFms(t *testing.T, clockEvery time.Duration) (*httptest.Server, chan map[string]any, chan *websocket.Conn, *atomic.Bool) {
 	received := make(chan map[string]any, 16)
 	conns := make(chan *websocket.Conn, 4)
+	quiet := &atomic.Bool{}
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
@@ -22,20 +26,39 @@ func fakeFms(t *testing.T) (*httptest.Server, chan map[string]any, chan *websock
 			return
 		}
 		conns <- conn
+		var writing sync.Mutex
+		done := make(chan struct{})
+		defer close(done)
+		go func() {
+			for {
+				select {
+				case <-done:
+					return
+				case <-time.After(clockEvery):
+				}
+				if !quiet.Load() {
+					writing.Lock()
+					_ = conn.WriteJSON(map[string]any{"type": "clock"})
+					writing.Unlock()
+				}
+			}
+		}()
 		for {
 			var message map[string]any
 			if conn.ReadJSON(&message) != nil {
 				return
 			}
 			if message["type"] == "hello" {
+				writing.Lock()
 				_ = conn.WriteJSON(map[string]any{"type": "welcome", "approved": true})
+				writing.Unlock()
 				continue
 			}
 			received <- message
 		}
 	}))
 	t.Cleanup(server.Close)
-	return server, received, conns
+	return server, received, conns, quiet
 }
 
 func nextInput(t *testing.T, received chan map[string]any) map[string]any {
@@ -50,7 +73,7 @@ func nextInput(t *testing.T, received chan map[string]any) map[string]any {
 }
 
 func TestStopPanelThroughFms(t *testing.T) {
-	server, received, conns := fakeFms(t)
+	server, received, conns, _ := fakeFms(t, time.Second/2)
 	panel := NewStopPanel("ds-test", NewToken())
 	panel.SetFms(server.URL)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -85,4 +108,32 @@ func TestStopPanelThroughFms(t *testing.T) {
 	panel.mutex.Unlock()
 	assert.True(t, cleared, "the panel kept the dropped connection")
 	assert.NotNil(t, panel.send("astop", 1))
+}
+
+// An FMS that goes quiet without the link breaking (its computer asleep, a cable pulled somewhere along the way) is
+// not trusted with a stop: within its quiet time the press goes to the Driver Station instead.
+func TestStopPanelLetsGoOfAQuietFms(t *testing.T) {
+	server, received, _, quiet := fakeFms(t, 50*time.Millisecond)
+	panel := NewStopPanel("ds-test", NewToken())
+	panel.quiet = 300 * time.Millisecond
+	panel.SetFms(server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go panel.Run(ctx, nil)
+	nextInput(t, received)
+	nextInput(t, received)
+	panel.SetBound(true)
+
+	// Its clock keeps the link trusted well past its quiet time.
+	time.Sleep(3 * panel.quiet)
+	require.Equal(t, "fms", panel.State().Route)
+
+	quiet.Store(true)
+	deadline := time.Now().Add(3 * panel.quiet)
+	for panel.State().Route == "fms" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	assert.NotEqual(t, "fms", panel.State().Route, "a stop would be written to an FMS that no longer answers")
+	route, _ := panel.Press("astop")
+	assert.NotEqual(t, "fms", route)
 }

@@ -26,7 +26,14 @@ type StopPanel struct {
 	state     PanelState
 	listeners map[chan PanelState]struct{}
 	wake      chan struct{}
+	// When the FMS last sent anything: it sends its clock every second, so a link quiet for longer than linkQuiet
+	// is gone even if no error says so yet (a cable pulled, the FMS computer asleep).
+	heard time.Time
+	// How long the FMS may say nothing before the panel stops trusting the link; tests shorten it.
+	quiet time.Duration
 }
+
+const linkQuiet = 3 * time.Second
 
 // PanelState is what the panel page shows about the link to the FMS.
 type PanelState struct {
@@ -52,7 +59,7 @@ func NewToken() string {
 
 func NewStopPanel(deviceId, token string) *StopPanel {
 	return &StopPanel{DeviceId: deviceId, Token: token, listeners: map[chan PanelState]struct{}{},
-		wake: make(chan struct{}, 1)}
+		wake: make(chan struct{}, 1), quiet: linkQuiet}
 }
 
 // SetFms points the panel at an FMS ("http://10.0.100.5:8080"), or at none with "".
@@ -98,7 +105,7 @@ func (panel *StopPanel) snapshotLocked() PanelState {
 	state := panel.state
 	state.FmsUrl = panel.fmsUrl
 	switch {
-	case state.Connected && state.Approved && state.Bound:
+	case state.Connected && state.Approved && state.Bound && time.Since(panel.heard) < panel.quiet:
 		state.Route = "fms"
 	case Supported:
 		state.Route = "driver-station"
@@ -184,6 +191,7 @@ func (panel *StopPanel) session(ctx context.Context, fmsUrl string, joined func(
 	hello := map[string]any{"type": "hello", "id": panel.DeviceId, "token": panel.Token, "manifest": withId(panel.DeviceId)}
 	panel.mutex.Lock()
 	panel.conn = conn
+	panel.heard = time.Now()
 	_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 	err = conn.WriteJSON(hello)
 	panel.mutex.Unlock()
@@ -192,14 +200,22 @@ func (panel *StopPanel) session(ctx context.Context, fmsUrl string, joined func(
 	}
 	panel.update(func(state *PanelState) { state.Connected, state.Error = true, "" })
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(panel.quiet))
 		_, data, err := conn.ReadMessage()
+		if err == nil {
+			panel.mutex.Lock()
+			panel.heard = time.Now()
+			panel.mutex.Unlock()
+		}
 		if err != nil {
 			if closeErr, ok := err.(*websocket.CloseError); ok && closeErr.Code == 1012 {
 				return nil // Approved or given a new token: connect again at once.
 			}
 			if closeErr, ok := err.(*websocket.CloseError); ok && closeErr.Text != "" {
 				return fmt.Errorf("Galaxia closed the link: %s", closeErr.Text)
+			}
+			if netErr, ok := err.(interface{ Timeout() bool }); ok && netErr.Timeout() {
+				return fmt.Errorf("Galaxia stopped answering")
 			}
 			return fmt.Errorf("the link to Galaxia dropped")
 		}

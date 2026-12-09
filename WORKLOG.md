@@ -2321,3 +2321,13 @@ can be given "The venue's internet" on the Network tab. Turning it on waits for 
 the steps (ProCurve 1700 clicks, cables, C54 pages) and a test of the switch, routes, router, internet, phones and
 field. docs/field-modes.md "Internet for the field". Tests: fieldctl internet_test.go; checked on the simulated
 field's page. gofmt, vet (also for Windows), the whole suite, race on fieldctl and the field app.
+
+## 2026-12-09 Forty-second pass: a stop pressed into a link that had silently died
+
+The driver station app's stop panel sends its E-stop and A-stop through Galaxia while it is linked, approved and
+bound, and otherwise presses the Driver Station's space bar. It trusted the link until a read failed, which with a
+pulled cable or a sleeping FMS computer (no TCP reset) took up to 20 s; a press in that time was written into the
+dead socket, reported "sent through Galaxia", and reached nothing. Galaxia sends every device its clock each second,
+so now the panel trusts the link only while it has heard from Galaxia in the last 3 s, and drops the link after 3 s
+of silence. A press in that window goes to the Driver Station's space bar. Test: `TestStopPanelLetsGoOfAQuietFms`
+(an FMS that stops talking with the link still open). dsctl tests with the race detector, five times over.

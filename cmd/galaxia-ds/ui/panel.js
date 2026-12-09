@@ -46,7 +46,8 @@ async function refresh() {
     const recent = (kind) => Date.now() - pressedAt[kind] < pressShownMs;
     if (!recent("astop")) {
       document.getElementById("astop-sub").textContent = data.panel.route === "fms" ? "Stop autonomous"
-        : mode && mode.driverStationsInControl ? "Not while the driver stations are in control" : "Needs FMS mode";
+        : mode && mode.driverStationsInControl ? "Not while the driver stations are in control"
+        : data.panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode";
     }
     if (!recent("estop")) {
       document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"

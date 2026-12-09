@@ -294,5 +294,15 @@ func (panel *StopPanel) Press(kind string) (string, error) {
 	if state.Connected && state.Approved && !state.Bound {
 		return "", fmt.Errorf("an A-stop needs Galaxia to bind this panel to its station first")
 	}
+	if state.FmsUrl != "" {
+		// The field is in FMS mode, but the panel is not linked to Galaxia (yet, or any more).
+		switch {
+		case state.Connected && !state.Approved:
+			return "", fmt.Errorf("an A-stop needs Galaxia to approve this stop panel (Setup → Devices)")
+		case state.Error != "":
+			return "", fmt.Errorf("an A-stop needs the link to Galaxia: %s", state.Error)
+		}
+		return "", fmt.Errorf("an A-stop needs the link to Galaxia, which is not up yet")
+	}
 	return "", fmt.Errorf("an A-stop needs the field in FMS mode")
 }

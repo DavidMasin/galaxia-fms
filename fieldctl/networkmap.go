@@ -466,6 +466,15 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 				port.Label = rule.Name
 			}
 		}
+		if port.Label == "" && profile.Internet.Router != "" {
+			// The internet's two cables, named as Setup's cable table names them.
+			switch number {
+			case profile.Internet.uplinkPort():
+				port.Label = "Venue's internet"
+			case profile.Internet.routerPort():
+				port.Label = nonEmpty(profile.DevicesAccessPoint, "Wi-Fi router") + " WAN"
+			}
+		}
 		if port.Vlan > 0 {
 			port.VlanName = vlanName(profile, port.Vlan)
 		}

@@ -256,8 +256,8 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 			controller.log(step, "The radio already runs %s.", status.Version)
 			return errSkip
 		}
-		return fmt.Errorf("the radio does not answer at any mode's address (%s); is it powered and plugged "+
-			"into the access point port?", radioAddresses(profile))
+		return fmt.Errorf("the radio does not answer at any mode's address (%s); is it powered, and its "+
+			"cable in %s?", radioAddresses(profile), radioPortText(profile))
 	}
 	controller.log(step, "Found the radio at %s, running %s.", currentAddress, current.Version)
 	path, checksum, err := profile.Firmware(target)
@@ -460,4 +460,12 @@ func nonEmpty(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// radioPortText is where the field radio's cable goes, for messages: "switch port 7".
+func radioPortText(profile *Profile) string {
+	if port := profile.Switch.Ports["ap"]; port > 0 {
+		return fmt.Sprintf("switch port %d", port)
+	}
+	return "its switch port"
 }

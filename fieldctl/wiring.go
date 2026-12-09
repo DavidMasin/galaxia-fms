@@ -34,16 +34,6 @@ type Wiring struct {
 	Notes []string `json:"notes"`
 }
 
-// stationTitle is "Red 1" for red1.
-func stationTitle(role string) string {
-	for _, color := range []string{"red", "blue"} {
-		if number, ok := strings.CutPrefix(role, color); ok {
-			return strings.ToUpper(color[:1]) + color[1:] + " " + number
-		}
-	}
-	return role
-}
-
 // wiringWhat says what plugs into a role's port.
 func (profile *Profile) wiringWhat(role string) string {
 	switch role {
@@ -56,7 +46,7 @@ func (profile *Profile) wiringWhat(role string) string {
 			"(the field devices' and phones' Wi-Fi)"
 	}
 	if strings.HasPrefix(role, "red") || strings.HasPrefix(role, "blue") {
-		return stationTitle(role) + " driver station computer"
+		return StationTitle(role) + " driver station computer"
 	}
 	return strings.ToUpper(role)
 }

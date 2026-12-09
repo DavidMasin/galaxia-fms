@@ -375,7 +375,7 @@ const linkStates = {
   connected: { label: "Connected", level: "ok" },
   trying: { label: "Trying to connect", level: "trying" },
   lost: { label: "Connection lost", level: "lost" },
-  off: { label: "Not needed now", level: "off" },
+  off: { label: "Not watched now", level: "off" },
 };
 
 function linkById(id) { return ((state && state.links) || []).find((link) => link.id === id); }

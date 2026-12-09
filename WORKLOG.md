@@ -2012,3 +2012,14 @@ go through Galaxia only once the binding is made; until then the E-stop is the D
 panel says it is waiting for Galaxia to bind it. Tests: the stop panel test (approved but unbound is not the FMS
 route), `TestJoiningBindsTheStopsAndAgainAfterTheFmsChanges`. gofmt, vet, `go test ./...`, race on dsctl and the
 driver station app, the Windows build, JS tests.
+
+## 2026-12-09 Sixth pass: off links and the adapter check
+
+- The field app called every link it does not follow "Not needed now", including a robot whose driver station is in
+  control and the devices' Wi-Fi on a switch it cannot read, which are needed. Off links now say "Not watched now",
+  beside their reason.
+- The adapter preflight said `There is no adapter called ""` when none was chosen; it now says to choose one.
+
+Checks: gofmt, vet, `go test ./...`, race on fieldctl, the Windows build, JS tests. One full run had a failure in
+the web package that did not come back in 13 more runs (alone and in full runs); its output was lost, so it is not
+known which test it was. The web package is not touched here.

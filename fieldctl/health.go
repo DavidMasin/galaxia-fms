@@ -288,7 +288,7 @@ func (health *Health) ObserveLinks(list []Link, now time.Time) {
 			case LinkTrying:
 				text = "Trying to connect"
 			case LinkOff:
-				text = "Not needed now"
+				text = "Not watched now"
 			}
 			if link.Error != "" && link.State != LinkConnected {
 				text += ": " + link.Error

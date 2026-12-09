@@ -2479,3 +2479,15 @@ was bound to a station Galaxia does not have. The station is now read as R1 to B
 a station falls back to R1, and the app's settings call refuses one with "the station is R1, R2, R3, B1, B2 or B3".
 Checked in the browser: a file with `station: r2` shows R2 lit and switch port 2, and is saved back as R2; a POST
 with X9 gets 400. New settings test; DS app tests with race, gofmt, vet, Windows build.
+
+## 2026-12-09 Fifty-eighth pass: a robot with no voltage reading did connect
+
+The match connection report (match log, team logs, replay) decided "The robot never connected during the match"
+from there being no battery voltage. A robot can be linked with no reading: a Driver Station that reports 0 V and
+a robot Galaxia cannot ask (no SystemCore system server). Such a robot got a "poor" verdict and that finding
+whatever its link did. The report now goes by whether any sample had the robot linked. New diag test: a healthy
+match with every voltage 0 is "good" with no findings (it was "poor" before). Full tests, gofmt, vet.
+
+Also checked this pass, with nothing to fix: the field app's five tabs and the driver station app's page and stop
+panel in FMS, FMS with driver stations in control, and normal mode, against the simulated field, for text that
+reads "undefined", "NaN" or "null" and for page errors (none).

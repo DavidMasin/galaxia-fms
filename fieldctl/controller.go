@@ -143,6 +143,9 @@ type Controller struct {
 	// Galaxia has a match under way. Guarded by mutex.
 	radioReady   map[string]bool
 	matchRunning bool
+	// One look at the field at a time: one started earlier but slower would otherwise put back what it saw over
+	// what a later one saw (the mode before a change, after the change has shown the new one).
+	refreshMutex sync.Mutex
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -264,6 +267,8 @@ func radioMatches(mode *ModeConfig, status *RadioStatus) error {
 
 // Refresh looks at the field once.
 func (controller *Controller) Refresh(ctx context.Context) {
+	controller.refreshMutex.Lock()
+	defer controller.refreshMutex.Unlock()
 	profile := controller.Profile
 	radio := RadioView{Detail: "No answer from the radio at any mode's address."}
 	mode := ""

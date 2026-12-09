@@ -344,7 +344,9 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	var clients *FmsClients
 	matchRunning := false
 	if fms.Running {
-		health, _ = controller.Hardware.StationHealth(ctx)
+		if usesGalaxiaStations(profile.Modes[mode]) {
+			health, _ = controller.Hardware.StationHealth(ctx)
+		}
 		clients, _ = controller.Hardware.FmsClients(ctx)
 		if status, err := controller.Hardware.FieldStatus(ctx); err == nil && status != nil {
 			matchRunning = status.MatchRunning
@@ -386,6 +388,17 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	})
 }
 
+// errStationsNotUsed is why Galaxia's stations are not followed in a mode that does not use Galaxia.
+var errStationsNotUsed = errors.New("this mode does not use Galaxia's stations")
+
+// usesGalaxiaStations says whether robots connect through Galaxia's stations in a mode: only where the mode starts
+// Galaxia. In normal mode the robot links to the field radio as a plain access point and its driver station talks to
+// it directly, so a match still loaded in a Galaxia left running would show robots waiting for ever. A mode not
+// known yet (nil) is given the benefit of the doubt.
+func usesGalaxiaStations(mode *ModeConfig) bool {
+	return mode == nil || mode.Fms == "start"
+}
+
 // refreshHealth reads the stations' health from Galaxia while it runs.
 func (controller *Controller) refreshHealth(ctx context.Context) {
 	controller.mutex.Lock()
@@ -393,6 +406,12 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 	mode := controller.Profile.Modes[controller.state.Mode]
 	controller.mutex.Unlock()
 	if !running {
+		return
+	}
+	if !usesGalaxiaStations(mode) {
+		// Galaxia may still be running from FMS mode, with a match loaded whose teams will never connect to it.
+		controller.trackRobots(nil, errStationsNotUsed, false)
+		controller.update(func(state *FieldState) { state.Health = nil })
 		return
 	}
 	health, err := controller.Hardware.StationHealth(ctx)

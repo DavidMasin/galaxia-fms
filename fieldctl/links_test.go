@@ -113,6 +113,22 @@ func TestLinksInNormalMode(t *testing.T) {
 	assert.Nil(t, linkOf(state, "robot-R1"), "no stations without Galaxia")
 }
 
+func TestNoStationRobotsInNormalModeWithGalaxiaLeftRunning(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	ctx := context.Background()
+	assert.NoError(t, hardware.StartFms(ctx))
+	controller.Refresh(ctx)
+	controller.refreshHealth(ctx)
+	state := controller.State()
+
+	assert.Equal(t, "normal", state.Mode)
+	assert.Nil(t, linkOf(state, "robot-R1"), "the robot links to the field radio, not to Galaxia's stations")
+	assert.Nil(t, linkOf(state, "robot-B2"))
+	assert.NotNil(t, linkOf(state, "robot-team"))
+	assert.Empty(t, state.Health)
+	assert.Equal(t, LinkConnected, linkOf(state, "device:esp32-123456").State, "devices still use Galaxia")
+}
+
 func TestSwitchLink(t *testing.T) {
 	controller, _ := simulatedController(t, "fms")
 	controller.Profile.Switch.Driver, controller.Profile.Switch.Address = "hp1700", "10.0.100.3"

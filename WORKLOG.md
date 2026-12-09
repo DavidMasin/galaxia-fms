@@ -2166,3 +2166,11 @@ so a field computer switched off mid-save could be left with half a file. They a
 and swapped in, so the file is always the old one or the new one; should the swap be refused (a virus scanner
 holding the file), the file is written in place as before. Test: `TestWriteFileAtomic`. gofmt, vet, fieldctl and
 both apps' tests, race on fieldctl, the Windows build.
+
+## 2026-12-09 Twenty-fifth pass: the driver station app closing without a word
+
+The driver station app has no console, and when its settings file did not read (a typo made editing it by hand),
+or its port was taken, it ended at once with the reason only in its log: on Windows it just did not open. It now
+says why in a message box, as the field app does, and for the settings names the file and what deleting it costs
+(approving the stop panel in Galaxia again). Checked by starting it with a broken settings file. vet, dsctl and
+app tests, the Windows build.

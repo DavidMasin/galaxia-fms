@@ -30,3 +30,6 @@ func PressSpace() {}
 
 // Supported says whether this computer can arrange windows.
 const Supported = false
+
+// ShowError has no dialog away from Windows; the log has the message.
+func ShowError(title, message string) {}

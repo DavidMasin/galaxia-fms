@@ -625,7 +625,7 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			case err != nil:
 				step.State = StepFailed
 				step.Error = err.Error()
-				if ctx.Err() != nil {
+				if ctx.Err() != nil && !errors.Is(err, errFlashingOn) {
 					step.Error = "Cancelled."
 				}
 			default:

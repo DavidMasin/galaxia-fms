@@ -291,11 +291,19 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 				fraction)
 		})
 	if err != nil {
+		if ctx.Err() != nil {
+			// The radio has the image and goes on flashing whatever happens here.
+			return errFlashingOn
+		}
 		return err
 	}
 	controller.log(step, "Back after %s, running %s.", time.Since(start).Round(time.Second), status.Version)
 	return nil
 }
+
+// errFlashingOn is a change stopped after the radio took its firmware, which it flashes all the same.
+var errFlashingOn = errors.New("Cancelled, but the radio had already taken the new firmware and is flashing it: " +
+	"leave it powered and plugged in, and wait about three minutes before running a mode")
 
 func (controller *Controller) configureTeamAccessPoint(ctx context.Context, step *Step, mode *ModeConfig) error {
 	config := *mode.Radio.TeamAccessPoint

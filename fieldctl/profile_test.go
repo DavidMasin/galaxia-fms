@@ -85,3 +85,16 @@ func TestDriverStationModeSharesFmsRadio(t *testing.T) {
 	loaded.Modes["normal"].RadioFrom = "nope"
 	assert.ErrorContains(t, loaded.Validate(), "is not another mode")
 }
+
+func TestValidateTheRadiosTeamNetwork(t *testing.T) {
+	profile := DefaultProfile()
+	assert.Nil(t, profile.Validate())
+	profile.Modes["normal"].Radio.TeamAccessPoint.TeamNumber = 0 // an emptied number field on Setup
+	assert.Nil(t, profile.Validate(), "a profile on disk still loads")
+	assert.ErrorContains(t, profile.ValidateEdit(), "team number must be 1 to 25599, not 0")
+	profile.Modes["normal"].Radio.TeamAccessPoint.TeamNumber = 5987
+	profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "short"
+	assert.ErrorContains(t, profile.ValidateEdit(), "a WPA key has 8 to 63 characters")
+	profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "long-enough"
+	assert.Nil(t, profile.ValidateEdit())
+}

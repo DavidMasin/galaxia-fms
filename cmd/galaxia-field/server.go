@@ -451,7 +451,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 		// Choosing the 1700 moves the field network to VLAN 1, where its own address is.
 		updated.UseHP1700()
 	}
-	if err := updated.Validate(); err != nil {
+	if err := updated.ValidateEdit(); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}

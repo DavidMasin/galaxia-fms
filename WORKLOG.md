@@ -2045,3 +2045,11 @@ SDK's reconnects and the field app's Galaxia login errors were read and left as 
 In the field app, a robot's stages (driver station, robot radio, robot code) hid everything after the first one not
 done, so a robot switched on before its driver station showed its radio as waiting though the field radio had it.
 Each stage now shows what it is. Test: `TestRobotStages`. gofmt, vet, `go test ./...`, the Windows build.
+
+## 2026-12-09 Tenth pass: the radio's team on Setup
+
+Emptying the team number on the field app's Setup saved team 0, and normal mode then asked the radio for team 0's
+network at the next change, which no robot radio joins. Setup now refuses a team number outside 1 to 25599 and a
+WPA key outside 8 to 63 characters (`ValidateEdit`); a profile already on disk is not refused for them, so the app
+still starts. Test: `TestValidateTheRadiosTeamNetwork`. The field app's pages were also checked for keys read under
+the wrong name (the Screens tab bug of the third pass); none were left.

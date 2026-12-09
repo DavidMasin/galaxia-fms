@@ -55,12 +55,12 @@ jobs:
           bundle windows amd64
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
-          cp tools/start-simulation.bat galaxia-fms/
+          cp tools/start-simulation.bat tools/simulation-address.ps1 galaxia-fms/
           mkdir galaxia-fms/firmware
           printf 'Put the VH-109 firmware images (.img.enc) from Vivid-Hosting here: the practice access point one and the\nordinary radio one. See docs/field-modes.md.\n' > galaxia-fms/firmware/README.txt
           zip -qr -X "galaxia-fms.$version.windows.x64.zip" galaxia-fms
           mkdir apps
-          cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe galaxia-fms/start-simulation.bat apps/
+          cp galaxia-fms/galaxia-field.exe galaxia-fms/galaxia-ds.exe galaxia-fms/start-simulation.bat galaxia-fms/simulation-address.ps1 apps/
           # The mock SystemCore kit: the scripts with the voltage program built for a Raspberry Pi 5, and the
           # setup program that puts both on an SD card or into the SystemCore image, which carries them inside.
           rm -rf galaxia-mock-systemcore
@@ -84,4 +84,4 @@ jobs:
               > "$notes"
           fi
           gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes-file "$notes" \
-            galaxia-fms.*.zip galaxia-mock-systemcore.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe apps/galaxia-sc-setup.exe apps/start-simulation.bat
+            galaxia-fms.*.zip galaxia-mock-systemcore.*.zip apps/galaxia-field.exe apps/galaxia-ds.exe apps/galaxia-sc-setup.exe apps/start-simulation.bat apps/simulation-address.ps1

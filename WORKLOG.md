@@ -1929,3 +1929,12 @@ image's `config.txt` lines and services. `go test ./...`, vet, gofmt, shellcheck
 **Not checked.** A start on a real Pi. The 2027.1.0 images David will use could not be found from here (only
 beta15 was reachable), so that they are laid out the same is an assumption. What `limelight_iodaemon` and the
 other image services do on a Pi without the board's hardware is unknown.
+
+## 2026-12-09 Driver station link in the one-computer simulation
+
+David ran `start-simulation.bat` and Match Play showed team 5987's DS box grey. The FRC and FIRST Driver Stations
+look for the FMS at 10.0.100.5 only, and his computer has no such address, so the driver station never connects
+(Galaxia with `-dev` listens on every address, but nothing reaches it). `tools/simulation-address.ps1` adds
+10.0.100.5 to the adapter with the default route (as administrator, active store only, skip-as-source, /32, DHCP
+coexistence turned on where the adapter uses DHCP) and `-Remove` takes it off; `start-simulation.bat` runs it first,
+and the release ships it beside the .bat. Not tried on Windows from here.

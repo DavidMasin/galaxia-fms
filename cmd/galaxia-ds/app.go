@@ -370,7 +370,10 @@ func (a *app) joinField() {
 	}
 	a.panel.SetBound(true)
 	a.lastJoin = key
-	a.message = ""
+	if strings.HasPrefix(a.message, stopPanelProblem) {
+		// Only the stop panel's own problem is over: a message about this computer's address still stands.
+		a.message = ""
+	}
 	if len(joined.SharedWith) > 0 {
 		// Each driver station app starts on R1: one left there stops another station's robot, not its own.
 		a.message = fmt.Sprintf("%sthe stop panel of %s is also on %s: set each driver station app to the "+

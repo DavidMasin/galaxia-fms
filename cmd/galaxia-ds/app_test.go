@@ -186,3 +186,38 @@ func TestWithNoBeaconTheFmsComputerIsTried(t *testing.T) {
 	assert.Equal(t, []string{"10.0.100.5:8770"}, a.fieldCandidates(nil),
 		"a station's own network does not pass the beacon, but reaches the FMS computer")
 }
+
+// The field key typed on the page while the field is polled: run with -race.
+func TestTheFieldKeyChangesWhileTheFieldIsPolled(t *testing.T) {
+	a := testApp(t)
+	seen := make(chan string, 100)
+	field := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case seen <- r.Header.Get("X-Field-Key"):
+		default:
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer field.Close()
+	address := strings.TrimPrefix(field.URL, "http://")
+	routes := a.routes()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 20; i++ {
+			request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/field-key",
+				strings.NewReader(`{"key":"k`+string(rune('a'+i))+`"}`))
+			routes.ServeHTTP(httptest.NewRecorder(), request)
+		}
+	}()
+	for i := 0; i < 20; i++ {
+		assert.NoError(t, a.fieldRequestAt(t.Context(), address, http.MethodGet, "/api/state", nil, nil))
+	}
+	<-done
+	assert.NoError(t, a.fieldRequestAt(t.Context(), address, http.MethodGet, "/api/state", nil, nil))
+	var last string
+	for len(seen) > 0 {
+		last = <-seen
+	}
+	assert.Equal(t, "kt", last)
+}

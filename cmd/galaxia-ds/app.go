@@ -189,8 +189,11 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	if a.settings.FieldKey != "" {
-		request.Header.Set("X-Field-Key", a.settings.FieldKey)
+	a.mutex.Lock() // the key can be changed from the page while the field is polled
+	key := a.settings.FieldKey
+	a.mutex.Unlock()
+	if key != "" {
+		request.Header.Set("X-Field-Key", key)
 	}
 	response, err := a.client.Do(request)
 	if err != nil {

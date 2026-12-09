@@ -2382,3 +2382,11 @@ Run through fms, fms-ds and normal on the simulated field, every step done and e
 normal mode the simulated radio said it ran ordinary firmware "1.2.9", the practice access point's release, where
 the real field runs the ordinary VH-109 firmware 2.0.1. It now says the release the app knows for that firmware.
 fieldctl and field app tests.
+
+## 2026-12-09 Forty-ninth pass: the field key read without the lock in the driver station app
+
+The driver station app polls the field app every 1.5 s and sends the field key with each request, reading it from
+the settings without the lock that the page's "field key" save writes it under. A key typed while the field was
+polled was a data race (the race detector shows it; at worst a torn read of the key). It is now read under the lock.
+Test: `TestTheFieldKeyChangesWhileTheFieldIsPolled`, which fails with the race detector before the fix and passes
+after. DS app and dsctl tests with the race detector, vet, the Windows build.

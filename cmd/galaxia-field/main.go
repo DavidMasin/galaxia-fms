@@ -86,7 +86,7 @@ func main() {
 	go controller.Run(ctx)
 	go fieldctl.Broadcast(ctx, func() fieldctl.Beacon {
 		return fieldctl.Beacon{App: "galaxia-field", FieldName: profile.FieldName, Port: *port,
-			Mode: controller.State().Mode}
+			Mode: controller.State().Mode, Simulated: *simulate}
 	})
 
 	s := &server{controller: controller, profile: profile, recipeDir: recipeDir}

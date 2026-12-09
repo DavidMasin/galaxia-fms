@@ -237,3 +237,15 @@ func TestTheFieldKeyChangesWhileTheFieldIsPolled(t *testing.T) {
 	}
 	assert.Equal(t, "kt", last)
 }
+
+// A simulated field app is joined only on this computer, never from another computer of the field network.
+func TestASimulatedFieldElsewhereIsNotJoined(t *testing.T) {
+	_, local, _ := net.ParseCIDR("10.0.100.20/24")
+	local.IP = net.ParseIP("10.0.100.20").To4()
+	own := []*net.IPNet{local}
+	assert.True(t, takeBeacon(fieldctl.Beacon{Address: "10.0.100.5:8770"}, own), "the real field app")
+	assert.False(t, takeBeacon(fieldctl.Beacon{Address: "10.0.100.7:8770", Simulated: true}, own),
+		"a laptop on the field network trying the app")
+	assert.True(t, takeBeacon(fieldctl.Beacon{Address: "10.0.100.20:8770", Simulated: true}, own), "this computer")
+	assert.True(t, takeBeacon(fieldctl.Beacon{Address: "127.0.0.1:8770", Simulated: true}, own), "this computer")
+}

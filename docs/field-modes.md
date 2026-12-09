@@ -502,7 +502,9 @@ linked robot's Driver Station reports 0 V, Galaxia reads the voltage from the ro
 
 `galaxia-field.exe -simulate` runs against a pretend field (its own profile, `galaxia-field-simulated.yaml`): the
 radio takes a few seconds to "flash" and comes back on the other firmware, and the switch answers like a ProCurve.
-Nothing on the network is touched. The driver station app runs on any computer; away from Windows its screens are
+Nothing on the network is touched. Its beacon says it is simulated, and driver station apps on other computers
+ignore it, so trying the app on a laptop on the field network never draws the real driver stations to it (one on
+the same computer finds it as usual). The driver station app runs on any computer; away from Windows its screens are
 pretend.
 
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the

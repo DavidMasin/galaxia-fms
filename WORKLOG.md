@@ -2607,3 +2607,12 @@ In `-simulate` mode (which reads galaxia-field-simulated.yaml) that overwrote th
 simulated one, and with `-profile other.yaml` the save went to the wrong file. The save, and the path Setup shows,
 now use the file the profile was read from (new `Profile.Path`). Test: TestTheSimulatedSetupSavesToItsOwnFile, which
 fails on the old code. Field app and fieldctl tests, race, Windows build.
+
+## 2026-12-09 Seventy-fourth pass: driver stations do not follow a simulated field
+
+The simulated field app broadcast the same beacon as the real one, so a driver station app anywhere on the field
+network could pick a laptop running `-simulate` as its field and bind its stop panel there. The beacon now carries
+`simulated`, and the driver station app takes a simulated beacon only from its own computer, so the one-computer
+simulation still works (checked: galaxia-ds with no typed address found the local simulator). Test:
+TestASimulatedFieldElsewhereIsNotJoined. docs/field-modes.md says so. Driver station apps built before this still
+follow any beacon, so rebuild them too.

@@ -74,6 +74,10 @@ While it is on, the FMS's E-stops and A-stops do nothing: the driver station app
 Station's space bar instead, and Match Play says that the driver stations are in control. A profile saved before
 this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
+The field app's Connections panel and Network tab show the robots as off in this mode, not as waiting for their
+driver stations: Galaxia turns the driver stations away on purpose, so it cannot see them. Each Driver Station shows
+its own robot's link.
+
 **Why the VLANs stay.** It is the same firmware as FMS mode, so nothing is flashed between the two. What decides who
 enables a robot is whether its Driver Station reaches the FMS: one that opens its connection to `10.0.100.5` hands
 enabling to the FMS, one that cannot runs on its own. The VLANs do not decide that, and taking them away would not
@@ -463,7 +467,8 @@ start the one asked for; started the same way, it only brings up the running one
 To try the whole set on one computer, double-click `start-simulation.bat` beside the .exe files (it is in the
 Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (then http://localhost:8080),
 `galaxia-field.exe -simulate` and `galaxia-ds.exe`. In PowerShell, start each with `.\` in front. The simulated
-field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080.
+field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080, so its robots and driver
+stations are pretend too: whether your Driver Station linked shows on Match Play at http://localhost:8080.
 
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,

@@ -213,8 +213,13 @@ func (controller *Controller) checkingLink(id, kind, name, target string) {
 	})
 }
 
-// trackRobots follows each station's robot from Galaxia's health; with Galaxia not answering, they are off.
-func (controller *Controller) trackRobots(health []StationHealth, err error) {
+// dsInControlReason is why a robot shows no link while the driver stations are in control.
+const dsInControlReason = "The driver stations are in control: Galaxia turns them away on purpose, so it does not " +
+	"see this robot. Its own Driver Station shows whether it is linked."
+
+// trackRobots follows each station's robot from Galaxia's health; with Galaxia not answering, they are off. While
+// the driver stations are in control (dsInControl), Galaxia turns them away, so their robots are off, not trying.
+func (controller *Controller) trackRobots(health []StationHealth, err error, dsInControl bool) {
 	controller.linkUpdate(func(all links, now time.Time) {
 		seen := map[string]bool{}
 		if err == nil {
@@ -226,6 +231,10 @@ func (controller *Controller) trackRobots(health []StationHealth, err error) {
 				seen[id] = true
 				link := all.get(id, "robot", fmt.Sprintf("Robot %d", station.Team),
 					StationTitle(stationIds[station.Station]), "Galaxia waits for it through its driver station")
+				if dsInControl && !station.DriverStation {
+					link.off(dsInControlReason, now)
+					continue
+				}
 				stages, why := robotStages(station)
 				link.report(why, false, now)
 				link.Stages = stages

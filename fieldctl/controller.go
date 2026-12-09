@@ -390,12 +390,13 @@ func (controller *Controller) Refresh(ctx context.Context) {
 func (controller *Controller) refreshHealth(ctx context.Context) {
 	controller.mutex.Lock()
 	running := controller.state.Fms.Running
+	mode := controller.Profile.Modes[controller.state.Mode]
 	controller.mutex.Unlock()
 	if !running {
 		return
 	}
 	health, err := controller.Hardware.StationHealth(ctx)
-	controller.trackRobots(health, err)
+	controller.trackRobots(health, err, mode != nil && mode.DriverStationsInControl())
 	if err != nil {
 		return
 	}

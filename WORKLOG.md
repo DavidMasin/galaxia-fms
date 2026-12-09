@@ -1938,3 +1938,12 @@ look for the FMS at 10.0.100.5 only, and his computer has no such address, so th
 10.0.100.5 to the adapter with the default route (as administrator, active store only, skip-as-source, /32, DHCP
 coexistence turned on where the adapter uses DHCP) and `-Remove` takes it off; `start-simulation.bat` runs it first,
 and the release ships it beside the .bat. Not tried on Windows from here.
+
+## 2026-12-09 Robots in "driver stations in control" mode
+
+In the simulated field app, set to FMS mode with the driver stations in control, Robot 5987 showed "Trying to
+connect: waiting for team 5987's driver station to connect to Galaxia" and never got further. In that mode Galaxia
+turns driver stations away on purpose, so it can never see them, on the real field too. The robots' links are now off
+in that mode, with the reason. The simulated field app's map is pretend (it does not see the real Driver Station);
+the docs now say to look at Match Play for that. Test: `TestRobotsAreOffWhileDriverStationsAreInControl` (fails
+before the change); `go test ./fieldctl ./cmd/...`.

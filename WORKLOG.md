@@ -2341,3 +2341,12 @@ looking for beginning of value" instead of saying to make an API token. Now the 
 redirects, and a redirect to the login page gives the same message as a 401; with a token set, it says Galaxia did
 not take that token. Test: `TestFmsSaysWhenItWantsALogin`. gofmt, vet, fieldctl and field app tests with the race
 detector, the Windows build.
+
+## 2026-12-09 Forty-fourth pass: a mode change when Galaxia does not say whether a match is running
+
+Before a mode change the field app asks Galaxia whether a match is under way, since moving the VLANs or flashing
+the radio would cut every robot off mid-match. When Galaxia ran but did not answer that (logins on and no token in
+the field app, or Galaxia too slow to answer), the field app counted it as no match and let the change go ahead.
+Now a change to another mode is refused while Galaxia runs and does not say, with Galaxia's own reason and what to
+do (close Galaxia, or fix that). Test: `TestAGalaxiaThatDoesNotSayStopsAChange`. gofmt, vet, fieldctl and app tests
+with the race detector, the Windows build.

@@ -469,13 +469,23 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 
 // liveMatchRunning asks Galaxia, if it runs, whether a match is under way now.
 func (controller *Controller) liveMatchRunning() bool {
+	running, err := controller.liveMatchState()
+	return err == nil && running
+}
+
+// liveMatchState asks Galaxia, if it runs, whether a match is under way now, and says when Galaxia runs but does not
+// say (it wants a login the field app has no token for, say).
+func (controller *Controller) liveMatchState() (bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if !controller.Hardware.FmsRunning(ctx) {
-		return false
+		return false, nil
 	}
 	status, err := controller.Hardware.FieldStatus(ctx)
-	return err == nil && status != nil && status.MatchRunning
+	if err != nil {
+		return false, err
+	}
+	return status != nil && status.MatchRunning, nil
 }
 
 // blocker says what keeps a mode change from starting, found before anything is touched. Running the mode the field
@@ -571,8 +581,14 @@ func (controller *Controller) start(target string, undo bool) error {
 	}
 	// The match state the blocker goes by is as old as the last look at the field, a few seconds: a match started
 	// since must still stop a change that would cut its robots off, so Galaxia is asked now.
-	matchRunning := controller.liveMatchRunning()
+	matchRunning, matchErr := controller.liveMatchState()
 	controller.mutex.Lock()
+	if matchErr != nil && controller.state.Mode != target {
+		// Not knowing is not the same as no match: a change could cut the robots off in the middle of one.
+		controller.mutex.Unlock()
+		return fmt.Errorf("Galaxia is running, but the field app cannot tell whether a match is under way, so the "+
+			"field is left as it is (%v). Close Galaxia, or fix that, and try again", matchErr)
+	}
 	if matchRunning {
 		controller.matchRunning = true
 	}

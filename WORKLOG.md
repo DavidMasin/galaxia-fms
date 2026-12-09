@@ -2375,3 +2375,10 @@ holds port 8080; then the field app never started Galaxia ("already running"), a
 errors about Galaxia's answers. Now only Galaxia's own answers count (its JSON list of games, or its JSON refusal
 when logins are on), and starting Galaxia while another program answers there says so: close it, or give Galaxia
 another port. Test: `TestProbeFmsKnowsGalaxia`. gofmt, vet, fieldctl tests with the race detector, Windows build.
+
+## 2026-12-09 Forty-eighth pass: the simulated radio's ordinary firmware version
+
+Run through fms, fms-ds and normal on the simulated field, every step done and every link as expected, but in
+normal mode the simulated radio said it ran ordinary firmware "1.2.9", the practice access point's release, where
+the real field runs the ordinary VH-109 firmware 2.0.1. It now says the release the app knows for that firmware.
+fieldctl and field app tests.

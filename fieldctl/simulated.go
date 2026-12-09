@@ -341,7 +341,7 @@ func (radio *simulatedRadio) Status(ctx context.Context) (*RadioStatus, error) {
 		return &RadioStatus{Version: "VH-109_AP_PRACTICE_1.2.9", Status: "ACTIVE", Channel: 5,
 			StationStatuses: map[string]*RadioLinkState{"red1": {Ssid: "5987", IsLinked: true}}}, nil
 	}
-	status := &RadioStatus{Version: "1.2.9", Status: "ACTIVE", Mode: "TEAM_ROBOT_RADIO", TeamNumber: 1}
+	status := &RadioStatus{Version: RadioFirmwareVersion, Status: "ACTIVE", Mode: "TEAM_ROBOT_RADIO", TeamNumber: 1}
 	if sim.teamAp != nil {
 		status.Mode, status.TeamNumber = "TEAM_ACCESS_POINT", sim.teamAp.TeamNumber
 	}

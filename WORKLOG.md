@@ -1890,3 +1890,13 @@ here: that its boot partition is at `/boot/firmware` or `/boot` and that its sys
 assumptions (the fallback is running `setup.sh` by hand, as the README says). The Windows build of the setup
 program compiles but was only run on Linux. Whether the FMS computer can reach port 6810 on a robot in FMS mode
 depends on the field's routing, which was not tried.
+
+## 2026-12-09 Mock SystemCore: nothing depends on the CANivore's name
+
+David's CANivore is not called `reefmaster` (the name in his earlier bring-up notes) and he does not remember its
+name. The kit never used the name, only the README did. The README now tells robot code to use `new CANBus("*")`,
+Phoenix 6's way of saying any CANivore, and `galaxia-sc check` (so `check.txt` on the card too) prints what the
+plugged-in CANivore tells the Pi over USB: its product text, serial number and CAN interface.
+
+**Checked.** shellcheck, and the check and status commands run on a computer with no CANivore. **Not checked:**
+with a CANivore attached, so what its USB product text holds is not known yet.

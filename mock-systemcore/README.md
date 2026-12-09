@@ -145,7 +145,9 @@ address, the Driver Station link and the voltage. Every failure says what to do.
 ## 6. Robot code
 
 - The HAT's buses are `CANBus.systemcore(0)` (CAN_0, `can_s0`) and `CANBus.systemcore(1)` (CAN_1, `can_s1`). The
-  CANivore is `new CANBus("<its name>")`, the name Phoenix Tuner shows (yours is `reefmaster`).
+  CANivore is `new CANBus("*")`, which means whichever CANivore is plugged in, so the code does not depend on
+  its name. `new CANBus("<name>")` with the name Phoenix Tuner X shows (and can change) works too, as does its
+  serial number. `galaxia-sc check` prints what the plugged-in CANivore tells the Pi about itself.
 - Deploy as before. Once the Pi is behind the radio, the deploy finds it at 10.TE.AM.2.
 - The kit leaves the Pi's hostname alone, because the image reads its own team number from it.
 

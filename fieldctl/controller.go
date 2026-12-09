@@ -81,6 +81,8 @@ type ModeView struct {
 	Blocker string `json:"blocker,omitempty"`
 	// The driver stations enable their own robots; the FMS's stops do nothing.
 	DriverStationsInControl bool `json:"driverStationsInControl,omitempty"`
+	// The mode starts Galaxia and its driver stations connect to it; otherwise robots do not go through Galaxia.
+	UsesFms bool `json:"usesFms,omitempty"`
 }
 
 type RadioView struct {
@@ -344,7 +346,9 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	var clients *FmsClients
 	matchRunning := false
 	if fms.Running {
-		health, _ = controller.Hardware.StationHealth(ctx)
+		if all, err := controller.Hardware.StationHealth(ctx); err == nil {
+			health = stationsInUse(profile.Modes[mode], all)
+		}
 		clients, _ = controller.Hardware.FmsClients(ctx)
 		if status, err := controller.Hardware.FieldStatus(ctx); err == nil && status != nil {
 			matchRunning = status.MatchRunning
@@ -381,9 +385,34 @@ func (controller *Controller) Refresh(ctx context.Context) {
 			state.Modes = append(state.Modes, ModeView{
 				Id: id, Title: m.Title, Description: m.Description, Color: m.Color,
 				Blocker: controller.blocker(id, mode), DriverStationsInControl: m.DriverStationsInControl(),
+				UsesFms: m.Fms == "start",
 			})
 		}
 	})
+}
+
+// usesGalaxiaStations says whether robots connect through Galaxia's stations in a mode: only where the mode starts
+// Galaxia. In normal mode the robot links to the field radio as a plain access point and its driver station talks to
+// it directly, so a match still loaded in a Galaxia left running would show robots waiting for ever. A mode not
+// known yet (nil) is given the benefit of the doubt.
+func usesGalaxiaStations(mode *ModeConfig) bool {
+	return mode == nil || mode.Fms == "start"
+}
+
+// stationsInUse keeps the stations Galaxia's health is about in a mode: all of them where the mode uses Galaxia's
+// stations, and otherwise only those whose driver station has connected to Galaxia all the same, which Galaxia then
+// does control.
+func stationsInUse(mode *ModeConfig, health []StationHealth) []StationHealth {
+	if usesGalaxiaStations(mode) {
+		return health
+	}
+	var kept []StationHealth
+	for _, station := range health {
+		if station.DriverStation {
+			kept = append(kept, station)
+		}
+	}
+	return kept
 }
 
 // refreshHealth reads the stations' health from Galaxia while it runs.
@@ -396,6 +425,8 @@ func (controller *Controller) refreshHealth(ctx context.Context) {
 		return
 	}
 	health, err := controller.Hardware.StationHealth(ctx)
+	// Galaxia may still be running from FMS mode in normal mode, with a match loaded whose teams never connect to it.
+	health = stationsInUse(mode, health)
 	controller.trackRobots(health, err, mode != nil && mode.DriverStationsInControl())
 	if err != nil {
 		return

@@ -1,0 +1,91 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/stretchr/testify/assert"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func testApp(t *testing.T) *app {
+	settings, err := loadSettings(filepath.Join(t.TempDir(), "galaxia-ds.yaml"))
+	assert.Nil(t, err)
+	a := newApp(settings, 0)
+	a.client.Timeout = 300 * time.Millisecond
+	return a
+}
+
+func TestFieldCandidatesPreferWhatAnsweredThenLocalNetworks(t *testing.T) {
+	a := testApp(t)
+	now := time.Now()
+	for _, address := range []string{"192.168.69.5:8770", "10.0.100.5:8770", "10.0.100.6:8770"} {
+		a.discovered[address] = fieldctl.Beacon{Address: address}
+	}
+	a.heard["192.168.69.5:8770"] = now
+	a.heard["10.0.100.5:8770"] = now.Add(-time.Second)
+	a.heard["10.0.100.6:8770"] = now.Add(-2 * time.Second)
+	_, local, _ := net.ParseCIDR("10.0.100.20/24")
+
+	assert.Equal(t, []string{"10.0.100.5:8770", "10.0.100.6:8770", "192.168.69.5:8770"},
+		a.fieldCandidates([]*net.IPNet{local}), "this computer's own network first, newest first")
+	a.answered = "10.0.100.6:8770"
+	assert.Equal(t, "10.0.100.6:8770", a.fieldCandidates([]*net.IPNet{local})[0], "keep the one that answered")
+	assert.Equal(t, "10.0.100.6:8770", a.fieldAddressLocked())
+	a.settings.Field = "10.0.100.5:8770"
+	assert.Equal(t, []string{"10.0.100.5:8770"}, a.fieldCandidates(nil), "an address typed in is the only one")
+}
+
+func TestPollFieldFindsTheAddressThatAnswers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(fieldctl.FieldState{FieldName: "Galaxia field", Mode: "fms"})
+	}))
+	defer server.Close()
+	working := strings.TrimPrefix(server.URL, "http://")
+	// A field app address heard more recently that cannot be reached from here.
+	unreachable := "127.0.0.1:1"
+
+	a := testApp(t)
+	a.discovered[working] = fieldctl.Beacon{Address: working}
+	a.heard[working] = time.Now().Add(-time.Second)
+	a.discovered[unreachable] = fieldctl.Beacon{Address: unreachable}
+	a.heard[unreachable] = time.Now()
+	for i := 0; i < 3; i++ {
+		a.pollField(context.Background())
+		assert.True(t, a.field.Found)
+		assert.Equal(t, working, a.field.Address)
+		assert.Equal(t, working, a.fieldAddress())
+	}
+}
+
+func TestNoFieldSaysHowToReachIt(t *testing.T) {
+	a := testApp(t)
+	a.pollField(context.Background())
+	assert.False(t, a.field.Found)
+	assert.Contains(t, a.field.Error, "type its address")
+}
+
+func TestStopsGoThroughTheFmsOnlyWhereItEnablesTheRobot(t *testing.T) {
+	url := "http://10.0.100.5:8080"
+	state := func(mode string) *fieldctl.FieldState {
+		return &fieldctl.FieldState{Mode: mode, Fms: fieldctl.FmsView{Running: true, DriverStationUrl: url},
+			Modes: []fieldctl.ModeView{{Id: "fms", UsesFms: true},
+				{Id: "fms-ds", UsesFms: true, DriverStationsInControl: true}, {Id: "normal"}}}
+	}
+	assert.Equal(t, url, stopsThroughFms(state("fms"), nil, "R1"))
+	assert.Equal(t, "", stopsThroughFms(state("fms-ds"), nil, "R1"))
+	assert.Equal(t, "", stopsThroughFms(state("normal"), nil, "R1"), "Galaxia left running does not drive the robot")
+	normal := state("normal")
+	normal.Health = []fieldctl.StationHealth{{Station: "R1", Team: 5987, DriverStation: true}}
+	assert.Equal(t, url, stopsThroughFms(normal, nil, "R1"), "unless the driver station connected to it")
+	assert.Equal(t, "", stopsThroughFms(normal, nil, "B2"))
+	stopped := state("fms")
+	stopped.Fms.Running = false
+	assert.Equal(t, "", stopsThroughFms(stopped, nil, "R1"))
+}

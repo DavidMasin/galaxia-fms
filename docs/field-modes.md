@@ -71,7 +71,10 @@ reach the FMS runs on its own. Switching between it and FMS mode only flips that
 switch are already right. Load a match with your team in its station, so the access point has the team's network.
 
 While it is on, the FMS's E-stops and A-stops do nothing: the driver station app's E-STOP presses the Driver
-Station's space bar instead, and Match Play says that the driver stations are in control. A profile saved before
+Station's space bar instead, and Match Play says that the driver stations are in control. A match can still be
+started, for its timer and score: since Galaxia cannot see the robots through their driver stations, a robot counts
+as connected once the access point says its radio is linked (or, if Galaxia does not set up the access point, once
+its team is in the station). A profile saved before
 this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
 The field app's Connections panel and Network tab show the robots as off in this mode, not as waiting for their

@@ -1947,3 +1947,38 @@ turns driver stations away on purpose, so it can never see them, on the real fie
 in that mode, with the reason. The simulated field app's map is pretend (it does not see the real Driver Station);
 the docs now say to look at Match Play for that. Test: `TestRobotsAreOffWhileDriverStationsAreInControl` (fails
 before the change); `go test ./fieldctl ./cmd/...`.
+
+## 2026-12-09 Every status, check and message, in every mode
+
+David asked to go through all the apps for more of the kind of bug found in the simulation today (states that can
+never resolve, messages that mislead, assumptions that hold in one mode only). Fixed:
+
+- **Normal mode with Galaxia left running** (field app). Galaxia still had the match loaded, so its teams showed as
+  robots waiting for their driver stations for ever, though in normal mode the driver station talks to the robot
+  directly. Only stations whose driver station did reach Galaxia are followed in a mode that does not start it. The
+  simulated field now reports what the real one does there (the teams with nothing linked).
+- **Stops in normal mode** (driver station app). With Galaxia left running, the stop panel sent its E-stop to
+  Galaxia, which does not drive the robot in that mode. It now uses the Driver Station's space bar unless that
+  station's driver station is connected to Galaxia.
+- **Finding the field app** (driver station app). The field computer's beacon goes out from each of its addresses
+  (10.0.100.5 and the radio's 192.168.69.5), and the app took one at random. It now keeps the one that answered,
+  prefers its own networks, and tries the next when one does not answer. With nothing heard it says to type the
+  address: the beacon does not reach a driver station in a station's VLAN.
+- **Driver stations in control** (Galaxia, driver station app). A match could never start: every robot counted as
+  not connected, as Galaxia turns the driver stations away. A robot now counts once the access point says its
+  radio is linked. The stop panel no longer shows Galaxia's "DS not on the FMS / no radio / no robot" there, and
+  says why the A-stop is off.
+- **Preflight** (field app). The firmware check failed when the radio already ran the mode's firmware, which the
+  change does not flash. Galaxia's network settings (which the change sets) and a closed firewall (which the change
+  goes through) were "problems that would stop the change"; they are notes now, with their fixes.
+- **Field app pages**. The Screens tab read the driver station address under a key the profile does not have, so
+  its QR codes always used 10.0.100.5:8080; the guide's port 9 and addresses come from the profile now.
+
+New tests (the first was seen to fail before its change): `TestNoStationRobotsInNormalModeWithGalaxiaLeftRunning`,
+`TestStationsInUseKeepsADriverStationThatReachedGalaxiaInNormalMode`, `TestPollFieldFindsTheAddressThatAnswers`,
+`TestStopsGoThroughTheFmsOnlyWhereItEnablesTheRobot`, `TestMatchCanStartWithDriverStationsInControl`,
+`TestPreflightNeedsNoFirmwareFileForTheFirmwareTheRadioRuns`. gofmt, vet, `go test ./...`, the race detector on
+fieldctl, field and the driver station app, the Windows build and the JS tests.
+
+**Not checked.** None of this ran on the real field from here. That a driver station in normal mode never reaches
+Galaxia at 10.0.100.5 is how the networks are laid out, not something seen.

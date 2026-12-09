@@ -806,7 +806,7 @@ function qrButton(url, onclick) {
 }
 
 function renderScreens(profile) {
-  const base = ((profile && profile.fms && profile.fms.driverStationUrl) || "http://10.0.100.5:8080").replace(/\/+$/, "");
+  const base = ((profile && profile.fms && profile.fms.driver_station_url) || "http://10.0.100.5:8080").replace(/\/+$/, "");
   const ssid = "galaxia-devices", password = "galaxia-field";
   $("#screens-how").replaceChildren("Join the Wi-Fi ", el("strong", {}, ssid), " (password ", el("strong", {}, password),
     ") on the TV, laptop or phone, then scan a code or type the address. Displays need no login; referee and " +
@@ -824,6 +824,12 @@ function renderScreens(profile) {
   }));
 }
 
+// fieldAddress is this computer's address on the field network, from FMS mode's static address.
+function fieldAddress(profile) {
+  const fms = profile && profile.modes && profile.modes.fms;
+  return (fms && fms.address && fms.address.kind === "static" && fms.address.ip) || "10.0.100.5";
+}
+
 // ---------------------------------------------------------------- First-run guide
 // Walks through what the field needs once: the adapter, the switch, the radio's password, the firmware, the field
 // devices' Wi-Fi, the firewall and Galaxia's admin password. Each page saves as it goes; Setup has all of it later.
@@ -836,7 +842,7 @@ async function guide(step = 0) {
       el("p", {}, "A few questions, once, and the field can switch modes with one press. Everything here is also on Setup later."),
       field("Field name", bind(["field_name"])),
       field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
-        "This computer gets 10.0.100.5 on it in every mode."))],
+        "This computer gets " + fieldAddress(profile) + " on it in every mode."))],
     () => ["The switch", el("div", {},
       el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +
         "so a mode change lists the clicks to make on that page, and the app reads the switch over SNMP to go on " +
@@ -857,11 +863,13 @@ async function guide(step = 0) {
         el("li", {}, mode.title + ": ", mode.blocker ? el("span", { class: "pill bad" }, mode.blocker)
           : el("span", { class: "pill ok" }, "ready")))))],
     () => ["Field devices and phones", el("div", {},
-      el("p", {}, "Plug a 2.4 GHz Wi-Fi router, set to access point mode, into switch port 9. Name its network ",
+      el("p", {}, "Plug a 2.4 GHz Wi-Fi router, set to access point mode, into switch port " +
+        ((profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9) + ". Name its network ",
         el("strong", {}, "galaxia-devices"), " with the password ", el("strong", {}, "galaxia-field"),
         ", and let it hand out 10.0.100.100 to 10.0.100.199."),
       el("p", { class: "muted" }, "ESP32s and Raspberry Pis running the code in field-devices/ join it as they " +
-        "are, and phones and tablets on it open Galaxia at http://10.0.100.5:8080."))],
+        "are, and phones and tablets on it open Galaxia at " +
+        ((profile.fms && profile.fms.driver_station_url) || "http://10.0.100.5:8080") + "."))],
     () => ["Firewall", el("div", {},
       el("p", { class: "muted" }, "Driver stations, field devices and phones reach this computer through Windows' " +
         "firewall. This adds the rules they need."),

@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
@@ -12,8 +13,10 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -31,10 +34,14 @@ type app struct {
 	mutex      sync.Mutex
 	field      fieldView
 	discovered map[string]fieldctl.Beacon
-	arranged   *arrangement
-	lastJoin   string
-	panelView  *desktop.Window
-	message    string
+	heard      map[string]time.Time
+	// The discovered address that last answered, kept while it does: the field computer broadcasts from each of
+	// its addresses, and only some of them are reachable from here.
+	answered  string
+	arranged  *arrangement
+	lastJoin  string
+	panelView *desktop.Window
+	message   string
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -56,6 +63,7 @@ func newApp(settings *settings, port int) *app {
 	return &app{
 		settings: settings, port: port, panel: dsctl.NewStopPanel(settings.DeviceId, settings.Token),
 		client: &http.Client{Timeout: 4 * time.Second}, discovered: map[string]fieldctl.Beacon{},
+		heard: map[string]time.Time{},
 	}
 }
 
@@ -64,6 +72,7 @@ func (a *app) run(ctx context.Context) {
 		_ = fieldctl.Listen(ctx, func(beacon fieldctl.Beacon) {
 			a.mutex.Lock()
 			a.discovered[beacon.Address] = beacon
+			a.heard[beacon.Address] = time.Now()
 			a.mutex.Unlock()
 		})
 	}()
@@ -84,19 +93,78 @@ func (a *app) run(ctx context.Context) {
 func (a *app) fieldAddress() string {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	return a.fieldAddressLocked()
+}
+
+// errNoField is why there is no field app to talk to. Its beacon is a broadcast, which stays inside one network:
+// a driver station in a station's VLAN in FMS mode does not hear it, and needs the address typed in.
+var errNoField = errors.New("no field app heard on this network yet: type its address (the FMS computer's, " +
+	"port 8770) if this driver station is on a station's own network")
+
+// fieldCandidates lists the addresses to try for the field app, best first: the one typed in, or else the one that
+// last answered, then those on a network of this computer, then the most recently heard. The caller holds the mutex.
+func (a *app) fieldCandidates(local []*net.IPNet) []string {
 	if a.settings.Field != "" {
-		return a.settings.Field
+		return []string{a.settings.Field}
 	}
+	var candidates []string
 	for address := range a.discovered {
-		return address
+		candidates = append(candidates, address)
 	}
-	return ""
+	onLocal := func(address string) bool {
+		host, _, err := net.SplitHostPort(address)
+		ip := net.ParseIP(host)
+		if err != nil || ip == nil {
+			return false
+		}
+		for _, network := range local {
+			if network.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	rank := func(address string) int {
+		switch {
+		case address == a.answered:
+			return 0
+		case onLocal(address):
+			return 1
+		}
+		return 2
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		first, second := candidates[i], candidates[j]
+		if rank(first) != rank(second) {
+			return rank(first) < rank(second)
+		}
+		if !a.heard[first].Equal(a.heard[second]) {
+			return a.heard[first].After(a.heard[second])
+		}
+		return first < second
+	})
+	return candidates
+}
+
+// localNetworks lists this computer's IPv4 networks.
+func localNetworks() []*net.IPNet {
+	var networks []*net.IPNet
+	addresses, _ := net.InterfaceAddrs()
+	for _, address := range addresses {
+		if network, ok := address.(*net.IPNet); ok && network.IP.To4() != nil {
+			networks = append(networks, network)
+		}
+	}
+	return networks
 }
 
 func (a *app) fieldRequest(ctx context.Context, method, path string, body any, result any) error {
-	address := a.fieldAddress()
+	return a.fieldRequestAt(ctx, a.fieldAddress(), method, path, body, result)
+}
+
+func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, body any, result any) error {
 	if address == "" {
-		return fmt.Errorf("no field app found on this network yet")
+		return errNoField
 	}
 	var reader io.Reader
 	if body != nil {
@@ -131,9 +199,31 @@ func (a *app) fieldRequest(ctx context.Context, method, path string, body any, r
 }
 
 func (a *app) pollField(ctx context.Context) {
+	a.mutex.Lock()
+	candidates := a.fieldCandidates(localNetworks())
+	a.mutex.Unlock()
 	state := &fieldctl.FieldState{}
-	err := a.fieldRequest(ctx, http.MethodGet, "/api/state", nil, state)
-	view := fieldView{Address: a.fieldAddress(), Found: err == nil}
+	err := errNoField
+	address := ""
+	for i, candidate := range candidates {
+		if i >= 3 {
+			break // a poll should not take long; the others get their turn once these are forgotten
+		}
+		state = &fieldctl.FieldState{}
+		if err = a.fieldRequestAt(ctx, candidate, http.MethodGet, "/api/state", nil, state); err == nil {
+			address = candidate
+			break
+		}
+		if address == "" {
+			address = candidate
+		}
+	}
+	a.mutex.Lock()
+	if err == nil && a.settings.Field == "" {
+		a.answered = address
+	}
+	a.mutex.Unlock()
+	view := fieldView{Address: address, Found: err == nil}
 	if err != nil {
 		view.Error = err.Error()
 	} else {
@@ -142,18 +232,41 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	a.field = view
 	a.mutex.Unlock()
-	// The stop panel goes through the FMS only while it runs and enables the robots; with the driver stations in
-	// control its E-STOP is the Driver Station's space bar.
-	fmsUrl := ""
-	if err == nil && state.Fms.Running && (state.Change == nil || state.Change.State != "running") {
-		fmsUrl = state.Fms.DriverStationUrl
-		for _, mode := range state.Modes {
-			if mode.Id == state.Mode && mode.DriverStationsInControl {
-				fmsUrl = ""
-			}
+	a.mutex.Lock()
+	station := a.settings.Station
+	a.mutex.Unlock()
+	a.panel.SetFms(stopsThroughFms(state, err, station))
+}
+
+// stopsThroughFms is the FMS address the stop panel sends its stops to, or "" for the Driver Station's space bar.
+// The stops go through the FMS only while it runs and enables this station's robot: not with the driver stations in
+// control, and not in a mode without Galaxia (normal mode, Galaxia left running) unless this station's driver
+// station has connected to it all the same.
+func stopsThroughFms(state *fieldctl.FieldState, err error, station string) string {
+	if err != nil || !state.Fms.Running || (state.Change != nil && state.Change.State == "running") {
+		return ""
+	}
+	var mode *fieldctl.ModeView
+	for i := range state.Modes {
+		if state.Modes[i].Id == state.Mode {
+			mode = &state.Modes[i]
 		}
 	}
-	a.panel.SetFms(fmsUrl)
+	if mode != nil && mode.DriverStationsInControl {
+		return ""
+	}
+	if mode != nil && !mode.UsesFms {
+		connected := false
+		for _, health := range state.Health {
+			if strings.EqualFold(health.Station, station) && health.DriverStation {
+				connected = true
+			}
+		}
+		if !connected {
+			return ""
+		}
+	}
+	return state.Fms.DriverStationUrl
 }
 
 // joinField asks the field app to approve the stop panel and bind it to this station, once per station.
@@ -185,8 +298,11 @@ func (a *app) fieldAddressLocked() string {
 	if a.settings.Field != "" {
 		return a.settings.Field
 	}
-	for address := range a.discovered {
-		return address
+	if _, ok := a.discovered[a.answered]; ok {
+		return a.answered
+	}
+	if candidates := a.fieldCandidates(localNetworks()); len(candidates) > 0 {
+		return candidates[0]
 	}
 	return ""
 }

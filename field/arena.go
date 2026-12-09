@@ -1358,10 +1358,8 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 		if !allianceStation.aStopReset {
 			aStopNotResetStations = append(aStopNotResetStations, station)
 		}
-		if !allianceStation.Bypass {
-			if allianceStation.DsConn == nil || !allianceStation.DsConn.RobotLinked {
-				disconnectedStations = append(disconnectedStations, station)
-			}
+		if !allianceStation.Bypass && !arena.robotConnected(allianceStation) {
+			disconnectedStations = append(disconnectedStations, station)
 		}
 	}
 
@@ -1391,6 +1389,19 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 		)
 	}
 	return conditions
+}
+
+// robotConnected says whether a station's robot is there for a match. With the driver stations in control Galaxia
+// turns them away on purpose, so it can never see the robot through its driver station: the robot counts once the
+// access point Galaxia sets up says its radio is linked, or, without that access point, once a team is in the station.
+func (arena *Arena) robotConnected(station *AllianceStation) bool {
+	if arena.EventSettings.DriverStationsInControl {
+		if station.Team == nil {
+			return false
+		}
+		return !arena.EventSettings.NetworkSecurityEnabled || station.WifiStatus.RadioLinked
+	}
+	return station.DsConn != nil && station.DsConn.RobotLinked
 }
 
 func (arena *Arena) sendDsPacket(auto bool, enabled bool) {

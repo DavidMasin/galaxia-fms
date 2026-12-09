@@ -113,6 +113,22 @@ func TestLinksInNormalMode(t *testing.T) {
 	assert.Nil(t, linkOf(state, "robot-R1"), "no stations without Galaxia")
 }
 
+func TestNoStationRobotsInNormalModeWithGalaxiaLeftRunning(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	ctx := context.Background()
+	assert.NoError(t, hardware.StartFms(ctx))
+	controller.Refresh(ctx)
+	controller.refreshHealth(ctx)
+	state := controller.State()
+
+	assert.Equal(t, "normal", state.Mode)
+	assert.Nil(t, linkOf(state, "robot-R1"), "the robot links to the field radio, not to Galaxia's stations")
+	assert.Nil(t, linkOf(state, "robot-B2"))
+	assert.NotNil(t, linkOf(state, "robot-team"))
+	assert.Empty(t, state.Health)
+	assert.Equal(t, LinkConnected, linkOf(state, "device:esp32-123456").State, "devices still use Galaxia")
+}
+
 func TestSwitchLink(t *testing.T) {
 	controller, _ := simulatedController(t, "fms")
 	controller.Profile.Switch.Driver, controller.Profile.Switch.Address = "hp1700", "10.0.100.3"
@@ -140,4 +156,13 @@ func TestRobotsAreOffWhileDriverStationsAreInControl(t *testing.T) {
 		assert.Equal(t, LinkOff, robot.State, "Galaxia turns the driver stations away on purpose")
 		assert.Contains(t, robot.Error, "driver stations are in control")
 	}
+}
+
+func TestStationsInUseKeepsADriverStationThatReachedGalaxiaInNormalMode(t *testing.T) {
+	health := []StationHealth{{Station: "R1", Team: 5987, DriverStation: true}, {Station: "B2", Team: 1690}}
+	profile := DefaultProfile()
+	assert.Equal(t, health, stationsInUse(profile.Modes["fms"], health))
+	assert.Equal(t, health, stationsInUse(nil, health))
+	assert.Equal(t, health[:1], stationsInUse(profile.Modes["normal"], health),
+		"a driver station Galaxia controls stays; a team that will never connect goes")
 }

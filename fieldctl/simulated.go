@@ -196,13 +196,22 @@ func (sim *SimulatedHardware) StationHealth(ctx context.Context) ([]StationHealt
 	if !sim.fmsRunning {
 		return nil, errors.New("Galaxia FMS is not running")
 	}
-	stations := []StationHealth{{Station: "R1", Team: 5987, DriverStation: !sim.dsControl, RadioLinked: true,
-		RobotLinked: !sim.dsControl, Battery: 12.4, TripTimeMs: 4, SignalNoise: 38}}
+	// With the radio as a plain access point (normal mode) the driver stations talk to their robots directly and
+	// never reach Galaxia, which still has the match loaded: its teams show with nothing linked, as on the real field.
+	linked := !sim.dsControl && usesGalaxiaStations(sim.Profile.Modes[sim.radioMode])
+	stations := []StationHealth{{Station: "R1", Team: 5987, DriverStation: linked, RadioLinked: linked,
+		RobotLinked: linked}}
+	if linked {
+		stations[0].Battery, stations[0].TripTimeMs, stations[0].SignalNoise = 12.4, 4, 38
+	}
+	if sim.dsControl {
+		stations[0].RadioLinked = true // the access point still sees the robot's radio
+	}
 	// Team 1690's driver station is up at Blue 2, and its robot's radio has not linked yet.
 	for _, id := range []string{"R2", "R3", "B1", "B2", "B3"} {
 		station := StationHealth{Station: id}
-		if id == "B2" && !sim.dsControl {
-			station.Team, station.DriverStation = 1690, true
+		if id == "B2" {
+			station.Team, station.DriverStation = 1690, linked
 		}
 		stations = append(stations, station)
 	}

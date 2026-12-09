@@ -2528,3 +2528,12 @@ When the field app started again, it marked every switch port down until its fir
 logged "Link up at 1 Gbps" on the Health tab for every port with a job (radio, this computer, Wi-Fi, each station),
 though none of those cables had gone anywhere. The first read after a start now only learns the links; a link that
 goes or comes after it is logged as before. New test. fieldctl tests with race, app tests, gofmt, vet.
+
+## 2026-12-09 Sixty-fourth pass: the Health tab draws what is happening now
+
+Each row of the Health tab has a timeline of connected, trying and lost. Go writes the current (still open)
+stretch's end as the zero time "0001-01-01", which the page took for a real end, so the stretch going on now was
+never drawn: a radio lost for the last ten minutes showed no red at the end of its bar, and every bar stopped at the
+last change. The page now treats that as "now", as it already did for the switch's read time. Checked in the
+browser against the simulated field: before, each bar's last piece was the previous stretch; now it ends with
+"Connected · 10:23 PM–now". App tests.

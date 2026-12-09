@@ -118,13 +118,13 @@
     const bar = el("div", { class: "health-timeline" });
     for (const segment of item.segments) {
       const from = Math.max(started, new Date(segment.start).getTime());
-      const to = segment.end ? new Date(segment.end).getTime() : started + span;
+      const to = isSet(segment.end) ? new Date(segment.end).getTime() : started + span;
       if (to <= from) continue;
       const left = ((from - started) / span) * 100;
       const width = Math.max(0.25, ((to - from) / span) * 100);
       bar.append(el("i", {
         class: "seg " + segment.state, style: `left:${left}%;width:${width}%`,
-        title: `${segmentName(segment.state)} · ${time(segment.start)}–${segment.end ? time(segment.end) : "now"} (${length((to - from) / 1000)})`,
+        title: `${segmentName(segment.state)} · ${time(segment.start)}–${isSet(segment.end) ? time(segment.end) : "now"} (${length((to - from) / 1000)})`,
       }));
     }
     return bar;

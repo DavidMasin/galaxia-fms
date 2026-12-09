@@ -638,6 +638,12 @@ func (a *app) routes() http.Handler {
 			writeError(w, http.StatusBadRequest, "the settings do not read")
 			return
 		}
+		station, ok := normalizeStation(update.Station)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "the station is R1, R2, R3, B1, B2 or B3")
+			return
+		}
+		update.Station = station
 		a.mutex.Lock()
 		stationChanged := update.Station != a.settings.Station
 		a.settings.Monitor, a.settings.Station = update.Monitor, update.Station

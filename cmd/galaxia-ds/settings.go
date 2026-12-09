@@ -45,6 +45,12 @@ func loadSettings(path string) (*settings, error) {
 	}
 	loaded.path = path
 	loaded.Field = normalizeFieldAddress(loaded.Field) // typed by hand in the file, perhaps without its port
+	// Typed by hand too, perhaps as "r2": the stops, the station buttons and the switch port all go by "R2".
+	if station, ok := normalizeStation(loaded.Station); ok {
+		loaded.Station = station
+	} else {
+		loaded.Station = "R1"
+	}
 	if loaded.DeviceId == "" {
 		host, _ := os.Hostname()
 		loaded.DeviceId = deviceId(host)
@@ -84,4 +90,13 @@ func (s *settings) save() error {
 	}
 	header := "# Galaxia Driver Station settings. Change them in the app, or here.\n"
 	return fieldctl.WriteFileAtomic(s.path, append([]byte(header), data...), 0o600)
+}
+
+// normalizeStation reads a station as R1 to B3, whatever its case and spaces, and says whether it is one.
+func normalizeStation(typed string) (string, bool) {
+	station := strings.ToUpper(strings.TrimSpace(typed))
+	if len(station) == 2 && (station[0] == 'R' || station[0] == 'B') && station[1] >= '1' && station[1] <= '3' {
+		return station, true
+	}
+	return station, false
 }

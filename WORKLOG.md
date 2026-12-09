@@ -2108,3 +2108,13 @@ Every driver station app starts on R1, so two left there both stop R1's robot, o
 panel joins, the field app now reports the other driver stations' stop panels bound to that station, and the driver
 station app asks for each to be set to the station it plays at. Tests: `TestOtherStopPanelsOnTheSameStation`,
 `TestJoiningSaysWhenAnotherStopPanelIsOnTheSameStation`. gofmt, vet, `go test ./...`, the Windows build.
+
+## 2026-12-09 Eighteenth pass: team signs and device lights with the driver stations in control
+
+With the driver stations in control (fms-ds), no driver station reaches Galaxia, yet the team signs still read
+"Connect PC" before every match and the field devices' station lights and the event bus never saw a robot
+connected. They now go by the robot's radio, as the start conditions already do: the sign reads "No Radio" or
+"Ready", and the lights and the bus show the robot connected once its radio is linked. Test:
+`TestTeamSign_DriverStationsInControl` (seen failing before the fix). gofmt, vet, `go test ./...`, race on field, the
+Windows build. Noted, not changed: the setup save replaces the profile while the controller may read it (rare, on
+the field computer only, and refused during a mode change).

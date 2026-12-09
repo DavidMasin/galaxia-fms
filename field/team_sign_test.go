@@ -368,3 +368,23 @@ func TestTeamSign_TeamNumber(t *testing.T) {
 	arena.AllianceStationDisplayMode = "blank"
 	assertSign(false, "     ", whiteColor, "")
 }
+
+func TestTeamSign_DriverStationsInControl(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.Database.CreateTeam(&model.Team{Id: 254})
+	arena.assignTeam(254, "R1")
+	arena.EventSettings.DriverStationsInControl = true
+	arena.EventSettings.NetworkSecurityEnabled = true
+	sign := &TeamSign{isTimer: false}
+	allianceStation := arena.AllianceStations["R1"]
+
+	// No driver station reaches the field, so the sign speaks of the robot's radio, not of a driver station.
+	_, _, rearText := sign.generateTeamNumberTexts(arena, "R1", true, "12:34", "Rear Text")
+	assert.Equal(t, "254         No Radio", rearText)
+	allianceStation.WifiStatus.RadioLinked = true
+	_, _, rearText = sign.generateTeamNumberTexts(arena, "R1", true, "12:34", "Rear Text")
+	assert.Equal(t, "254            Ready", rearText)
+	assert.True(t, arena.deviceSnapshot().Stations["R1"].Connected)
+	allianceStation.WifiStatus.RadioLinked = false
+	assert.False(t, arena.deviceSnapshot().Stations["R1"].Connected)
+}

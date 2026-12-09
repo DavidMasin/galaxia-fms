@@ -147,6 +147,13 @@ function renderField() {
   }
 }
 
+// dsInControl says whether the field is in a mode where each driver station enables its own robot.
+function dsInControl() {
+  const fieldState = state.field && state.field.found && state.field.state;
+  const mode = fieldState && (fieldState.modes || []).find((m) => m.id === fieldState.mode);
+  return !!(mode && mode.driverStationsInControl);
+}
+
 function renderStations() {
   const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
   const key = state.settings.station;
@@ -162,7 +169,8 @@ function renderStations() {
   route.className = "route " + panel.route;
   route.replaceChildren(el("span", { class: "dot" }), {
     fms: `Stops go through Galaxia FMS to ${state.settings.station}`,
-    "driver-station": "No FMS: E-stop presses the Driver Station's space bar",
+    "driver-station": (dsInControl() ? "The driver stations are in control" : "No FMS") +
+      ": E-stop presses the Driver Station's space bar",
     none: "Stops are not linked",
   }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));
 }

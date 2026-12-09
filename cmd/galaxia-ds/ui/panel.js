@@ -35,9 +35,12 @@ async function refresh() {
     document.getElementById("route-text").textContent = routes[data.panel.route];
     document.getElementById("astop").disabled = data.panel.route !== "fms";
     document.getElementById("estop").disabled = data.panel.route === "none";
-    if (data.panel.route !== "fms") document.getElementById("astop-sub").textContent = "Needs FMS mode";
-    const field = data.field && data.field.state;
+    const field = data.field && data.field.found && data.field.state;
     const mode = field && (field.modes || []).find((m) => m.id === field.mode);
+    if (data.panel.route !== "fms") {
+      document.getElementById("astop-sub").textContent = mode && mode.driverStationsInControl
+        ? "Not while the driver stations are in control" : "Needs FMS mode";
+    }
     document.getElementById("field").textContent = mode ? `${field.fieldName} · ${mode.title}` : "Field app not found";
     showHealth(field, data.station);
   } catch (error) {
@@ -51,8 +54,17 @@ setInterval(refresh, 1000);
 function showHealth(field, stationId) {
   const items = [];
   const item = (level, text) => items.push(`<span class="item ${level}"><span class="dot"></span>${text}</span>`);
-  const health = field && (field.health || []).find((station) => station.station === stationId);
-  if (health) {
+  const mode = field && (field.modes || []).find((m) => m.id === field.mode);
+  // With the driver stations in control Galaxia turns them away on purpose, so its health would only say that
+  // nothing is linked: the Driver Station itself shows this robot's link.
+  const dsInControl = !!(mode && mode.driverStationsInControl);
+  const health = !dsInControl && field && (field.health || []).find((station) => station.station === stationId);
+  if (dsInControl) {
+    item("ok", "Driver stations in control: the Driver Station shows the robot's link");
+    if (field.radio && field.radio.reachable) {
+      item(field.radio.linked > 0 ? "ok" : "warn", field.radio.linked + " robot(s) on the field radio");
+    }
+  } else if (health) {
     if (health.team) item("ok", "Team " + health.team);
     item(health.driverStation ? "ok" : "warn", health.driverStation ? "DS linked" : "DS not on the FMS");
     item(health.radioLinked ? "ok" : "bad", health.radioLinked ? "Radio" : "No radio");

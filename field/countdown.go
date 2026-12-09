@@ -112,8 +112,12 @@ func (arena *Arena) startCountdown() {
 	}
 	for _, allianceStation := range arena.AllianceStations {
 		// Save the teams that have successfully connected to the field.
-		if allianceStation.Team != nil && !allianceStation.Team.HasConnected && allianceStation.DsConn != nil &&
-			allianceStation.DsConn.RobotLinked {
+		// With the driver stations in control the field never hears from them; a robot radio linked to the access
+		// point is the connection it can see.
+		linked := allianceStation.DsConn != nil && allianceStation.DsConn.RobotLinked ||
+			arena.EventSettings.DriverStationsInControl && arena.EventSettings.NetworkSecurityEnabled &&
+				allianceStation.WifiStatus.RadioLinked
+		if allianceStation.Team != nil && !allianceStation.Team.HasConnected && linked {
 			allianceStation.Team.HasConnected = true
 			arena.Database.UpdateTeam(allianceStation.Team)
 		}

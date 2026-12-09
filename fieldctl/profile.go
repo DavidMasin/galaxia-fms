@@ -382,7 +382,7 @@ func (profile *Profile) Save() error {
 	}
 	header := "# Galaxia field profile: the field's hardware and what each mode asks of it.\n" +
 		"# Edit it here or from the field app's Setup tab. See docs/field-modes.md.\n"
-	return os.WriteFile(profile.path, append([]byte(header), data...), 0o600)
+	return WriteFileAtomic(profile.path, append([]byte(header), data...), 0o600)
 }
 
 // SetPath says where Save writes, for a profile that was not read from a file.

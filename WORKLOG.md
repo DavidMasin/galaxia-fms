@@ -2157,3 +2157,12 @@ mid-hold (the radio missing one look, or a change starting from another computer
 page and its fill vanished, but the hold went on out of sight and switched the mode a second later, even if the
 button had been let go. A hold now ends when its button leaves the page. Checked in a browser against the
 simulation: a full hold still switches; a hold cut by a new drawing switched before the fix and does not now.
+
+## 2026-12-09 Twenty-fourth pass: saves that a power cut could cut short
+
+The field profile (with the radio's, switch's and Galaxia's passwords), the field's health record and the driver
+station app's settings (its field key, and the token Galaxia approved its stop panel by) were written over in place,
+so a field computer switched off mid-save could be left with half a file. They are now written beside the old file
+and swapped in, so the file is always the old one or the new one; should the swap be refused (a virus scanner
+holding the file), the file is written in place as before. Test: `TestWriteFileAtomic`. gofmt, vet, fieldctl and
+both apps' tests, race on fieldctl, the Windows build.

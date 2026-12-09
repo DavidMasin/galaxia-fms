@@ -52,14 +52,14 @@ can_buses() {
   done
 }
 
-# Prints "name interface" for each CANivore: its name is the end of the USB product text.
+# Prints "interface|product|serial" for each CANivore on USB (interface is empty when its driver did not start).
+# The kit needs none of it: the CANivore keeps its own name, the one Phoenix Tuner X shows and sets.
 canivores() {
-  local device product interface
+  local device interface
   for device in /sys/bus/usb/devices/*; do
     [ "$(cat "$device/idVendor" 2>/dev/null)" = 29ca ] || continue
-    product="$(cat "$device/product" 2>/dev/null)"
     interface="$(ls -d "$device"/*/net/* 2>/dev/null | head -n 1)"
-    echo "${product:-CANivore} ${interface:+$(basename "$interface")}"
+    echo "${interface:+$(basename "$interface")}|$(cat "$device/product" 2>/dev/null)|$(cat "$device/serial" 2>/dev/null)"
   done
 }
 
@@ -146,17 +146,22 @@ check() {
   fi
 
   section "CANivore"
-  local found=0
-  while read -r name interface; do
-    [ -n "$name" ] || continue
+  local found=0 product serial
+  while IFS='|' read -r interface product serial; do
     found=1
     if [ -n "$interface" ]; then
-      pass "$name on USB is $interface ($(cat "/sys/class/net/$interface/operstate" 2>/dev/null)), $(cat "/sys/class/net/$interface/statistics/rx_packets" 2>/dev/null) frames received"
+      pass "a CANivore is on USB as $interface ($(cat "/sys/class/net/$interface/operstate" 2>/dev/null)), $(cat \
+        "/sys/class/net/$interface/statistics/rx_packets" 2>/dev/null) frames received"
     else
-      warn "$name is on USB but has no CAN interface: its driver did not start (lsmod | grep canivore)"
+      warn "a CANivore is on USB but has no CAN interface: its driver did not start (lsmod | grep canivore)"
     fi
+    note "USB says: ${product:-no product text}, serial ${serial:-unknown}"
   done < <(canivores)
-  [ "$found" = 1 ] || note "no CANivore on USB"
+  if [ "$found" = 1 ]; then
+    note "robot code reaches it with new CANBus(\"*\"), which is any CANivore, or with its own name or that serial"
+  else
+    note "no CANivore on USB"
+  fi
 
   section "Network"
   local port address
@@ -251,7 +256,7 @@ status() {
   echo "Team $TEAM: $("$SBIN/galaxia-sc-net" --print 2>/dev/null)"
   ip -4 -o addr show 2>/dev/null | awk '$2 != "lo" {print "  " $2 " " $4}'
   can_buses | sed 's/^/  /'
-  canivores | sed 's/^/  CANivore /'
+  canivores | awk -F'|' '{print "  CANivore " ($1 == "" ? "(no interface)" : $1) ": " $2 ", serial " $3}'
   # shellcheck disable=SC2046
   [ -x "$AGENT" ] && echo "Battery: $("$AGENT" voltage -probe 1s $(voltage_flags) -topics "$VOLTAGE_TOPICS" 2>/dev/null)"
 }

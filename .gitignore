@@ -35,3 +35,4 @@ static/img/avatars
 galaxia-fms
 /data/
 .claude/
+cmd/galaxia-sc-setup/agent/galaxia-sc-agent

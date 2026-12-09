@@ -445,7 +445,9 @@ as the port it comes from: anyone plugged into a port with a role gets that role
 
 A Raspberry Pi 5 with the FIRST SystemCore image stands in for a SystemCore in every mode once it has the kit in
 [mock-systemcore/](../mock-systemcore/README.md): it answers at 10.TE.AM.2 behind the robot radio and reports a
-battery voltage through its Driver Station, so the field, the FMS and both apps need no setting for it.
+battery voltage through its Driver Station, so the field, the FMS and both apps need no setting for it. When a
+linked robot's Driver Station reports 0 V, Galaxia reads the voltage from the robot itself (`/sys/battery` on port
+6810), which covers a mock SystemCore whose Driver Station link does not pass it on.
 
 ## Trying it without the field
 

@@ -2,177 +2,24 @@ package nt4
 
 import (
 	"context"
-	"encoding/json"
-	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
 
-// fakeServer is the part of a NetworkTables server these tests need: it answers time requests, announces what
-// is published and sends every value to every client that subscribed to its topic.
-type fakeServer struct {
-	*httptest.Server
-	lock    sync.Mutex
-	ids     map[string]int64
-	clients map[*fakeConn]bool
-	values  map[string]any
-	// What the last client asked for when it connected.
-	path        string
-	subprotocol string
-}
-
-type fakeConn struct {
-	conn      *websocket.Conn
-	writeLock sync.Mutex
-	published map[int64]string
-	wants     []string
-}
-
-const fakeServerTimeUs = 5_000_000_000
-
-func newFakeServer(t *testing.T) *fakeServer {
-	server := &fakeServer{ids: map[string]int64{}, clients: map[*fakeConn]bool{}, values: map[string]any{}}
-	upgrader := websocket.Upgrader{Subprotocols: []string{"v4.1.networktables.first.wpi.edu"}}
-	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		client := &fakeConn{conn: conn, published: map[int64]string{}}
-		server.lock.Lock()
-		server.path, server.subprotocol = r.URL.Path, conn.Subprotocol()
-		server.clients[client] = true
-		server.lock.Unlock()
-		defer func() {
-			server.lock.Lock()
-			delete(server.clients, client)
-			server.lock.Unlock()
-			conn.Close()
-		}()
-		for {
-			kind, data, err := conn.ReadMessage()
-			if err != nil {
-				return
-			}
-			if kind == websocket.TextMessage {
-				var messages []message
-				require.NoError(t, json.Unmarshal(data, &messages))
-				for _, m := range messages {
-					server.control(client, m)
-				}
-				continue
-			}
-			frame, _, err := decodeValue(data)
-			require.NoError(t, err)
-			fields := frame.([]any)
-			if fields[0].(int64) == -1 {
-				client.sendValue(-1, fakeServerTimeUs, 2, fields[3])
-				continue
-			}
-			server.lock.Lock()
-			name := client.published[fields[0].(int64)]
-			server.values[name] = fields[3]
-			server.lock.Unlock()
-			server.deliver(name, fields[1].(int64), fields[2].(int64), fields[3])
-		}
-	}))
-	t.Cleanup(server.Close)
-	return server
-}
-
-func (client *fakeConn) sendValue(id int64, timestampUs int64, kind int64, value any) {
-	data, _ := appendValue(appendInt(appendInt(appendInt([]byte{0x94}, id), timestampUs), kind), value)
-	client.writeLock.Lock()
-	defer client.writeLock.Unlock()
-	client.conn.WriteMessage(websocket.BinaryMessage, data)
-}
-
-func (client *fakeConn) announce(name string, id int64) {
-	data, _ := json.Marshal([]message{{Method: "announce", Params: map[string]any{"name": name, "id": id,
-		"type": "double", "properties": map[string]any{}}}})
-	client.writeLock.Lock()
-	defer client.writeLock.Unlock()
-	client.conn.WriteMessage(websocket.TextMessage, data)
-}
-
-func (server *fakeServer) control(client *fakeConn, m message) {
-	server.lock.Lock()
-	defer server.lock.Unlock()
-	switch m.Method {
-	case "publish":
-		name := m.Params["name"].(string)
-		if _, ok := server.ids[name]; !ok {
-			server.ids[name] = int64(len(server.ids) + 1)
-		}
-		client.published[int64(m.Params["pubuid"].(float64))] = name
-		for other := range server.clients {
-			if other.wantsTopic(name) {
-				other.announce(name, server.ids[name])
-			}
-		}
-	case "subscribe":
-		for _, name := range m.Params["topics"].([]any) {
-			client.wants = append(client.wants, name.(string))
-		}
-		for name, id := range server.ids {
-			if client.wantsTopic(name) {
-				client.announce(name, id)
-			}
-		}
-	}
-}
-
-func (client *fakeConn) wantsTopic(name string) bool {
-	for _, wanted := range client.wants {
-		if strings.HasPrefix(name, wanted) {
-			return true
-		}
-	}
-	return false
-}
-
-func (server *fakeServer) deliver(name string, timestampUs int64, kind int64, value any) {
-	server.lock.Lock()
-	id := server.ids[name]
-	var to []*fakeConn
-	for client := range server.clients {
-		if client.wantsTopic(name) {
-			to = append(to, client)
-		}
-	}
-	server.lock.Unlock()
-	for _, client := range to {
-		client.sendValue(id, timestampUs, kind, value)
-	}
-}
-
-func (server *fakeServer) address() string {
-	return strings.TrimPrefix(server.URL, "http://")
-}
-
-func (server *fakeServer) value(name string) any {
-	server.lock.Lock()
-	defer server.lock.Unlock()
-	return server.values[name]
-}
-
 func TestPublishedValueReachesASubscriber(t *testing.T) {
-	server := newFakeServer(t)
+	server := NewTestServer(t)
 	ctx := context.Background()
 
-	reader, err := Dial(ctx, server.address(), "reader")
+	reader, err := Dial(ctx, server.Address(), "reader")
 	require.NoError(t, err)
 	defer reader.Close()
 	received := make(chan Value, 10)
 	require.NoError(t, reader.Subscribe([]string{"/sys/"}, true, func(value Value) { received <- value }))
 
-	writer, err := Dial(ctx, server.address(), "writer")
+	writer, err := Dial(ctx, server.Address(), "writer")
 	require.NoError(t, err)
 	defer writer.Close()
 	assert.Equal(t, "/nt/writer", server.path)
@@ -193,24 +40,24 @@ func TestPublishedValueReachesASubscriber(t *testing.T) {
 		assert.Equal(t, "double", value.Type)
 		assert.Equal(t, 12.5, value.Value)
 		// Values carry the server's clock, not this computer's.
-		assert.InDelta(t, fakeServerTimeUs, value.TimestampUs, 2_000_000)
+		assert.InDelta(t, testServerTimeUs, value.TimestampUs, 2_000_000)
 	case <-time.After(2 * time.Second):
 		t.Fatal("the value never arrived")
 	}
-	assert.Equal(t, 12.5, server.value("/sys/battery"))
+	assert.Equal(t, 12.5, server.Value("/sys/battery"))
 }
 
 func TestDialFailsWithoutAServer(t *testing.T) {
-	server := newFakeServer(t)
-	address := server.address()
+	server := NewTestServer(t)
+	address := server.Address()
 	server.Close()
 	_, err := Dial(context.Background(), address, "nobody")
 	assert.Error(t, err)
 }
 
 func TestDoneClosesWhenTheServerGoesAway(t *testing.T) {
-	server := newFakeServer(t)
-	client, err := Dial(context.Background(), server.address(), "client")
+	server := NewTestServer(t)
+	client, err := Dial(context.Background(), server.Address(), "client")
 	require.NoError(t, err)
 	server.lock.Lock()
 	for connected := range server.clients {
@@ -226,8 +73,8 @@ func TestDoneClosesWhenTheServerGoesAway(t *testing.T) {
 }
 
 func TestPublishRefusesAnUnknownType(t *testing.T) {
-	server := newFakeServer(t)
-	client, err := Dial(context.Background(), server.address(), "client")
+	server := NewTestServer(t)
+	client, err := Dial(context.Background(), server.Address(), "client")
 	require.NoError(t, err)
 	defer client.Close()
 	_, err = client.Publish("/x", "elephant")

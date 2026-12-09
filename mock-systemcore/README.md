@@ -15,9 +15,10 @@ as they are.
 | `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
 | `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
 
-**What has been tried.** The scripts were tried on a Linux computer with made-up hardware, and the voltage program
-against real NetworkTables servers. As of 2026-12-02 none of it has run on a real Pi. The steps below say where that
-matters, and `galaxia-sc check` is there to find what differs on yours.
+**What has been tried.** The scripts were tried on a Linux computer with made-up hardware, the voltage program
+against real NetworkTables servers, and the setup program on made-up card images that a standard checker
+(`fsck.fat`) then found sound. As of 2026-12-09 none of it has run on a real Pi or with the real SystemCore image.
+The steps below say where that matters, and `galaxia-sc check` is there to find what differs on yours.
 
 ## What you need
 
@@ -29,6 +30,45 @@ matters, and `galaxia-sc check` is there to find what differs on yours.
 - For the voltage: a PDP or PDH on any of the CAN buses, or one line in the robot program (see
   [Battery voltage](#battery-voltage)).
 - A Windows computer with the Driver Station, which is also where you run the setup from.
+
+## The short way
+
+`galaxia-sc-setup.exe` (on the repository's Releases page, and in the kit's zip) makes a card that sets the Pi up
+by itself. Nobody logs in to the Pi.
+
+1. Start `galaxia-sc-setup.exe` and give it the FIRST SystemCore image file: drag the file onto the program, or
+   onto its window when it asks. `.img`, `.img.xz`, `.img.gz` and `.zip` all work. It asks for the team number and
+   the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and writes a second image beside the first,
+   such as `systemcore.team5987.img`. The original is not changed.
+2. Write that image to the SD card with Raspberry Pi Imager (Choose OS > Use custom) or balenaEtcher. If Imager
+   offers to apply OS customisation settings, answer No.
+3. Put the card in the Pi and power it. It installs the kit, restarts once by itself and is ready after about two
+   minutes: team address, CAN buses and voltage.
+
+The prepared image is good for any number of cards. For another team, run the program again, or change `TEAM=` in
+`galaxia/setup.txt` on a freshly written card before its first start.
+
+**A card that is already written.** Start the program with the card in the computer. It finds the card's boot
+drive (the one with `cmdline.txt`), asks the same two questions and prepares the card in place.
+
+**Seeing how it went, without logging in.** Put the card back in the computer. Its boot drive has a `galaxia`
+folder with `setup.log` (what the first start did) and, about a minute after the second start, `check.txt` (the
+kit's check of the CAN buses, the address and the voltage, the same as `galaxia-sc check`).
+
+**How it works.** The program adds a `galaxia` folder to the card's boot partition, with the kit and a script, and
+adds words to `cmdline.txt` that make the Pi's system run that script once in place of its normal start
+(`systemd.run=`, the way Raspberry Pi Imager applies its own settings). The script installs the kit as in
+[step 4](#4-install-it-on-the-pi), takes the words out again and the Pi restarts.
+
+**If the Pi starts as if nothing was done** (no `setup.log` on the card), its image ignored those words. The files
+are still on the card: log in (`ssh systemcore@systemcore.local`, password `systemcore`) and run
+`sudo bash /boot/firmware/galaxia/setup.sh`.
+
+From the command line: `galaxia-sc-setup -team 5987 -hat-oscillator 16000000 -image systemcore.img.xz`, or
+`-card E:`. `-no-hat` is for a Pi without the HAT.
+
+The rest of this page is the same setup step by step, for doing it by hand and for understanding what the card
+does.
 
 ## 1. Flash the card
 
@@ -148,10 +188,14 @@ finds:
 With no source it writes 0, so a robot that reports nothing shows 0 V and not a made-up healthy number.
 `galaxia-sc voltage` shows what it finds right now.
 
-**Not yet confirmed on a Pi:** that the image's Driver Station link passes `/sys/battery` on to the Driver Station.
-The WPILib source for alpha-6 reads the voltage from that topic, which is why the kit writes there. `galaxia-sc
-check` prints who publishes it. If the Driver Station still shows no voltage with the check green, send the check's
-output: the fix is in this service, not on the field.
+**From the Pi to the Driver Station.** The kit publishes the number; the image's own Driver Station link
+(`mrccomm`) is what reads `/sys/battery` and sends it to the Driver Station, as the WPILib alpha-6 source has it.
+That step is not confirmed on a Pi yet. `galaxia-sc check` (and `check.txt` on the card) settles it: it prints who
+reads the topic, and warns when nothing does.
+
+**If the Driver Station shows no voltage anyway,** the field still has it. When a station's robot is linked and
+its Driver Station reports 0 V, Galaxia FMS reads `/sys/battery` from the robot itself (10.TE.AM.2, port 6810)
+and shows and logs that. The Driver Station's own display stays empty in that case.
 
 ## Settings
 
@@ -189,6 +233,8 @@ five buses are virtual.
 
 ## Files
 
+    galaxia-sc-setup.exe        prepares an image or a card (in the release zip; source in cmd/galaxia-sc-setup)
+    firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc

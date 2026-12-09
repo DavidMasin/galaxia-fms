@@ -118,3 +118,60 @@ func TestTheTeamAddress(t *testing.T) {
 		assert.Equal(t, want, strings.TrimSpace(string(output)), content)
 	}
 }
+
+// firstStart lays out a prepared card's boot partition in a folder, runs the first-start script the way the
+// kernel command line does and returns the card's folder.
+func firstStart(t *testing.T, root string, answers string) (string, error) {
+	card := filepath.Join(root, "boot/firmware")
+	kit, err := Archive([]byte("the voltage program"))
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(card, "galaxia"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(card, "galaxia/kit.tgz"), kit, 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(card, "galaxia/setup.sh"), FirstBoot(), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(card, "galaxia/setup.txt"), []byte(answers), 0o644))
+	cmdline := `console=tty1 rootwait systemd.run="/bin/bash -c '. /boot/firmware/galaxia/setup.sh || ` +
+		`. /boot/galaxia/setup.sh'" systemd.run_success_action=reboot systemd.run_failure_action=reboot ` +
+		"systemd.unit=kernel-command-line.target\n"
+	require.NoError(t, os.WriteFile(filepath.Join(card, "cmdline.txt"), []byte(cmdline), 0o644))
+
+	script := filepath.Join(card, "galaxia/setup.sh")
+	command := exec.Command("bash", "-c", ". "+filepath.Join(root, "no/such/setup.sh")+" || . "+script)
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root)
+	return card, command.Run()
+}
+
+func TestFirstStartInstallsTheKitAndPutsTheCommandLineBack(t *testing.T) {
+	root := newRoot(t)
+	// Written on Windows, so with its line ends.
+	card, err := firstStart(t, root, "# answers\r\nTEAM=5987\r\nHAT=yes\r\nHAT_OSCILLATOR=12000000\r\nVOLTAGE=fixed\r\n")
+	log := read(t, root, "boot/firmware/galaxia/setup.log")
+	require.NoError(t, err, log)
+
+	assert.Equal(t, "console=tty1 rootwait\n", read(t, root, "boot/firmware/cmdline.txt"))
+	settings := read(t, root, "etc/galaxia-systemcore.conf")
+	assert.Contains(t, settings, "\nTEAM=5987\n")
+	assert.Contains(t, settings, "\nVOLTAGE_SOURCE=fixed\n")
+	assert.Contains(t, read(t, root, bootConfig), "dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=25\n")
+	assert.Equal(t, "the voltage program", read(t, root, "usr/local/sbin/galaxia-sc-agent"))
+	assert.FileExists(t, filepath.Join(root, "usr/local/share/galaxia-mock-systemcore/install.sh"))
+	assert.Contains(t, read(t, root, "etc/systemd/system/galaxia-sc-firstcheck.service"),
+		filepath.Join(card, "galaxia/check.txt"))
+	assert.Contains(t, log, "DONE")
+}
+
+func TestFirstStartWithoutAHat(t *testing.T) {
+	root := newRoot(t)
+	_, err := firstStart(t, root, "TEAM=254\nHAT=no\nHAT_OSCILLATOR=16000000\nVOLTAGE=auto\n")
+	require.NoError(t, err, read(t, root, "boot/firmware/galaxia/setup.log"))
+	assert.Equal(t, "arm_64bit=1\n", read(t, root, bootConfig))
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.conf"), "\nCAN_FORCE_VIRTUAL=1\n")
+}
+
+func TestAFailedFirstStartSaysSoAndDoesNotRunAgain(t *testing.T) {
+	root := newRoot(t)
+	_, err := firstStart(t, root, "TEAM=\n")
+	assert.Error(t, err)
+	assert.Equal(t, "console=tty1 rootwait\n", read(t, root, "boot/firmware/cmdline.txt"))
+	assert.Contains(t, read(t, root, "boot/firmware/galaxia/setup.log"), "FAILED")
+	assert.NoFileExists(t, filepath.Join(root, "etc/systemd/system/galaxia-sc-firstcheck.service"))
+}

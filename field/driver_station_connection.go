@@ -65,6 +65,7 @@ type DriverStationConnection struct {
 	SentGameData              string
 	udpAddrPort               netip.AddrPort
 	newDs                     bool
+	robotVoltage              *robotVoltageReader
 
 	// WrongStation indicates if the team in the station is the incorrect team
 	// by being non-empty. If the team is in the correct station, or no team is
@@ -128,6 +129,7 @@ func newDriverStationConnection(
 		tcpConn:         tcpConn,
 		udpAddrPort:     netip.AddrPortFrom(udpAddr, uint16(udpSendPort)),
 		newDs:           newDs,
+		robotVoltage:    &robotVoltageReader{address: robotVoltageAddress(teamId)},
 	}, nil
 }
 
@@ -221,8 +223,12 @@ func (arena *Arena) handleDsUdpPacket(data []byte, count int) {
 		if dsConn.RobotLinked {
 			dsConn.lastRobotLinkedTime = time.Now()
 
-			// Robot battery voltage, stored as volts * 256.
+			// Robot battery voltage, stored as volts * 256. A Driver Station that has none says 0, and then the
+			// robot is asked itself (see robot_voltage.go).
 			dsConn.BatteryVoltage = float64(data[6]) + float64(data[7])/256
+			if dsConn.BatteryVoltage == 0 && dsConn.robotVoltage != nil {
+				dsConn.BatteryVoltage = dsConn.robotVoltage.latest()
+			}
 		}
 	} else {
 		log.Printf("Failed to find DS for UDP packet with teamid %d", teamId)
@@ -249,6 +255,9 @@ func (dsConn *DriverStationConnection) update(arena *Arena, gameData string) err
 }
 
 func (dsConn *DriverStationConnection) close() {
+	if dsConn.robotVoltage != nil {
+		dsConn.robotVoltage.close()
+	}
 	if dsConn.tcpConn != nil {
 		if err := dsConn.tcpConn.Close(); err != nil {
 			log.Printf("Error closing TCP connection for Team %d: %v", dsConn.TeamId, err)

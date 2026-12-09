@@ -145,3 +145,18 @@ func TestAFieldKeyThatCannotBeSavedIsSaidSo(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "could not be saved")
 	assert.Equal(t, "k", a.settings.FieldKey, "it is in use all the same")
 }
+
+func TestAddressConflictWithTheFmsComputer(t *testing.T) {
+	mine := map[string]bool{"10.0.100.5": true, "10.59.87.5": true}
+	has := func(address string) bool { return mine[address] }
+	url := "http://10.0.100.5:8080"
+	// The field app on another computer, and this one still has the FMS's address from the simulation.
+	assert.Contains(t, addressConflict(url, "10.0.100.6:8770", has), "simulation-address.ps1 -Remove")
+	// The simulation itself: the field app is on this computer.
+	assert.Equal(t, "", addressConflict(url, "10.0.100.5:8770", has))
+	assert.Equal(t, "", addressConflict(url, "127.0.0.1:8770", has))
+	// On the field, without the address.
+	delete(mine, "10.0.100.5")
+	assert.Equal(t, "", addressConflict(url, "10.0.100.5:8770", has))
+	assert.Equal(t, "", addressConflict("http://fms.local:8080", "10.0.100.6:8770", has))
+}

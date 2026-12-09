@@ -2126,3 +2126,11 @@ newest states dropped once eight were waiting, so it could keep showing an older
 running, until the next look at the field. A page that has fallen behind now gets the newest state in place of an
 older one. Test: `TestASlowListenerGetsTheNewestState` (seen failing before the fix). gofmt, vet, `go test ./...`,
 race on fieldctl and the field app, the Windows build.
+
+## 2026-12-09 Twentieth pass: a field app page that stopped listening
+
+A browser tries the field app's live stream again by itself after a dropped connection, but gives up for good when
+the answer is not the stream (the app refusing the computer for a while, or anything else answering on its port
+during a restart). The page then said "Reconnecting" forever and showed an old state until reloaded. It now starts
+over three seconds later. Checked in a browser against the simulation: refused, then back to "Live" once the app
+answered again; the page from before the fix stayed on "Reconnecting".

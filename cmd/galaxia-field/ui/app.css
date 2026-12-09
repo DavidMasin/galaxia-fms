@@ -97,6 +97,7 @@
 
 .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
 .setup-card { padding: 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.setup-card.wide { grid-column: 1 / -1; }
 .setup-card h3 { margin-bottom: 4px; }
 .setup-card > .muted { margin: 0 0 14px; font-size: 13px; line-height: 1.45; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

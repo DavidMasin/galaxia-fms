@@ -61,6 +61,10 @@ a ProCurve with a command line. The FMS computer's port and the switch's own add
 itself off from the switch half way through. All of this is in `galaxia-field.yaml` and on the app's Setup tab;
 nothing about the modes is fixed in code.
 
+Which cable goes into which switch port is on Setup → Switch ports and on the first-run guide's Cables page: a table
+made from the profile (the ports, the internet ports once the internet is set up, and ports named on the Network tab)
+with each port's VLANs in each mode, so it always matches what the app sets.
+
 ### FMS mode with the driver stations in control
 
 A third mode, **FMS mode, driver stations in control**, keeps everything of FMS mode (the access point firmware,

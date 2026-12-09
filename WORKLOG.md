@@ -2002,3 +2002,13 @@ gofmt, vet, `go test ./...`, race on fieldctl, network and the driver station ap
 
 **Left for David.** Field devices bound to E-stop (an E-stop box) also reach no robot while the driver stations are in
 control; the docs say the FMS's stops do nothing then, but nothing on the device itself says so.
+
+## 2026-12-09 Fifth pass: the stop panel's binding
+
+The driver station app's stop panel sent its stops through Galaxia as soon as Galaxia approved it, before the field
+app had bound them to the driver station's station. When that binding failed, or the station or the FMS changed,
+an E-stop went to Galaxia and reached no robot while the panel said "Stops go through Galaxia FMS to R1". Stops now
+go through Galaxia only once the binding is made; until then the E-stop is the Driver Station's space bar and the
+panel says it is waiting for Galaxia to bind it. Tests: the stop panel test (approved but unbound is not the FMS
+route), `TestJoiningBindsTheStopsAndAgainAfterTheFmsChanges`. gofmt, vet, `go test ./...`, race on dsctl and the
+driver station app, the Windows build, JS tests.

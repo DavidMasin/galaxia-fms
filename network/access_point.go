@@ -330,6 +330,16 @@ func (ap *AccessPoint) setStatus(status string) {
 	defer ap.mutex.Unlock()
 	ap.Status = status
 	ap.revision++
+	if status == "ERROR" {
+		// Unreachable, the access point says nothing of the robots: what it said last is no longer known to hold,
+		// and a robot must not count as linked on it (with the driver stations in control that is all that counts).
+		for _, teamWifiStatus := range ap.TeamWifiStatuses {
+			if teamWifiStatus != nil {
+				teamWifiStatus.RadioLinked = false
+				teamWifiStatus.MBits, teamWifiStatus.RxRate, teamWifiStatus.TxRate = 0, 0, 0
+			}
+		}
+	}
 }
 
 // Returns true if the access point's current status matches the last configuration that was sent to it. The caller

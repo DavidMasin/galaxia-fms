@@ -241,3 +241,33 @@ func TestSwitchReadBeatsRememberedMode(t *testing.T) {
 	}
 	assert.Equal(t, "fms-ds", controller.State().Switch.LastMode)
 }
+
+// The pretend field with a 1700 is set by hand like the real one: the change shows the clicks, waits, and goes on
+// once the pretend person has made them, which it reads as it would over SNMP.
+func TestSimulatedHP1700IsSetByHand(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	hardware.Profile.UseHP1700()
+	switchPollInterval = 20 * time.Millisecond
+	_, byHand := hardware.Switch().(ManualSwitchDriver)
+	assert.True(t, byHand)
+	identity, err := hardware.Switch().Identify(t.Context())
+	assert.Nil(t, err)
+	assert.Contains(t, identity.Model, "1700-24")
+
+	assert.Nil(t, controller.Start("fms"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "switch" {
+			log := strings.Join(step.Log, "\n")
+			assert.Contains(t, log, "Waiting for the VLANs to be set by hand")
+			assert.Contains(t, log, "The switch has the mode's VLANs now")
+			assert.NotContains(t, log, "> configure")
+		}
+	}
+	differences, err := hardware.Switch().(ManualSwitchDriver).Verify(t.Context(), "fms")
+	assert.Nil(t, err)
+	assert.Equal(t, "", differences)
+	differences, _ = hardware.Switch().(ManualSwitchDriver).Verify(t.Context(), "normal")
+	assert.NotEqual(t, "", differences)
+}

@@ -38,7 +38,8 @@ $.extend({
 			if (data) m['data'] = data;
 			return this._send($.toJSON(m));
 		}
-		$(window).unload(function(){ ws.close(); ws = null });
+		// pagehide rather than unload, which browsers no longer allow (Galaxia change).
+		$(window).on("pagehide", function(){ if (ws) { ws.close(); ws = null; } });
 		return ws;
 	}
 });

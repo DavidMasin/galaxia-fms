@@ -180,7 +180,9 @@ func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request
 				if args.MatchId == 0 {
 					err = web.arena.LoadTestMatch()
 				} else {
-					match, err := web.arena.Database.GetMatchById(args.MatchId)
+					// err is assigned here, not declared, so that a match that fails to load is reported below.
+					var match *model.Match
+					match, err = web.arena.Database.GetMatchById(args.MatchId)
 					if err != nil {
 						writeWebsocketError(ws, err.Error())
 						return

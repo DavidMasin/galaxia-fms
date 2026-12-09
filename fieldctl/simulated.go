@@ -1,6 +1,6 @@
 // A pretend field, for trying the app on any computer (galaxia-field.exe -simulate) and for the tests. It behaves
 // like the real one in the ways a mode change notices: the radio takes a while to flash and comes back on the other
-// firmware at the other address, and the switch answers like a ProCurve.
+// firmware at the other address, and the switch answers like a ProCurve, or is set by hand like a ProCurve 1700.
 
 package fieldctl
 
@@ -31,6 +31,9 @@ type SimulatedHardware struct {
 	firewall    bool
 	teamAp      *TeamAccessPoint
 	grants      []AddressGrant
+	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
+	handMode string
+	handDone time.Time
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -76,7 +79,12 @@ func (sim *SimulatedHardware) Radio(address string) RadioApi {
 	return &simulatedRadio{sim: sim, address: address}
 }
 
+// Switch is the pretend switch. With the ProCurve 1700 driver it is a 1700, set by hand like the real one, so that
+// trying a mode change shows the clicks and the wait the field will; otherwise it answers like a ProCurve.
 func (sim *SimulatedHardware) Switch() SwitchDriver {
+	if sim.Profile.Switch.Driver == "hp1700" {
+		return &simulatedHP1700{simulatedSwitch{sim: sim}}
+	}
 	return &simulatedSwitch{sim: sim}
 }
 
@@ -410,4 +418,58 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 func (sw *simulatedSwitch) Identify(ctx context.Context) (*SwitchIdentity, error) {
 	return ParseSwitchIdentity("ProCurve J9021A Switch 2810-24G\n System Name : Galaxia-Field\n" +
 		" Software revision  : N.11.25\n"), nil
+}
+
+// simulatedHP1700 is a pretend ProCurve 1700: the app cannot set it, so a mode change shows the clicks and waits, and
+// a pretend person makes them a little later, which the app then reads as it would over SNMP.
+type simulatedHP1700 struct {
+	simulatedSwitch
+}
+
+// simulatedHandWait is how long the pretend person takes to set the VLANs on the switch's page.
+const simulatedHandWait = 15 * time.Second
+
+func (sw *simulatedHP1700) Commands(modeId string) []string {
+	return HP1700Steps(sw.sim.Profile, modeId, nil)
+}
+
+func (sw *simulatedHP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
+	sw.sim.mutex.Lock()
+	defer sw.sim.mutex.Unlock()
+	if sw.sim.handMode != modeId {
+		sw.sim.handMode, sw.sim.handDone = modeId, time.Now().Add(sw.sim.wait(simulatedHandWait))
+	}
+	return ErrManualStep
+}
+
+func (sw *simulatedHP1700) ManualSteps(ctx context.Context, modeId string) []string {
+	return HP1700Steps(sw.sim.Profile, modeId, sw.vlans())
+}
+
+func (sw *simulatedHP1700) Verify(ctx context.Context, modeId string) (string, error) {
+	return sw.vlans().differences(hp1700Layout(sw.sim.Profile, modeId)), nil
+}
+
+func (sw *simulatedHP1700) Identify(ctx context.Context) (*SwitchIdentity, error) {
+	return ParseSwitchIdentity("ProCurve J9080A Switch 1700-24, revision VA.02.09\n System Name : Galaxia-Field\n"), nil
+}
+
+// vlans is what the pretend switch would say over SNMP: the VLANs of the mode it was last set to.
+func (sw *simulatedHP1700) vlans() *SwitchVlans {
+	sim := sw.sim
+	sim.mutex.Lock()
+	if sim.handMode != "" && !time.Now().Before(sim.handDone) {
+		sim.switchMode, sim.handMode = sim.handMode, ""
+	}
+	mode := sim.switchMode
+	sim.mutex.Unlock()
+	vlans := &SwitchVlans{Members: map[int][]int{}, Untagged: map[int][]int{}, Pvid: map[int]int{}}
+	for port, layout := range hp1700Layout(sim.Profile, mode) {
+		vlans.Pvid[port] = layout.pvid
+		vlans.Untagged[layout.pvid] = append(vlans.Untagged[layout.pvid], port)
+		for _, vlan := range layout.members {
+			vlans.Members[vlan] = append(vlans.Members[vlan], port)
+		}
+	}
+	return vlans
 }

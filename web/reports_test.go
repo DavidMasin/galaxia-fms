@@ -247,3 +247,16 @@ func TestJudgingSchedulePdfReport(t *testing.T) {
 	assert.Equal(t, 200, recorder.Code)
 	assert.Equal(t, "application/pdf", recorder.Header()["Content-Type"][0])
 }
+
+// Before alliance selection the backup teams report, which is in the menu all event, says why it is empty instead of
+// answering as if the server had failed.
+func TestBackupsReportBeforeAllianceSelection(t *testing.T) {
+	web := setupTestWeb(t)
+	web.arena.Database.CreateRanking(testRanking1())
+	for _, path := range []string{"/reports/csv/backups", "/reports/pdf/backups"} {
+		recorder := web.getHttpResponse(path)
+		assert.Equal(t, 409, recorder.Code, path)
+		assert.Contains(t, recorder.Body.String(), "once alliances have been selected", path)
+		assert.NotContains(t, recorder.Body.String(), "Internal server error", path)
+	}
+}

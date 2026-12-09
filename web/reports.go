@@ -183,6 +183,10 @@ func (web *Web) rankingsPdfReportHandler(w http.ResponseWriter, r *http.Request)
 //
 // At events that run 4 team alliances, this will show all of the 3rd picks and
 // remaining teams.
+// errNoAlliancesYet is the backup teams report asked for before alliance selection, which is no server error: the
+// report is in the menu all event long.
+var errNoAlliancesYet = errors.New("The backup teams report is available once alliances have been selected.")
+
 func (web *Web) findBackupTeams(rankings []model.Ranking) ([]model.Ranking, map[int]bool, error) {
 	var pruned []model.Ranking
 
@@ -192,7 +196,7 @@ func (web *Web) findBackupTeams(rankings []model.Ranking) ([]model.Ranking, map[
 	}
 
 	if len(alliances) == 0 {
-		return nil, nil, errors.New("backup teams report is unavailable until alliances have been selected")
+		return nil, nil, errNoAlliancesYet
 	}
 
 	pickedTeams := make(map[int]bool)
@@ -236,6 +240,10 @@ func (web *Web) backupTeamsCsvReportHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	rankings, pickedBackups, err := web.findBackupTeams(rankings)
+	if errors.Is(err, errNoAlliancesYet) {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	if err != nil {
 		handleWebErr(w, err)
 		return
@@ -287,6 +295,10 @@ func (web *Web) backupsPdfReportHandler(w http.ResponseWriter, r *http.Request) 
 
 	rankings, pickedBackups, err := web.findBackupTeams(rankings)
 	_ = pickedBackups
+	if errors.Is(err, errNoAlliancesYet) {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	if err != nil {
 		handleWebErr(w, err)
 		return

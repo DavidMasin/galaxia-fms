@@ -8,6 +8,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/scoring"
 	"github.com/DavidMasin/galaxia-fms/tournament"
 	"github.com/DavidMasin/galaxia-fms/websocket"
@@ -16,6 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"sync"
 	"testing"
@@ -956,4 +959,52 @@ inputs:
 	ws.Write("clearDeviceFaults", nil)
 	assert.Empty(t, readWebsocketUntil(t, ws, "deviceFaults"))
 	assert.False(t, web.arena.Devices.Faulted())
+}
+
+// A match that fails to load is reported to the operator, rather than looking as if it had loaded.
+func TestMatchPlayLoadMatchReportsFailure(t *testing.T) {
+	web := setupTestWeb(t)
+	match := model.Match{Type: model.Practice, ShortName: "P1", Red1: 101, Blue1: 102,
+		TbaMatchKey: model.TbaMatchKey{CompLevel: "p", MatchNumber: 1}}
+	assert.Nil(t, web.arena.Database.CreateMatch(&match))
+
+	// While the lineup is asked of Nexus the arena is let go; a match started in that time stops the load.
+	nexusServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.arena.Lock()
+		web.arena.MatchState = field.InMatch
+		web.arena.Unlock()
+		w.Write([]byte("{\"red\":[\"112\",\"111\",\"110\"],\"blue\":[\"109\",\"108\",\"107\"]}"))
+	}))
+	defer nexusServer.Close()
+	web.arena.NexusClient = partner.NewNexusClient("my_event_code", "auto_queue_key")
+	web.arena.NexusClient.BaseUrl = nexusServer.URL
+	web.arena.EventSettings.NexusEnabled = true
+
+	server, wsUrl := web.startTestServer()
+	defer server.Close()
+	conn, _, err := gorillawebsocket.DefaultDialer.Dial(wsUrl+"/match_play/websocket", nil)
+	assert.Nil(t, err)
+	defer conn.Close()
+	ws := websocket.NewTestWebsocket(conn)
+	for _, messageType := range []string{"game", "allianceStationDisplayMode", "arenaStatus", "audienceDisplayMode",
+		"eventStatus", "matchLoad", "matchTime", "realtimeScore", "scorePosted", "scoringStatus"} {
+		readWebsocketType(t, ws, messageType)
+	}
+
+	ws.Write("loadMatch", map[string]any{"matchId": match.Id})
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	for {
+		messageType, data, err := ws.Read()
+		if !assert.Nil(t, err) {
+			return
+		}
+		if messageType == "error" {
+			assert.Contains(t, data.(string), "a match was started while its lineup was fetched")
+			break
+		}
+	}
+	web.arena.Lock()
+	assert.NotEqual(t, match.Id, web.arena.CurrentMatch.Id)
+	web.arena.MatchState = field.PreMatch
+	web.arena.Unlock()
 }

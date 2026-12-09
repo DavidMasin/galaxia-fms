@@ -1805,3 +1805,26 @@ docs folder.
 - The doc says the guide is also in the app; the two are to be changed together.
 
 **Checked:** `go test ./...`, `go vet`, gofmt; both pages in a browser against `-dev`.
+
+## 2026-12-09 Audit: fixes found by running everything
+
+David asked for a look over the repo and fixes. Build, vet, gofmt and `go test ./...` (also with `-race`) were already
+clean, so the search was by staticcheck and the shadow analyzer, a headless crawl of every page of Galaxia FMS and of
+the field and driver station apps, a whole practice match from the queue to Commit & Post, and simulated mode changes.
+
+- **Load Match could fail silently.** In the match play websocket, `loadMatch` for a real match declared a new `err`,
+  so an error from `LoadMatch` (a match started while the Nexus lineup was fetched, a database error) never reached
+  the operator. Now it is shown. Test `TestMatchPlayLoadMatchReportsFailure`, which hangs without the fix.
+- **The simulated field now has the 1700-24.** With the ProCurve 1700 driver (David's switch, and the default for a new
+  profile), `-simulate` still pretended to be a command-line ProCurve 2810 and "sent" 37 commands. It now acts like
+  the 1700: the change shows the clicks for the switch's page and waits, a pretend person makes them about 15 seconds
+  later, and the app reads them back as it would over SNMP. Test `TestSimulatedHP1700IsSetByHand`.
+- **Backup Teams report before alliance selection** answered "Internal server error". It is in the Report menu all
+  event, so it now answers 409 with "available once alliances have been selected". Test
+  `TestBackupsReportBeforeAllianceSelection`.
+- **Every page logged a console error** ("unload is not allowed"): the websocket library closed its socket on
+  `unload`, which Chrome no longer allows. It uses `pagehide` now.
+
+**Checked:** `go test ./...`, `go vet`, gofmt, the Windows build; the crawl again (no console errors left but the
+Twitch display's own); a simulated change to FMS mode waited at the switch step and went on once the VLANs read right.
+Not found broken: the practice match flow, the start gate, referee and queue pages, the field and DS app pages.

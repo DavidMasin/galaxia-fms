@@ -808,6 +808,12 @@ function renderSetup() {
       el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
       el("span", { class: "muted", id: "identify-result" }))));
 
+  cards.push(el("div", { class: "setup-card" },
+    el("h3", {}, "Radio"),
+    el("p", { class: "muted" }, "The VH-109's API password, if one was set on it: the radio asks for it on each change " +
+      "the app makes. Leave it empty if none was set. Each mode's firmware is on that mode's card below."),
+    secret("radioPassword", "Radio password")));
+
   const portRoles = Object.keys(sw.ports || {}).sort((a, b) => (sw.ports[a] || 0) - (sw.ports[b] || 0));
   cards.push(el("div", { class: "setup-card wide" },
     el("h3", {}, "Switch ports"),

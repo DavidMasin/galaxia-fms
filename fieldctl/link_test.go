@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/stretchr/testify/assert"
@@ -45,4 +46,21 @@ func TestFmsSaysWhenItWantsALogin(t *testing.T) {
 	assert.ErrorContains(t, err, "wants a login")
 	_, err = NewFms(FmsSettings{Url: server.URL, Token: "old"}).Bindings(t.Context())
 	assert.ErrorContains(t, err, "did not take the field app's API token")
+}
+
+func TestTheRadioSaysWhenItWantsAPassword(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer right" {
+			http.Error(w, "Invalid authorization token", http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+	config := TeamAccessPoint{TeamNumber: 5987}
+	err := NewRadio(server.URL, "").ConfigureTeamAccessPoint(context.Background(), config)
+	assert.EqualError(t, err, "the radio's API has a password: enter it as Radio password on Setup → Radio")
+	err = NewRadio(server.URL, "wrong").ConfigureTeamAccessPoint(context.Background(), config)
+	assert.EqualError(t, err, "the radio refused the password: check Radio password on Setup → Radio")
+	assert.Nil(t, NewRadio(server.URL, "right").ConfigureTeamAccessPoint(context.Background(), config))
 }

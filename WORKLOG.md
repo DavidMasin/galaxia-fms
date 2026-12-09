@@ -2101,3 +2101,10 @@ The one-computer simulation adds 10.0.100.5 to the computer it runs on (the driv
 restart or `simulation-address.ps1 -Remove`; on the real field that is the FMS computer's address. The driver station
 app now warns when it finds the field app on another computer while this one still has the FMS's address. Test:
 `TestAddressConflictWithTheFmsComputer`. gofmt, vet, `go test ./...`, the Windows build.
+
+## 2026-12-09 Seventeenth pass: two stop panels on one station
+
+Every driver station app starts on R1, so two left there both stop R1's robot, one of them not its own. When a stop
+panel joins, the field app now reports the other driver stations' stop panels bound to that station, and the driver
+station app asks for each to be set to the station it plays at. Tests: `TestOtherStopPanelsOnTheSameStation`,
+`TestJoiningSaysWhenAnotherStopPanelIsOnTheSameStation`. gofmt, vet, `go test ./...`, the Windows build.

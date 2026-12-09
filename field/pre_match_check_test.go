@@ -42,6 +42,11 @@ func TestStationCheck(t *testing.T) {
 	assert.Equal(t, []string{"Driver station", "Robot radio", "Robot"}, itemNames(arena.StationChecks()["R1"]))
 	arena.EventSettings.PreMatchMinBatteryVolts = 12
 
+	// A linked robot with no voltage reading at all is not a flat battery.
+	station.DsConn.BatteryVoltage = 0
+	assert.Equal(t, []string{"Battery: no reading from the Driver Station or the robot"},
+		arena.StationChecks()["R1"].Problems())
+
 	// A driver station in the wrong station.
 	station.DsConn.BatteryVoltage = 12.6
 	station.DsConn.WrongStation = "B2"

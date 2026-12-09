@@ -105,6 +105,10 @@ func (arena *Arena) stationCheck(stationId string) *StationCheck {
 		switch {
 		case !robotLinked:
 			add("Battery", false, "no reading without the robot")
+		case dsConn.BatteryVoltage <= 0:
+			// Linked, but neither the Driver Station nor the robot's system server gave a voltage: not a flat
+			// battery, and not one that can be passed either.
+			add("Battery", false, "no reading from the Driver Station or the robot")
 		case dsConn.BatteryVoltage < settings.PreMatchMinBatteryVolts:
 			add("Battery", false, fmt.Sprintf("%.1f V, needs %.1f V", dsConn.BatteryVoltage,
 				settings.PreMatchMinBatteryVolts))

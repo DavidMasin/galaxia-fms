@@ -1982,3 +1982,23 @@ fieldctl, field and the driver station app, the Windows build and the JS tests.
 
 **Not checked.** None of this ran on the real field from here. That a driver station in normal mode never reaches
 Galaxia at 10.0.100.5 is how the networks are laid out, not something seen.
+
+## 2026-12-09 Fourth pass: starting Galaxia, the access point, stops that reach no robot
+
+- **Starting Galaxia** (field app). If Galaxia closed as it started, the change waited 30 seconds and said its page
+  did not answer. It now says so at once, and when this computer lacks 10.0.100.5 (the address Galaxia listens for
+  driver stations on: cable out, switch off) it says that.
+- **A hand-set switch the app cannot read** now says once, in the step's log, that only Done goes on.
+- **Access point not answering** (Galaxia). Each station kept the last "radio linked" it reported, which the
+  pre-match check and, with the driver stations in control, the start conditions go by. Now cleared.
+- **Team E-stop display with the driver stations in control** (Galaxia). Its buttons looked armed, but Galaxia's
+  stops reach no robot in that mode. Now greyed, with a banner.
+- **Driver station app**: a "Stop panel:" problem from FMS mode stayed on screen after moving to a mode whose stops
+  do not go through Galaxia. Now cleared.
+
+Tests: `TestStartFmsSaysAtOnceWhenGalaxiaCloses`, `TestStartFmsSaysWhenTheFieldAddressIsMissing`,
+`TestGalaxiaServerAddress`, the access point monitoring test, `TestAStopPanelProblemGoesOnceTheStopsLeaveGalaxia`.
+gofmt, vet, `go test ./...`, race on fieldctl, network and the driver station app, the Windows build, JS tests.
+
+**Left for David.** Field devices bound to E-stop (an E-stop box) also reach no robot while the driver stations are in
+control; the docs say the FMS's stops do nothing then, but nothing on the device itself says so.

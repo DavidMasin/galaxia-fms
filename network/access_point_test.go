@@ -163,6 +163,9 @@ func TestAccessPoint_updateMonitoring(t *testing.T) {
 		assert.Contains(t, err.Error(), "returned status 404: gosh darn")
 	}
 	assert.Equal(t, "ERROR", ap.Status)
+	// What it said last no longer holds: no robot counts as linked on an access point that does not answer.
+	assert.Equal(t, TeamWifiStatus{TeamId: 469, SignalNoiseRatio: 11, ConnectionQuality: 1}, *wifiStatuses[2])
+	assert.False(t, wifiStatuses[4].RadioLinked)
 }
 
 func TestAccessPoint_statusMatchesLastConfiguration(t *testing.T) {

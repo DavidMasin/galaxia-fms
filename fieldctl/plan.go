@@ -407,6 +407,12 @@ func (controller *Controller) waitForSwitch(ctx context.Context, step *Step, man
 		}
 		differences, err := manual.Verify(ctx, target)
 		if err != nil {
+			// Without SNMP the app cannot see the clicks land, so only Done goes on: say so once.
+			if report := "unreadable"; lastReport != report {
+				lastReport = report
+				controller.log(step, "Cannot read the switch over SNMP (%v): press Done once the VLANs are set.",
+					err)
+			}
 			continue
 		}
 		if differences == "" {

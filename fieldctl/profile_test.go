@@ -107,3 +107,15 @@ func TestTheSimulatedFieldKeepsItsOwnState(t *testing.T) {
 	assert.Equal(t, filepath.Join(dir, "galaxia-field.state"), real.statePath())
 	assert.Equal(t, filepath.Join(dir, "galaxia-field-simulated.state"), simulated.statePath())
 }
+
+func TestTwoJobsCannotShareASwitchPort(t *testing.T) {
+	profile := DefaultProfile()
+	assert.Nil(t, profile.ValidateEdit())
+	profile.Switch.Ports["blue1"] = 7 // a typo on Setup → Switch ports: the radio's port
+	assert.Nil(t, profile.Validate(), "a profile on disk still loads")
+	assert.ErrorContains(t, profile.ValidateEdit(), "switch port 7 is given to both Field radio and Blue 1 driver station")
+	profile.Switch.Ports["blue1"] = -4
+	assert.ErrorContains(t, profile.ValidateEdit(), "switch port -4 for Blue 1 driver station is not a port number")
+	profile.Switch.Ports["blue1"] = 4
+	assert.Nil(t, profile.ValidateEdit())
+}

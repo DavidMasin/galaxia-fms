@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"go.yaml.in/yaml/v3"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -531,6 +533,26 @@ func (profile *Profile) ValidateEdit() error {
 		return err
 	}
 	problems := profile.validateInternet()
+	// Two jobs on one switch port would each set its VLANs in turn, and the cable table would send two cables there.
+	byPort := map[int][]string{}
+	for role, port := range profile.Switch.Ports {
+		if port < 0 || port > 512 {
+			problems = append(problems, fmt.Sprintf("switch port %d for %s is not a port number", port, roleLabel(role)))
+		} else if port > 0 {
+			byPort[port] = append(byPort[port], role)
+		}
+	}
+	for _, port := range slices.Sorted(maps.Keys(byPort)) {
+		if roles := byPort[port]; len(roles) > 1 {
+			sort.Strings(roles)
+			labels := make([]string, len(roles))
+			for i, role := range roles {
+				labels[i] = roleLabel(role)
+			}
+			problems = append(problems, fmt.Sprintf("switch port %d is given to both %s", port,
+				strings.Join(labels, " and ")))
+		}
+	}
 	for _, id := range profile.ModeIds() {
 		mode := profile.Modes[id]
 		if teamAp := mode.Radio.TeamAccessPoint; teamAp != nil && mode.RadioFrom == "" {

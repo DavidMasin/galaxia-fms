@@ -100,3 +100,13 @@ func TestStartGateRecipe(t *testing.T) {
 		assert.Equal(t, 30, bindings[0].DebounceMs)
 	}
 }
+
+func TestARecipeSavedAsYmlIsRead(t *testing.T) {
+	dir := t.TempDir()
+	assert.Nil(t, os.WriteFile(dir+"/mine.yml", []byte("title: Mine\nneeds: []\ninputs: []\n"), 0o644))
+	recipes, problems := LoadRecipes(dir)
+	assert.Empty(t, problems)
+	if assert.Len(t, recipes, 1) {
+		assert.Equal(t, "mine", recipes[0].Id)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -100,6 +101,8 @@ type SwitchView struct {
 	Address  string `json:"address"`
 	LastMode string `json:"lastMode"`
 	Detail   string `json:"detail"`
+	// The switch was last set for a mode whose VLANs differ from those of the mode the field is in.
+	Behind bool `json:"behind,omitempty"`
 }
 
 type ComputerView struct {
@@ -155,7 +158,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 		Profile: profile, Hardware: hardware, Simulated: simulated, manualDone: make(chan string, 4),
 		subscribers: map[chan FieldState]struct{}{},
 	}
-	controller.statePath = profile.Resolve("galaxia-field.state")
+	controller.statePath = profile.statePath()
 	if data, err := os.ReadFile(controller.statePath); err == nil {
 		controller.lastSwitchMode = strings.TrimSpace(string(data))
 	}
@@ -388,7 +391,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		state.Stations = StationRoles
 		state.Switch = SwitchView{
 			Model: profile.Switch.Model, Driver: profile.Switch.Driver, Address: profile.Switch.Address,
-			LastMode: lastSwitchMode,
+			LastMode: lastSwitchMode, Behind: switchBehind(profile, mode, lastSwitchMode),
 		}
 		if profile.Switch.Driver == "manual" {
 			state.Switch.Detail = "Set by hand"
@@ -691,4 +694,15 @@ func (controller *Controller) log(step *Step, format string, args ...any) {
 
 func (controller *Controller) setDetail(step *Step, detail string, progress float64) {
 	controller.update(func(*FieldState) { step.Detail = detail; step.Progress = progress })
+}
+
+// switchBehind says whether the switch was last set for a mode whose VLANs differ from those of the mode the field
+// is in, as when a change stopped after the radio but before the switch. Modes that share their VLANs (FMS mode and
+// FMS mode with the driver stations in control) count as the same.
+func switchBehind(profile *Profile, mode, lastSwitchMode string) bool {
+	current, last := profile.Modes[mode], profile.Modes[lastSwitchMode]
+	if current == nil || last == nil || mode == lastSwitchMode {
+		return false
+	}
+	return !reflect.DeepEqual(current.Switch, last.Switch)
 }

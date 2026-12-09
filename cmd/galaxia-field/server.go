@@ -361,6 +361,8 @@ type profileView struct {
 	// For each mode, the firmware file the app would flash, found by name in the firmware folder when none is
 	// chosen; empty when there is none.
 	Firmware map[string]string `json:"firmware"`
+	// The field's cables as the profile has them, for Setup and the first-run guide.
+	Wiring fieldctl.Wiring `json:"wiring"`
 }
 
 func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
@@ -389,6 +391,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 		Adapters: s.controller.Hardware.Adapters(),
 		Path:     s.profile.Resolve("galaxia-field.yaml"),
 		Firmware: s.firmwareFiles(),
+		Wiring:   s.profile.Wiring(),
 	})
 }
 

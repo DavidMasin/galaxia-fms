@@ -2401,3 +2401,22 @@ Galaxia (Galaxia not answering at its driver-station address, or the panel not a
 what is missing (the link, with Galaxia's error, or the approval), and the button says "Waiting for the link to
 Galaxia". Test: `TestAnAStopSaysWhyGalaxiaIsNotLinked`; the press and the panel page checked against the
 simulated field.
+
+## 2026-12-09 Fifty-first pass: the field's cables, in one table
+
+David asked for a couple of passes on the cabling instructions. What the app said about cables was spread out and
+partly wrong: Setup → Switch ports said to keep this computer and the switch "in VLAN 100", while on David's
+ProCurve 1700 the field network is VLAN 1 (the Switch card above it said so); the port fields were named "AP", "FMS"
+and "DEVICES"; nothing said which port the driver station computers, the radio or this computer go into, except
+the devices' Wi-Fi on the guide; and that guide page told an access-point-mode router to hand out addresses even
+when Setup → Internet had made it a router. Now:
+- `Profile.Wiring()` makes the cabling from the profile: each port, what plugs into it ("Red 1 driver station
+  computer", "VH-109 field radio", "This computer", the Wi-Fi's LAN port, and with the internet set up the venue's
+  cable and the router's WAN port, plus ports named on the Network tab), and its VLANs in each mode.
+- Setup → Switch ports shows it as a table (the card is full width now) with names for the port fields, and the
+  first-run guide has a Cables page with the same table.
+- Notes under it: other ports are on the field network; the switch's own address is in that VLAN only; in normal
+  mode a driver station on DHCP can get the Wi-Fi router's address instead of its team's (give it 10.TE.AM.5).
+- The guide's Wi-Fi page says router mode and both cables once the internet is set up.
+Test: `TestWiringFollowsTheProfile`. Checked in the browser on the simulated field: the guide page and the Setup
+card, no page errors. docs/field-modes.md says where the table is.

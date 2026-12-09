@@ -275,6 +275,33 @@ async function previewMode(mode) {
 
 function ports(list) { return list && list.length ? list.join(", ") : "–"; }
 
+function devicesPort(profile) {
+  return (profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9;
+}
+
+// What a switch port role is, for its field on Setup.
+function portRoleName(role) {
+  const named = { ap: "Field radio", fms: "This computer", devices: "Field Wi-Fi" };
+  if (named[role]) return named[role];
+  const station = /^(red|blue)(\d)$/.exec(role);
+  return station ? station[1][0].toUpperCase() + station[1].slice(1) + " " + station[2] : role.toUpperCase();
+}
+
+// wiringTable is the field's cables, from the profile as saved: each switch port, what plugs into it, and its VLANs
+// in each mode.
+function wiringTable(wiring) {
+  if (!wiring || !wiring.rows) return el("div");
+  return el("div", { class: "wiring" },
+    el("table", { class: "vlan-table" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Port"), el("th", {}, "Plug in"),
+        ...wiring.modes.map((mode) => el("th", {}, mode.title)))),
+      el("tbody", {}, wiring.rows.map((row) => el("tr", {},
+        el("td", {}, el("strong", {}, String(row.port))), el("td", {}, row.what),
+        ...wiring.modes.map((mode) => el("td", { class: "muted" }, row.vlans[mode.id] || "–")))))),
+    el("p", { class: "muted", style: "margin-top:8px" }, wiring.otherPorts),
+    ...(wiring.notes || []).map((note) => el("p", { class: "muted" }, note)));
+}
+
 const stepGlyph = { done: "✓", skipped: "✓", failed: "!", waiting: "✋", pending: "" };
 
 function renderChange() {
@@ -782,10 +809,11 @@ function renderSetup() {
       el("span", { class: "muted", id: "identify-result" }))));
 
   const portRoles = Object.keys(sw.ports || {}).sort((a, b) => (sw.ports[a] || 0) - (sw.ports[b] || 0));
-  cards.push(el("div", { class: "setup-card" },
+  cards.push(el("div", { class: "setup-card wide" },
     el("h3", {}, "Switch ports"),
-    el("p", { class: "muted" }, "Which port each thing is plugged into. Keep this computer and the switch's own address in VLAN 100 in every mode, so the app never cuts itself off."),
-    el("div", { class: "ports" }, portRoles.map((role) => field(role.toUpperCase(), bind(["switch", "ports", role], { type: "number" }))))));
+    el("p", { class: "muted" }, "Which port each thing is plugged into. The table below is the cabling as saved, and the VLANs each mode puts each port in."),
+    el("div", { class: "ports" }, portRoles.map((role) => field(portRoleName(role), bind(["switch", "ports", role], { type: "number" })))),
+    wiringTable(setup.wiring)));
 
   for (const [id, mode] of Object.entries(modes)) {
     const radio = mode.radio || (mode.radio = {});
@@ -970,6 +998,11 @@ async function guide(step = 0) {
         field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))),
       el("div", { class: "inline" }, el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
         el("span", { class: "muted", id: "identify-result" })))],
+    () => ["Cables", el("div", {},
+      el("p", {}, "Plug each thing into its switch port. The app sets the VLANs on these ports with each mode " +
+        "change; the ports themselves stay the same in every mode."),
+      wiringTable(setup.wiring),
+      el("p", { class: "muted" }, "Different ports? Change them on Setup → Switch ports, then this table follows."))],
     () => ["The radio", el("div", {},
       el("p", { class: "muted" }, "The VH-109's API password, if you set one on it. Leave it empty if you did not."),
       secret("radioPassword", "Radio password"),
@@ -979,10 +1012,15 @@ async function guide(step = 0) {
         el("li", {}, mode.title + ": ", mode.blocker ? el("span", { class: "pill bad" }, mode.blocker)
           : el("span", { class: "pill ok" }, "ready")))))],
     () => ["Field devices and phones", el("div", {},
-      el("p", {}, "Plug a 2.4 GHz Wi-Fi router, set to access point mode, into switch port " +
-        ((profile.switch && profile.switch.ports && profile.switch.ports.devices) || 9) + ". Name its network ",
-        el("strong", {}, "galaxia-devices"), " with the password ", el("strong", {}, "galaxia-field"),
-        ", and let it hand out 10.0.100.100 to 10.0.100.199."),
+      profile.internet && profile.internet.router
+        ? el("p", {}, "The Wi-Fi router is set up for the internet (Setup → Internet has its steps): in router " +
+          "mode, one of its LAN ports into switch port " + devicesPort(profile) + " and its WAN port into switch port " +
+          (profile.internet.router_port || 22) + ". Its network stays ", el("strong", {}, "galaxia-devices"),
+          " with the password ", el("strong", {}, "galaxia-field"), ".")
+        : el("p", {}, "Plug one of the LAN ports of a 2.4 GHz Wi-Fi router, set to access point mode, into switch port " +
+          devicesPort(profile) + ". Name its network ",
+          el("strong", {}, "galaxia-devices"), " with the password ", el("strong", {}, "galaxia-field"),
+          ", and let it hand out 10.0.100.100 to 10.0.100.199."),
       el("p", { class: "muted" }, "ESP32s and Raspberry Pis running the code in field-devices/ join it as they " +
         "are, and phones and tablets on it open Galaxia at " +
         ((profile.fms && profile.fms.driver_station_url) || "http://10.0.100.5:8080") + "."))],
@@ -997,7 +1035,7 @@ async function guide(step = 0) {
       el("p", {}, "With an admin password on Galaxia, only the admin login can start a match: phones, tablets, " +
         "scorers and referees cannot."),
       state && state.fms.running
-        ? el("button", { class: "btn primary", onclick: () => lockFms(() => guide(5)) }, "Set Galaxia's admin password")
+        ? el("button", { class: "btn primary", onclick: () => lockFms(() => guide(6)) }, "Set Galaxia's admin password")
         : el("p", { class: "muted" }, "Galaxia is not running now. Set it later: the Check on FMS mode offers it."))],
   ];
   const [title, body] = pages[step]();

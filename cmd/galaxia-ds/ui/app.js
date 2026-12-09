@@ -257,7 +257,9 @@ $("#arrange").onclick = async () => {
 $("#identify").onclick = () => api("/api/identify", {}).catch((error) => toast(error.message, true));
 $("#opt-start").onchange = (event) => saveSettings({ arrangeOnStart: event.target.checked });
 $("#opt-keep").onchange = (event) => saveSettings({ keepArranged: event.target.checked });
-$("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() });
+// The app tidies what was typed ("10.0.100.5" becomes "10.0.100.5:8770"); the box shows what it will use.
+$("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() })
+  .then(() => { $("#field-input").value = state.settings.field || ""; });
 $("#key-save").onclick = () => api("/api/field-key", { key: $("#key-input").value })
   .then(() => toast("Field key saved")).catch((error) => toast(error.message, true));
 for (const kind of ["estop", "astop"]) {

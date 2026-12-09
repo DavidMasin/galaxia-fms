@@ -169,7 +169,9 @@ function renderStations() {
   route.className = "route " + panel.route;
   route.replaceChildren(el("span", { class: "dot" }), {
     fms: `Stops go through Galaxia FMS to ${state.settings.station}`,
-    "driver-station": (dsInControl() ? "The driver stations are in control" : "No FMS") +
+    "driver-station": (dsInControl() ? "The driver stations are in control"
+      : panel.connected && panel.approved && !panel.bound ? `Not bound to ${state.settings.station} in Galaxia yet`
+        : "No FMS") +
       ": E-stop presses the Driver Station's space bar",
     none: "Stops are not linked",
   }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));

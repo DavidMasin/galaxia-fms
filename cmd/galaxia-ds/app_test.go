@@ -101,3 +101,35 @@ func TestAStopPanelProblemGoesOnceTheStopsLeaveGalaxia(t *testing.T) {
 	a.pollField(context.Background())
 	assert.Equal(t, "", a.message)
 }
+
+func TestJoiningBindsTheStopsAndAgainAfterTheFmsChanges(t *testing.T) {
+	joins := 0
+	fail := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/ds/join" {
+			joins++
+			if fail {
+				http.Error(w, `{"error": "Galaxia has not heard from the stop panel yet"}`, http.StatusBadGateway)
+				return
+			}
+		}
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer server.Close()
+	a := testApp(t)
+	a.settings.Field = strings.TrimPrefix(server.URL, "http://")
+
+	fail = true
+	a.joinField()
+	assert.False(t, a.panel.State().Bound, "a failed join leaves the stops unbound")
+	fail = false
+	a.joinField()
+	assert.True(t, a.panel.State().Bound)
+
+	// Another FMS (or the same one after a mode without it) has no binding for the panel yet.
+	a.panel.SetFms("http://10.0.100.5:8080")
+	assert.False(t, a.panel.State().Bound)
+	a.joinField()
+	assert.Equal(t, 3, joins)
+	assert.True(t, a.panel.State().Bound)
+}

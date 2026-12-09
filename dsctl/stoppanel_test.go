@@ -60,6 +60,11 @@ func TestStopPanelThroughFms(t *testing.T) {
 	// The stops start released.
 	assert.Equal(t, map[string]any{"type": "in", "ch": "estop", "v": 0.0}, nextInput(t, received))
 	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 0.0}, nextInput(t, received))
+	// Approved but not yet bound to a station, a stop sent to Galaxia would reach no robot.
+	assert.NotEqual(t, "fms", panel.State().Route)
+	_, err := panel.Press("astop")
+	assert.Error(t, err, "no A-stop without Galaxia")
+	panel.SetBound(true)
 	require.Equal(t, "fms", panel.State().Route)
 
 	route, err := panel.Press("astop")

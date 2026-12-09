@@ -2537,3 +2537,15 @@ never drawn: a radio lost for the last ten minutes showed no red at the end of i
 last change. The page now treats that as "now", as it already did for the switch's read time. Checked in the
 browser against the simulated field: before, each bar's last piece was the previous stretch; now it ends with
 "Connected · 10:23 PM–now". App tests.
+
+## 2026-12-09 Sixty-fifth pass: the stop panel says when its station has no team
+
+The driver station app's stop panel lists its station's links from Galaxia. With no team in that station in
+Galaxia's match (the usual state before a match is loaded), it said "DS not on the FMS · No radio · No robot", which
+sends someone checking cables that are fine. It now says "No team in R2 in Galaxia's match". And a linked robot
+with no voltage reading showed "0.0 V" in red; it now says "No battery reading", as Galaxia's own displays do since
+PR 72. Checked in the browser with the simulated field in FMS mode (no team loaded): the new line, no page errors.
+DS app tests.
+
+Also looked this pass for other pages that take Go's zero time ("0001-01-01") for a real one (as the Health tab
+did): the field app's links, change and network pages and Galaxia's device pages handle it; none left.

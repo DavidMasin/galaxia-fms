@@ -5,7 +5,6 @@ let games = [];
 let state = null;
 let offset = 0; // Server time minus this browser's time, in ms.
 let lastPhase = null;
-let lastFinished = false;
 const fieldKey = new URLSearchParams(location.search).get("key") || "";
 
 async function call(method, body) {
@@ -36,6 +35,13 @@ function play(name) {
   if (!name || !$("sound").checked) return;
   const sound = new Audio(`/audio/${name}.wav`);
   sound.play().catch(() => beep());
+}
+// unlockAudio lets this page play sounds later: browsers only allow it after a click. It makes no sound.
+function unlockAudio() {
+  try {
+    audio = audio || new AudioContext();
+    audio.resume();
+  } catch (error) { /* no audio */ }
 }
 function beep() {
   try {
@@ -101,14 +107,13 @@ function tick() {
   // sees a resume, partway into a phase stays quiet until the next one.
   if (state && state.running) {
     const joinedLate = lastPhase === null && t - start > 1.5;
+    // The match's end is the last phase ending (index goes to -1), so its end sound plays here once.
     if (index !== lastPhase && !joinedLate) {
       if (lastPhase !== null && lastPhase >= 0 && g.phases[lastPhase]) play(g.phases[lastPhase].endSound);
       if (index >= 0) play(g.phases[index].startSound);
     }
-    if (finished && !lastFinished && lastPhase !== null && lastPhase >= 0) play(g.phases[lastPhase].endSound);
   }
   lastPhase = state && state.running ? index : null;
-  lastFinished = finished;
   $("start").textContent = state && !state.running && state.paused > 0 && !finished ? "Resume" : "Start";
   $("start").disabled = !!(state && state.running) || finished;
   $("pause").disabled = !(state && state.running);
@@ -141,7 +146,7 @@ async function act(action, gameId) {
     alert(error.message);
   }
 }
-$("start").onclick = () => { beep(); act("start"); };
+$("start").onclick = () => { unlockAudio(); act("start"); };
 $("pause").onclick = () => act("pause");
 $("reset").onclick = () => act("reset");
 $("game").onchange = () => act("game", $("game").value);

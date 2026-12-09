@@ -2444,3 +2444,11 @@ switch port that station is, so at the field the cable was a guess or a walk to 
 app's state now carries each station's switch port (`stationPorts`, from the profile), and the DS app shows, under
 the station buttons, "Plug this computer's network cable into switch port 6, the B3 driver station port." Checked in
 the browser with the simulated field: R2 says port 2, B3 port 6, no page errors. fieldctl and app tests, gofmt, vet.
+
+## 2026-12-09 Fifty-fourth pass: the practice timer's sounds play once
+
+The field app's practice timer (normal mode) played the match's end sound twice at once when the last phase ran
+out: once as the phase ended and again as the match finished. Pressing Start also always beeped, even with "Sound
+here" unchecked, on top of the first phase's start sound. The end now plays once, and Start only unlocks the page's
+audio silently. Checked in the browser against the simulated field with the phases shortened to 1 s: before, the
+sounds were start, end, resume, end, end plus a beep; now start, end, resume, end. App tests, node tests, gofmt, vet.

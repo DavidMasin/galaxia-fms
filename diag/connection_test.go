@@ -89,3 +89,14 @@ func TestRobotNeverConnected(t *testing.T) {
 	assert.Equal(t, "poor", empty.Verdict)
 	assert.Equal(t, 0, empty.Samples)
 }
+
+func TestARobotWithNoVoltageReadingStillConnected(t *testing.T) {
+	samples := steadyMatch(150)
+	for i := range samples {
+		samples[i].BatteryVoltage = 0 // A Driver Station that reports none, and no SystemCore to ask.
+	}
+	report := AnalyzeConnection(samples)
+	assert.Equal(t, "good", report.Verdict)
+	assert.Empty(t, report.Findings)
+	assert.Equal(t, 0, report.BatteryVolts.Count)
+}

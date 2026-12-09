@@ -197,7 +197,9 @@ func (report *ConnectionReport) judge() {
 		report.Findings = append(report.Findings, finding)
 	}
 
-	if report.BatteryVolts.Count == 0 {
+	// A round trip is counted for every sample with the robot linked; a voltage only when there was a reading, which
+	// a linked robot can lack (a Driver Station that reports none and a robot Galaxia cannot ask).
+	if report.TripTimeMs.Count == 0 {
 		poor("The robot never connected during the match.")
 		return
 	}

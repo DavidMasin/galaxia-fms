@@ -55,3 +55,22 @@ func TestTheRobotAddressFollowsTheTeamNumber(t *testing.T) {
 	assert.Equal(t, "10.59.87.2:6810", robotVoltageAddress(5987))
 	assert.Equal(t, "10.2.54.2:6810", robotVoltageAddress(254))
 }
+
+func TestASteadyRobotVoltageStays(t *testing.T) {
+	robot := nt4.NewTestServer(t)
+	publisherClient, err := nt4.Dial(context.Background(), robot.Address(), "robot")
+	require.NoError(t, err)
+	defer publisherClient.Close()
+	battery, err := publisherClient.Publish(robotVoltageTopic, "double")
+	require.NoError(t, err)
+	reader := &robotVoltageReader{address: robot.Address()}
+	defer reader.close()
+
+	// One value and then nothing, as ntcore sends a battery that does not change.
+	assert.Eventually(t, func() bool {
+		require.NoError(t, battery.Set(12.25))
+		return reader.latest() == 12.25
+	}, 5*time.Second, 20*time.Millisecond)
+	time.Sleep(2500 * time.Millisecond)
+	assert.Equal(t, 12.25, reader.latest())
+}

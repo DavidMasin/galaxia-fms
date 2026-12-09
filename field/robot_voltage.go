@@ -17,7 +17,6 @@ import (
 
 const (
 	robotVoltageTopic     = "/sys/battery"
-	robotVoltageFreshFor  = 2 * time.Second
 	robotVoltageIdleAfter = 10 * time.Second
 	robotVoltageRetry     = 3 * time.Second
 )
@@ -30,12 +29,15 @@ var robotVoltageAddress = func(teamId int) string {
 type robotVoltageReader struct {
 	address string
 
-	lock       sync.Mutex
-	running    bool
-	lastAsked  time.Time
-	voltage    float64
-	receivedAt time.Time
-	stop       context.CancelFunc
+	lock      sync.Mutex
+	running   bool
+	lastAsked time.Time
+	// The robot's voltage, while connected to it and once it has sent one. NetworkTables sends only changes (a
+	// SystemCore's ntcore leaves out a value equal to the last), so a steady battery is still current while the
+	// connection lasts; the connection's own time checks notice a robot that goes away.
+	voltage  float64
+	received bool
+	stop     context.CancelFunc
 }
 
 // latest returns the robot's own voltage, or 0 while there is none. Asking keeps the reader connected; when
@@ -50,7 +52,7 @@ func (reader *robotVoltageReader) latest() float64 {
 		reader.stop = cancel
 		go reader.run(ctx)
 	}
-	if time.Since(reader.receivedAt) > robotVoltageFreshFor {
+	if !reader.received {
 		return 0
 	}
 	return reader.voltage
@@ -93,15 +95,19 @@ func (reader *robotVoltageReader) follow(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	defer client.Close()
+	defer func() {
+		client.Close()
+		reader.lock.Lock()
+		reader.voltage, reader.received = 0, false
+		reader.lock.Unlock()
+	}()
 	err = client.Subscribe([]string{robotVoltageTopic}, false, func(value nt4.Value) {
 		voltage, ok := value.Value.(float64)
 		if !ok {
 			return
 		}
 		reader.lock.Lock()
-		reader.voltage = voltage
-		reader.receivedAt = time.Now()
+		reader.voltage, reader.received = voltage, true
 		reader.lock.Unlock()
 	})
 	if err != nil {

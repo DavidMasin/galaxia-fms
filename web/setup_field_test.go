@@ -19,13 +19,17 @@ func TestDriverStationControl(t *testing.T) {
 	assert.True(t, web.arena.EventSettings.DriverStationsInControl)
 	settings, _ := web.arena.Database.GetEventSettings()
 	assert.True(t, settings.DriverStationsInControl)
-	assert.Contains(t, web.getHttpResponse("/match_play").Body.String(), "Driver stations are in control.")
+	page := web.getHttpResponse("/match_play").Body.String()
+	assert.Contains(t, page, "Driver stations are in control.")
+	assert.Contains(t, page, `class="alert alert-warning py-2">`, "the banner shows")
 
 	recorder = web.postHttpResponse("/setup/field/driver_station_control", `nonsense`)
 	assert.Equal(t, 400, recorder.Code)
 	recorder = web.postHttpResponse("/setup/field/driver_station_control", `{"enabled":false}`)
 	assert.Equal(t, 200, recorder.Code)
 	assert.False(t, web.arena.EventSettings.DriverStationsInControl)
+	// The banner is on the page, hidden, so that the page can show it when the field app turns control on.
+	assert.Contains(t, web.getHttpResponse("/match_play").Body.String(), `class="alert alert-warning py-2 d-none">`)
 }
 
 func TestFieldNetworkAndLock(t *testing.T) {

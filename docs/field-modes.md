@@ -137,7 +137,7 @@ password), and the change waits for **Switch anyway**.
 
 **The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
 and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
-is not locked out. Add scorer and referee logins on Galaxia's Setup → Users.
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Users and API Tokens.
 
 **The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
 1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
@@ -356,8 +356,8 @@ a light) that can never start a match ([devices.md](devices.md#phones-and-tablet
 
 Referee tablets: the head referee opens `/panels/referee` (every foul and who called it, the score to review,
 cards, Commit & Post) and each line referee `/panels/referee?hr=false` on their phone, which asks for their name
-once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup > Displays have QR codes for both; Setup >
-Displays also has one per scoring panel. If Galaxia has logins, each phone logs in once with the referee role.
+once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup → Display Configuration have QR codes for both;
+that page also has one per scoring panel. If Galaxia has logins, each phone logs in once with the referee role.
 
 ### Screens on the Wi-Fi: the audience display on a TV
 

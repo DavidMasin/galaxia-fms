@@ -2591,3 +2591,11 @@ refused a change for its password, the step failed with "the radio answered 401 
 token"; it now says "the radio's API has a password: enter it as Radio password on Setup → Radio", or that the
 password was refused when one is set. New test against a stand-in radio; Setup checked in the browser (Field |
 Switch | Radio | Switch ports | ...). fieldctl and app tests, gofmt, vet.
+
+## 2026-12-09 Seventy-second pass: page names that match Galaxia's menu
+
+Several places sent people to Galaxia pages by names its menu does not have: "Setup > Displays" (the menu says
+Setup → Display Configuration) in the field app's Wi-Fi screens card and in docs/field-modes.md, and "Setup → Users"
+/ "Setup > Users" (it is Users and API Tokens) in the field app's admin-password dialog, the referee QR page and the
+docs. All now use the menu's names. Checked every "Setup → …" and "Settings > …" in the apps, Galaxia's templates
+and the docs against templates/base.html's menu and the Settings page's tabs; the rest match. App and web tests.

@@ -247,7 +247,7 @@ function lockFms(after) {
   modal("Galaxia's admin password", el("div", {},
     el("p", { class: "muted" }, "Only the admin login can start a match once it is set: scorers, referees, phones " +
       "and tablets cannot. Log in to Galaxia as admin with this password. Add scorer and referee logins on Galaxia's " +
-      "Setup → Users."),
+      "Setup → Users and API Tokens."),
     field("Admin password", password), field("Again", again)),
   [el("button", { class: "btn primary", onclick: save }, "Set it"), el("button", { class: "btn", onclick: closeModal }, "Cancel")]);
 }
@@ -935,10 +935,10 @@ $("#setup-guide").onclick = () => guide(0);
 // ---------------------------------------------------------------- Screens on the field Wi-Fi
 // Galaxia's displays need no login, and the field devices' Wi-Fi is on the FMS's network in every mode, so a TV or
 // laptop that joins it opens them at Galaxia's field address. The audience display is on black there rather than
-// the chroma-key green it has for a video overlay. Galaxia's Setup > Displays page offers the same list.
+// the chroma-key green it has for a video overlay. Galaxia's Setup → Display Configuration page offers the same list.
 const wifiScreens = [
   ["Audience display", "The match timer, live score and results, for a TV or projector.", "/displays/audience?background=%23000"],
-  ["Any screen", "Shows its number until you choose what it shows on Galaxia's Setup > Displays, so a TV is set up once.", "/display"],
+  ["Any screen", "Shows its number until you choose what it shows on Galaxia's Setup → Display Configuration, so a TV is set up once.", "/display"],
   ["Field monitor", "Each station's driver station, radio and robot.", "/displays/field_monitor"],
   ["Queueing", "The next matches, for the queue.", "/displays/queueing"],
   ["Standings", "The rankings.", "/displays/rankings"],

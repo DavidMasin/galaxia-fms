@@ -2266,3 +2266,9 @@ the page's address ("http://10.0.100.5:8770/") it made "http://http://..." and f
 works: the scheme and path are dropped and the field app's port 8770 is added when none is given, both when typed in
 the app and when written by hand in galaxia-ds.yaml. Test: `TestNormalizeFieldAddress`; checked with the driver
 station app given "127.0.0.1" finding the simulated field app. vet, the app's tests, the Windows build.
+
+## 2026-12-09 Thirty-seventh pass: the field address box shows what the app will use
+
+Following the last pass, the driver station app's field address box now shows the address as the app tidied it
+("http://10.0.100.5/" saved becomes "10.0.100.5:8770"), so what it will try is on screen. Checked in a browser.
+Also run this pass: the web, field and fieldctl tests three times over, all passing.

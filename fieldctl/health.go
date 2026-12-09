@@ -24,6 +24,9 @@ const (
 	healthMaxErrors   = 12
 	// How often the history is written to its file, when it changed.
 	healthSaveEvery = 15 * time.Second
+	// How often it is written even when nothing changed: when the app stops, the time of the last write is taken
+	// as when it stopped, so a steady hour (a switch set by hand gives no reads) must not look like an hour away.
+	healthSaveAtLeast = time.Minute
 )
 
 // HealthSegment is a stretch of time in one state.
@@ -459,7 +462,7 @@ func (health *Health) KeepSaved(ctx context.Context) {
 // Save writes the history when something changed and it was not written recently, or at once when forced.
 func (health *Health) Save(now time.Time, force bool) {
 	health.mutex.Lock()
-	if health.path == "" || !health.dirty && !force {
+	if health.path == "" || !health.dirty && !force && now.Sub(health.saved) < healthSaveAtLeast {
 		health.mutex.Unlock()
 		return
 	}

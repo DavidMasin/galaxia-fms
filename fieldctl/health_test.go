@@ -117,3 +117,21 @@ func TestDevicesAccessPointFollowsItsPort(t *testing.T) {
 	assert.Contains(t, link.Error, "No link on switch port 9")
 	assert.Equal(t, 1, controller.HealthReport().Items[0].Drops)
 }
+
+func TestASteadyFieldStillSavesWhenItStopped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-field-health.json")
+	start := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	health := NewHealth(path, start)
+	health.ObserveLinks([]Link{{Id: "fms", Kind: "fms", Name: "Galaxia FMS", State: LinkConnected}}, start)
+	health.Save(start, true)
+	// An hour with nothing changing, saved now and then as the app does, and the app stops at 60 min.
+	for minute := 1; minute <= 60; minute++ {
+		health.Save(start.Add(time.Duration(minute)*time.Minute), false)
+	}
+
+	again := NewHealth(path, start.Add(61*time.Minute))
+	report := again.Report(start.Add(61*time.Minute), false)
+	// The hour it ran counts as wanted and up; only the minute it was closed is a gap.
+	assert.InDelta(t, 60*60, report.Items[0].WantedSeconds, 0.001)
+	assert.Equal(t, 1.0, report.Uptime["fms"])
+}

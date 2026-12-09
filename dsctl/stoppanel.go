@@ -33,9 +33,12 @@ type PanelState struct {
 	FmsUrl    string `json:"fmsUrl"`
 	Connected bool   `json:"connected"`
 	Approved  bool   `json:"approved"`
-	Error     string `json:"error"`
-	EStop     bool   `json:"estop"`
-	AStop     bool   `json:"astop"`
+	// Galaxia has bound the panel's stops to this driver station's station; until then a stop sent to Galaxia
+	// would reach no robot.
+	Bound bool   `json:"bound"`
+	Error string `json:"error"`
+	EStop bool   `json:"estop"`
+	AStop bool   `json:"astop"`
 	// What a press does now: "fms" (through the FMS), "driver-station" (the space bar) or "none".
 	Route string `json:"route"`
 }
@@ -60,6 +63,9 @@ func (panel *StopPanel) SetFms(fmsUrl string) {
 	if changed && panel.conn != nil {
 		panel.conn.Close()
 	}
+	if changed {
+		panel.state.Bound = false // another FMS, or none, has no binding for this panel yet
+	}
 	panel.mutex.Unlock()
 	if changed {
 		select {
@@ -67,6 +73,12 @@ func (panel *StopPanel) SetFms(fmsUrl string) {
 		default:
 		}
 	}
+}
+
+// SetBound says whether Galaxia has the panel's stops bound to this driver station's station. Stops go through
+// Galaxia only once they are; until then the E-stop is the Driver Station's space bar.
+func (panel *StopPanel) SetBound(bound bool) {
+	panel.update(func(state *PanelState) { state.Bound = bound })
 }
 
 func (panel *StopPanel) Subscribe() (<-chan PanelState, func()) {
@@ -86,7 +98,7 @@ func (panel *StopPanel) snapshotLocked() PanelState {
 	state := panel.state
 	state.FmsUrl = panel.fmsUrl
 	switch {
-	case state.Connected && state.Approved:
+	case state.Connected && state.Approved && state.Bound:
 		state.Route = "fms"
 	case Supported:
 		state.Route = "driver-station"
@@ -262,6 +274,9 @@ func (panel *StopPanel) Press(kind string) (string, error) {
 			return "driver-station", nil
 		}
 		return "", fmt.Errorf("the Driver Station is not running")
+	}
+	if state.Connected && state.Approved && !state.Bound {
+		return "", fmt.Errorf("an A-stop needs Galaxia to bind this panel to its station first")
 	}
 	return "", fmt.Errorf("an A-stop needs the field in FMS mode")
 }

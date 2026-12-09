@@ -281,7 +281,7 @@ const stopPanelProblem = "Stop panel: "
 func (a *app) joinField() {
 	a.mutex.Lock()
 	key := a.settings.Station + "@" + a.fieldAddressLocked()
-	if a.lastJoin == key && a.panel.State().Approved {
+	if panel := a.panel.State(); a.lastJoin == key && panel.Approved && panel.Bound {
 		a.mutex.Unlock()
 		return
 	}
@@ -296,8 +296,10 @@ func (a *app) joinField() {
 	if err != nil {
 		a.message = stopPanelProblem + err.Error()
 		log.Printf("Joining the field: %v", err)
+		a.panel.SetBound(false)
 		return
 	}
+	a.panel.SetBound(true)
 	a.lastJoin = key
 	a.message = ""
 }
@@ -567,7 +569,9 @@ func (a *app) routes() http.Handler {
 		a.settings.PanelWidth = update.PanelWidth
 		a.settings.ArrangeOnStart, a.settings.KeepArranged = update.ArrangeOnStart, update.KeepArranged
 		if stationChanged {
+			// Until the field app has moved the stops, they are bound to the station this was before.
 			a.lastJoin = ""
+			a.panel.SetBound(false)
 		}
 		err := a.settings.save()
 		a.mutex.Unlock()

@@ -32,7 +32,8 @@ async function refresh() {
     station.style.setProperty("--c", data.station.startsWith("R") ? "#ef4444" : "#3b82f6");
     const route = document.getElementById("route");
     route.className = "route " + data.panel.route;
-    document.getElementById("route-text").textContent = routes[data.panel.route];
+    document.getElementById("route-text").textContent = data.panel.connected && data.panel.approved &&
+      !data.panel.bound ? "Space bar until Galaxia binds " + data.station : routes[data.panel.route];
     document.getElementById("astop").disabled = data.panel.route !== "fms";
     document.getElementById("estop").disabled = data.panel.route === "none";
     const field = data.field && data.field.found && data.field.state;

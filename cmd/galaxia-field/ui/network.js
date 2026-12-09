@@ -638,14 +638,23 @@
       [el("button", { class: "btn", onclick: closeModal }, "Later"),
         el("button", { class: "btn primary", onclick: async () => {
           closeModal();
-          map = withLists(await api("/api/network/confirm", { method: "POST" }));
-          render();
+          try {
+            map = withLists(await api("/api/network/confirm", { method: "POST" }));
+            render();
+          } catch (error) {
+            toast(error.message, true);
+          }
         } }, "I've done it")]);
       return;
     }
     if (map.switch.driver === "hp1700") {
       api("/api/network/apply", { method: "POST" }).then(() => setTimeout(async () => {
-        map = withLists(await api("/api/network"));
+        try {
+          map = withLists(await api("/api/network"));
+        } catch (error) {
+          toast(error.message, true);
+          return;
+        }
         render();
         if (map.apply.manual) applyToSwitch();
         else toast("The switch already has these rules.");

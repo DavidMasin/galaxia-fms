@@ -319,7 +319,7 @@ function renderChange() {
       children.push(el("div", { class: "manual" },
         el("strong", {}, "Set these on the switch's own web page, then press Done:"),
         el("ol", {}, step.manual.map((line) => el("li", {}, line))),
-        el("button", { class: "btn primary", onclick: () => api("/api/confirm", { method: "POST", body: { step: step.id } }) }, "Done")));
+        el("button", { class: "btn primary", onclick: () => api("/api/confirm", { method: "POST", body: { step: step.id } }).catch((error) => toast(error.message, true)) }, "Done")));
     }
     if (step.log && step.log.length) {
       const details = el("details", { "data-step": step.id, open: openLogs.has(step.id) || step.state === "failed" },
@@ -897,15 +897,19 @@ async function guide(step = 0) {
         : el("p", { class: "muted" }, "Galaxia is not running now. Set it later: the Check on FMS mode offers it."))],
   ];
   const [title, body] = pages[step]();
-  const save = async () => { await saveSetup(true); };
+  // A save the field app refuses (a team number or Wi-Fi password it does not take) keeps the guide on this page and
+  // says why here: Setup's own notice is behind the guide.
+  const save = async () => {
+    try { await saveSetup(true); } catch (error) { toast(error.message, true); throw error; }
+  };
   const buttons = [];
-  if (step > 0) buttons.push(el("button", { class: "btn", onclick: async () => { await save(); guide(step - 1); } }, "Back"));
+  if (step > 0) buttons.push(el("button", { class: "btn", onclick: async () => { await save().then(() => guide(step - 1), () => {}); } }, "Back"));
   if (step < pages.length - 1) {
-    buttons.push(el("button", { class: "btn primary", onclick: async () => { await save(); guide(step + 1); } }, "Next"));
+    buttons.push(el("button", { class: "btn primary", onclick: async () => { await save().then(() => guide(step + 1), () => {}); } }, "Next"));
   } else {
     buttons.push(el("button", { class: "btn primary", onclick: async () => {
       profile.setup_done = true;
-      await save();
+      try { await save(); } catch (error) { profile.setup_done = false; return; }
       closeModal();
       toast("All set. Hold a mode's button to switch.");
     } }, "Finish"));

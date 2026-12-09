@@ -141,7 +141,7 @@ function renderField() {
   if (change && !running) {
     buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/dismiss", {}).then(refresh).catch((error) => toast(error.message, true)) }, "Clear"));
   }
-  if (running) buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/cancel", {}) }, "Cancel"));
+  if (running) buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/cancel", {}).catch((error) => toast(error.message, true)) }, "Cancel"));
   const key = JSON.stringify([fieldState.modes, fieldState.mode, running, !!change]);
   if ($("#field-buttons").dataset.key !== key) {
     $("#field-buttons").dataset.key = key;

@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -622,7 +623,8 @@ func (a *app) routes() http.Handler {
 		}
 		a.mutex.Lock()
 		stationChanged := update.Station != a.settings.Station
-		a.settings.Monitor, a.settings.Station, a.settings.Field = update.Monitor, update.Station, update.Field
+		a.settings.Monitor, a.settings.Station = update.Monitor, update.Station
+		a.settings.Field = normalizeFieldAddress(update.Field)
 		a.settings.DriverStation, a.settings.Elastic = update.DriverStation, update.Elastic
 		a.settings.PanelWidth = update.PanelWidth
 		a.settings.ArrangeOnStart, a.settings.KeepArranged = update.ArrangeOnStart, update.KeepArranged
@@ -741,4 +743,23 @@ func nonEmpty(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// normalizeFieldAddress turns what was typed for the field app's address into host:port: a pasted page address
+// ("http://10.0.100.5:8770/") loses its scheme and path, and an address without a port gets the field app's.
+func normalizeFieldAddress(typed string) string {
+	address := strings.TrimSpace(typed)
+	if address == "" {
+		return ""
+	}
+	if i := strings.Index(address, "://"); i >= 0 {
+		address = address[i+3:]
+	}
+	if i := strings.IndexAny(address, "/?#"); i >= 0 {
+		address = address[:i]
+	}
+	if _, _, err := net.SplitHostPort(address); err != nil {
+		address = net.JoinHostPort(strings.Trim(address, "[]"), strconv.Itoa(fieldctl.FieldAppPort))
+	}
+	return address
 }

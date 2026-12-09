@@ -44,6 +44,7 @@ func loadSettings(path string) (*settings, error) {
 		}
 	}
 	loaded.path = path
+	loaded.Field = normalizeFieldAddress(loaded.Field) // typed by hand in the file, perhaps without its port
 	if loaded.DeviceId == "" {
 		host, _ := os.Hostname()
 		loaded.DeviceId = deviceId(host)

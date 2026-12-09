@@ -172,3 +172,11 @@ func TestJoiningSaysWhenAnotherStopPanelIsOnTheSameStation(t *testing.T) {
 	assert.True(t, a.panel.State().Bound)
 	assert.Contains(t, a.message, "ds-other is also on R1")
 }
+
+func TestNormalizeFieldAddress(t *testing.T) {
+	assert.Equal(t, "", normalizeFieldAddress("  "))
+	assert.Equal(t, "10.0.100.5:8770", normalizeFieldAddress("10.0.100.5"))
+	assert.Equal(t, "10.0.100.5:8770", normalizeFieldAddress("http://10.0.100.5:8770/"))
+	assert.Equal(t, "10.0.100.5:9000", normalizeFieldAddress("10.0.100.5:9000"))
+	assert.Equal(t, "fms.local:8770", normalizeFieldAddress("http://fms.local/#field"))
+}

@@ -2208,3 +2208,14 @@ size before taking the window out of being minimized or maximized: minimized it 
 Driver Station was put back as a sliver; maximized it is the whole screen's, so it took half the screen. The
 window is now restored before its size is read. vet (Linux and Windows), dsctl and app tests, the Windows build;
 not tried on a Windows screen from here, so worth one Arrange with the Driver Station minimized.
+
+## 2026-12-09 Thirtieth pass: robots in fms-ds on the field app
+
+With the driver stations in control, the field app showed every robot as "off" and said Galaxia could not see it,
+while Galaxia itself (since the third pass) counts a robot as connected once its radio is linked to the field radio,
+and the app had that radio link in hand. The Connections panel, the Network tab and the Health tab now follow each
+robot by its radio in that mode: connected once linked, waiting for its radio until then, with a word that the
+robot's code and battery show only on its own Driver Station. docs/field-modes.md says so. Test:
+`TestRobotsFollowTheirRadioWhileDriverStationsAreInControl`. Found by running the simulated field through normal,
+fms, fms-ds and back and reading every status; nothing else there disagreed. gofmt, vet, fieldctl and app tests,
+race on fieldctl.

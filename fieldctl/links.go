@@ -217,12 +217,17 @@ func (controller *Controller) checkingLink(id, kind, name, target string) {
 	})
 }
 
-// dsInControlReason is why a robot shows no link while the driver stations are in control.
-const dsInControlReason = "The driver stations are in control: Galaxia turns them away on purpose, so it does not " +
-	"see this robot. Its own Driver Station shows whether it is linked."
+// With the driver stations in control, Galaxia turns them away on purpose and sees only each robot's radio on the
+// field access point, which is what it counts a robot as connected by.
+const (
+	dsInControlBy     = "The field radio waits for it; the driver stations are in control"
+	dsInControlDetail = "Its radio is linked to the field radio. Its own Driver Station shows its code and battery."
+	dsInControlWait   = "Waiting for team %d's robot radio to link to the field radio. With the driver stations " +
+		"in control, Galaxia sees only the radio; the robot's own Driver Station shows the rest."
+)
 
 // trackRobots follows each station's robot from Galaxia's health; with Galaxia not answering, they are off. While
-// the driver stations are in control (dsInControl), Galaxia turns them away, so their robots are off, not trying.
+// the driver stations are in control (dsInControl), Galaxia turns them away, so a robot is followed by its radio.
 func (controller *Controller) trackRobots(health []StationHealth, err error, dsInControl bool) {
 	controller.linkUpdate(func(all links, now time.Time) {
 		seen := map[string]bool{}
@@ -236,7 +241,14 @@ func (controller *Controller) trackRobots(health []StationHealth, err error, dsI
 				link := all.get(id, "robot", fmt.Sprintf("Robot %d", station.Team),
 					StationTitle(stationIds[station.Station]), "Galaxia waits for it through its driver station")
 				if dsInControl && !station.DriverStation {
-					link.off(dsInControlReason, now)
+					link.By, link.Stages = dsInControlBy, nil
+					if station.RadioLinked {
+						link.report(nil, false, now)
+						link.Detail = dsInControlDetail
+					} else {
+						link.report(fmt.Errorf(dsInControlWait, station.Team), false, now)
+						link.Detail = ""
+					}
 					continue
 				}
 				stages, why := robotStages(station)

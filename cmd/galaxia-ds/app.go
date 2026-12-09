@@ -121,6 +121,7 @@ func (a *app) fieldCandidates(local []*net.IPNet) []string {
 	if a.settings.Field != "" {
 		return []string{a.settings.Field}
 	}
+	a.forgetQuietFieldsLocked(time.Now())
 	var candidates []string
 	for address := range a.discovered {
 		candidates = append(candidates, address)
@@ -186,6 +187,25 @@ func takeBeacon(beacon fieldctl.Beacon, local []*net.IPNet) bool {
 		}
 	}
 	return false
+}
+
+// forgetQuietAfter is how long a field app's address is kept without its beacon (sent every two seconds): one that
+// was closed, moved or simulated for a while is dropped from the list and from the addresses tried.
+const forgetQuietAfter = 15 * time.Second
+
+// forgetQuietFieldsLocked drops the field app addresses not heard for a while. The caller holds the mutex.
+func (a *app) forgetQuietFieldsLocked(now time.Time) {
+	for address, heard := range a.heard {
+		if now.Sub(heard) > forgetQuietAfter {
+			delete(a.heard, address)
+			delete(a.discovered, address)
+		}
+	}
+	for address := range a.discovered {
+		if _, ok := a.heard[address]; !ok {
+			delete(a.discovered, address)
+		}
+	}
 }
 
 // localNetworks lists this computer's IPv4 networks.
@@ -609,6 +629,7 @@ func (a *app) state() appState {
 	}
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	a.forgetQuietFieldsLocked(time.Now())
 	var fields []fieldctl.Beacon
 	for _, beacon := range a.discovered {
 		fields = append(fields, beacon)

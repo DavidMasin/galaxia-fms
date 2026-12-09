@@ -2624,3 +2624,12 @@ and the A-stop's "pressed" flags, so an A-stop let go hid an E-stop pressed just
 only its own. Test: TestEachStopShowsUntilItsOwnRelease (fails on the old code). Also checked this pass: simulate
 mode reaches the PC's network only through the simulated hardware (internet routes, DNS relay, firewall, adapter
 addresses all skip it); the simulator that stopped at 22:52 left no panic in its log (the sandbox, not the app).
+
+## 2026-12-09 Seventy-sixth pass: the driver station app forgets field apps it no longer hears
+
+The driver station app kept every field app address it had ever heard a beacon from. A field app that was closed,
+moved, or a simulation that had ended stayed in the list for good, and could take one of the three addresses tried
+on each poll from the field app that was there (its comment said old ones were forgotten; nothing did). An address
+is now dropped 15 s after its last beacon (sent every 2 s). Test: TestAFieldNoLongerHeardIsForgotten (fails on the
+old code). Also this pass: the Arduino SDK's native tests (151 checks) pass against current ArduinoJson; its timers
+are millis()-wrap safe; key and token checks are constant-time.

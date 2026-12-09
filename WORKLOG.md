@@ -2599,3 +2599,11 @@ Setup → Display Configuration) in the field app's Wi-Fi screens card and in do
 / "Setup > Users" (it is Users and API Tokens) in the field app's admin-password dialog, the referee QR page and the
 docs. All now use the menu's names. Checked every "Setup → …" and "Settings > …" in the apps, Galaxia's templates
 and the docs against templates/base.html's menu and the Settings page's tabs; the rest match. App and web tests.
+
+## 2026-12-09 Seventy-third pass: the simulated field's setup kept its own file
+
+Saving Setup in the field app wrote to galaxia-field.yaml beside the profile, whatever file the profile came from.
+In `-simulate` mode (which reads galaxia-field-simulated.yaml) that overwrote the real field's profile with the
+simulated one, and with `-profile other.yaml` the save went to the wrong file. The save, and the path Setup shows,
+now use the file the profile was read from (new `Profile.Path`). Test: TestTheSimulatedSetupSavesToItsOwnFile, which
+fails on the old code. Field app and fieldctl tests, race, Windows build.

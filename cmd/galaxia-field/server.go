@@ -389,7 +389,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			"key":            s.profile.Key != "",
 		},
 		Adapters: s.controller.Hardware.Adapters(),
-		Path:     s.profile.Resolve("galaxia-field.yaml"),
+		Path:     s.profile.Path(),
 		Firmware: s.firmwareFiles(),
 		Wiring:   s.profile.Wiring(),
 	})
@@ -466,7 +466,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Change the profile in place, so that the controller and every handler see it.
-	path := s.profile.Resolve("galaxia-field.yaml")
+	path := s.profile.Path()
 	*s.profile = *updated
 	s.profile.SetPath(path)
 	if err := s.profile.Save(); err != nil {

@@ -389,6 +389,15 @@ func (profile *Profile) Save() error {
 	return WriteFileAtomic(profile.path, append([]byte(header), data...), 0o600)
 }
 
+// Path is the file Save writes: the one the profile was read from, or galaxia-field.yaml in the working folder for a
+// profile that was not read from a file. The simulated field's is galaxia-field-simulated.yaml, never the real one.
+func (profile *Profile) Path() string {
+	if profile.path == "" {
+		return profile.Resolve("galaxia-field.yaml")
+	}
+	return profile.path
+}
+
 // SetPath says where Save writes, for a profile that was not read from a file.
 func (profile *Profile) SetPath(path string) {
 	profile.path = path

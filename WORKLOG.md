@@ -2506,3 +2506,12 @@ no robot, no team, or no voltage reading, which reads like a flat battery. 0 V i
 (the logs, the replay, the connection report, the pre-match check), so these now show "-", as the same displays
 already do for bandwidth and trip time with nothing to show. Checked in the browser against Galaxia with an empty
 event: both field monitors show "-" (they showed "0.0V"), match play loads, no page errors. Node and web tests.
+
+## 2026-12-09 Sixty-first pass: a steady field's health is not lost when the app stops
+
+The Health tab's record is written every 15 s, but only when something changed, and when the app starts again it
+takes the last write as when it stopped. With nothing changing (no link coming or going, and a switch set by hand,
+which gives no port reads), the last write could be an hour old, so an hour the field ran fine became an hour of
+"the field app was not running", and its uptime was lost. The record is now also written at least once a minute.
+New test: an hour of steady Galaxia then a stop counts the hour as up (before: nothing wanted, uptime -1). Full
+tests, race on fieldctl, gofmt, vet.

@@ -2077,3 +2077,11 @@ with nothing said. It now says so, and its Clear button shows its errors. Test:
 `TestAFieldKeyThatCannotBeSavedIsSaidSo`. Also read and left as they are: Galaxia's driver station TCP reads and
 packet sizes, the radio firmware upload's timeouts, the ESP32 SDK's reconnects, and the code for TODO notes (none).
 Fewer problems are turning up with each pass.
+
+## 2026-12-09 Fourteenth pass: cancelling while the radio flashes
+
+A mode change cancelled after the radio had taken its new firmware said only "Cancelled.", though the radio goes on
+flashing and reboots into it; an undo pressed straight after found no radio and failed. The radio step now says that
+it is flashing anyway and to wait about three minutes, and the field app's Cancel asks first while it flashes. Test:
+`TestCancelWhileTheRadioFlashesSaysItFlashesAnyway`. gofmt, vet, `go test ./...`, race on fieldctl, the Windows
+build.

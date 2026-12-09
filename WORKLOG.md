@@ -2290,3 +2290,13 @@ differently, so an extra address the adapter already had failed the step, and a 
 administrator showed netsh's own message rather than how to fix it. Now an address that failed to add counts as
 done when the adapter has it, and the app asks Windows whether it runs as administrator instead of reading the
 message. vet on Linux and Windows, fieldctl tests, the Windows build; not run against a localized Windows from here.
+
+## 2026-12-09 Fortieth pass: a newer firmware image sent with the old checksum
+
+With no checksum pasted and no `.sha256` beside an image, the app sent the built-in checksum of the release it
+knows (practice AP 1.2.9, radio 2.0.1) whatever the image was. A newer image dropped in the firmware folder was
+picked first, by name, and sent with the old checksum, which the radio refuses after the upload; the "Radio firmware
+file" check called it fine. Now an image whose name gives another release needs its own checksum, and the check
+says so before a change starts; of several images the folder search takes the newest one whose checksum is known,
+and Setup still names the file it found. Test: `TestFirmwareOfAnotherReleaseNeedsItsChecksum`. gofmt, vet, the
+fieldctl and app tests, the Windows build.

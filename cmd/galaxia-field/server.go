@@ -393,8 +393,12 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 func (s *server) firmwareFiles() map[string]string {
 	files := map[string]string{}
 	for id := range s.profile.Modes {
-		path, _, err := s.profile.Firmware(id)
-		if err != nil || path == "" {
+		// Named even when its checksum is unknown: the radio check says what is missing.
+		path, _, _ := s.profile.Firmware(id)
+		if path == "" {
+			continue
+		}
+		if _, err := os.Stat(path); err != nil {
 			continue
 		}
 		if relative, err := filepath.Rel(s.profile.Resolve("."), path); err == nil {

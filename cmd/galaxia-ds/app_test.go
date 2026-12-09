@@ -70,3 +70,22 @@ func TestNoFieldSaysHowToReachIt(t *testing.T) {
 	assert.False(t, a.field.Found)
 	assert.Contains(t, a.field.Error, "type its address")
 }
+
+func TestStopsGoThroughTheFmsOnlyWhereItEnablesTheRobot(t *testing.T) {
+	url := "http://10.0.100.5:8080"
+	state := func(mode string) *fieldctl.FieldState {
+		return &fieldctl.FieldState{Mode: mode, Fms: fieldctl.FmsView{Running: true, DriverStationUrl: url},
+			Modes: []fieldctl.ModeView{{Id: "fms", UsesFms: true},
+				{Id: "fms-ds", UsesFms: true, DriverStationsInControl: true}, {Id: "normal"}}}
+	}
+	assert.Equal(t, url, stopsThroughFms(state("fms"), nil, "R1"))
+	assert.Equal(t, "", stopsThroughFms(state("fms-ds"), nil, "R1"))
+	assert.Equal(t, "", stopsThroughFms(state("normal"), nil, "R1"), "Galaxia left running does not drive the robot")
+	normal := state("normal")
+	normal.Health = []fieldctl.StationHealth{{Station: "R1", Team: 5987, DriverStation: true}}
+	assert.Equal(t, url, stopsThroughFms(normal, nil, "R1"), "unless the driver station connected to it")
+	assert.Equal(t, "", stopsThroughFms(normal, nil, "B2"))
+	stopped := state("fms")
+	stopped.Fms.Running = false
+	assert.Equal(t, "", stopsThroughFms(stopped, nil, "R1"))
+}

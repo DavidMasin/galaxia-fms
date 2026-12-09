@@ -157,3 +157,12 @@ func TestRobotsAreOffWhileDriverStationsAreInControl(t *testing.T) {
 		assert.Contains(t, robot.Error, "driver stations are in control")
 	}
 }
+
+func TestStationsInUseKeepsADriverStationThatReachedGalaxiaInNormalMode(t *testing.T) {
+	health := []StationHealth{{Station: "R1", Team: 5987, DriverStation: true}, {Station: "B2", Team: 1690}}
+	profile := DefaultProfile()
+	assert.Equal(t, health, stationsInUse(profile.Modes["fms"], health))
+	assert.Equal(t, health, stationsInUse(nil, health))
+	assert.Equal(t, health[:1], stationsInUse(profile.Modes["normal"], health),
+		"a driver station Galaxia controls stays; a team that will never connect goes")
+}

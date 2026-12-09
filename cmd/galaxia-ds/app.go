@@ -232,18 +232,41 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	a.field = view
 	a.mutex.Unlock()
-	// The stop panel goes through the FMS only while it runs and enables the robots; with the driver stations in
-	// control its E-STOP is the Driver Station's space bar.
-	fmsUrl := ""
-	if err == nil && state.Fms.Running && (state.Change == nil || state.Change.State != "running") {
-		fmsUrl = state.Fms.DriverStationUrl
-		for _, mode := range state.Modes {
-			if mode.Id == state.Mode && mode.DriverStationsInControl {
-				fmsUrl = ""
-			}
+	a.mutex.Lock()
+	station := a.settings.Station
+	a.mutex.Unlock()
+	a.panel.SetFms(stopsThroughFms(state, err, station))
+}
+
+// stopsThroughFms is the FMS address the stop panel sends its stops to, or "" for the Driver Station's space bar.
+// The stops go through the FMS only while it runs and enables this station's robot: not with the driver stations in
+// control, and not in a mode without Galaxia (normal mode, Galaxia left running) unless this station's driver
+// station has connected to it all the same.
+func stopsThroughFms(state *fieldctl.FieldState, err error, station string) string {
+	if err != nil || !state.Fms.Running || (state.Change != nil && state.Change.State == "running") {
+		return ""
+	}
+	var mode *fieldctl.ModeView
+	for i := range state.Modes {
+		if state.Modes[i].Id == state.Mode {
+			mode = &state.Modes[i]
 		}
 	}
-	a.panel.SetFms(fmsUrl)
+	if mode != nil && mode.DriverStationsInControl {
+		return ""
+	}
+	if mode != nil && !mode.UsesFms {
+		connected := false
+		for _, health := range state.Health {
+			if strings.EqualFold(health.Station, station) && health.DriverStation {
+				connected = true
+			}
+		}
+		if !connected {
+			return ""
+		}
+	}
+	return state.Fms.DriverStationUrl
 }
 
 // joinField asks the field app to approve the stop panel and bind it to this station, once per station.

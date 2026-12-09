@@ -2149,3 +2149,11 @@ but never wrote it back: after the field changed to FMS mode the button was live
 Each button now says again what it does now, a few seconds after the result of a press, and E-STOP says when no
 stop is linked. Checked in a browser against the app with the panel's state stubbed: before the fix, "Needs FMS
 mode" stayed in FMS mode; after, "Stop autonomous".
+
+## 2026-12-09 Twenty-third pass: a hold that ended still switched
+
+The field app and the driver station app switch modes on a one-second hold. When the mode buttons were drawn again
+mid-hold (the radio missing one look, or a change starting from another computer), the button being held left the
+page and its fill vanished, but the hold went on out of sight and switched the mode a second later, even if the
+button had been let go. A hold now ends when its button leaves the page. Checked in a browser against the
+simulation: a full hold still switches; a hold cut by a new drawing switched before the fix and does not now.

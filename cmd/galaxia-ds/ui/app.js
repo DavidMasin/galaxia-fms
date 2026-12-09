@@ -64,6 +64,8 @@ function holdButton(label, color, action) {
   let start = 0, frame = 0;
   const reset = () => { cancelAnimationFrame(frame); start = 0; fill.style.width = "0"; };
   const tick = (time) => {
+    // A new render took the button off the page mid-hold: the hold ends with it, as a release would.
+    if (!button.isConnected) { reset(); return; }
     if (!start) start = time;
     const fraction = Math.min(1, (time - start) / 900);
     fill.style.width = fraction * 100 + "%";

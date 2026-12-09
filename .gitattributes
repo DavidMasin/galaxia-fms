@@ -23,3 +23,4 @@
 
 # Windows batch files need CRLF.
 *.bat text eol=crlf
+*.ps1 text eol=crlf

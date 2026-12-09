@@ -465,6 +465,13 @@ Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (
 `galaxia-field.exe -simulate` and `galaxia-ds.exe`. In PowerShell, start each with `.\` in front. The simulated
 field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080.
 
+The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
+address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,
+which adds 10.0.100.5 to the adapter the computer reaches the internet through (Windows asks for administrator
+once). The address lasts until Windows restarts and is never used for the computer's own traffic;
+`simulation-address.ps1 -Remove` takes it off sooner, and it should be off before this computer joins the real field
+network, where the FMS computer has it. With no robot, Rad and Rbt stay red and grey.
+
 ## Ports
 
 | Port | What |

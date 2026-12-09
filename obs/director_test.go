@@ -207,7 +207,10 @@ func TestDirectorCommands(t *testing.T) {
 func TestDirectorReconnects(t *testing.T) {
 	fixture := newDirectorFixture(t, Settings{})
 	fixture.fake.dropConnections()
-	status := fixture.waitFor("the connection to drop", func(status Status) bool { return !status.Connected })
+	// The status drops the connection and then gives the reason, in two steps, so wait for both.
+	status := fixture.waitFor("the connection to drop", func(status Status) bool {
+		return !status.Connected && status.Problem != ""
+	})
 	assert.Contains(t, status.Problem, "lost")
 	fixture.waitFor("reconnected", func(status Status) bool { return status.Connected && status.Problem == "" })
 

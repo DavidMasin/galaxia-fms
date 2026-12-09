@@ -2616,3 +2616,11 @@ network could pick a laptop running `-simulate` as its field and bind its stop p
 simulation still works (checked: galaxia-ds with no typed address found the local simulator). Test:
 TestASimulatedFieldElsewhereIsNotJoined. docs/field-modes.md says so. Driver station apps built before this still
 follow any beacon, so rebuild them too.
+
+## 2026-12-09 Seventy-fifth pass: each stop shows until its own release
+
+The stop panel releases a stop sent through Galaxia 1.5 s after the press. That release cleared both the E-stop's
+and the A-stop's "pressed" flags, so an A-stop let go hid an E-stop pressed just after it. Each release now clears
+only its own. Test: TestEachStopShowsUntilItsOwnRelease (fails on the old code). Also checked this pass: simulate
+mode reaches the PC's network only through the simulated hardware (internet routes, DNS relay, firewall, adapter
+addresses all skip it); the simulator that stopped at 22:52 left no panic in its log (the sandbox, not the app).

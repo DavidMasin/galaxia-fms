@@ -151,3 +151,30 @@ func TestAnAStopSaysWhyGalaxiaIsNotLinked(t *testing.T) {
 	_, err = panel.Press("astop")
 	assert.ErrorContains(t, err, "approve this stop panel")
 }
+
+// Each stop shows as pressed until its own release: an A-stop let go does not hide an E-stop pressed just after.
+func TestEachStopShowsUntilItsOwnRelease(t *testing.T) {
+	server, received, _, _ := fakeFms(t, time.Second/2)
+	panel := NewStopPanel("ds-test", NewToken())
+	panel.SetFms(server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go panel.Run(ctx, nil)
+	nextInput(t, received)
+	nextInput(t, received)
+	panel.SetBound(true)
+	require.Equal(t, "fms", panel.State().Route)
+
+	_, err := panel.Press("astop")
+	require.Nil(t, err)
+	time.Sleep(700 * time.Millisecond)
+	_, err = panel.Press("estop")
+	require.Nil(t, err)
+	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 1.0}, nextInput(t, received))
+	assert.Equal(t, map[string]any{"type": "in", "ch": "estop", "v": 1.0}, nextInput(t, received))
+	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 0.0}, nextInput(t, received))
+	time.Sleep(50 * time.Millisecond)
+	state := panel.State()
+	assert.False(t, state.AStop)
+	assert.True(t, state.EStop, "the E-stop's release is still to come")
+}

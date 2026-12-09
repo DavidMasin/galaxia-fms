@@ -2249,3 +2249,11 @@ a mode: it now warns when that mode's VLANs differ from the current mode's (a ch
 say) and says how to set them; the two FMS modes share their VLANs and count as the same. Tests:
 `TestTheSimulatedFieldKeepsItsOwnState`, `TestSwitchBehind`; checked on the simulated field's page. gofmt, vet,
 fieldctl and field app tests, race on fieldctl, the Windows build.
+
+## 2026-12-09 Thirty-fifth pass: the simulation's log in the real field's
+
+Like its switch record before the last pass, the simulated field wrote its log into galaxia-field.log beside the
+real field's, so a session of trying things filled the real field's log with pretend radios and switches. The log
+is now named after the profile: the real field's stays galaxia-field.log, the simulation's is
+galaxia-field-simulated.log. docs/field-modes.md says so. Checked by starting the simulated field; vet, the field
+app's tests, the Windows build.

@@ -36,7 +36,7 @@ go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
 ```
 
 `-H=windowsgui` keeps a console window from opening. Each writes a log beside itself (`galaxia-field.log`,
-`galaxia-ds.log`). A release's Windows bundle has both.
+`galaxia-ds.log`; the simulated field its own, `galaxia-field-simulated.log`). A release's Windows bundle has both.
 
 Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
 anywhere on the driver station computer.

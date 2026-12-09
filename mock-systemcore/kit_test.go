@@ -224,7 +224,8 @@ func TestInstallOnTheSystemcoreImageMakesRoomForTheHat(t *testing.T) {
 		"dtoverlay=sc-mcp2518-can4-spi1-beta,", "dtoverlay=i2c1,pins_10_11"} {
 		assert.Contains(t, config, "\n#galaxia# "+off, off)
 	}
-	for _, kept := range []string{"kernel=Image", "dtparam=audio=off", "enable_uart=1", "dtoverlay=dwc2,dr_mode=peripheral"} {
+	for _, kept := range []string{"kernel=Image", "dtparam=audio=off", "enable_uart=1",
+		"dtoverlay=dwc2,dr_mode=peripheral"} {
 		assert.Contains(t, config, "\n"+kept+"\n", kept)
 	}
 	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n"+

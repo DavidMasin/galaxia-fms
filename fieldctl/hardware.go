@@ -166,20 +166,49 @@ func (real *RealHardware) adapterHas(adapter, ip string) bool {
 }
 
 func (real *RealHardware) FmsRunning(ctx context.Context) bool {
+	galaxia, _ := probeFms(ctx, real.Profile.Fms.Url)
+	return galaxia
+}
+
+// probeFms says whether Galaxia answers at url, or whether something else does: another web server on its port
+// (8080 is a common one) is not Galaxia, and Galaxia could not start beside it.
+func probeFms(ctx context.Context, url string) (galaxia, other bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, real.Profile.Fms.Url+"/api/v1/games", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/api/v1/games", nil)
+	if err != nil {
+		return false, false
+	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return false
+		return false, false
 	}
 	response.Body.Close()
-	return true
+	return isGalaxiaAnswer(response), !isGalaxiaAnswer(response)
+}
+
+// isGalaxiaAnswer says whether an answer to /api/v1/games came from Galaxia: its list of games, or its JSON refusal
+// when logins are on.
+func isGalaxiaAnswer(response *http.Response) bool {
+	if strings.Contains(response.Header.Get("WWW-Authenticate"), "galaxia-fms") {
+		return true
+	}
+	json := strings.HasPrefix(response.Header.Get("Content-Type"), "application/json")
+	switch response.StatusCode {
+	case http.StatusOK, http.StatusUnauthorized, http.StatusForbidden:
+		return json
+	}
+	return false
 }
 
 func (real *RealHardware) StartFms(ctx context.Context) error {
-	if real.FmsRunning(ctx) {
+	galaxia, other := probeFms(ctx, real.Profile.Fms.Url)
+	if galaxia {
 		return nil
+	}
+	if other {
+		return fmt.Errorf("another program answers at %s, so Galaxia FMS cannot start there: close it, or give "+
+			"Galaxia another port (its address on Setup and its -port argument)", real.Profile.Fms.Url)
 	}
 	exe := real.Profile.Resolve(real.Profile.Fms.Exe)
 	if _, err := os.Stat(exe); err != nil {

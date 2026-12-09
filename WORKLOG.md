@@ -2367,3 +2367,11 @@ The "Firewall" check took the field's rules as made only if netsh listed their p
 would warn that the firewall is closed however many times "Open it" was pressed. Now each port is looked for on its
 own, in any order or inside a range. Test: `TestFirewallRuleHasPorts`. vet and the build for Windows and Linux,
 fieldctl tests; not run against Windows' own netsh from here.
+
+## 2026-12-09 Forty-seventh pass: another web server on Galaxia's port counted as Galaxia
+
+The field app took any answer at Galaxia's address as Galaxia running. On a Windows computer another program often
+holds port 8080; then the field app never started Galaxia ("already running"), and every later step failed with
+errors about Galaxia's answers. Now only Galaxia's own answers count (its JSON list of games, or its JSON refusal
+when logins are on), and starting Galaxia while another program answers there says so: close it, or give Galaxia
+another port. Test: `TestProbeFmsKnowsGalaxia`. gofmt, vet, fieldctl tests with the race detector, Windows build.

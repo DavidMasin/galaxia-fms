@@ -137,3 +137,17 @@ func TestStopPanelLetsGoOfAQuietFms(t *testing.T) {
 	route, _ := panel.Press("astop")
 	assert.NotEqual(t, "fms", route)
 }
+
+// In FMS mode, an A-stop that cannot go through Galaxia says why, rather than asking for FMS mode.
+func TestAnAStopSaysWhyGalaxiaIsNotLinked(t *testing.T) {
+	panel := NewStopPanel("ds-test", NewToken())
+	_, err := panel.Press("astop")
+	assert.ErrorContains(t, err, "needs the field in FMS mode")
+	panel.SetFms("http://127.0.0.1:1")
+	panel.update(func(state *PanelState) { state.Error = "Galaxia FMS does not answer at http://127.0.0.1:1" })
+	_, err = panel.Press("astop")
+	assert.ErrorContains(t, err, "needs the link to Galaxia: Galaxia FMS does not answer")
+	panel.update(func(state *PanelState) { state.Connected, state.Error = true, "" })
+	_, err = panel.Press("astop")
+	assert.ErrorContains(t, err, "approve this stop panel")
+}

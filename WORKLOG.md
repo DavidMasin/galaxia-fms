@@ -2390,3 +2390,14 @@ the settings without the lock that the page's "field key" save writes it under. 
 polled was a data race (the race detector shows it; at worst a torn read of the key). It is now read under the lock.
 Test: `TestTheFieldKeyChangesWhileTheFieldIsPolled`, which fails with the race detector before the fix and passes
 after. DS app and dsctl tests with the race detector, vet, the Windows build.
+
+## 2026-12-09 Fiftieth pass: "needs FMS mode" said in FMS mode
+
+A run of the simulated field app and the driver station app, both built with the race detector, through fms,
+fms-ds, normal and fms again (mode changes sent from the DS app, field key saves, panel reads, A-stop presses):
+no data race in either. It showed one wrong message: with the field in FMS mode but the stop panel not linked to
+Galaxia (Galaxia not answering at its driver-station address, or the panel not approved yet), an A-stop answered
+"an A-stop needs the field in FMS mode", and the panel's A-stop button said "Needs FMS mode". Now the press says
+what is missing (the link, with Galaxia's error, or the approval), and the button says "Waiting for the link to
+Galaxia". Test: `TestAnAStopSaysWhyGalaxiaIsNotLinked`; the press and the panel page checked against the
+simulated field.

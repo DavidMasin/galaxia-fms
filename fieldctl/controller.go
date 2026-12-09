@@ -64,11 +64,14 @@ type FieldState struct {
 	Fms      FmsView      `json:"fms"`
 	Change   *Change      `json:"change"`
 	// Each station's driver station and robot link, from Galaxia, while it runs.
-	Health     []StationHealth `json:"health,omitempty"`
-	Simulated  bool            `json:"simulated"`
-	Checked    time.Time       `json:"checked"`
-	Stations   []string        `json:"stations"`
-	Automation AutomationView  `json:"automation"`
+	Health    []StationHealth `json:"health,omitempty"`
+	Simulated bool            `json:"simulated"`
+	Checked   time.Time       `json:"checked"`
+	Stations  []string        `json:"stations"`
+	// The switch port each station's driver station computer plugs into, by role (red1..blue3), so the driver
+	// station app can say where its cable goes.
+	StationPorts map[string]int `json:"stationPorts,omitempty"`
+	Automation   AutomationView `json:"automation"`
 	// What the field is trying to reach, and how that is going; see links.go.
 	Links []Link `json:"links"`
 	// The internet through the field devices' Wi-Fi router; see internet.go.
@@ -397,6 +400,12 @@ func (controller *Controller) Refresh(ctx context.Context) {
 		state.Health = health
 		state.Checked = time.Now()
 		state.Stations = StationRoles
+		state.StationPorts = map[string]int{}
+		for _, role := range StationRoles {
+			if port := profile.Switch.Ports[role]; port > 0 {
+				state.StationPorts[role] = port
+			}
+		}
 		state.Switch = SwitchView{
 			Model: profile.Switch.Model, Driver: profile.Switch.Driver, Address: profile.Switch.Address,
 			LastMode: lastSwitchMode, Behind: switchBehind(profile, mode, lastSwitchMode),

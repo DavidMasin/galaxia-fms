@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"fmt"
 	"github.com/stretchr/testify/assert"
 	"path/filepath"
 	"strings"
@@ -300,4 +301,18 @@ func TestCancelWhileTheRadioFlashesSaysItFlashesAnyway(t *testing.T) {
 			assert.Contains(t, step.Error, "already taken the new firmware")
 		}
 	}
+}
+
+func TestASlowListenerGetsTheNewestState(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	states, cancel := controller.Subscribe()
+	defer cancel()
+	for i := range 20 {
+		controller.update(func(state *FieldState) { state.FieldName = fmt.Sprintf("field %d", i) })
+	}
+	var last FieldState
+	for len(states) > 0 {
+		last = <-states
+	}
+	assert.Equal(t, "field 19", last.FieldName)
 }

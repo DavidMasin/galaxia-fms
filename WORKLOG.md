@@ -2118,3 +2118,11 @@ connected. They now go by the robot's radio, as the start conditions already do:
 `TestTeamSign_DriverStationsInControl` (seen failing before the fix). gofmt, vet, `go test ./...`, race on field, the
 Windows build. Noted, not changed: the setup save replaces the profile while the controller may read it (rare, on
 the field computer only, and refused during a mode change).
+
+## 2026-12-09 Nineteenth pass: a slow page kept an old state
+
+The field app streams its whole state to each open page. A page that fell behind (a phone on weak Wi-Fi) had the
+newest states dropped once eight were waiting, so it could keep showing an older one, such as a change still
+running, until the next look at the field. A page that has fallen behind now gets the newest state in place of an
+older one. Test: `TestASlowListenerGetsTheNewestState` (seen failing before the fix). gofmt, vet, `go test ./...`,
+race on fieldctl and the field app, the Windows build.

@@ -210,9 +210,19 @@ func (controller *Controller) publish() {
 	controller.mutex.Lock()
 	state := controller.snapshotLocked()
 	for channel := range controller.subscribers {
+		// Each state is whole, so a listener that has fallen behind needs only the newest: an older one waiting in
+		// its channel makes way, rather than the newest being dropped and the page left showing an old state.
 		select {
 		case channel <- state:
 		default:
+			select {
+			case <-channel:
+			default:
+			}
+			select {
+			case channel <- state:
+			default:
+			}
 		}
 	}
 	controller.mutex.Unlock()

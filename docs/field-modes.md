@@ -184,8 +184,10 @@ file, version text and checksum; `radio_from: fms` in the profile), so its card 
 the file is chosen once, on FMS mode. Setup also shows a file found in the firmware folder by name.
 
 The radio checks each image against a SHA-256 once it has decrypted it. The checksums of the current releases are
-built in (practice AP `31a98e7a…2b4b`, radio `77575f49…6315`), so nothing needs pasting. For another release, paste
-its SHA-256 on Setup or put a `.sha256` file beside the image.
+built in (practice AP 1.2.9 `31a98e7a…2b4b`, radio 2.0.1 `77575f49…6315`), so nothing needs pasting. For another
+release, paste its SHA-256 on Setup or put a `.sha256` file beside the image: an image whose name gives another
+release and has no checksum of its own fails the "Radio firmware file" check instead of being sent with the wrong
+one, and of several images in the firmware folder the app takes the newest one whose checksum it has.
 
 Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
 images. Use current releases for both modes.

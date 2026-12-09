@@ -18,12 +18,31 @@ import (
 const (
 	PracticeAccessPointChecksum = "31a98e7a781aeaf8a9a38fae12ced6ae9a9cea83a06d9d824bc5ece509562b4b"
 	RadioFirmwareChecksum       = "77575f490fa0a07503e5235cdd85118b0a81c69bc0b8db7a9fc131ea2d8c6315"
+	// The releases those checksums belong to.
+	PracticeAccessPointVersion = "1.2.9"
+	RadioFirmwareVersion       = "2.0.1"
 )
 
 var (
 	firmwareExtension    = regexp.MustCompile(`(?i)\.(img|bin|tar|age|enc)$`)
 	accessPointImageName = regexp.MustCompile(`(?i)practice|offseason|(^|[^a-z])ap([^a-z]|$)|access.?point`)
+	firmwareVersion      = regexp.MustCompile(`\d+\.\d+\.\d+`)
 )
+
+// builtInChecksum is the checksum the app knows for an image, or why it knows none: an image whose name gives
+// another release than the one the built-in checksum belongs to would be refused by the radio.
+func builtInChecksum(path string, accessPoint bool) (string, error) {
+	checksum, version := RadioFirmwareChecksum, RadioFirmwareVersion
+	if accessPoint {
+		checksum, version = PracticeAccessPointChecksum, PracticeAccessPointVersion
+	}
+	if named := firmwareVersion.FindString(filepath.Base(path)); named != "" && named != version {
+		return "", fmt.Errorf("%s is release %s, and the app only knows the checksum of %s: put the SHA-256 from "+
+			"Vivid-Hosting's release page in a .sha256 file beside it, or in the mode's radio settings",
+			filepath.Base(path), named, version)
+	}
+	return checksum, nil
+}
 
 // Firmware returns the image to flash for a mode and the checksum to send with it.
 func (profile *Profile) Firmware(modeId string) (path, checksum string, err error) {
@@ -53,24 +72,34 @@ func (profile *Profile) Firmware(modeId string) (path, checksum string, err erro
 		return path, "", err
 	}
 	if err != nil {
-		checksum, err = RadioFirmwareChecksum, nil
-		if accessPoint {
-			checksum = PracticeAccessPointChecksum
+		if checksum, err = builtInChecksum(path, accessPoint); err != nil {
+			return path, "", err
 		}
 	}
 	return path, checksum, nil
 }
 
 // findFirmware looks in the firmware folder for an image whose name says it is the access point variant (or
-// says it is not).
+// says it is not). Of several, it takes the newest-named one whose checksum is known, so that a newer image
+// dropped in without its .sha256 does not hide the one that can be flashed.
 func (profile *Profile) findFirmware(accessPoint bool) string {
 	matches, _ := filepath.Glob(filepath.Join(profile.Resolve("firmware"), "*"))
 	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
+	first := ""
 	for _, match := range matches {
 		name := filepath.Base(match)
-		if firmwareExtension.MatchString(name) && accessPointImageName.MatchString(name) == accessPoint {
+		if !firmwareExtension.MatchString(name) || accessPointImageName.MatchString(name) != accessPoint {
+			continue
+		}
+		if _, err := FirmwareChecksum(match, ""); err == nil {
 			return match
 		}
+		if _, err := builtInChecksum(match, accessPoint); err == nil {
+			return match
+		}
+		if first == "" {
+			first = match
+		}
 	}
-	return ""
+	return first
 }

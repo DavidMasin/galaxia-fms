@@ -3,7 +3,6 @@ package fieldctl
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -16,9 +15,9 @@ var firewallRules = []struct{ name, protocol, ports string }{
 
 func (real *RealHardware) FirewallOpen(ctx context.Context) (bool, error) {
 	for _, rule := range firewallRules {
-		output, err := exec.CommandContext(ctx, "netsh", "advfirewall", "firewall", "show", "rule",
-			"name="+rule.name).CombinedOutput()
-		if err != nil || !strings.Contains(string(output), rule.ports) {
+		// Quietly: the app has no console, so each netsh would flash one up, and the checks run often.
+		output, err := runQuiet(ctx, "netsh", "advfirewall", "firewall", "show", "rule", "name="+rule.name)
+		if err != nil || !strings.Contains(output, rule.ports) {
 			return false, nil
 		}
 	}
@@ -27,11 +26,11 @@ func (real *RealHardware) FirewallOpen(ctx context.Context) (bool, error) {
 
 func (real *RealHardware) OpenFirewall(ctx context.Context) error {
 	for _, rule := range firewallRules {
-		_ = exec.CommandContext(ctx, "netsh", "advfirewall", "firewall", "delete", "rule", "name="+rule.name).Run()
-		output, err := exec.CommandContext(ctx, "netsh", "advfirewall", "firewall", "add", "rule", "name="+rule.name,
-			"dir=in", "action=allow", "protocol="+rule.protocol, "localport="+rule.ports, "profile=any").CombinedOutput()
+		_, _ = runQuiet(ctx, "netsh", "advfirewall", "firewall", "delete", "rule", "name="+rule.name)
+		output, err := runQuiet(ctx, "netsh", "advfirewall", "firewall", "add", "rule", "name="+rule.name,
+			"dir=in", "action=allow", "protocol="+rule.protocol, "localport="+rule.ports, "profile=any")
 		if err != nil {
-			return fmt.Errorf("netsh: %s (%v)", strings.TrimSpace(string(output)), err)
+			return fmt.Errorf("netsh: %s (%v)", output, err)
 		}
 	}
 	return nil

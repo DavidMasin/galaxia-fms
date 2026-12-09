@@ -132,7 +132,9 @@ func (real *RealHardware) SetAddress(ctx context.Context, adapter string, addres
 		return nil
 	}
 	for _, command := range commands {
-		output, err := exec.CommandContext(ctx, "netsh", command...).CombinedOutput()
+		netsh := exec.CommandContext(ctx, "netsh", command...)
+		hideWindow(netsh) // the app has no console: each netsh would flash one up
+		output, err := netsh.CombinedOutput()
 		text := strings.TrimSpace(string(output))
 		// Adding an address the adapter already has is not a failure. Windows says so in its own language, so the
 		// adapter is asked as well as the message read.

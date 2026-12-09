@@ -137,7 +137,7 @@ function renderField() {
     return button;
   });
   if (change && !running) {
-    buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/dismiss", {}).then(refresh) }, "Clear"));
+    buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/dismiss", {}).then(refresh).catch((error) => toast(error.message, true)) }, "Clear"));
   }
   if (running) buttons.push(el("button", { class: "btn ghost", onclick: () => api("/api/field/cancel", {}) }, "Cancel"));
   const key = JSON.stringify([fieldState.modes, fieldState.mode, running, !!change]);
@@ -254,7 +254,8 @@ $("#identify").onclick = () => api("/api/identify", {}).catch((error) => toast(e
 $("#opt-start").onchange = (event) => saveSettings({ arrangeOnStart: event.target.checked });
 $("#opt-keep").onchange = (event) => saveSettings({ keepArranged: event.target.checked });
 $("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() });
-$("#key-save").onclick = () => api("/api/field-key", { key: $("#key-input").value }).then(() => toast("Field key saved"));
+$("#key-save").onclick = () => api("/api/field-key", { key: $("#key-input").value })
+  .then(() => toast("Field key saved")).catch((error) => toast(error.message, true));
 for (const kind of ["estop", "astop"]) {
   $("#test-" + kind).onclick = async () => {
     try { const result = await api("/api/stop", { kind }); toast(`${kind.toUpperCase()} sent (${result.route})`); }

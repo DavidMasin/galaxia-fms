@@ -594,8 +594,14 @@ func (a *app) routes() http.Handler {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&request)
 		a.mutex.Lock()
 		a.settings.FieldKey = request.Key
-		_ = a.settings.save()
+		err := a.settings.save()
 		a.mutex.Unlock()
+		if err != nil {
+			// The key works until the app closes, but would be gone at the next start.
+			writeError(w, http.StatusInternalServerError, "the field key is in use but could not be saved: "+
+				err.Error())
+			return
+		}
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/arrange", func(w http.ResponseWriter, r *http.Request) {

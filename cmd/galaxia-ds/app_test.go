@@ -133,3 +133,15 @@ func TestJoiningBindsTheStopsAndAgainAfterTheFmsChanges(t *testing.T) {
 	assert.Equal(t, 3, joins)
 	assert.True(t, a.panel.State().Bound)
 }
+
+func TestAFieldKeyThatCannotBeSavedIsSaidSo(t *testing.T) {
+	a := testApp(t)
+	a.settings.path = filepath.Join(t.TempDir(), "missing-folder", "galaxia-ds.yaml")
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/field-key", strings.NewReader(`{"key": "k"}`))
+	request.Host = "localhost"
+	recorder := httptest.NewRecorder()
+	a.routes().ServeHTTP(recorder, request)
+	assert.Equal(t, http.StatusInternalServerError, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), "could not be saved")
+	assert.Equal(t, "k", a.settings.FieldKey, "it is in use all the same")
+}

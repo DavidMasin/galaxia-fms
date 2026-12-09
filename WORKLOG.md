@@ -2350,3 +2350,12 @@ the field app, or Galaxia too slow to answer), the field app counted it as no ma
 Now a change to another mode is refused while Galaxia runs and does not say, with Galaxia's own reason and what to
 do (close Galaxia, or fix that). Test: `TestAGalaxiaThatDoesNotSayStopsAChange`. gofmt, vet, fieldctl and app tests
 with the race detector, the Windows build.
+
+## 2026-12-09 Forty-fifth pass: console windows flashing up on the field computer
+
+The field app is built without a console (`-H=windowsgui`), so every program it runs without asking Windows to
+hide it opens a console window of its own for a moment. The firewall check (two `netsh` runs, each time a mode's
+checks run), opening the firewall, and setting the adapter's addresses ran `netsh` that way, so black windows
+flashed up, and took the focus, on the FMS computer. They now run hidden, as `arp`, `taskkill` and the internet
+commands already did. vet and the build for Windows and Linux, fieldctl tests; not watched on a Windows screen from
+here.

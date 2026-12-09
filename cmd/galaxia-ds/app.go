@@ -105,8 +105,12 @@ var errNoField = errors.New("no field app heard on this network yet: type its ad
 	"port 8770) if this driver station is on a station's own network, and check that Windows' firewall lets " +
 	"galaxia-ds in on public networks")
 
+// defaultFieldAddress is the field app on the FMS computer's usual address, tried when no beacon has been heard.
+var defaultFieldAddress = net.JoinHostPort("10.0.100.5", strconv.Itoa(fieldctl.FieldAppPort))
+
 // fieldCandidates lists the addresses to try for the field app, best first: the one typed in, or else the one that
-// last answered, then those on a network of this computer, then the most recently heard. The caller holds the mutex.
+// last answered, then those on a network of this computer, then the most recently heard, or with none heard the
+// FMS computer's usual address. The caller holds the mutex.
 func (a *app) fieldCandidates(local []*net.IPNet) []string {
 	if a.settings.Field != "" {
 		return []string{a.settings.Field}
@@ -114,6 +118,11 @@ func (a *app) fieldCandidates(local []*net.IPNet) []string {
 	var candidates []string
 	for address := range a.discovered {
 		candidates = append(candidates, address)
+	}
+	if len(candidates) == 0 {
+		// Nothing heard: the beacon is a broadcast, which a station's own network in FMS mode does not pass and
+		// Windows' firewall drops on a public network. The FMS computer's usual address is still reached directly.
+		return []string{defaultFieldAddress}
 	}
 	onLocal := func(address string) bool {
 		host, _, err := net.SplitHostPort(address)
@@ -205,6 +214,7 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	candidates := a.fieldCandidates(localNetworks())
+	typed := a.settings.Field != ""
 	a.mutex.Unlock()
 	state := &fieldctl.FieldState{}
 	err := errNoField
@@ -217,6 +227,10 @@ func (a *app) pollField(ctx context.Context) {
 		if err = a.fieldRequestAt(ctx, candidate, http.MethodGet, "/api/state", nil, state); err == nil {
 			address = candidate
 			break
+		}
+		if candidate == defaultFieldAddress && len(candidates) == 1 && !typed {
+			// Only the guess was tried: what helps is why nothing was heard.
+			err = errNoField
 		}
 		if address == "" {
 			address = candidate

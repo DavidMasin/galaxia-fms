@@ -180,3 +180,9 @@ func TestNormalizeFieldAddress(t *testing.T) {
 	assert.Equal(t, "10.0.100.5:9000", normalizeFieldAddress("10.0.100.5:9000"))
 	assert.Equal(t, "fms.local:8770", normalizeFieldAddress("http://fms.local/#field"))
 }
+
+func TestWithNoBeaconTheFmsComputerIsTried(t *testing.T) {
+	a := testApp(t)
+	assert.Equal(t, []string{"10.0.100.5:8770"}, a.fieldCandidates(nil),
+		"a station's own network does not pass the beacon, but reaches the FMS computer")
+}

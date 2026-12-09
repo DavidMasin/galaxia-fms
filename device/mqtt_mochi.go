@@ -12,6 +12,7 @@ import (
 	"log"
 	"log/slog"
 	"strings"
+	"time"
 )
 
 const (
@@ -24,6 +25,7 @@ const (
 type mochiBroker struct {
 	server    *mqtt.Server
 	listeners []listeners.Listener
+	handler   brokerHandler
 }
 
 // mochiConn is a client of the library. It is a comparable value, so that two of them are equal exactly when they
@@ -42,8 +44,8 @@ func startMochiBroker(config MqttConfig, handler brokerHandler) (broker, error) 
 		InlineClient: true, Capabilities: capabilities, SysTopicResendInterval: mochiSysTopicPeriodSec,
 		Logger: slog.New(slog.NewTextHandler(logWriter{}, &slog.HandlerOptions{Level: slog.LevelError})),
 	})
-	b := &mochiBroker{server: server}
-	if err := server.AddHook(&mochiHook{handler: handler}, nil); err != nil {
+	b := &mochiBroker{server: server, handler: handler}
+	if err := server.AddHook(&mochiHook{handler: handler, server: server}, nil); err != nil {
 		return nil, err
 	}
 	if config.TCPAddress != "" {
@@ -101,19 +103,44 @@ func (b *mochiBroker) Disconnect(conn brokerConn) {
 
 // Repair works around a race in the library's session takeover: when a device reconnects at the moment its old
 // connection is being torn down, the old connection's clean-up can remove the new one from the client list, or its
-// subscriptions from the topic index (both are keyed by client id), after which nothing published reaches it. A
-// connection that is still open gets back what it lost.
+// subscriptions from the topic index (both are keyed by client id), after which nothing published reaches it. The
+// library tells the transport the old connection is gone before that clean-up, so a device that is quick to come
+// back, as one does right after it is approved, can lose this way. A connection that is still open gets back what
+// it lost, and, for a subscription it had lost, the retained messages it matches: the device's outputs are retained
+// and sent only when they change, so one published while the subscription was missing would otherwise not arrive
+// until the output changed again.
 func (b *mochiBroker) Repair(conns []brokerConn) {
 	for _, conn := range conns {
 		client := conn.(mochiConn).client
 		if client.Closed() {
 			continue
 		}
-		if _, ok := b.server.Clients.Get(client.ID); !ok {
+		// While the client is missing from the list, nothing is delivered to it whatever its subscriptions.
+		lost := false
+		if listed, ok := b.server.Clients.Get(client.ID); !ok || listed != client {
 			b.server.Clients.Add(client)
+			lost = true
 		}
 		for _, subscription := range client.State.Subscriptions.GetAll() {
-			b.server.Topics.Subscribe(client.ID, subscription)
+			if b.server.Topics.Subscribe(client.ID, subscription) || lost {
+				b.resendRetained(client, subscription)
+			}
+		}
+	}
+}
+
+// resendRetained sends a client the retained messages a subscription of its matches, as the library does when the
+// client subscribes. Everything the FMS publishes is QoS 0.
+func (b *mochiBroker) resendRetained(client *mqtt.Client, subscription packets.Subscription) {
+	for _, message := range b.server.Topics.Messages(subscription.Filter) {
+		if b.handler == nil || !b.handler.allowed(client.ID, message.TopicName, false) {
+			continue
+		}
+		out := message.Copy(false)
+		out.FixedHeader.Retain = true
+		out.FixedHeader.Qos = 0
+		if err := client.WritePacket(out); err != nil {
+			log.Printf("MQTT broker: could not send %s again to %s: %v", message.TopicName, client.ID, err)
 		}
 	}
 }
@@ -126,6 +153,30 @@ func (b *mochiBroker) Close() {
 type mochiHook struct {
 	mqtt.HookBase
 	handler brokerHandler
+	server  *mqtt.Server
+}
+
+// mochiCleanupWait is the longest a connection waits for the clean-up of an earlier one with the same client id.
+const mochiCleanupWait = 250 * time.Millisecond
+
+// awaitCleanup waits, briefly, for an earlier connection with the client's id that has closed to be cleaned up. The
+// library tells the transport that a connection is gone before it cleans up after it, and the clean-up removes the
+// client from its list by id: a device that connects again in that moment, as one does right after it is approved,
+// would be removed with it and hear nothing until the housekeeping repaired it, losing whatever was published
+// meanwhile. A session kept for a device that did not connect clean stays listed, closed, until it expires; the wait
+// simply runs out for it, and the library takes the session over as usual.
+func (h *mochiHook) awaitCleanup(clientID string) {
+	if h.server == nil {
+		return
+	}
+	deadline := time.Now().Add(mochiCleanupWait)
+	for time.Now().Before(deadline) {
+		existing, ok := h.server.Clients.Get(clientID)
+		if !ok || !existing.Closed() {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
 }
 
 func (h *mochiHook) ID() string {
@@ -148,6 +199,7 @@ func (h *mochiHook) OnConnect(client *mqtt.Client, pk packets.Packet) error {
 		err = h.handler.authenticate(client.ID, string(client.Properties.Username), pk.Connect.Password)
 	}
 	if err == nil {
+		h.awaitCleanup(client.ID)
 		return nil
 	}
 	code := connackCode(err, client.Properties.ProtocolVersion)

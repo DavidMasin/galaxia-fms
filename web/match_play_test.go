@@ -574,6 +574,11 @@ func TestMatchPlayWebsocketCommands(t *testing.T) {
 	assert.Equal(t, "Lunch Break", message["BreakDescription"])
 	assert.Equal(t, "Practice 2", message["BreakNextMatchName"])
 
+	// A duration that would end the break at once is refused.
+	ws.Write("startTimeout", float64(-60))
+	assert.Contains(t, readWebsocketError(t, ws), "from 1 second to 24 hours")
+	assert.Equal(t, field.PreMatch, web.arena.MatchState)
+
 	ws.Write(
 		"startTimeout",
 		map[string]any{"Description": "Repair Break", "NextMatchName": "", "DurationSec": float64(90)},

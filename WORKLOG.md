@@ -2193,3 +2193,10 @@ nothing. The guide now says why and stays on its page. Also made to say their er
 switch step set by hand, the Network tab's "I've done it" and its check after Apply on the ProCurve 1700, and the
 driver station app's Cancel. Checked in a browser against the simulation with the save refused: before, no word;
 after, the reason in red.
+
+## 2026-12-09 Twenty-eighth pass: the mock SystemCore's voltage agent going quiet
+
+The voltage agent logged that it could not reach the SystemCore system server only the first time: after it had
+connected, a lost connection and the retries that followed went unlogged, so its log read as if it were still
+publishing the battery voltage. It now logs the loss, and the next failure to reconnect. vet, the agent's tests,
+the arm64 build. Also run this pass: the whole suite with the race detector, all passing.

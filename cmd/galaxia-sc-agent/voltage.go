@@ -177,9 +177,14 @@ func runVoltage(ctx context.Context, options voltageOptions) {
 	follow(ctx, options, latest)
 	waiting := false
 	for ctx.Err() == nil {
-		err := publishVoltage(ctx, options, latest)
+		connected, err := publishVoltage(ctx, options, latest)
 		if ctx.Err() != nil {
 			return
+		}
+		if connected {
+			// The system server was there and went away: say so, and say again when it cannot be reached.
+			log.Printf("Lost the system server at %s: %v.", options.systemServer, err)
+			waiting = false
 		}
 		if !waiting {
 			log.Printf("System server at %s: %v. Trying again every 2 s.", options.systemServer, err)
@@ -189,15 +194,16 @@ func runVoltage(ctx context.Context, options voltageOptions) {
 	}
 }
 
-func publishVoltage(ctx context.Context, options voltageOptions, latest *readings) error {
+// publishVoltage publishes until the connection ends, and says whether it had connected.
+func publishVoltage(ctx context.Context, options voltageOptions, latest *readings) (bool, error) {
 	client, err := nt4.Dial(ctx, options.systemServer, "galaxia-sc-agent")
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer client.Close()
 	publisher, err := client.Publish(batteryTopic, "double")
 	if err != nil {
-		return err
+		return false, err
 	}
 	log.Printf("Connected to the system server at %s, publishing %s.", options.systemServer, batteryTopic)
 	ticker := time.NewTicker(time.Duration(float64(time.Second) / options.rateHz))
@@ -210,14 +216,14 @@ func publishVoltage(ctx context.Context, options voltageOptions, latest *reading
 			lastFrom = from
 		}
 		if err := publisher.Set(volts); err != nil {
-			return err
+			return true, err
 		}
 		select {
 		case <-ticker.C:
 		case <-client.Done():
-			return client.Err()
+			return true, client.Err()
 		case <-ctx.Done():
-			return nil
+			return true, nil
 		}
 	}
 }

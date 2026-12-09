@@ -2558,3 +2558,12 @@ cables into port 7. Saving now refuses it with "switch port 7 is given to both F
 station", and a negative or out-of-range port number too. A profile already on disk with this still loads, as with
 the other Setup-only checks. Tried against the simulated field's /api/profile. New profile test. Full tests, gofmt,
 vet.
+
+## 2026-12-09 Sixty-seventh pass: the practice timer explains a field key
+
+With a field key set, the practice timer opened on a phone or another computer without the key showed the clock
+but, on Start, popped up "this field has a key: enter it in the driver station app", which means nothing on a
+phone that has no such app. It now says "This field has a key. Open the timer from the driver station app's
+'Practice timer' link, or on the field computer itself." (that link carries the key). Checked in the browser
+against the simulated field with a key, from its network address: without ?key the new message, with it no
+message. App tests.

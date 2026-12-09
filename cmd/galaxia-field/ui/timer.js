@@ -12,6 +12,12 @@ async function call(method, body) {
   if (fieldKey) headers["X-Field-Key"] = fieldKey;
   const response = await fetch("/api/timer", { method, headers, body: body && JSON.stringify(body) });
   const data = await response.json();
+  if (response.status === 403) {
+    // The field has a key and this page was opened without it (or with an old one): the driver station app's
+    // "Practice timer" link carries it.
+    throw new Error("This field has a key. Open the timer from the driver station app's \u201cPractice timer\u201d link, " +
+      "or on the field computer itself.");
+  }
   if (!response.ok) throw new Error(data.error || response.statusText);
   if (data.now) offset = new Date(data.now) - Date.now();
   return data;

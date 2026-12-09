@@ -138,3 +138,24 @@ func JoinStopPanel(ctx context.Context, fms *Fms, panel StopPanel) error {
 		{ID: ids[1], Device: panel.DeviceId, Channel: "astop", Action: device.Action{Field: "astop", Station: station}},
 	})
 }
+
+// OtherStopPanels lists the other driver station stop panels whose E-stop is bound to the same station as panel's:
+// two driver station apps left on the same station (each starts on R1) would both stop that station's robot, and
+// neither its own.
+func OtherStopPanels(ctx context.Context, fms *Fms, panel StopPanel) ([]string, error) {
+	state, err := fms.Bindings(ctx)
+	if err != nil || state.Set == nil {
+		return nil, err
+	}
+	station := strings.ToUpper(panel.Station)
+	var others []string
+	for _, input := range state.Set.Inputs {
+		if input == nil || input.Device == panel.DeviceId || input.ID != input.Device+"-estop" {
+			continue
+		}
+		if input.Action.Field == "estop" && strings.EqualFold(input.Action.Station, station) {
+			others = append(others, input.Device)
+		}
+	}
+	return others, nil
+}

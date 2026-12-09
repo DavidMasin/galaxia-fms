@@ -645,7 +645,8 @@ func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("Stop panel %s bound to %s", panel.DeviceId, panel.Station)
-	writeJson(w, http.StatusOK, map[string]bool{"joined": true})
+	others, _ := fieldctl.OtherStopPanels(r.Context(), s.fms(), panel)
+	writeJson(w, http.StatusOK, map[string]any{"joined": true, "sharedWith": others})
 }
 
 func (s *server) networkHandler(w http.ResponseWriter, r *http.Request) {

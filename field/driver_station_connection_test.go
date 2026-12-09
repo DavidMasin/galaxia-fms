@@ -8,6 +8,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net"
 	"os"
 	"syscall"
@@ -484,4 +485,26 @@ func TestDriverStationTeamIdFromRemoteAddr(t *testing.T) {
 			assert.Equal(t, test.team, team, test.address)
 		}
 	}
+}
+
+func TestASilentConnectionDoesNotHoldUpDriverStations(t *testing.T) {
+	arena := setupTestArena(t)
+	serverAddress := startTestDriverStationServer(t, arena)
+
+	// Something that connects to the driver station port and says nothing.
+	silent, err := net.Dial("tcp", serverAddress)
+	require.Nil(t, err)
+	defer silent.Close()
+	time.Sleep(50 * time.Millisecond)
+
+	// A driver station that comes after it is answered at once, not after the silent one's read times out.
+	tcpConn, err := net.Dial("tcp", serverAddress)
+	require.Nil(t, err)
+	defer tcpConn.Close()
+	_, _ = tcpConn.Write([]byte{0, 3, 24, 5, 223})
+	start := time.Now()
+	var dataReceived [5]byte
+	_, err = readTaggedTcpPacket(tcpConn, dataReceived[:])
+	assert.Nil(t, err)
+	assert.Less(t, time.Since(start), 2*time.Second)
 }

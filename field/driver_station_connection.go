@@ -164,7 +164,13 @@ func (arena *Arena) listenForDsUdpPackets() {
 	for {
 		count, err := listener.Read(data[:])
 		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			// Windows reports an ICMP "port unreachable" from a driver station that went away as an error on
+			// the next read, and the socket goes on working; only an error that lasts would spin, so wait a little.
 			log.Printf("Error reading driver station UDP packet: %v", err)
+			time.Sleep(10 * time.Millisecond)
 			continue
 		}
 		if count < 8 {
@@ -423,7 +429,6 @@ func (arena *Arena) listenForDriverStations() {
 
 func (arena *Arena) serveDriverStations(listener net.Listener) {
 	log.Printf("Listening for driver stations on TCP address %s\n", listener.Addr())
-	fullPacket := make([]byte, 1500)
 
 	for {
 		tcpConn, err := listener.Accept()
@@ -432,29 +437,37 @@ func (arena *Arena) serveDriverStations(listener net.Listener) {
 				return
 			}
 			log.Println("Error accepting driver station connection: ", err.Error())
+			// An error that lasts (out of sockets, say) is not turned into a loop that takes a whole core.
+			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-
-		// Read the team number back and start tracking the driver station.
-		count, err := readTaggedTcpPacket(tcpConn, fullPacket[:])
-		if err != nil {
-			log.Println("Error reading initial packet: ", err.Error())
-			tcpConn.Close()
-			continue
-		}
-		packet := fullPacket[:count]
-
-		if len(packet) < 5 {
-			log.Println("Invalid initial packet received: ", packet)
-			tcpConn.Close()
-			continue
-		}
-
-		// The rest reads which team belongs where and puts the connection in its station.
-		arena.Do(func() {
-			arena.acceptDriverStation(tcpConn, packet)
-		})
+		// Each introduction is read on its own, so one connection that says nothing (a port scan, a program that
+		// is not a Driver Station) cannot hold up every driver station behind it for the read's timeout.
+		go arena.introduceDriverStation(tcpConn)
 	}
+}
+
+// introduceDriverStation reads a new connection's first packet, which names its team, and takes it in.
+func (arena *Arena) introduceDriverStation(tcpConn net.Conn) {
+	fullPacket := make([]byte, 1500)
+	count, err := readTaggedTcpPacket(tcpConn, fullPacket[:])
+	if err != nil {
+		log.Println("Error reading initial packet: ", err.Error())
+		tcpConn.Close()
+		return
+	}
+	packet := fullPacket[:count]
+
+	if len(packet) < 5 {
+		log.Println("Invalid initial packet received: ", packet)
+		tcpConn.Close()
+		return
+	}
+
+	// The rest reads which team belongs where and puts the connection in its station.
+	arena.Do(func() {
+		arena.acceptDriverStation(tcpConn, packet)
+	})
 }
 
 // acceptDriverStation answers a driver station that has introduced itself, and if its team is in the match on the

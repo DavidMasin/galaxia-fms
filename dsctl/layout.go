@@ -65,10 +65,10 @@ func ComputeLayout(monitor Monitor, options LayoutOptions) Layout {
 	if panelWidth <= 0 {
 		panelWidth = int(defaultPanelWidth * scale)
 	}
-	// On a narrow screen the Driver Station gives up width to the panel, never the other way round.
+	// On a narrow screen the Driver Station gives up width to the panel, never more than half; the panel takes the
+	// rest of the row.
 	if dsWidth+panelWidth > work.Width {
 		dsWidth = max(work.Width-panelWidth, work.Width/2)
-		panelWidth = work.Width - dsWidth
 	}
 	dsHeight = min(dsHeight, work.Height/2)
 	bottom := work.Bottom() - dsHeight

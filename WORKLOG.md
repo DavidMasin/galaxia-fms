@@ -2633,3 +2633,11 @@ on each poll from the field app that was there (its comment said old ones were f
 is now dropped 15 s after its last beacon (sent every 2 s). Test: TestAFieldNoLongerHeardIsForgotten (fails on the
 old code). Also this pass: the Arduino SDK's native tests (151 checks) pass against current ArduinoJson; its timers
 are millis()-wrap safe; key and token checks are constant-time.
+
+## 2026-12-09 Seventy-seventh pass: staticcheck over everything
+
+Ran staticcheck (v0.8.2, all SA checks and unused code) on the Linux and the Windows build. Nothing real: deprecated
+calls (strings.Title on ASCII names, test-only ioutil/HeaderMap), dead assignments in tests, and one in
+dsctl/layout.go, where the narrow-screen branch set the panel's width that the layout then never read (the panel takes
+the rest of the row). That line is gone and the comment says so; layout tests pass. Also checked: the stop panels
+shared between driver station apps (OtherStopPanels) and the MicroPython SDK's tick arithmetic, which is wrap-safe.

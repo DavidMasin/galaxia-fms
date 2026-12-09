@@ -2141,3 +2141,11 @@ Match Play said "Driver stations are in control" only if it was so when the page
 it on and off (fms-ds and back) while the page is open, so the banner could be missing in fms-ds, where the stops
 reach no robot, or stay up after. The banner is now always on the page and follows the arena's status. Test:
 `TestDriverStationControl` checks it is shown and hidden. gofmt, vet, web and field tests.
+
+## 2026-12-09 Twenty-second pass: the stop panel's A-STOP label
+
+The driver station app's stop panel wrote "Needs FMS mode" under A-STOP while the stops did not go through Galaxia,
+but never wrote it back: after the field changed to FMS mode the button was live and still said "Needs FMS mode".
+Each button now says again what it does now, a few seconds after the result of a press, and E-STOP says when no
+stop is linked. Checked in a browser against the app with the panel's state stubbed: before the fix, "Needs FMS
+mode" stayed in FMS mode; after, "Stop autonomous".

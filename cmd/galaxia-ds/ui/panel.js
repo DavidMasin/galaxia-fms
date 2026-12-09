@@ -6,7 +6,12 @@ const routes = {
   none: "Not linked",
 };
 
+// What a press says stays a few seconds; then each button says again what it does now.
+const pressedAt = { estop: 0, astop: 0 };
+const pressShownMs = 5000;
+
 async function press(kind) {
+  pressedAt[kind] = Date.now();
   const button = document.getElementById(kind);
   button.classList.remove("fired");
   void button.offsetWidth;
@@ -38,9 +43,14 @@ async function refresh() {
     document.getElementById("estop").disabled = data.panel.route === "none";
     const field = data.field && data.field.found && data.field.state;
     const mode = field && (field.modes || []).find((m) => m.id === field.mode);
-    if (data.panel.route !== "fms") {
-      document.getElementById("astop-sub").textContent = mode && mode.driverStationsInControl
-        ? "Not while the driver stations are in control" : "Needs FMS mode";
+    const recent = (kind) => Date.now() - pressedAt[kind] < pressShownMs;
+    if (!recent("astop")) {
+      document.getElementById("astop-sub").textContent = data.panel.route === "fms" ? "Stop autonomous"
+        : mode && mode.driverStationsInControl ? "Not while the driver stations are in control" : "Needs FMS mode";
+    }
+    if (!recent("estop")) {
+      document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"
+        : "Stop the robot";
     }
     document.getElementById("field").textContent = mode ? `${field.fieldName} · ${mode.title}` : "Field app not found";
     showHealth(field, data.station);

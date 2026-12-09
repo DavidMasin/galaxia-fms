@@ -165,7 +165,8 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 	if err := command.Start(); err != nil {
 		return err
 	}
-	go func() { _ = command.Wait() }()
+	exited := make(chan error, 1)
+	go func() { exited <- command.Wait() }()
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if real.FmsRunning(ctx) {
@@ -174,6 +175,22 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case err := <-exited:
+			// It closed before answering, for example because another program holds its port or its database:
+			// say so now rather than after the whole wait.
+			if real.FmsRunning(ctx) {
+				return nil
+			}
+			if address := galaxiaServerAddress(real.Profile.Fms.Args); address != "" && !hasAddress(address) {
+				// Galaxia listens for driver stations on that address only, and stops when it cannot.
+				return fmt.Errorf("Galaxia FMS closed as it started: this computer does not have %s, which it "+
+					"listens for driver stations on. Is the field cable plugged in and the switch on?", address)
+			}
+			why := "it gave no error"
+			if err != nil {
+				why = err.Error()
+			}
+			return fmt.Errorf("Galaxia FMS closed as it started (%s); start %s by hand to see why", why, exe)
 		case <-time.After(time.Second):
 		}
 	}
@@ -275,4 +292,33 @@ func (real *RealHardware) FmsClients(ctx context.Context) (*FmsClients, error) {
 
 func (real *RealHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
 	return NewFms(real.Profile.Fms).SetAccess(ctx, grants)
+}
+
+// galaxiaServerAddress is the address Galaxia, started with args, listens for driver stations on: 10.0.100.5 unless
+// -server-ip says otherwise, and none ("") with -dev, which listens on every address.
+func galaxiaServerAddress(args []string) string {
+	address := "10.0.100.5"
+	for i, arg := range args {
+		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		switch {
+		case name == "dev" && strings.HasPrefix(arg, "-") && (!hasValue || value == "true"):
+			return ""
+		case name == "server-ip" && strings.HasPrefix(arg, "-") && hasValue:
+			address = value
+		case name == "server-ip" && strings.HasPrefix(arg, "-") && i+1 < len(args):
+			address = args[i+1]
+		}
+	}
+	return address
+}
+
+// hasAddress says whether one of this computer's network adapters has the IPv4 address.
+func hasAddress(address string) bool {
+	addresses, _ := net.InterfaceAddrs()
+	for _, have := range addresses {
+		if network, ok := have.(*net.IPNet); ok && network.IP.String() == address {
+			return true
+		}
+	}
+	return false
 }

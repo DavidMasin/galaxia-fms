@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,8 @@ type SimulatedHardware struct {
 	firewall    bool
 	teamAp      *TeamAccessPoint
 	grants      []AddressGrant
+	// The internet through the Wi-Fi router: its routes, as set.
+	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
 	handMode string
 	handDone time.Time
@@ -415,6 +418,10 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 				entry.Macs = append(entry.Macs, MacEntry{Mac: thing.mac, Vlan: vlan})
 			}
 		}
+		if containsInt(sw.sim.Profile.Internet.ports(), port) {
+			// The venue's cable and the Wi-Fi router's WAN port, once the internet is set up.
+			entry.Up = true
+		}
 		if port == 14 {
 			entry.InErrors = 1200 + uint64(running/(25*time.Second))
 			entry.OutErrors = 40 + uint64(running/(4*time.Minute))
@@ -463,6 +470,10 @@ func (sw *simulatedHP1700) Identify(ctx context.Context) (*SwitchIdentity, error
 	return ParseSwitchIdentity("ProCurve J9080A Switch 1700-24, revision VA.02.09\n System Name : Galaxia-Field\n"), nil
 }
 
+func (sw *simulatedHP1700) ReadVlans(ctx context.Context) (*SwitchVlans, error) {
+	return sw.vlans(), nil
+}
+
 // vlans is what the pretend switch would say over SNMP: the VLANs of the mode it was last set to.
 func (sw *simulatedHP1700) vlans() *SwitchVlans {
 	sim := sw.sim
@@ -481,4 +492,51 @@ func (sw *simulatedHP1700) vlans() *SwitchVlans {
 		}
 	}
 	return vlans
+}
+
+func (sim *SimulatedHardware) SetInternet(ctx context.Context, routing InternetRouting, on bool) error {
+	time.Sleep(sim.wait(300 * time.Millisecond))
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.internet = nil
+	if on {
+		copied := routing
+		sim.internet = &copied
+	}
+	return nil
+}
+
+// RouteNextHop routes as SetInternet left the pretend computer: 10.0.0.0/8 to the field radio always, the rest to the
+// Wi-Fi router while the internet is on.
+func (sim *SimulatedHardware) RouteNextHop(ctx context.Context, ip string) (string, error) {
+	_, _, gateway := sim.Profile.fieldAddressing()
+	if network := sim.Profile.fieldNetwork(); network != nil && network.Contains(net.ParseIP(ip)) {
+		return "", nil
+	}
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.internet != nil && !strings.HasPrefix(ip, "10.") {
+		return sim.internet.Router, nil
+	}
+	return gateway, nil
+}
+
+// AskDns pretends the Wi-Fi router is in router mode, and this computer's own lookups follow the internet switch.
+func (sim *SimulatedHardware) AskDns(ctx context.Context, server, name string) (int, error) {
+	ip, _, _ := sim.Profile.fieldAddressing()
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if server == ip && sim.internet == nil {
+		return 0, ErrDnsRefused
+	}
+	return 1, nil
+}
+
+func (sim *SimulatedHardware) FetchText(ctx context.Context, url string) (string, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.internet == nil {
+		return "", errors.New("no route to the internet")
+	}
+	return internetTestText, nil
 }

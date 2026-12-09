@@ -70,6 +70,12 @@
 .tile-title { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .tile-main { font-weight: 650; margin-top: 2px; }
 .tile-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.tile-actions { display: flex; gap: 8px; margin-top: 8px; }
+.tile-actions:empty, .tile-actions .hidden { display: none; }
+.btn.small { padding: 5px 12px; font-size: 12px; }
+.steps-list { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.steps-list li { line-height: 1.45; }
+.check-box { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
 .tile-state .dot { width: 10px; height: 10px; }
 .tile-state.ok .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(34,197,94,.15); }
 .tile-state.warn .dot { background: var(--amber); box-shadow: 0 0 0 4px rgba(245,165,36,.15); }

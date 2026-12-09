@@ -37,6 +37,7 @@
     ["station", "A station's robot", "Joins one station's network, like that station's driver station: it sees that robot, and the FMS through the field radio."],
     ["team", "A team's robot, wherever it plays", "Like a station's robot, but the app moves the port to the team's station whenever a match puts the team somewhere else."],
     ["isolated", "Isolated", "A network of its own: the computer has a link and nothing to talk to."],
+    ["internet", "The venue's internet", "The internet VLAN (Setup → Internet): straight onto the venue's network, with nothing on the field to talk to."],
     ["off", "Switched off", "The switch turns the port off."],
   ];
   const galaxiaChoices = [
@@ -51,6 +52,11 @@
     ["", "Watch", "Can see the field and this map, as any computer on the network can."],
     ["blocked", "Kept out", "This app answers nothing to it, the driver station app included."],
     ["control", "Control the field", "Can change modes, put them back and run the practice timer without the field key."],
+  ];
+  const internetChoices = [
+    ["", "As Setup says", "Follows Setup → Internet: phones and tablets on the Wi-Fi get it while it is on, if that is ticked."],
+    ["allow", "Allowed", "Gets the internet whenever it is on."],
+    ["block", "Kept off", "Never gets the internet: its name lookups are refused. Galaxia still works."],
   ];
   const presets = [
     { name: "Scoring table", rule: { network: "field", galaxia: "scorer", fieldApp: "" } },
@@ -476,6 +482,7 @@
     networkSelect.disabled = roleLocked;
     const galaxiaHint = el("span", { class: "net-help" }, hint(galaxiaChoices, rule.galaxia));
     const appHint = el("span", { class: "net-help" }, hint(fieldAppChoices, rule.fieldApp));
+    const internetHint = el("span", { class: "net-help" }, hint(internetChoices, rule.internet || ""));
     const nameInput = el("input", { value: rule.name, placeholder: port.label || "Scoring table",
       oninput: (event) => { dirty = true; rule.name = event.target.value; } });
     const form = el("div", { class: "net-form" },
@@ -490,6 +497,9 @@
       el("label", { class: "net-field" }, el("span", { class: "net-label" }, "In this app"),
         choiceSelect(fieldAppChoices, rule.fieldApp, (value) => { rule.fieldApp = value; appHint.textContent = hint(fieldAppChoices, value); }),
         appHint),
+      el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Internet (Wi-Fi)"),
+        choiceSelect(internetChoices, rule.internet || "", (value) => { rule.internet = value; internetHint.textContent = hint(internetChoices, value); }),
+        internetHint),
       row("Name", nameInput, "Shown on the map, and in Galaxia as who is logged in."),
     );
     showExtra();
@@ -518,7 +528,8 @@
       el("div", { class: "net-buttons" },
         port.rule ? el("button", { class: "btn ghost", onclick: () => savePort(port.port, {}) }, "Remove the rule") : null,
         el("button", { class: "btn primary", onclick: () => {
-          const toSend = { name: rule.name, galaxia: rule.galaxia, fieldApp: rule.fieldApp, network: rule.network };
+          const toSend = { name: rule.name, galaxia: rule.galaxia, fieldApp: rule.fieldApp, network: rule.network,
+            internet: rule.internet || "" };
           if (rule.network === "station") toSend.station = rule.station;
           if (rule.network === "team") toSend.team = rule.team;
           savePort(port.port, toSend);
@@ -563,7 +574,8 @@
       return parts;
     }
     const portRule = (port && port.rule) || {};
-    const rule = Object.assign({ name: "", galaxia: "", fieldApp: "" }, node.rule || {});
+    const rule = Object.assign({ name: "", galaxia: "", fieldApp: "", internet: "" }, node.rule || {});
+    const internetHint = el("span", { class: "net-help" }, hint(internetChoices, rule.internet || portRule.internet || ""));
     const galaxiaHint = el("span", { class: "net-help" }, hint(galaxiaChoices, rule.galaxia || portRule.galaxia || ""));
     const appHint = el("span", { class: "net-help" }, hint(fieldAppChoices, rule.fieldApp || portRule.fieldApp || ""));
     const inherit = (choices, value) => "Same as its port (" + (choices.find(([id]) => id === (value || "")) || [, ""])[1] + ")";
@@ -575,6 +587,9 @@
       el("label", { class: "net-field" }, el("span", { class: "net-label" }, "In this app"),
         choiceSelect(fieldAppChoices, rule.fieldApp, (value) => { rule.fieldApp = value; appHint.textContent = hint(fieldAppChoices, value || portRule.fieldApp || ""); },
           inherit(fieldAppChoices, portRule.fieldApp)), appHint),
+      el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Internet"),
+        choiceSelect(internetChoices, rule.internet, (value) => { rule.internet = value; internetHint.textContent = hint(internetChoices, value || portRule.internet || ""); },
+          inherit(internetChoices, portRule.internet)), internetHint),
       row("Name", el("input", { value: rule.name, placeholder: node.name,
         oninput: (event) => { dirty = true; rule.name = event.target.value; } })),
       node.noAddress ? el("p", { class: "warn small" }, "Its address is not known yet, so Galaxia cannot tell it apart. The rule takes hold once it talks on the network.") : null,

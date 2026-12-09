@@ -39,6 +39,8 @@ type Profile struct {
 	Modes              map[string]*ModeConfig `yaml:"modes" json:"modes"`
 	// Who may do what from each switch port and device, set on the Network tab. See network.go.
 	Network NetworkSettings `yaml:"network,omitempty" json:"network"`
+	// The field's way to the internet, through the field devices' Wi-Fi router. See internet.go.
+	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
@@ -528,7 +530,7 @@ func (profile *Profile) ValidateEdit() error {
 	if err := profile.Validate(); err != nil {
 		return err
 	}
-	var problems []string
+	problems := profile.validateInternet()
 	for _, id := range profile.ModeIds() {
 		mode := profile.Modes[id]
 		if teamAp := mode.Radio.TeamAccessPoint; teamAp != nil && mode.RadioFrom == "" {

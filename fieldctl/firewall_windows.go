@@ -36,3 +36,15 @@ func (real *RealHardware) OpenFirewall(ctx context.Context) error {
 	}
 	return nil
 }
+
+// openDnsFirewall lets the field network's phones ask this computer for names (dns.go), and nobody else.
+func openDnsFirewall(ctx context.Context) error {
+	const name = "Galaxia FMS (field Wi-Fi name lookups)"
+	_, _ = runQuiet(ctx, "netsh", "advfirewall", "firewall", "delete", "rule", "name="+name)
+	output, err := runQuiet(ctx, "netsh", "advfirewall", "firewall", "add", "rule", "name="+name, "dir=in",
+		"action=allow", "protocol=UDP", "localport=53", "remoteip=localsubnet", "profile=any")
+	if err != nil {
+		return fmt.Errorf("netsh: %s (%v)", output, err)
+	}
+	return nil
+}

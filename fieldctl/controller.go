@@ -71,6 +71,8 @@ type FieldState struct {
 	Automation AutomationView  `json:"automation"`
 	// What the field is trying to reach, and how that is going; see links.go.
 	Links []Link `json:"links"`
+	// The internet through the field devices' Wi-Fi router; see internet.go.
+	Internet InternetView `json:"internet"`
 }
 
 type ModeView struct {
@@ -151,12 +153,17 @@ type Controller struct {
 	// One look at the field at a time: one started earlier but slower would otherwise put back what it saw over
 	// what a later one saw (the mode before a change, after the change has shown the new one).
 	refreshMutex sync.Mutex
+	// The internet: whether it is on, why it could not be, and the phones' name lookups. Guarded by mutex.
+	internetOn    bool
+	internetError string
+	dns           *DnsRelay
+	ipMacs        ipMacCache
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
 	controller := &Controller{
 		Profile: profile, Hardware: hardware, Simulated: simulated, manualDone: make(chan string, 4),
-		subscribers: map[chan FieldState]struct{}{},
+		subscribers: map[chan FieldState]struct{}{}, dns: NewDnsRelay(),
 	}
 	controller.statePath = profile.statePath()
 	if data, err := os.ReadFile(controller.statePath); err == nil {
@@ -246,6 +253,7 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchNetwork(ctx)
 	go controller.watchSwitch(ctx)
 	go controller.health.KeepSaved(ctx)
+	go controller.startInternet(ctx)
 	go func() {
 		for {
 			select {
@@ -410,6 +418,10 @@ func (controller *Controller) Refresh(ctx context.Context) {
 			})
 		}
 	})
+	// The setup may have changed the field address or the router since the last look.
+	controller.configureDns()
+	internet := controller.internetView()
+	controller.update(func(state *FieldState) { state.Internet = internet })
 }
 
 // usesGalaxiaStations says whether robots connect through Galaxia's stations in a mode: only where the mode starts

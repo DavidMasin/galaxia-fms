@@ -167,6 +167,9 @@ func reach(profile *Profile, mode *ModeConfig, vlan int, enabled bool) string {
 	if vlan == profile.Network.isolatedVlan() {
 		return "Nothing: it has a VLAN to itself."
 	}
+	if profile.Internet.Router != "" && vlan == profile.Internet.vlan() {
+		return "The venue's internet, and nothing on the field."
+	}
 	if mode == nil {
 		return ""
 	}
@@ -650,7 +653,8 @@ func wifiProblems(networkMap *NetworkMap) []string {
 		if node.Kind == "router" && node.Port == devicesPort && devicesPort > 0 && node.Page != "" {
 			problems = append(problems, fmt.Sprintf("The Wi-Fi router on port %d asks Galaxia for pages itself, so it "+
 				"is in router mode: whatever joins its Wi-Fi hides behind its address %s. Set its operation mode to "+
-				"access point, so TVs and phones get field addresses and their own rules.", devicesPort, node.Ip))
+				"access point, or give it the field's own addresses as Setup → Internet's steps do, so TVs and phones get "+
+				"field addresses and their own rules.", devicesPort, node.Ip))
 		}
 	}
 	return problems

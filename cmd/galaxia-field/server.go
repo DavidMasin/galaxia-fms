@@ -85,6 +85,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
 	mux.HandleFunc("POST /api/network/apply", s.local(s.networkApplyHandler))
 	mux.HandleFunc("POST /api/network/confirm", s.local(s.networkConfirmHandler))
+	mux.HandleFunc("GET /api/internet/steps", s.local(s.internetStepsHandler))
+	mux.HandleFunc("POST /api/internet/check", s.local(s.internetCheckHandler))
+	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -732,4 +735,36 @@ func (s *server) networkConfirmHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
+}
+
+// internetStepsHandler is how to set the internet up, for Setup.
+func (s *server) internetStepsHandler(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	steps := fieldctl.InternetSteps(s.profile)
+	s.mutex.Unlock()
+	writeJson(w, http.StatusOK, map[string][]string{"steps": steps})
+}
+
+// internetCheckHandler tests the internet's setup without changing anything.
+func (s *server) internetCheckHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, map[string][]*fieldctl.Check{"checks": s.controller.InternetCheck(r.Context())})
+}
+
+// internetHandler turns the internet on or off: on this computer, and for the phones the Wi-Fi lets have it.
+func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		On bool `json:"on"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	if err := s.controller.SetInternet(ctx, request.On); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	log.Printf("The internet was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
+	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
 }

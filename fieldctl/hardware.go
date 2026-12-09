@@ -127,9 +127,15 @@ func (real *RealHardware) SetAddress(ctx context.Context, adapter string, addres
 	for _, command := range commands {
 		output, err := exec.CommandContext(ctx, "netsh", command...).CombinedOutput()
 		text := strings.TrimSpace(string(output))
-		// Adding an address the adapter already has is not a failure.
+		// Adding an address the adapter already has is not a failure. Windows says so in its own language, so the
+		// adapter is asked as well as the message read.
+		if err != nil && command[2] == "add" && real.adapterHas(adapter, command[5]) {
+			continue
+		}
 		if err != nil && !strings.Contains(strings.ToLower(text), "already exists") {
-			if strings.Contains(strings.ToLower(text), "elevation") || strings.Contains(text, "administrator") {
+			// The token says it whatever language Windows answers in; the message is read as well.
+			if !elevated() || strings.Contains(strings.ToLower(text), "elevation") ||
+				strings.Contains(text, "administrator") {
 				return fmt.Errorf("Windows wants an administrator for this: start the field app with " +
 					"\"Run as administrator\"")
 			}
@@ -137,6 +143,17 @@ func (real *RealHardware) SetAddress(ctx context.Context, adapter string, addres
 		}
 	}
 	return nil
+}
+
+// adapterHas says whether the adapter has the address ip.
+func (real *RealHardware) adapterHas(adapter, ip string) bool {
+	have, _ := real.AdapterAddresses(adapter)
+	for _, address := range have {
+		if strings.HasPrefix(address, ip+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func (real *RealHardware) FmsRunning(ctx context.Context) bool {

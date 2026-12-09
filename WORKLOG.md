@@ -2300,3 +2300,11 @@ file" check called it fine. Now an image whose name gives another release needs 
 says so before a change starts; of several images the folder search takes the newest one whose checksum is known,
 and Setup still names the file it found. Test: `TestFirmwareOfAnotherReleaseNeedsItsChecksum`. gofmt, vet, the
 fieldctl and app tests, the Windows build.
+
+## 2026-12-09 Forty-first pass: a timer page opened mid-match played the start sound
+
+The practice timer plays a phase's start sound when it sees the phase begin. A page that opened (or reloaded) while
+a match was running, a phone joining in teleop say, took the phase it found as just begun and played its start
+sound at that moment; a page that saw a resume partway into a phase did the same. Now a page that first sees the
+match more than 1.5 s into a phase stays quiet until the next phase. Checked in the browser against the simulated
+field: the page that pressed Start played the start sound, a second page opened 3.5 s in played nothing.

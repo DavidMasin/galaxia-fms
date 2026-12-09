@@ -97,9 +97,11 @@ function tick() {
   }
   $("match").textContent = state && (state.running || state.paused) ? `Match ${format(total - t)} left` : `${format(total)} match`;
 
-  // Sounds: a phase's start sound as it begins, the previous phase's end sound as it ends.
+  // Sounds: a phase's start sound as it begins, the previous phase's end sound as it ends. A page that opens, or
+  // sees a resume, partway into a phase stays quiet until the next one.
   if (state && state.running) {
-    if (index !== lastPhase) {
+    const joinedLate = lastPhase === null && t - start > 1.5;
+    if (index !== lastPhase && !joinedLate) {
       if (lastPhase !== null && lastPhase >= 0 && g.phases[lastPhase]) play(g.phases[lastPhase].endSound);
       if (index >= 0) play(g.phases[index].startSound);
     }

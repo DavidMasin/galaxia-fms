@@ -147,7 +147,7 @@ func TestSwitchLink(t *testing.T) {
 	}, 2*time.Second, 10*time.Millisecond)
 }
 
-func TestRobotsAreOffWhileDriverStationsAreInControl(t *testing.T) {
+func TestRobotsFollowTheirRadioWhileDriverStationsAreInControl(t *testing.T) {
 	controller, hardware := simulatedController(t, "fms-ds")
 	ctx := context.Background()
 	assert.NoError(t, hardware.StartFms(ctx))
@@ -157,10 +157,16 @@ func TestRobotsAreOffWhileDriverStationsAreInControl(t *testing.T) {
 	state := controller.State()
 
 	assert.Equal(t, "fms-ds", state.Mode)
+	// Galaxia turns the driver stations away on purpose and goes by each robot's radio, and so does the app.
 	robot := linkOf(state, "robot-R1")
 	if assert.NotNil(t, robot) {
-		assert.Equal(t, LinkOff, robot.State, "Galaxia turns the driver stations away on purpose")
-		assert.Contains(t, robot.Error, "driver stations are in control")
+		assert.Equal(t, LinkConnected, robot.State, "its radio is linked to the field radio")
+		assert.Contains(t, robot.Detail, "Driver Station shows")
+	}
+	robot = linkOf(state, "robot-B2")
+	if assert.NotNil(t, robot) {
+		assert.Equal(t, LinkTrying, robot.State, "its radio has not linked")
+		assert.Contains(t, robot.Error, "driver stations in control")
 	}
 }
 

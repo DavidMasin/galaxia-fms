@@ -77,9 +77,10 @@ as connected once the access point says its radio is linked (or, if Galaxia does
 its team is in the station). A profile saved before
 this mode existed gets it the next time the field app starts (`driver_stations: own` on a mode that starts the FMS).
 
-The field app's Connections panel and Network tab show the robots as off in this mode, not as waiting for their
-driver stations: Galaxia turns the driver stations away on purpose, so it cannot see them. Each Driver Station shows
-its own robot's link.
+The field app's Connections panel and Network tab follow each robot by its radio in this mode, as Galaxia does, not
+by its driver station: a robot is connected once its radio is linked to the field radio, and waiting for that until
+then. Galaxia turns the driver stations away on purpose, so the robot's code and battery show only on its own
+Driver Station.
 
 **Why the VLANs stay.** It is the same firmware as FMS mode, so nothing is flashed between the two. What decides who
 enables a robot is whether its Driver Station reaches the FMS: one that opens its connection to `10.0.100.5` hands

@@ -2331,3 +2331,13 @@ dead socket, reported "sent through Galaxia", and reached nothing. Galaxia sends
 so now the panel trusts the link only while it has heard from Galaxia in the last 3 s, and drops the link after 3 s
 of silence. A press in that window goes to the Driver Station's space bar. Test: `TestStopPanelLetsGoOfAQuietFms`
 (an FMS that stops talking with the link still open). dsctl tests with the race detector, five times over.
+
+## 2026-12-09 Forty-third pass: Galaxia with logins on, and no token in the field app
+
+The field app reads Galaxia's devices, bindings and field settings from its /setup/... routes. With logins turned
+on, Galaxia sends a request there that has no token it takes to its login page (a redirect, not the 401 its /api/
+routes give). The field app followed the redirect and got the login page, so the error read "invalid character '<'
+looking for beginning of value" instead of saying to make an API token. Now the field app does not follow
+redirects, and a redirect to the login page gives the same message as a 401; with a token set, it says Galaxia did
+not take that token. Test: `TestFmsSaysWhenItWantsALogin`. gofmt, vet, fieldctl and field app tests with the race
+detector, the Windows build.

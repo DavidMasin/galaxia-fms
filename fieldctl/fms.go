@@ -27,7 +27,21 @@ type Fms struct {
 
 func NewFms(settings FmsSettings) *Fms {
 	return &Fms{Url: strings.TrimRight(settings.Url, "/"), Token: settings.Token,
-		Client: &http.Client{Timeout: 8 * time.Second}}
+		Client: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+			// Galaxia sends a request it wants a login for to its login page; followed, that page would come back
+			// as an answer that does not read.
+			return http.ErrUseLastResponse
+		}}}
+}
+
+// loginError says what to do when Galaxia wants a login the field app does not have.
+func (fms *Fms) loginError() error {
+	if fms.Token != "" {
+		return fmt.Errorf("Galaxia FMS did not take the field app's API token: make a new admin API token on " +
+			"Setup → Users and API Tokens and put it in the field app's Setup")
+	}
+	return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Users and API Tokens " +
+		"and put it in the field app's Setup")
 }
 
 func (fms *Fms) request(ctx context.Context, method, path string, body any, result any) error {
@@ -56,9 +70,9 @@ func (fms *Fms) request(ctx context.Context, method, path string, body any, resu
 	}
 	defer response.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(response.Body, 8<<20))
-	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-		return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Users and API Tokens " +
-			"and put it in the field app's Setup")
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden ||
+		response.StatusCode/100 == 3 && strings.Contains(response.Header.Get("Location"), "/login") {
+		return fms.loginError()
 	}
 	if response.StatusCode/100 != 2 {
 		var problem struct {

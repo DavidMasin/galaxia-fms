@@ -137,7 +137,8 @@ const handleArenaStatus = function (data) {
       }
       const batteryOkay = dsConn.BatteryVoltage > lowBatteryThreshold && dsConn.RobotLinked;
       teamBatteryElement.attr("data-status-ok", batteryOkay);
-      teamBatteryElement.text(dsConn.BatteryVoltage.toFixed(1) + "V");
+      // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
+      teamBatteryElement.text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" : "-");
 
       const btuOkay = !stationStatus.Bandwidth.OverLimit && dsConn.RobotLinked;
       teamStatsElement.attr("data-status-ok", btuOkay);
@@ -155,7 +156,7 @@ const handleArenaStatus = function (data) {
       teamDsElement.text("DS");
       teamRobotElement.attr("data-status-ok", "");
       teamRobotElement.text("RIO");
-      teamBatteryElement.text("0.0V");
+      teamBatteryElement.text("-");
       teamBandwidthElement.text("-");
       teamTripTimeElement.text("-");
       teamMissedPacketsElement.text("-");

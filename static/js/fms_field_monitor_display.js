@@ -196,9 +196,11 @@ const handleArenaStatus = function (data) {
         minBat = 0.0;
       }
       
-      let minBatText = (minBat === 99.9 || minBat === 0.0) ? "0.0" : minBat.toFixed(1);
+      let minBatText = (minBat === 99.9 || minBat === 0.0) ? "-" : minBat.toFixed(1);
 
-      teamBatteryElement.html(dsConn.BatteryVoltage.toFixed(1) + 'V <span class="fms-stat-sub">Min ' + minBatText + '</span>');
+      // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
+      const batteryText = dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + 'V' : '-';
+      teamBatteryElement.html(batteryText + ' <span class="fms-stat-sub">Min ' + minBatText + '</span>');
       if (dsConn.RobotLinked && dsConn.BatteryVoltage < lowBatteryThreshold) {
         teamBatteryParent.attr("data-status-ok", false);
       } else {
@@ -243,9 +245,9 @@ const handleArenaStatus = function (data) {
         minBatteryTracker[station] = null;
       }
       let minBat = minBatteryTracker[station];
-      let minBatText = minBat ? minBat.toFixed(1) : "0.0";
+      let minBatText = minBat ? minBat.toFixed(1) : "-";
       
-      teamBatteryElement.html('0.0V <span class="fms-stat-sub">Min ' + minBatText + '</span>');
+      teamBatteryElement.html('- <span class="fms-stat-sub">Min ' + minBatText + '</span>');
       teamBatteryParent.removeAttr("data-status-ok");
       
       teamBandwidthElement.text("0.000 Mbps");

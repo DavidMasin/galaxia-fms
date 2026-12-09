@@ -89,3 +89,15 @@ func TestStopsGoThroughTheFmsOnlyWhereItEnablesTheRobot(t *testing.T) {
 	stopped.Fms.Running = false
 	assert.Equal(t, "", stopsThroughFms(stopped, nil, "R1"))
 }
+
+func TestAStopPanelProblemGoesOnceTheStopsLeaveGalaxia(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(fieldctl.FieldState{Mode: "normal", Modes: []fieldctl.ModeView{{Id: "normal"}}})
+	}))
+	defer server.Close()
+	a := testApp(t)
+	a.settings.Field = strings.TrimPrefix(server.URL, "http://")
+	a.message = stopPanelProblem + "the stop panel ds-x is blocked on Galaxia's Devices page"
+	a.pollField(context.Background())
+	assert.Equal(t, "", a.message)
+}

@@ -234,8 +234,13 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Unlock()
 	a.mutex.Lock()
 	station := a.settings.Station
+	fmsUrl := stopsThroughFms(state, err, station)
+	if fmsUrl == "" && strings.HasPrefix(a.message, stopPanelProblem) {
+		// The stops no longer go through Galaxia, so joining it no longer matters.
+		a.message = ""
+	}
 	a.mutex.Unlock()
-	a.panel.SetFms(stopsThroughFms(state, err, station))
+	a.panel.SetFms(fmsUrl)
 }
 
 // stopsThroughFms is the FMS address the stop panel sends its stops to, or "" for the Driver Station's space bar.
@@ -269,6 +274,9 @@ func stopsThroughFms(state *fieldctl.FieldState, err error, station string) stri
 	return state.Fms.DriverStationUrl
 }
 
+// stopPanelProblem begins the message shown when the stop panel could not join Galaxia.
+const stopPanelProblem = "Stop panel: "
+
 // joinField asks the field app to approve the stop panel and bind it to this station, once per station.
 func (a *app) joinField() {
 	a.mutex.Lock()
@@ -286,7 +294,7 @@ func (a *app) joinField() {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	if err != nil {
-		a.message = "Stop panel: " + err.Error()
+		a.message = stopPanelProblem + err.Error()
 		log.Printf("Joining the field: %v", err)
 		return
 	}

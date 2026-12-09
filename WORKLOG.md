@@ -2069,3 +2069,11 @@ behind it for the 5 s read timeout. Each is now read on its own. A lasting error
 UDP no longer spins a core, and a closed UDP socket ends its loop. Test:
 `TestASilentConnectionDoesNotHoldUpDriverStations` (5 s before the change). gofmt, vet, `go test ./...`, race on
 field, the Windows build.
+
+## 2026-12-09 Thirteenth pass: lost saves, and a quieter sweep
+
+The driver station app ignored a failed save of the field key: it worked until the app closed and was then gone,
+with nothing said. It now says so, and its Clear button shows its errors. Test:
+`TestAFieldKeyThatCannotBeSavedIsSaidSo`. Also read and left as they are: Galaxia's driver station TCP reads and
+packet sizes, the radio firmware upload's timeouts, the ESP32 SDK's reconnects, and the code for TODO notes (none).
+Fewer problems are turning up with each pass.

@@ -2184,3 +2184,12 @@ marked. A robot radio linked to the access point now counts there, as it does fo
 tests. Also noted, not changed: Linux builds of the apps (galaxia-ds, galaxia-field, galaxia-fms) are tracked at
 the top of the repository; Windows builds them from source, and one of this session's commits (pass 16) updated
 the galaxia-ds one by accident.
+
+## 2026-12-09 Twenty-seventh pass: buttons that failed without a word
+
+The field app's setup guide saves on Next, Back and Finish. When the app refused the save (a team number or Wi-Fi
+password it does not take), the reason went to Setup's notice, hidden behind the guide, and Next simply did
+nothing. The guide now says why and stays on its page. Also made to say their errors: the field app's "Done" on a
+switch step set by hand, the Network tab's "I've done it" and its check after Apply on the ProCurve 1700, and the
+driver station app's Cancel. Checked in a browser against the simulation with the save refused: before, no word;
+after, the reason in red.

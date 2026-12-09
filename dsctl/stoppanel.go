@@ -277,7 +277,14 @@ func (panel *StopPanel) Press(kind string) (string, error) {
 			go func() {
 				time.Sleep(1500 * time.Millisecond)
 				_ = panel.send(kind, 0)
-				panel.update(func(state *PanelState) { state.EStop, state.AStop = false, false })
+				// Only this stop: the other may have been pressed since, and shows until its own release.
+				panel.update(func(state *PanelState) {
+					if kind == "estop" {
+						state.EStop = false
+					} else {
+						state.AStop = false
+					}
+				})
 			}()
 			return "fms", nil
 		}

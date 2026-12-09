@@ -512,6 +512,34 @@ func (profile *Profile) Validate() error {
 	return nil
 }
 
+// ValidateEdit checks a profile edited on Setup: Validate, and what a profile already on disk is not refused for (so
+// the app still starts with it) but the radio would refuse when a mode change sends it.
+func (profile *Profile) ValidateEdit() error {
+	if err := profile.Validate(); err != nil {
+		return err
+	}
+	var problems []string
+	for _, id := range profile.ModeIds() {
+		mode := profile.Modes[id]
+		if teamAp := mode.Radio.TeamAccessPoint; teamAp != nil && mode.RadioFrom == "" {
+			// The radio would be asked for team 0's network, which no robot radio joins.
+			if teamAp.TeamNumber < 1 || teamAp.TeamNumber > 25599 {
+				problems = append(problems, fmt.Sprintf("mode %s: the radio's team number must be 1 to 25599, not %d",
+					id, teamAp.TeamNumber))
+			}
+			for _, key := range []string{teamAp.WpaKey6, teamAp.WpaKey24} {
+				if key != "" && (len(key) < 8 || len(key) > 63) {
+					problems = append(problems, fmt.Sprintf("mode %s: a WPA key has 8 to 63 characters", id))
+				}
+			}
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
+}
+
 // SplitAddress reads "address/mask", with the mask as dotted quad or prefix length.
 func SplitAddress(text string) (string, string, error) {
 	address, mask, ok := strings.Cut(text, "/")

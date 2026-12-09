@@ -199,6 +199,11 @@ func (controller *Controller) checkAdapter(mode *ModeConfig) *Check {
 		return check
 	}
 	adapter := controller.Profile.Adapter
+	if adapter == "" {
+		check.State = CheckFail
+		check.Detail = "No network adapter is chosen yet. Choose the one the field's cable is in on Setup."
+		return check
+	}
 	if !slices.Contains(controller.Hardware.Adapters(), adapter) {
 		check.State = CheckFail
 		check.Detail = fmt.Sprintf("There is no adapter called %q. Choose the one the field's cable is in on Setup.",

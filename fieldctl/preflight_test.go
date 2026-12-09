@@ -63,3 +63,11 @@ func TestPreflightNeedsNoFirmwareFileForTheFirmwareTheRadioRuns(t *testing.T) {
 	assert.Contains(t, check.Detail, "already runs")
 	assert.Equal(t, CheckFail, controller.checkFirmware("normal").State)
 }
+
+func TestPreflightSaysWhenNoAdapterIsChosen(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	controller.Profile.Adapter = ""
+	check := controller.checkAdapter(controller.Profile.Modes["fms"])
+	assert.Equal(t, CheckFail, check.State)
+	assert.Contains(t, check.Detail, "No network adapter is chosen yet")
+}

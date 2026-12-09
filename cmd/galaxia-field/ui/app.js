@@ -73,6 +73,9 @@ function connect() {
   source.onmessage = (event) => { state = JSON.parse(event.data); render(); };
   source.onerror = () => {
     $("#live").className = "live bad"; $("#live-text").textContent = "Reconnecting";
+    // The browser tries again by itself after a dropped connection, but gives up for good on an answer that is not
+    // the stream (the app refusing this computer for a while, say): start over a little later then.
+    if (source.readyState === EventSource.CLOSED) setTimeout(connect, 3000);
   };
 }
 

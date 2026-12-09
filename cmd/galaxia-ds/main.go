@@ -43,7 +43,8 @@ func main() {
 
 	settings, err := loadSettings(*settingsPath)
 	if err != nil {
-		log.Fatalf("Galaxia Driver Station could not read its settings: %v", err)
+		fail(fmt.Errorf("its settings in %s do not read (fix or delete the file; deleting it means approving "+
+			"the stop panel in Galaxia again): %v", *settingsPath, err))
 	}
 	app := newApp(settings, *port)
 	ctx := context.Background()
@@ -73,8 +74,15 @@ func main() {
 		}()
 	}
 	if err = server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+		fail(err)
 	}
+}
+
+// fail says why the app cannot start, in the log and, since the app has no console, in a message box.
+func fail(err error) {
+	log.Printf("Galaxia Driver Station could not start: %v", err)
+	dsctl.ShowError("Galaxia Driver Station could not start", err.Error())
+	os.Exit(1)
 }
 
 const windowTitle = "Galaxia Driver Station"

@@ -14,6 +14,8 @@ type volume interface {
 	ReadFile(name string) ([]byte, error)
 	// WriteFile takes a name in the root or one folder down ("galaxia/setup.txt") and makes the folder.
 	WriteFile(name string, content []byte) error
+	// Number is the partition's number on the card as Linux counts them, or 0 when that is not known.
+	Number() int
 	Close() error
 }
 
@@ -33,14 +35,23 @@ func (v folderVolume) WriteFile(name string, content []byte) error {
 	return os.WriteFile(path, content, 0o644)
 }
 
+func (v folderVolume) Number() int {
+	return 0
+}
+
 func (v folderVolume) Close() error {
 	return nil
 }
 
 // imageVolume is the boot partition inside an image file.
 type imageVolume struct {
-	file *os.File
-	fat  *fatVolume
+	file   *os.File
+	fat    *fatVolume
+	number int
+}
+
+func (v *imageVolume) Number() int {
+	return v.number
 }
 
 func (v *imageVolume) folder(name string, make bool) (fatFolder, string, error) {

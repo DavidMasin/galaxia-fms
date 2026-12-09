@@ -17,7 +17,8 @@ as they are.
 
 **What has been tried.** The scripts were tried on a Linux computer with made-up hardware, the voltage program
 against real NetworkTables servers, and the setup program on made-up card images that a standard checker
-(`fsck.fat`) then found sound. As of 2026-12-09 none of it has run on a real Pi or with the real SystemCore image.
+(`fsck.fat`) then found sound, and on the real SystemCore image (2027.0.0-beta15): its files were read out and the
+first start was run against them on another computer. As of 2026-12-09 none of it has run on a real Pi.
 The steps below say where that matters, and `galaxia-sc check` is there to find what differs on yours.
 
 ## What you need
@@ -61,8 +62,11 @@ adds words to `cmdline.txt` that make the Pi's system run that script once in pl
 [step 4](#4-install-it-on-the-pi), takes the words out again and the Pi restarts.
 
 **If the Pi starts as if nothing was done** (no `setup.log` on the card), its image ignored those words. The files
-are still on the card: log in (`ssh systemcore@systemcore.local`, password `systemcore`) and run
-`sudo bash /boot/firmware/galaxia/setup.sh`.
+are still on the card: log in (`ssh systemcore@robot.local` or `systemcore.local`, password `systemcore`) and run
+`sudo mount /dev/mmcblk0p2 /mnt && sudo bash /mnt/galaxia/setup.sh`, then `sudo reboot`.
+
+**After a SystemCore system update** (an `.llupdate`) the Pi runs a fresh copy of the system without the kit.
+Set the card up again, or log in and run the line above.
 
 From the command line: `galaxia-sc-setup -team 5987 -hat-oscillator 16000000 -image systemcore.img.xz`, or
 `-card E:`. `-no-hat` is for a Pi without the HAT.
@@ -72,9 +76,14 @@ does.
 
 ## 1. Flash the card
 
-Write the FIRST SystemCore alpha image for the Raspberry Pi 5 to the card with Raspberry Pi Imager or balenaEtcher,
-the same image and the same way as your first mock SystemCore. Use it unchanged: the kit needs the image's own
-kernel (it has the `robot_heartbeat` module) and its `systemcore` user (password `systemcore`).
+The image is on the SystemCore releases page as `limelightsystemcore...cm5-limelightosr-<version>.zip`: the `cm5`
+zip without `usb` in its name. It is a whole card image and carries the Raspberry Pi 5's board file beside the
+Compute Module's. The `.llupdate` files are updates for a running system, the `-usb` zip starts from a USB drive,
+and the toolchain and linux archives are for developers.
+
+Unpack it and write the `.img` to the card with Raspberry Pi Imager or balenaEtcher. Use it unchanged: the kit
+needs the image's own kernel (it has the `robot_heartbeat` module) and its `systemcore` user (password
+`systemcore`).
 
 ## 2. Put the hardware together
 
@@ -120,16 +129,32 @@ the address: `-Pi 169.254.x.x`.
 
 Then restart the Pi (`sudo reboot`): the CAN HAT lines in the boot configuration only work from the next start.
 
-What the installer changes: it adds the three services and the `galaxia-sc` command under `/usr/local/sbin`, writes
-`/etc/galaxia-systemcore.conf`, and, when the boot configuration has no CAN HAT lines yet, adds these to
-`/boot/firmware/config.txt` (the old file is kept as `config.txt.before-galaxia`):
+What the installer changes:
 
-    dtparam=spi=on
-    dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
-    dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+- It adds the three services and the `galaxia-sc` command under `/usr/local/sbin`, and writes
+  `/etc/galaxia-systemcore.conf`.
+- When the boot configuration has no CAN HAT lines yet, it adds these to `config.txt` (the old file is kept beside
+  it as `config.txt.before-galaxia`):
+
+      dtparam=spi=on
+      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
+      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+
+- In the same file it switches off the SystemCore image's own CAN lines (`dtparam=spi=off`, the `spi1`, `spi2`
+  and `spi3` overlays, the `sc-mcp2518` controllers and `i2c1,pins_10_11`) by putting `#galaxia#` in front. They
+  are for the five controllers on a real SystemCore's board and use pins the HAT needs: its two chip selects, its
+  data lines and one of its interrupts. With `--no-hat` they are left alone.
+- It switches off the image's `limelight_canbusprocess` and `limelight_canbuswatchdog` services. The first one
+  sets up the five on-board controllers, fails on the virtual buses a Pi has in their place and tries again every
+  five seconds, taking the HAT's buses down each time. `can-bringup.service` does its work.
+- It clears the 15 second wait at the start of the image's `robot.service`, which waits for all five buses to
+  report "UP", something a virtual bus never does.
+
+The SystemCore image keeps `config.txt` on a boot partition it does not mount (the second partition of the card,
+or the third after a system update). The installer finds and mounts it for the time it runs.
 
 A Pi that already has HAT lines keeps them untouched. Running the installer again is safe, and it keeps your settings.
-`sudo bash install.sh --uninstall` takes the services off again.
+`sudo bash install.sh --uninstall` takes the services off again and switches the image's own back on.
 
 ## 5. Check it
 
@@ -210,7 +235,7 @@ and shows and logs that. The Driver Station's own display stays empty in that ca
 | HAT buses swapped | exchange the values of `CAN_S0` and `CAN_S1` |
 | CANivore only, HAT fitted | `CAN_FORCE_VIRTUAL=1` |
 | Robot program stops with `ioctl(SIOCGIFINDEX) for CAN can_d0 failed` | `CAN_D_BUSES=20` |
-| Another crystal | edit `oscillator=` on both `dtoverlay=mcp2515` lines in `/boot/firmware/config.txt`, restart |
+| Another crystal | `sudo mount /dev/mmcblk0p2 /mnt`, edit `oscillator=` on both `dtoverlay=mcp2515` lines in `/mnt/config.txt`, restart |
 | Another wired port to the radio | `ROBOT_IFACE=eth1` |
 
 **A second Pi.** Repeat steps 1 to 5 with its team number. A card copied from a working Pi also works: start it and
@@ -228,7 +253,7 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |
-| The voltage jumps between two values | Something else also publishes `/sys/battery` (the check warns): set `VOLTAGE_SOURCE=off` |
+| The voltage jumps between two values | Something else also publishes `/sys/battery` (the check names it). If it is the image's `limelight_iodaemon`: `sudo systemctl disable --now limelight_iodaemon` |
 
 `/etc/diy-can-virtual-only`, the switch of the earlier hand-made setup, still works: while that file exists all
 five buses are virtual.

@@ -79,7 +79,7 @@ modprobe vcan 2>/dev/null
 # The HAT's controllers take a few seconds to appear after boot. Only wait when the boot configuration says a
 # HAT is fitted, so a Pi without one does not hold the robot program back.
 hat_expected=0
-for config in /boot/firmware/config.txt /boot/config.txt; do
+for config in /etc/galaxia-systemcore.hat /boot/firmware/config.txt /boot/config.txt; do
   grep -qs '^[[:space:]]*dtoverlay=mcp251' "$config" && hat_expected=1
 done
 if [ "$CAN_FORCE_VIRTUAL" != 1 ] && [ "$hat_expected" = 1 ]; then
@@ -106,6 +106,8 @@ if [ "${CAN_D_BUSES:-0}" -gt 0 ] 2>/dev/null; then
   say "can_d0 to can_d$((CAN_D_BUSES - 1)) are virtual"
 fi
 
+# The image's own CAN service, which this one stands in for, also loads this.
+modprobe i2c-dev 2>/dev/null
 if modprobe robot_heartbeat; then
   say "robot_heartbeat is loaded"
 else

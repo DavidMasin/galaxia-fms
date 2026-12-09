@@ -2491,3 +2491,10 @@ match with every voltage 0 is "good" with no findings (it was "poor" before). Fu
 Also checked this pass, with nothing to fix: the field app's five tabs and the driver station app's page and stop
 panel in FMS, FMS with driver stations in control, and normal mode, against the simulated field, for text that
 reads "undefined", "NaN" or "null" and for page errors (none).
+
+## 2026-12-09 Fifty-ninth pass: the pre-match check says when there is no battery reading
+
+With a robot linked but no voltage from either the Driver Station or the robot's system server, the pre-match
+check's battery item read "0.0 V, needs 12.0 V", as if the battery were flat. It now reads "no reading from the
+Driver Station or the robot". It still fails, since a battery nobody can read cannot be passed. Extended the
+pre-match check test. Full tests, gofmt, vet.

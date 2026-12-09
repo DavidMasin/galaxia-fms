@@ -2272,3 +2272,12 @@ station app given "127.0.0.1" finding the simulated field app. vet, the app's te
 Following the last pass, the driver station app's field address box now shows the address as the app tidied it
 ("http://10.0.100.5/" saved becomes "10.0.100.5:8770"), so what it will try is on screen. Checked in a browser.
 Also run this pass: the web, field and fieldctl tests three times over, all passing.
+
+## 2026-12-09 Thirty-eighth pass: finding the field app without its beacon
+
+The driver station app finds the field app by its UDP beacon, a broadcast that a station's own network in FMS mode
+does not pass and that Windows' firewall drops on a public network (the field network, having no internet, usually
+is). Then it found nothing until the address was typed in, though the FMS computer is at its usual 10.0.100.5 and a
+station's network routes to it. With no beacon heard it now tries 10.0.100.5:8770 itself; if that does not answer
+either, it says what it said before, about typing the address and the firewall. Test:
+`TestWithNoBeaconTheFmsComputerIsTried`. vet, the app's tests with the race detector, the Windows build.

@@ -2237,3 +2237,15 @@ Galaxia. Checked in a browser: the driver station app against the simulated fiel
 
 As in the driver station app, the field app's Galaxia FMS tile warned "Not running" in normal mode, where that is
 expected. It now adds "not used in this mode" and shows no warning there. Checked on the simulated field's page.
+
+## 2026-12-09 Thirty-fourth pass: the switch's last mode, and the simulation writing over it
+
+The field app keeps what it last set the switch to (the mode, and the network rules it sent) in
+galaxia-field.state beside its profile. The simulated field, run from the same folder, wrote the same file, so trying
+the simulation on the field computer overwrote the real field's record of its switch. The state file is now named
+after the profile, as the health record already was: the real field's stays galaxia-field.state, the simulation's
+is galaxia-field-simulated.state. Found while checking the "This switch" tile, which also said only "last set to"
+a mode: it now warns when that mode's VLANs differ from the current mode's (a change that stopped after the radio,
+say) and says how to set them; the two FMS modes share their VLANs and count as the same. Tests:
+`TestTheSimulatedFieldKeepsItsOwnState`, `TestSwitchBehind`; checked on the simulated field's page. gofmt, vet,
+fieldctl and field app tests, race on fieldctl, the Windows build.

@@ -367,8 +367,9 @@ function renderTiles() {
   const lastMode = modeById(sw.lastMode);
   setTile("switch", sw.model || "Model not set",
     (sw.driver === "manual" ? "Set by hand" : sw.driver === "hp1700" ? `Web page at ${sw.address}, read over SNMP` :
-      `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : ""),
-    sw.driver === "manual" ? "warn" : "ok");
+      `${sw.address}`) + (lastMode ? ` · last set to ${lastMode.title}` : "") +
+      (sw.behind ? ": not this mode's VLANs (holding “Run the checks again” on the mode sets them)" : ""),
+    sw.driver === "manual" || sw.behind ? "warn" : "ok");
   const computer = state.computer;
   setTile("computer", (computer.addresses || []).join(", ") || "No address",
     computer.adapter + (computer.ok ? "" : (computer.missing || []).length

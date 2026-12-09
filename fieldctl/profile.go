@@ -399,6 +399,16 @@ func (profile *Profile) healthPath() string {
 	return strings.TrimSuffix(profile.path, filepath.Ext(profile.path)) + "-health.json"
 }
 
+// statePath is where the field app keeps what it last set the switch to: beside the profile and named after it, like
+// the health record, so that the simulated field (galaxia-field-simulated.yaml) never overwrites the real field's
+// record of its switch. The real profile's is galaxia-field.state, as it always was.
+func (profile *Profile) statePath() string {
+	if profile.path == "" {
+		return profile.Resolve("galaxia-field.state")
+	}
+	return strings.TrimSuffix(profile.path, filepath.Ext(profile.path)) + ".state"
+}
+
 // Resolve turns a path from the profile into one on disk.
 func (profile *Profile) Resolve(path string) string {
 	if path == "" || filepath.IsAbs(path) {

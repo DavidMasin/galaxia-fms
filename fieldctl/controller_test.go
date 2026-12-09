@@ -323,3 +323,11 @@ func TestMissingAddresses(t *testing.T) {
 	assert.Empty(t, missingAddresses(want, []string{"10.0.100.5/24", "192.168.2.5/24", "192.168.69.5/24"}))
 	assert.Empty(t, missingAddresses(AddressMode{Kind: "dhcp"}, nil))
 }
+
+func TestSwitchBehind(t *testing.T) {
+	profile := DefaultProfile()
+	assert.False(t, switchBehind(profile, "fms", "fms"))
+	assert.False(t, switchBehind(profile, "fms-ds", "fms"), "the two FMS modes share their VLANs")
+	assert.True(t, switchBehind(profile, "normal", "fms"))
+	assert.False(t, switchBehind(profile, "", "fms"), "a mode that cannot be told says nothing")
+}

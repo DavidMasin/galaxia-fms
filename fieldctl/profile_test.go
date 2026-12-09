@@ -98,3 +98,12 @@ func TestValidateTheRadiosTeamNetwork(t *testing.T) {
 	profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "long-enough"
 	assert.Nil(t, profile.ValidateEdit())
 }
+
+func TestTheSimulatedFieldKeepsItsOwnState(t *testing.T) {
+	dir := t.TempDir()
+	real, simulated := DefaultProfile(), DefaultProfile()
+	real.SetPath(filepath.Join(dir, "galaxia-field.yaml"))
+	simulated.SetPath(filepath.Join(dir, "galaxia-field-simulated.yaml"))
+	assert.Equal(t, filepath.Join(dir, "galaxia-field.state"), real.statePath())
+	assert.Equal(t, filepath.Join(dir, "galaxia-field-simulated.state"), simulated.statePath())
+}

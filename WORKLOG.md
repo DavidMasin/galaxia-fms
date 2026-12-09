@@ -2085,3 +2085,12 @@ flashing and reboots into it; an undo pressed straight after found no radio and 
 it is flashing anyway and to wait about three minutes, and the field app's Cancel asks first while it flashes. Test:
 `TestCancelWhileTheRadioFlashesSaysItFlashesAnyway`. gofmt, vet, `go test ./...`, race on fieldctl, the Windows
 build.
+
+## 2026-12-09 Fifteenth pass: looks at the field that overlap
+
+The field app looks at the field every few seconds, at the end of a change and after Setup is saved, and these could
+overlap: a slower look started earlier could put back the mode it saw over a later one's, so a finished change could
+show the old mode for a few seconds. Looks now take turns. No new test (the overlap depends on timing); the fieldctl
+and field app tests pass with the race detector. Not changed, noted: Galaxia does not know when the field app is in
+the middle of a mode change, so a match can be started on Match Play while the radio flashes; the field app refuses
+the other way round.

@@ -106,6 +106,8 @@ type ComputerView struct {
 	Adapter   string   `json:"adapter"`
 	Addresses []string `json:"addresses"`
 	Ok        bool     `json:"ok"`
+	// The addresses the mode gives the adapter that it does not have.
+	Missing []string `json:"missing,omitempty"`
 }
 
 type FmsView struct {
@@ -353,7 +355,8 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	addresses, _ := controller.Hardware.AdapterAddresses(profile.Adapter)
 	computer := ComputerView{Adapter: profile.Adapter, Addresses: addresses}
 	if m := profile.Modes[mode]; m != nil {
-		computer.Ok = addressesMatch(m.Address, addresses)
+		computer.Missing = missingAddresses(m.Address, addresses)
+		computer.Ok = len(computer.Missing) == 0
 	}
 	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
 		DriverStationUrl: profile.Fms.DriverStationUrl}
@@ -495,14 +498,20 @@ func capitalize(text string) string {
 }
 
 func addressesMatch(want AddressMode, have []string) bool {
+	return len(missingAddresses(want, have)) == 0
+}
+
+// missingAddresses lists the addresses a mode gives the adapter that it does not have.
+func missingAddresses(want AddressMode, have []string) []string {
 	if want.Kind != "static" {
-		return true
+		return nil
 	}
 	wanted := []string{want.Ip}
 	for _, extra := range want.Extra {
 		ip, _, _ := SplitAddress(extra)
 		wanted = append(wanted, ip)
 	}
+	var missing []string
 	for _, ip := range wanted {
 		found := false
 		for _, address := range have {
@@ -511,10 +520,10 @@ func addressesMatch(want AddressMode, have []string) bool {
 			}
 		}
 		if !found {
-			return false
+			missing = append(missing, ip)
 		}
 	}
-	return true
+	return missing
 }
 
 // ErrBusy says a change is already under way.

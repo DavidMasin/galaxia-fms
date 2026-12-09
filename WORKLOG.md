@@ -2039,3 +2039,9 @@ so Windows usually counts it as public, where such an app is blocked; the driver
 beacon, has the same problem on its own computer, and its "not found" message did not mention it. The docs now say
 to allow public networks too, for both apps, and the message names the firewall. Field device code, the Python
 SDK's reconnects and the field app's Galaxia login errors were read and left as they are.
+
+## 2026-12-09 Ninth pass: a robot's stages
+
+In the field app, a robot's stages (driver station, robot radio, robot code) hid everything after the first one not
+done, so a robot switched on before its driver station showed its radio as waiting though the field radio had it.
+Each stage now shows what it is. Test: `TestRobotStages`. gofmt, vet, `go test ./...`, the Windows build.

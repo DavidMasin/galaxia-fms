@@ -2452,3 +2452,12 @@ out: once as the phase ended and again as the match finished. Pressing Start als
 here" unchecked, on top of the first phase's start sound. The end now plays once, and Start only unlocks the page's
 audio silently. Checked in the browser against the simulated field with the phases shortened to 1 s: before, the
 sounds were start, end, resume, end, end plus a beep; now start, end, resume, end. App tests, node tests, gofmt, vet.
+
+## 2026-12-09 Fifty-fifth pass: a steady robot battery keeps its voltage
+
+When a Driver Station reports 0 V, Galaxia reads the robot's own `/sys/battery` from its SystemCore. It threw that
+reading away 2 s after the last value arrived, but NetworkTables only sends a value when it changes (ntcore leaves
+out a value equal to the last one), so a battery that held steady showed 0 V in the field and the logs. The reading
+now holds while the connection to the robot lasts and is cleared when it ends; the connection's own time checks
+notice a robot that goes away. New test: one value and then silence still reads 12.25 V after 2.5 s (it read 0 V
+before). Full tests, race on field, gofmt, vet, Windows build.

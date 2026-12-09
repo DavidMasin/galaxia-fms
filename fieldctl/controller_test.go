@@ -3,6 +3,7 @@ package fieldctl
 import (
 	"github.com/stretchr/testify/assert"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -270,4 +271,33 @@ func TestAMatchStartedSinceTheLastLookStopsAChange(t *testing.T) {
 		assert.Contains(t, err.Error(), "A match is running")
 	}
 	assert.Nil(t, controller.State().Change)
+}
+
+func TestCancelWhileTheRadioFlashesSaysItFlashesAnyway(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	controller.Refresh(t.Context())
+	hardware.mutex.Lock()
+	hardware.Speed = 4 // a flash long enough to cancel in
+	hardware.mutex.Unlock()
+	assert.Nil(t, controller.Start("fms"))
+	flashing := func() bool {
+		change := controller.State().Change
+		for _, step := range change.Steps {
+			if step.Id == "radio" && step.State == StepRunning && strings.HasPrefix(step.Detail, "Flashing") {
+				return true
+			}
+		}
+		return false
+	}
+	if !assert.Eventually(t, flashing, 30*time.Second, 10*time.Millisecond) {
+		return
+	}
+	controller.Cancel()
+	change := waitForChange(t, controller)
+	assert.Equal(t, "cancelled", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "radio" {
+			assert.Contains(t, step.Error, "already taken the new firmware")
+		}
+	}
 }

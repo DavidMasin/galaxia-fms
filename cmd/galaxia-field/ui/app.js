@@ -328,7 +328,14 @@ function renderChange() {
   }));
   for (const log of list.querySelectorAll(".step-log")) log.scrollTop = log.scrollHeight;
 }
-$("#change-cancel").onclick = () => api("/api/cancel", { method: "POST" });
+$("#change-cancel").onclick = () => {
+  // A radio that has taken its firmware flashes it whatever the app does: cancelling only stops the waiting.
+  const steps = (state && state.change && state.change.steps) || [];
+  const flashing = steps.some((step) => step.id === "radio" && step.state === "running" && /^Flashing/.test(step.detail || ""));
+  if (flashing && !confirm("The radio has its new firmware and goes on flashing it, whatever happens here. " +
+    "Cancelling only stops the app waiting for it.\n\nCancel the change anyway?")) return;
+  api("/api/cancel", { method: "POST" }).catch((error) => toast(error.message, true));
+};
 $("#change-dismiss").onclick = () => api("/api/dismiss", { method: "POST" });
 $("#change-undo").onclick = () => api("/api/undo", { method: "POST" }).catch((error) => toast(error.message, true));
 

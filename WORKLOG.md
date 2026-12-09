@@ -2134,3 +2134,10 @@ the answer is not the stream (the app refusing the computer for a while, or anyt
 during a restart). The page then said "Reconnecting" forever and showed an old state until reloaded. It now starts
 over three seconds later. Checked in a browser against the simulation: refused, then back to "Live" once the app
 answered again; the page from before the fix stayed on "Reconnecting".
+
+## 2026-12-09 Twenty-first pass: Match Play's driver station banner
+
+Match Play said "Driver stations are in control" only if it was so when the page was loaded. The field app turns
+it on and off (fms-ds and back) while the page is open, so the banner could be missing in fms-ds, where the stops
+reach no robot, or stay up after. The banner is now always on the page and follows the arena's status. Test:
+`TestDriverStationControl` checks it is shown and hidden. gofmt, vet, web and field tests.

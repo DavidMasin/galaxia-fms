@@ -49,7 +49,8 @@ UI for controlling match play and viewing team connection and field status.
     {{if .EventSettings.DriverStationsInControl}}
     <div class="alert alert-warning py-2">
       <strong>Driver stations are in control.</strong> Each Driver Station enables its own robot; the FMS's stops do
-      nothing. Turn it off on <a href="/setup/settings">Settings</a> or in the field app.
+      nothing, and a match runs only its timer and score. A robot counts as connected once its radio is linked to the
+      access point. Turn it off on <a href="/setup/settings">Settings</a> or in the field app.
     </div>
     {{end}}
     <div id="deviceFaults" class="alert alert-danger d-none py-2">

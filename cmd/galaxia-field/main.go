@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -37,7 +38,9 @@ func main() {
 		}
 		*profilePath = filepath.Join(defaultDir, name)
 	}
-	startLog(filepath.Join(filepath.Dir(*profilePath), "galaxia-field.log"))
+	// The log is named after the profile, so that the simulated field's (galaxia-field-simulated.log) stays out of
+	// the real field's galaxia-field.log.
+	startLog(strings.TrimSuffix(*profilePath, filepath.Ext(*profilePath)) + ".log")
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	// A second start only brings up the window of the first, unless it asks for the other field (real or

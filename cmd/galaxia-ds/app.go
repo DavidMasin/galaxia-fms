@@ -337,8 +337,11 @@ func (a *app) joinField() {
 	a.mutex.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	var joined struct {
+		SharedWith []string `json:"sharedWith"`
+	}
 	err := a.fieldRequest(ctx, http.MethodPost, "/api/ds/join",
-		fieldctl.StopPanel{DeviceId: a.settings.DeviceId, Station: station}, nil)
+		fieldctl.StopPanel{DeviceId: a.settings.DeviceId, Station: station}, &joined)
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	if err != nil {
@@ -350,6 +353,11 @@ func (a *app) joinField() {
 	a.panel.SetBound(true)
 	a.lastJoin = key
 	a.message = ""
+	if len(joined.SharedWith) > 0 {
+		// Each driver station app starts on R1: one left there stops another station's robot, not its own.
+		a.message = fmt.Sprintf("%sthe stop panel of %s is also on %s: set each driver station app to the "+
+			"station it plays at.", stopPanelProblem, strings.Join(joined.SharedWith, ", "), station)
+	}
 }
 
 func (a *app) fieldAddressLocked() string {

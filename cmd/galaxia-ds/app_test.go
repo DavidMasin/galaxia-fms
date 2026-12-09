@@ -160,3 +160,15 @@ func TestAddressConflictWithTheFmsComputer(t *testing.T) {
 	assert.Equal(t, "", addressConflict(url, "10.0.100.5:8770", has))
 	assert.Equal(t, "", addressConflict("http://fms.local:8080", "10.0.100.6:8770", has))
 }
+
+func TestJoiningSaysWhenAnotherStopPanelIsOnTheSameStation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"joined": true, "sharedWith": ["ds-other"]}`))
+	}))
+	defer server.Close()
+	a := testApp(t)
+	a.settings.Field = strings.TrimPrefix(server.URL, "http://")
+	a.joinField()
+	assert.True(t, a.panel.State().Bound)
+	assert.Contains(t, a.message, "ds-other is also on R1")
+}

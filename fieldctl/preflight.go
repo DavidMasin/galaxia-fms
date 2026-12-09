@@ -107,6 +107,14 @@ func (controller *Controller) checkFirmware(modeId string) *Check {
 		return check
 	}
 	path, checksum, err := controller.Profile.Firmware(modeId)
+	controller.mutex.Lock()
+	ready := controller.radioReady[modeId]
+	controller.mutex.Unlock()
+	if err != nil && ready {
+		// The change only flashes a radio that runs other firmware, so no file is needed now.
+		check.State, check.Detail = CheckOk, "The radio already runs this mode's firmware, so none is needed now"
+		return check
+	}
 	if err != nil {
 		check.State, check.Detail = CheckFail, capitalize(err.Error())+"."
 		return check
@@ -237,7 +245,8 @@ func checkGalaxiaNetwork(mode *ModeConfig, fieldStatus func() (*FieldStatus, err
 			" is set up for every match; the switch is left alone"
 		return check
 	}
-	check.State, check.Fix, check.FixLabel = CheckFail, "network", "Set them"
+	// The change sets them itself (its "Galaxia's field network" step), so this does not stop it.
+	check.State, check.Fix, check.FixLabel = CheckWarn, "network", "Set them now"
 	switch {
 	case status.SwitchManaged:
 		check.Detail = "\"Configure the Layer 3 switch\" is on, which sends Cisco commands the ProCurve refuses."
@@ -246,6 +255,11 @@ func checkGalaxiaNetwork(mode *ModeConfig, fieldStatus func() (*FieldStatus, err
 	default:
 		check.Detail = fmt.Sprintf("The access point's address is %s, not %s.", status.AccessPointAddress,
 			mode.Radio.Address)
+	}
+	if mode.Radio.TeamAccessPoint == nil {
+		check.Detail += " The change sets them."
+	} else {
+		check.State = CheckFail
 	}
 	return check
 }
@@ -275,8 +289,10 @@ func checkFirewall(ctx context.Context, hardware Hardware) *Check {
 	case open:
 		check.State, check.Detail = CheckOk, "Driver stations, devices and phones can reach this computer"
 	default:
-		check.State, check.Fix, check.FixLabel = CheckFail, "firewall", "Open it"
-		check.Detail = "Windows may block driver stations, field devices and phones from this computer."
+		// The change goes through without it, but leaves the field unable to reach this computer.
+		check.State, check.Fix, check.FixLabel = CheckWarn, "firewall", "Open it"
+		check.Detail = "Windows may block driver stations, field devices and phones from this computer. The change " +
+			"does not open it: press Open it."
 	}
 	return check
 }

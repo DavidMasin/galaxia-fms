@@ -2281,3 +2281,12 @@ is). Then it found nothing until the address was typed in, though the FMS comput
 station's network routes to it. With no beacon heard it now tries 10.0.100.5:8770 itself; if that does not answer
 either, it says what it said before, about typing the address and the firewall. Test:
 `TestWithNoBeaconTheFmsComputerIsTried`. vet, the app's tests with the race detector, the Windows build.
+
+## 2026-12-09 Thirty-ninth pass: Windows answering in another language
+
+Setting the field computer's addresses read netsh's English messages to tell a harmless "already exists" from a
+failure, and "requires elevation" from other errors. A Windows in another language (Hebrew, say) words both
+differently, so an extra address the adapter already had failed the step, and a field app not running as
+administrator showed netsh's own message rather than how to fix it. Now an address that failed to add counts as
+done when the adapter has it, and the app asks Windows whether it runs as administrator instead of reading the
+message. vet on Linux and Windows, fieldctl tests, the Windows build; not run against a localized Windows from here.

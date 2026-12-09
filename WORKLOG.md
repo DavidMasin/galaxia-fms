@@ -2582,3 +2582,12 @@ Following the last pass: the warning that this computer has the FMS computer's a
 problem shared one message, and the usual case has both at once (with that address the panel cannot reach
 Galaxia), so the page swapped between them every second. They are now kept apart and shown together. Extended the
 join test to read the page's state with both. DS app tests with race, gofmt, vet, Windows build.
+
+## 2026-12-09 Seventieth pass: the radio's password is on Setup, and a refusal says so
+
+The VH-109's API password could only be entered in the first-run guide, though the guide says "Everything here is
+also on Setup later": the Setup tab had no place for it. Setup now has a Radio card with it. And when the radio
+refused a change for its password, the step failed with "the radio answered 401 Unauthorized: Invalid authorization
+token"; it now says "the radio's API has a password: enter it as Radio password on Setup → Radio", or that the
+password was refused when one is set. New test against a stand-in radio; Setup checked in the browser (Field |
+Switch | Radio | Switch ports | ...). fieldctl and app tests, gofmt, vet.

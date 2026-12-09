@@ -78,6 +78,13 @@ func (radio *Radio) do(ctx context.Context, request *http.Request, client *http.
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+		// The radio's API has a password (it only asks for one on changes) and this one is missing or wrong.
+		if radio.Password == "" {
+			return body, errors.New("the radio's API has a password: enter it as Radio password on Setup → Radio")
+		}
+		return body, errors.New("the radio refused the password: check Radio password on Setup → Radio")
+	}
 	if response.StatusCode/100 != 2 {
 		return body, fmt.Errorf("the radio answered %s: %s", response.Status, strings.TrimSpace(string(body)))
 	}

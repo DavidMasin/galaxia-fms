@@ -2060,3 +2060,12 @@ The field app refuses a mode change while a match runs, but went by the match st
 a few seconds old: a change pressed just after a match started would flash the radio and move the VLANs under its
 robots. Starting a change now asks Galaxia at that moment. Test: `TestAMatchStartedSinceTheLastLookStopsAChange`
 (fails before the change). gofmt, vet, `go test ./...`, the Windows build.
+
+## 2026-12-09 Twelfth pass: driver station connections
+
+Galaxia read each new driver station connection's first packet on the accepting loop, so a connection to the driver
+station port that said nothing (a port scan, a program that is not a Driver Station) held every driver station
+behind it for the 5 s read timeout. Each is now read on its own. A lasting error accepting connections or reading
+UDP no longer spins a core, and a closed UDP socket ends its loop. Test:
+`TestASilentConnectionDoesNotHoldUpDriverStations` (5 s before the change). gofmt, vet, `go test ./...`, race on
+field, the Windows build.

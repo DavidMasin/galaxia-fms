@@ -105,7 +105,9 @@ function renderField() {
   const pill = (text, level) => el("span", { class: "pill " + level }, text);
   $("#field-pills").replaceChildren(
     pill("Radio: " + (fieldState.radio.reachable ? fieldState.radio.firmware : "not answering"), fieldState.radio.reachable ? "ok" : "bad"),
-    pill("FMS: " + (fieldState.fms.running ? "running" : "off"), fieldState.fms.running ? "ok" : "warn"),
+    // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
+    pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
+      fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
     fieldState.simulated ? pill("Simulated field", "warn") : null);
 
   const change = fieldState.change;

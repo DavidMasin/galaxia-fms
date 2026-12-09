@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/stretchr/testify/assert"
 	"mime/multipart"
@@ -105,4 +106,21 @@ func TestSetupIsNotSavedDuringAModeChange(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, request(handler, "POST", "/api/firmware/fms", "127.0.0.1:5000",
 		"localhost:8770", nil))
 	s.controller.Cancel()
+}
+
+// The simulated field keeps its own profile: saving its setup never writes the real field's galaxia-field.yaml.
+func TestTheSimulatedSetupSavesToItsOwnFile(t *testing.T) {
+	s := testServer(t)
+	folder := t.TempDir()
+	simulated := filepath.Join(folder, "galaxia-field-simulated.yaml")
+	s.profile.SetPath(simulated)
+	plain, err := json.Marshal(map[string]any{"profile": s.profile})
+	assert.Nil(t, err)
+	r := httptest.NewRequest("POST", "/api/profile", bytes.NewReader(plain))
+	w := httptest.NewRecorder()
+	s.profilePostHandler(w, r)
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.FileExists(t, simulated)
+	assert.NoFileExists(t, filepath.Join(folder, "galaxia-field.yaml"))
+	assert.Equal(t, simulated, s.profile.Path())
 }

@@ -1828,3 +1828,28 @@ the field and driver station apps, a whole practice match from the queue to Comm
 **Checked:** `go test ./...`, `go vet`, gofmt, the Windows build; the crawl again (no console errors left but the
 Twitch display's own); a simulated change to FMS mode waited at the switch step and went on once the VLANs read right.
 Not found broken: the practice match flow, the start gate, referee and queue pages, the field and DS app pages.
+
+## 2026-12-09 Audit, second pass
+
+David asked for a deeper look. Besides reading code, this pass ran the device SDK suites (Python, MicroPython, the
+Arduino library on the host), shellcheck over the mock SystemCore kit and the Pi device, and the device tests
+hundreds of times over with the race detector.
+
+- **A device that connected again at once could miss its outputs** (and was why main's race-detector job failed
+  after the first audit). When a device's connection closed, the broker library told the transport before it
+  cleaned up, and the clean-up removes the client from its list by id: a device back in that moment (as one is,
+  right after it is approved, or on flaky Wi-Fi) was removed with it, and what was published until the
+  housekeeping repaired it a second later was lost. Outputs go out only when they change, so a lamp could stay wrong
+  until its next change. A new connection now waits up to 250 ms for that clean-up; the housekeeping's repair also
+  catches a client missing from the list and sends it its retained outputs again. `TestMqttDevice` failed 17 times
+  in 400 runs before and passed 300 of 300 after; new test `TestMqttRepairResendsRetainedOutputs`.
+- **Driver station stop panel**: after the link to the FMS dropped, the panel kept the dead connection, and its
+  hello was written outside the lock that every other write takes. It now lets the connection go and writes under
+  the lock. New test `TestStopPanelThroughFms` (the panel's first).
+- **Match Play timeouts**: a timeout of zero, negative or absurd length is refused ("from 1 second to 24 hours")
+  rather than ending at once.
+
+**Looked at and found sound:** escaping of what anyone on the network can type (practice queue notes, line referee
+names, device names), the field app's and the DS app's guards against other web pages, the mock SystemCore scripts,
+the practice queue, the start gate, the countdown and abort paths.
+**Checked:** `go test ./...`, `-race` on the changed packages, `go vet`, gofmt, the Windows build.

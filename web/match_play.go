@@ -356,6 +356,12 @@ func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request
 						timeoutSettings.Description = defaultTimeoutDescription
 					}
 				}
+				// A whole number of seconds, at least one and at most a day: anything else is a typing slip that would
+				// end the break at once or never.
+				if timeoutSettings.DurationSec < 1 || timeoutSettings.DurationSec > 24*60*60 {
+					writeWebsocketError(ws, "A timeout lasts from 1 second to 24 hours.")
+					return
+				}
 				err = web.arena.StartAdHocTimeout(
 					timeoutSettings.Description, timeoutSettings.NextMatchName, int(timeoutSettings.DurationSec),
 				)

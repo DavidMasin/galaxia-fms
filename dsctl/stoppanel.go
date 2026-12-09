@@ -159,12 +159,23 @@ func (panel *StopPanel) session(ctx context.Context, fmsUrl string, joined func(
 	if err != nil {
 		return fmt.Errorf("Galaxia FMS does not answer at %s", fmsUrl)
 	}
-	defer conn.Close()
+	defer func() {
+		conn.Close()
+		panel.mutex.Lock()
+		if panel.conn == conn {
+			panel.conn = nil
+		}
+		panel.mutex.Unlock()
+	}()
+	// Written under the lock, as every write is: a stop released late from the last link may be sent at the same
+	// moment, and the connection takes one writer at a time.
+	hello := map[string]any{"type": "hello", "id": panel.DeviceId, "token": panel.Token, "manifest": withId(panel.DeviceId)}
 	panel.mutex.Lock()
 	panel.conn = conn
+	_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	err = conn.WriteJSON(hello)
 	panel.mutex.Unlock()
-	hello := map[string]any{"type": "hello", "id": panel.DeviceId, "token": panel.Token, "manifest": withId(panel.DeviceId)}
-	if err = conn.WriteJSON(hello); err != nil {
+	if err != nil {
 		return err
 	}
 	panel.update(func(state *PanelState) { state.Connected, state.Error = true, "" })

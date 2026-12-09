@@ -1,0 +1,83 @@
+package dsctl
+
+import (
+	"context"
+	"github.com/gorilla/websocket"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// fakeFms is the FMS's device WebSocket: it welcomes the panel as approved and hands over what the panel sends.
+func fakeFms(t *testing.T) (*httptest.Server, chan map[string]any, chan *websocket.Conn) {
+	received := make(chan map[string]any, 16)
+	conns := make(chan *websocket.Conn, 4)
+	upgrader := websocket.Upgrader{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		conns <- conn
+		for {
+			var message map[string]any
+			if conn.ReadJSON(&message) != nil {
+				return
+			}
+			if message["type"] == "hello" {
+				_ = conn.WriteJSON(map[string]any{"type": "welcome", "approved": true})
+				continue
+			}
+			received <- message
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server, received, conns
+}
+
+func nextInput(t *testing.T, received chan map[string]any) map[string]any {
+	t.Helper()
+	select {
+	case message := <-received:
+		return message
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing reached the FMS")
+		return nil
+	}
+}
+
+func TestStopPanelThroughFms(t *testing.T) {
+	server, received, conns := fakeFms(t)
+	panel := NewStopPanel("ds-test", NewToken())
+	panel.SetFms(server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go panel.Run(ctx, nil)
+
+	// The stops start released.
+	assert.Equal(t, map[string]any{"type": "in", "ch": "estop", "v": 0.0}, nextInput(t, received))
+	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 0.0}, nextInput(t, received))
+	require.Equal(t, "fms", panel.State().Route)
+
+	route, err := panel.Press("astop")
+	require.Nil(t, err)
+	assert.Equal(t, "fms", route)
+	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 1.0}, nextInput(t, received))
+	assert.Equal(t, map[string]any{"type": "in", "ch": "astop", "v": 0.0}, nextInput(t, received))
+
+	// Once the link drops, the panel lets go of it: a press is not written to a dead connection.
+	server.Close()
+	(<-conns).Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for panel.State().Connected && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	panel.mutex.Lock()
+	cleared := panel.conn == nil
+	panel.mutex.Unlock()
+	assert.True(t, cleared, "the panel kept the dropped connection")
+	assert.NotNil(t, panel.send("astop", 1))
+}

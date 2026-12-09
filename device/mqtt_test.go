@@ -402,3 +402,35 @@ func TestOutbox(t *testing.T) {
 	assert.Equal(t, outboxLimit+1, len(messages))
 	assert.Equal(t, "out", messages[len(messages)-1].topic)
 }
+
+// A device whose subscription the broker library lost in a reconnect race gets it back from the housekeeping, and
+// with it the outputs published while it was gone: they are sent only when they change.
+func TestMqttRepairResendsRetainedOutputs(t *testing.T) {
+	h := newHarness(t)
+	transport, address, _ := startMqtt(t, h)
+	token, _ := h.m.CreateDevice("lamp-1", "")
+	h.bind(`
+outputs:
+  - { id: lamp, device: lamp-1, channel: lamp, when: "true" }
+`)
+	client := dial(t, address, "lamp-1", token)
+	require.Nil(t, client.Publish(TopicPrefix+"dev/lamp-1/manifest", manifestJson("lamp-1"), true))
+	filter := TopicPrefix + "dev/lamp-1/out/+"
+	code, err := client.Subscribe(filter, wait)
+	require.Nil(t, err)
+	require.Equal(t, byte(0), code)
+	require.Nil(t, client.Ping(wait))
+
+	// What the old connection's clean-up does to a new one with the same client id.
+	transport.mu.Lock()
+	b := transport.broker.(*mochiBroker)
+	transport.mu.Unlock()
+	b.server.Topics.Unsubscribe(filter, "lamp-1")
+	h.m.UpdateOutputs(h.snapshot("", 0))
+	_, err = client.WaitFor(TopicPrefix+"dev/lamp-1/out/lamp", 300*time.Millisecond)
+	require.NotNil(t, err, "the output reached a device whose subscription was lost")
+
+	message, err := client.WaitFor(TopicPrefix+"dev/lamp-1/out/lamp", wait)
+	require.Nil(t, err)
+	assert.JSONEq(t, `{"v":1}`, string(message.Payload))
+}

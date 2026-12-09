@@ -2461,3 +2461,12 @@ out a value equal to the last one), so a battery that held steady showed 0 V in 
 now holds while the connection to the robot lasts and is cleared when it ends; the connection's own time checks
 notice a robot that goes away. New test: one value and then silence still reads 12.25 V after 2.5 s (it read 0 V
 before). Full tests, race on field, gofmt, vet, Windows build.
+
+## 2026-12-09 Fifty-sixth pass: no battery voltage without the robot
+
+When a robot's link dropped while its Driver Station stayed connected (a brownout, a radio dropping), Galaxia kept
+the last voltage it had. The field monitor went on showing it, and the match log, the team's logs and the replay's
+scrubber recorded that number for every second the robot was gone. The voltage is now 0, which every display and
+report already takes as no reading, whenever the Driver Station says the robot is not linked (it already was when
+the Driver Station itself went). New test: robot linked at 12 V, then the robot goes and the DS stays: 0 V (12 V
+before). Full tests, race on field, gofmt, vet.

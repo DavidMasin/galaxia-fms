@@ -235,6 +235,10 @@ func (arena *Arena) handleDsUdpPacket(data []byte, count int) {
 			if dsConn.BatteryVoltage == 0 && dsConn.robotVoltage != nil {
 				dsConn.BatteryVoltage = dsConn.robotVoltage.latest()
 			}
+		} else {
+			// No robot, no reading: the last voltage before the link went (often a brownout) is not the battery's
+			// now, and the displays, logs and replays take 0 as no reading.
+			dsConn.BatteryVoltage = 0
 		}
 	} else {
 		log.Printf("Failed to find DS for UDP packet with teamid %d", teamId)

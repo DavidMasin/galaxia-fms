@@ -74,3 +74,17 @@ func TestASteadyRobotVoltageStays(t *testing.T) {
 	time.Sleep(2500 * time.Millisecond)
 	assert.Equal(t, 12.25, reader.latest())
 }
+
+func TestTheVoltageGoesWithTheRobotLink(t *testing.T) {
+	arena := setupTestArena(t)
+	dsConn := &DriverStationConnection{TeamId: 254}
+	arena.AllianceStations["R1"].Team = &model.Team{Id: 254}
+	arena.AllianceStations["R1"].DsConn = dsConn
+
+	arena.handleDsUdpPacket(statusPacket(12, 0), 8)
+	assert.Equal(t, 12.0, dsConn.BatteryVoltage)
+	// The Driver Station is still there but the robot is not: its last voltage is not kept.
+	arena.handleDsUdpPacket([]byte{0, 0, 0, 0x10, 0, 254, 12, 0}, 8)
+	assert.False(t, dsConn.RobotLinked)
+	assert.Equal(t, 0.0, dsConn.BatteryVoltage)
+}

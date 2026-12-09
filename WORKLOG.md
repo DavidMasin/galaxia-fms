@@ -2219,3 +2219,10 @@ robot's code and battery show only on its own Driver Station. docs/field-modes.m
 `TestRobotsFollowTheirRadioWhileDriverStationsAreInControl`. Found by running the simulated field through normal,
 fms, fms-ds and back and reading every status; nothing else there disagreed. gofmt, vet, fieldctl and app tests,
 race on fieldctl.
+
+## 2026-12-09 Thirty-first pass: "not as the mode expects"
+
+The field app's "This computer" tile said only "not as the mode expects" when the adapter lacked an address the mode
+gives it (the switch's 192.168.2.5, say), without saying which or what to do. It now names the missing addresses
+and says that holding "Run the checks again" on the mode sets them. Test: `TestMissingAddresses`; checked on the
+simulated field's page. gofmt, vet, fieldctl and field app tests.

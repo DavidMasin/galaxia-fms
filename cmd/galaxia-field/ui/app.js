@@ -371,7 +371,9 @@ function renderTiles() {
     sw.driver === "manual" ? "warn" : "ok");
   const computer = state.computer;
   setTile("computer", (computer.addresses || []).join(", ") || "No address",
-    computer.adapter + (computer.ok ? "" : " · not as the mode expects"), computer.ok ? "ok" : "warn");
+    computer.adapter + (computer.ok ? "" : (computer.missing || []).length
+      ? ` · missing ${computer.missing.join(", ")} (holding “Run the checks again” on the mode sets it)` : " · not as the mode expects"),
+    computer.ok ? "ok" : "warn");
   const fmsLink = linkById("fms");
   if (!state.fms.running && fmsLink && ["trying", "lost"].includes(fmsLink.state)) {
     setTile("fms", linkHeadline(fmsLink), `${state.fms.url} · ${linkTries(fmsLink)}`, linkLevel(fmsLink));

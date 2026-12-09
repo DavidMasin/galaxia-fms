@@ -316,3 +316,10 @@ func TestASlowListenerGetsTheNewestState(t *testing.T) {
 	}
 	assert.Equal(t, "field 19", last.FieldName)
 }
+
+func TestMissingAddresses(t *testing.T) {
+	want := AddressMode{Kind: "static", Ip: "10.0.100.5", Extra: []string{"192.168.2.5/24", "192.168.69.5/24"}}
+	assert.Equal(t, []string{"192.168.2.5"}, missingAddresses(want, []string{"10.0.100.5/24", "192.168.69.5/24"}))
+	assert.Empty(t, missingAddresses(want, []string{"10.0.100.5/24", "192.168.2.5/24", "192.168.69.5/24"}))
+	assert.Empty(t, missingAddresses(AddressMode{Kind: "dhcp"}, nil))
+}

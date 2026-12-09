@@ -488,5 +488,8 @@ network, where the FMS computer has it. With no robot, Rad and Rbt stay red and 
 | 8771 (UDP) | the field app's beacon |
 | 8780 (TCP, this computer only) | the driver station app's page |
 
-The first time the field app starts, Windows asks whether to let it through the firewall: allow it on private
-networks, or the driver station app cannot reach it.
+The first time the field app starts, Windows asks whether to let it through the firewall, and the driver station app
+the same on its computer (it listens for the beacon). Allow both on public networks as well as private ones: a field
+network has no internet, so Windows usually counts it as public, and an app allowed on private networks only is
+blocked there (the field app cannot be reached, or the driver station app never hears the beacon). To change it
+later: Windows Security → Firewall & network protection → Allow an app through firewall.

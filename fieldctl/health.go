@@ -468,7 +468,7 @@ func (health *Health) Save(now time.Time, force bool) {
 	health.saved, health.dirty = now, false
 	health.mutex.Unlock()
 	if err == nil {
-		_ = os.WriteFile(health.path, data, 0o600)
+		_ = WriteFileAtomic(health.path, data, 0o600)
 	}
 }
 

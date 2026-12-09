@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"go.yaml.in/yaml/v3"
 	"os"
 	"strings"
@@ -81,5 +82,5 @@ func (s *settings) save() error {
 		return err
 	}
 	header := "# Galaxia Driver Station settings. Change them in the app, or here.\n"
-	return os.WriteFile(s.path, append([]byte(header), data...), 0o600)
+	return fieldctl.WriteFileAtomic(s.path, append([]byte(header), data...), 0o600)
 }

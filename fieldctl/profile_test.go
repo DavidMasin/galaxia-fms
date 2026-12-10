@@ -89,14 +89,27 @@ func TestDriverStationModeSharesFmsRadio(t *testing.T) {
 func TestValidateTheRadiosTeamNetwork(t *testing.T) {
 	profile := DefaultProfile()
 	assert.Nil(t, profile.Validate())
-	profile.Modes["normal"].Radio.TeamAccessPoint.TeamNumber = 0 // an emptied number field on Setup
+	profile.RobotRadio.TeamNumber = 0 // an emptied number field on the Radio tab
 	assert.Nil(t, profile.Validate(), "a profile on disk still loads")
-	assert.ErrorContains(t, profile.ValidateEdit(), "team number must be 1 to 25599, not 0")
-	profile.Modes["normal"].Radio.TeamAccessPoint.TeamNumber = 5987
-	profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "short"
-	assert.ErrorContains(t, profile.ValidateEdit(), "a WPA key has 8 to 63 characters")
-	profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "long-enough"
+	assert.ErrorContains(t, profile.ValidateEdit(), "enter the robot's team number on the Radio tab")
+	profile.RobotRadio.TeamNumber = 5987
+	profile.RobotRadio.WpaKey6 = "short"
+	assert.ErrorContains(t, profile.ValidateEdit(), "6 GHz key must be 8 to 16 letters and digits")
+	profile.RobotRadio.WpaKey6 = "longEnough"
 	assert.Nil(t, profile.ValidateEdit())
+	assert.Equal(t, "longEnough", profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6)
+}
+
+func TestAnOldProfileKeepsNormalModesTeamForTheRobot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "galaxia-field.yaml")
+	profile := DefaultProfile()
+	profile.RobotRadio = RobotRadioSettings{}
+	profile.Modes["normal"].Radio.TeamAccessPoint = &TeamAccessPoint{TeamNumber: 1690, WpaKey6: "oldKey1690"}
+	profile.SetPath(path)
+	assert.Nil(t, profile.Save())
+	loaded, err := LoadProfile(path)
+	assert.Nil(t, err)
+	assert.Equal(t, RobotRadioSettings{TeamNumber: 1690, WpaKey6: "oldKey1690"}, loaded.RobotRadio)
 }
 
 func TestTheSimulatedFieldKeepsItsOwnState(t *testing.T) {

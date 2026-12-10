@@ -2813,3 +2813,18 @@ TestADriverStationWaitingForItsMatchIsLetGoWhenItIsLoaded (the connection stayed
 Also checked: an A-stop from the team E-stop display before the match is accepted and latched (by design, released
 until the match starts), reached the Driver Station in its control packets after it reconnected, and the E-stop is
 refused outside a match ("cannot E-stop robot when a match is not in progress"), as before.
+## 2026-12-10 A Radio tab for the robot's Wi-Fi
+
+David asked how the radios are configured in each mode and wanted one place for it. Before: normal mode's team
+number and 6 GHz key were on Setup's normal mode card, Galaxia kept its own WPA key per team (which FMS mode gives the
+field radio), nothing programmed the robot radio, and the access point's 2.4 GHz key had no field at all. Now the
+field app has a **Radio** tab: one team number and key (`robot_radio:` in the profile) that normal mode's access
+point uses, that each switch to FMS mode gives Galaxia for the team (new `/setup/field/team_wpa_key/{team}` in
+Galaxia, which adds a missing team), and that **Program** sends to a robot radio cabled to the field
+(`TEAM_ROBOT_RADIO` on its `/configuration`). It checks both radios and Galaxia against the saved key by the radios'
+salted key hashes, refuses to program the field radio, and has step-by-step text for each mode and for a visiting
+team's radio. The field radio's password and each mode's firmware moved from Setup to the same tab. Normal mode's
+"Radio as an access point" step now configures again when the key changed, not only the team. Keys are checked as
+the VH-109 takes them (8 to 16 letters and digits). Tests: fieldctl/robotradio_test.go (programmed once, the robot
+links in both modes in the simulated field; a new key reaches the access point), TestRadioTab, TestTeamWpaKey;
+clicked through in the simulated field app (save a key, give it to the field radio, switch to FMS mode, program).

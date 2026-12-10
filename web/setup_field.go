@@ -6,9 +6,11 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -23,6 +25,79 @@ func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/field/clients", web.fieldClientsHandler)
 	mux.HandleFunc("GET /setup/field/access", web.addressAccessGetHandler)
 	mux.HandleFunc("PUT /setup/field/access", web.addressAccessPutHandler)
+	mux.HandleFunc("GET /setup/field/team_wpa_key/{team}", web.teamWpaKeyGetHandler)
+	mux.HandleFunc("PUT /setup/field/team_wpa_key/{team}", web.teamWpaKeyPutHandler)
+}
+
+// teamWpaKey is a team's WPA key, which the field app keeps the same as its robot radio's so that the robot links in
+// FMS mode without reprogramming its radio.
+type teamWpaKey struct {
+	Team   int    `json:"team"`
+	Exists bool   `json:"exists"`
+	WpaKey string `json:"wpaKey"`
+}
+
+func (web *Web) teamWpaKeyGetHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	teamId, err := strconv.Atoi(r.PathValue("team"))
+	if err != nil || teamId < 1 {
+		writeJsonError(w, http.StatusBadRequest, "not a team number")
+		return
+	}
+	team, err := web.arena.Database.GetTeamById(teamId)
+	if err != nil {
+		writeJsonError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	answer := teamWpaKey{Team: teamId}
+	if team != nil {
+		answer.Exists, answer.WpaKey = true, team.WpaKey
+	}
+	writeJson(w, http.StatusOK, answer)
+}
+
+// teamWpaKeyPutHandler sets a team's WPA key, adding the team (with only its number) when it is not in the team list
+// and the list can still change. {"wpaKey": "..."}.
+func (web *Web) teamWpaKeyPutHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userIsAdmin(w, r) {
+		return
+	}
+	teamId, err := strconv.Atoi(r.PathValue("team"))
+	if err != nil || teamId < 1 {
+		writeJsonError(w, http.StatusBadRequest, "not a team number")
+		return
+	}
+	var request struct {
+		WpaKey string `json:"wpaKey"`
+	}
+	if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil ||
+		len(request.WpaKey) < 8 || len(request.WpaKey) > 63 {
+		writeJsonError(w, http.StatusBadRequest, "send a WPA key of 8 to 63 characters")
+		return
+	}
+	team, err := web.arena.Database.GetTeamById(teamId)
+	if err != nil {
+		writeJsonError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if team == nil {
+		if !web.canModifyTeamList() {
+			writeJsonError(w, http.StatusConflict, fmt.Sprintf("team %d is not in the team list, which is locked "+
+				"once qualification matches exist", teamId))
+			return
+		}
+		err = web.arena.Database.CreateTeam(&model.Team{Id: teamId, WpaKey: request.WpaKey})
+	} else {
+		team.WpaKey = request.WpaKey
+		err = web.arena.Database.UpdateTeam(team)
+	}
+	if err != nil {
+		writeJsonError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, teamWpaKey{Team: teamId, Exists: true, WpaKey: request.WpaKey})
 }
 
 // stationHealth is one station's link to its driver station and robot, for the driver station app.

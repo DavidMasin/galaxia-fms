@@ -33,6 +33,10 @@ type Hardware interface {
 	// Galaxia's field settings, and setting up the network its FMS mode uses.
 	FieldStatus(ctx context.Context) (*FieldStatus, error)
 	SetFieldNetwork(ctx context.Context, accessPoint, password string) error
+	// A team's WPA key in Galaxia ("" with exists false when the team is not in its team list), and setting it,
+	// adding the team when it is missing.
+	TeamWpaKey(ctx context.Context, team int) (key string, exists bool, err error)
+	SetTeamWpaKey(ctx context.Context, team int, key string) error
 	// StationHealth is each station's driver station and robot link, from Galaxia.
 	StationHealth(ctx context.Context) ([]StationHealth, error)
 	// LockFms turns Galaxia's logins on with an admin password and returns an admin API token for this app.
@@ -63,6 +67,7 @@ type RadioApi interface {
 	Status(ctx context.Context) (*RadioStatus, error)
 	UploadFirmware(ctx context.Context, path, checksum string, progress func(sent, total int64)) error
 	ConfigureTeamAccessPoint(ctx context.Context, config TeamAccessPoint) error
+	ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error
 }
 
 // RealHardware is the field itself.
@@ -299,6 +304,14 @@ func (real *RealHardware) FieldStatus(ctx context.Context) (*FieldStatus, error)
 
 func (real *RealHardware) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
 	return NewFms(real.Profile.Fms).SetFieldNetwork(ctx, accessPoint, password)
+}
+
+func (real *RealHardware) TeamWpaKey(ctx context.Context, team int) (string, bool, error) {
+	return NewFms(real.Profile.Fms).TeamWpaKey(ctx, team)
+}
+
+func (real *RealHardware) SetTeamWpaKey(ctx context.Context, team int, key string) error {
+	return NewFms(real.Profile.Fms).SetTeamWpaKey(ctx, team, key)
 }
 
 func (real *RealHardware) Answers(ctx context.Context, address string) bool {

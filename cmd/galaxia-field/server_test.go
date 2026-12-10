@@ -124,3 +124,53 @@ func TestTheSimulatedSetupSavesToItsOwnFile(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(folder, "galaxia-field.yaml"))
 	assert.Equal(t, simulated, s.profile.Path())
 }
+
+func TestRadioTab(t *testing.T) {
+	s := testServer(t)
+	handler := s.routes()
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.RemoteAddr, r.Host = "127.0.0.1:5000", "localhost:8770"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+
+	// The robot's team and key are saved with the setup, and reach normal mode's access point.
+	w := send("GET", "/api/profile", "")
+	var view struct {
+		Profile map[string]any `json:"profile"`
+	}
+	assert.Nil(t, json.Unmarshal(w.Body.Bytes(), &view))
+	view.Profile["robot_radio"] = map[string]any{"team_number": 5987, "wpa_key_6ghz": "robotKey5987"}
+	body, _ := json.Marshal(map[string]any{"profile": view.Profile})
+	w = send("POST", "/api/profile", string(body))
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "robotKey5987", s.profile.RobotRadio.WpaKey6)
+	assert.Equal(t, "robotKey5987", s.profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6)
+	w = send("GET", "/api/profile", "")
+	assert.Contains(t, w.Body.String(), `"wpa_key_6ghz":"robotKey5987"`)
+
+	// A key the radio would refuse is not saved.
+	view.Profile["robot_radio"] = map[string]any{"team_number": 5987, "wpa_key_6ghz": "bad-key!"}
+	body, _ = json.Marshal(map[string]any{"profile": view.Profile})
+	assert.Equal(t, http.StatusUnprocessableEntity, send("POST", "/api/profile", string(body)).Code)
+
+	// In normal mode the field radio has the robot radio's address, and is not taken for one.
+	w = send("POST", "/api/radio/robot/check", `{}`)
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"kind":"access point"`)
+	w = send("POST", "/api/radio/robot/program", `{}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "most likely the field radio")
+	// A visiting team's key is checked before anything is sent.
+	w = send("POST", "/api/radio/robot/program", `{"teamNumber":1690,"wpaKey6":"short"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "8 to 16 letters and digits")
+
+	w = send("GET", "/api/radio", "")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"ssid":"5987"`)
+	// Galaxia is not running in normal mode.
+	assert.Equal(t, http.StatusBadGateway, send("POST", "/api/radio/galaxia", "").Code)
+}

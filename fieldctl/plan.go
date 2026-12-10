@@ -158,6 +158,29 @@ func (controller *Controller) plan(target string) []*Step {
 		})
 	}
 
+	if mode.Fms == "start" && mode.Radio.TeamAccessPoint == nil && profile.RobotRadio.Ready() {
+		robot := profile.RobotRadio
+		steps = append(steps, &Step{
+			Id: "galaxia-team-key", Title: "Your robot's Wi-Fi key in Galaxia",
+			Detail: fmt.Sprintf("Team %d gets the robot radio's 6 GHz key, so the robot links in matches",
+				robot.TeamNumber),
+			run: func(ctx context.Context, step *Step) error {
+				key, _, err := controller.Hardware.TeamWpaKey(ctx, robot.TeamNumber)
+				if err == nil && key == robot.WpaKey6 {
+					return errSkip
+				}
+				if err = controller.Hardware.SetTeamWpaKey(ctx, robot.TeamNumber, robot.WpaKey6); err != nil {
+					// The field works without it; the Radio tab says so and can try again.
+					controller.log(step, "Galaxia did not take the key (%s): set it on the Radio tab.",
+						shortError(err))
+					return errSkip
+				}
+				controller.log(step, "Galaxia has team %d's key.", robot.TeamNumber)
+				return nil
+			},
+		})
+	}
+
 	if mode.Fms == "start" {
 		own := mode.DriverStationsInControl()
 		title, detail := "The FMS enables robots", "Driver stations connect to the FMS"
@@ -370,7 +393,14 @@ func (controller *Controller) configureTeamAccessPoint(ctx context.Context, step
 	if err != nil {
 		return err
 	}
-	if status.Mode == "TEAM_ACCESS_POINT" && status.TeamNumber == config.TeamNumber {
+	// A radio that says which key it has is given the saved one when it has another; an older one is not asked.
+	sameKey := true
+	if config.WpaKey6 != "" {
+		if same := status.NetworkStatus6.KeyIs(config.WpaKey6); same != nil {
+			sameKey = *same
+		}
+	}
+	if status.Mode == "TEAM_ACCESS_POINT" && status.TeamNumber == config.TeamNumber && sameKey {
 		controller.log(step, "Already an access point for team %d.", config.TeamNumber)
 		return errSkip
 	}

@@ -180,21 +180,45 @@ Download both from Vivid-Hosting: the practice access point variant for FMS mode
 ordinary VH-109 firmware for normal mode
 ([firmware releases](https://frc-radio.vivid-hosting.net/overview/firmware-releases)). Put both image files in a
 `firmware` folder beside `galaxia-field.exe`. The app tells them apart by name: a name with "practice", "AP" or
-"access point" in it is the FMS mode image, any other is the normal mode image. Choosing a file for a mode on Setup
-works too, and wins.
+"access point" in it is the FMS mode image, any other is the normal mode image. Choosing a file for a mode on the
+Radio tab works too, and wins.
 
 FMS mode with the driver stations in control has no firmware of its own: it shares FMS mode's radio (its address,
-file, version text and checksum; `radio_from: fms` in the profile), so its card on Setup shows FMS mode's file and
-the file is chosen once, on FMS mode. Setup also shows a file found in the firmware folder by name.
+file, version text and checksum; `radio_from: fms` in the profile), so the Radio tab shows FMS mode's file for it and
+the file is chosen once, on FMS mode. The Radio tab also shows a file found in the firmware folder by name.
 
 The radio checks each image against a SHA-256 once it has decrypted it. The checksums of the current releases are
 built in (practice AP 1.2.9 `31a98e7a…2b4b`, radio 2.0.1 `77575f49…6315`), so nothing needs pasting. For another
-release, paste its SHA-256 on Setup or put a `.sha256` file beside the image: an image whose name gives another
+release, paste its SHA-256 on the Radio tab or put a `.sha256` file beside the image: an image whose name gives another
 release and has no checksum of its own fails the "Radio firmware file" check instead of being sent with the wrong
 one, and of several images in the firmware folder the app takes the newest one whose checksum it has.
 
 Vivid-Hosting notes that releases since 1.2.0 use a new inner key: a radio on 1.2.x only takes other 1.2.x
 images. Use current releases for both modes.
+
+### The robot's radio (the Radio tab)
+
+The robot radio, a VH-109 in robot radio mode, joins the 6 GHz network named after its team number with its key,
+wherever that network is. The field app keeps one team number and key for it (`robot_radio:` in the profile, the
+**Radio** tab), and uses them everywhere, so a robot radio programmed once links in every mode:
+
+- **Normal mode.** The field radio is made an access point for that team with that key (both the mode change and
+  **Give the field radio the saved team and key** on the Radio tab do it). Its 2.4 GHz key is the robot radio's
+  2.4 GHz key.
+- **FMS mode.** Galaxia gives the field radio each team's network before each match, with the team's WPA key from
+  its team list. Each switch to FMS mode gives Galaxia the robot radio's key for its team (adding the team when it is
+  missing), and **Give Galaxia the key** on the Radio tab does the same. Other teams' robot radios need the key
+  Galaxia has for them (Setup → Teams in Galaxia).
+- **The robot radio.** Cable its DS or RIO port into a spare switch port on the field network, with the field in
+  FMS mode (in normal mode the field radio has the same management address, 192.168.69.1), then press **Check** and
+  **Program**. The app sends `{"mode":"TEAM_ROBOT_RADIO","teamNumber":...,"wpaKey6":...,"wpaKey24":...}` to the
+  radio's `/configuration` and waits for it to come back as that team. It refuses a radio that answers as an access
+  point or with the field firmware. "A visiting team's radio" programs another team's radio with Galaxia's key for
+  it, without saving either.
+
+Keys are 8 to 16 letters and digits, as the VH-109 takes them; an empty 2.4 GHz key uses the 6 GHz one. The radios
+report only a salted hash of each key, which the Radio tab's **Where it is set now** checks against the saved key.
+A profile saved before the Radio tab existed takes normal mode's team number and key.
 
 ### The switch: HP ProCurve 1700-24
 

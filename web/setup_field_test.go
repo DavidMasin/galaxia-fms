@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/stretchr/testify/assert"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -81,4 +84,37 @@ func TestFieldStatusMatchRunning(t *testing.T) {
 	// A timeout or a break on the clock enables no robot.
 	web.arena.MatchState = field.TimeoutActive
 	assert.Contains(t, web.getHttpResponse("/setup/field/status").Body.String(), `"matchRunning":false`)
+}
+
+func TestTeamWpaKey(t *testing.T) {
+	web := setupTestWeb(t)
+	put := func(path, body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		request, _ := http.NewRequest("PUT", path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		web.newHandler().ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	recorder := web.getHttpResponse("/setup/field/team_wpa_key/5987")
+	assert.Equal(t, 200, recorder.Code, recorder.Body.String())
+	assert.Contains(t, recorder.Body.String(), `"exists":false`)
+
+	assert.Equal(t, 400, put("/setup/field/team_wpa_key/5987", `{"wpaKey":"short"}`).Code)
+	// A team that is not in the list is added with the key.
+	recorder = put("/setup/field/team_wpa_key/5987", `{"wpaKey":"robotKey5987"}`)
+	assert.Equal(t, 200, recorder.Code, recorder.Body.String())
+	team, _ := web.arena.Database.GetTeamById(5987)
+	if assert.NotNil(t, team) {
+		assert.Equal(t, "robotKey5987", team.WpaKey)
+	}
+	// An existing team keeps everything but its key.
+	team.Nickname = "Galaxia"
+	assert.Nil(t, web.arena.Database.UpdateTeam(team))
+	assert.Equal(t, 200, put("/setup/field/team_wpa_key/5987", `{"wpaKey":"otherKey123"}`).Code)
+	team, _ = web.arena.Database.GetTeamById(5987)
+	assert.Equal(t, "otherKey123", team.WpaKey)
+	assert.Equal(t, "Galaxia", team.Nickname)
+	recorder = web.getHttpResponse("/setup/field/team_wpa_key/5987")
+	assert.Contains(t, recorder.Body.String(), `"wpaKey":"otherKey123"`)
 }

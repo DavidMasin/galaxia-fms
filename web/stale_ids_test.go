@@ -3,6 +3,8 @@ package web
 import (
 	"testing"
 
+	"github.com/DavidMasin/galaxia-fms/model"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -19,7 +21,7 @@ func TestPagesWithIdsThatAreGone(t *testing.T) {
 	assert.Equal(t, 303, recorder.Code)
 
 	recorder = web.postHttpResponse("/setup/sponsor_slides", "action=reorderUp&id=9999")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 404, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "there is no sponsor slide 9999 any more")
 
 	assert.EqualError(t, web.reorderLowerThird(9999, true), "there is no lower third 9999 any more; reload the page")
@@ -37,9 +39,27 @@ func TestRequestsForThingsThatAreNotThere(t *testing.T) {
 		"/match_review/12345/edit":    404,
 		"/match_review/abc/edit":      400,
 		"/panels/scoring/bogus":       404,
+		"/api/teams/abc/avatar":       400,
 	} {
 		recorder := web.getHttpResponse(path)
 		assert.Equal(t, status, recorder.Code, path)
 		assert.NotContains(t, recorder.Body.String(), "Internal server error", path)
 	}
+}
+
+// A form that sends something the server cannot read is the request's fault, answered 400 (or 404 for an award that
+// is gone), not 500.
+func TestFormsThatCannotBeReadAreNotServerErrors(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Nil(t, web.arena.Database.CreateMatch(&model.Match{Type: model.Practice, ShortName: "P1"}))
+	for path, body := range map[string]string{
+		"/setup/awards":        "action=save&awardName=Spirit&tbaTypeEnum=many",
+		"/match_review/1/edit": "stateJson=not+json",
+	} {
+		recorder := web.postHttpResponse(path, body)
+		assert.Equal(t, 400, recorder.Code, path)
+		assert.NotContains(t, recorder.Body.String(), "Internal server error", path)
+	}
+	recorder := web.postHttpResponse("/setup/awards", "action=delete&id=9999")
+	assert.Equal(t, 404, recorder.Code)
 }

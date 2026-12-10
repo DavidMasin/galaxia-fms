@@ -127,7 +127,7 @@ func (web *Web) reorderSponsorSlide(id int, moveUp bool) error {
 		return err
 	}
 	if sponsorSlide == nil {
-		return fmt.Errorf("there is no sponsor slide %d any more; reload the page", id)
+		return notFound("there is no sponsor slide %d any more; reload the page", id)
 	}
 
 	// Get the sponsor slide to swap positions with.

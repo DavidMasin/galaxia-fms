@@ -4,6 +4,8 @@
 package web
 
 import (
+	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/jung-kurt/gofpdf"
 	"github.com/stretchr/testify/assert"
 	"path/filepath"
 	"testing"
@@ -103,4 +105,31 @@ func TestFindArialFontFilesUsesArialAfterRejectedFonts(t *testing.T) {
 
 func TestFindArialFontFilesMissingCandidatesUsesCoreFallback(t *testing.T) {
 	assert.Equal(t, reportArialFontFiles{}, findArialFontFiles([]string{}))
+}
+
+// gofpdf draws every line left to right, so Hebrew is put in the order it is drawn in first.
+func TestHebrewIsDrawnRightToLeft(t *testing.T) {
+	for text, want := range map[string]string{
+		"Galaxia 5987":       "Galaxia 5987",
+		"גלקסיה":             "היסקלג",
+		"Team גלקסיה":        "Team היסקלג",
+		"קבוצה ראשונה":       "הנושאר הצובק",
+		"גלקסיה 5987":        "5987 היסקלג",
+		"Team גלקסיה (5987)": "Team היסקלג (5987)",
+	} {
+		assert.Equal(t, want, visualOrder(text), text)
+	}
+}
+
+func TestPdfReportsTakeAnyName(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Nil(t, web.arena.Database.CreateTeam(&model.Team{Id: 5987, Name: "Équipe Ça", Nickname: "גלקסיה"}))
+	for _, path := range []string{"/reports/pdf/teams", "/reports/pdf/rankings", "/reports/pdf/coupons"} {
+		recorder := web.getHttpResponse(path)
+		assert.Equal(t, 200, recorder.Code, path)
+	}
+	// With the built-in fonts, accented letters are sent in their code page rather than as two garbled bytes.
+	pdf := &reportPdf{Fpdf: gofpdf.New("P", "mm", "Letter", "font")}
+	pdf.SetFont("Arial", "", 10)
+	assert.Equal(t, "\xc9quipe \xc7a", pdf.printable("Équipe Ça"))
 }

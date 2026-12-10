@@ -2956,3 +2956,9 @@ expected 500 now expect 404.
 - The teams CSV wrapped fields in quotes by hand, so a team name with a quote (`Say "Hi", Team`) split into several fields; the FTA CSV did not quote the notes at all, so a comma or a line break in them broke the row, and it ended with a stray ",," line. A `csvQuoted` template helper now doubles inner quotes, used for every text field of both; the stray line is gone. Test: TestCsvReportsKeepAwkwardTextInOneField (a quote, a comma, a line break, Hebrew; read back with encoding/csv).
 - The coupons PDF loaded the game logo from the working folder rather than model.BaseDir like every template; it now uses BaseDir (no change in a normal start, and the report is now tested: TestCouponsPdfReport).
 - Probed every CSV and PDF report on an empty event and with odd names: no 500s; the backups reports say they need alliances (409) before alliance selection.
+
+## Hundred-and-nineteenth pass: Hebrew and accented names in the PDF reports (2026-12-10)
+
+- gofpdf draws every line left to right, so with the Arial TTF the reports find on Windows (which has Hebrew letters) a Hebrew team or event name printed backwards. The report PDF wrapper now puts Hebrew in visual order before drawing (each Hebrew run reversed; a line that starts in Hebrew laid out right to left; numbers and Latin keep their order), in CellFormat, MultiCell and Text. Rendered with a Hebrew-capable font and checked by eye: "גלקסיה", "Team גלקסיה (5987)", "גלקסיה 5987", "קבוצה ראשונה" all read correctly.
+- Without an Arial TTF (the built-in fonts), UTF-8 was sent as raw bytes, so "Équipe" printed as "Ã‰quipe". Text now goes through gofpdf's cp1252 translator: accented Latin prints right; Hebrew, which that code page lacks, shows as dots.
+- Tests: TestHebrewIsDrawnRightToLeft, TestPdfReportsTakeAnyName. The other CSV templates (backups, schedule, rankings) hold only numbers or go through csvLine.

@@ -106,7 +106,7 @@ func (web *Web) obsSettingsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var view obsSettingsView
-	if err := json.NewDecoder(r.Body).Decode(&view); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDevicesPageRequestBytes)).Decode(&view); err != nil {
 		writeJsonError(w, http.StatusBadRequest, "The settings could not be read: "+err.Error())
 		return
 	}
@@ -150,7 +150,7 @@ func (web *Web) obsCommandHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Command string `json:"command"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDevicesPageRequestBytes)).Decode(&request); err != nil {
 		writeJsonError(w, http.StatusBadRequest, "The command could not be read: "+err.Error())
 		return
 	}

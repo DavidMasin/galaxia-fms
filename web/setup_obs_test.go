@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -95,4 +96,11 @@ func TestObsCommandWithoutConnection(t *testing.T) {
 	recorder := web.postHttpResponse("/setup/obs/command", `{"command": "startStream"}`)
 	assert.Equal(t, http.StatusConflict, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "not running")
+}
+
+// The OBS settings take a small JSON body; one far past it is refused instead of read into memory.
+func TestObsSettingsRefuseAHugeBody(t *testing.T) {
+	web := setupTestWeb(t)
+	recorder := web.postHttpResponse("/setup/obs/settings", `{"host":"`+strings.Repeat("a", 2<<20)+`"}`)
+	assert.Equal(t, 400, recorder.Code)
 }

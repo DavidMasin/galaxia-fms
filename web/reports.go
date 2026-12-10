@@ -17,6 +17,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -428,7 +429,7 @@ func drawCenteredText(pdf *reportPdf, txt string, x float64, y float64) {
 
 func drawPdfLogo(pdf gofpdf.Pdf, x float64, y float64, width float64) {
 	pdf.ImageOptions(
-		"static/img/game-logo.png",
+		filepath.Join(model.BaseDir, "static/img/game-logo.png"),
 		x-(width/2),
 		y-25,
 		width,

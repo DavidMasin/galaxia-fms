@@ -2950,3 +2950,9 @@ expected 500 now expect 404.
 
 - Ran the field app in simulate and read /api/network and /api/health. Health keeps its history across restarts of the app and shows the time the app was closed as a gap, not as up or down; uptime with nothing needed shows no percentage instead of dividing by zero; counts reset only with the tab's Reset (by design, for a whole event); every time on both tabs is shown in the computer's local time (toLocaleTimeString/DateString), and the CSV export too.
 - No code changes this pass.
+
+## Hundred-and-eighteenth pass: CSV reports broken by a quote or a comma (2026-12-10)
+
+- The teams CSV wrapped fields in quotes by hand, so a team name with a quote (`Say "Hi", Team`) split into several fields; the FTA CSV did not quote the notes at all, so a comma or a line break in them broke the row, and it ended with a stray ",," line. A `csvQuoted` template helper now doubles inner quotes, used for every text field of both; the stray line is gone. Test: TestCsvReportsKeepAwkwardTextInOneField (a quote, a comma, a line break, Hebrew; read back with encoding/csv).
+- The coupons PDF loaded the game logo from the working folder rather than model.BaseDir like every template; it now uses BaseDir (no change in a normal start, and the report is now tested: TestCouponsPdfReport).
+- Probed every CSV and PDF report on an empty event and with odd names: no 500s; the backups reports say they need alliances (409) before alliance selection.

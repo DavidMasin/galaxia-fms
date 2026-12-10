@@ -44,6 +44,11 @@ func NewWeb(arena *field.Arena) *Web {
 
 	// Helper functions that can be used inside templates.
 	web.templateHelpers = template.FuncMap{
+		// Quotes a field of a CSV report, doubling any quote inside it, so that a name with a quote, a comma or a
+		// line break stays one field.
+		"csvQuoted": func(value string) string {
+			return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
+		},
 		// Allows sub-templates to be invoked with multiple arguments.
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {

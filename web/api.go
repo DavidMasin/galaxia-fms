@@ -71,7 +71,7 @@ type allianceMatchup struct {
 func (web *Web) matchesApiHandler(w http.ResponseWriter, r *http.Request) {
 	matchType, err := model.MatchTypeFromString(r.PathValue("type"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, notFound("%v", err))
 		return
 	}
 

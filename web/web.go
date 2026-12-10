@@ -6,6 +6,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -315,8 +316,33 @@ func (web *Web) newRoutes() *routeMux {
 
 // Writes the given error out as plain text with a status code of 500.
 func handleWebErr(w http.ResponseWriter, err error) {
+	var requestErr *requestError
+	if errors.As(err, &requestErr) {
+		// The request asked for something that is not there or does not make sense: the server is fine.
+		http.Error(w, requestErr.Error(), requestErr.status)
+		return
+	}
 	log.Printf("HTTP request error: %v", err)
 	http.Error(w, "Internal server error: "+err.Error(), 500)
+}
+
+// requestError is an error in what a request asked for, answered with its own status instead of a server error.
+type requestError struct {
+	status int
+	err    error
+}
+
+func (e *requestError) Error() string { return e.err.Error() }
+func (e *requestError) Unwrap() error { return e.err }
+
+// notFound is an error for a request that names something there is none of.
+func notFound(format string, args ...any) error {
+	return &requestError{http.StatusNotFound, fmt.Errorf(format, args...)}
+}
+
+// badRequest is an error for a request that cannot be read.
+func badRequest(err error) error {
+	return &requestError{http.StatusBadRequest, err}
 }
 
 // Prepends the base directory to the template filenames.

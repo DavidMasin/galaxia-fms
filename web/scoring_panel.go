@@ -64,7 +64,7 @@ func (web *Web) scoringPanelHandler(w http.ResponseWriter, r *http.Request) {
 	position := r.PathValue("position")
 	panel := web.scoringPanel(position)
 	if panel == nil {
-		handleWebErr(w, fmt.Errorf("Invalid position '%s'.", position))
+		handleWebErr(w, notFound("Invalid position '%s'.", position))
 		return
 	}
 
@@ -116,7 +116,7 @@ func (web *Web) scoringPanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	position := r.PathValue("position")
 	panel := web.scoringPanel(position)
 	if panel == nil {
-		handleWebErr(w, fmt.Errorf("Invalid position '%s'.", position))
+		handleWebErr(w, notFound("Invalid position '%s'.", position))
 		return
 	}
 	source := scoring.Source{Kind: scoring.SourceScorer, ID: position, Name: panel.Name}

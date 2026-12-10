@@ -321,14 +321,14 @@ func (web *Web) getMatchResultFromRequest(
 
 	matchId, err := strconv.Atoi(r.PathValue("matchId"))
 	if err != nil {
-		return nil, nil, nil, false, err
+		return nil, nil, nil, false, badRequest(fmt.Errorf("%q is not a match id", r.PathValue("matchId")))
 	}
 	match, err := web.arena.Database.GetMatchById(matchId)
 	if err != nil {
 		return nil, nil, nil, false, err
 	}
 	if match == nil {
-		return nil, nil, nil, false, fmt.Errorf("Error: No such match: %d", matchId)
+		return nil, nil, nil, false, notFound("Error: No such match: %d", matchId)
 	}
 	matchResult, err := web.arena.Database.GetMatchResultForMatch(matchId)
 	if err != nil {

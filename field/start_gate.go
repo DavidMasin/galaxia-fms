@@ -4,6 +4,7 @@ package field
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/device"
 	"log"
 )
 
@@ -16,6 +17,11 @@ func (arena *Arena) startGateWaiting() bool {
 // startGateConditions is the start condition the gate adds while it waits.
 func (arena *Arena) startGateConditions() []string {
 	if arena.startGateWaiting() {
+		if arena.Devices != nil && !arena.Devices.FieldActionBound(device.ActionStartGate, device.ActionStartMatch) {
+			// Nothing could ever press it: say where to fix that rather than wait for a press.
+			return []string{"the start button is required (Settings > Field), but no device input is bound to " +
+				"start_gate or start_match (Setup > Bindings)"}
+		}
 		return []string{"the start button on the field has not been pressed"}
 	}
 	return nil

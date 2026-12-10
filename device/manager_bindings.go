@@ -156,3 +156,21 @@ func (m *Manager) ImportBindings(data []byte) (Problems, error) {
 	}
 	return m.SaveBindings(set)
 }
+
+// FieldActionBound says whether any input binding in force triggers one of the given field actions, so that the FMS
+// can say when something waits for a button that nothing can press.
+func (m *Manager) FieldActionBound(actions ...string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.set == nil {
+		return false
+	}
+	for _, binding := range m.set.inputs {
+		for _, action := range actions {
+			if binding.def.Action.Field == action {
+				return true
+			}
+		}
+	}
+	return false
+}

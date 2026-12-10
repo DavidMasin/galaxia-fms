@@ -128,3 +128,29 @@ func assertNoCommand(t *testing.T, commands chan string) {
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+// A switch that takes the connection and then never answers is given up on, so that it does not keep the switch's
+// lock (and every later configuration) for good.
+func TestASwitchThatStopsAnsweringIsGivenUpOn(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	assert.Nil(t, err)
+	defer ln.Close()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close() // held open, silent
+		}
+	}()
+	saved := switchCommandTimeout
+	switchCommandTimeout = 200 * time.Millisecond
+	defer func() { switchCommandTimeout = saved }()
+	sw := NewSwitch("127.0.0.1", "password")
+	sw.port = ln.Addr().(*net.TCPAddr).Port
+	start := time.Now()
+	_, err = sw.runCommand("show vlan\n")
+	assert.Error(t, err)
+	assert.Less(t, time.Since(start), 3*time.Second)
+}

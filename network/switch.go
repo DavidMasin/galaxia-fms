@@ -149,15 +149,21 @@ func (sw *Switch) ConfigureTeamEthernet(teams [6]*model.Team) error {
 	return nil
 }
 
+// switchCommandTimeout is how long one Telnet session with the switch may take, from connecting to its last line.
+var switchCommandTimeout = 30 * time.Second
+
 // Logs into the switch via Telnet and runs the given command in user exec mode. Reads the output and
 // returns it as a string.
 func (sw *Switch) runCommand(command string) (string, error) {
 	// Open a Telnet connection to the switch.
-	conn, err := net.Dial("tcp", fmt.Sprintf("%s:%d", sw.address, sw.port))
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", sw.address, sw.port), switchCommandTimeout)
 	if err != nil {
 		return "", err
 	}
 	defer conn.Close()
+	// A switch that stops answering half way would otherwise hold the switch's lock for good, and every later
+	// configuration would wait behind it.
+	_ = conn.SetDeadline(time.Now().Add(switchCommandTimeout))
 
 	// Login to the AP, send the command, and log out all at once.
 	writer := bufio.NewWriter(conn)

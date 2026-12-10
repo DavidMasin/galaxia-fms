@@ -2694,3 +2694,13 @@ Blue Alliance taking over a minute with no internet; the clients for The Blue Al
 so on a venue's half-working internet a Setup page could wait for good, and the publish after each match left a
 request waiting behind it. They now share a client that gives up after 20 s. Galaxia itself stayed responsive while
 it waited (the TBA calls already run outside the arena's lock). Test: TestAPartnerThatNeverAnswersGivesUp.
+
+## 2026-12-10 Ninetieth pass: outbound connections all have a limit
+
+Went through every connection the apps open to something else. Webhooks, Companion, Blackmagic, the field app's
+probes and fetches and the TBA and Nexus clients (since pass 89) all have a time limit. The one without was the
+Layer 3 switch's Telnet session (Galaxia's "Configure the Layer 3 switch", off on David's field): a switch that took
+the connection and then went silent held the switch's lock for good, and every later team configuration waited
+behind it, with the switch shown as "CONFIGURING". A session now has 30 s from connecting to its last line. Test:
+TestASwitchThatStopsAnsweringIsGivenUpOn. Also checked: a galaxia-field.yaml saved by the field app of 2026-12-02
+(0cc5490) loads in main with the same settings and cable table as a fresh one.

@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestSetupSettings(t *testing.T) {
@@ -857,4 +858,24 @@ func TestSetupSettingsStartGate(t *testing.T) {
 	recorder = web.postHttpResponse("/setup/settings", "name=Event&activeSettingsTab=field")
 	assert.Equal(t, 303, recorder.Code, recorder.Body.String())
 	assert.False(t, web.arena.EventSettings.StartGateEnabled)
+}
+
+func TestClearingThePlayoffsClearsTheBracket(t *testing.T) {
+	web := setupTestWeb(t)
+	web.arena.EventSettings.PlayoffType = model.SingleEliminationPlayoff
+	web.arena.EventSettings.NumPlayoffAlliances = 2
+	tournament.CreateTestAlliances(web.arena.Database, 2)
+	require.NoError(t, web.arena.CreatePlayoffTournament())
+	require.NoError(t, web.arena.CreatePlayoffMatches(time.Unix(0, 0)))
+	matches, err := web.arena.Database.GetMatchesByType(model.Playoff, false)
+	require.NoError(t, err)
+	for _, match := range matches[:2] {
+		match.Status = model.RedWonMatch
+		require.NoError(t, web.arena.Database.UpdateMatch(&match))
+	}
+	require.NoError(t, web.arena.UpdatePlayoffTournament())
+	assert.Contains(t, web.getHttpResponse("/api/bracket/svg").Body.String(), "Red Wins 2-0")
+
+	assert.Equal(t, 303, web.postHttpResponse("/setup/db/clear/playoff", "").Code)
+	assert.NotContains(t, web.getHttpResponse("/api/bracket/svg").Body.String(), "Wins")
 }

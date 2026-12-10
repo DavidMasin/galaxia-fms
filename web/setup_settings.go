@@ -736,7 +736,15 @@ func (web *Web) clearDbHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		web.arena.AllianceSelectionAlliances = []model.Alliance{}
 		web.arena.AllianceSelectionRankedTeams = []model.AllianceSelectionRankedTeam{}
+		// The bracket in memory still holds the series that were played; start it again, empty.
+		if err = web.arena.CreatePlayoffTournament(); err != nil {
+			handleWebErr(w, err)
+			return
+		}
+		web.arena.AllianceSelectionNotifier.Notify()
 	}
+	// The schedule, rankings and bracket displays show what was just cleared until they are told.
+	web.arena.ScorePostedNotifier.Notify()
 
 	http.Redirect(w, r, "/setup/settings", 303)
 }

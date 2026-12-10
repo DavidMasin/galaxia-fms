@@ -84,7 +84,10 @@ func (web *Web) lowerThirdsWebsocketHandler(w http.ResponseWriter, r *http.Reque
 					writeWebsocketError(ws, err.Error())
 					return
 				}
-				web.saveLowerThird(&lowerThird)
+				if err = web.saveLowerThird(&lowerThird); err != nil {
+					writeWebsocketError(ws, err.Error())
+					return
+				}
 			case "deleteLowerThird":
 				var lowerThird model.LowerThird
 				err = mapstructure.Decode(data, &lowerThird)
@@ -104,7 +107,10 @@ func (web *Web) lowerThirdsWebsocketHandler(w http.ResponseWriter, r *http.Reque
 					writeWebsocketError(ws, err.Error())
 					return
 				}
-				web.saveLowerThird(&lowerThird)
+				if err = web.saveLowerThird(&lowerThird); err != nil {
+					writeWebsocketError(ws, err.Error())
+					return
+				}
 				web.arena.LowerThird = &lowerThird
 				web.arena.ShowLowerThird = true
 				web.arena.LowerThirdNotifier.Notify()
@@ -116,7 +122,9 @@ func (web *Web) lowerThirdsWebsocketHandler(w http.ResponseWriter, r *http.Reque
 					writeWebsocketError(ws, err.Error())
 					return
 				}
-				web.saveLowerThird(&lowerThird)
+				if err = web.saveLowerThird(&lowerThird); err != nil {
+					writeWebsocketError(ws, err.Error())
+				}
 				web.arena.ShowLowerThird = false
 				web.arena.LowerThirdNotifier.Notify()
 				return
@@ -168,8 +176,10 @@ func (web *Web) saveLowerThird(lowerThird *model.LowerThird) error {
 		return err
 	}
 
-	// Create or update lower third.
+	// Create or update lower third. One deleted from another browser while this page had it open is made again, so
+	// that what was typed into it is not lost.
 	if oldLowerThird == nil {
+		lowerThird.Id = 0
 		lowerThird.DisplayOrder = web.arena.Database.GetNextLowerThirdDisplayOrder()
 		err = web.arena.Database.CreateLowerThird(lowerThird)
 	} else {

@@ -2896,3 +2896,9 @@ expected 500 now expect 404.
 - Answered 404 instead of 500: undoing a score change that is not there (a page left open), and reordering a sponsor slide that is gone. Deleting an award that is gone is 404 through last pass's `model.ErrRecordNotFound`.
 - Messages are unchanged. Old tests that pinned the 500s now expect 400/404; new test TestFormsThatCannotBeReadAreNotServerErrors.
 - Checked and left: the field app's "Done" (confirm) ignores the step id, but only the switch step ever waits, so it cannot confirm the wrong step.
+
+## Hundred-and-eighth pass: a lower third deleted elsewhere lost its edit without a word (2026-12-10)
+
+- Lower thirds page: saving, showing or hiding a lower third that another browser had deleted failed silently (the create refused its old id and the error was dropped), so the text typed vanished on the reload and "show" put an unsaved one on screen. It is now made again as a new lower third, and any save error is shown on the page. Test: TestSavingALowerThirdThatWasDeletedElsewhereKeepsIt.
+- The arena's saves of a match's start time and of "team has connected" dropped their errors; they are now logged.
+- Left for a later pass: the field app's Galaxia sync when Galaxia goes down mid-change.

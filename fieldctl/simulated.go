@@ -6,10 +6,13 @@ package fieldctl
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,7 +36,10 @@ type SimulatedHardware struct {
 	fieldStatusErr error
 	firewall       bool
 	teamAp         *TeamAccessPoint
-	grants         []AddressGrant
+	// The team's robot radio, as last programmed, and Galaxia's teams' WPA keys.
+	robotRadio  RobotRadioSettings
+	teamWpaKeys map[int]string
+	grants      []AddressGrant
 	// The internet through the Wi-Fi router: its routes, as set.
 	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
@@ -70,6 +76,9 @@ func NewSimulatedHardware(profile *Profile, startMode string) *SimulatedHardware
 		config := *mode.Radio.TeamAccessPoint
 		sim.teamAp = &config
 	}
+	// A robot radio still on its factory settings, plugged into the field, and Galaxia without the team's key.
+	sim.robotRadio = RobotRadioSettings{TeamNumber: 1, WpaKey6: "factory6", WpaKey24: "factory24"}
+	sim.teamWpaKeys = map[int]string{}
 	return sim
 }
 
@@ -181,6 +190,26 @@ func (sim *SimulatedHardware) SetFieldNetwork(ctx context.Context, accessPoint, 
 	}
 	sim.field.AccessPointConfigured, sim.field.AccessPointAddress, sim.field.SwitchManaged = true, accessPoint, false
 	sim.field.AccessPointPasswordSet = sim.field.AccessPointPasswordSet || password != ""
+	return nil
+}
+
+func (sim *SimulatedHardware) TeamWpaKey(ctx context.Context, team int) (string, bool, error) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return "", false, errors.New("Galaxia FMS is not running")
+	}
+	key, exists := sim.teamWpaKeys[team]
+	return key, exists, nil
+}
+
+func (sim *SimulatedHardware) SetTeamWpaKey(ctx context.Context, team int, key string) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if !sim.fmsRunning {
+		return errors.New("Galaxia FMS is not running")
+	}
+	sim.teamWpaKeys[team] = key
 	return nil
 }
 
@@ -335,6 +364,14 @@ func (radio *simulatedRadio) Status(ctx context.Context) (*RadioStatus, error) {
 	}
 	mode := sim.Profile.Modes[sim.radioMode]
 	if mode == nil || mode.Radio.Address != radio.address {
+		// The robot radio answers at its management address, unless the field radio is there, and at its team's.
+		robot := sim.robotRadio
+		if radio.address == RobotRadioTeamAddress(robot.TeamNumber) ||
+			radio.address == DefaultRobotRadioAddress && (mode == nil || mode.Radio.Address != radio.address) {
+			return &RadioStatus{Version: RadioFirmwareVersion, Status: "ACTIVE", Mode: "TEAM_ROBOT_RADIO",
+				TeamNumber: robot.TeamNumber, NetworkStatus6: simulatedLink(strconv.Itoa(robot.TeamNumber),
+					robot.WpaKey6, sim.robotLinked())}, nil
+		}
 		return nil, fmt.Errorf("dial tcp %s:80: i/o timeout", radio.address)
 	}
 	if mode.Radio.TeamAccessPoint == nil {
@@ -344,8 +381,39 @@ func (radio *simulatedRadio) Status(ctx context.Context) (*RadioStatus, error) {
 	status := &RadioStatus{Version: RadioFirmwareVersion, Status: "ACTIVE", Mode: "TEAM_ROBOT_RADIO", TeamNumber: 1}
 	if sim.teamAp != nil {
 		status.Mode, status.TeamNumber = "TEAM_ACCESS_POINT", sim.teamAp.TeamNumber
+		status.NetworkStatus6 = simulatedLink(strconv.Itoa(sim.teamAp.TeamNumber), sim.teamAp.WpaKey6,
+			sim.robotLinked())
 	}
 	return status, nil
+}
+
+// robotLinked says whether the pretend robot radio would join the field radio as it is now: in normal mode, the
+// access point's team and key are the robot's; in FMS mode, Galaxia has the robot team's key.
+func (sim *SimulatedHardware) robotLinked() bool {
+	robot := sim.robotRadio
+	mode := sim.Profile.Modes[sim.radioMode]
+	if mode == nil {
+		return false
+	}
+	if mode.Radio.TeamAccessPoint != nil {
+		return sim.teamAp != nil && sim.teamAp.TeamNumber == robot.TeamNumber && sim.teamAp.WpaKey6 == robot.WpaKey6
+	}
+	key, ok := sim.teamWpaKeys[robot.TeamNumber]
+	return ok && key == robot.WpaKey6
+}
+
+// simulatedLink is a 6 GHz network as a radio reports it, with its key's hash.
+func simulatedLink(ssid, key string, linked bool) *RadioLinkState {
+	const salt = "simulatedsalt"
+	sum := sha256.Sum256([]byte(key + salt))
+	return &RadioLinkState{Ssid: ssid, IsLinked: linked, HashedWpaKey: hex.EncodeToString(sum[:]), WpaKeySalt: salt}
+}
+
+func (radio *simulatedRadio) ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error {
+	radio.sim.mutex.Lock()
+	defer radio.sim.mutex.Unlock()
+	radio.sim.robotRadio = config
+	return nil
 }
 
 func (radio *simulatedRadio) UploadFirmware(

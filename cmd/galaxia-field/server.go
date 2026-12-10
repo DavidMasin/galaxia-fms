@@ -73,6 +73,11 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
 	mux.HandleFunc("POST /api/switch/identify", s.local(s.identifyHandler))
+	mux.HandleFunc("GET /api/radio", s.local(s.radioSetupHandler))
+	mux.HandleFunc("POST /api/radio/robot/check", s.local(s.robotRadioCheckHandler))
+	mux.HandleFunc("POST /api/radio/robot/program", s.local(s.robotRadioProgramHandler))
+	mux.HandleFunc("POST /api/radio/galaxia", s.local(s.radioGalaxiaHandler))
+	mux.HandleFunc("POST /api/radio/field", s.local(s.radioFieldHandler))
 	mux.HandleFunc("GET /api/automation", s.local(s.automationHandler))
 	mux.HandleFunc("POST /api/automation/preview", s.local(s.automationPreviewHandler))
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
@@ -534,6 +539,104 @@ func (s *server) firmwareHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	go s.controller.Refresh(context.Background())
 	writeJson(w, http.StatusOK, map[string]string{"firmware": mode.Radio.Firmware})
+}
+
+// radioSetupHandler is the Radio tab's look at where the robot's network is kept: the field radio and Galaxia.
+func (s *server) radioSetupHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.RadioSetup(ctx))
+}
+
+// robotRadioRequest names the robot radio to check or program: its address (the saved one when empty) and its API
+// password, which robot radios rarely have and which is not kept.
+type robotRadioRequest struct {
+	Address  string `json:"address"`
+	Password string `json:"password"`
+	// Another team's radio (a visiting robot) is programmed with its own team number and Galaxia's key for it,
+	// which are not saved; zero and empty use the saved ones.
+	TeamNumber int    `json:"teamNumber"`
+	WpaKey6    string `json:"wpaKey6"`
+}
+
+func (s *server) robotRadio(w http.ResponseWriter, r *http.Request) (robotRadioRequest, fieldctl.RobotRadioSettings,
+	bool) {
+	var request robotRadioRequest
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return request, fieldctl.RobotRadioSettings{}, false
+	}
+	s.mutex.Lock()
+	settings := s.profile.RobotRadio
+	s.mutex.Unlock()
+	if request.TeamNumber > 0 && request.TeamNumber != settings.TeamNumber {
+		settings = fieldctl.RobotRadioSettings{TeamNumber: request.TeamNumber, Address: settings.Address}
+	}
+	if key := strings.TrimSpace(request.WpaKey6); key != "" && key != settings.WpaKey6 {
+		settings.WpaKey6, settings.WpaKey24 = key, ""
+	}
+	if err := settings.Check(); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return request, settings, false
+	}
+	request.Address = strings.TrimSpace(request.Address)
+	if request.Address == "" {
+		request.Address = settings.Address
+	}
+	if request.Address == "" {
+		request.Address = fieldctl.DefaultRobotRadioAddress
+	}
+	return request, settings, true
+}
+
+func (s *server) robotRadioCheckHandler(w http.ResponseWriter, r *http.Request) {
+	request, settings, ok := s.robotRadio(w, r)
+	if !ok {
+		return
+	}
+	writeJson(w, http.StatusOK, fieldctl.CheckRobotRadio(r.Context(), s.controller.Hardware, request.Address,
+		request.Password, settings))
+}
+
+func (s *server) robotRadioProgramHandler(w http.ResponseWriter, r *http.Request) {
+	request, settings, ok := s.robotRadio(w, r)
+	if !ok {
+		return
+	}
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: program the robot radio once it has finished")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+	report, err := fieldctl.ProgramRobotRadio(ctx, s.controller.Hardware, request.Address, request.Password,
+		settings)
+	if err != nil {
+		writeJson(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "report": report})
+		return
+	}
+	writeJson(w, http.StatusOK, report)
+}
+
+func (s *server) radioGalaxiaHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	if err := s.controller.SyncGalaxiaKey(ctx); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, s.controller.RadioSetup(ctx))
+}
+
+func (s *server) radioFieldHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+	if err := s.controller.ApplyFieldRadio(ctx); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, s.controller.RadioSetup(ctx))
 }
 
 func (s *server) identifyHandler(w http.ResponseWriter, r *http.Request) {

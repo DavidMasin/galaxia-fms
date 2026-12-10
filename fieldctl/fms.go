@@ -236,6 +236,26 @@ func (fms *Fms) SetFieldNetwork(ctx context.Context, accessPoint, password strin
 	return fms.request(ctx, http.MethodPost, "/setup/field/network", body, nil)
 }
 
+// teamWpaKey is a team's WPA key in Galaxia, as /setup/field/team_wpa_key/{team} has it.
+type teamWpaKey struct {
+	Team   int    `json:"team"`
+	Exists bool   `json:"exists"`
+	WpaKey string `json:"wpaKey"`
+}
+
+// TeamWpaKey reads a team's WPA key, which Galaxia gives the field radio for the team's network in each match.
+func (fms *Fms) TeamWpaKey(ctx context.Context, team int) (string, bool, error) {
+	var answer teamWpaKey
+	err := fms.request(ctx, http.MethodGet, fmt.Sprintf("/setup/field/team_wpa_key/%d", team), nil, &answer)
+	return answer.WpaKey, answer.Exists, err
+}
+
+// SetTeamWpaKey sets a team's WPA key, adding the team to Galaxia's team list when it is not in it.
+func (fms *Fms) SetTeamWpaKey(ctx context.Context, team int, key string) error {
+	return fms.request(ctx, http.MethodPut, fmt.Sprintf("/setup/field/team_wpa_key/%d", team),
+		map[string]string{"wpaKey": key}, nil)
+}
+
 // Lock turns Galaxia's logins on with an admin password, and returns the admin API token it made for this app.
 func (fms *Fms) Lock(ctx context.Context, adminPassword string) (string, error) {
 	var answer struct {

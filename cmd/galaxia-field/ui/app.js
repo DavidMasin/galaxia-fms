@@ -58,7 +58,8 @@ function showTab(name) {
   for (const tab of document.querySelectorAll(".tab")) tab.classList.toggle("active", tab.dataset.tab === name);
   for (const page of document.querySelectorAll(".page")) page.classList.toggle("active", page.id === "page-" + name);
   if (name === "automation") loadAutomation();
-  if (name === "setup") loadSetup();
+  if (name === "setup" || name === "radio") loadSetup();
+  if (window.radioTab) window.radioTab(name === "radio");
   if (window.networkTab) window.networkTab(name === "network");
   if (window.healthTab) window.healthTab(name === "health");
   history.replaceState(null, "", "#" + name);
@@ -130,7 +131,7 @@ function renderModes(changing) {
       mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
         // Only a missing firmware file is Setup's to fix; a match under way just has to end.
         /firmware/i.test(mode.blocker)
-          ? el("a", { href: "#setup", onclick: () => showTab("setup"), style: "color:inherit" }, "Fix it in Setup")
+          ? el("a", { href: "#radio", onclick: () => showTab("radio"), style: "color:inherit" }, "Fix it on the Radio tab")
           : null) : null);
   }));
 }
@@ -772,6 +773,47 @@ function secret(name, label) {
   return field(label, input);
 }
 
+// modeRadioFields edits one mode's field radio: its address, firmware file and checksum. A mode that shares another's
+// radio (FMS mode with the driver stations in control shares FMS mode's) only says so, so the same firmware is never
+// chosen twice.
+function modeRadioFields(id, mode, modes) {
+  const radio = mode.radio || (mode.radio = {});
+  const owner = mode.radio_from && modes[mode.radio_from];
+  const found = (setup.firmware || {})[id];
+  if (owner) {
+    return [el("div", { class: "notice info" },
+      el("strong", {}, "Same radio and firmware as " + owner.title + "."),
+      ` ${found ? found : (owner.radio && owner.radio.firmware) || "No firmware file yet"} at ${(owner.radio && owner.radio.address) || "?"}. `,
+      "Switching between the two flashes nothing.")];
+  }
+  const upload = el("input", { type: "file", accept: ".bin,.tar,.img,.age,*" });
+  const checksum = el("input", { placeholder: "Built in for current releases; paste another SHA-256 here" });
+  checksum.value = radio.checksum || "";
+  checksum.onchange = () => { radio.checksum = checksum.value.trim(); };
+  upload.onchange = async () => {
+    if (!upload.files.length) return;
+    const form = new FormData();
+    form.append("file", upload.files[0]);
+    form.append("checksum", checksum.value.trim());
+    try {
+      const result = await api("/api/firmware/" + id, { method: "POST", body: form });
+      radio.firmware = result.firmware;
+      toast("Firmware saved for " + mode.title);
+      renderSetup();
+    } catch (error) { toast(error.message, true); }
+  };
+  // The firmware file this mode would flash: the one chosen, or the one found by name in the firmware folder.
+  const firmwareText = radio.firmware ? "📦 " + radio.firmware
+    : found ? "📦 " + found + " (found in the firmware folder)"
+      : "None yet: choose the file you downloaded from Vivid-Hosting";
+  return [el("div", { class: "row" },
+    field("Radio address", bind(["modes", id, "radio", "address"])),
+    field("Firmware version contains", bind(["modes", id, "radio", "version_contains"]))),
+  field("Radio firmware", el("div", {}, el("div", { class: "muted", style: "margin-bottom:6px" }, firmwareText), upload),
+    radio.team_access_point ? "The ordinary VH-109 radio firmware." : "The VH-109 access point (practice) firmware."),
+  field("Firmware checksum", checksum)];
+}
+
 function renderSetup() {
   const profile = setup.profile;
   const sw = profile.switch || (profile.switch = {});
@@ -808,12 +850,6 @@ function renderSetup() {
       el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
       el("span", { class: "muted", id: "identify-result" }))));
 
-  cards.push(el("div", { class: "setup-card" },
-    el("h3", {}, "Radio"),
-    el("p", { class: "muted" }, "The VH-109's API password, if one was set on it: the radio asks for it on each change " +
-      "the app makes. Leave it empty if none was set. Each mode's firmware is on that mode's card below."),
-    secret("radioPassword", "Radio password")));
-
   const portRoles = Object.keys(sw.ports || {}).sort((a, b) => (sw.ports[a] || 0) - (sw.ports[b] || 0));
   cards.push(el("div", { class: "setup-card wide" },
     el("h3", {}, "Switch ports"),
@@ -822,50 +858,11 @@ function renderSetup() {
     wiringTable(setup.wiring)));
 
   for (const [id, mode] of Object.entries(modes)) {
-    const radio = mode.radio || (mode.radio = {});
-    const upload = el("input", { type: "file", accept: ".bin,.tar,.img,.age,*" });
-    const checksum = el("input", { placeholder: "Built in for current releases; paste another SHA-256 here" });
-    checksum.value = radio.checksum || "";
-    checksum.onchange = () => { radio.checksum = checksum.value.trim(); };
-    upload.onchange = async () => {
-      if (!upload.files.length) return;
-      const form = new FormData();
-      form.append("file", upload.files[0]);
-      form.append("checksum", checksum.value.trim());
-      try {
-        const result = await api("/api/firmware/" + id, { method: "POST", body: form });
-        radio.firmware = result.firmware;
-        toast("Firmware saved for " + mode.title);
-        renderSetup();
-      } catch (error) { toast(error.message, true); }
-    };
-    const teamAp = radio.team_access_point;
-    // The firmware file this mode would flash: the one chosen, or the one found by name in the firmware folder.
-    const found = (setup.firmware || {})[id];
-    const firmwareText = radio.firmware ? "📦 " + radio.firmware
-      : found ? "📦 " + found + " (found in the firmware folder)"
-        : "None yet: choose the file you downloaded from Vivid-Hosting";
-    const owner = mode.radio_from && modes[mode.radio_from];
-    // A mode that shares another's radio (FMS mode with the driver stations in control shares FMS mode's) shows
-    // it, and is changed there, so the same firmware is never chosen twice.
-    const radioFields = owner
-      ? [el("div", { class: "notice info" },
-        el("strong", {}, "Same radio and firmware as " + owner.title + "."),
-        ` ${found ? found : (owner.radio && owner.radio.firmware) || "No firmware file yet"} at ${(owner.radio && owner.radio.address) || "?"}. `,
-        "Switching between the two flashes nothing. Change the radio on " + owner.title + ".")]
-      : [el("div", { class: "row" },
-        field("Radio address", bind(["modes", id, "radio", "address"])),
-        field("Firmware version contains", bind(["modes", id, "radio", "version_contains"]))),
-      field("Radio firmware", el("div", {}, el("div", { class: "muted", style: "margin-bottom:6px" }, firmwareText), upload),
-        teamAp ? "The ordinary VH-109 radio firmware." : "The VH-109 access point (practice) firmware."),
-      field("Firmware checksum", checksum)];
     cards.push(el("div", { class: "setup-card", style: `border-color:${mode.color}55` },
       el("h3", { style: `color:${mode.color}` }, mode.title),
       el("p", { class: "muted" }, mode.description),
-      ...radioFields,
-      !owner && teamAp ? el("div", { class: "row" },
-        field("Team number", bind(["modes", id, "radio", "team_access_point", "team_number"], { type: "number" })),
-        field("6 GHz WPA key", bind(["modes", id, "radio", "team_access_point", "wpa_key_6ghz"]))) : null,
+      el("p", { class: "muted" }, "Its radio, firmware and Wi-Fi are on the ",
+        el("a", { href: "#radio", onclick: () => showTab("radio") }, "Radio tab"), "."),
       el("div", { class: "row" },
         field("Galaxia FMS", bind(["modes", id, "fms"], { choices: [["start", "Start it"], ["stop", "Stop it"], ["leave", "Leave it"]] })),
         field("This computer", bind(["modes", id, "address", "kind"], { choices: [["static", "Static address"], ["dhcp", "DHCP"], ["leave", "Leave it"]] })))));
@@ -898,6 +895,7 @@ function renderSetup() {
     secret("fmsToken", "Admin API token (only once Galaxia logins are on)")));
 
   $("#setup").replaceChildren(...cards);
+  if (window.renderRadioTab) window.renderRadioTab();
 }
 
 async function identifySwitch() {
@@ -1010,8 +1008,13 @@ async function guide(step = 0) {
       wiringTable(setup.wiring),
       el("p", { class: "muted" }, "Different ports? Change them on Setup → Switch ports, then this table follows."))],
     () => ["The radio", el("div", {},
-      el("p", { class: "muted" }, "The VH-109's API password, if you set one on it. Leave it empty if you did not."),
-      secret("radioPassword", "Radio password"),
+      el("p", { class: "muted" }, "Your robot's team number and the 6 GHz Wi-Fi key its radio joins the field with " +
+        "(8 to 16 letters and digits). The Radio tab programs the robot radio with them and has the steps for each mode."),
+      el("div", { class: "row" },
+        field("Team number", bind(["robot_radio", "team_number"], { type: "number" })),
+        field("6 GHz Wi-Fi key", bind(["robot_radio", "wpa_key_6ghz"]))),
+      el("p", { class: "muted" }, "The field VH-109's API password, if you set one on it. Leave it empty if you did not."),
+      secret("radioPassword", "Field radio password"),
       el("p", { class: "muted" }, "Firmware: put both .img.enc files from Vivid-Hosting in the firmware folder " +
         "beside this app. The checksums of the current releases are built in."),
       el("ul", {}, ((state && state.modes) || []).map((mode) =>

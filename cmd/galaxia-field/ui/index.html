@@ -20,6 +20,7 @@
   </div>
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="field">Field</button>
+    <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
     <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
@@ -110,6 +111,19 @@
     </div>
   </section>
 
+  <!-- Radio: the robot's Wi-Fi (team number and keys), programming a robot radio, and the field radio. -->
+  <section class="page" id="page-radio">
+    <div class="section-head">
+      <div>
+        <h2>Radio</h2>
+        <p class="muted">Your robot's Wi-Fi, in one place. Enter the team number and key once: the field radio in normal mode, Galaxia in FMS mode and the robot radio all get the same ones, so a robot radio programmed here links in every mode.</p>
+      </div>
+      <button class="btn primary" id="radio-save">Save</button>
+    </div>
+    <div class="notice hidden" id="radio-notice"></div>
+    <div class="setup-grid" id="radio"></div>
+  </section>
+
   <!-- Network: everything on the field network, the cables data travels, and who may do what from each port. -->
   <section class="page" id="page-network">
     <div class="section-head">
@@ -198,5 +212,6 @@
 <script src="app.js"></script>
 <script src="network.js"></script>
 <script src="health.js"></script>
+<script src="radio.js"></script>
 </body>
 </html>

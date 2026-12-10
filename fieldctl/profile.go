@@ -31,11 +31,13 @@ type Profile struct {
 	FieldName string `yaml:"field_name" json:"fieldName"`
 	// A shared key the driver station app must present to change anything. Empty leaves the field app open, as
 	// Galaxia's own pages are by default.
-	Key     string         `yaml:"key,omitempty" json:"-"`
-	Fms     FmsSettings    `yaml:"fms" json:"fms"`
-	Radio   RadioSettings  `yaml:"radio" json:"radio"`
-	Switch  SwitchSettings `yaml:"switch" json:"switch"`
-	Adapter string         `yaml:"network_adapter" json:"networkAdapter"`
+	Key   string        `yaml:"key,omitempty" json:"-"`
+	Fms   FmsSettings   `yaml:"fms" json:"fms"`
+	Radio RadioSettings `yaml:"radio" json:"radio"`
+	// The team's own robot radio: the one Wi-Fi network it joins in every mode. See robotradio.go.
+	RobotRadio RobotRadioSettings `yaml:"robot_radio,omitempty" json:"robotRadio"`
+	Switch     SwitchSettings     `yaml:"switch" json:"switch"`
+	Adapter    string             `yaml:"network_adapter" json:"networkAdapter"`
 	// The Wi-Fi access point field devices join, on the switch's "devices" port; a name for the Health tab.
 	DevicesAccessPoint string                 `yaml:"devices_access_point,omitempty" json:"devicesAccessPoint"`
 	Modes              map[string]*ModeConfig `yaml:"modes" json:"modes"`
@@ -66,6 +68,19 @@ type FmsSettings struct {
 type RadioSettings struct {
 	Model    string `yaml:"model" json:"model"`
 	Password string `yaml:"password,omitempty" json:"-"`
+}
+
+// RobotRadioSettings is the team's robot radio (a VH-109 in robot radio mode): its team number and Wi-Fi keys. They
+// are the single place these are kept: normal mode's field radio is made an access point with them, and FMS mode
+// gives Galaxia the same 6 GHz key for the team, so a robot radio programmed once links in both modes.
+type RobotRadioSettings struct {
+	TeamNumber int `yaml:"team_number,omitempty" json:"teamNumber"`
+	// The 6 GHz key the robot radio joins the field with; 8 to 16 letters and digits, as the radio takes.
+	WpaKey6 string `yaml:"wpa_key_6ghz,omitempty" json:"-"`
+	// The key of the 2.4 GHz network the robot radio puts up for a laptop when it has no field to join.
+	WpaKey24 string `yaml:"wpa_key_24ghz,omitempty" json:"-"`
+	// Where the field app looks for a robot radio to program: its management address on the wired port.
+	Address string `yaml:"address,omitempty" json:"address"`
 }
 
 // SwitchSettings describes the field switch and how to reach it.
@@ -200,7 +215,8 @@ func DefaultProfile() *Profile {
 		Fms: FmsSettings{
 			Exe: "galaxia-fms.exe", Url: "http://localhost:8080", DriverStationUrl: "http://10.0.100.5:8080",
 		},
-		Radio: RadioSettings{Model: "VH-109"},
+		Radio:      RadioSettings{Model: "VH-109"},
+		RobotRadio: RobotRadioSettings{TeamNumber: 5987},
 		Switch: SwitchSettings{
 			Model: "HP ProCurve", Driver: "manual", Address: "10.0.100.3", Protocol: "telnet", Ports: ports,
 		},
@@ -274,6 +290,7 @@ func LoadProfile(path string) (*Profile, error) {
 	}
 	added = profile.addDriverStationMode() || added
 	added = profile.shareFmsRadio() || added
+	added = profile.adoptTeamAccessPoint() || added
 	if err = profile.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -531,6 +548,7 @@ func (profile *Profile) Validate() error {
 		sort.Strings(problems)
 		return errors.New(strings.Join(problems, "; "))
 	}
+	profile.applyRobotRadio()
 	profile.ShareRadios()
 	return nil
 }
@@ -542,6 +560,7 @@ func (profile *Profile) ValidateEdit() error {
 		return err
 	}
 	problems := profile.validateInternet()
+	problems = append(problems, profile.validateRobotRadio()...)
 	// Two jobs on one switch port would each set its VLANs in turn, and the cable table would send two cables there.
 	byPort := map[int][]string{}
 	for role, port := range profile.Switch.Ports {

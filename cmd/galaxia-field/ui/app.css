@@ -337,3 +337,15 @@ body:has(#page-network.active) main { max-width: 1720px; }
 .screen-url { font-size: 12px; word-break: break-all; }
 .screen-big { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .screen-big .screen-qr { width: min(360px, 70vw); height: min(360px, 70vw); cursor: default; }
+
+/* Radio tab */
+.radio-place { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.radio-place:first-child { border-top: 0; padding-top: 0; }
+.radio-place-icon { font-size: 20px; line-height: 1.2; }
+.radio-place-body { flex: 1; font-size: 13px; line-height: 1.45; }
+.radio-place-title { font-weight: 600; margin-bottom: 2px; font-size: 14px; }
+.radio-steps { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.5; }
+.radio-steps li { margin-bottom: 6px; }
+.radio-other { margin: 4px 0 6px; font-size: 13px; }
+.radio-other summary { cursor: pointer; color: var(--muted, #9aa4b2); }
+.radio-other .row { margin-top: 6px; }

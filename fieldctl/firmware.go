@@ -38,7 +38,7 @@ func builtInChecksum(path string, accessPoint bool) (string, error) {
 	}
 	if named := firmwareVersion.FindString(filepath.Base(path)); named != "" && named != version {
 		return "", fmt.Errorf("%s is release %s, and the app only knows the checksum of %s: put the SHA-256 from "+
-			"Vivid-Hosting's release page in a .sha256 file beside it, or in the mode's radio settings",
+			"Vivid-Hosting's release page in a .sha256 file beside it, or on the Radio tab",
 			filepath.Base(path), named, version)
 	}
 	return checksum, nil
@@ -62,7 +62,7 @@ func (profile *Profile) Firmware(modeId string) (path, checksum string, err erro
 			kind = "the practice access point firmware"
 		}
 		return "", "", fmt.Errorf("no firmware for %s: put %s (.img.enc) in the firmware folder beside the app, "+
-			"or choose it on Setup", mode.Title, kind)
+			"or choose it on the Radio tab", mode.Title, kind)
 	}
 	if _, err = os.Stat(path); err != nil {
 		return path, "", fmt.Errorf("the firmware file %s is missing: put it back, or choose another for %s on Setup",

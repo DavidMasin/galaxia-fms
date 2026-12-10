@@ -42,6 +42,20 @@ type RadioLinkState struct {
 	SignalNoiseRatio  int     `json:"signalNoiseRatio"`
 	BandwidthUsedMbps float64 `json:"bandwidthUsedMbps"`
 	ConnectionQuality string  `json:"connectionQuality"`
+	// The radio never shows a WPA key, only its SHA-256 with a salt after it, so a known key can be checked.
+	HashedWpaKey string `json:"hashedWpaKey"`
+	WpaKeySalt   string `json:"wpaKeySalt"`
+}
+
+// KeyIs says whether the network's key is the given one: true or false when the radio reported the key's hash, nil
+// when it did not (an older firmware, or no network).
+func (link *RadioLinkState) KeyIs(key string) *bool {
+	if link == nil || link.HashedWpaKey == "" {
+		return nil
+	}
+	sum := sha256.Sum256([]byte(key + link.WpaKeySalt))
+	same := strings.EqualFold(hex.EncodeToString(sum[:]), link.HashedWpaKey)
+	return &same
 }
 
 // IsAccessPointFirmware says whether the status came from the field access point firmware.
@@ -81,9 +95,9 @@ func (radio *Radio) do(ctx context.Context, request *http.Request, client *http.
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		// The radio's API has a password (it only asks for one on changes) and this one is missing or wrong.
 		if radio.Password == "" {
-			return body, errors.New("the radio's API has a password: enter it as Radio password on Setup → Radio")
+			return body, errors.New("the radio's API has a password: enter it as Field radio password on the Radio tab")
 		}
-		return body, errors.New("the radio refused the password: check Radio password on Setup → Radio")
+		return body, errors.New("the radio refused the password: check Field radio password on the Radio tab")
 	}
 	if response.StatusCode/100 != 2 {
 		return body, fmt.Errorf("the radio answered %s: %s", response.Status, strings.TrimSpace(string(body)))
@@ -110,6 +124,20 @@ func (radio *Radio) ConfigureTeamAccessPoint(ctx context.Context, config TeamAcc
 	payload := map[string]any{
 		"mode": "TEAM_ACCESS_POINT", "teamNumber": config.TeamNumber, "wpaKey6": config.WpaKey6,
 		"wpaKey24": config.WpaKey24, "ssidSuffix": config.SsidSuffix, "channel": config.Channel,
+	}
+	body, _ := json.Marshal(payload)
+	request, _ := http.NewRequest(http.MethodPost, radio.url("/configuration"), bytes.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	_, err := radio.do(ctx, request, radio.Client)
+	return err
+}
+
+// ConfigureRobotRadio makes a radio on the ordinary firmware a robot radio for one team: it then joins the 6 GHz
+// network named after the team number with that key, wherever one is (the field radio in either mode).
+func (radio *Radio) ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error {
+	payload := map[string]any{
+		"mode": "TEAM_ROBOT_RADIO", "teamNumber": config.TeamNumber, "wpaKey6": config.WpaKey6,
+		"wpaKey24": config.WpaKey24,
 	}
 	body, _ := json.Marshal(payload)
 	request, _ := http.NewRequest(http.MethodPost, radio.url("/configuration"), bytes.NewReader(body))
@@ -193,8 +221,8 @@ func FirmwareChecksum(imagePath, configured string) (string, error) {
 			}
 		}
 	}
-	return "", errors.New("no checksum: paste the SHA-256 from Vivid-Hosting's release page into the mode's " +
-		"radio settings, or put it in a .sha256 file beside the firmware")
+	return "", errors.New("no checksum: paste the SHA-256 from Vivid-Hosting's release page as the mode's " +
+		"firmware checksum on the Radio tab, or put it in a .sha256 file beside the firmware")
 }
 
 // FileSha256 hashes a file, to show which image is which.

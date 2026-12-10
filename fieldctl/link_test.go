@@ -59,8 +59,8 @@ func TestTheRadioSaysWhenItWantsAPassword(t *testing.T) {
 	defer server.Close()
 	config := TeamAccessPoint{TeamNumber: 5987}
 	err := NewRadio(server.URL, "").ConfigureTeamAccessPoint(context.Background(), config)
-	assert.EqualError(t, err, "the radio's API has a password: enter it as Radio password on Setup → Radio")
+	assert.EqualError(t, err, "the radio's API has a password: enter it as Field radio password on the Radio tab")
 	err = NewRadio(server.URL, "wrong").ConfigureTeamAccessPoint(context.Background(), config)
-	assert.EqualError(t, err, "the radio refused the password: check Radio password on Setup → Radio")
+	assert.EqualError(t, err, "the radio refused the password: check Field radio password on the Radio tab")
 	assert.Nil(t, NewRadio(server.URL, "right").ConfigureTeamAccessPoint(context.Background(), config))
 }

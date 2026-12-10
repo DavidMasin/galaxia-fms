@@ -2798,3 +2798,18 @@ One fix: each status packet from a Driver Station that has no connection in a st
 on the field, or it was just turned away) wrote a log line, so one such Driver Station wrote hundreds of lines a minute
 (521 in this run; a real one sends more often). The line is now written once a minute per team. Test:
 TestAStrayDriverStationIsLoggedOnceAMinute.
+
+## 2026-12-10 Ninety-ninth pass: driver stations waiting for their match
+
+With the Driver Station emulator now sending TCP keepalives once a second, as a real Driver Station does, a Driver
+Station that connected before its team's match was loaded never joined: Galaxia told it to wait (status 2, "not in
+this match") and then held the connection open for as long as the keepalives came, so the Driver Station had no reason
+to introduce itself again, and loading the match did not look at it. Its station stayed empty and the match could not
+start until someone restarted that Driver Station. Galaxia now remembers the connections it told to wait, by team, and
+closes them when the team is put in a station; the Driver Station reconnects within a second and is taken in (checked
+live: rejected at 04:12:18, match loaded, accepted at 04:12:22). Test:
+TestADriverStationWaitingForItsMatchIsLetGoWhenItIsLoaded (the connection stayed open before).
+
+Also checked: an A-stop from the team E-stop display before the match is accepted and latched (by design, released
+until the match starts), reached the Driver Station in its control packets after it reconnected, and the E-stop is
+refused outside a match ("cannot E-stop robot when a match is not in progress"), as before.

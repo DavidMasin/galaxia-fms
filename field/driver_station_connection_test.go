@@ -4,6 +4,7 @@
 package field
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
@@ -507,4 +508,35 @@ func TestASilentConnectionDoesNotHoldUpDriverStations(t *testing.T) {
 	_, err = readTaggedTcpPacket(tcpConn, dataReceived[:])
 	assert.Nil(t, err)
 	assert.Less(t, time.Since(start), 2*time.Second)
+}
+
+func TestADriverStationWaitingForItsMatchIsLetGoWhenItIsLoaded(t *testing.T) {
+	arena := setupTestArena(t)
+	serverAddress := startTestDriverStationServer(t, arena)
+
+	// Team 1503's Driver Station connects before its match is loaded, is told to wait, and keeps the connection open,
+	// sending keepalives as a Driver Station does.
+	tcpConn, err := net.Dial("tcp", serverAddress)
+	require.NoError(t, err)
+	defer tcpConn.Close()
+	_, err = tcpConn.Write([]byte{0, 3, 24, 5, 223})
+	require.NoError(t, err)
+	var dataReceived [5]byte
+	_, err = readTaggedTcpPacket(tcpConn, dataReceived[:])
+	require.NoError(t, err)
+	assert.Equal(t, [5]byte{0, 3, 25, 0, 2}, dataReceived)
+	_, err = tcpConn.Write([]byte{0, 1, 29})
+	require.NoError(t, err)
+
+	// Its match is loaded: the waiting connection is closed, so that the Driver Station connects again.
+	arena.Do(func() {
+		require.NoError(t, arena.assignTeam(1503, "B2"))
+	})
+	require.NoError(t, tcpConn.SetReadDeadline(time.Now().Add(2*time.Second)))
+	_, err = tcpConn.Read(dataReceived[:])
+	// Closed (EOF, or a reset when the keepalive was still unread), not still open until the deadline.
+	var netErr net.Error
+	if assert.Error(t, err) && errors.As(err, &netErr) {
+		assert.False(t, netErr.Timeout(), "the waiting connection was left open")
+	}
 }

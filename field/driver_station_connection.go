@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -557,7 +558,13 @@ func (arena *Arena) acceptDriverStation(tcpConn net.Conn, packet []byte) {
 	assignedStation := arena.getAssignedAllianceStation(teamId)
 	if assignedStation == "" {
 		log.Printf("Rejecting connection from Team %d, who is not in the current match, soon.", teamId)
-		go handleInvalidTcpConnection(tcpConn, 2, 0, isNewDs)
+		// The Driver Station is told to wait and keeps this connection open. It is closed when the team is put in a
+		// station, so that the Driver Station introduces itself again and is taken in.
+		arena.waitingDriverStations.add(teamId, tcpConn)
+		go func() {
+			handleInvalidTcpConnection(tcpConn, 2, 0, isNewDs)
+			arena.waitingDriverStations.remove(teamId, tcpConn)
+		}()
 		return
 	}
 
@@ -776,6 +783,48 @@ func handleInvalidTcpConnection(tcpConn net.Conn, status int, station int, isNew
 	}
 
 	closeTcpConn(tcpConn, "invalid driver station connection")
+}
+
+// waitingDriverStations holds the connections of Driver Stations told to wait because their team was not in the
+// match on the field. Their goroutines and the arena both reach it, so it has a lock of its own.
+type waitingDriverStations struct {
+	mutex sync.Mutex
+	conns map[int][]net.Conn
+}
+
+func (waiting *waitingDriverStations) add(teamId int, tcpConn net.Conn) {
+	waiting.mutex.Lock()
+	defer waiting.mutex.Unlock()
+	if waiting.conns == nil {
+		waiting.conns = make(map[int][]net.Conn)
+	}
+	waiting.conns[teamId] = append(waiting.conns[teamId], tcpConn)
+}
+
+func (waiting *waitingDriverStations) remove(teamId int, tcpConn net.Conn) {
+	waiting.mutex.Lock()
+	defer waiting.mutex.Unlock()
+	conns := waiting.conns[teamId]
+	for i, conn := range conns {
+		if conn == tcpConn {
+			conns = append(conns[:i], conns[i+1:]...)
+			break
+		}
+	}
+	if len(conns) == 0 {
+		delete(waiting.conns, teamId)
+	} else {
+		waiting.conns[teamId] = conns
+	}
+}
+
+// release closes the waiting connections of the team's Driver Stations, which then connect again.
+func (waiting *waitingDriverStations) release(teamId int) {
+	waiting.mutex.Lock()
+	defer waiting.mutex.Unlock()
+	for _, conn := range waiting.conns[teamId] {
+		_ = conn.Close()
+	}
 }
 
 func closeTcpConn(tcpConn net.Conn, context string) {

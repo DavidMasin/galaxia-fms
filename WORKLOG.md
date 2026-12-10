@@ -2722,3 +2722,10 @@ packets are checked against the buffer, and short log packets are refused. The M
 It now reads at most 128 KB per packet, room for the 64 KB the WebSocket and HTTP device transports take. Test:
 TestTheBrokerRefusesAHugePacket (fails without the limit). The Python SDK (its 81 tests, and live over MQTT against
 Galaxia) works as before.
+
+## 2026-12-10 Ninety-third pass: request bodies
+
+Went through every handler that reads a request body. Forms go through net/http's own limit, the database restore
+and firmware uploads through multipart files that net/http removes afterwards, and the JSON handlers through
+MaxBytesReader, except the two on Setup → OBS and Streaming (settings and commands), which read any size. They now
+take at most 1 MB, like the Devices page. Test: TestObsSettingsRefuseAHugeBody (200 before, 400 now).

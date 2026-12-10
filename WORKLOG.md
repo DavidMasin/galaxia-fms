@@ -2758,3 +2758,16 @@ committed) saved the alliances and playoff matches but then showed "Failed to lo
 finalizing failed. That match now stays loaded, finalizing goes to Match Play as usual, and the first playoff match is
 loaded there once the field is free. Test: TestFinalizingWhileAMatchAwaitsItsScoreKeepsThatMatch (200 with the error
 before, 303 now).
+
+## 2026-12-10 Ninety-sixth pass: restarts, backup and restore, clearing data
+
+Killed Galaxia (kill -9) in the middle of a practice match with scores entered, and restarted it: the database opens
+cleanly, the match is back in the list as not played (to be replayed, as after any field fault), and the score
+changes made before the crash are in the event journal (`journal/<date>.jsonl` beside the database). A match whose
+score was never committed is likewise replayed; results are stored only on commit. Downloaded a backup from Setup,
+cleared the playoffs, restored the backup: matches, results, rankings and alliances all came back the same.
+
+One fix: clearing the playoff data left the bracket in memory as it was, so the bracket display and its SVG still
+said "Red Wins 2-0" for the cleared playoffs until Galaxia restarted. Clearing now starts an empty bracket, and the
+schedule, rankings and bracket displays are told to refresh after any clear. Test:
+TestClearingThePlayoffsClearsTheBracket (fails without the fix); checked live as well.

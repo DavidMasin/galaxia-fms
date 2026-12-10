@@ -2940,3 +2940,8 @@ expected 500 now expect 404.
 
 - A PLC address left in Settings on a field with no PLC blocked every match with only "PLC is not healthy". It now says "PLC is not healthy: it does not answer (Settings > PLC > PLC Address; leave it empty if this field has no PLC)". Test: TestArenaCheckCanStartMatch.
 - Checked and left: the other start conditions already name what and where (stations not connected or bypassed with their ids, pre-match check problems per station, stop devices never connected / blocked / waiting for approval / offline, field stop). Team signs, OBS, Blackmagic and the per-team bandwidth limit never block a start; they report on their own pages.
+
+## Hundred-and-sixteenth pass: the field app's preflight, message by message (2026-12-10)
+
+- Two firmware messages said what was wrong but not what to do: "the firmware file … is missing" now adds "put it back, or choose another for <mode> on Setup", and "the checksum … is not a SHA-256" now adds "(64 hex digits): fix it in the mode's radio settings on Setup, or leave it empty to use the built-in one". Test: TestFirmwareProblemsSayWhatToDo.
+- Read every other preflight check (firmware, radio, switch, address, Galaxia, Galaxia's field network, admin password, firewall): each failing one already names the problem and the place to fix it, or has a fix button ("Set them now", "Set one"). Firmware is still chosen on Setup on main (the Radio tab of PR #103 is not on main), so the pointers to Setup are right.

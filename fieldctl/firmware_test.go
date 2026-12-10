@@ -3,6 +3,7 @@ package fieldctl
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -78,5 +79,23 @@ func TestFirmwareOfAnotherReleaseNeedsItsChecksum(t *testing.T) {
 	profile.Modes["fms"].Radio.Firmware = filepath.Join(folder, "VH-109_AP_PRACTICE_1.3.0.img.enc")
 	if _, _, err = profile.Firmware("fms"); err == nil {
 		t.Fatal("a 1.3.0 image should not be sent with 1.2.9's checksum")
+	}
+}
+
+// A firmware problem says what to do about it, since it shows as is on the preflight.
+func TestFirmwareProblemsSayWhatToDo(t *testing.T) {
+	dir := t.TempDir()
+	profile := DefaultProfile()
+	profile.SetPath(filepath.Join(dir, "galaxia-field.yaml"))
+	profile.Modes["normal"].Radio.Firmware = filepath.Join(dir, "gone.img.enc")
+	if _, _, err := profile.Firmware("normal"); err == nil || !strings.Contains(err.Error(), "choose another") {
+		t.Errorf("a chosen file that is gone: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gone.img.enc"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	profile.Modes["normal"].Radio.Checksum = "abc"
+	if _, _, err := profile.Firmware("normal"); err == nil || !strings.Contains(err.Error(), "leave it empty") {
+		t.Errorf("a mistyped checksum: %v", err)
 	}
 }

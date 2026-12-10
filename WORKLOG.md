@@ -2813,3 +2813,13 @@ TestADriverStationWaitingForItsMatchIsLetGoWhenItIsLoaded (the connection stayed
 Also checked: an A-stop from the team E-stop display before the match is accepted and latched (by design, released
 until the match starts), reached the Driver Station in its control packets after it reconnected, and the E-stop is
 refused outside a match ("cannot E-stop robot when a match is not in progress"), as before.
+
+## 2026-12-10 Hundredth pass: the newer Driver Station protocol and substitutions (nothing to fix)
+
+The Driver Station emulator learned the newer introduction (packet type 30: its own UDP port and the team number in
+ASCII). Connected before P1 was loaded, it was told to wait and then let go and taken in when P1 loaded (the pass 99
+fix covers this protocol too), its control packets went to the port it named (1131), and the game data tag arrived
+with the autonomous result ("B" after a coin flip) from the transition phase on. Substituting teams in a practice
+match moved team 111 from R1 to R2: its Driver Station was disconnected, reconnected within a second, and was given
+station R2; the swap was saved to the match. The wrong-station check could not be run live (the sandbox has no way to
+add a 10.TE.AM.x address); its address parsing is covered by TestDriverStationTeamIdFromRemoteAddr.

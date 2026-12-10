@@ -1323,7 +1323,9 @@ func (arena *Arena) getStartMatchConditions() []string {
 
 	if arena.Plc.IsEnabled() {
 		if !arena.Plc.IsHealthy() {
-			conditions = append(conditions, "PLC is not healthy")
+			// A PLC address left set on a field without one would block every match: say where it is set.
+			conditions = append(conditions, "PLC is not healthy: it does not answer (Settings > PLC > PLC Address; "+
+				"leave it empty if this field has no PLC)")
 		}
 		if arena.Plc.GetFieldEStop() {
 			conditions = append(conditions, "field emergency stop is active")

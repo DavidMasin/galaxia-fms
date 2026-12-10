@@ -2889,3 +2889,10 @@ expected 500 now expect 404.
 - DS app: `POST /api/field-key` ignored a body it could not read and saved an empty key, so any broken or empty request erased the field key. It now answers 400 and keeps the key; `{"key": ""}` still clears it on purpose. Test: TestABrokenFieldKeyRequestKeepsTheSavedKey.
 - Galaxia: updating or deleting a record that is gone (for example revoking a token twice from a page left open) was a 500 "Internal server error" and a log line. The model's error now matches `model.ErrRecordNotFound` (same message text), and handleWebErr answers 404 "...; reload the page." Test: the end of TestUsersPageTokens.
 - DS app probe of every route with bad bodies: no panics; everything else already answered 4xx. `/api/identify` takes no body, so answering ok is right.
+
+## Hundred-and-seventh pass: more of the request's faults answered as server errors (2026-12-10)
+
+- Answered 400 instead of 500: an avatar asked for with a team that is not a number; an award whose TBA type is not a number, is negative, has a blank name or names a team not at the event (`tournament.ErrInvalidAward`); a match-review edit whose score cannot be read; an undo whose change number is not a number.
+- Answered 404 instead of 500: undoing a score change that is not there (a page left open), and reordering a sponsor slide that is gone. Deleting an award that is gone is 404 through last pass's `model.ErrRecordNotFound`.
+- Messages are unchanged. Old tests that pinned the 500s now expect 400/404; new test TestFormsThatCannotBeReadAreNotServerErrors.
+- Checked and left: the field app's "Done" (confirm) ignores the step id, but only the switch step ever waits, so it cannot confirm the wrong step.

@@ -273,10 +273,10 @@ func TestMatchReviewEditExistingResult(t *testing.T) {
 	stored, _ = web.arena.Database.GetMatchResultForMatch(match.Id)
 	assert.Equal(t, 1, len(stored.State.Alliances["blue"].Fouls))
 	recorder = web.postHttpResponse(fmt.Sprintf("/match_review/%d/undo", match.Id), "seq=99999")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 404, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "no score change with sequence number 99999")
 	recorder = web.postHttpResponse(fmt.Sprintf("/match_review/%d/undo", match.Id), "seq=abc")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 400, recorder.Code)
 
 	// A state that cannot be reached is refused as a whole, and the editor says why.
 	stored, _ = web.arena.Database.GetMatchResultForMatch(match.Id)
@@ -295,7 +295,7 @@ func TestMatchReviewEditExistingResult(t *testing.T) {
 	stored, _ = web.arena.Database.GetMatchResultForMatch(match.Id)
 	assert.Equal(t, changesBefore, len(stored.Changes))
 	recorder = web.postHttpResponse(fmt.Sprintf("/match_review/%d/edit", match.Id), "stateJson=notjson")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 400, recorder.Code)
 }
 
 func TestMatchReviewEditUsesTheGameOfTheResult(t *testing.T) {

@@ -6,6 +6,8 @@
 package web
 
 import (
+	"errors"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/tournament"
 	"net/http"
@@ -69,7 +71,8 @@ func (web *Web) awardsPostHandler(w http.ResponseWriter, r *http.Request) {
 			if tbaTypeEnumStr := strings.TrimSpace(r.PostFormValue("tbaTypeEnum")); tbaTypeEnumStr != "" {
 				parsed, err := strconv.Atoi(tbaTypeEnumStr)
 				if err != nil {
-					handleWebErr(w, err)
+					handleWebErr(w, badRequest(fmt.Errorf("the TBA award type must be a number; %q is not one",
+						tbaTypeEnumStr)))
 					return
 				}
 				tbaTypeEnum = &parsed
@@ -93,6 +96,9 @@ func (web *Web) awardsPostHandler(w http.ResponseWriter, r *http.Request) {
 			TbaTypeEnum: tbaTypeEnum,
 		}
 		if err := tournament.CreateOrUpdateAward(web.arena.Database, &award, true); err != nil {
+			if errors.Is(err, tournament.ErrInvalidAward) {
+				err = badRequest(err)
+			}
 			handleWebErr(w, err)
 			return
 		}

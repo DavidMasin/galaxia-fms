@@ -258,7 +258,7 @@ func (web *Web) teamAvatarsApiHandler(w http.ResponseWriter, r *http.Request) {
 	w = streamResponse(w)
 	teamId, err := strconv.Atoi(r.PathValue("teamId"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, badRequest(fmt.Errorf("%q is not a team number", r.PathValue("teamId"))))
 		return
 	}
 

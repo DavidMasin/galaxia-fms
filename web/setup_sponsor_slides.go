@@ -6,9 +6,11 @@
 package web
 
 import (
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // Shows the sponsor slides configuration page.
@@ -43,6 +45,9 @@ func (web *Web) sponsorSlidesGetHandler(w http.ResponseWriter, r *http.Request) 
 }
 
 // Saves the new or modified sponsor slides to the database.
+// defaultSponsorSlideDisplayTimeSec is how long a slide is shown when no time is given, as the form's placeholder says.
+const defaultSponsorSlideDisplayTimeSec = 10
+
 func (web *Web) sponsorSlidesPostHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userIsAdmin(w, r) {
 		return
@@ -62,7 +67,20 @@ func (web *Web) sponsorSlidesPostHandler(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	case "save":
-		displayTimeSec, _ := strconv.Atoi(r.PostFormValue("displayTimeSec"))
+		// An empty box takes the time its placeholder shows. A slide shown for no time at all would make the
+		// slideshow flick past it, so anything below a second is refused.
+		displayTimeSec := defaultSponsorSlideDisplayTimeSec
+		if value := strings.TrimSpace(r.PostFormValue("displayTimeSec")); value != "" {
+			parsed, err := strconv.Atoi(value)
+			if err != nil || parsed < 1 {
+				http.Error(
+					w, fmt.Sprintf("A sponsor slide's display time must be a whole number of seconds, at least 1; %q is "+
+						"not one.", value), http.StatusBadRequest,
+				)
+				return
+			}
+			displayTimeSec = parsed
+		}
 		if sponsorSlide == nil {
 			sponsorSlide = &model.SponsorSlide{
 				Subtitle:       r.PostFormValue("subtitle"),

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"text/template"
+	"time"
 )
 
 const (
@@ -112,7 +113,9 @@ func (web *Web) ServeWebInterface(port int) {
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.
-	if err := http.ListenAndServe(fmt.Sprintf(":%d", port), nil); err != nil {
+	// A client that sends its request's headers slowly, or never, does not hold a connection for good.
+	server := &http.Server{Addr: fmt.Sprintf(":%d", port), ReadHeaderTimeout: 10 * time.Second}
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("HTTP server error: %v", err)
 	}
 }

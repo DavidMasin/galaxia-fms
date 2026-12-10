@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -140,5 +141,32 @@ func assertMessage(t *testing.T, ws *Websocket, expectedMessageType string, expe
 	if assert.Nil(t, err) {
 		assert.Equal(t, expectedMessageType, messageType)
 		assert.Equal(t, expectedMessageBody, messageBody)
+	}
+}
+
+// A message past the limit ends the connection instead of being read into memory.
+func TestAMessagePastTheLimitIsRefused(t *testing.T) {
+	results := make(chan error, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := NewWebsocket(w, r)
+		if err != nil {
+			results <- err
+			return
+		}
+		_, _, err = ws.Read()
+		ws.Close()
+		results <- err
+	}))
+	defer server.Close()
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):], nil)
+	assert.Nil(t, err)
+	defer conn.Close()
+	big := []byte(`{"type":"x","data":"` + strings.Repeat("a", MessageLimit) + `"}`)
+	go func() { _ = conn.WriteMessage(websocket.TextMessage, big) }()
+	select {
+	case err := <-results:
+		assert.Error(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the message past the limit was not refused")
 	}
 }

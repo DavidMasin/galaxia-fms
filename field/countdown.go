@@ -108,7 +108,9 @@ func (arena *Arena) startCountdown() {
 	// known already; a cancelled countdown takes it back.
 	arena.CurrentMatch.StartedAt = countdown.goAt
 	if arena.CurrentMatch.Type != model.Test {
-		arena.Database.UpdateMatch(arena.CurrentMatch)
+		if err := arena.Database.UpdateMatch(arena.CurrentMatch); err != nil {
+			log.Printf("Could not save match %s: %v", arena.CurrentMatch.ShortName, err)
+		}
 	}
 	for _, allianceStation := range arena.AllianceStations {
 		// Save the teams that have successfully connected to the field.
@@ -119,7 +121,9 @@ func (arena *Arena) startCountdown() {
 				allianceStation.WifiStatus.RadioLinked
 		if allianceStation.Team != nil && !allianceStation.Team.HasConnected && linked {
 			allianceStation.Team.HasConnected = true
-			arena.Database.UpdateTeam(allianceStation.Team)
+			if err := arena.Database.UpdateTeam(allianceStation.Team); err != nil {
+				log.Printf("Could not save that team %d has connected: %v", allianceStation.Team.Id, err)
+			}
 		}
 	}
 
@@ -194,7 +198,9 @@ func (arena *Arena) cancelCountdown(reason string) {
 	arena.refreshBusContext()
 	arena.CurrentMatch.StartedAt = countdown.previousStartedAt
 	if arena.CurrentMatch.Type != model.Test {
-		arena.Database.UpdateMatch(arena.CurrentMatch)
+		if err := arena.Database.UpdateMatch(arena.CurrentMatch); err != nil {
+			log.Printf("Could not save match %s: %v", arena.CurrentMatch.ShortName, err)
+		}
 	}
 	go arena.BlackmagicClient.StopRecording()
 	if countdown.beats > 0 {

@@ -623,7 +623,9 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 	arena.MatchLoadNotifier.Notify()
 
 	if arena.CurrentMatch.Type != model.Test {
-		arena.Database.UpdateMatch(arena.CurrentMatch)
+		if err := arena.Database.UpdateMatch(arena.CurrentMatch); err != nil {
+			log.Printf("Could not save match %s: %v", arena.CurrentMatch.ShortName, err)
+		}
 	}
 	return nil
 }

@@ -2771,3 +2771,15 @@ One fix: clearing the playoff data left the bracket in memory as it was, so the 
 said "Red Wins 2-0" for the cleared playoffs until Galaxia restarted. Clearing now starts an empty bracket, and the
 schedule, rankings and bracket displays are told to refresh after any clear. Test:
 TestClearingThePlayoffsClearsTheBracket (fails without the fix); checked live as well.
+
+## 2026-12-10 Ninety-seventh pass: referees, cards, timeouts (nothing to fix)
+
+Played Q2 in Galaxia dev with a head referee panel and a line referee panel ("Ann") connected. The line referee's
+major foul on blue and the head referee's minor foul on red counted to the other side (Red 2 fuel + 15 = 17, Blue 5);
+the line referee's card was refused ("Only the head referee's panel can do that."), and the card buttons are hidden
+on a line referee's panel. A second yellow card on red robot 1 became a red card: that team (103) is disqualified for
+the match (0 RP, DQ 1 in the rankings) while its alliance partners keep the win. The audience display's final score
+shows the cards as colored marks beside the teams. The head referee's Commit and Post committed the match. A 7-second
+timeout counted down on Match Play and the audience display ("Field Break") and returned to pre-match after its
+4-second dwell. No console errors on any of these pages. Duplicate rule ids in the game (G418 minor and G418 major)
+are by design: a foul names a rule together with its type.

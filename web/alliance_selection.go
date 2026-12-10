@@ -7,6 +7,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/tournament"
@@ -265,7 +266,10 @@ func (web *Web) allianceSelectionFinalizeHandler(w http.ResponseWriter, r *http.
 		web.renderAllianceSelection(w, r, fmt.Sprintf("Failed to load playoff matches: %s", err.Error()))
 		return
 	}
-	if len(matches) > 0 {
+	// A match still on the field (running, or its score not yet committed) stays loaded: the alliances and the
+	// playoff matches are saved either way, and the first playoff match is loaded from Match Play once it is done.
+	fieldIsFree := web.arena.MatchState == field.PreMatch || web.arena.MatchState == field.TimeoutActive
+	if len(matches) > 0 && fieldIsFree {
 		if err = web.arena.LoadMatch(&matches[0]); err != nil {
 			web.renderAllianceSelection(w, r, fmt.Sprintf("Failed to load playoff match: %s", err.Error()))
 			return

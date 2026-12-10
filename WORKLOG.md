@@ -2743,3 +2743,18 @@ One bug on the way: when generating a schedule, a database error while replacing
 with the wrong variable (the earlier, nil, error), so the page crashed instead of saying what failed. It now passes
 the real error. The model has no seam for a failing table from the web tests, so this was checked with a temporary
 failure injected into DeleteScheduleBlocksByMatchType: a nil-pointer panic before, a 500 naming the error after.
+
+## 2026-12-10 Ninety-fifth pass: playoffs end to end
+
+Carried on from pass 94's database: a 2-alliance single-elimination playoff, alliance selection started, filled and
+finalized, then the finals played from the scoring panels. F1 had a 3-3 tie in autonomous: the game's coin flip gave
+blue the autonomous win, so red's fuel in shift 1 counted (red's hub is active in shifts 1 and 3 then), Red 52 Blue 3.
+F2 Red 50 Blue 2. F3 was dropped once red had two wins; the bracket SVG and display show "Red Wins 2-0", and the
+audience display names alliance 1 Tournament Winner and alliance 2 Finalist. No console errors on the bracket,
+audience, match review, match play or alliance selection pages.
+
+One fix: finalizing alliance selection while a match is still on the field (running, or over with its score not yet
+committed) saved the alliances and playoff matches but then showed "Failed to load playoff match", which reads as if
+finalizing failed. That match now stays loaded, finalizing goes to Match Play as usual, and the first playoff match is
+loaded there once the field is free. Test: TestFinalizingWhileAMatchAwaitsItsScoreKeepsThatMatch (200 with the error
+before, 303 now).

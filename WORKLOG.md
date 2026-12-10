@@ -2823,3 +2823,14 @@ with the autonomous result ("B" after a coin flip) from the transition phase on.
 match moved team 111 from R1 to R2: its Driver Station was disconnected, reconnected within a second, and was given
 station R2; the swap was saved to the match. The wrong-station check could not be run live (the sandbox has no way to
 add a 10.TE.AM.x address); its address parsing is covered by TestDriverStationTeamIdFromRemoteAddr.
+
+## 2026-12-10 Hundred-and-first pass: field monitor and station displays in a live match (nothing to fix)
+
+With the emulated Driver Station (newer protocol) as team 108 in R1 and the other stations bypassed, watched the FTA
+field monitor, R1's alliance station display and R1's team E-stop display through pre-match, a pre-match A-stop and
+its release, the countdown, autonomous, and an E-stop from the E-stop display. The field monitor showed 108 green
+with RIO and 12.5 V, the other five as BYP once bypassed, the phase and the clock, and E-STP after the E-stop; the
+E-stop display showed "AUTONOMOUS E-STOPPED" and the Driver Station's control packets carried the E-stop until the
+match was aborted. The radio box stays "----" without an access point to ask, as expected here. The alliance station
+display for R1 shows the second alliance's score during the match: R1's screen is the right-hand one of the wall, by
+design. No console errors. staticcheck reports only style findings (error string capitals, time.Since).

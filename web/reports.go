@@ -444,7 +444,7 @@ func drawPdfLogo(pdf gofpdf.Pdf, x float64, y float64, width float64) {
 func (web *Web) scheduleCsvReportHandler(w http.ResponseWriter, r *http.Request) {
 	matchType, err := model.MatchTypeFromString(r.PathValue("type"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, notFound("%v", err))
 		return
 	}
 
@@ -480,7 +480,7 @@ func (web *Web) scheduleCsvReportHandler(w http.ResponseWriter, r *http.Request)
 func (web *Web) schedulePdfReportHandler(w http.ResponseWriter, r *http.Request) {
 	matchType, err := model.MatchTypeFromString(r.PathValue("type"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, notFound("%v", err))
 		return
 	}
 
@@ -915,7 +915,7 @@ func surrogateText(isSurrogate bool) string {
 func (web *Web) cyclePdfReportHandler(w http.ResponseWriter, r *http.Request) {
 	matchType, err := model.MatchTypeFromString(r.PathValue("type"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, notFound("%v", err))
 		return
 	}
 

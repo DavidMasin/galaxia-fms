@@ -36,7 +36,7 @@ func TestScoringPanel(t *testing.T) {
 	web := setupTestWeb(t)
 
 	recorder := web.getHttpResponse("/panels/scoring/invalidposition")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 404, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Invalid position")
 
 	// The positions are the scoring panels the active game lays out; the rebuilt-style example has four.
@@ -55,7 +55,7 @@ func TestScoringPanel(t *testing.T) {
 		assert.NotContains(t, recorder.Body.String(), "Tower")
 	}
 	recorder = web.getHttpResponse("/panels/scoring/red")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 404, recorder.Code)
 
 	// A tablet can pin a position to its home screen.
 	recorder = web.getHttpResponse("/panels/scoring/blue_far/manifest")
@@ -72,8 +72,8 @@ func TestScoringPanel(t *testing.T) {
 	recorder = web.getHttpResponse("/panels/scoring/blue")
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Blue")
-	assert.Equal(t, 500, web.getHttpResponse("/panels/scoring/red_near").Code)
-	assert.Equal(t, 500, web.getHttpResponse("/panels/scoring/field").Code)
+	assert.Equal(t, 404, web.getHttpResponse("/panels/scoring/red_near").Code)
+	assert.Equal(t, 404, web.getHttpResponse("/panels/scoring/field").Code)
 
 	// The navigation bar lists the panels of the active game.
 	recorder = web.getHttpResponse("/")

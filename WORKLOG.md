@@ -2872,3 +2872,14 @@ deleting a sponsor slide that another browser had already deleted, and moving a 
 was gone, crashed the same way. A break that is gone now gets "There is no scheduled break N any more; reload the
 page.", a slide already deleted is left as it is, and moving one that is gone says it is gone. Test:
 TestPagesWithIdsThatAreGone (a nil-pointer panic before).
+
+## 2026-12-10 Hundred-and-fifth pass: ids and names that are not there
+
+Sent every route that takes an id or a name in its path a number that does not exist and a word that is not a number,
+in Galaxia (48 routes) and in the field app (26 API calls with empty, broken, null and list bodies): nothing crashed,
+and the field app refused each bad value with a message. In Galaxia, though, a match that does not exist, a scoring
+panel position the game does not have, and a match type that is not one ("bogus" in /api/matches, the schedule
+reports) were all answered "Internal server error" with status 500 and logged as server errors. handleWebErr now
+knows errors that are the request's fault: these answer 404 (400 for a match id that is not a number) with the same
+message and no "Internal server error" in front. Test: TestRequestsForThingsThatAreNotThere; four older tests that
+expected 500 now expect 404.

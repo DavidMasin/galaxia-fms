@@ -6,6 +6,7 @@ package web
 import (
 	"testing"
 
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/scoring"
 	"github.com/DavidMasin/galaxia-fms/websocket"
@@ -355,4 +356,36 @@ func TestAllianceSelectionWebsocket(t *testing.T) {
 	ws.Write("restartTimer", nil)
 	assert.Nil(t, mapstructure.Decode(readWebsocketType(t, ws, "allianceSelection"), &allianceSelectionMessage))
 	assert.Equal(t, true, allianceSelectionMessage.ShowTimer)
+}
+
+func TestFinalizingWhileAMatchAwaitsItsScoreKeepsThatMatch(t *testing.T) {
+	web := setupTestWeb(t)
+	web.arena.EventSettings.PlayoffType = model.SingleEliminationPlayoff
+	web.arena.EventSettings.NumPlayoffAlliances = 2
+	for i := 1; i <= 6; i++ {
+		web.arena.Database.CreateRanking(
+			&model.Ranking{TeamId: 100 + i, TeamRanking: scoring.TeamRanking{TeamID: 100 + i, Rank: i}},
+		)
+	}
+	assert.Equal(t, 303, web.postHttpResponse("/alliance_selection/start", "").Code)
+	recorder := web.postHttpResponse(
+		"/alliance_selection",
+		"selection0_0=101&selection0_1=102&selection0_2=103&selection1_0=104&selection1_1=105&selection1_2=106",
+	)
+	assert.Equal(t, 303, recorder.Code)
+
+	// The last qualification match is over but its score has not been committed yet.
+	qualification := model.Match{Type: model.Qualification, ShortName: "Q9"}
+	web.arena.Database.CreateMatch(&qualification)
+	assert.Nil(t, web.arena.LoadMatch(&qualification))
+	web.arena.MatchState = field.PostMatch
+
+	recorder = web.postHttpResponse("/alliance_selection/finalize", "startTime=2014-01-01 01:00:00 PM")
+	assert.Equal(t, 303, recorder.Code)
+	assert.Equal(t, "/match_play", recorder.Header().Get("Location"))
+	assert.NotContains(t, recorder.Body.String(), "Failed to load playoff match")
+	matches, _ := web.arena.Database.GetMatchesByType(model.Playoff, false)
+	assert.NotEmpty(t, matches)
+	assert.Equal(t, "Q9", web.arena.CurrentMatch.ShortName)
+	assert.Equal(t, field.PostMatch, web.arena.MatchState)
 }

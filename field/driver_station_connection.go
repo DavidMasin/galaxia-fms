@@ -240,9 +240,29 @@ func (arena *Arena) handleDsUdpPacket(data []byte, count int) {
 			// now, and the displays, logs and replays take 0 as no reading.
 			dsConn.BatteryVoltage = 0
 		}
-	} else {
+	} else if arena.unknownDsLogged.due(teamId, time.Now()) {
+		// A Driver Station sends tens of these a second; one line a minute says the same.
 		log.Printf("Failed to find DS for UDP packet with teamid %d", teamId)
 	}
+}
+
+// unknownDsLogLimit is how often the log says again that a team's Driver Station sends status packets but has no
+// connection in a station.
+const unknownDsLogLimit = time.Minute
+
+// logLimiter remembers when a line was last logged for each team. The arena's lock guards it.
+type logLimiter map[int]time.Time
+
+// due reports whether the line for the team should be logged now, and if so, notes that it was.
+func (limiter *logLimiter) due(teamId int, now time.Time) bool {
+	if *limiter == nil {
+		*limiter = make(logLimiter)
+	}
+	if last, ok := (*limiter)[teamId]; ok && now.Sub(last) < unknownDsLogLimit {
+		return false
+	}
+	(*limiter)[teamId] = now
+	return true
 }
 
 // Sends a control packet to the Driver Station and checks for timeout conditions.

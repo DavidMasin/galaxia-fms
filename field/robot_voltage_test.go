@@ -1,11 +1,15 @@
 package field
 
 import (
+	"bytes"
 	"context"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"log"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -87,4 +91,20 @@ func TestTheVoltageGoesWithTheRobotLink(t *testing.T) {
 	arena.handleDsUdpPacket([]byte{0, 0, 0, 0x10, 0, 254, 12, 0}, 8)
 	assert.False(t, dsConn.RobotLinked)
 	assert.Equal(t, 0.0, dsConn.BatteryVoltage)
+}
+
+func TestAStrayDriverStationIsLoggedOnceAMinute(t *testing.T) {
+	arena := setupTestArena(t)
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+
+	for i := 0; i < 50; i++ {
+		arena.handleDsUdpPacket(statusPacket(12, 0), 8)
+	}
+	assert.Equal(t, 1, strings.Count(logged.String(), "Failed to find DS for UDP packet with teamid 254"))
+
+	arena.unknownDsLogged[254] = time.Now().Add(-unknownDsLogLimit)
+	arena.handleDsUdpPacket(statusPacket(12, 0), 8)
+	assert.Equal(t, 2, strings.Count(logged.String(), "teamid 254"))
 }

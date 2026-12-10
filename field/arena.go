@@ -63,6 +63,7 @@ const (
 
 type Arena struct {
 	Bus              *bus.Bus
+	unknownDsLogged  logLimiter // When the log last said a team's status packets had no Driver Station to go to.
 	Games            *gamedef.Registry
 	Game             *gamedef.Game // The active game. Only refreshGame replaces it, and only in PreMatch.
 	Database         *model.Database

@@ -2925,3 +2925,8 @@ expected 500 now expect 404.
 - Scoring and referee panels: each (re)connect gets the current game, match, time, realtime score and score changes first (HandleNotifiers writes every notifier's current message before waiting), so a panel shows no stale totals after a drop. Nothing is queued or resent by the client, so a command cannot land twice; since pass 111 a press while down shows the lost-connection banner instead of vanishing.
 - Field app page: the event stream shows Live / Reconnecting and starts over when the browser gives up. DS app page: "App not answering" when its own server stops; every button shows a failure as a toast.
 - No code changes this pass.
+
+## Hundred-and-thirteenth pass: a device refused for its token said nothing on Setup → Devices (2026-12-10)
+
+- An approved device that connects with another token (an ESP32 flashed again makes a new one) was refused over MQTT, websocket and HTTP with nothing on its row, so it just looked offline. Its row now shows "Last refusal … a connection was refused: the device sent a token that is not the one approved. Give it the token from More > New token, or delete the device and approve it again when it connects.", counted when repeated, and cleared once it connects with the right token. The bus event is limited to one a second as for other refusals. docs/devices.md says so. Test: TestADeviceWithTheWrongTokenSaysWhyOnItsRow.
+- Checked: 60 refused connections (bad token over MQTT, bad token and junk over websocket) wrote no log lines; MQTT packets, websocket messages and HTTP bodies all have size limits.

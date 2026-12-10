@@ -455,3 +455,26 @@ func TestTheBrokerRefusesAHugePacket(t *testing.T) {
 		assert.False(t, netErr.Timeout(), "the broker kept waiting for the packet")
 	}
 }
+
+// An approved device that comes back with another token (flashed again, say) is refused, and its row on the Devices
+// page says why until it connects with the right one.
+func TestADeviceWithTheWrongTokenSaysWhyOnItsRow(t *testing.T) {
+	h := newHarness(t)
+	_, address, _ := startMqtt(t, h)
+	token, err := h.m.CreateDevice("arcade-1", "")
+	require.Nil(t, err)
+	for i := 0; i < 3; i++ {
+		_, code, err := mqtttest.Dial(address, mqtttest.Options{ClientID: "arcade-1", Username: "arcade-1", Password: "new"})
+		require.Nil(t, err)
+		assert.Equal(t, byte(mqtttest.ConnBadCredentials), code)
+	}
+	info, _ := h.m.Device("arcade-1")
+	if assert.NotNil(t, info.Refusal) {
+		assert.Contains(t, info.Refusal.Reason, "not the one approved")
+		assert.Equal(t, 3, info.Refusal.Count)
+	}
+	client := dial(t, address, "arcade-1", token)
+	defer client.Close()
+	info, _ = h.m.Device("arcade-1")
+	assert.Nil(t, info.Refusal)
+}

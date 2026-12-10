@@ -2945,3 +2945,8 @@ expected 500 now expect 404.
 
 - Two firmware messages said what was wrong but not what to do: "the firmware file … is missing" now adds "put it back, or choose another for <mode> on Setup", and "the checksum … is not a SHA-256" now adds "(64 hex digits): fix it in the mode's radio settings on Setup, or leave it empty to use the built-in one". Test: TestFirmwareProblemsSayWhatToDo.
 - Read every other preflight check (firmware, radio, switch, address, Galaxia, Galaxia's field network, admin password, firewall): each failing one already names the problem and the place to fix it, or has a fix button ("Set them now", "Set one"). Firmware is still chosen on Setup on main (the Radio tab of PR #103 is not on main), so the pointers to Setup are right.
+
+## Hundred-and-seventeenth pass: the field app's Network and Health tabs (2026-12-10)
+
+- Ran the field app in simulate and read /api/network and /api/health. Health keeps its history across restarts of the app and shows the time the app was closed as a gap, not as up or down; uptime with nothing needed shows no percentage instead of dividing by zero; counts reset only with the tab's Reset (by design, for a whole event); every time on both tabs is shown in the computer's local time (toLocaleTimeString/DateString), and the CSV export too.
+- No code changes this pass.

@@ -2852,3 +2852,13 @@ fixes on the way:
   sign, otherwise 1 to 254 (the sign is at 10.0.100.<ID>), and anything else is refused with a message naming the
   sign. This is checked before a new field profile would be created, so a refusal leaves nothing behind. Test:
   TestTeamSignIdsAreChecked.
+
+## 2026-12-10 Hundred-and-third pass: other Setup forms
+
+Looked through the other Setup handlers for the two patterns pass 102 found: writing into the live settings before
+checking the form (Field, OBS and the serial ports all check first or work on a copy; OBS writes into the live
+settings only after its checks), and numbers parsed with the error thrown away. Most of the latter are ids from the
+page itself or optional numbers where empty means none (rookie year, award team). One fix: a sponsor slide saved with
+the display time box empty was stored as 0 seconds, although the box's placeholder says 10, and 0 or a negative number
+was taken as is, so the slideshow had a slide shown for no time. An empty box now means 10 seconds, and a time below
+one second is refused with a message. Test: TestASponsorSlideIsShownForSomeTime.

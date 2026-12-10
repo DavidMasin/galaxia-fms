@@ -84,6 +84,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	err = arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
 		assert.Contains(t, err.Error(), "cannot start match: PLC is not healthy")
+		assert.Contains(t, err.Error(), "leave it empty if this field has no PLC")
 	}
 	arena.Plc.SetAddress("")
 	assert.Nil(t, arena.checkCanStartMatch())

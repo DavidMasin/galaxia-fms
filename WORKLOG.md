@@ -2935,3 +2935,8 @@ expected 500 now expect 404.
 
 - With "Require the start button" on and no device input bound to start_gate or start_match, Match Play said only "the start button on the field has not been pressed", and nothing ever could press it. It now says "the start button is required (Settings > Field), but no device input is bound to start_gate or start_match (Setup > Bindings)". New `device.Manager.FieldActionBound`. Tests: TestStartGate (unbound), TestStartGateDevices (bound keeps the old wording).
 - Checked and left: a press outside pre-match is refused and shown as the device's refusal; a press is an event, so the device going offline after it does not take it back (loading another match or a reset does); a deleted device that connects again comes back as pending, as docs/devices.md says.
+
+## Hundred-and-fifteenth pass: start conditions that wait on hardware that isn't there (2026-12-10)
+
+- A PLC address left in Settings on a field with no PLC blocked every match with only "PLC is not healthy". It now says "PLC is not healthy: it does not answer (Settings > PLC > PLC Address; leave it empty if this field has no PLC)". Test: TestArenaCheckCanStartMatch.
+- Checked and left: the other start conditions already name what and where (stations not connected or bypassed with their ids, pre-match check problems per station, stop devices never connected / blocked / waiting for approval / offline, field stop). Team signs, OBS, Blackmagic and the per-team bandwidth limit never block a start; they report on their own pages.

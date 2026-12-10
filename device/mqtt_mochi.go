@@ -37,9 +37,16 @@ type mochiConn struct {
 func (conn mochiConn) ClientID() string { return conn.client.ID }
 func (conn mochiConn) Remote() string   { return conn.client.Net.Remote }
 
+// mqttPacketLimit is the largest packet the broker reads from a device: room for the 64 KB the WebSocket and HTTP
+// transports take, with its MQTT header and topic.
+const mqttPacketLimit = 128 * 1024
+
 func startMochiBroker(config MqttConfig, handler brokerHandler) (broker, error) {
 	capabilities := mqtt.NewDefaultServerCapabilities()
 	capabilities.MaximumSessionExpiryInterval = mochiSessionExpirySec
+	// Without a limit a client could announce a packet of up to 256 MB, before it has even logged in, and the broker
+	// would set out to read it. A device's packets are small, as on the other transports.
+	capabilities.MaximumPacketSize = mqttPacketLimit
 	server := mqtt.New(&mqtt.Options{
 		InlineClient: true, Capabilities: capabilities, SysTopicResendInterval: mochiSysTopicPeriodSec,
 		Logger: slog.New(slog.NewTextHandler(logWriter{}, &slog.HandlerOptions{Level: slog.LevelError})),

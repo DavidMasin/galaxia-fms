@@ -2713,3 +2713,12 @@ had neither: it was started with http.ListenAndServe, so a client that sent its 
 connection for good, and a page's websocket would read a message of any size into memory. The server now has a 10 s
 header timeout, and the pages' websockets refuse a message over 8 MB (their commands are a few hundred bytes).
 Test: TestAMessagePastTheLimitIsRefused (fails without the limit).
+
+## 2026-12-10 Ninety-second pass: the driver station listener and the MQTT broker
+
+The driver station TCP listener holds up: each new connection is read on its own goroutine with a read deadline,
+packets are checked against the buffer, and short log packets are refused. The MQTT broker had no packet size limit
+(mochi's default): a client could announce a packet of up to 256 MB before logging in, and the broker would read it.
+It now reads at most 128 KB per packet, room for the 64 KB the WebSocket and HTTP device transports take. Test:
+TestTheBrokerRefusesAHugePacket (fails without the limit). The Python SDK (its 81 tests, and live over MQTT against
+Galaxia) works as before.

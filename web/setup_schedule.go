@@ -51,14 +51,14 @@ func (web *Web) scheduleGeneratePostHandler(w http.ResponseWriter, r *http.Reque
 	// Save blocks even if there is an error, so that any good ones are not discarded.
 	deleteBlocksErr := web.arena.Database.DeleteScheduleBlocksByMatchType(matchType)
 	if deleteBlocksErr != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, deleteBlocksErr)
 		return
 	}
 	for _, block := range scheduleBlocks {
 		block.MatchType = matchType
 		createBlockErr := web.arena.Database.CreateScheduleBlock(&block)
 		if createBlockErr != nil {
-			handleWebErr(w, err)
+			handleWebErr(w, createBlockErr)
 			return
 		}
 	}

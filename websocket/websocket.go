@@ -43,8 +43,13 @@ func NewWebsocket(w http.ResponseWriter, r *http.Request) (*Websocket, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The pages send short commands; a message far past any of them is not read into memory.
+	conn.SetReadLimit(MessageLimit)
 	return &Websocket{conn: conn, writeMutex: new(sync.Mutex)}, nil
 }
+
+// MessageLimit is the largest message a page may send over its websocket.
+const MessageLimit = 8 << 20
 
 func NewTestWebsocket(conn *websocket.Conn) *Websocket {
 	return &Websocket{conn: conn, writeMutex: new(sync.Mutex)}

@@ -2704,3 +2704,12 @@ the connection and then went silent held the switch's lock for good, and every l
 behind it, with the switch shown as "CONFIGURING". A session now has 30 s from connecting to its last line. Test:
 TestASwitchThatStopsAnsweringIsGivenUpOn. Also checked: a galaxia-field.yaml saved by the field app of 2026-12-02
 (0cc5490) loads in main with the same settings and cable table as a fresh one.
+
+## 2026-12-10 Ninety-first pass: what clients may send
+
+Went through every server the apps run. The field app's, the driver station app's and the device MQTT-over-WebSocket
+servers already had a header timeout, and the device WebSocket transport a message limit. Galaxia's own web server
+had neither: it was started with http.ListenAndServe, so a client that sent its headers slowly (or never) held a
+connection for good, and a page's websocket would read a message of any size into memory. The server now has a 10 s
+header timeout, and the pages' websockets refuse a message over 8 MB (their commands are a few hundred bytes).
+Test: TestAMessagePastTheLimitIsRefused (fails without the limit).

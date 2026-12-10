@@ -61,10 +61,12 @@ func (web *Web) sponsorSlidesPostHandler(w http.ResponseWriter, r *http.Request)
 	}
 	switch r.PostFormValue("action") {
 	case "delete":
-		err := web.arena.Database.DeleteSponsorSlide(sponsorSlide.Id)
-		if err != nil {
-			handleWebErr(w, err)
-			return
+		// A slide already deleted (from another page, say) is left as it is.
+		if sponsorSlide != nil {
+			if err = web.arena.Database.DeleteSponsorSlide(sponsorSlide.Id); err != nil {
+				handleWebErr(w, err)
+				return
+			}
 		}
 	case "save":
 		// An empty box takes the time its placeholder shows. A slide shown for no time at all would make the
@@ -123,6 +125,9 @@ func (web *Web) reorderSponsorSlide(id int, moveUp bool) error {
 	sponsorSlide, err := web.arena.Database.GetSponsorSlideById(id)
 	if err != nil {
 		return err
+	}
+	if sponsorSlide == nil {
+		return fmt.Errorf("there is no sponsor slide %d any more; reload the page", id)
 	}
 
 	// Get the sponsor slide to swap positions with.

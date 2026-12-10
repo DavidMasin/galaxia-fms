@@ -6,6 +6,7 @@
 package web
 
 import (
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
 	"strconv"
@@ -48,6 +49,14 @@ func (web *Web) breaksPostHandler(w http.ResponseWriter, r *http.Request) {
 	scheduledBreak, err := web.arena.Database.GetScheduledBreakById(scheduledBreakId)
 	if err != nil {
 		handleWebErr(w, err)
+		return
+	}
+	if scheduledBreak == nil {
+		// The schedule was made again since the page was loaded, say, and the break went with it.
+		http.Error(
+			w, fmt.Sprintf("There is no scheduled break %d any more; reload the page.", scheduledBreakId),
+			http.StatusBadRequest,
+		)
 		return
 	}
 	scheduledBreak.Description = r.PostFormValue("description")

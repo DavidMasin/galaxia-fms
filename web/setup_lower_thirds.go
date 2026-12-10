@@ -189,6 +189,9 @@ func (web *Web) reorderLowerThird(id int, moveUp bool) error {
 	if err != nil {
 		return err
 	}
+	if lowerThird == nil {
+		return fmt.Errorf("there is no lower third %d any more; reload the page", id)
+	}
 
 	// Get the lower third to swap positions with.
 	lowerThirds, err := web.arena.Database.GetAllLowerThirds()

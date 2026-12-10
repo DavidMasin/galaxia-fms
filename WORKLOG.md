@@ -2862,3 +2862,13 @@ page itself or optional numbers where empty means none (rookie year, award team)
 the display time box empty was stored as 0 seconds, although the box's placeholder says 10, and 0 or a negative number
 was taken as is, so the slideshow had a slide shown for no time. An empty box now means 10 seconds, and a time below
 one second is refused with a message. Test: TestASponsorSlideIsShownForSomeTime.
+
+## 2026-12-10 Hundred-and-fourth pass: pages holding ids that are gone
+
+Saving a scheduled break's description after the schedule had been made again (the page still showing the old
+breaks) crashed the request: the break was looked up, not found, and used anyway. Checked every handler that looks a
+record up by an id the page sent. Teams, users, matches and awards already said "no such ...". Three more did not:
+deleting a sponsor slide that another browser had already deleted, and moving a sponsor slide or a lower third that
+was gone, crashed the same way. A break that is gone now gets "There is no scheduled break N any more; reload the
+page.", a slide already deleted is left as it is, and moving one that is gone says it is gone. Test:
+TestPagesWithIdsThatAreGone (a nil-pointer panic before).

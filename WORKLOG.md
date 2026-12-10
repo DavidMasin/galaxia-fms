@@ -2902,3 +2902,10 @@ expected 500 now expect 404.
 - Lower thirds page: saving, showing or hiding a lower third that another browser had deleted failed silently (the create refused its old id and the error was dropped), so the text typed vanished on the reload and "show" put an unsaved one on screen. It is now made again as a new lower third, and any save error is shown on the page. Test: TestSavingALowerThirdThatWasDeletedElsewhereKeepsIt.
 - The arena's saves of a match's start time and of "team has connected" dropped their errors; they are now logged.
 - Left for a later pass: the field app's Galaxia sync when Galaxia goes down mid-change.
+
+## Hundred-and-ninth pass: apps going away mid-change, checked live (2026-12-10)
+
+- Field app (simulate) against a live Galaxia: a normal to FMS mode change ran every step to done; the switch step waited for Done as designed. In simulate the field app uses a pretend Galaxia ("try the app anywhere"), so stopping the real one is not seen there; the real app probes `<url>/api/v1/games` on each check and shows "Galaxia does not answer at …". Left as designed.
+- DS app: with the field app stopped it said "the field app at 127.0.0.1:18770 does not answer" within one check and recovered by itself when it came back.
+- Found while setting up: Galaxia started outside the repo folder answers 500 "open templates/index.html", as expected for a dev build (the release runs from its own folder). No change.
+- No code changes this pass.

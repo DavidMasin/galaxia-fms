@@ -4,9 +4,11 @@
 package web
 
 import (
+	"encoding/csv"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/tournament"
 	"github.com/stretchr/testify/assert"
+	"strings"
 	"testing"
 	"time"
 )
@@ -259,4 +261,36 @@ func TestBackupsReportBeforeAllianceSelection(t *testing.T) {
 		assert.Contains(t, recorder.Body.String(), "once alliances have been selected", path)
 		assert.NotContains(t, recorder.Body.String(), "Internal server error", path)
 	}
+}
+
+// A team name or FTA note with a quote, a comma or a line break, or in Hebrew, stays one field of the CSV.
+func TestCsvReportsKeepAwkwardTextInOneField(t *testing.T) {
+	web := setupTestWeb(t)
+	team := model.Team{Id: 5987, Name: `Say "Hi", Team`, Nickname: "גלקסיה", FtaNotes: "radio loose,\nreplaced"}
+	assert.Nil(t, web.arena.Database.CreateTeam(&team))
+
+	for path, check := range map[string]func(record []string){
+		"/reports/csv/teams": func(record []string) {
+			assert.Equal(t, `Say "Hi", Team`, record[1])
+			assert.Equal(t, "גלקסיה", record[2])
+		},
+		"/reports/csv/fta": func(record []string) {
+			assert.Equal(t, "radio loose,\nreplaced", record[2])
+		},
+	} {
+		recorder := web.getHttpResponse(path)
+		assert.Equal(t, 200, recorder.Code, path)
+		records, err := csv.NewReader(strings.NewReader(recorder.Body.String())).ReadAll()
+		if assert.Nil(t, err, path) && assert.Len(t, records, 2, path) {
+			check(records[1])
+		}
+	}
+}
+
+func TestCouponsPdfReport(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Nil(t, web.arena.Database.CreateTeam(&model.Team{Id: 254}))
+	recorder := web.getHttpResponse("/reports/pdf/coupons")
+	assert.Equal(t, 200, recorder.Code, recorder.Body.String())
+	assert.Equal(t, "application/pdf", recorder.Header()["Content-Type"][0])
 }

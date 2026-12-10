@@ -2,6 +2,7 @@ package device
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device/mqtttest"
 	"github.com/gorilla/websocket"
@@ -433,4 +434,24 @@ outputs:
 	message, err := client.WaitFor(TopicPrefix+"dev/lamp-1/out/lamp", wait)
 	require.Nil(t, err)
 	assert.JSONEq(t, `{"v":1}`, string(message.Payload))
+}
+
+// A client that announces a huge packet, before it has logged in, is cut off instead of being read.
+func TestTheBrokerRefusesAHugePacket(t *testing.T) {
+	h := newHarness(t)
+	_, address, _ := startMqtt(t, h)
+	conn, err := net.Dial("tcp", address)
+	require.Nil(t, err)
+	defer conn.Close()
+	// A CONNECT with a remaining length of 100 MB (variable-length encoding), then a trickle of bytes.
+	_, err = conn.Write([]byte{0x10, 0x80, 0x80, 0x80, 0x32})
+	require.Nil(t, err)
+	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	buffer := make([]byte, 16)
+	_, err = conn.Read(buffer)
+	assert.Error(t, err, "the broker should close the connection")
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		assert.False(t, netErr.Timeout(), "the broker kept waiting for the packet")
+	}
 }

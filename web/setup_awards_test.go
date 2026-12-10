@@ -92,7 +92,7 @@ func TestSetupAwards(t *testing.T) {
 
 	// Invalid or negative TBA Award Type values return an error.
 	recorder = web.postHttpResponse("/setup/awards", "id=2&awardName=Saftey+Award&tbaTypeEnum=abc")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 400, recorder.Code)
 	recorder = web.postHttpResponse("/setup/awards", "id=2&awardName=Saftey+Award&tbaTypeEnum=-1")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 400, recorder.Code)
 }

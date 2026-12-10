@@ -64,7 +64,10 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	activeSettingsTab := settingsTabFromRequest(r)
-	eventSettings := web.arena.EventSettings
+	// The form is read into a copy, so that a save refused part way through (a value out of range, say) leaves the
+	// settings the arena is using as they were. The arena takes the saved settings from the database at the end.
+	settingsCopy := *web.arena.EventSettings
+	eventSettings := &settingsCopy
 
 	// Validate the game selection before anything is changed, so that a selection that cannot be played is refused
 	// as a whole.
@@ -80,11 +83,14 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		// not take it into use until that match is over. Everything else would reconfigure the field right now.
 		message := settingsLockedMessage
 		if gameSelectionChanged {
-			eventSettings.GameId, eventSettings.GameParams = gameId, gameParams
-			if err = web.arena.Database.UpdateEventSettings(eventSettings); err != nil {
+			liveSettings := *web.arena.EventSettings
+			liveSettings.GameId, liveSettings.GameParams = gameId, gameParams
+			if err = web.arena.Database.UpdateEventSettings(&liveSettings); err != nil {
 				handleWebErr(w, err)
 				return
 			}
+			// Shown as the selection from now on; the arena takes it into use once the match is over.
+			web.arena.EventSettings.GameId, web.arena.EventSettings.GameParams = gameId, gameParams
 			web.gameChangePending.Store(true)
 			message = "The game selection was saved and will be used once the match on the field is over. No other " +
 				"setting was changed: " + strings.ToLower(settingsLockedMessage[:1]) + settingsLockedMessage[1:]
@@ -297,6 +303,37 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 	eventSettings.PreMatchMinBatteryVolts = preMatchMinBatteryVolts
 	eventSettings.PreMatchApFirmware = preMatchApFirmware
 	eventSettings.PreMatchCheckRequired = preMatchCheckRequired
+	// A team sign is at 10.0.100.<id>; an empty box means there is none. A value that is not an address is refused
+	// rather than quietly taken as no sign.
+	for _, sign := range []struct {
+		field string
+		label string
+		id    *int
+	}{
+		{"teamSignRed1Id", "Red 1", &eventSettings.TeamSignRed1Id},
+		{"teamSignRed2Id", "Red 2", &eventSettings.TeamSignRed2Id},
+		{"teamSignRed3Id", "Red 3", &eventSettings.TeamSignRed3Id},
+		{"teamSignRedTimerId", "Red timer", &eventSettings.TeamSignRedTimerId},
+		{"teamSignBlue1Id", "Blue 1", &eventSettings.TeamSignBlue1Id},
+		{"teamSignBlue2Id", "Blue 2", &eventSettings.TeamSignBlue2Id},
+		{"teamSignBlue3Id", "Blue 3", &eventSettings.TeamSignBlue3Id},
+		{"teamSignBlueTimerId", "Blue timer", &eventSettings.TeamSignBlueTimerId},
+	} {
+		value := strings.TrimSpace(r.PostFormValue(sign.field))
+		if value == "" {
+			*sign.id = 0
+			continue
+		}
+		id, err := strconv.Atoi(value)
+		if err != nil || id < 1 || id > 254 {
+			web.renderSettingsWithStatus(
+				w, r, fmt.Sprintf("The %s team sign's ID must be a number from 1 to 254 (its address is 10.0.100.<ID>); %q "+
+					"is not one.", sign.label, value), activeSettingsTab, http.StatusOK,
+			)
+			return
+		}
+		*sign.id = id
+	}
 	if fieldProfile != eventSettings.FieldProfile {
 		profile, err := web.arena.Database.GetFieldProfileByName(fieldProfile)
 		if err != nil {
@@ -312,14 +349,6 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		eventSettings.FieldProfile = fieldProfile
 	}
 	eventSettings.AdminPassword = r.PostFormValue("adminPassword")
-	eventSettings.TeamSignRed1Id, _ = strconv.Atoi(r.PostFormValue("teamSignRed1Id"))
-	eventSettings.TeamSignRed2Id, _ = strconv.Atoi(r.PostFormValue("teamSignRed2Id"))
-	eventSettings.TeamSignRed3Id, _ = strconv.Atoi(r.PostFormValue("teamSignRed3Id"))
-	eventSettings.TeamSignRedTimerId, _ = strconv.Atoi(r.PostFormValue("teamSignRedTimerId"))
-	eventSettings.TeamSignBlue1Id, _ = strconv.Atoi(r.PostFormValue("teamSignBlue1Id"))
-	eventSettings.TeamSignBlue2Id, _ = strconv.Atoi(r.PostFormValue("teamSignBlue2Id"))
-	eventSettings.TeamSignBlue3Id, _ = strconv.Atoi(r.PostFormValue("teamSignBlue3Id"))
-	eventSettings.TeamSignBlueTimerId, _ = strconv.Atoi(r.PostFormValue("teamSignBlueTimerId"))
 	eventSettings.UseLiteUdpPort = r.PostFormValue("useLiteUdpPort") == "on"
 	eventSettings.DriverStationsInControl = r.PostFormValue("driverStationsInControl") == "on"
 	eventSettings.StartGateEnabled = r.PostFormValue("startGateEnabled") == "on"

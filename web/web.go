@@ -6,6 +6,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -43,6 +44,11 @@ func NewWeb(arena *field.Arena) *Web {
 
 	// Helper functions that can be used inside templates.
 	web.templateHelpers = template.FuncMap{
+		// Quotes a field of a CSV report, doubling any quote inside it, so that a name with a quote, a comma or a
+		// line break stays one field.
+		"csvQuoted": func(value string) string {
+			return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
+		},
 		// Allows sub-templates to be invoked with multiple arguments.
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
@@ -315,8 +321,38 @@ func (web *Web) newRoutes() *routeMux {
 
 // Writes the given error out as plain text with a status code of 500.
 func handleWebErr(w http.ResponseWriter, err error) {
+	var requestErr *requestError
+	if errors.As(err, &requestErr) {
+		// The request asked for something that is not there or does not make sense: the server is fine.
+		http.Error(w, requestErr.Error(), requestErr.status)
+		return
+	}
+	if errors.Is(err, model.ErrRecordNotFound) {
+		// Most often a page left open after someone else deleted the thing it shows.
+		http.Error(w, err.Error()+"; reload the page.", http.StatusNotFound)
+		return
+	}
 	log.Printf("HTTP request error: %v", err)
 	http.Error(w, "Internal server error: "+err.Error(), 500)
+}
+
+// requestError is an error in what a request asked for, answered with its own status instead of a server error.
+type requestError struct {
+	status int
+	err    error
+}
+
+func (e *requestError) Error() string { return e.err.Error() }
+func (e *requestError) Unwrap() error { return e.err }
+
+// notFound is an error for a request that names something there is none of.
+func notFound(format string, args ...any) error {
+	return &requestError{http.StatusNotFound, fmt.Errorf(format, args...)}
+}
+
+// badRequest is an error for a request that cannot be read.
+func badRequest(err error) error {
+	return &requestError{http.StatusBadRequest, err}
 }
 
 // Prepends the base directory to the template filenames.

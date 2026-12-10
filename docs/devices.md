@@ -61,7 +61,7 @@ The FMS decides as follows:
 | Unknown | anything | Accepted as **pending**. The FMS remembers the token it presented. |
 | Pending | anything | Accepted as pending. The remembered token is replaced. |
 | Approved | matches | Accepted. |
-| Approved | does not match | Refused (bad username or password). |
+| Approved | does not match | Refused (bad username or password). The device's row on the Devices page says why. |
 | Blocked | anything | Refused (not authorised). |
 
 Approving a pending device pins the token it last presented. A device can also be created on the Devices page

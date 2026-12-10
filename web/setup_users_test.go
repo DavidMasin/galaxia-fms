@@ -170,6 +170,11 @@ func TestUsersPageTokens(t *testing.T) {
 	assert.Equal(t, 303, web.request("POST", revoke, "", admin).Code)
 	assert.Equal(t, 401, web.request("GET", "/api/v1/rankings", "", bearer(token)).Code)
 	assert.Equal(t, 400, web.request("POST", "/setup/tokens/x/delete", "", admin).Code)
+	// Revoking it again, from a page left open, says it is gone and is not a server error.
+	again := web.request("POST", revoke, "", admin)
+	assert.Equal(t, 404, again.Code)
+	assert.Contains(t, again.Body.String(), "reload the page")
+	assert.NotContains(t, again.Body.String(), "Internal server error")
 }
 
 func TestSettingsKeepAnAdmin(t *testing.T) {

@@ -258,7 +258,9 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 		return fmt.Errorf("%s", nonEmpty(problem.Error, response.Status))
 	}
 	if result != nil {
-		return json.Unmarshal(data, result)
+		if err := json.Unmarshal(data, result); err != nil {
+			return fmt.Errorf("what answers at %s is not the field app (its answer could not be read)", address)
+		}
 	}
 	return nil
 }
@@ -714,11 +716,15 @@ func (a *app) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/field-key", func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
-			Key string `json:"key"`
+			Key *string `json:"key"`
 		}
-		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&request)
+		// A request that cannot be read, or that names no key, must not wipe the saved key.
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&request); err != nil || request.Key == nil {
+			writeError(w, http.StatusBadRequest, "send the field key as {\"key\": \"...\"}")
+			return
+		}
 		a.mutex.Lock()
-		a.settings.FieldKey = request.Key
+		a.settings.FieldKey = *request.Key
 		err := a.settings.save()
 		a.mutex.Unlock()
 		if err != nil {

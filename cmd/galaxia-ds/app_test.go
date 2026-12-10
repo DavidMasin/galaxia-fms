@@ -263,3 +263,35 @@ func TestAFieldNoLongerHeardIsForgotten(t *testing.T) {
 	assert.Equal(t, []string{"10.0.100.5:8770"}, a.fieldCandidates(nil))
 	assert.Len(t, a.state().Fields, 1)
 }
+
+func TestABrokenFieldKeyRequestKeepsTheSavedKey(t *testing.T) {
+	a := testApp(t)
+	a.settings.path = filepath.Join(t.TempDir(), "galaxia-ds.yaml")
+	a.settings.FieldKey = "secret"
+	for _, body := range []string{"", "not json", `{"other": 1}`, `{"key": 5}`} {
+		request := httptest.NewRequest(http.MethodPost, "http://localhost/api/field-key", strings.NewReader(body))
+		request.Host = "localhost"
+		recorder := httptest.NewRecorder()
+		a.routes().ServeHTTP(recorder, request)
+		assert.Equal(t, http.StatusBadRequest, recorder.Code, body)
+		assert.Equal(t, "secret", a.settings.FieldKey, body)
+	}
+	// Clearing it on purpose still works.
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/api/field-key", strings.NewReader(`{"key": ""}`))
+	request.Host = "localhost"
+	recorder := httptest.NewRecorder()
+	a.routes().ServeHTTP(recorder, request)
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, "", a.settings.FieldKey)
+}
+
+func TestSomethingElseAtTheFieldAddressIsNamed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("<html>Galaxia FMS</html>"))
+	}))
+	defer server.Close()
+	a := testApp(t)
+	err := a.fieldRequestAt(context.Background(), strings.TrimPrefix(server.URL, "http://"), http.MethodGet,
+		"/api/state", nil, &struct{}{})
+	assert.ErrorContains(t, err, "is not the field app")
+}

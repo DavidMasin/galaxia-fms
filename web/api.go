@@ -71,7 +71,7 @@ type allianceMatchup struct {
 func (web *Web) matchesApiHandler(w http.ResponseWriter, r *http.Request) {
 	matchType, err := model.MatchTypeFromString(r.PathValue("type"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, notFound("%v", err))
 		return
 	}
 
@@ -258,7 +258,7 @@ func (web *Web) teamAvatarsApiHandler(w http.ResponseWriter, r *http.Request) {
 	w = streamResponse(w)
 	teamId, err := strconv.Atoi(r.PathValue("teamId"))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, badRequest(fmt.Errorf("%q is not a team number", r.PathValue("teamId"))))
 		return
 	}
 

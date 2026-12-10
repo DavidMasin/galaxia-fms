@@ -10,12 +10,14 @@ import (
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/tournament"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAssignTeam(t *testing.T) {
@@ -84,6 +86,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	err = arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
 		assert.Contains(t, err.Error(), "cannot start match: PLC is not healthy")
+		assert.Contains(t, err.Error(), "leave it empty if this field has no PLC")
 	}
 	arena.Plc.SetAddress("")
 	assert.Nil(t, arena.checkCanStartMatch())
@@ -545,4 +548,36 @@ func TestSaveTeamHasConnectedWithTheDriverStationsInControl(t *testing.T) {
 	assert.True(t, team.HasConnected)
 	team, _ = arena.Database.GetTeamById(102)
 	assert.False(t, team.HasConnected)
+}
+
+// A scheduled break starts a moment after the match it comes before is loaded, but not if another match was loaded
+// in that moment.
+func TestScheduledBreakStartsOnlyForItsOwnMatch(t *testing.T) {
+	scheduledBreakDelaySec = 0
+	defer func() { scheduledBreakDelaySec = 5 }()
+	for _, loadAnother := range []bool{false, true} {
+		arena := setupTestArena(t)
+		qual1 := model.Match{Type: model.Qualification, TypeOrder: 1, Status: model.RedWonMatch}
+		qual2 := model.Match{Type: model.Qualification, TypeOrder: 2}
+		require.Nil(t, arena.Database.CreateMatch(&qual1))
+		require.Nil(t, arena.Database.CreateMatch(&qual2))
+		require.Nil(t, arena.Database.CreateScheduledBreak(&model.ScheduledBreak{
+			MatchType: model.Qualification, TypeOrderBefore: 2, DurationSec: 600, Description: "Lunch",
+		}))
+		arena.Do(func() {
+			require.Nil(t, arena.LoadMatch(&qual1))
+			require.Nil(t, arena.LoadNextMatch(true))
+			if loadAnother {
+				require.Nil(t, arena.LoadTestMatch())
+			}
+		})
+		time.Sleep(100 * time.Millisecond)
+		arena.Do(func() {
+			if loadAnother {
+				assert.Equal(t, PreMatch, arena.MatchState, "the test match loaded meanwhile is not put on a break")
+			} else {
+				assert.Equal(t, TimeoutActive, arena.MatchState)
+			}
+		})
+	}
 }

@@ -66,3 +66,14 @@ func TestSetupLowerThirds(t *testing.T) {
 	assert.Equal(t, 3, lowerThirds[0].Id)
 	assert.Equal(t, 2, lowerThirds[1].Id)
 }
+
+// A lower third deleted from another browser while this page had it open is made again when it is saved, instead of
+// the save failing without a word and the typing being lost.
+func TestSavingALowerThirdThatWasDeletedElsewhereKeepsIt(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Nil(t, web.saveLowerThird(&model.LowerThird{Id: 99, TopText: "Typed while it was deleted"}))
+	lowerThirds, _ := web.arena.Database.GetAllLowerThirds()
+	if assert.Len(t, lowerThirds, 1) {
+		assert.Equal(t, "Typed while it was deleted", lowerThirds[0].TopText)
+	}
+}

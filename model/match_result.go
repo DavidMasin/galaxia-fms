@@ -192,7 +192,7 @@ func NewRevert(changes []scoring.Change, seq int, source scoring.Source) (scorin
 			}, nil
 		}
 	}
-	return scoring.Change{}, fmt.Errorf("there is no score change with sequence number %d", seq)
+	return scoring.Change{}, recordNotFound(fmt.Sprintf("there is no score change with sequence number %d", seq))
 }
 
 // TeamCards returns the card held by each team of an alliance in this result, keyed by team number. Positions

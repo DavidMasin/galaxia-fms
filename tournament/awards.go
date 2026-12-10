@@ -6,18 +6,27 @@
 package tournament
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 )
+
+// ErrInvalidAward matches (with errors.Is) the error for an award that cannot be saved as it was filled in.
+var ErrInvalidAward = errors.New("invalid award")
+
+type invalidAward string
+
+func (e invalidAward) Error() string        { return string(e) }
+func (e invalidAward) Is(target error) bool { return target == ErrInvalidAward }
 
 // Creates or updates the given award, depending on whether or not it already exists.
 func CreateOrUpdateAward(database *model.Database, award *model.Award, createIntroLowerThird bool) error {
 	// Validate the award data.
 	if award.AwardName == "" {
-		return fmt.Errorf("Award name cannot be blank.")
+		return invalidAward("Award name cannot be blank.")
 	}
 	if award.TbaTypeEnum != nil && *award.TbaTypeEnum < 0 {
-		return fmt.Errorf("TBA award type cannot be negative.")
+		return invalidAward("TBA award type cannot be negative.")
 	}
 	var team *model.Team
 	if award.TeamId > 0 {
@@ -27,7 +36,7 @@ func CreateOrUpdateAward(database *model.Database, award *model.Award, createInt
 			return err
 		}
 		if team == nil {
-			return fmt.Errorf("Team %d is not present at this event.", award.TeamId)
+			return invalidAward(fmt.Sprintf("Team %d is not present at this event.", award.TeamId))
 		}
 	}
 

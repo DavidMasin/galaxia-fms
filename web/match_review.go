@@ -236,7 +236,7 @@ func (web *Web) matchReviewEditPostHandler(w http.ResponseWriter, r *http.Reques
 	}
 	edited, err := readEditedState(strings.NewReader(r.PostFormValue("stateJson")))
 	if err != nil {
-		handleWebErr(w, err)
+		handleWebErr(w, badRequest(fmt.Errorf("the edited score could not be read: %w", err)))
 		return
 	}
 
@@ -289,7 +289,7 @@ func (web *Web) matchReviewUndoPostHandler(w http.ResponseWriter, r *http.Reques
 	}
 	seq, err := strconv.Atoi(r.PostFormValue("seq"))
 	if err != nil {
-		handleWebErr(w, fmt.Errorf("Error: invalid score change '%s'", r.PostFormValue("seq")))
+		handleWebErr(w, badRequest(fmt.Errorf("Error: invalid score change '%s'", r.PostFormValue("seq"))))
 		return
 	}
 
@@ -321,14 +321,14 @@ func (web *Web) getMatchResultFromRequest(
 
 	matchId, err := strconv.Atoi(r.PathValue("matchId"))
 	if err != nil {
-		return nil, nil, nil, false, err
+		return nil, nil, nil, false, badRequest(fmt.Errorf("%q is not a match id", r.PathValue("matchId")))
 	}
 	match, err := web.arena.Database.GetMatchById(matchId)
 	if err != nil {
 		return nil, nil, nil, false, err
 	}
 	if match == nil {
-		return nil, nil, nil, false, fmt.Errorf("Error: No such match: %d", matchId)
+		return nil, nil, nil, false, notFound("Error: No such match: %d", matchId)
 	}
 	matchResult, err := web.arena.Database.GetMatchResultForMatch(matchId)
 	if err != nil {

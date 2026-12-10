@@ -4,8 +4,10 @@
 package web
 
 import (
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"testing"
 )
 
@@ -61,4 +63,26 @@ func TestSetupSponsorSlides(t *testing.T) {
 		assert.Equal(t, sponsorSlides1[0].Id, sponsorSlides3[0].Id)
 		assert.Equal(t, sponsorSlides1[1].Id, sponsorSlides3[1].Id)
 	}
+}
+
+func TestASponsorSlideIsShownForSomeTime(t *testing.T) {
+	web := setupTestWeb(t)
+
+	// An empty box takes the placeholder's ten seconds.
+	recorder := web.postHttpResponse("/setup/sponsor_slides", "action=save&line1=Thanks&displayTimeSec=")
+	assert.Equal(t, 303, recorder.Code)
+	slides, err := web.arena.Database.GetAllSponsorSlides()
+	require.NoError(t, err)
+	require.Len(t, slides, 1)
+	assert.Equal(t, 10, slides[0].DisplayTimeSec)
+
+	for _, value := range []string{"0", "-5", "abc"} {
+		recorder = web.postHttpResponse(
+			"/setup/sponsor_slides", fmt.Sprintf("action=save&id=%d&line1=Thanks&displayTimeSec=%s", slides[0].Id, value),
+		)
+		assert.Equal(t, 400, recorder.Code, value)
+		assert.Contains(t, recorder.Body.String(), "at least 1")
+	}
+	slides, _ = web.arena.Database.GetAllSponsorSlides()
+	assert.Equal(t, 10, slides[0].DisplayTimeSec)
 }

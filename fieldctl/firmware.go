@@ -65,7 +65,8 @@ func (profile *Profile) Firmware(modeId string) (path, checksum string, err erro
 			"or choose it on the Radio tab", mode.Title, kind)
 	}
 	if _, err = os.Stat(path); err != nil {
-		return path, "", fmt.Errorf("the firmware file %s is missing", path)
+		return path, "", fmt.Errorf("the firmware file %s is missing: put it back, or choose another for %s on Setup",
+			path, mode.Title)
 	}
 	checksum, err = FirmwareChecksum(path, mode.Radio.Checksum)
 	if err != nil && mode.Radio.Checksum != "" {

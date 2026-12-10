@@ -10,7 +10,9 @@ import (
 func TestStartGate(t *testing.T) {
 	arena := setupTestArena(t)
 	bypassAll(arena)
-	gateCondition := "the start button on the field has not been pressed"
+	// No device is bound here, so the condition says where to bind one (see TestStartGateDevices for the bound case).
+	gateCondition := "the start button is required (Settings > Field), but no device input is bound to start_gate " +
+		"or start_match (Setup > Bindings)"
 
 	// Off by default: nothing to press, and a press is refused.
 	assert.NotContains(t, arena.getStartMatchConditions(), gateCondition)
@@ -80,6 +82,7 @@ outputs:
 	arena.EventSettings.StartGateEnabled = true
 	update()
 	assert.True(t, lampOn(), "the lamp shows the button is waited on")
+	assert.Contains(t, arena.getStartMatchConditions(), "the start button on the field has not been pressed")
 
 	// The gate input arms the match without starting it; the operator still starts it.
 	press("gate")

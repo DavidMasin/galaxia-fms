@@ -43,10 +43,13 @@ const (
 	matchEndScoreDwellSec    = 3
 	postTimeoutSec           = 4
 	preLoadNextMatchDelaySec = 5
-	scheduledBreakDelaySec   = 5
 	earlyLateThresholdMin    = 2.5
 	MaxMatchGapMin           = 20
 )
+
+// scheduledBreakDelaySec is how long after the match before a scheduled break is loaded the break starts. A variable
+// only so that tests need not wait.
+var scheduledBreakDelaySec = 5
 
 // Progression of match states. What happens inside a match is the business of the game being played: while the
 // state is InMatch, Arena.PhaseIndex says which of the game's phases is running.
@@ -564,6 +567,10 @@ func (arena *Arena) LoadNextMatch(startScheduledBreak bool) error {
 		}
 		if scheduledBreak != nil {
 			arena.later(scheduledBreakDelaySec, func() {
+				if arena.CurrentMatch == nil || arena.CurrentMatch.Id != nextMatch.Id {
+					// Another match (a test match, say) was loaded meanwhile: the break belongs to the one before it.
+					return
+				}
 				if err := arena.StartTimeout(scheduledBreak.Description, scheduledBreak.DurationSec); err != nil {
 					log.Printf("Failed to start scheduled break timeout before match %d: %v", nextMatch.Id, err)
 				}
@@ -623,7 +630,9 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 	arena.MatchLoadNotifier.Notify()
 
 	if arena.CurrentMatch.Type != model.Test {
-		arena.Database.UpdateMatch(arena.CurrentMatch)
+		if err := arena.Database.UpdateMatch(arena.CurrentMatch); err != nil {
+			log.Printf("Could not save match %s: %v", arena.CurrentMatch.ShortName, err)
+		}
 	}
 	return nil
 }
@@ -1321,7 +1330,9 @@ func (arena *Arena) getStartMatchConditions() []string {
 
 	if arena.Plc.IsEnabled() {
 		if !arena.Plc.IsHealthy() {
-			conditions = append(conditions, "PLC is not healthy")
+			// A PLC address left set on a field without one would block every match: say where it is set.
+			conditions = append(conditions, "PLC is not healthy: it does not answer (Settings > PLC > PLC Address; "+
+				"leave it empty if this field has no PLC)")
 		}
 		if arena.Plc.GetFieldEStop() {
 			conditions = append(conditions, "field emergency stop is active")

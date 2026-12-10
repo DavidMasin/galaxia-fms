@@ -2823,6 +2823,156 @@ with the autonomous result ("B" after a coin flip) from the transition phase on.
 match moved team 111 from R1 to R2: its Driver Station was disconnected, reconnected within a second, and was given
 station R2; the swap was saved to the match. The wrong-station check could not be run live (the sandbox has no way to
 add a 10.TE.AM.x address); its address parsing is covered by TestDriverStationTeamIdFromRemoteAddr.
+
+## 2026-12-10 Hundred-and-first pass: field monitor and station displays in a live match (nothing to fix)
+
+With the emulated Driver Station (newer protocol) as team 108 in R1 and the other stations bypassed, watched the FTA
+field monitor, R1's alliance station display and R1's team E-stop display through pre-match, a pre-match A-stop and
+its release, the countdown, autonomous, and an E-stop from the E-stop display. The field monitor showed 108 green
+with RIO and 12.5 V, the other five as BYP once bypassed, the phase and the clock, and E-STP after the E-stop; the
+E-stop display showed "AUTONOMOUS E-STOPPED" and the Driver Station's control packets carried the E-stop until the
+match was aborted. The radio box stays "----" without an access point to ask, as expected here. The alliance station
+display for R1 shows the second alliance's score during the match: R1's screen is the right-hand one of the wall, by
+design. No console errors. staticcheck reports only style findings (error string capitals, time.Since).
+
+## 2026-12-10 Hundred-and-second pass: saving the settings page
+
+Drove Setup → Settings in a browser: submitted the form unchanged (all 97 fields came back the same), then changed 53
+fields at once (every checkbox, number, select and plain text box that takes free text) and saved: all 53 stuck. Two
+fixes on the way:
+
+- A save that was refused part way through still changed the settings Galaxia was running with. The handler wrote
+  into the live settings as it read the form, so the fields read before the refusal (the event name, the game
+  selection, and more) took effect at once without being saved, and the next save of anything made them permanent.
+  Example: event name "Refused" with 99 playoff alliances showed "Number of alliances must be between 2 and 16." and
+  the page then said "Refused". The form is now read into a copy; the arena still takes the saved settings from the
+  database at the end. The one save allowed during a match, the game selection, still shows at once. Test:
+  TestARefusedSettingsSaveChangesNothing.
+- A team sign ID that was not a number was quietly saved as no sign. The eight IDs are now checked: empty means no
+  sign, otherwise 1 to 254 (the sign is at 10.0.100.<ID>), and anything else is refused with a message naming the
+  sign. This is checked before a new field profile would be created, so a refusal leaves nothing behind. Test:
+  TestTeamSignIdsAreChecked.
+
+## 2026-12-10 Hundred-and-third pass: other Setup forms
+
+Looked through the other Setup handlers for the two patterns pass 102 found: writing into the live settings before
+checking the form (Field, OBS and the serial ports all check first or work on a copy; OBS writes into the live
+settings only after its checks), and numbers parsed with the error thrown away. Most of the latter are ids from the
+page itself or optional numbers where empty means none (rookie year, award team). One fix: a sponsor slide saved with
+the display time box empty was stored as 0 seconds, although the box's placeholder says 10, and 0 or a negative number
+was taken as is, so the slideshow had a slide shown for no time. An empty box now means 10 seconds, and a time below
+one second is refused with a message. Test: TestASponsorSlideIsShownForSomeTime.
+
+## 2026-12-10 Hundred-and-fourth pass: pages holding ids that are gone
+
+Saving a scheduled break's description after the schedule had been made again (the page still showing the old
+breaks) crashed the request: the break was looked up, not found, and used anyway. Checked every handler that looks a
+record up by an id the page sent. Teams, users, matches and awards already said "no such ...". Three more did not:
+deleting a sponsor slide that another browser had already deleted, and moving a sponsor slide or a lower third that
+was gone, crashed the same way. A break that is gone now gets "There is no scheduled break N any more; reload the
+page.", a slide already deleted is left as it is, and moving one that is gone says it is gone. Test:
+TestPagesWithIdsThatAreGone (a nil-pointer panic before).
+
+## 2026-12-10 Hundred-and-fifth pass: ids and names that are not there
+
+Sent every route that takes an id or a name in its path a number that does not exist and a word that is not a number,
+in Galaxia (48 routes) and in the field app (26 API calls with empty, broken, null and list bodies): nothing crashed,
+and the field app refused each bad value with a message. In Galaxia, though, a match that does not exist, a scoring
+panel position the game does not have, and a match type that is not one ("bogus" in /api/matches, the schedule
+reports) were all answered "Internal server error" with status 500 and logged as server errors. handleWebErr now
+knows errors that are the request's fault: these answer 404 (400 for a match id that is not a number) with the same
+message and no "Internal server error" in front. Test: TestRequestsForThingsThatAreNotThere; four older tests that
+expected 500 now expect 404.
+
+## Hundred-and-sixth pass: a broken field-key request wiped the key; stale deletes were 500s (2026-12-10)
+
+- DS app: `POST /api/field-key` ignored a body it could not read and saved an empty key, so any broken or empty request erased the field key. It now answers 400 and keeps the key; `{"key": ""}` still clears it on purpose. Test: TestABrokenFieldKeyRequestKeepsTheSavedKey.
+- Galaxia: updating or deleting a record that is gone (for example revoking a token twice from a page left open) was a 500 "Internal server error" and a log line. The model's error now matches `model.ErrRecordNotFound` (same message text), and handleWebErr answers 404 "...; reload the page." Test: the end of TestUsersPageTokens.
+- DS app probe of every route with bad bodies: no panics; everything else already answered 4xx. `/api/identify` takes no body, so answering ok is right.
+
+## Hundred-and-seventh pass: more of the request's faults answered as server errors (2026-12-10)
+
+- Answered 400 instead of 500: an avatar asked for with a team that is not a number; an award whose TBA type is not a number, is negative, has a blank name or names a team not at the event (`tournament.ErrInvalidAward`); a match-review edit whose score cannot be read; an undo whose change number is not a number.
+- Answered 404 instead of 500: undoing a score change that is not there (a page left open), and reordering a sponsor slide that is gone. Deleting an award that is gone is 404 through last pass's `model.ErrRecordNotFound`.
+- Messages are unchanged. Old tests that pinned the 500s now expect 400/404; new test TestFormsThatCannotBeReadAreNotServerErrors.
+- Checked and left: the field app's "Done" (confirm) ignores the step id, but only the switch step ever waits, so it cannot confirm the wrong step.
+
+## Hundred-and-eighth pass: a lower third deleted elsewhere lost its edit without a word (2026-12-10)
+
+- Lower thirds page: saving, showing or hiding a lower third that another browser had deleted failed silently (the create refused its old id and the error was dropped), so the text typed vanished on the reload and "show" put an unsaved one on screen. It is now made again as a new lower third, and any save error is shown on the page. Test: TestSavingALowerThirdThatWasDeletedElsewhereKeepsIt.
+- The arena's saves of a match's start time and of "team has connected" dropped their errors; they are now logged.
+- Left for a later pass: the field app's Galaxia sync when Galaxia goes down mid-change.
+
+## Hundred-and-ninth pass: apps going away mid-change, checked live (2026-12-10)
+
+- Field app (simulate) against a live Galaxia: a normal to FMS mode change ran every step to done; the switch step waited for Done as designed. In simulate the field app uses a pretend Galaxia ("try the app anywhere"), so stopping the real one is not seen there; the real app probes `<url>/api/v1/games` on each check and shows "Galaxia does not answer at …". Left as designed.
+- DS app: with the field app stopped it said "the field app at 127.0.0.1:18770 does not answer" within one check and recovered by itself when it came back.
+- Found while setting up: Galaxia started outside the repo folder answers 500 "open templates/index.html", as expected for a dev build (the release runs from its own folder). No change.
+- No code changes this pass.
+
+## Hundred-and-tenth pass: what the field app says when Galaxia misbehaves; displays that pasted error pages (2026-12-10)
+
+- Field app's Galaxia client (fieldctl/fms.go): Galaxia's pages answer errors as plain text, which was dropped ("Galaxia FMS answered 404 Not Found"); the first line is now shown. An answer that is not JSON (another web server on the port) gave a raw "invalid character '<'"; it now says the answer could not be read and asks whether it is Galaxia of the same version. A request that hangs said "is it running?"; it now says Galaxia did not answer in time. Test: TestGalaxiaProblemsAreSaidPlainly (fails 4 ways on the old code).
+- Bracket, announcer and queueing displays and the Match Play list pasted whatever a fetch returned, so an error or (after a login ran out) the login page would appear in the audience bracket or the match list. They now keep what is shown and log the failure. Checked in Chromium: all four pages load their parts with no console errors.
+
+## Hundred-and-eleventh pass: operator pages hid a lost connection (2026-12-10)
+
+- Match Play, the scoring and referee panels, alliance selection, lower thirds, field testing and lighting never showed that their websocket had dropped, and a browser drops what is sent on a closed connection without a word: a scorer's taps or a Start Match click during a drop just vanished. The shared websocket helper now shows a red banner ("Lost the connection to Galaxia; reconnecting. Nothing pressed on this page is sent until this goes away.") 1.5 s after a drop or on a press while down, and removes it on reconnect. Displays (a displayId) and pages with their own connection display are left alone. Checked in Chromium: banner on Match Play and the referee panel with Galaxia stopped, none on the audience display, gone when Galaxia came back.
+- DS app: a server that answered the stop panel's connection but refused it was reported as "Galaxia FMS does not answer"; it now says it would not take the panel and what it answered. Something other than the field app at the field address gave a raw JSON error; it now says it is not the field app. Tests: TestAServerThatRefusesThePanelIsNotCalledSilent, TestSomethingElseAtTheFieldAddressIsNamed.
+
+## Hundred-and-twelfth pass: panels after a reconnect, and the apps' own pages (2026-12-10)
+
+- Scoring and referee panels: each (re)connect gets the current game, match, time, realtime score and score changes first (HandleNotifiers writes every notifier's current message before waiting), so a panel shows no stale totals after a drop. Nothing is queued or resent by the client, so a command cannot land twice; since pass 111 a press while down shows the lost-connection banner instead of vanishing.
+- Field app page: the event stream shows Live / Reconnecting and starts over when the browser gives up. DS app page: "App not answering" when its own server stops; every button shows a failure as a toast.
+- No code changes this pass.
+
+## Hundred-and-thirteenth pass: a device refused for its token said nothing on Setup → Devices (2026-12-10)
+
+- An approved device that connects with another token (an ESP32 flashed again makes a new one) was refused over MQTT, websocket and HTTP with nothing on its row, so it just looked offline. Its row now shows "Last refusal … a connection was refused: the device sent a token that is not the one approved. Give it the token from More > New token, or delete the device and approve it again when it connects.", counted when repeated, and cleared once it connects with the right token. The bus event is limited to one a second as for other refusals. docs/devices.md says so. Test: TestADeviceWithTheWrongTokenSaysWhyOnItsRow.
+- Checked: 60 refused connections (bad token over MQTT, bad token and junk over websocket) wrote no log lines; MQTT packets, websocket messages and HTTP bodies all have size limits.
+
+## Hundred-and-fourteenth pass: the start button required with nothing to press it (2026-12-10)
+
+- With "Require the start button" on and no device input bound to start_gate or start_match, Match Play said only "the start button on the field has not been pressed", and nothing ever could press it. It now says "the start button is required (Settings > Field), but no device input is bound to start_gate or start_match (Setup > Bindings)". New `device.Manager.FieldActionBound`. Tests: TestStartGate (unbound), TestStartGateDevices (bound keeps the old wording).
+- Checked and left: a press outside pre-match is refused and shown as the device's refusal; a press is an event, so the device going offline after it does not take it back (loading another match or a reset does); a deleted device that connects again comes back as pending, as docs/devices.md says.
+
+## Hundred-and-fifteenth pass: start conditions that wait on hardware that isn't there (2026-12-10)
+
+- A PLC address left in Settings on a field with no PLC blocked every match with only "PLC is not healthy". It now says "PLC is not healthy: it does not answer (Settings > PLC > PLC Address; leave it empty if this field has no PLC)". Test: TestArenaCheckCanStartMatch.
+- Checked and left: the other start conditions already name what and where (stations not connected or bypassed with their ids, pre-match check problems per station, stop devices never connected / blocked / waiting for approval / offline, field stop). Team signs, OBS, Blackmagic and the per-team bandwidth limit never block a start; they report on their own pages.
+
+## Hundred-and-sixteenth pass: the field app's preflight, message by message (2026-12-10)
+
+- Two firmware messages said what was wrong but not what to do: "the firmware file … is missing" now adds "put it back, or choose another for <mode> on Setup", and "the checksum … is not a SHA-256" now adds "(64 hex digits): fix it in the mode's radio settings on Setup, or leave it empty to use the built-in one". Test: TestFirmwareProblemsSayWhatToDo.
+- Read every other preflight check (firmware, radio, switch, address, Galaxia, Galaxia's field network, admin password, firewall): each failing one already names the problem and the place to fix it, or has a fix button ("Set them now", "Set one"). Firmware is still chosen on Setup on main (the Radio tab of PR #103 is not on main), so the pointers to Setup are right.
+
+## Hundred-and-seventeenth pass: the field app's Network and Health tabs (2026-12-10)
+
+- Ran the field app in simulate and read /api/network and /api/health. Health keeps its history across restarts of the app and shows the time the app was closed as a gap, not as up or down; uptime with nothing needed shows no percentage instead of dividing by zero; counts reset only with the tab's Reset (by design, for a whole event); every time on both tabs is shown in the computer's local time (toLocaleTimeString/DateString), and the CSV export too.
+- No code changes this pass.
+
+## Hundred-and-eighteenth pass: CSV reports broken by a quote or a comma (2026-12-10)
+
+- The teams CSV wrapped fields in quotes by hand, so a team name with a quote (`Say "Hi", Team`) split into several fields; the FTA CSV did not quote the notes at all, so a comma or a line break in them broke the row, and it ended with a stray ",," line. A `csvQuoted` template helper now doubles inner quotes, used for every text field of both; the stray line is gone. Test: TestCsvReportsKeepAwkwardTextInOneField (a quote, a comma, a line break, Hebrew; read back with encoding/csv).
+- The coupons PDF loaded the game logo from the working folder rather than model.BaseDir like every template; it now uses BaseDir (no change in a normal start, and the report is now tested: TestCouponsPdfReport).
+- Probed every CSV and PDF report on an empty event and with odd names: no 500s; the backups reports say they need alliances (409) before alliance selection.
+
+## Hundred-and-nineteenth pass: Hebrew and accented names in the PDF reports (2026-12-10)
+
+- gofpdf draws every line left to right, so with the Arial TTF the reports find on Windows (which has Hebrew letters) a Hebrew team or event name printed backwards. The report PDF wrapper now puts Hebrew in visual order before drawing (each Hebrew run reversed; a line that starts in Hebrew laid out right to left; numbers and Latin keep their order), in CellFormat, MultiCell and Text. Rendered with a Hebrew-capable font and checked by eye: "גלקסיה", "Team גלקסיה (5987)", "גלקסיה 5987", "קבוצה ראשונה" all read correctly.
+- Without an Arial TTF (the built-in fonts), UTF-8 was sent as raw bytes, so "Équipe" printed as "Ã‰quipe". Text now goes through gofpdf's cp1252 translator: accented Latin prints right; Hebrew, which that code page lacks, shows as dots.
+- Tests: TestHebrewIsDrawnRightToLeft, TestPdfReportsTakeAnyName. The other CSV templates (backups, schedule, rankings) hold only numbers or go through csvLine.
+
+## Hundred-and-twentieth pass: Hebrew names on the pages and displays (2026-12-10)
+
+- Gave team 108 the nickname "גלקסיה (Galaxia)" on a copy of the dev event and screenshotted the rankings display, Setup → Teams and the queueing display in Chromium. The browser's own bidirectional handling lays Hebrew out right to left inside the left-to-right tables, numbers stay in their columns, and nothing overflows. Unlike the PDFs (pass 119), no change is needed.
+- Left: a name that is all Hebrew with punctuation at its end (say "גלקסיה!") shows the "!" on the left in these left-to-right tables; `dir="auto"` on each name would fix it but would also right-align those cells, so it is left as is.
+- No code changes this pass.
+
+## Hundred-and-twenty-first pass: a scheduled break that started on the wrong match (2026-12-10)
+
+- A scheduled break starts 5 s after the match it comes before is loaded. If the operator loaded another match in those 5 s (a test match, say), the break started anyway, putting the field on a 10-minute "Lunch" with the wrong match. The delayed start now checks the match it was set up for is still the one loaded. Test: TestScheduledBreakStartsOnlyForItsOwnMatch (fails without the check). `scheduledBreakDelaySec` is now a variable so the test need not wait.
+- Checked and left: ad-hoc timeouts are limited to 1 s–24 h and only start before a match; match and cycle times are compared as instants, so midnight and DST do not upset them.
 ## 2026-12-10 A Radio tab for the robot's Wi-Fi
 
 David asked how the radios are configured in each mode and wanted one place for it. Before: normal mode's team

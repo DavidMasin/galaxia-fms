@@ -23,6 +23,10 @@ func (m *Manager) AuthenticateLocal(transport, deviceID string) (Access, error) 
 	return m.authenticate(deviceID, "", false)
 }
 
+// badTokenRefusal is what the Devices page shows for an approved device that connects with another token.
+const badTokenRefusal = "a connection was refused: the device sent a token that is not the one approved. Give it " +
+	"the token from More > New token, or delete the device and approve it again when it connects."
+
 func (m *Manager) authenticate(deviceID, token string, hasToken bool) (Access, error) {
 	if !ValidDeviceID(deviceID) {
 		return AccessNone, ErrInvalidID
@@ -47,8 +51,13 @@ func (m *Manager) authenticate(deviceID, token string, hasToken bool) (Access, e
 	switch dev.record.State {
 	case model.DeviceApproved:
 		if !hasToken || tokenMatches(dev.record.TokenHash, token) {
+			if dev.refusal != nil && dev.refusal.Reason == badTokenRefusal {
+				dev.refusal = nil // what was wrong has been put right
+			}
 			return AccessApproved, nil
 		}
+		// Shown on the device's row: a device flashed again, say, makes a new token and is refused from then on.
+		m.refuse(deviceID, "", badTokenRefusal)
 		return AccessNone, ErrBadToken
 	case model.DevicePending:
 		if hasToken {

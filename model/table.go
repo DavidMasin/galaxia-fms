@@ -7,6 +7,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go.etcd.io/bbolt"
 	"reflect"
@@ -194,7 +195,7 @@ func (table *table[R]) update(record *R) error {
 			key := idToKey(id)
 			oldRecord := bucket.Get(key)
 			if oldRecord == nil {
-				return fmt.Errorf("can't update non-existent %s with ID %d", table.name, id)
+				return recordNotFound(fmt.Sprintf("can't update non-existent %s with ID %d", table.name, id))
 			}
 
 			recordJson, err := json.Marshal(record)
@@ -205,6 +206,14 @@ func (table *table[R]) update(record *R) error {
 		},
 	)
 }
+
+// ErrRecordNotFound matches (with errors.Is) the error of an update or delete of a record that is not in the table.
+var ErrRecordNotFound = errors.New("there is no such record")
+
+type recordNotFound string
+
+func (e recordNotFound) Error() string        { return string(e) }
+func (e recordNotFound) Is(target error) bool { return target == ErrRecordNotFound }
 
 // Deletes the record having the given ID from the table. Returns an error if the record does not exist.
 func (table *table[R]) delete(id int) error {
@@ -219,7 +228,7 @@ func (table *table[R]) delete(id int) error {
 			key := idToKey(id)
 			oldRecord := bucket.Get(key)
 			if oldRecord == nil {
-				return fmt.Errorf("can't delete non-existent %s with ID %d", table.name, id)
+				return recordNotFound(fmt.Sprintf("can't delete non-existent %s with ID %d", table.name, id))
 			}
 
 			return bucket.Delete(key)

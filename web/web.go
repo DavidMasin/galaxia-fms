@@ -322,6 +322,11 @@ func handleWebErr(w http.ResponseWriter, err error) {
 		http.Error(w, requestErr.Error(), requestErr.status)
 		return
 	}
+	if errors.Is(err, model.ErrRecordNotFound) {
+		// Most often a page left open after someone else deleted the thing it shows.
+		http.Error(w, err.Error()+"; reload the page.", http.StatusNotFound)
+		return
+	}
 	log.Printf("HTTP request error: %v", err)
 	http.Error(w, "Internal server error: "+err.Error(), 500)
 }

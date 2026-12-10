@@ -2883,3 +2883,9 @@ reports) were all answered "Internal server error" with status 500 and logged as
 knows errors that are the request's fault: these answer 404 (400 for a match id that is not a number) with the same
 message and no "Internal server error" in front. Test: TestRequestsForThingsThatAreNotThere; four older tests that
 expected 500 now expect 404.
+
+## Hundred-and-sixth pass: a broken field-key request wiped the key; stale deletes were 500s (2026-12-10)
+
+- DS app: `POST /api/field-key` ignored a body it could not read and saved an empty key, so any broken or empty request erased the field key. It now answers 400 and keeps the key; `{"key": ""}` still clears it on purpose. Test: TestABrokenFieldKeyRequestKeepsTheSavedKey.
+- Galaxia: updating or deleting a record that is gone (for example revoking a token twice from a page left open) was a 500 "Internal server error" and a log line. The model's error now matches `model.ErrRecordNotFound` (same message text), and handleWebErr answers 404 "...; reload the page." Test: the end of TestUsersPageTokens.
+- DS app probe of every route with bad bodies: no panics; everything else already answered 4xx. `/api/identify` takes no body, so answering ok is right.

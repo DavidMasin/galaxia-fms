@@ -2968,3 +2968,8 @@ expected 500 now expect 404.
 - Gave team 108 the nickname "גלקסיה (Galaxia)" on a copy of the dev event and screenshotted the rankings display, Setup → Teams and the queueing display in Chromium. The browser's own bidirectional handling lays Hebrew out right to left inside the left-to-right tables, numbers stay in their columns, and nothing overflows. Unlike the PDFs (pass 119), no change is needed.
 - Left: a name that is all Hebrew with punctuation at its end (say "גלקסיה!") shows the "!" on the left in these left-to-right tables; `dir="auto"` on each name would fix it but would also right-align those cells, so it is left as is.
 - No code changes this pass.
+
+## Hundred-and-twenty-first pass: a scheduled break that started on the wrong match (2026-12-10)
+
+- A scheduled break starts 5 s after the match it comes before is loaded. If the operator loaded another match in those 5 s (a test match, say), the break started anyway, putting the field on a 10-minute "Lunch" with the wrong match. The delayed start now checks the match it was set up for is still the one loaded. Test: TestScheduledBreakStartsOnlyForItsOwnMatch (fails without the check). `scheduledBreakDelaySec` is now a variable so the test need not wait.
+- Checked and left: ad-hoc timeouts are limited to 1 s–24 h and only start before a match; match and cycle times are compared as instants, so midnight and DST do not upset them.

@@ -7,6 +7,15 @@
 // scores are drawn here, from the game view and the generic messages; see game_view.js and display_shared.js, which
 // must be loaded first.
 
+// pageText reads the text of a part of the page fetched from the server, refusing an error or a login page (after a
+// session ends) so that what is on screen is kept instead.
+const pageText = function (response) {
+  if (!response.ok || response.redirected) {
+    return Promise.reject(new Error(response.redirected ? "a login is needed" : response.status + " " + response.statusText));
+  }
+  return response.text();
+};
+
 var websocket;
 let isFirstScorePosted = true;
 
@@ -40,8 +49,9 @@ var handleMatchLoad = function (data) {
   teams.empty();
 
   fetch("/displays/announcer/match_load")
-    .then(response => response.text())
-    .then(html => teams.html(html));
+    .then(pageText)
+    .then(html => teams.html(html))
+    .catch(error => console.error("Could not load /displays/announcer/match_load:", error));
 };
 
 // Handles a websocket message to update the match time countdown.
@@ -75,7 +85,7 @@ var handleScorePosted = function (data) {
 
   const matchResult = document.getElementById("matchResult");
   fetch("/displays/announcer/score_posted")
-    .then(response => response.text())
+    .then(pageText)
     .then(html => {
       matchResult.innerHTML = html;
       const modal = new bootstrap.Modal(matchResult);
@@ -84,7 +94,8 @@ var handleScorePosted = function (data) {
       // Activate tooltips above the foul listings.
       const tooltipTriggerList = document.querySelectorAll("[data-bs-toggle=tooltip]");
       const tooltipList = [...tooltipTriggerList].map(element => new bootstrap.Tooltip(element));
-    });
+    })
+    .catch(error => console.error("Could not load /displays/announcer/score_posted:", error));
 };
 
 $(function () {

@@ -3,6 +3,15 @@
 //
 // Client-side logic for the match play page.
 
+// pageText reads the text of a part of the page fetched from the server, refusing an error or a login page (after a
+// session ends) so that what is on screen is kept instead.
+const pageText = function (response) {
+  if (!response.ok || response.redirected) {
+    return Promise.reject(new Error(response.redirected ? "a login is needed" : response.status + " " + response.statusText));
+  }
+  return response.text();
+};
+
 var websocket;
 let scoreIsReady;
 let isReplay;
@@ -370,8 +379,9 @@ const handleMatchLoad = function (data) {
   isReplay = data.IsReplay;
 
   fetch("/match_play/match_load")
-    .then(response => response.text())
-    .then(html => $("#matchListColumn").html(html));
+    .then(pageText)
+    .then(html => $("#matchListColumn").html(html))
+    .catch(error => console.error("Could not load /match_play/match_load:", error));
 
   $("#matchName").text(data.Match.LongName);
   $("#testMatchName").val(data.Match.LongName);

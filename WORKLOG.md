@@ -2729,3 +2729,17 @@ Went through every handler that reads a request body. Forms go through net/http'
 and firmware uploads through multipart files that net/http removes afterwards, and the JSON handlers through
 MaxBytesReader, except the two on Setup → OBS and Streaming (settings and commands), which read any size. They now
 take at most 1 MB, like the Devices page. Test: TestObsSettingsRefuseAHugeBody (200 before, 400 now).
+
+## 2026-12-10 Ninety-fourth pass: a whole qualification match
+
+Played a qualification match from start to finish in Galaxia dev on a new database: 12 teams, a 6-match schedule
+generated and saved, Q1 loaded with every station bypassed, started, scored from the red and blue near-side scoring
+panels during the match (6 and 3 auto fuel, an auto tower, 4 red fuel in shift 1 while red's hub was inactive, an
+endgame tower), left to run to the end, committed from both panels and with Commit and Post. Red 51, Blue 3: the 4
+shift-1 fuel correctly counted 0. The rankings API, the rankings display and the audience display's final score all
+show it (3 RP each for the red teams, averages 51 / 6 / 45), with no console errors.
+
+One bug on the way: when generating a schedule, a database error while replacing the schedule blocks was reported
+with the wrong variable (the earlier, nil, error), so the page crashed instead of saying what failed. It now passes
+the real error. The model has no seam for a failing table from the web tests, so this was checked with a temporary
+failure injected into DeleteScheduleBlocksByMatchType: a nil-pointer panic before, a 500 naming the error after.

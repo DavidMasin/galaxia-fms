@@ -2919,3 +2919,9 @@ expected 500 now expect 404.
 
 - Match Play, the scoring and referee panels, alliance selection, lower thirds, field testing and lighting never showed that their websocket had dropped, and a browser drops what is sent on a closed connection without a word: a scorer's taps or a Start Match click during a drop just vanished. The shared websocket helper now shows a red banner ("Lost the connection to Galaxia; reconnecting. Nothing pressed on this page is sent until this goes away.") 1.5 s after a drop or on a press while down, and removes it on reconnect. Displays (a displayId) and pages with their own connection display are left alone. Checked in Chromium: banner on Match Play and the referee panel with Galaxia stopped, none on the audience display, gone when Galaxia came back.
 - DS app: a server that answered the stop panel's connection but refused it was reported as "Galaxia FMS does not answer"; it now says it would not take the panel and what it answered. Something other than the field app at the field address gave a raw JSON error; it now says it is not the field app. Tests: TestAServerThatRefusesThePanelIsNotCalledSilent, TestSomethingElseAtTheFieldAddressIsNamed.
+
+## Hundred-and-twelfth pass: panels after a reconnect, and the apps' own pages (2026-12-10)
+
+- Scoring and referee panels: each (re)connect gets the current game, match, time, realtime score and score changes first (HandleNotifiers writes every notifier's current message before waiting), so a panel shows no stale totals after a drop. Nothing is queued or resent by the client, so a command cannot land twice; since pass 111 a press while down shows the lost-connection banner instead of vanishing.
+- Field app page: the event stream shows Live / Reconnecting and starts over when the browser gives up. DS app page: "App not answering" when its own server stops; every button shows a failure as a toast.
+- No code changes this pass.

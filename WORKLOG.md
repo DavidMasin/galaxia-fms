@@ -2666,3 +2666,16 @@ radio took its access point settings. The radio reboots at normal mode's address
 no radio, then waited 20 s for it at FMS mode's address only and said it did not answer ("is it powered?"). A radio
 that does not answer is now looked for at every mode's address, for up to 90 s (a reboot's length), and the step
 goes on from what it finds. Test: TestUndoFindsARadioRebootingAtItsOldAddress (fails on the old code).
+
+## 2026-12-10 Eighty-fourth and eighty-fifth passes: failures at each step; devices end to end; unknown API paths
+
+Pass 84 injected a failure into each hardware operation a mode change uses (address, starting Galaxia, driver
+station control, Galaxia's field network, the switch, the radio's upload and its settings) across four changes. Each
+change ended as failed with the step's own message, and both Undo and starting it again recovered. Nothing to fix.
+
+Pass 85 ran devices against a running Galaxia: the Python SDK over MQTT (connects, is approved, its counter and
+digital inputs reach the Devices page, it gets the field state and clock) and the HTTP transport with curl
+(manifest, input, long-polled outputs, a wrong token refused). Both work. It found that a path under /api/ that does
+not exist answered 200 with the home page, so a script or device that asked for a wrong one took the page as an
+answer. Such a path is now a 404 with a JSON error naming it; other unknown pages still show the home page. Test:
+TestAnUnknownApiPathIsNotFound.

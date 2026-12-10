@@ -24,6 +24,16 @@ func TestIndex(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Home - Untitled Event - Galaxia FMS")
 }
 
+// A page that does not exist shows the home page, but an API path that does not exist is a 404 a script can see.
+func TestAnUnknownApiPathIsNotFound(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Equal(t, 200, web.getHttpResponse("/no_such_page").Code)
+	recorder := web.getHttpResponse("/api/v1/devices/e2e/outputs")
+	assert.Equal(t, 404, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), "no /api/v1/devices/e2e/outputs in Galaxia's API")
+	assert.Equal(t, 200, web.getHttpResponse("/api/v1/health").Code)
+}
+
 func (web *Web) getHttpResponse(path string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", path, nil)

@@ -117,8 +117,14 @@ func (web *Web) ServeWebInterface(port int) {
 	}
 }
 
-// Serves the root page of Cheesy Arena.
+// Serves the root page of Cheesy Arena, which is also what any other page that does not exist shows. An API path
+// that does not exist is an error instead: a script or device that asked for it would otherwise take the page's
+// 200 as an answer.
 func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		writeJsonError(w, http.StatusNotFound, "there is no "+r.URL.Path+" in Galaxia's API (see /api/v1/openapi.yaml)")
+		return
+	}
 	template, err := web.parseFiles("templates/index.html", "templates/base.html")
 	if err != nil {
 		handleWebErr(w, err)

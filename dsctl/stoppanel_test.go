@@ -178,3 +178,14 @@ func TestEachStopShowsUntilItsOwnRelease(t *testing.T) {
 	assert.False(t, state.AStop)
 	assert.True(t, state.EStop, "the E-stop's release is still to come")
 }
+
+// Something that answers but will not take the panel (not Galaxia, or a Galaxia without devices) is not "does not
+// answer", which would send David to check a server that is running.
+func TestAServerThatRefusesThePanelIsNotCalledSilent(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	panel := NewStopPanel("ds-test", NewToken())
+	err := panel.session(context.Background(), server.URL, nil)
+	assert.ErrorContains(t, err, "would not take the stop panel")
+	assert.ErrorContains(t, err, "404")
+}

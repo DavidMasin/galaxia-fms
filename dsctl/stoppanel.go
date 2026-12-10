@@ -174,8 +174,13 @@ func (panel *StopPanel) session(ctx context.Context, fmsUrl string, joined func(
 	address.Scheme = strings.Replace(strings.Replace(address.Scheme, "https", "wss", 1), "http", "ws", 1)
 	address.Path = "/api/v1/devices/ws"
 	dialer := websocket.Dialer{HandshakeTimeout: 4 * time.Second}
-	conn, _, err := dialer.DialContext(ctx, address.String(), nil)
+	conn, response, err := dialer.DialContext(ctx, address.String(), nil)
 	if err != nil {
+		if response != nil {
+			// Something answered, but would not take the panel: an old Galaxia without devices, or not Galaxia.
+			return fmt.Errorf("Galaxia FMS at %s would not take the stop panel (it answered %s); is it Galaxia, "+
+				"the same version as this app?", fmsUrl, response.Status)
+		}
 		return fmt.Errorf("Galaxia FMS does not answer at %s", fmsUrl)
 	}
 	defer func() {

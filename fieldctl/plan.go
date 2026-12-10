@@ -230,19 +230,10 @@ func (controller *Controller) plan(target string) []*Step {
 func (controller *Controller) flashRadio(ctx context.Context, step *Step, target string) error {
 	profile := controller.Profile
 	mode := profile.Modes[target]
-	var current *RadioStatus
-	currentAddress := ""
-	for _, id := range profile.ModeIds() {
-		address := profile.Modes[id].Radio.Address
-		if address == "" {
-			continue
-		}
-		status, err := controller.Hardware.Radio(address).Status(ctx)
-		if err == nil {
-			current, currentAddress = status, address
-			break
-		}
+	if err := controller.waitForEarlierFlash(ctx, step); err != nil {
+		return err
 	}
+	current, currentAddress := controller.findRadio(ctx)
 	if current != nil && currentAddress == mode.Radio.Address && radioMatches(mode, current) == nil {
 		controller.log(step, "The radio already runs %s at %s.", current.Version, currentAddress)
 		return errSkip
@@ -282,7 +273,9 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 	controller.log(step, "The radio took the firmware. It flashes and reboots now: two to three minutes. Do not "+
 		"unplug it.")
 	start := time.Now()
-	const flashTime = 6 * time.Minute
+	controller.mutex.Lock()
+	controller.flashTarget, controller.flashStarted = target, start
+	controller.mutex.Unlock()
 	status, err := WaitForRadio(ctx, controller.Hardware.Radio(mode.Radio.Address), flashTime,
 		func(status *RadioStatus) error { return radioMatches(mode, status) },
 		func(elapsed time.Duration, err error) {
@@ -298,12 +291,68 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 		return err
 	}
 	controller.log(step, "Back after %s, running %s.", time.Since(start).Round(time.Second), status.Version)
+	controller.mutex.Lock()
+	controller.flashTarget = ""
+	controller.mutex.Unlock()
+	return nil
+}
+
+// flashTime is the longest a radio takes to flash a firmware image and come back.
+const flashTime = 6 * time.Minute
+
+// findRadio looks for the radio at each mode's address, and says what it runs and where.
+func (controller *Controller) findRadio(ctx context.Context) (*RadioStatus, string) {
+	profile := controller.Profile
+	for _, id := range profile.ModeIds() {
+		address := profile.Modes[id].Radio.Address
+		if address == "" {
+			continue
+		}
+		if status, err := controller.Hardware.Radio(address).Status(ctx); err == nil {
+			return status, address
+		}
+	}
+	return nil, ""
+}
+
+// waitForEarlierFlash waits, after a change that was cancelled while the radio flashed, until the radio comes back
+// with the firmware it took. Until then it answers with its old firmware or not at all, and a change that looked at
+// it would skip the flash (and see it come back in the other firmware later) or say it is not plugged in.
+func (controller *Controller) waitForEarlierFlash(ctx context.Context, step *Step) error {
+	controller.mutex.Lock()
+	target, started := controller.flashTarget, controller.flashStarted
+	controller.mutex.Unlock()
+	mode := controller.Profile.Modes[target]
+	if target == "" || mode == nil || time.Since(started) > flashTime {
+		return nil
+	}
+	controller.log(step, "The radio is still flashing the firmware for %s from the change that was cancelled; "+
+		"waiting for it to come back.", mode.Title)
+	for time.Since(started) < flashTime {
+		if status, err := controller.Hardware.Radio(mode.Radio.Address).Status(ctx); err == nil &&
+			radioMatches(mode, status) == nil {
+			controller.log(step, "The radio is back, running %s.", status.Version)
+			break
+		}
+		controller.setDetail(step, fmt.Sprintf("Waiting for the radio to finish flashing, %s",
+			time.Since(started).Round(time.Second)), -1)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(radioPollInterval):
+		}
+	}
+	controller.mutex.Lock()
+	if controller.flashStarted.Equal(started) {
+		controller.flashTarget = ""
+	}
+	controller.mutex.Unlock()
 	return nil
 }
 
 // errFlashingOn is a change stopped after the radio took its firmware, which it flashes all the same.
 var errFlashingOn = errors.New("Cancelled, but the radio had already taken the new firmware and is flashing it: " +
-	"leave it powered and plugged in, and wait about three minutes before running a mode")
+	"leave it powered and plugged in. The next mode change waits for it to come back (two to three minutes)")
 
 func (controller *Controller) configureTeamAccessPoint(ctx context.Context, step *Step, mode *ModeConfig) error {
 	config := *mode.Radio.TeamAccessPoint

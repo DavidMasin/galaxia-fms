@@ -355,3 +355,38 @@ func TestSwitchBehind(t *testing.T) {
 	assert.True(t, switchBehind(profile, "normal", "fms"))
 	assert.False(t, switchBehind(profile, "", "fms"), "a mode that cannot be told says nothing")
 }
+
+// A change cancelled while the radio flashes leaves the radio flashing. Undo right after waits for that flash to end
+// instead of skipping the radio (which still answers with its old firmware for a moment) or calling it unplugged, so
+// that the field really ends up back in its old mode.
+func TestUndoWaitsForTheFlashItCancelled(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	controller.Refresh(t.Context())
+	hardware.mutex.Lock()
+	hardware.Speed = 20
+	hardware.mutex.Unlock()
+	assert.Nil(t, controller.Start("fms"))
+	flashing := func() bool {
+		for _, step := range controller.State().Change.Steps {
+			if step.Id == "radio" && step.State == StepRunning && strings.HasPrefix(step.Detail, "Flashing") {
+				return true
+			}
+		}
+		return false
+	}
+	if !assert.Eventually(t, flashing, 30*time.Second, 5*time.Millisecond) {
+		return
+	}
+	controller.Cancel()
+	assert.Equal(t, "cancelled", waitForChange(t, controller).State)
+	assert.Nil(t, controller.Undo())
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "radio" {
+			assert.Contains(t, strings.Join(step.Log, "\n"), "still flashing")
+			assert.NotEqual(t, StepSkipped, step.State, "the radio was flashing to FMS mode's firmware")
+		}
+	}
+	assert.Equal(t, "normal", controller.State().Mode)
+}

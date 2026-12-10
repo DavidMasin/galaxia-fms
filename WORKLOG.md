@@ -2641,3 +2641,19 @@ calls (strings.Title on ASCII names, test-only ioutil/HeaderMap), dead assignmen
 dsctl/layout.go, where the narrow-screen branch set the panel's width that the layout then never read (the panel takes
 the rest of the row). That line is gone and the comment says so; layout tests pass. Also checked: the stop panels
 shared between driver station apps (OtherStopPanels) and the MicroPython SDK's tick arithmetic, which is wrap-safe.
+
+## 2026-12-10 Seventy-eighth to eighty-second passes: a change after a cancelled flash waits for it
+
+Passes 78-81 found nothing to fix: the shadow analyzer, the apps' fetch error handling, access control on every
+Galaxia route that changes something (each checks a role or a device token; the queue's join page and the match list
+are open on purpose), a crawl of every Galaxia page and of the field and driver station apps in every mode (no
+console errors or failed requests beyond downloads and the Twitch stream), and the docs' flags, ports and file names.
+
+Pass 82 cancelled a mode change at each of its steps and tried Undo and the change again after each. All recovered
+except one: a change cancelled while the radio flashed. The radio goes on flashing, and a change started at once
+either skipped the radio step (the radio still answered with its old firmware for a moment, then came back minutes
+later in the other one, with the field app saying the old mode) or waited 20 s and said the radio did not answer
+("is it powered?"). The controller now remembers a flash it started, and the next change's radio step waits for it to
+come back with that firmware (up to the six minutes a flash may take) before it looks at the radio. The cancelled
+step's message now says the next change waits for it. Test: TestUndoWaitsForTheFlashItCancelled (fails on the old
+code).

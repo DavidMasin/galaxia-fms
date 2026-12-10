@@ -2783,3 +2783,18 @@ shows the cards as colored marks beside the teams. The head referee's Commit and
 timeout counted down on Match Play and the audience display ("Field Break") and returned to pre-match after its
 4-second dwell. No console errors on any of these pages. Duplicate rule ids in the game (G418 minor and G418 major)
 are by design: a foul names a rule together with its type.
+
+## 2026-12-10 Ninety-eighth pass: a match with a driver station
+
+Played practice match P1 with a small FRC Driver Station emulator (TCP introduction, 10 Hz UDP status packets with
+the robot, radio and roboRIO linked and a 12.5 V battery, and a listener for the FMS's control packets) as team 111 in
+R1, the other five stations bypassed. Galaxia refused to start with R1 unconnected ("not all robots are connected or
+bypassed (R1)"), turned away the Driver Station while its team was not in the loaded match (the Driver Station tries
+again), accepted it once P1 was loaded, showed DS, radio, robot and 12.5 V on Match Play, allowed the start, and sent
+auto-disabled, auto-enabled, then teleop packets as the phases changed. When the Driver Station quit mid-match, R1
+showed no Driver Station and the match carried on to the end.
+
+One fix: each status packet from a Driver Station that has no connection in a station (its team is not in the match
+on the field, or it was just turned away) wrote a log line, so one such Driver Station wrote hundreds of lines a minute
+(521 in this run; a real one sends more often). The line is now written once a minute per team. Test:
+TestAStrayDriverStationIsLoggedOnceAMinute.

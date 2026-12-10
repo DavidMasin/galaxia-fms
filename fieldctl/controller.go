@@ -153,6 +153,10 @@ type Controller struct {
 	// Galaxia has a match under way. Guarded by mutex.
 	radioReady   map[string]bool
 	matchRunning bool
+	// A firmware flash the radio took and that may still be under way (a change cancelled while it flashed): the
+	// mode it is flashing to, and when it began. The next change waits for it. Guarded by mutex.
+	flashTarget  string
+	flashStarted time.Time
 	// One look at the field at a time: one started earlier but slower would otherwise put back what it saw over
 	// what a later one saw (the mode before a change, after the change has shown the new one).
 	refreshMutex sync.Mutex

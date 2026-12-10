@@ -879,3 +879,34 @@ func TestClearingThePlayoffsClearsTheBracket(t *testing.T) {
 	assert.Equal(t, 303, web.postHttpResponse("/setup/db/clear/playoff", "").Code)
 	assert.NotContains(t, web.getHttpResponse("/api/bracket/svg").Body.String(), "Wins")
 }
+
+func TestARefusedSettingsSaveChangesNothing(t *testing.T) {
+	web := setupTestWeb(t)
+
+	recorder := web.postHttpResponse(
+		"/setup/settings", "name=Refused&playoffType=SingleEliminationPlayoff&numPlayoffAlliances=99",
+	)
+	assert.Contains(t, recorder.Body.String(), "Number of alliances must be between 2 and 16.")
+	assert.Equal(t, "Untitled Event", web.arena.EventSettings.Name)
+	saved, err := web.arena.Database.GetEventSettings()
+	require.NoError(t, err)
+	assert.Equal(t, "Untitled Event", saved.Name)
+}
+
+func TestTeamSignIdsAreChecked(t *testing.T) {
+	web := setupTestWeb(t)
+
+	recorder := web.postHttpResponse("/setup/settings", "name=Signs&teamSignRed1Id=51&teamSignBlue2Id=abc")
+	assert.Contains(t, recorder.Body.String(), "The Blue 2 team sign&#39;s ID must be a number from 1 to 254")
+	assert.Equal(t, 0, web.arena.EventSettings.TeamSignRed1Id)
+	assert.Equal(t, "Untitled Event", web.arena.EventSettings.Name)
+
+	recorder = web.postHttpResponse("/setup/settings", "name=Signs&teamSignRed1Id=300")
+	assert.Contains(t, recorder.Body.String(), "The Red 1 team sign&#39;s ID must be a number from 1 to 254")
+
+	recorder = web.postHttpResponse("/setup/settings", "name=Signs&teamSignRed1Id=51&teamSignBlue2Id=%2062%20")
+	assert.Equal(t, 303, recorder.Code)
+	assert.Equal(t, 51, web.arena.EventSettings.TeamSignRed1Id)
+	assert.Equal(t, 62, web.arena.EventSettings.TeamSignBlue2Id)
+	assert.Equal(t, 0, web.arena.EventSettings.TeamSignRed2Id)
+}

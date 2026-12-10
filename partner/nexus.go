@@ -198,10 +198,14 @@ func (client *NexusClient) postAutoQueueRequest(body autoQueueEvent) (*autoQueue
 // Sends a GET request to the Nexus API.
 func (client *NexusClient) getRequest(path string) (*http.Response, error) {
 	url := client.BaseUrl + path
-	httpClient := &http.Client{}
+	httpClient := partnerHttpClient
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
 	return httpClient.Do(req)
 }
+
+// partnerHttpClient is what talks to The Blue Alliance and Nexus. A venue's internet is often half there: without a
+// limit a request could wait for ever, holding a Setup page or leaving a publish after every match waiting behind it.
+var partnerHttpClient = &http.Client{Timeout: 20 * time.Second}

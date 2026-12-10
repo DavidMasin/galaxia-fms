@@ -2962,3 +2962,9 @@ expected 500 now expect 404.
 - gofpdf draws every line left to right, so with the Arial TTF the reports find on Windows (which has Hebrew letters) a Hebrew team or event name printed backwards. The report PDF wrapper now puts Hebrew in visual order before drawing (each Hebrew run reversed; a line that starts in Hebrew laid out right to left; numbers and Latin keep their order), in CellFormat, MultiCell and Text. Rendered with a Hebrew-capable font and checked by eye: "גלקסיה", "Team גלקסיה (5987)", "גלקסיה 5987", "קבוצה ראשונה" all read correctly.
 - Without an Arial TTF (the built-in fonts), UTF-8 was sent as raw bytes, so "Équipe" printed as "Ã‰quipe". Text now goes through gofpdf's cp1252 translator: accented Latin prints right; Hebrew, which that code page lacks, shows as dots.
 - Tests: TestHebrewIsDrawnRightToLeft, TestPdfReportsTakeAnyName. The other CSV templates (backups, schedule, rankings) hold only numbers or go through csvLine.
+
+## Hundred-and-twentieth pass: Hebrew names on the pages and displays (2026-12-10)
+
+- Gave team 108 the nickname "גלקסיה (Galaxia)" on a copy of the dev event and screenshotted the rankings display, Setup → Teams and the queueing display in Chromium. The browser's own bidirectional handling lays Hebrew out right to left inside the left-to-right tables, numbers stay in their columns, and nothing overflows. Unlike the PDFs (pass 119), no change is needed.
+- Left: a name that is all Hebrew with punctuation at its end (say "גלקסיה!") shows the "!" on the left in these left-to-right tables; `dir="auto"` on each name would fix it but would also right-align those cells, so it is left as is.
+- No code changes this pass.

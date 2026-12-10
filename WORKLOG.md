@@ -2930,3 +2930,8 @@ expected 500 now expect 404.
 
 - An approved device that connects with another token (an ESP32 flashed again makes a new one) was refused over MQTT, websocket and HTTP with nothing on its row, so it just looked offline. Its row now shows "Last refusal … a connection was refused: the device sent a token that is not the one approved. Give it the token from More > New token, or delete the device and approve it again when it connects.", counted when repeated, and cleared once it connects with the right token. The bus event is limited to one a second as for other refusals. docs/devices.md says so. Test: TestADeviceWithTheWrongTokenSaysWhyOnItsRow.
 - Checked: 60 refused connections (bad token over MQTT, bad token and junk over websocket) wrote no log lines; MQTT packets, websocket messages and HTTP bodies all have size limits.
+
+## Hundred-and-fourteenth pass: the start button required with nothing to press it (2026-12-10)
+
+- With "Require the start button" on and no device input bound to start_gate or start_match, Match Play said only "the start button on the field has not been pressed", and nothing ever could press it. It now says "the start button is required (Settings > Field), but no device input is bound to start_gate or start_match (Setup > Bindings)". New `device.Manager.FieldActionBound`. Tests: TestStartGate (unbound), TestStartGateDevices (bound keeps the old wording).
+- Checked and left: a press outside pre-match is refused and shown as the device's refusal; a press is an event, so the device going offline after it does not take it back (loading another match or a reset does); a deleted device that connects again comes back as pending, as docs/devices.md says.

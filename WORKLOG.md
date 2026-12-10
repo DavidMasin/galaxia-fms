@@ -2909,3 +2909,8 @@ expected 500 now expect 404.
 - DS app: with the field app stopped it said "the field app at 127.0.0.1:18770 does not answer" within one check and recovered by itself when it came back.
 - Found while setting up: Galaxia started outside the repo folder answers 500 "open templates/index.html", as expected for a dev build (the release runs from its own folder). No change.
 - No code changes this pass.
+
+## Hundred-and-tenth pass: what the field app says when Galaxia misbehaves; displays that pasted error pages (2026-12-10)
+
+- Field app's Galaxia client (fieldctl/fms.go): Galaxia's pages answer errors as plain text, which was dropped ("Galaxia FMS answered 404 Not Found"); the first line is now shown. An answer that is not JSON (another web server on the port) gave a raw "invalid character '<'"; it now says the answer could not be read and asks whether it is Galaxia of the same version. A request that hangs said "is it running?"; it now says Galaxia did not answer in time. Test: TestGalaxiaProblemsAreSaidPlainly (fails 4 ways on the old code).
+- Bracket, announcer and queueing displays and the Match Play list pasted whatever a fetch returned, so an error or (after a login ran out) the login page would appear in the audience bracket or the match list. They now keep what is shown and log the failure. Checked in Chromium: all four pages load their parts with no console errors.

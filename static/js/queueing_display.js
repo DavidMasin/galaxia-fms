@@ -3,6 +3,15 @@
 //
 // Client-side logic for the queueing display.
 
+// pageText reads the text of a part of the page fetched from the server, refusing an error or a login page (after a
+// session ends) so that what is on screen is kept instead.
+const pageText = function (response) {
+  if (!response.ok || response.redirected) {
+    return Promise.reject(new Error(response.redirected ? "a login is needed" : response.status + " " + response.statusText));
+  }
+  return response.text();
+};
+
 var websocket;
 
 // The last matchTime message, kept so that the clock can be drawn again when the game arrives or changes and when the
@@ -44,14 +53,15 @@ var handleMatchLoad = function (data) {
 // Fetches the list of upcoming matches again.
 var refreshMatches = function () {
   fetch("/displays/queueing/match_load")
-    .then(response => response.text())
+    .then(pageText)
     .then(html => {
       $("#matches").html(html);
       if (lastMatchTime !== null) {
         // The clock of the match on the field is part of the list that was just replaced.
         handleMatchTime(lastMatchTime);
       }
-    });
+    })
+    .catch(error => console.error("Could not load /displays/queueing/match_load:", error));
 };
 
 // Handles a websocket message to update the match time countdown.

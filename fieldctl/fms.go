@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -66,6 +67,9 @@ func (fms *Fms) request(ctx context.Context, method, path string, body any, resu
 	}
 	response, err := fms.Client.Do(request)
 	if err != nil {
+		if ctx.Err() == nil && isTimeout(err) {
+			return fmt.Errorf("Galaxia FMS at %s did not answer in time; it may be busy or stuck", fms.Url)
+		}
 		return fmt.Errorf("Galaxia FMS does not answer at %s; is it running?", fms.Url)
 	}
 	defer response.Body.Close()
@@ -81,10 +85,17 @@ func (fms *Fms) request(ctx context.Context, method, path string, body any, resu
 		if json.Unmarshal(data, &problem) == nil && problem.Error != "" {
 			return fmt.Errorf("Galaxia FMS: %s", problem.Error)
 		}
+		// Galaxia's pages answer an error as plain text; its first line says what went wrong.
+		if text := firstLine(data); text != "" && !strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") {
+			return fmt.Errorf("Galaxia FMS answered %s: %s", response.Status, text)
+		}
 		return fmt.Errorf("Galaxia FMS answered %s", response.Status)
 	}
 	if result != nil {
-		return json.Unmarshal(data, result)
+		if err := json.Unmarshal(data, result); err != nil {
+			return fmt.Errorf("the answer from %s could not be read (%v); is it Galaxia FMS, and the same version "+
+				"as the field app?", fms.Url, err)
+		}
 	}
 	return nil
 }
@@ -301,4 +312,20 @@ func (fms *Fms) SetAccess(ctx context.Context, grants []AddressGrant) error {
 		grants = []AddressGrant{}
 	}
 	return fms.request(ctx, http.MethodPut, "/setup/field/access", grants, nil)
+}
+
+// isTimeout says whether a request failed for taking too long.
+func isTimeout(err error) bool {
+	var timeout interface{ Timeout() bool }
+	return errors.As(err, &timeout) && timeout.Timeout()
+}
+
+// firstLine is the first line of an answer's text, cut short when long.
+func firstLine(data []byte) string {
+	text, _, _ := strings.Cut(strings.TrimSpace(string(data)), "\n")
+	text = strings.TrimSpace(text)
+	if len(text) > 200 {
+		text = text[:200] + "…"
+	}
+	return text
 }

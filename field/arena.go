@@ -43,10 +43,13 @@ const (
 	matchEndScoreDwellSec    = 3
 	postTimeoutSec           = 4
 	preLoadNextMatchDelaySec = 5
-	scheduledBreakDelaySec   = 5
 	earlyLateThresholdMin    = 2.5
 	MaxMatchGapMin           = 20
 )
+
+// scheduledBreakDelaySec is how long after the match before a scheduled break is loaded the break starts. A variable
+// only so that tests need not wait.
+var scheduledBreakDelaySec = 5
 
 // Progression of match states. What happens inside a match is the business of the game being played: while the
 // state is InMatch, Arena.PhaseIndex says which of the game's phases is running.
@@ -564,6 +567,10 @@ func (arena *Arena) LoadNextMatch(startScheduledBreak bool) error {
 		}
 		if scheduledBreak != nil {
 			arena.later(scheduledBreakDelaySec, func() {
+				if arena.CurrentMatch == nil || arena.CurrentMatch.Id != nextMatch.Id {
+					// Another match (a test match, say) was loaded meanwhile: the break belongs to the one before it.
+					return
+				}
 				if err := arena.StartTimeout(scheduledBreak.Description, scheduledBreak.DurationSec); err != nil {
 					log.Printf("Failed to start scheduled break timeout before match %d: %v", nextMatch.Id, err)
 				}

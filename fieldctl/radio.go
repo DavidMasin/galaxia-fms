@@ -180,7 +180,8 @@ var sha256Pattern = regexp.MustCompile(`(?i)\b[0-9a-f]{64}\b`)
 func FirmwareChecksum(imagePath, configured string) (string, error) {
 	if configured != "" {
 		if !sha256Pattern.MatchString(configured) || len(strings.TrimSpace(configured)) != 64 {
-			return "", fmt.Errorf("the checksum %q is not a SHA-256", configured)
+			return "", fmt.Errorf("the checksum %q is not a SHA-256 (64 hex digits): fix it in the mode's radio "+
+				"settings on Setup, or leave it empty to use the built-in one", configured)
 		}
 		return strings.ToLower(strings.TrimSpace(configured)), nil
 	}

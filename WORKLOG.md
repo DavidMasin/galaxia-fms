@@ -2657,3 +2657,12 @@ later in the other one, with the field app saying the old mode) or waited 20 s a
 come back with that firmware (up to the six minutes a flash may take) before it looks at the radio. The cancelled
 step's message now says the next change waits for it. Test: TestUndoWaitsForTheFlashItCancelled (fails on the old
 code).
+
+## 2026-12-10 Eighty-third pass: a radio that does not answer is looked for at every address
+
+Cancelled every other mode change (FMS → normal, FMS → FMS with driver stations, normal → FMS with driver stations)
+at each step and recovered by Undo and by starting it again. All recovered but one: FMS → normal cancelled while the
+radio took its access point settings. The radio reboots at normal mode's address, and an Undo started at once found
+no radio, then waited 20 s for it at FMS mode's address only and said it did not answer ("is it powered?"). A radio
+that does not answer is now looked for at every mode's address, for up to 90 s (a reboot's length), and the step
+goes on from what it finds. Test: TestUndoFindsARadioRebootingAtItsOldAddress (fails on the old code).

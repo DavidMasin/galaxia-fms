@@ -234,21 +234,27 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 		return err
 	}
 	current, currentAddress := controller.findRadio(ctx)
-	if current != nil && currentAddress == mode.Radio.Address && radioMatches(mode, current) == nil {
+	if current == nil {
+		// It may be rebooting: from a change a moment ago (back at the new mode's address) or from one cancelled
+		// while it took its settings (back at the old one). Every mode's address is asked until it answers.
+		controller.setDetail(step, "Looking for the radio", -1)
+		deadline := time.Now().Add(radioLookTime)
+		for current == nil && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(radioPollInterval):
+			}
+			current, currentAddress = controller.findRadio(ctx)
+		}
+		if current == nil {
+			return fmt.Errorf("the radio does not answer at any mode's address (%s); is it powered, and its "+
+				"cable in %s?", radioAddresses(profile), radioPortText(profile))
+		}
+	}
+	if currentAddress == mode.Radio.Address && radioMatches(mode, current) == nil {
 		controller.log(step, "The radio already runs %s at %s.", current.Version, currentAddress)
 		return errSkip
-	}
-	if current == nil {
-		// It may be rebooting from a change a moment ago.
-		controller.setDetail(step, "Looking for the radio", -1)
-		status, err := WaitForRadio(ctx, controller.Hardware.Radio(mode.Radio.Address), 20*time.Second,
-			func(status *RadioStatus) error { return radioMatches(mode, status) }, nil)
-		if err == nil {
-			controller.log(step, "The radio already runs %s.", status.Version)
-			return errSkip
-		}
-		return fmt.Errorf("the radio does not answer at any mode's address (%s); is it powered, and its "+
-			"cable in %s?", radioAddresses(profile), radioPortText(profile))
 	}
 	controller.log(step, "Found the radio at %s, running %s.", currentAddress, current.Version)
 	path, checksum, err := profile.Firmware(target)
@@ -296,6 +302,9 @@ func (controller *Controller) flashRadio(ctx context.Context, step *Step, target
 	controller.mutex.Unlock()
 	return nil
 }
+
+// radioLookTime is how long a radio that does not answer is looked for: long enough for it to finish a reboot.
+const radioLookTime = 90 * time.Second
 
 // flashTime is the longest a radio takes to flash a firmware image and come back.
 const flashTime = 6 * time.Minute

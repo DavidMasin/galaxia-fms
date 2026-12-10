@@ -390,3 +390,35 @@ func TestUndoWaitsForTheFlashItCancelled(t *testing.T) {
 	}
 	assert.Equal(t, "normal", controller.State().Mode)
 }
+
+// A change to normal mode cancelled while the radio takes its access point settings leaves it rebooting at normal
+// mode's address. Undo right after looks for it at every mode's address, not only FMS mode's, and finds it.
+func TestUndoFindsARadioRebootingAtItsOldAddress(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	controller.Refresh(t.Context())
+	hardware.mutex.Lock()
+	hardware.Speed = 20
+	hardware.mutex.Unlock()
+	assert.Nil(t, controller.Start("normal"))
+	configuring := func() bool {
+		for _, step := range controller.State().Change.Steps {
+			if step.Id == "radio-config" && step.State != StepPending {
+				return true
+			}
+		}
+		return false
+	}
+	if !assert.Eventually(t, configuring, 30*time.Second, 2*time.Millisecond) {
+		return
+	}
+	controller.Cancel()
+	hardware.mutex.Lock()
+	hardware.Speed = 200
+	hardware.mutex.Unlock()
+	if change := waitForChange(t, controller); change.State != "cancelled" {
+		t.Skipf("the change finished before the cancel (%s)", change.State)
+	}
+	assert.Nil(t, controller.Undo())
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Equal(t, "fms", controller.State().Mode)
+}

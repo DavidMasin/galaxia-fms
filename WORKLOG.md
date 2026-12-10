@@ -2834,3 +2834,21 @@ E-stop display showed "AUTONOMOUS E-STOPPED" and the Driver Station's control pa
 match was aborted. The radio box stays "----" without an access point to ask, as expected here. The alliance station
 display for R1 shows the second alliance's score during the match: R1's screen is the right-hand one of the wall, by
 design. No console errors. staticcheck reports only style findings (error string capitals, time.Since).
+
+## 2026-12-10 Hundred-and-second pass: saving the settings page
+
+Drove Setup → Settings in a browser: submitted the form unchanged (all 97 fields came back the same), then changed 53
+fields at once (every checkbox, number, select and plain text box that takes free text) and saved: all 53 stuck. Two
+fixes on the way:
+
+- A save that was refused part way through still changed the settings Galaxia was running with. The handler wrote
+  into the live settings as it read the form, so the fields read before the refusal (the event name, the game
+  selection, and more) took effect at once without being saved, and the next save of anything made them permanent.
+  Example: event name "Refused" with 99 playoff alliances showed "Number of alliances must be between 2 and 16." and
+  the page then said "Refused". The form is now read into a copy; the arena still takes the saved settings from the
+  database at the end. The one save allowed during a match, the game selection, still shows at once. Test:
+  TestARefusedSettingsSaveChangesNothing.
+- A team sign ID that was not a number was quietly saved as no sign. The eight IDs are now checked: empty means no
+  sign, otherwise 1 to 254 (the sign is at 10.0.100.<ID>), and anything else is refused with a message naming the
+  sign. This is checked before a new field profile would be created, so a refusal leaves nothing behind. Test:
+  TestTeamSignIdsAreChecked.

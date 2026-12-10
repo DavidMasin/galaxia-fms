@@ -62,26 +62,27 @@ const (
 )
 
 type Arena struct {
-	Bus              *bus.Bus
-	unknownDsLogged  logLimiter // When the log last said a team's status packets had no Driver Station to go to.
-	Games            *gamedef.Registry
-	Game             *gamedef.Game // The active game. Only refreshGame replaces it, and only in PreMatch.
-	Database         *model.Database
-	EventSettings    *model.EventSettings
-	accessPoint      network.AccessPoint
-	networkSwitch    *network.Switch
-	redSCC           *network.SCCSwitch
-	blueSCC          *network.SCCSwitch
-	Plc              plc.Plc
-	TbaClient        *partner.TbaClient
-	NexusClient      *partner.NexusClient
-	BlackmagicClient *partner.BlackmagicClient
-	CompanionClient  *partner.CompanionClient
-	Obs              *obs.Director
-	AllianceStations map[string]*AllianceStation
-	Displays         map[string]*Display
-	displayRevision  uint64
-	TeamSigns        *TeamSigns
+	Bus                   *bus.Bus
+	unknownDsLogged       logLimiter            // When the log last said a team's status packets had no Driver Station to go to.
+	waitingDriverStations waitingDriverStations // Driver Stations told to wait until their team is on the field.
+	Games                 *gamedef.Registry
+	Game                  *gamedef.Game // The active game. Only refreshGame replaces it, and only in PreMatch.
+	Database              *model.Database
+	EventSettings         *model.EventSettings
+	accessPoint           network.AccessPoint
+	networkSwitch         *network.Switch
+	redSCC                *network.SCCSwitch
+	blueSCC               *network.SCCSwitch
+	Plc                   plc.Plc
+	TbaClient             *partner.TbaClient
+	NexusClient           *partner.NexusClient
+	BlackmagicClient      *partner.BlackmagicClient
+	CompanionClient       *partner.CompanionClient
+	Obs                   *obs.Director
+	AllianceStations      map[string]*AllianceStation
+	Displays              map[string]*Display
+	displayRevision       uint64
+	TeamSigns             *TeamSigns
 	ScoringPanelRegistry
 	ArenaNotifiers
 	arenaLighting
@@ -1140,6 +1141,10 @@ func (arena *Arena) assignTeam(teamId int, station string) error {
 		arena.AllianceStations[station].Team = nil
 		return nil
 	}
+
+	// A Driver Station of the team that connected before its match was loaded was told to wait; it is let go now, so
+	// that it connects again and is taken into this station.
+	arena.waitingDriverStations.release(teamId)
 
 	// Load the team model. If it doesn't exist, enable anonymous operation.
 	team, err := arena.Database.GetTeamById(teamId)

@@ -2679,3 +2679,18 @@ digital inputs reach the Devices page, it gets the field state and clock) and th
 not exist answered 200 with the home page, so a script or device that asked for a wrong one took the page as an
 answer. Such a path is now a 404 with a JSON error naming it; other unknown pages still show the home page. Test:
 TestAnUnknownApiPathIsNotFound.
+
+## 2026-12-10 Eighty-sixth to eighty-ninth passes: matches end to end, an old database, partner timeouts
+
+Pass 86 bound a device's output to `match_state == 'running'` and ran a real test match (all stations bypassed):
+the output followed it over the HTTP transport. Pass 87 ran `go test -race -count=3 ./...` (no flaky tests) and bound
+a device input to R1's E-stop: pressing it during the countdown cancelled it ("an emergency stop is active (R1)").
+Pass 88 looked for a 141 ms arena pass logged once; three more countdown and E-stop runs did not repeat it (the
+container's CPU, most likely).
+
+Pass 89 built Galaxia from 2026-11-23 (5407677), made a database with it (teams, settings, a device, bindings) and
+opened it with main: everything is there and every page loads. The crawl found Setup → Team List's refresh from The
+Blue Alliance taking over a minute with no internet; the clients for The Blue Alliance and Nexus had no time limit,
+so on a venue's half-working internet a Setup page could wait for good, and the publish after each match left a
+request waiting behind it. They now share a client that gives up after 20 s. Galaxia itself stayed responsive while
+it waited (the TBA calls already run outside the arena's lock). Test: TestAPartnerThatNeverAnswersGivesUp.

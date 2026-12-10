@@ -602,7 +602,7 @@ func (client *TbaClient) getRequest(path string) (*http.Response, error) {
 	url := client.BaseUrl + path
 
 	// Make an HTTP GET request with the TBA auth headers.
-	httpClient := &http.Client{}
+	httpClient := partnerHttpClient
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
@@ -616,7 +616,7 @@ func (client *TbaClient) postRequest(resource string, action string, body []byte
 	path := fmt.Sprintf("/api/trusted/v1/event/%s/%s/%s", client.eventCode, resource, action)
 	signature := fmt.Sprintf("%x", md5.Sum(append([]byte(client.secret+path), body...)))
 
-	httpClient := &http.Client{}
+	httpClient := partnerHttpClient
 	request, err := http.NewRequest("POST", client.BaseUrl+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err

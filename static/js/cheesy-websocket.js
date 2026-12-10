@@ -49,16 +49,50 @@ var CheesyWebsocket = function (path, events, connectionEvents) {
     };
   }
 
+  // An operator's page (not a display, and not a page that shows the connection itself) says when it has lost the
+  // server, since anything pressed meanwhile is not sent. The banner waits a moment, so leaving the page or a quick
+  // reconnect does not flash it.
+  var warnWhenLost = !displayId && !(connectionEvents && connectionEvents.close);
+  var lostTimer = null;
+  var showLost = function (lost) {
+    if (!warnWhenLost) {
+      return;
+    }
+    clearTimeout(lostTimer);
+    var banner = document.getElementById("websocketLost");
+    if (!lost) {
+      if (banner) {
+        banner.remove();
+      }
+      return;
+    }
+    lostTimer = setTimeout(function () {
+      if (document.getElementById("websocketLost")) {
+        return;
+      }
+      banner = document.createElement("div");
+      banner.id = "websocketLost";
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2000;padding:8px 12px;text-align:center;" +
+        "font-weight:bold;background:#b02a37;color:#fff;";
+      banner.textContent = "Lost the connection to Galaxia; reconnecting. Nothing pressed on this page is sent " +
+        "until this goes away.";
+      document.body.appendChild(banner);
+    }, 1500);
+  };
+
   this.connect = function () {
     this.websocket = $.websocket(url, {
       open: function () {
         console.log("Websocket connected to the server at " + url + ".")
+        showLost(false);
         if (connectionEvents && connectionEvents.open) {
           connectionEvents.open();
         }
       },
       close: function () {
         console.log("Websocket lost connection to the server. Reconnecting in 3 seconds...");
+        showLost(true);
         if (connectionEvents && connectionEvents.close) {
           connectionEvents.close();
         }
@@ -69,6 +103,12 @@ var CheesyWebsocket = function (path, events, connectionEvents) {
   };
 
   this.send = function (type, data) {
+    if (this.websocket.readyState !== WebSocket.OPEN) {
+      // A browser drops what is sent on a closed connection without a word; say so instead.
+      console.log("Not sent, the connection to the server is down: " + type);
+      showLost(true);
+      return;
+    }
     this.websocket.send(type, data);
   };
 

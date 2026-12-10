@@ -258,7 +258,9 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 		return fmt.Errorf("%s", nonEmpty(problem.Error, response.Status))
 	}
 	if result != nil {
-		return json.Unmarshal(data, result)
+		if err := json.Unmarshal(data, result); err != nil {
+			return fmt.Errorf("what answers at %s is not the field app (its answer could not be read)", address)
+		}
 	}
 	return nil
 }

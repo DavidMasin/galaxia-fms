@@ -284,3 +284,14 @@ func TestABrokenFieldKeyRequestKeepsTheSavedKey(t *testing.T) {
 	assert.Equal(t, http.StatusOK, recorder.Code)
 	assert.Equal(t, "", a.settings.FieldKey)
 }
+
+func TestSomethingElseAtTheFieldAddressIsNamed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("<html>Galaxia FMS</html>"))
+	}))
+	defer server.Close()
+	a := testApp(t)
+	err := a.fieldRequestAt(context.Background(), strings.TrimPrefix(server.URL, "http://"), http.MethodGet,
+		"/api/state", nil, &struct{}{})
+	assert.ErrorContains(t, err, "is not the field app")
+}

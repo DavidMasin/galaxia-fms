@@ -59,6 +59,76 @@ func TestModeChangeToFmsAndBack(t *testing.T) {
 	assert.Equal(t, "normal", controller.State().Switch.LastMode)
 }
 
+func TestNormalModeTurnsDriverStationsAwayFromGalaxia(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	own, _ := hardware.DriverStationControl(t.Context())
+	assert.False(t, own)
+
+	// Galaxia keeps running in normal mode, but no driver station may connect to it.
+	assert.Nil(t, controller.Start("normal"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	states := map[string]string{}
+	for _, step := range change.Steps {
+		states[step.Id] = step.State
+	}
+	assert.Equal(t, StepDone, states["driver-stations"])
+	assert.True(t, controller.State().Fms.Running)
+	own, _ = hardware.DriverStationControl(t.Context())
+	assert.True(t, own)
+
+	// Back in FMS mode, Galaxia enables the robots again.
+	assert.Nil(t, controller.Start("fms"))
+	change = waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "driver-stations" {
+			assert.Equal(t, StepDone, step.State)
+		}
+	}
+	own, _ = hardware.DriverStationControl(t.Context())
+	assert.False(t, own)
+	assert.Equal(t, "fms", controller.State().Mode)
+}
+
+func TestNormalModeWithoutGalaxiaSkipsDriverStations(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	assert.Nil(t, controller.Start("normal"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "driver-stations" {
+			assert.Equal(t, StepSkipped, step.State)
+		}
+	}
+}
+
+func TestGalaxiaStartedInNormalModeTurnsDriverStationsAway(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	controller.Refresh(t.Context())
+	assert.Equal(t, "normal", controller.State().Mode)
+	assert.Nil(t, hardware.StartFms(t.Context()))
+	own, _ := hardware.DriverStationControl(t.Context())
+	assert.False(t, own)
+
+	controller.Refresh(t.Context())
+	own, _ = hardware.DriverStationControl(t.Context())
+	assert.True(t, own)
+	assert.Equal(t, "normal", controller.State().Mode)
+}
+
+func TestFmsModeRefreshLeavesDriverStationControlAlone(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	controller.Refresh(t.Context())
+	own, _ := hardware.DriverStationControl(t.Context())
+	assert.False(t, own)
+	assert.Equal(t, "fms", controller.State().Mode)
+}
+
 func TestDriverStationsInControlMode(t *testing.T) {
 	controller, hardware := simulatedController(t, "fms")
 	assert.Nil(t, controller.Start("fms"))

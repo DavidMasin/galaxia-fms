@@ -214,6 +214,26 @@ func (controller *Controller) plan(target string) []*Step {
 		})
 	}
 
+	if mode.Fms != "start" && mode.Fms != "stop" {
+		steps = append(steps, &Step{
+			Id: "driver-stations", Title: "Driver stations off Galaxia",
+			Detail: "Galaxia, if it is still running, turns driver stations away so none shows the FMS",
+			run: func(ctx context.Context, step *Step) error {
+				if !controller.Hardware.FmsRunning(ctx) {
+					return errSkip
+				}
+				err := controller.turnDriverStationsAway(ctx, step)
+				if err != nil && !errors.Is(err, errSkip) {
+					// The field works in this mode all the same; closing Galaxia keeps the driver stations off it.
+					controller.log(step, "Galaxia did not turn driver stations away (%s): close Galaxia FMS "+
+						"while in this mode.", shortError(err))
+					return errSkip
+				}
+				return err
+			},
+		})
+	}
+
 	steps = append(steps, &Step{
 		Id: "verify", Title: "Check everything", Detail: "The radio answers in the new mode",
 		run: func(ctx context.Context, step *Step) error {

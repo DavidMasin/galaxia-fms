@@ -54,7 +54,7 @@ What the modes are, as Vivid-Hosting describes them for a VH-109
 | Robot radio | linked to its team's SSID, which Galaxia sets per match | linked to the field VH-109 as at home |
 | Switch | each station port in its own VLAN (10 to 60), the access point port a trunk carrying them tagged and the field VLAN untagged | every port in the field VLAN, nothing tagged |
 | FMS computer | `10.0.100.5`, plus `192.168.69.5` to reach the radio in either mode | the same |
-| Galaxia FMS | started | left as it is |
+| Galaxia FMS | started | left as it is, but turning driver stations away |
 
 The field VLAN is VLAN 1 on David's ProCurve 1700-24 (the only VLAN its own address can be in), and VLAN 100 on
 a ProCurve with a command line. The FMS computer's port and the switch's own address stay in it in both modes, so the app never cuts
@@ -64,6 +64,12 @@ nothing about the modes is fixed in code.
 Which cable goes into which switch port is on Setup → Switch ports and on the first-run guide's Cables page: a table
 made from the profile (the ports, the internet ports once the internet is set up, and ports named on the Network tab)
 with each port's VLANs in each mode, so it always matches what the app sets.
+
+**Galaxia in normal mode.** Normal mode leaves Galaxia running if it was, but has it turn every driver station
+away (the same setting as below), and the field app keeps it that way while Galaxia runs in normal mode, even when
+Galaxia is started by hand. The FIRST Driver Station looks for an FMS at `10.0.100.5`, which a driver station
+computer with a field address (to see the field app) can reach in normal mode; without this it would connect, show
+FMS, and leave its robot for Galaxia to enable. Switching back to FMS mode turns the setting off again.
 
 ### FMS mode with the driver stations in control
 

@@ -3007,3 +3007,12 @@ checkboxes `R<hex(15+port)>`, and VLAN Port Config posting the whole table. A mo
 to the steps by hand. It refuses to take the FMS computer's port off VLAN 1. The default switch address is now
 10.0.100.3 (David's), and Setup has the page's password. Tests: fieldctl/hp1700web_test.go (a fake switch that
 enforces the session numbers and the page's rules).
+
+## 2026-12-11: Normal mode keeps driver stations off Galaxia
+
+David's FIRST Driver Station showed FMS in normal mode: the driver station PC now has a field address (10.0.100.20)
+to reach the field app, so it reached Galaxia, left running from FMS mode, at 10.0.100.5:1750. Switching to normal
+mode (any mode that leaves Galaxia as it is) now has a running Galaxia turn driver stations away (its "driver
+stations in control" setting), and each field app refresh in such a mode puts it back on if Galaxia was started by
+hand. A Galaxia that does not answer only logs it; the mode change still finishes. FMS mode's own step turns the
+setting off again. Tests: fieldctl/controller_test.go.

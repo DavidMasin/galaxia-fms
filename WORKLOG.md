@@ -2988,3 +2988,10 @@ team's radio. The field radio's password and each mode's firmware moved from Set
 the VH-109 takes them (8 to 16 letters and digits). Tests: fieldctl/robotradio_test.go (programmed once, the robot
 links in both modes in the simulated field; a new key reaches the access point), TestRadioTab, TestTeamWpaKey;
 clicked through in the simulated field app (save a key, give it to the field radio, switch to FMS mode, program).
+
+## 2026-12-11: Radio status read error on the normal-mode VH-109
+
+The field app's Connections panel failed on the VH-109 at 192.168.69.1 with "json: cannot unmarshal string into Go
+struct field RadioStatus.channel of type int": the ordinary VH-109 firmware sends `channel` as a string. The radio's
+status now takes its numbers (channel, teamNumber, signalNoiseRatio, bandwidthUsedMbps) as JSON numbers or strings;
+a string that is not a number (such as "auto") or null reads as 0. Test: fieldctl/radio_test.go.

@@ -743,7 +743,7 @@ async function loadSetup() {
 
 // bind makes an input that edits profile[path...].
 const switchDrivers = [
-  ["hp1700", "HP ProCurve 1700 (web page, read over SNMP)"],
+  ["hp1700", "HP ProCurve 1700 (set through its web page, checked over SNMP)"],
   ["procurve", "HP ProCurve with a command line (Telnet or SSH)"],
   ["manual", "Another switch, by hand"],
 ];
@@ -841,10 +841,12 @@ function renderSetup() {
           ? field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))
           : null),
     el("div", { class: "row" },
-      field("Address", bind(["switch", "address"], { placeholder: setup.profile.switch.driver === "hp1700" ? "192.168.2.10" : "10.0.100.3" })),
+      field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
       setup.profile.switch.driver === "procurve" ? field("Username", bind(["switch", "username"], { placeholder: "manager (often empty)" })) : null),
     setup.profile.switch.driver === "procurve"
-      ? el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password")) : null,
+      ? el("div", { class: "row" }, secret("switchPassword", "Password"), secret("switchEnable", "Enable password"))
+      : setup.profile.switch.driver === "hp1700"
+        ? el("div", { class: "row" }, secret("switchPassword", "Web page password (empty from the factory)")) : null,
     field("Model", bind(["switch", "model"])),
     el("div", { class: "inline" },
       el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
@@ -993,12 +995,13 @@ async function guide(step = 0) {
         "This computer gets " + fieldAddress(profile) + " on it in every mode."))],
     () => ["The switch", el("div", {},
       el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +
-        "so a mode change lists the clicks to make on that page, and the app reads the switch over SNMP to go on " +
-        "by itself once they are done. Its address from the factory is 192.168.2.10; this computer gets " +
-        "192.168.2.5 beside its field address to reach it. Keep SNMP on (it is from the factory)."),
+        "so a mode change sets the VLANs by filling in that page itself, then checks them over SNMP. If the page " +
+        "cannot be reached, it lists the clicks to make there instead. Its address from the factory is " +
+        "192.168.2.10; set it to 10.0.100.3 on its page (System, IP Address) so it is on the field network. " +
+        "Keep SNMP on (it is from the factory)."),
       field("Which switch", bind(["switch", "driver"], { choices: switchDrivers })),
       el("div", { class: "row" },
-        field("Address", bind(["switch", "address"], { placeholder: "192.168.2.10" })),
+        field("Address", bind(["switch", "address"], { placeholder: "10.0.100.3" })),
         field("SNMP read community", bind(["switch", "community"], { placeholder: "public" }))),
       el("div", { class: "inline" }, el("button", { class: "btn", onclick: identifySwitch }, "Identify the switch"),
         el("span", { class: "muted", id: "identify-result" })))],

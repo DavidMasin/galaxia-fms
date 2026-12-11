@@ -226,25 +226,37 @@ David's switch is a ProCurve 1700-24 (J9080A). Its Management and Configuration 
 nothing else to change it with: no command line, Telnet or SSH, and a read-only SNMP agent, on from the factory.
 So with the `hp1700` driver (Setup → Switch):
 
-- **A mode change lists the clicks** to make on the switch's page, in an order the page allows: first every VLAN
-  gets the ports it gains (VLANs → VLAN Setup), then each port's PVID (VLANs → VLAN Port Config: the VLAN of the
-  untagged frames it receives), and only then do ports leave the VLANs they are no longer in, since the guide says
-  a port cannot leave VLAN 1 before its PVID changes. The app reads the switch's VLANs over SNMP (Q-BRIDGE-MIB) to
-  list only what differs, and **goes on by itself** once the switch has them; **Done** on the step goes on without
-  that. With nothing to change (moving between FMS mode and its driver stations' variant, say) the step is skipped.
+- **A mode change sets the VLANs on the switch's page itself** (`fieldctl/hp1700web.go`), sending the same forms a
+  browser does, in an order the page allows: first every VLAN gets the ports it gains (VLANs → VLAN Setup, adding
+  the VLAN when the switch does not have it), then each port's PVID, VLAN Aware and Packet Type All (VLANs → VLAN
+  Port Config: the PVID is the VLAN of the untagged frames it receives), and only then do ports leave the VLANs they
+  are no longer in, since a port cannot leave VLAN 1 before its PVID changes. It reads each page back after Apply,
+  then checks the whole layout over SNMP (Q-BRIDGE-MIB). It refuses a layout that would take the FMS computer's port
+  off VLAN 1, which would cut the app off from the switch.
+- **If the page cannot be driven** (wrong password, page unreachable, the switch did not keep a change, or SNMP
+  still reads something different), the step says why and **falls back to the clicks**: the app lists only what
+  differs and **goes on by itself** once the switch has them; **Done** on the step goes on without that. With
+  nothing to change (moving between FMS mode and its driver stations' variant, say) the step is skipped.
+- **How the page works** (read from David's 1700-24 on 2026-12-11): the browser makes up its own session number,
+  a cookie `seid`, and logs in with `POST /login.html` `password=...`; every form posts to its page with a
+  `?session=N` that the switch bumps with each page it serves, so each form goes to the address its page just gave.
+  A VLAN is opened by its place in the VLAN Setup list, not its number, and its member ports are checkboxes named
+  `R` and 15+port in hex (port 1 `R10`, port 24 `R27`). VLAN Port Config posts the whole table at once.
 - **The field network is VLAN 1.** "The switch management interface is on VLAN 1 (this cannot be changed)", so the
   FMS computer's port must be in VLAN 1 to reach the switch at all; the access point's port carries VLAN 1
   untagged and the stations' VLANs tagged. A profile made before the app knew the switch was moved from VLAN 100
   to VLAN 1 when it was first loaded, and choosing the driver on Setup does the same.
-- **Its address** stays 192.168.2.10 from the factory: the FMS computer gets 192.168.2.5 beside its field address
-  to reach it (from a port in VLAN 1). Setting another address on its page (System → IP Address) works too; put it
-  on Setup. The password is the page's own; the app never logs in to the page.
+- **Its address** is 192.168.2.10 from the factory; this field's switch is set to 10.0.100.3 (System → IP Address,
+  VLAN 1), on the field network, which is the default on Setup. A profile that still has a 192.168.2.x address
+  gives the FMS computer 192.168.2.5 beside its field address to reach it. The page's password goes on Setup
+  (empty from the factory); the app logs in to the page with it to set the VLANs.
 - **The network map** reads each port's link and the MAC addresses learned on it over SNMP (IF-MIB and the bridge
   MIBs). On the map, a port cannot be switched off (the guide has no way to) or follow a team (that would need
-  clicks before every match); everything else works, and a port's network rule is a list of clicks too, marked done
-  once the switch has it.
-- **Not yet seen on the switch itself:** whether it answers SNMP v2c with the read community `public`, and that a
-  port in several VLANs sends its PVID's VLAN untagged and the others tagged (the access point's trunk relies on
+  a change on the page before every match); everything else works, and a port's network rule is set on the page
+  too (or, when that fails, shown as clicks and marked done once the switch has it).
+- **Not yet seen on the switch itself:** an Apply sent by the app (the pages were read, nothing applied), whether
+  it answers SNMP v2c with the read community `public`, and that a port in several VLANs sends its PVID's VLAN
+  untagged and the others tagged (the access point's trunk relies on
   it; the guide does not say). The SNMP check reports a trunk that sends a station's VLAN untagged.
 
 ### The switch: HP ProCurve with a command line

@@ -509,8 +509,7 @@ func (sw *simulatedSwitch) Identify(ctx context.Context) (*SwitchIdentity, error
 		" Software revision  : N.11.25\n"), nil
 }
 
-// simulatedHP1700 is a pretend ProCurve 1700: the app cannot set it, so a mode change shows the clicks and waits, and
-// a pretend person makes them a little later, which the app then reads as it would over SNMP.
+// simulatedHP1700 is a pretend ProCurve 1700, set through its pretend page and read as it would be over SNMP.
 type simulatedHP1700 struct {
 	simulatedSwitch
 }
@@ -522,14 +521,25 @@ func (sw *simulatedHP1700) Commands(modeId string) []string {
 	return HP1700Steps(sw.sim.Profile, modeId, nil)
 }
 
+// Apply sets the pretend switch the way the real one is set, through its page, unless the pretend page is down
+// (simulatedHP1700ByHand), when a pretend person makes the clicks a little later.
 func (sw *simulatedHP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
 	sw.sim.mutex.Lock()
 	defer sw.sim.mutex.Unlock()
+	if !simulatedHP1700ByHand {
+		log("Setting the VLANs on the switch's page (simulated).")
+		sw.sim.switchMode, sw.sim.handMode = modeId, ""
+		log("Set on the switch's page and checked over SNMP.")
+		return nil
+	}
 	if sw.sim.handMode != modeId {
 		sw.sim.handMode, sw.sim.handDone = modeId, time.Now().Add(sw.sim.wait(simulatedHandWait))
 	}
 	return ErrManualStep
 }
+
+// simulatedHP1700ByHand makes the pretend 1700's page unreachable, so that a change falls back to the steps by hand.
+var simulatedHP1700ByHand = false
 
 func (sw *simulatedHP1700) ManualSteps(ctx context.Context, modeId string) []string {
 	return HP1700Steps(sw.sim.Profile, modeId, sw.vlans())

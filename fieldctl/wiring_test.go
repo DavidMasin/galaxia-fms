@@ -32,7 +32,7 @@ func TestWiringFollowsTheProfile(t *testing.T) {
 		wiring.Modes[2].Id})
 	assert.Contains(t, wiring.OtherPorts, "VLAN 1")
 	notes := strings.Join(wiring.Notes, " ")
-	assert.Contains(t, notes, "192.168.2.10) is in VLAN 1")
+	assert.Contains(t, notes, "10.0.100.3) is in VLAN 1")
 	assert.Contains(t, notes, "10.TE.AM.5")
 
 	// Without the internet set up, ports 22 and 23 are not cabled.

@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -33,6 +34,73 @@ type RadioStatus struct {
 	Mode           string          `json:"mode"`
 	TeamNumber     int             `json:"teamNumber"`
 	NetworkStatus6 *RadioLinkState `json:"networkStatus6"`
+}
+
+// Firmware versions differ in sending numbers as JSON numbers or as strings (the ordinary VH-109 firmware sends
+// "channel" as a string, sometimes a word such as "auto"), so the status's numbers take either; a string that is
+// not a number reads as 0.
+type radioNumber int
+
+func (number *radioNumber) UnmarshalJSON(data []byte) error {
+	value, err := parseRadioNumber(data)
+	*number = radioNumber(int(value))
+	return err
+}
+
+type radioFloat float64
+
+func (number *radioFloat) UnmarshalJSON(data []byte) error {
+	value, err := parseRadioNumber(data)
+	*number = radioFloat(value)
+	return err
+}
+
+func (status *RadioStatus) UnmarshalJSON(data []byte) error {
+	type plain RadioStatus
+	lenient := struct {
+		*plain
+		Channel    radioNumber `json:"channel"`
+		TeamNumber radioNumber `json:"teamNumber"`
+	}{plain: (*plain)(status)}
+	if err := json.Unmarshal(data, &lenient); err != nil {
+		return err
+	}
+	status.Channel, status.TeamNumber = int(lenient.Channel), int(lenient.TeamNumber)
+	return nil
+}
+
+func (link *RadioLinkState) UnmarshalJSON(data []byte) error {
+	type plain RadioLinkState
+	lenient := struct {
+		*plain
+		SignalNoiseRatio  radioNumber `json:"signalNoiseRatio"`
+		BandwidthUsedMbps radioFloat  `json:"bandwidthUsedMbps"`
+	}{plain: (*plain)(link)}
+	if err := json.Unmarshal(data, &lenient); err != nil {
+		return err
+	}
+	link.SignalNoiseRatio, link.BandwidthUsedMbps = int(lenient.SignalNoiseRatio), float64(lenient.BandwidthUsedMbps)
+	return nil
+}
+
+func parseRadioNumber(data []byte) (float64, error) {
+	text := strings.TrimSpace(string(data))
+	if text == "null" || text == "" {
+		return 0, nil
+	}
+	if strings.HasPrefix(text, `"`) {
+		if err := json.Unmarshal(data, &text); err != nil {
+			return 0, err
+		}
+		value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+		if err != nil {
+			return 0, nil
+		}
+		return value, nil
+	}
+	var value float64
+	err := json.Unmarshal(data, &value)
+	return value, err
 }
 
 // RadioLinkState is one wireless network on the radio.

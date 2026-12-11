@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"reflect"
 	"strings"
@@ -378,6 +379,11 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	}
 	fms := FmsView{Running: controller.Hardware.FmsRunning(ctx), Url: profile.Fms.Url,
 		DriverStationUrl: profile.Fms.DriverStationUrl}
+	if m := profile.Modes[mode]; m != nil && !usesGalaxiaStations(m) && fms.Running && !controller.Busy() {
+		// Galaxia can be started by hand, or kept from before, in a mode without it: it must not take the driver
+		// stations, which would show the FMS and wait for it to enable their robots.
+		_ = controller.turnDriverStationsAway(ctx, nil)
+	}
 	var health []StationHealth
 	var clients *FmsClients
 	matchRunning := false
@@ -443,6 +449,29 @@ func (controller *Controller) Refresh(ctx context.Context) {
 // known yet (nil) is given the benefit of the doubt.
 func usesGalaxiaStations(mode *ModeConfig) bool {
 	return mode == nil || mode.Fms == "start"
+}
+
+// turnDriverStationsAway has a running Galaxia turn every driver station away, in a mode that does not use it. The
+// FIRST Driver Station looks for an FMS at the field computer's address, which in normal mode it can still reach
+// (the driver station computers keep a field address to see the field app), and would show the FMS and leave its
+// robot for Galaxia to enable. Turned away, it runs on its own. step, when set, is the mode change's step to log to.
+func (controller *Controller) turnDriverStationsAway(ctx context.Context, step *Step) error {
+	own, err := controller.Hardware.DriverStationControl(ctx)
+	if err != nil {
+		return err
+	}
+	if own {
+		return errSkip
+	}
+	if err = controller.Hardware.SetDriverStationControl(ctx, true); err != nil {
+		return err
+	}
+	if step != nil {
+		controller.log(step, "Galaxia turns driver stations away; each one enables its own robot.")
+	} else {
+		log.Println("Galaxia is running in a mode without it: driver stations are now turned away from it.")
+	}
+	return nil
 }
 
 // stationsInUse keeps the stations Galaxia's health is about in a mode: all of them where the mode uses Galaxia's

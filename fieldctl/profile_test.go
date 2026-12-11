@@ -40,13 +40,13 @@ func TestOldProfileBecomesHP1700(t *testing.T) {
 	}
 	assert.Equal(t, "hp1700", loaded.Switch.Driver)
 	assert.Equal(t, "HP ProCurve 1700-24", loaded.Switch.Model)
-	assert.Equal(t, "192.168.2.10", loaded.Switch.Address)
+	assert.Equal(t, "10.0.100.3", loaded.Switch.Address)
 	fms := loaded.Modes["fms"].Switch.Ports
 	assert.Equal(t, PortVlans{Untagged: 1, Tagged: []int{10, 20, 30, 40, 50, 60}}, fms["ap"])
 	assert.Equal(t, PortVlans{Untagged: 1}, fms["fms"])
 	assert.Equal(t, PortVlans{Untagged: 10}, fms["red1"])
 	assert.Equal(t, PortVlans{Untagged: 1}, loaded.Modes["normal"].Switch.Ports["red1"])
-	assert.Contains(t, loaded.Modes["fms"].Address.Extra, "192.168.2.5/255.255.255.0")
+	assert.NotContains(t, loaded.Modes["fms"].Address.Extra, "192.168.2.5/255.255.255.0")
 	assert.Nil(t, loaded.Validate())
 	// Once is enough: a profile someone changed afterwards is left alone.
 	again, _ := LoadProfile(path)

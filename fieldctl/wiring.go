@@ -121,7 +121,7 @@ func (profile *Profile) Wiring() Wiring {
 			"spare port there reaches Galaxia and the switch's page.", nonZero(field, 1))
 		wiring.Notes = append(wiring.Notes, fmt.Sprintf("The switch's own address (%s) is in VLAN %d only, so "+
 			"this computer reaches its page from its own port, in every mode.",
-			nonEmpty(profile.Switch.Address, "192.168.2.10"), nonZero(field, 1)))
+			nonEmpty(profile.Switch.Address, "10.0.100.3"), nonZero(field, 1)))
 	} else {
 		wiring.OtherPorts = "The app leaves every other port as it is."
 	}

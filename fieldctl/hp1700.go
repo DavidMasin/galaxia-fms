@@ -1,8 +1,9 @@
 // The HP ProCurve 1700 series (1700-8 J9079A, 1700-24 J9080A): web-managed switches with no command line, Telnet or
 // SSH. Their Management and Configuration Guide (July 2009) gives them a web page, behind a password with no
-// username, and a read-only SNMP agent, on by default. So the app cannot set their VLANs: it shows the clicks on
-// the switch's own page, in the order the page allows, and reads the switch over SNMP to see the ports and MAC
-// addresses for the network map, and to check the VLANs once they are set, which ends the wait by itself.
+// username, and a read-only SNMP agent, on by default. So the app sets their VLANs by sending the forms of that page
+// the way a browser does (hp1700web.go), and reads the switch over SNMP to see the ports and MAC addresses for the
+// network map and to check the VLANs once they are set. When the page cannot be driven, it shows the clicks on the
+// switch's own page, in the order the page allows, and the SNMP check ends the wait by itself.
 //
 // What the guide says about VLANs, which the steps follow:
 //   - VLANs → VLAN Setup creates up to 64 802.1Q VLANs (1 to 4094) and ticks the ports that are members of each.
@@ -35,6 +36,8 @@ type HP1700 struct {
 	profile *Profile
 	// Reads the switch over SNMP; a test replaces it.
 	snmp func(ctx context.Context) (snmpReader, error)
+	// Drives the switch's web page; nil makes a new visit each time. A test sets it.
+	web *hp1700Web
 }
 
 // snmpReader is the part of an SNMP client the driver uses.
@@ -97,9 +100,40 @@ func (driver *HP1700) Commands(modeId string) []string {
 	return HP1700Steps(driver.profile, modeId, nil)
 }
 
-// Apply cannot set anything: the steps are done by hand.
+// Apply sets the VLANs through the switch's web page (hp1700web.go), then checks them over SNMP. When the page
+// cannot be driven, it says why and falls back to the steps done by hand.
 func (driver *HP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
-	return ErrManualStep
+	want := hp1700Layout(driver.profile, modeId)
+	if len(want) == 0 {
+		return ErrManualStep
+	}
+	var keep []int
+	if port, ok := driver.profile.Switch.Ports["fms"]; ok && port > 0 {
+		keep = append(keep, port)
+	}
+	web := driver.web
+	if web == nil {
+		web = newHP1700Web(driver.profile.Switch.Address, driver.profile.Switch.Password, nil, log)
+	} else {
+		web.log = log
+	}
+	log(fmt.Sprintf("Setting the VLANs on the switch's page at %s.", driver.profile.Switch.Address))
+	if err := applyHP1700(ctx, web, want, keep); err != nil {
+		log(fmt.Sprintf("Could not set them on the switch's page: %v. Showing the steps to do by hand.", err))
+		return ErrManualStep
+	}
+	differences, err := driver.Verify(ctx, modeId)
+	switch {
+	case err != nil:
+		log(fmt.Sprintf("Set on the switch's page (it read them back); SNMP did not answer to check: %v", err))
+	case differences != "":
+		log(fmt.Sprintf("Set on the switch's page, but SNMP still reads: %s. Showing the steps to do by hand.",
+			differences))
+		return ErrManualStep
+	default:
+		log("Set on the switch's page and checked over SNMP.")
+	}
+	return nil
 }
 
 // ManualSteps is the clicks still to do, worked out from what the switch has now when it can be read.
@@ -570,8 +604,10 @@ func (profile *Profile) UseHP1700() bool {
 	}
 	set(&profile.Switch.Model, "HP ProCurve 1700-24")
 	set(&profile.Switch.Driver, "hp1700")
-	if profile.Switch.Address == "" || profile.Switch.Address == "10.0.100.3" {
-		set(&profile.Switch.Address, "192.168.2.10")
+	// The field's address for the switch. From the factory it is 192.168.2.10, which its page changes (System →
+	// IP); David's is 10.0.100.3, on the field network. An address set by hand is kept.
+	if profile.Switch.Address == "" {
+		set(&profile.Switch.Address, "10.0.100.3")
 	}
 	for _, mode := range profile.Modes {
 		fms, ok := mode.Switch.Ports["fms"]

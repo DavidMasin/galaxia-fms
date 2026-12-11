@@ -128,7 +128,7 @@ func TestHP1700StepsFromTheFactory(t *testing.T) {
 
 func TestHP1700StepsWithoutSnmp(t *testing.T) {
 	steps := strings.Join(HP1700Steps(hp1700Profile(), "fms", nil), "\n")
-	assert.Contains(t, steps, "Open http://192.168.2.10/")
+	assert.Contains(t, steps, "Open http://10.0.100.3/")
 	assert.Contains(t, steps, "Modify VLAN 1 (FIELD): its ports are exactly 7-24")
 	assert.Contains(t, steps, "Modify VLAN 10 (RED1): its ports are exactly 1,7")
 }
@@ -245,6 +245,8 @@ func TestSwitchReadBeatsRememberedMode(t *testing.T) {
 // The pretend field with a 1700 is set by hand like the real one: the change shows the clicks, waits, and goes on
 // once the pretend person has made them, which it reads as it would over SNMP.
 func TestSimulatedHP1700IsSetByHand(t *testing.T) {
+	simulatedHP1700ByHand = true
+	t.Cleanup(func() { simulatedHP1700ByHand = false })
 	controller, hardware := simulatedController(t, "normal")
 	hardware.Profile.UseHP1700()
 	switchPollInterval = 20 * time.Millisecond
@@ -270,4 +272,23 @@ func TestSimulatedHP1700IsSetByHand(t *testing.T) {
 	assert.Equal(t, "", differences)
 	differences, _ = hardware.Switch().(ManualSwitchDriver).Verify(t.Context(), "normal")
 	assert.NotEqual(t, "", differences)
+}
+
+// The pretend 1700 is set through its page like the real one: no waiting for a person.
+func TestSimulatedHP1700IsSetThroughItsPage(t *testing.T) {
+	controller, hardware := simulatedController(t, "normal")
+	hardware.Profile.UseHP1700()
+	assert.Nil(t, controller.Start("fms"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "done", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "switch" {
+			log := strings.Join(step.Log, "\n")
+			assert.Contains(t, log, "Set on the switch's page")
+			assert.NotContains(t, log, "Waiting for the VLANs to be set by hand")
+		}
+	}
+	differences, err := hardware.Switch().(ManualSwitchDriver).Verify(t.Context(), "fms")
+	assert.Nil(t, err)
+	assert.Equal(t, "", differences)
 }

@@ -2995,3 +2995,15 @@ The field app's Connections panel failed on the VH-109 at 192.168.69.1 with "jso
 struct field RadioStatus.channel of type int": the ordinary VH-109 firmware sends `channel` as a string. The radio's
 status now takes its numbers (channel, teamNumber, signalNoiseRatio, bandwidthUsedMbps) as JSON numbers or strings;
 a string that is not a number (such as "auto") or null reads as 0. Test: fieldctl/radio_test.go.
+
+## 2026-12-11: The field app sets the ProCurve 1700's VLANs through its web page
+
+David asked why the switch VLANs were still set by hand. The 1700-24 has no command line and read-only SNMP, so the
+field app now sends the switch's own web forms the way a browser does (fieldctl/hp1700web.go). The pages were read
+from David's switch at 10.0.100.3 (read-only; nothing applied): a client-made `seid` cookie, `POST /login.html`,
+forms posting to `?session=N` from the page just served, VLANs opened by their place in the VLAN Setup list, member
+checkboxes `R<hex(15+port)>`, and VLAN Port Config posting the whole table. A mode change adds ports, sets PVIDs
+(VLAN aware, Packet Type All), then removes ports, reads each page back and checks over SNMP; any failure falls back
+to the steps by hand. It refuses to take the FMS computer's port off VLAN 1. The default switch address is now
+10.0.100.3 (David's), and Setup has the page's password. Tests: fieldctl/hp1700web_test.go (a fake switch that
+enforces the session numbers and the page's rules).

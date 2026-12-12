@@ -159,13 +159,16 @@ A Pi that already has HAT lines keeps them untouched. Running the installer agai
 ## 5. Check it
 
 After the restart, on the Pi (it now also answers at 10.TE.AM.2, for team 5987 that is `ssh systemcore@10.59.87.2`
-once your computer has an address in 10.59.87.x; `systemcore.local` keeps working):
+once your computer has an address in 10.59.87.x; the image's own name keeps working, `robot.local` on the
+Limelight image and `systemcore.local` on the older FIRST alpha one):
 
     galaxia-sc check
 
 It prints a line for each thing the robot needs: the image, the five buses, the HAT and the CANivore, the team
 address, the Driver Station link and the voltage. Every failure says what to do. With no device powered on a bus,
-"has heard nothing yet" is expected. `galaxia-sc status` is the short version.
+"has heard nothing yet" is expected. `galaxia-sc status` is the short version. `sudo galaxia-sc report` is the
+long one: the check, then the interfaces, kernel messages and logs behind it, to send to whoever is helping. A
+prepared card's `check.txt` holds that report.
 
 ## 6. Robot code
 
@@ -175,6 +178,15 @@ address, the Driver Station link and the voltage. Every failure says what to do.
   serial number. `galaxia-sc check` prints what the plugged-in CANivore tells the Pi about itself.
 - Deploy as before. Once the Pi is behind the radio, the deploy finds it at 10.TE.AM.2.
 - The kit leaves the Pi's hostname alone, because the image reads its own team number from it.
+- **Phoenix Tuner X shows no devices until a robot program runs on this card.** Tuner X does not read the CAN
+  buses itself: it asks the Phoenix diagnostics server, which is part of a robot program that uses Phoenix
+  (port 1250). The image has none of its own, so a freshly made card shows an empty list however good the wiring
+  is. Deploy the robot code to the new card first; a card that already worked has it from before. The program
+  must be built with the WPILib and Phoenix versions that go with the image on the card: one built for an older
+  image can stop at start (`journalctl -u robot -n 60`). The check's "Robot program and Phoenix Tuner X" part
+  says which of these it is.
+- To see whether devices are on a bus without any robot program: `candump can_s0` (or `can_s1`) prints their
+  frames, and the check counts the frames each bus has received.
 
 ## 7. Behind the robot radio
 
@@ -250,6 +262,8 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | Robot program restarts with a CAN `ioctl` error | A SystemCore bus is missing: `systemctl status can-bringup` |
 | Motors never enable, Driver Station shows enabled | `robot_heartbeat` is not loaded or `/dev/mrccan` is missing: the check says which |
 | The Driver Station went to E-stop and stays there | Space or Enter was pressed. `sudo systemctl restart robot` clears it |
+| Phoenix Tuner X lists no devices | No robot program on the card, or it is not running: Tuner X gets its list from the robot program (port 1250). See "Robot code" above. If the check shows the bus receiving frames, the wiring and the kit are fine |
+| A CANivore is on USB but the check says it has no CAN interface | The image on the card has no `canivore_usb` driver. Put the devices on a HAT bus, or use an image that has the driver |
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |

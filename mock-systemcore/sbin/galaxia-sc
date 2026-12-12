@@ -7,6 +7,7 @@
 #   sudo galaxia-sc apply       restart the kit's services after editing /etc/galaxia-systemcore.conf
 #   galaxia-sc voltage          where the battery voltage comes from right now
 #   galaxia-sc logs             what the kit's services wrote since boot
+#   sudo galaxia-sc report      the check plus the raw facts behind it, to send to whoever is helping
 
 CONF="${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}"
 SBIN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -87,17 +88,13 @@ check() {
   else
     fail "no robot_heartbeat kernel module: this is not the FIRST SystemCore image, or its kernel was replaced"
   fi
-  for unit in mrccomm robot; do
-    if systemctl cat "$unit.service" >/dev/null 2>&1; then
-      if active "$unit"; then
-        pass "$unit.service is running"
-      else
-        warn "$unit.service is not running ($(systemctl is-active "$unit" 2>/dev/null))"
-      fi
-    else
-      warn "$unit.service does not exist here"
-    fi
-  done
+  if ! systemctl cat mrccomm.service >/dev/null 2>&1; then
+    warn "mrccomm.service does not exist here"
+  elif active mrccomm; then
+    pass "mrccomm.service is running"
+  else
+    warn "mrccomm.service is not running ($(systemctl is-active mrccomm 2>/dev/null))"
+  fi
   if [ -e /etc/modules-load.d/robot_heartbeat.conf ]; then
     warn "/etc/modules-load.d/robot_heartbeat.conf loads the module too early: delete it"
   fi
@@ -160,8 +157,11 @@ check() {
     if [ -n "$interface" ]; then
       pass "a CANivore is on USB as $interface ($(cat "/sys/class/net/$interface/operstate" 2>/dev/null)), $(cat \
         "/sys/class/net/$interface/statistics/rx_packets" 2>/dev/null) frames received"
+    elif modinfo canivore_usb >/dev/null 2>&1; then
+      warn "a CANivore is on USB but has no CAN interface: its driver did not start (sudo modprobe canivore_usb)"
     else
-      warn "a CANivore is on USB but has no CAN interface: its driver did not start (lsmod | grep canivore)"
+      warn "a CANivore is on USB but this image has no canivore_usb driver, so it has no CAN interface"
+      note "whether the robot program still reaches it shows in its log: journalctl -u robot | grep -i canivore"
     fi
     note "USB says: ${product:-no product text}, serial ${serial:-unknown}"
   done < <(canivores)
@@ -212,6 +212,32 @@ check() {
     esac
   done
 
+  section "Robot program and Phoenix Tuner X"
+  # Tuner X does not look at the CAN buses itself. It asks the Phoenix diagnostics server, which is part of a
+  # robot program that uses Phoenix and listens on port 1250. A card with no robot program shows it no devices.
+  local program="${ROBOT_COMMAND:-/home/systemcore/robotCommand}" tuner=0
+  case " $ports " in *" 1250 "*) tuner=1 ;; esac
+  if [ ! -e "$program" ]; then
+    warn "no robot program is on this card ($program is missing): deploy the robot code to it"
+    note "Phoenix Tuner X lists CAN devices only while a robot program that uses Phoenix runs here"
+  elif active robot; then
+    pass "robot.service is running"
+    if [ "$tuner" = 0 ]; then
+      warn "port 1250 is not open: the robot program runs no Phoenix diagnostics, so Tuner X lists no devices"
+      note "it opens once the program creates a Phoenix device or CANBus; a program that keeps restarting never gets there"
+    fi
+  else
+    fail "a robot program is deployed but robot.service is not running ($(systemctl is-active robot 2>/dev/null))"
+    note "its last lines (a program built for another WPILib or Phoenix version than this image's stops here):"
+    journalctl -u robot -n 6 --no-pager -o cat 2>/dev/null | cut -c1-200 | sed 's/^/          /'
+  fi
+  [ "$tuner" = 1 ] && pass "port 1250 is open: Phoenix Tuner X can list the devices the robot program sees"
+  local restarts
+  restarts="$(systemctl show robot -p NRestarts --value 2>/dev/null)"
+  if [ "${restarts:-0}" -gt 2 ] 2>/dev/null; then
+    warn "robot.service has restarted $restarts times since boot: journalctl -u robot -n 60"
+  fi
+
   section "Battery voltage"
   if [ ! -x "$AGENT" ]; then
     fail "$AGENT is missing: install the kit from a release zip, which has it"
@@ -261,6 +287,35 @@ check() {
   echo
   echo "$passes ok, $warnings warnings, $failures failures"
   [ "$failures" = 0 ]
+}
+
+# The check, then the raw facts it was made from. Arguments: none.
+report() {
+  check
+  local name
+  section "Raw: CAN interfaces"
+  for name in /sys/class/net/can*; do
+    [ -e "$name" ] && ip -details -statistics link show "$(basename "$name")" 2>&1
+  done
+  section "Raw: kernel messages about CAN, SPI and USB CAN adapters"
+  dmesg 2>/dev/null | grep -iE 'mcp25|spi|can_s|canivore|heartbeat|can:|vcan' | tail -n 60
+  section "Raw: modules and USB"
+  lsmod 2>/dev/null | grep -iE '^(can|vcan|mcp25|robot_heartbeat|canivore|spi)' | awk '{print $1}' | tr '\n' ' '
+  echo
+  for name in /sys/bus/usb/devices/*; do
+    [ -r "$name/idVendor" ] && echo "usb $(cat "$name/idVendor"):$(cat "$name/idProduct") $(cat "$name/product" 2>/dev/null)"
+  done
+  section "Raw: boot configuration"
+  cat /etc/galaxia-systemcore.hat 2>/dev/null
+  tr -d '\0' </proc/cmdline 2>/dev/null
+  echo
+  section "Raw: services"
+  systemctl --no-pager --no-legend list-units 'can-bringup*' 'galaxia*' 'robot*' 'mrccomm*' 'limelight_canbus*' 2>&1
+  systemctl --no-pager --failed --no-legend 2>&1 | head -n 20
+  section "Raw: logs since boot"
+  journalctl -b --no-pager -o short -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage 2>&1 | tail -n 60
+  journalctl -b --no-pager -o short -u robot 2>&1 | tail -n 80
+  journalctl -b --no-pager -o short -u mrccomm 2>&1 | tail -n 20
 }
 
 status() {
@@ -324,16 +379,22 @@ case "${1:-}" in
       mkdir -p "$place"
       mount "$2" "$place" && mounted=yes
     fi
-    [ -d "$(dirname "$place/$3")" ] && check >"$place/$3" 2>&1
+    [ -d "$(dirname "$place/$3")" ] && report >"$place/$3" 2>&1
     sync
     [ -n "$mounted" ] && umount "$place"
     systemctl disable galaxia-sc-firstcheck.service 2>/dev/null
+    ;;
+  report)
+    need_root "$@"
+    report 2>&1 | tee /tmp/galaxia-report.txt
+    echo
+    echo "Also saved as /tmp/galaxia-report.txt"
     ;;
   logs)
     journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage
     ;;
   *)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

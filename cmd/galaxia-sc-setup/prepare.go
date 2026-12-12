@@ -88,9 +88,11 @@ This folder makes the Raspberry Pi set itself up the first time it starts from t
 
   setup.txt   the team number and the CAN HAT's crystal: change them before the first start if needed
   setup.log   appears after the first start: what the setup did
-  check.txt   appears about a minute after the second start: the kit's check of CAN, address and voltage
+  check.txt   appears about a minute after the second start: the kit's check of CAN, address and voltage,
+              then the interfaces, kernel messages and logs behind it
 
 Put the card in the Pi and power it. It restarts by itself once (about a minute), then it is ready.
+Then deploy the robot code to it: Phoenix Tuner X lists CAN devices only while a robot program runs on the card.
 If setup.log never appears, see "If the Pi starts as if nothing was done" in the kit's README.
 `
 

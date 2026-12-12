@@ -3016,3 +3016,15 @@ mode (any mode that leaves Galaxia as it is) now has a running Galaxia turn driv
 stations in control" setting), and each field app refresh in such a mode puts it back on if Galaxia was started by
 hand. A Galaxia that does not answer only logs it; the mode change still finishes. FMS mode's own step turns the
 setting off again. Tests: fieldctl/controller_test.go.
+
+## 2026-12-12: Mock SystemCore: why Tuner X showed no devices on a new card
+
+David's first prepared card showed no CAN devices in Phoenix Tuner X, while his older hand-made card did. From his
+July bring-up notes and the image itself: Tuner X gets its device list from the Phoenix diagnostics server inside a
+robot program (port 1250), the SystemCore image has none of its own, and a new card has no robot program. The
+2027.0.0-beta15 image also has no `canivore_usb` kernel module (his older FIRST alpha card has one), so a CANivore
+gets no CAN interface there. Not yet confirmed on his Pi; `setup.log`, `check.txt` and the old card's `config.txt`
+were asked for. `galaxia-sc check` has a new part, "Robot program and Phoenix Tuner X" (program deployed, service
+running, port 1250, restarts, its last log lines), says when the image lacks the CANivore driver, and
+`sudo galaxia-sc report` adds the raw facts (interfaces with counters, kernel messages, modules, USB, logs). A
+prepared card's `check.txt` is now that report. README: Tuner X and CANivore rows, `robot.local`.

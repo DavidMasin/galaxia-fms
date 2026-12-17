@@ -189,6 +189,7 @@ func (radio *Radio) Status(ctx context.Context) (*RadioStatus, error) {
 
 // ConfigureTeamAccessPoint makes a radio on the ordinary firmware an access point for one team's robot.
 func (radio *Radio) ConfigureTeamAccessPoint(ctx context.Context, config TeamAccessPoint) error {
+	config.WpaKey24 = config.wpaKey24()
 	payload := map[string]any{
 		"mode": "TEAM_ACCESS_POINT", "teamNumber": config.TeamNumber, "wpaKey6": config.WpaKey6,
 		"wpaKey24": config.WpaKey24, "ssidSuffix": config.SsidSuffix, "channel": config.Channel,
@@ -203,6 +204,10 @@ func (radio *Radio) ConfigureTeamAccessPoint(ctx context.Context, config TeamAcc
 // ConfigureRobotRadio makes a radio on the ordinary firmware a robot radio for one team: it then joins the 6 GHz
 // network named after the team number with that key, wherever one is (the field radio in either mode).
 func (radio *Radio) ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error {
+	if config.WpaKey24 == "" {
+		// The radio refuses an empty 2.4 GHz key; the 6 GHz one serves when none was chosen.
+		config.WpaKey24 = config.WpaKey6
+	}
 	payload := map[string]any{
 		"mode": "TEAM_ROBOT_RADIO", "teamNumber": config.TeamNumber, "wpaKey6": config.WpaKey6,
 		"wpaKey24": config.WpaKey24,

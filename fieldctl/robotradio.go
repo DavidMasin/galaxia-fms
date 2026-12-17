@@ -70,6 +70,12 @@ func (profile *Profile) applyRobotRadio() {
 	}
 }
 
+// wpaKey24 is the key for the access point's 2.4 GHz network. The radio refuses an empty one ("invalid wpaKey24
+// length: 0"), and profiles saved without one are common, so the 6 GHz key serves when none was chosen.
+func (config TeamAccessPoint) wpaKey24() string {
+	return nonEmpty(config.WpaKey24, config.WpaKey6)
+}
+
 // usesTeamAccessPoint says whether a mode makes the field radio an access point for the robot.
 func (profile *Profile) usesTeamAccessPoint() bool {
 	for _, mode := range profile.Modes {

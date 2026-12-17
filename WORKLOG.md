@@ -3068,3 +3068,12 @@ still held the laptop's MAC under its old school Wi-Fi address beside its field 
 last, so Galaxia's 10.0.100.101 matched no node. The map now prefers the field address when a MAC has several, and
 when Galaxia names an address the ARP table ties it to the MAC (and so the port) the switch saw. Test:
 TestNetworkMapPlacesComputerWithAnOldAddress.
+
+## 2026-12-17: Network map: no old addresses, and the devices Wi-Fi drawn from its own MAC
+
+After PR 136 the map still showed two "computers" under the devices Wi-Fi: 10.10.10.117 (David's laptop's school
+address) and 10.59.87.23 (the Archer C80's address from a robot radio's DHCP, before it had 10.0.100.9). A device
+the switch sees on a port now shows only an address on the field network; an ARP address off it is an old one and is
+left out. The devices Wi-Fi is recognized by Setup → Internet's router address (10.0.100.9 by default) as well as by
+a TP-Link MAC (a8:29:dc added), so the C80 is the "Field devices Wi-Fi" node itself. Test:
+TestNetworkMapLeavesOutOldAddresses.

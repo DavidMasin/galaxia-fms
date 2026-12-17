@@ -196,9 +196,18 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	result := &NetworkMap{Time: time.Now(), Mode: in.mode, Stations: StationRoles}
 	result.Switch = MapSwitch{Model: profile.Switch.Model, Driver: profile.Switch.Driver, Read: in.snapshot != nil}
 
-	ipOf := map[string]string{}
+	// A MAC address can be in the ARP table more than once: a laptop that was on the school's Wi-Fi with the field
+	// PC keeps that old address there beside its field one. The address on the field network is the one to show,
+	// and the one Galaxia sees it under.
+	if in.fieldNets == nil {
+		in.fieldNets = fieldNets(nil, mode)
+	}
+	ipOf, macOfIp := map[string]string{}, map[string]string{}
 	for _, neighbor := range in.neighbors {
-		ipOf[neighbor.Mac] = neighbor.Ip
+		macOfIp[neighbor.Ip] = neighbor.Mac
+		if ipOf[neighbor.Mac] == "" || !onNets(in.fieldNets, ipOf[neighbor.Mac]) && onNets(in.fieldNets, neighbor.Ip) {
+			ipOf[neighbor.Mac] = neighbor.Ip
+		}
 	}
 	own := map[string]bool{}
 	for _, mac := range in.ownMacs {
@@ -274,9 +283,6 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	}
 	// Computers this computer has talked to that the switch did not place (a switch set up by hand cannot say), on
 	// the field network only: the ARP table also holds whatever else this computer is connected to.
-	if in.fieldNets == nil {
-		in.fieldNets = fieldNets(nil, mode)
-	}
 	for _, neighbor := range in.neighbors {
 		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
 			(nodes["radio"] != nil && neighbor.Ip == nodes["radio"].Ip) || !onNets(in.fieldNets, neighbor.Ip) {
@@ -306,10 +312,25 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			byIp[node.Ip] = node
 		}
 	}
+	// Galaxia names a computer by the address it came from; the ARP table says which MAC address, and so which
+	// port, that is.
+	nodeAt := func(address string) *MapNode {
+		if node := byIp[address]; node != nil {
+			return node
+		}
+		if node := nodes["mac:"+macOfIp[address]]; node != nil && macOfIp[address] != "" {
+			if node.Ip == "" || !onNets(in.fieldNets, node.Ip) {
+				node.Ip = address
+			}
+			byIp[address] = node
+			return node
+		}
+		return nil
+	}
 	if in.clients != nil {
 		for _, ds := range in.clients.DriverStations {
 			role := stationIds[ds.Station]
-			node := byIp[ds.Address]
+			node := nodeAt(ds.Address)
 			if node == nil {
 				// On a station's network the switch sees the driver station's MAC address on that station's port,
 				// but this computer's ARP table never does: it is reached through the radio.
@@ -335,7 +356,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			if device.Address == "" {
 				continue
 			}
-			node := byIp[device.Address]
+			node := nodeAt(device.Address)
 			if node == nil {
 				node = add(&MapNode{Id: "ip:" + device.Address, Ip: device.Address, Wireless: true})
 				if router != nil {
@@ -354,7 +375,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			if client.Address == "" || isLoopbackText(client.Address) {
 				continue
 			}
-			node := byIp[client.Address]
+			node := nodeAt(client.Address)
 			if node == nil {
 				node = add(&MapNode{Id: "ip:" + client.Address, Kind: "computer", Ip: client.Address})
 				byIp[client.Address] = node

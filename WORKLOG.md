@@ -3059,3 +3059,12 @@ when they are on a subnet of the field adapter (Setup's network adapter; failing
 then 10.0.100.0/24). A mask wider than /16 is narrowed to /24 so 10.0.0.0/8 cannot take in 10.10.x.x. What the
 switch sees on its ports and who Galaxia says is connected are shown as before. Test:
 TestNetworkMapLeavesOutOtherNetworks.
+
+## 2026-12-17: Network map: a laptop with an old school address is placed on its port
+
+David's laptop joined the field devices Wi-Fi (10.0.100.101) and the map drew it twice: once under the Wi-Fi on port
+9 as "10.10.10.117", and once under "port not known" with "Its MAC address is not known". The field PC's ARP table
+still held the laptop's MAC under its old school Wi-Fi address beside its field one, and the map took whichever came
+last, so Galaxia's 10.0.100.101 matched no node. The map now prefers the field address when a MAC has several, and
+when Galaxia names an address the ARP table ties it to the MAC (and so the port) the switch saw. Test:
+TestNetworkMapPlacesComputerWithAnOldAddress.

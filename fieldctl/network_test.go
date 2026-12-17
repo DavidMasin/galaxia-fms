@@ -283,3 +283,56 @@ func TestNetworkMapLeavesOutOtherNetworks(t *testing.T) {
 	assert.True(t, onNets(nets, "10.0.100.9"))
 	assert.False(t, onNets(nets, "10.10.1.21"))
 }
+
+// A laptop that was on the school's Wi-Fi with the field PC is in the ARP table twice, under its old school address
+// and its field one. The map still puts it on its port, under its field address, so it can get rules by MAC.
+func TestNetworkMapPlacesComputerWithAnOldAddress(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	profile := controller.Profile
+	laptop := "54:14:f3:59:9c:9b"
+	clients := &FmsClients{}
+	clients.Web = append(clients.Web, struct {
+		Address  string    `json:"address"`
+		LastSeen time.Time `json:"lastSeen"`
+		Who      string    `json:"who"`
+		Page     string    `json:"page"`
+	}{Address: "10.0.100.101", LastSeen: time.Now(), Page: "/api/v1/auth"})
+	for _, neighbors := range [][]Neighbor{
+		{{Ip: "10.0.100.101", Mac: laptop}, {Ip: "10.10.10.117", Mac: laptop}},
+		{{Ip: "10.10.10.117", Mac: laptop}, {Ip: "10.0.100.101", Mac: laptop}},
+	} {
+		networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "normal", rules: profile.NetworkRules(),
+			fieldNets: fieldNets([]string{"10.0.100.5/24", "192.168.69.5/24"}, profile.Modes["normal"]),
+			snapshot: &SwitchSnapshot{Ports: []SwitchPort{{Port: 9, Enabled: true, Up: true,
+				Macs: []MacEntry{{Mac: laptop, Vlan: 1}}}}},
+			neighbors: neighbors, clients: clients})
+		var found []MapNode
+		for _, node := range networkMap.Nodes {
+			if node.Ip == "10.0.100.101" || node.Mac == laptop {
+				found = append(found, node)
+			}
+		}
+		if assert.Len(t, found, 1) {
+			assert.Equal(t, laptop, found[0].Mac)
+			assert.Equal(t, "10.0.100.101", found[0].Ip)
+			assert.Equal(t, 9, found[0].Port)
+			assert.Equal(t, "/api/v1/auth", found[0].Page)
+			assert.True(t, found[0].Online)
+		}
+	}
+
+	// Galaxia's address for a computer the switch placed with no field address in the ARP table yet still finds it.
+	networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "normal", rules: profile.NetworkRules(),
+		fieldNets: fieldNets([]string{"10.0.100.5/24"}, profile.Modes["normal"]),
+		snapshot: &SwitchSnapshot{Ports: []SwitchPort{{Port: 9, Enabled: true, Up: true,
+			Macs: []MacEntry{{Mac: laptop, Vlan: 1}}}}},
+		neighbors: []Neighbor{{Ip: "10.10.10.117", Mac: laptop}, {Ip: "10.0.100.101", Mac: laptop}}, clients: clients})
+	count := 0
+	for _, node := range networkMap.Nodes {
+		if node.Ip == "10.0.100.101" {
+			count++
+			assert.Equal(t, laptop, node.Mac)
+		}
+	}
+	assert.Equal(t, 1, count)
+}

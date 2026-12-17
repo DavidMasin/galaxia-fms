@@ -65,6 +65,9 @@ type Access struct {
 	// For a phone or tablet on the field devices' Wi-Fi: "allow" or "block" the internet while it is on; empty
 	// follows Setup → Internet. See internet.go.
 	Internet string `yaml:"internet,omitempty" json:"internet"`
+	// The shared folder on this computer: "read", "write", or "none" to keep a device out that its port lets in;
+	// empty follows the port, and a port without it has no access. See share.go.
+	Share string `yaml:"share,omitempty" json:"share"`
 }
 
 // PortAccess is one port's rule.
@@ -206,6 +209,9 @@ func validateAccess(where string, access Access) string {
 	}
 	if !containsString(InternetAccessChoices, access.Internet) {
 		return fmt.Sprintf("%s: internet %q is not allow or block", where, access.Internet)
+	}
+	if !containsString(ShareAccessChoices, access.Share) {
+		return fmt.Sprintf("%s: shared folder access %q is not none, read or write", where, access.Share)
 	}
 	return ""
 }

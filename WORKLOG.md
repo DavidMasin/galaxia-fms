@@ -3077,3 +3077,11 @@ the switch sees on a port now shows only an address on the field network; an ARP
 left out. The devices Wi-Fi is recognized by Setup → Internet's router address (10.0.100.9 by default) as well as by
 a TP-Link MAC (a8:29:dc added), so the C80 is the "Field devices Wi-Fi" node itself. Test:
 TestNetworkMapLeavesOutOldAddresses.
+## 2026-12-17: A shared folder on the field PC, with access chosen on the Network tab
+
+David asked for a network folder on the field PC where he chooses who has access. The Network tab has a **Shared
+folder** button that shares a folder (default `C:\Galaxia shared` as `\\10.0.100.5\Galaxia`), and each port and
+device rule has a "Shared folder" choice: no access, read, or read and write (a device can be kept out where its port
+lets it in). The firewall lets TCP 445 in only from the allowed addresses, refreshed with the map, and Windows' own
+SMB-In rules are turned off; read or write comes from two local accounts the app makes, galaxia-read and
+galaxia-write. See docs/field-modes.md. Tests: fieldctl/share_test.go. Not yet run on the real field PC.

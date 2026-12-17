@@ -437,6 +437,14 @@ func (radio *simulatedRadio) UploadFirmware(
 }
 
 func (radio *simulatedRadio) ConfigureTeamAccessPoint(ctx context.Context, config TeamAccessPoint) error {
+	// Refuse what the real radio refuses, so the simulation shows the same error.
+	config.WpaKey24 = config.wpaKey24()
+	for name, key := range map[string]string{"wpaKey6": config.WpaKey6, "wpaKey24": config.WpaKey24} {
+		if !robotRadioKeyPattern.MatchString(key) {
+			return fmt.Errorf("the radio answered 400 Bad Request: invalid configuration: invalid %s length: %d "+
+				"(expecting 8-16)", name, len(key))
+		}
+	}
 	radio.sim.mutex.Lock()
 	defer radio.sim.mutex.Unlock()
 	radio.sim.teamAp = &config

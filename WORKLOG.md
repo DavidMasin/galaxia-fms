@@ -3028,3 +3028,13 @@ were asked for. `galaxia-sc check` has a new part, "Robot program and Phoenix Tu
 running, port 1250, restarts, its last log lines), says when the image lacks the CANivore driver, and
 `sudo galaxia-sc report` adds the raw facts (interfaces with counters, kernel messages, modules, USB, logs). A
 prepared card's `check.txt` is now that report. README: Tuner X and CANivore rows, `robot.local`.
+
+## 2026-12-17: Normal mode's access point step: "invalid wpaKey24 length: 0"
+
+David's change to normal mode stopped at "Radio as an access point" with the VH-109 answering `400 Bad Request:
+invalid configuration: invalid wpaKey24 length: 0 (expecting 8-16)`. The field app sent the access point
+configuration with an empty 2.4 GHz key whenever only the 6 GHz key was saved (the Radio tab's robot radio usually
+has only that one), and the radio takes no empty key. Programming the robot radio already used the 6 GHz key for
+2.4 GHz when none was chosen; the access point (and the radio client itself) now does the same. A profile with no
+6 GHz key at all stops at that step with what to enter where, instead of the radio's error. The simulated radio
+refuses keys as the real one does. Tests: fieldctl/radio_apkey_test.go.

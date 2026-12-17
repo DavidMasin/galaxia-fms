@@ -15,6 +15,9 @@ func simulatedController(t *testing.T, start string) (*Controller, *SimulatedHar
 	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
 	for id, mode := range profile.Modes {
 		mode.Radio.Firmware = "firmware/" + id + ".bin"
+		if mode.Radio.TeamAccessPoint != nil {
+			mode.Radio.TeamAccessPoint.WpaKey6 = "robotKey5987"
+		}
 	}
 	hardware := NewSimulatedHardware(profile, start)
 	hardware.Speed = 200

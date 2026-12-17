@@ -408,6 +408,11 @@ var errFlashingOn = errors.New("Cancelled, but the radio had already taken the n
 
 func (controller *Controller) configureTeamAccessPoint(ctx context.Context, step *Step, mode *ModeConfig) error {
 	config := *mode.Radio.TeamAccessPoint
+	if config.WpaKey6 == "" {
+		return errors.New("no Wi-Fi key is saved for the robot: enter the robot radio's 6 GHz key on the Radio tab " +
+			"(8 to 16 letters and digits, the same one the robot radio has), save, and try again")
+	}
+	config.WpaKey24 = config.wpaKey24()
 	radio := controller.Hardware.Radio(mode.Radio.Address)
 	status, err := radio.Status(ctx)
 	if err != nil {

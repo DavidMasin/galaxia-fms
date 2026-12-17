@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"sort"
 	"strings"
@@ -117,11 +118,14 @@ type ApplyRun struct {
 
 // networkInputs is everything a map is made from.
 type networkInputs struct {
-	profile    *Profile
-	rules      NetworkSettings
-	mode       string
-	snapshot   *SwitchSnapshot
-	neighbors  []Neighbor
+	profile   *Profile
+	rules     NetworkSettings
+	mode      string
+	snapshot  *SwitchSnapshot
+	neighbors []Neighbor
+	// fieldNets are the subnets of the field adapter: computers this computer knows only from its ARP table are
+	// put on the map only when they are in one, so the school's Wi-Fi (or any other adapter) stays off it.
+	fieldNets  []*net.IPNet
 	ownMacs    []string
 	clients    *FmsClients
 	health     []StationHealth
@@ -268,10 +272,14 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			}
 		}
 	}
-	// Computers this computer has talked to that the switch did not place (a switch set up by hand cannot say).
+	// Computers this computer has talked to that the switch did not place (a switch set up by hand cannot say), on
+	// the field network only: the ARP table also holds whatever else this computer is connected to.
+	if in.fieldNets == nil {
+		in.fieldNets = fieldNets(nil, mode)
+	}
 	for _, neighbor := range in.neighbors {
 		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
-			(nodes["radio"] != nil && neighbor.Ip == nodes["radio"].Ip) {
+			(nodes["radio"] != nil && neighbor.Ip == nodes["radio"].Ip) || !onNets(in.fieldNets, neighbor.Ip) {
 			continue
 		}
 		add(&MapNode{Id: "mac:" + neighbor.Mac, Kind: "computer", Mac: neighbor.Mac, Ip: neighbor.Ip,
@@ -756,8 +764,9 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 			clients = nil
 		}
 	}
+	adapterAddresses, _ := controller.Hardware.AdapterAddresses(profile.Adapter)
 	networkMap := buildNetworkMap(networkInputs{profile: profile, rules: profile.NetworkRules(), mode: mode,
-		snapshot: snapshot, neighbors: neighbors, ownMacs: controller.Hardware.OwnMacs(), clients: clients,
+		snapshot: snapshot, neighbors: neighbors, fieldNets: fieldNets(adapterAddresses, profile.Modes[mode]), ownMacs: controller.Hardware.OwnMacs(), clients: clients,
 		health: health, fmsRunning: running, links: linked})
 	networkMap.Simulated = controller.Simulated
 	networkMap.Problems = append(problems, wifiProblems(networkMap)...)
@@ -899,4 +908,50 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 			controller.RefreshNetwork(ctx)
 		}
 	}
+}
+
+// fieldNets are the subnets the field adapter is on, from its addresses ("10.0.100.5/24"); when Windows does not
+// say (the adapter is unplugged or misnamed), from the mode's own addresses, and failing that the field's
+// 10.0.100.0/24. A mask wider than /16 is narrowed to the address's /24, so a 10.0.0.0/8 address cannot take in
+// the school's 10.10.x.x network.
+func fieldNets(adapterAddresses []string, mode *ModeConfig) []*net.IPNet {
+	var nets []*net.IPNet
+	add := func(cidr string) {
+		ip, network, err := net.ParseCIDR(cidr)
+		if err != nil || ip.To4() == nil {
+			return
+		}
+		if ones, _ := network.Mask.Size(); ones < 16 {
+			network = &net.IPNet{IP: ip.To4().Mask(net.CIDRMask(24, 32)), Mask: net.CIDRMask(24, 32)}
+		}
+		nets = append(nets, network)
+	}
+	for _, address := range adapterAddresses {
+		add(address)
+	}
+	if len(nets) == 0 && mode != nil && mode.Address.Kind == "static" {
+		for _, address := range append([]string{mode.Address.Ip + "/" + nonEmpty(mode.Address.Mask, "255.255.255.0")},
+			mode.Address.Extra...) {
+			if ip, mask, err := SplitAddress(address); err == nil {
+				if ones, _ := net.IPMask(net.ParseIP(mask).To4()).Size(); ones > 0 {
+					add(fmt.Sprintf("%s/%d", ip, ones))
+				}
+			}
+		}
+	}
+	if len(nets) == 0 {
+		add("10.0.100.0/24")
+	}
+	return nets
+}
+
+// onNets says whether ip is in one of nets.
+func onNets(nets []*net.IPNet, ip string) bool {
+	parsed := net.ParseIP(ip)
+	for _, network := range nets {
+		if parsed != nil && network.Contains(parsed) {
+			return true
+		}
+	}
+	return false
 }

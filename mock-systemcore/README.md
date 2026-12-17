@@ -137,8 +137,11 @@ What the installer changes:
   it as `config.txt.before-galaxia`):
 
       dtparam=spi=on
-      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
-      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25
+
+  Those are the Waveshare 2-CH CAN HAT's pins. With the two numbers the other way round, which kits before
+  2026-12-17 wrote, neither bus moves a frame; running the installer again puts lines it wrote right.
 
 - In the same file it switches off the SystemCore image's own CAN lines (`dtparam=spi=off`, the `spi1`, `spi2`
   and `spi3` overlays, the `sc-mcp2518` controllers and `i2c1,pins_10_11`) by putting `#galaxia#` in front. They
@@ -187,6 +190,21 @@ prepared card's `check.txt` holds that report.
   says which of these it is.
 - To see whether devices are on a bus without any robot program: `candump can_s0` (or `can_s1`) prints their
   frames, and the check counts the frames each bus has received.
+
+## The CANivore's driver
+
+The SystemCore image has no CANivore driver. CTRE ships it as a package (`canivore-usb`, an `.ipk` file) that is
+installed on top, once per card, and it is built for one kernel, so it has to match the OS build on the card.
+The links are on CTRE's SystemCore page: https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md
+
+- Install it from the SystemCore's own web page (its package upload), or copy the file to the Pi and run
+  `sudo opkg install <file>.ipk`. No restart is needed; `galaxia-sc check` then shows the CANivore with a CAN
+  interface.
+- On 2026-12-17 CTRE listed packages for OS builds alpha 14, beta 14 and 15 (kernel 6.12.77) and 17
+  (kernel 6.12.112). `uname -r` on the Pi prints the kernel. An OS build with no package for its kernel cannot
+  use a CANivore: use a build that has one.
+- Without the driver the CANivore still shows on USB, but as a serial port only, and Phoenix Tuner X lists
+  nothing that hangs on it.
 
 ## 7. Behind the robot radio
 
@@ -263,7 +281,8 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | Motors never enable, Driver Station shows enabled | `robot_heartbeat` is not loaded or `/dev/mrccan` is missing: the check says which |
 | The Driver Station went to E-stop and stays there | Space or Enter was pressed. `sudo systemctl restart robot` clears it |
 | Phoenix Tuner X lists no devices | No robot program on the card, or it is not running: Tuner X gets its list from the robot program (port 1250). See "Robot code" above. If the check shows the bus receiving frames, the wiring and the kit are fine |
-| A CANivore is on USB but the check says it has no CAN interface | The image on the card has no `canivore_usb` driver. Put the devices on a HAT bus, or use an image that has the driver |
+| A CANivore is on USB but the check says it has no CAN interface | The CANivore driver is not installed: see "The CANivore's driver" above |
+| A HAT bus counts a handful of frames and then stays silent, the Pi runs hot | The HAT's two interrupt pins are the wrong way round in `config.txt` (`grep mcp /proc/interrupts` shows one count racing). Run the installer again, or swap the two `interrupt=` numbers by hand, and restart |
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |

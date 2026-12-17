@@ -186,26 +186,46 @@ func (driver *HP1700) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
 	for port := 1; port <= HP1700PortCount; port++ {
 		ports[port] = &SwitchPort{Port: port, Enabled: true}
 	}
+	// The base port table maps bridge ports (the front ports) to interfaces. Firmware VB.02.09 numbers the ports'
+	// interfaces 5001-5024 (interface 1 is the switch's own IP interface), so the interface tables are read through
+	// it; a switch that does not answer it is taken to number them as its ports.
+	ifIndex := map[int]int{}
+	portByIf := map[int]*SwitchPort{}
+	if bases, err := driver.walk(reader, oidBasePortIfIndex); err == nil {
+		for _, pdu := range bases {
+			bridgePort, index := lastIndex(pdu.Name), int(gosnmp.ToBigInt(pdu.Value).Int64())
+			ifIndex[bridgePort] = index
+			if port := ports[bridgePort]; port != nil {
+				portByIf[index] = port
+			}
+		}
+	}
+	portOfIf := func(oid string) *SwitchPort {
+		if len(portByIf) > 0 {
+			return portByIf[lastIndex(oid)]
+		}
+		return ports[lastIndex(oid)]
+	}
 	oper, err := driver.walk(reader, oidIfOperStatus)
 	if err != nil {
 		return nil, fmt.Errorf("no SNMP answer from the switch (is SNMP on, with the read community on Setup?): %w",
 			err)
 	}
 	for _, pdu := range oper {
-		if port := ports[lastIndex(pdu.Name)]; port != nil {
+		if port := portOfIf(pdu.Name); port != nil {
 			port.Up = gosnmp.ToBigInt(pdu.Value).Int64() == 1
 		}
 	}
 	if admin, err := driver.walk(reader, oidIfAdminStatus); err == nil {
 		for _, pdu := range admin {
-			if port := ports[lastIndex(pdu.Name)]; port != nil {
+			if port := portOfIf(pdu.Name); port != nil {
 				port.Enabled = gosnmp.ToBigInt(pdu.Value).Int64() == 1
 			}
 		}
 	}
 	if speeds, err := driver.walk(reader, oidIfSpeed); err == nil {
 		for _, pdu := range speeds {
-			if port := ports[lastIndex(pdu.Name)]; port != nil && port.Up {
+			if port := portOfIf(pdu.Name); port != nil && port.Up {
 				port.Speed = speedText(gosnmp.ToBigInt(pdu.Value).Int64())
 			}
 		}
@@ -220,7 +240,7 @@ func (driver *HP1700) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
 	} {
 		if values, err := driver.walk(reader, counter.oid); err == nil {
 			for _, pdu := range values {
-				if port := ports[lastIndex(pdu.Name)]; port != nil {
+				if port := portOfIf(pdu.Name); port != nil {
 					counter.set(port, gosnmp.ToBigInt(pdu.Value).Uint64())
 				}
 			}
@@ -235,16 +255,11 @@ func (driver *HP1700) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
 			}
 		}
 	}
-	// Bridge ports are usually the interfaces' numbers; the base port table says when they are not.
-	ifIndex := map[int]int{}
-	if bases, err := driver.walk(reader, oidBasePortIfIndex); err == nil {
-		for _, pdu := range bases {
-			ifIndex[lastIndex(pdu.Name)] = int(gosnmp.ToBigInt(pdu.Value).Int64())
-		}
-	}
+	// The forwarding tables give bridge ports: read through the base port table when it names a front port, and as
+	// the front port itself otherwise (interfaces 5001-5024 name none).
 	portOf := func(bridgePort int) *SwitchPort {
-		if index, ok := ifIndex[bridgePort]; ok {
-			return ports[index]
+		if port := ports[ifIndex[bridgePort]]; port != nil {
+			return port
 		}
 		return ports[bridgePort]
 	}

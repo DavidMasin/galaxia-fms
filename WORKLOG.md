@@ -3038,3 +3038,15 @@ has only that one), and the radio takes no empty key. Programming the robot radi
 2.4 GHz when none was chosen; the access point (and the radio client itself) now does the same. A profile with no
 6 GHz key at all stops at that step with what to enter where, instead of the radio's error. The simulated radio
 refuses keys as the real one does. Tests: fieldctl/radio_apkey_test.go.
+
+## 2026-12-17: Mock SystemCore: first results from David's Pi, and a check that misread HAT buses
+
+David's prepared card (image limelightosr-2027.1.0-beta-release, kernel 6.12.121) was read on his PC. The first
+start worked: `setup.log` ends in DONE, the HAT's overlays are in boot slot A's `config.txt`, and `check.txt` shows
+`can_s0` receiving frames with `oscillator=16000000`, `robot_heartbeat` loaded and `/dev/mrccan` present. No robot
+program was on the card (`robot.service` inactive, ports 5810 and 1250 closed), which is why Phoenix Tuner X listed
+nothing. His CANivore ("swerveDrive") is seen on USB but gets no CAN interface on this image. `/sys/team` reads 0.
+Boot slot B is untouched, so an image update that switches slots loses the HAT settings.
+
+Fixed: `galaxia-sc check` printed "has received up rx=22 frames" and could never warn that a HAT bus had heard
+nothing, because the bus kind "CAN HAT" was two words in a line read word by word. The kind is now one word.

@@ -162,6 +162,37 @@ func TestHP1700Inspect(t *testing.T) {
 	assert.Equal(t, "J9080A", identity.ProductCode)
 }
 
+// Firmware VB.02.09 numbers the ports' interfaces 5001-5024, with interface 1 the switch's own IP interface: the
+// links are read through the base port table, so port 9 (the devices Wi-Fi) shows up.
+func TestHP1700InspectInterfacesNumberedFrom5001(t *testing.T) {
+	profile := hp1700Profile()
+	objects := factorySwitch()
+	bases := map[int]int{}
+	for port := 1; port <= 24; port++ {
+		bases[port] = 5000 + port
+	}
+	objects[oidBasePortIfIndex] = ints(oidBasePortIfIndex, bases)
+	objects[oidIfOperStatus] = ints(oidIfOperStatus, map[int]int{1: 1, 5001: 1, 5002: 2, 5009: 1})
+	objects[oidIfAdminStatus] = ints(oidIfAdminStatus, map[int]int{5001: 1, 5002: 2, 5009: 1})
+	objects[oidIfSpeed] = ints(oidIfSpeed, map[int]int{1: 0, 5001: 100_000_000, 5009: 100_000_000})
+	objects[oidIfInErrors] = ints(oidIfInErrors, map[int]int{5009: 3})
+	objects[oidQFdbPort] = []gosnmp.SnmpPDU{
+		{Name: oidQFdbPort + ".1.168.41.220.14.82.66", Type: gosnmp.Integer, Value: 9},
+		{Name: oidQFdbPort + ".1.8.190.172.55.111.60", Type: gosnmp.Integer, Value: 1},
+	}
+	driver := newHP1700(profile)
+	driver.snmp = func(ctx context.Context) (snmpReader, error) { return &fakeSnmp{objects: objects}, nil }
+	snapshot, err := driver.Inspect(context.Background())
+	assert.Nil(t, err)
+	assert.Equal(t, 24, len(snapshot.Ports))
+	assert.Equal(t, SwitchPort{Port: 1, Enabled: true, Up: true, Speed: "100M",
+		Macs: []MacEntry{{"08:be:ac:37:6f:3c", 1}}}, snapshot.Ports[0])
+	assert.False(t, snapshot.Ports[1].Up)
+	assert.False(t, snapshot.Ports[1].Enabled)
+	assert.Equal(t, SwitchPort{Port: 9, Enabled: true, Up: true, Speed: "100M", InErrors: 3,
+		Macs: []MacEntry{{"a8:29:dc:0e:52:42", 1}}}, snapshot.Ports[8])
+}
+
 // byHandSwitch is a switch set by hand that the app can read: it has the mode's VLANs after a few reads.
 type byHandSwitch struct {
 	*simulatedSwitch

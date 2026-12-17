@@ -40,6 +40,9 @@ type SimulatedHardware struct {
 	robotRadio  RobotRadioSettings
 	teamWpaKeys map[int]string
 	grants      []AddressGrant
+	// The shared folder: whether it is shared, how, and the addresses the firewall lets reach it.
+	share         *ShareSetup
+	shareFirewall []string
 	// The internet through the Wi-Fi router: its routes, as set.
 	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
@@ -630,4 +633,34 @@ func (sim *SimulatedHardware) FetchText(ctx context.Context, url string) (string
 		return "", errors.New("no route to the internet")
 	}
 	return internetTestText, nil
+}
+
+func (sim *SimulatedHardware) SetupShare(ctx context.Context, setup ShareSetup) error {
+	time.Sleep(sim.wait(400 * time.Millisecond))
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	copied := setup
+	sim.share = &copied
+	return nil
+}
+
+func (sim *SimulatedHardware) RemoveShare(ctx context.Context, setup ShareSetup) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.share = nil
+	return nil
+}
+
+func (sim *SimulatedHardware) SetShareFirewall(ctx context.Context, addresses []string) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.shareFirewall = append([]string(nil), addresses...)
+	return nil
+}
+
+// Share is the pretend shared folder and the addresses its firewall rule lets in, for the tests.
+func (sim *SimulatedHardware) Share() (*ShareSetup, []string) {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	return sim.share, append([]string(nil), sim.shareFirewall...)
 }

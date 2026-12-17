@@ -146,6 +146,7 @@ type Controller struct {
 	statePath      string
 	// The network map; see networkmap.go.
 	network networkState
+	share   shareState
 	// What the field is trying to reach; see links.go.
 	links links
 	// How that went over the whole event; see health.go.

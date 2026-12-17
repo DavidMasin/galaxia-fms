@@ -34,6 +34,8 @@ type NetworkMap struct {
 	Problems []string `json:"problems"`
 	// The choices the panel offers.
 	Stations []string `json:"stations"`
+	// The shared folder on this computer, and who may open it.
+	Share ShareView `json:"share"`
 }
 
 // MapSwitch is the switch and its ports.
@@ -449,6 +451,9 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 				if rule.FieldApp != "" {
 					node.Effective.FieldApp = rule.FieldApp
 				}
+				if rule.Share != "" {
+					node.Effective.Share = rule.Share
+				}
 			}
 		}
 		node.Effective.Name = node.Name
@@ -468,7 +473,8 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		if node.Detail == "" {
 			node.Detail = node.Ip
 		}
-		node.NoAddress = node.Ip == "" && (node.Effective.Galaxia != "" || node.Effective.FieldApp != "")
+		node.NoAddress = node.Ip == "" && (node.Effective.Galaxia != "" || node.Effective.FieldApp != "" ||
+			node.Effective.Share == "read" || node.Effective.Share == "write")
 	}
 
 	// Ports.
@@ -708,6 +714,9 @@ func (networkMap *NetworkMap) fillLists() {
 	networkMap.Commands = orEmpty(networkMap.Commands)
 	networkMap.Problems = orEmpty(networkMap.Problems)
 	networkMap.Stations = orEmpty(networkMap.Stations)
+	networkMap.Share.Readers = orEmpty(networkMap.Share.Readers)
+	networkMap.Share.Writers = orEmpty(networkMap.Share.Writers)
+	networkMap.Share.Waiting = orEmpty(networkMap.Share.Waiting)
 	networkMap.Apply.Log = orEmpty(networkMap.Apply.Log)
 	networkMap.Switch.Ports = orEmpty(append([]MapPort(nil), networkMap.Switch.Ports...))
 	for i := range networkMap.Switch.Ports {
@@ -795,6 +804,7 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 		networkMap.Commands = controller.Hardware.Switch().Commands(mode)
 	}
 
+	controller.updateShare(ctx, networkMap)
 	grants, fieldApp := grantsOf(networkMap)
 	encoded, _ := json.Marshal(grants)
 	controller.mutex.Lock()
@@ -925,7 +935,7 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 		wanted := time.Since(controller.network.wanted) < time.Minute
 		controller.mutex.Unlock()
 		rules := controller.Profile.NetworkRules()
-		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 {
+		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || controller.Profile.ShareSettings().On {
 			controller.RefreshNetwork(ctx)
 		}
 	}

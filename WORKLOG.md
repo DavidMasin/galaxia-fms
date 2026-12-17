@@ -3068,3 +3068,12 @@ still held the laptop's MAC under its old school Wi-Fi address beside its field 
 last, so Galaxia's 10.0.100.101 matched no node. The map now prefers the field address when a MAC has several, and
 when Galaxia names an address the ARP table ties it to the MAC (and so the port) the switch saw. Test:
 TestNetworkMapPlacesComputerWithAnOldAddress.
+
+## 2026-12-17: A shared folder on the field PC, with access chosen on the Network tab
+
+David asked for a network folder on the field PC where he chooses who has access. The Network tab has a **Shared
+folder** button that shares a folder (default `C:\Galaxia shared` as `\\10.0.100.5\Galaxia`), and each port and
+device rule has a "Shared folder" choice: no access, read, or read and write (a device can be kept out where its port
+lets it in). The firewall lets TCP 445 in only from the allowed addresses, refreshed with the map, and Windows' own
+SMB-In rules are turned off; read or write comes from two local accounts the app makes, galaxia-read and
+galaxia-write. See docs/field-modes.md. Tests: fieldctl/share_test.go. Not yet run on the real field PC.

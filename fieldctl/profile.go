@@ -45,6 +45,8 @@ type Profile struct {
 	Network NetworkSettings `yaml:"network,omitempty" json:"network"`
 	// The field's way to the internet, through the field devices' Wi-Fi router. See internet.go.
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
+	// A network folder on this computer, set on the Network tab. See share.go.
+	Share ShareSettings `yaml:"share,omitempty" json:"share"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.

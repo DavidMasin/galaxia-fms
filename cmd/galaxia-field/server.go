@@ -93,6 +93,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/internet/steps", s.local(s.internetStepsHandler))
 	mux.HandleFunc("POST /api/internet/check", s.local(s.internetCheckHandler))
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
+	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
+	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -377,6 +379,8 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 	plain := map[string]any{}
 	_ = yaml.Unmarshal(data, &plain)
 	delete(plain, "key")
+	// The shared folder, with its passwords, is the Network tab's.
+	delete(plain, "share")
 	for _, section := range []string{"radio", "switch", "fms"} {
 		if values, ok := plain[section].(map[string]any); ok {
 			for _, secret := range []string{"password", "enable", "token"} {
@@ -448,6 +452,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	updated.Fms.Token = s.profile.Fms.Token
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
+	updated.Share = s.profile.ShareSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":
@@ -873,4 +878,44 @@ func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("The internet was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
 	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
+}
+
+// shareGetHandler is the shared folder's settings with its accounts' passwords, for this computer's own window.
+func (s *server) shareGetHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, s.shareView())
+}
+
+func (s *server) shareView() map[string]any {
+	settings := s.profile.ShareSettings()
+	return map[string]any{"settings": settings, "readUser": fieldctl.ShareReadUser,
+		"writeUser": fieldctl.ShareWriteUser, "defaultFolder": fieldctl.DefaultShareFolder,
+		"defaultName": fieldctl.DefaultShareName}
+}
+
+// sharePostHandler shares the folder or stops sharing it: {"on": true, "folder": "C:\\Galaxia shared",
+// "name": "Galaxia", "newPasswords": false}.
+func (s *server) sharePostHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		fieldctl.ShareSettings
+		NewPasswords bool `json:"newPasswords"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := s.controller.SetShare(ctx, request.ShareSettings, request.NewPasswords); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err := s.profile.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	log.Printf("The shared folder was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
+	go s.controller.RefreshNetwork(context.Background())
+	writeJson(w, http.StatusOK, s.shareView())
 }

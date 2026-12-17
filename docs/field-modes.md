@@ -519,6 +519,7 @@ audience or pit screen, field crew, team pit laptop, guest).
 | **Reaches** (ports without a role only) | as the mode sets it; the field network; a station's robot (it joins that station's VLAN, so it sees that robot, and the FMS through the radio, like the driver station); a team's robot wherever it plays (the app moves the port when a match puts the team in another station); isolated (a VLAN of its own, `999`); switched off | the switch |
 | **In Galaxia** | logs in as usual; kept out; signed in as audience (read only), referee, scorer or admin without a password | Galaxia, by address |
 | **In this app** | watch; kept out; control the field (change modes, undo, timer) without the field key | this app, by address |
+| **Shared folder** | no access; read; read and write (a device can also be kept out where its port lets it in) | the firewall, by address, and two Windows accounts |
 
 A device's own rule (by MAC address) wins over its port's, which is what a phone on the devices' Wi-Fi needs: the
 whole Wi-Fi is one port. Galaxia and this app follow a rule as soon as it is saved: the app works out each
@@ -531,6 +532,23 @@ switch the app can reach.
 The roles' ports (stations, radio, this computer, devices) keep the network their modes give them; they can still
 get Galaxia and app rules. This computer can never be kept out or given a role. An address is only as trustworthy
 as the port it comes from: anyone plugged into a port with a role gets that role.
+
+### The shared folder
+
+**Shared folder** at the top of the Network tab shares a folder on this computer (default `C:\Galaxia shared`, name
+`Galaxia`) as a Windows network folder, opened from other computers as `\\10.0.100.5\Galaxia` (File Explorer's
+address bar, or Map network drive). Who may open it is chosen on the map like the other rules: each port or device
+gets no access, read, or read and write; a device's own rule wins over its port's, so the devices' Wi-Fi port can let
+everything on it read while one phone is kept out.
+
+Windows cannot tie a share to an address, so two locks do it. The firewall lets the file-sharing port (TCP 445) in
+only from the addresses allowed (rule "Galaxia FMS (shared folder)"), kept up to date from the map as addresses change;
+Windows' own "File and Printer Sharing (SMB-In)" rules are turned off, since they let the whole network in. Read or
+write comes from the account a device signs in with: `galaxia-read` may read, `galaxia-write` may also add, change and
+delete. The app makes both accounts (hidden from the sign-in screen, passwords made by the app and shown in the panel,
+**New passwords** replaces them) and gives them the folder. A device let in to read could write only if it were given
+the write account's password. **Stop sharing** takes the share and the firewall rule away and turns the accounts
+off; the folder and its files stay. It needs the field app running as administrator.
 
 ## A mock SystemCore as the robot
 

@@ -58,6 +58,14 @@
     ["allow", "Allowed", "Gets the internet whenever it is on."],
     ["block", "Kept off", "Never gets the internet: its name lookups are refused. Galaxia still works."],
   ];
+  const shareChoices = [
+    ["", "No access", "Cannot open the shared folder on this computer."],
+    ["read", "Read", "Can open the shared folder and copy files from it, signed in as the read account."],
+    ["write", "Read and write", "Can also add, change and delete files, signed in as the write account."],
+  ];
+  // A device can also be kept out where its port lets it in.
+  const deviceShareChoices = [["", ""], ["none", "No access", "Cannot open the shared folder, whatever its port allows."],
+    ...shareChoices.slice(1)];
   const presets = [
     { name: "Scoring table", rule: { network: "field", galaxia: "scorer", fieldApp: "" } },
     { name: "Referee", rule: { network: "field", galaxia: "referee", fieldApp: "" } },
@@ -70,7 +78,7 @@
   let map = null;
   let active = false;
   let timer = null;
-  let selected = null; // {type: "port"|"node", id}
+  let selected = null; // {type: "port"|"node"|"share", id}
   let dirty = false;
   const hiddenKinds = new Set();
   let applyWatch = null;
@@ -404,7 +412,7 @@
 
   function hint(choices, value) {
     const found = choices.find(([id]) => id === value);
-    return found ? found[2] : "";
+    return found && found[2] ? found[2] : "";
   }
 
   function row(label, input, help) {
@@ -416,7 +424,9 @@
     const panel = $("#net-panel");
     if (!map) return;
     let parts;
-    if (selected && selected.type === "port") {
+    if (selected && selected.type === "share") {
+      parts = sharePanel();
+    } else if (selected && selected.type === "port") {
       const port = portByNumber(selected.id);
       parts = port ? portPanel(port) : overview();
     } else if (selected) {
@@ -442,7 +452,8 @@
       el("ul", { class: "net-howto" },
         el("li", {}, el("b", {}, "What it can reach"), ": the field network, one station's robot, a team's robot wherever it plays, nothing, or the port off. The switch does this."),
         el("li", {}, el("b", {}, "What it may do in Galaxia"), ": kept out, or signed in as audience, referee, scorer or admin without typing a password."),
-        el("li", {}, el("b", {}, "What it may do in this app"), ": watch, kept out, or control the field.")),
+        el("li", {}, el("b", {}, "What it may do in this app"), ": watch, kept out, or control the field."),
+        el("li", {}, el("b", {}, "The shared folder"), ": no access, read, or read and write. Set the folder up with Shared folder at the top.")),
       el("p", { class: "muted small" }, "Rules for a device (a phone on the field Wi-Fi, say) win over its port's. Galaxia and this app follow a rule as soon as it is saved; the network part reaches the switch when you press Apply to switch."),
     ];
   }
@@ -483,6 +494,7 @@
     const galaxiaHint = el("span", { class: "net-help" }, hint(galaxiaChoices, rule.galaxia));
     const appHint = el("span", { class: "net-help" }, hint(fieldAppChoices, rule.fieldApp));
     const internetHint = el("span", { class: "net-help" }, hint(internetChoices, rule.internet || ""));
+    const shareHint = el("span", { class: "net-help" }, hint(shareChoices, rule.share || ""));
     const nameInput = el("input", { value: rule.name, placeholder: port.label || "Scoring table",
       oninput: (event) => { dirty = true; rule.name = event.target.value; } });
     const form = el("div", { class: "net-form" },
@@ -500,6 +512,9 @@
       el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Internet (Wi-Fi)"),
         choiceSelect(internetChoices, rule.internet || "", (value) => { rule.internet = value; internetHint.textContent = hint(internetChoices, value); }),
         internetHint),
+      el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Shared folder"),
+        choiceSelect(shareChoices, rule.share || "", (value) => { rule.share = value; shareHint.textContent = hint(shareChoices, value); }),
+        shareHint),
       row("Name", nameInput, "Shown on the map, and in Galaxia as who is logged in."),
     );
     showExtra();
@@ -529,7 +544,7 @@
         port.rule ? el("button", { class: "btn ghost", onclick: () => savePort(port.port, {}) }, "Remove the rule") : null,
         el("button", { class: "btn primary", onclick: () => {
           const toSend = { name: rule.name, galaxia: rule.galaxia, fieldApp: rule.fieldApp, network: rule.network,
-            internet: rule.internet || "" };
+            internet: rule.internet || "", share: rule.share || "" };
           if (rule.network === "station") toSend.station = rule.station;
           if (rule.network === "team") toSend.team = rule.team;
           savePort(port.port, toSend);
@@ -574,7 +589,8 @@
       return parts;
     }
     const portRule = (port && port.rule) || {};
-    const rule = Object.assign({ name: "", galaxia: "", fieldApp: "", internet: "" }, node.rule || {});
+    const rule = Object.assign({ name: "", galaxia: "", fieldApp: "", internet: "", share: "" }, node.rule || {});
+    const shareHint = el("span", { class: "net-help" }, hint(deviceShareChoices, rule.share || portRule.share || ""));
     const internetHint = el("span", { class: "net-help" }, hint(internetChoices, rule.internet || portRule.internet || ""));
     const galaxiaHint = el("span", { class: "net-help" }, hint(galaxiaChoices, rule.galaxia || portRule.galaxia || ""));
     const appHint = el("span", { class: "net-help" }, hint(fieldAppChoices, rule.fieldApp || portRule.fieldApp || ""));
@@ -590,6 +606,10 @@
       el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Internet"),
         choiceSelect(internetChoices, rule.internet, (value) => { rule.internet = value; internetHint.textContent = hint(internetChoices, value || portRule.internet || ""); },
           inherit(internetChoices, portRule.internet)), internetHint),
+      el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Shared folder"),
+        choiceSelect(deviceShareChoices, rule.share, (value) => { rule.share = value; shareHint.textContent = hint(deviceShareChoices, value || portRule.share || "") || hint(shareChoices, ""); },
+          inherit(shareChoices, portRule.share)), shareHint),
+      shareSignIn(node),
       row("Name", el("input", { value: rule.name, placeholder: node.name,
         oninput: (event) => { dirty = true; rule.name = event.target.value; } })),
       node.noAddress ? el("p", { class: "warn small" }, "Its address is not known yet, so Galaxia cannot tell it apart. The rule takes hold once it talks on the network.") : null,
@@ -599,6 +619,103 @@
     );
     return parts;
   }
+
+  // -------------------------------------------------------------- the shared folder
+  let shareInfo = null; // the settings with the passwords, read when the panel opens
+
+  async function openShare() {
+    try {
+      shareInfo = await api("/api/share");
+    } catch (error) {
+      toast(error.message, true);
+      return;
+    }
+    select({ type: "share" });
+  }
+
+  // shareSignIn tells a device's panel how that device opens the shared folder, if it may.
+  function shareSignIn(node) {
+    const share = map.share || {};
+    const level = (node.effective || {}).share;
+    if (!share.on || (level !== "read" && level !== "write")) return null;
+    const user = level === "write" ? "galaxia-write" : "galaxia-read";
+    return el("p", { class: "muted small" }, `Opens ${share.path || "the shared folder"} signed in as ${user}` +
+      (level === "write" ? " (read and write)." : " (read only).") + " The passwords are under Shared folder.");
+  }
+
+  function sharePanel() {
+    const share = map.share || {};
+    const info = shareInfo || { settings: {}, readUser: "galaxia-read", writeUser: "galaxia-write" };
+    const form = { folder: info.settings.folder || "", name: info.settings.name || "" };
+    const folderInput = el("input", { value: form.folder, placeholder: info.defaultFolder || "C:\\Galaxia shared",
+      oninput: (event) => { dirty = true; form.folder = event.target.value; } });
+    const nameInput = el("input", { value: form.name, placeholder: info.defaultName || "Galaxia",
+      oninput: (event) => { dirty = true; form.name = event.target.value; } });
+    const send = async (on, newPasswords = false) => {
+      try {
+        toast(on ? "Sharing the folder…" : "Stopping the share…");
+        shareInfo = await api("/api/share", { method: "POST", body: { on, folder: form.folder, name: form.name, newPasswords } });
+        dirty = false;
+        toast(on ? "The folder is shared." : "The folder is no longer shared. Its files stay on this computer.");
+        load();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    };
+    const memberList = (members) => members.length
+      ? el("ul", { class: "net-howto" }, ...members.map((member) => el("li", {}, member.name.replace(" " + member.ip, ""), el("span", { class: "muted" }, " · " + member.ip))))
+      : el("p", { class: "muted small" }, "Nobody yet.");
+    const account = (label, user, password) => el("div", { class: "net-field" },
+      el("span", { class: "net-label" }, label),
+      el("code", {}, user), el("span", {}, " password "), el("code", {}, password || "made when it is first shared"));
+    const parts = [
+      el("div", { class: "net-panel-title" }, "📁 Shared folder"),
+      el("div", { class: "net-tags" }, tag(share.on ? "Shared" : "Not shared", share.on ? "ok" : "")),
+      el("p", { class: "muted" }, "A folder on this computer that other computers on the field network open as a network folder. " +
+        "Choose who may open it on each port or device: no access, read, or read and write."),
+    ];
+    if (share.error) parts.push(el("p", { class: "warn small" }, share.error));
+    if (share.on) {
+      parts.push(
+        el("div", { class: "net-section" }, "How to open it"),
+        el("p", {}, "In File Explorer's address bar, or Map network drive: ", el("code", {}, share.path || "\\\\this computer\\" + share.name)),
+        account("Read only", info.readUser, info.settings.readPassword),
+        account("Read and write", info.writeUser, info.settings.writePassword),
+        el("p", { class: "muted small" }, "Give each device the account for its level. The firewall lets in only the addresses below; " +
+          "a device let in to read could write only if it were given the write account's password."),
+        el("div", { class: "net-section" }, "Read and write"), memberList(share.writers || []),
+        el("div", { class: "net-section" }, "Read only"), memberList(share.readers || []));
+      if ((share.waiting || []).length) {
+        parts.push(el("p", { class: "warn small" }, "Allowed, but their address is not known yet: " + share.waiting.join(", ") +
+          ". They get in once they talk on the network."));
+      }
+    }
+    parts.push(
+      el("div", { class: "net-section" }, "Settings"),
+      row("Folder", folderInput, "Made if it is not there. Its files stay when sharing stops."),
+      row("Name", nameInput, "The name other computers open it by."),
+      el("div", { class: "net-buttons" },
+        share.on ? el("button", { class: "btn ghost", onclick: () => send(false) }, "Stop sharing") : null,
+        share.on ? el("button", { class: "btn ghost", onclick: () => {
+          if (confirmNewPasswords()) send(true, true);
+        } }, "New passwords") : null,
+        el("button", { class: "btn primary", onclick: () => send(true) }, share.on ? "Save" : "Share the folder")),
+      el("p", { class: "muted small" }, "Sharing makes two Windows accounts on this computer, galaxia-read and galaxia-write, hidden from the sign-in screen, " +
+        "and turns off Windows' own file-sharing firewall rules so that only the devices you allow get in."),
+    );
+    return parts;
+  }
+
+  // The panel never opens a browser dialog: a second press within a few seconds says yes.
+  let newPasswordsAsked = 0;
+  function confirmNewPasswords() {
+    if (Date.now() - newPasswordsAsked < 5000) return true;
+    newPasswordsAsked = Date.now();
+    toast("Every device will have to sign in again with the new passwords. Press New passwords again to go ahead.");
+    return false;
+  }
+
+  $("#net-share").addEventListener("click", openShare);
 
   // reaching says whether the field is still trying to reach the thing, or lost it and is trying again.
   function reaching(node) { return node.link && (node.link.state === "trying" || node.link.state === "lost"); }

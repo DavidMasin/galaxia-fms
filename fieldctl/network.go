@@ -433,7 +433,7 @@ var vendors = map[string]string{
 	"ec:62:60": "Espressif (ESP32)", "f0:08:d1": "Espressif (ESP32)", "fc:f5:c4": "Espressif (ESP32)",
 	"34:85:18": "Espressif (ESP32)", "48:27:e2": "Espressif (ESP32)", "dc:54:75": "Espressif (ESP32)",
 	"50:c7:bf": "TP-Link", "98:da:c4": "TP-Link", "b0:95:75": "TP-Link", "c0:06:c3": "TP-Link",
-	"5c:62:8b": "TP-Link", "3c:52:a1": "TP-Link", "9c:53:22": "TP-Link", "60:a4:b7": "TP-Link",
+	"5c:62:8b": "TP-Link", "a8:29:dc": "TP-Link", "3c:52:a1": "TP-Link", "9c:53:22": "TP-Link", "60:a4:b7": "TP-Link",
 	"00:1b:3f": "HP ProCurve", "00:1f:fe": "HP ProCurve", "00:24:a8": "HP ProCurve", "00:21:f7": "HP ProCurve",
 	"d0:7e:28": "HP", "b8:af:67": "HP",
 }

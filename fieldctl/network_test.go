@@ -336,3 +336,31 @@ func TestNetworkMapPlacesComputerWithAnOldAddress(t *testing.T) {
 	}
 	assert.Equal(t, 1, count)
 }
+
+// Old addresses still in the ARP table (the school's Wi-Fi, a robot radio's DHCP from before the Wi-Fi had a fixed
+// address) never show on the map, and the devices Wi-Fi's own MAC on its port is the Wi-Fi itself.
+func TestNetworkMapLeavesOutOldAddresses(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	profile := controller.Profile
+	laptop, wifi, other := "54:14:f3:59:9c:9b", "a8:29:dc:0e:52:42", "02:11:22:33:44:55"
+	networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "normal", rules: profile.NetworkRules(),
+		fieldNets: fieldNets([]string{"10.0.100.5/24", "192.168.69.5/24"}, profile.Modes["normal"]),
+		snapshot: &SwitchSnapshot{Ports: []SwitchPort{{Port: 9, Enabled: true, Up: true,
+			Macs: []MacEntry{{Mac: laptop, Vlan: 1}, {Mac: wifi, Vlan: 1}, {Mac: other, Vlan: 1}}}}},
+		neighbors: []Neighbor{{Ip: "10.0.100.101", Mac: laptop}, {Ip: "10.0.100.9", Mac: wifi},
+			{Ip: "10.10.10.117", Mac: laptop}, {Ip: "10.59.87.23", Mac: wifi}, {Ip: "10.59.87.24", Mac: other}}})
+	byMac := map[string]MapNode{}
+	for _, node := range networkMap.Nodes {
+		assert.NotContains(t, []string{"10.10.10.117", "10.59.87.23", "10.59.87.24"}, node.Ip, node.Id)
+		assert.NotEqual(t, "router", node.Id, "the Wi-Fi is drawn once, from its own MAC address")
+		if node.Mac != "" {
+			byMac[node.Mac] = node
+		}
+	}
+	assert.Equal(t, "router", byMac[wifi].Kind)
+	assert.Equal(t, "Field devices Wi-Fi", byMac[wifi].Name)
+	assert.Equal(t, "10.0.100.9", byMac[wifi].Ip)
+	assert.Equal(t, "10.0.100.101", byMac[laptop].Ip)
+	assert.Equal(t, "mac:"+wifi, byMac[laptop].Parent)
+	assert.Equal(t, "", byMac[other].Ip)
+}

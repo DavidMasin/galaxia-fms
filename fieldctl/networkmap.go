@@ -259,6 +259,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		}
 	}
 	var router *MapNode
+	routerIp := nonEmpty(profile.Internet.Router, DefaultInternetRouter)
 	for number := 1; number <= portCount; number++ {
 		port, known := seen[number]
 		role := profile.roleOfPort(number)
@@ -269,13 +270,19 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			if own[entry.Mac] {
 				continue
 			}
-			node := add(&MapNode{Id: "mac:" + entry.Mac, Kind: "computer", Mac: entry.Mac, Ip: ipOf[entry.Mac],
+			// An address off the field network is one the device had before (the school's Wi-Fi, or a robot
+			// radio's DHCP) still in the ARP table: it is not where the device is now, so the map leaves it out.
+			ip := ipOf[entry.Mac]
+			if !onNets(in.fieldNets, ip) {
+				ip = ""
+			}
+			node := add(&MapNode{Id: "mac:" + entry.Mac, Kind: "computer", Mac: entry.Mac, Ip: ip,
 				Vendor: Vendor(entry.Mac), Port: number, Parent: "switch", Online: port.Up})
 			if containsString(StationRoles, role) {
 				node.Kind, node.Station = "ds", role
 			}
 			if role == "devices" {
-				if router == nil && strings.HasPrefix(node.Vendor, "TP-Link") {
+				if router == nil && (strings.HasPrefix(node.Vendor, "TP-Link") || ip != "" && ip == routerIp) {
 					node.Kind, router = "router", node
 				} else {
 					node.Wireless = true

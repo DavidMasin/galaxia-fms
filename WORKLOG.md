@@ -3050,3 +3050,12 @@ Boot slot B is untouched, so an image update that switches slots loses the HAT s
 
 Fixed: `galaxia-sc check` printed "has received up rx=22 frames" and could never warn that a HAT bus had heard
 nothing, because the bus kind "CAN HAT" was two words in a line read word by word. The kind is now one word.
+
+## 2026-12-17: Network map: leave out the school Wi-Fi's computers
+
+The field PC is also on the school's Wi-Fi, and the Network tab drew 497 "other computers" (10.10.x.x) from its ARP
+table, which holds every network the PC is on. Computers known only from the ARP table are now put on the map only
+when they are on a subnet of the field adapter (Setup's network adapter; failing that, the mode's own addresses,
+then 10.0.100.0/24). A mask wider than /16 is narrowed to /24 so 10.0.0.0/8 cannot take in 10.10.x.x. What the
+switch sees on its ports and who Galaxia says is connected are shown as before. Test:
+TestNetworkMapLeavesOutOtherNetworks.

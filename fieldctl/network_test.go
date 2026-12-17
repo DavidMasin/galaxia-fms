@@ -257,3 +257,29 @@ func TestBlockedWifiPortShowsOnTheMap(t *testing.T) {
 	networkMap := controller.RefreshNetwork(t.Context())
 	assert.Contains(t, strings.Join(networkMap.Problems, "\n"), "the field Wi-Fi, is kept out of Galaxia")
 }
+
+// The field PC can also be on the school's Wi-Fi: what its ARP table learned there stays off the map.
+func TestNetworkMapLeavesOutOtherNetworks(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	profile := controller.Profile
+	networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "fms", rules: profile.NetworkRules(),
+		fieldNets: fieldNets([]string{"10.0.100.5/24", "192.168.69.5/24"}, profile.Modes["fms"]),
+		neighbors: []Neighbor{{Ip: "10.0.100.20", Mac: "b8:af:67:00:00:12"}, {Ip: "10.10.1.21", Mac: "aa:bb:cc:00:00:01"},
+			{Ip: "10.10.10.104", Mac: "aa:bb:cc:00:00:02"}, {Ip: "192.168.69.7", Mac: "aa:bb:cc:00:00:03"}}})
+	var ips []string
+	for _, node := range networkMap.Nodes {
+		if node.Kind == "computer" {
+			ips = append(ips, node.Ip)
+		}
+	}
+	assert.ElementsMatch(t, []string{"10.0.100.20", "192.168.69.7"}, ips)
+
+	// A /8 address on the field adapter still leaves out 10.10.x.x.
+	nets := fieldNets([]string{"10.0.100.5/8"}, nil)
+	assert.True(t, onNets(nets, "10.0.100.9"))
+	assert.False(t, onNets(nets, "10.10.1.21"))
+	// With no addresses from Windows, the mode's own addresses say what the field network is.
+	nets = fieldNets(nil, profile.Modes["fms"])
+	assert.True(t, onNets(nets, "10.0.100.9"))
+	assert.False(t, onNets(nets, "10.10.1.21"))
+}

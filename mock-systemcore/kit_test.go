@@ -60,8 +60,8 @@ func TestInstallWritesSettingsProgramsAndTheHatOverlays(t *testing.T) {
 	config := read(t, root, bootConfig)
 	assert.Contains(t, config, "arm_64bit=1\n")
 	assert.Contains(t, config, "dtparam=spi=on\n")
-	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=8000000,interrupt=25\n")
-	assert.Contains(t, config, "dtoverlay=mcp2515-can1,oscillator=8000000,interrupt=23\n")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=8000000,interrupt=23\n")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can1,oscillator=8000000,interrupt=25\n")
 	assert.Equal(t, "arm_64bit=1\n", read(t, root, bootConfig+".before-galaxia"))
 }
 
@@ -151,7 +151,7 @@ func TestFirstStartInstallsTheKitAndPutsTheCommandLineBack(t *testing.T) {
 	settings := read(t, root, "etc/galaxia-systemcore.conf")
 	assert.Contains(t, settings, "\nTEAM=5987\n")
 	assert.Contains(t, settings, "\nVOLTAGE_SOURCE=fixed\n")
-	assert.Contains(t, read(t, root, bootConfig), "dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=25\n")
+	assert.Contains(t, read(t, root, bootConfig), "dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=23\n")
 	assert.Equal(t, "the voltage program", read(t, root, "usr/local/sbin/galaxia-sc-agent"))
 	assert.FileExists(t, filepath.Join(root, "usr/local/share/galaxia-mock-systemcore/install.sh"))
 	assert.Contains(t, read(t, root, "etc/systemd/system/galaxia-sc-firstcheck.service"),
@@ -228,8 +228,8 @@ func TestInstallOnTheSystemcoreImageMakesRoomForTheHat(t *testing.T) {
 		"dtoverlay=dwc2,dr_mode=peripheral"} {
 		assert.Contains(t, config, "\n"+kept+"\n", kept)
 	}
-	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n"+
-		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n")
+	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23\n"+
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25\n")
 	assert.Equal(t, systemcoreConfig, read(t, root, "mnt/config.txt.before-galaxia"))
 	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.hat"), "dtoverlay=mcp2515-can0")
 
@@ -262,4 +262,34 @@ func TestInstallOnTheSystemcoreImageWithoutAHatLeavesItsCanLinesAlone(t *testing
 	// The image's CAN service would still fail on the virtual buses.
 	assert.NoFileExists(t,
 		filepath.Join(root, "etc/systemd/system/default.target.wants/limelight_canbusprocess.service"))
+}
+
+func TestInstallingAgainPutsRightTheSwappedInterruptPinsItWrote(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	old := systemcoreConfig + "\n[all]\n# Galaxia mock SystemCore: the two MCP2515 controllers of the CAN HAT.\n" +
+		"dtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n" +
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n"
+	require.NoError(t, os.WriteFile(filepath.Join(boot, "config.txt"), []byte(old), 0o644))
+	command := exec.Command("bash", "install.sh", "--team", "5987")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+
+	config := read(t, root, "mnt/config.txt")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23\n"+
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25\n")
+	assert.Equal(t, old, read(t, root, "mnt/config.txt.before-irq-swap"))
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.hat"), "mcp2515-can1,oscillator=16000000,interrupt=25")
+}
+
+func TestInstallingAgainLeavesHandWrittenHatLinesAlone(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	own := "dtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n" +
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n"
+	require.NoError(t, os.WriteFile(filepath.Join(boot, "config.txt"), []byte(own), 0o644))
+	command := exec.Command("bash", "install.sh", "--team", "5987")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+	assert.Equal(t, own, read(t, root, "mnt/config.txt"))
 }

@@ -3059,3 +3059,16 @@ when they are on a subnet of the field adapter (Setup's network adapter; failing
 then 10.0.100.0/24). A mask wider than /16 is narrowed to /24 so 10.0.0.0/8 cannot take in 10.10.x.x. What the
 switch sees on its ports and who Galaxia says is connected are shown as before. Test:
 TestNetworkMapLeavesOutOtherNetworks.
+
+## 2026-12-17: Mock SystemCore: the HAT's interrupt pins were swapped, and the CANivore needs CTRE's package
+
+Read live on David's Pi. Two causes of "no devices in Tuner X", both now fixed on his card:
+
+- The installer wrote `mcp2515-can0 ... interrupt=25` and `mcp2515-can1 ... interrupt=23`. On his Waveshare 2-CH
+  CAN HAT it is the other way round (can0, chip select 0: GPIO 23; can1: GPIO 25). With the pins swapped GPIO 25's
+  interrupt fired about 66,000 times a second into the wrong controller's handler and neither bus moved frames.
+  After swapping them and restarting, `can_s0` received 262,000 frames in 90 s with no errors and the check read
+  12.08 V from the PDH. The installer now writes 23 and 25, and puts right the lines an earlier kit wrote
+  (it only touches a block with its own comment; the old file is kept as `config.txt.before-irq-swap`).
+- The image has no CANivore driver: CTRE's `canivore-usb` package has to be installed on the card, and exists only
+  for some OS builds. David installed it and the CANivore came up as `can2`. README: "The CANivore's driver".

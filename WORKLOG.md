@@ -3028,3 +3028,15 @@ were asked for. `galaxia-sc check` has a new part, "Robot program and Phoenix Tu
 running, port 1250, restarts, its last log lines), says when the image lacks the CANivore driver, and
 `sudo galaxia-sc report` adds the raw facts (interfaces with counters, kernel messages, modules, USB, logs). A
 prepared card's `check.txt` is now that report. README: Tuner X and CANivore rows, `robot.local`.
+
+## 2026-12-17: Mock SystemCore: first results from David's Pi, and a check that misread HAT buses
+
+David's prepared card (image limelightosr-2027.1.0-beta-release, kernel 6.12.121) was read on his PC. The first
+start worked: `setup.log` ends in DONE, the HAT's overlays are in boot slot A's `config.txt`, and `check.txt` shows
+`can_s0` receiving frames with `oscillator=16000000`, `robot_heartbeat` loaded and `/dev/mrccan` present. No robot
+program was on the card (`robot.service` inactive, ports 5810 and 1250 closed), which is why Phoenix Tuner X listed
+nothing. His CANivore ("swerveDrive") is seen on USB but gets no CAN interface on this image. `/sys/team` reads 0.
+Boot slot B is untouched, so an image update that switches slots loses the HAT settings.
+
+Fixed: `galaxia-sc check` printed "has received up rx=22 frames" and could never warn that a HAT bus had heard
+nothing, because the bus kind "CAN HAT" was two words in a line read word by word. The kind is now one word.

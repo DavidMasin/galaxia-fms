@@ -47,7 +47,7 @@ can_buses() {
       continue
     fi
     kind=virtual
-    [ -e "/sys/class/net/$name/device" ] && kind="CAN HAT"
+    [ -e "/sys/class/net/$name/device" ] && kind=HAT
     state="$(cat "/sys/class/net/$name/operstate" 2>/dev/null)"
     echo "$name $kind $state rx=$(cat "/sys/class/net/$name/statistics/rx_packets" 2>/dev/null)"
   done
@@ -113,12 +113,12 @@ check() {
       *) physical=$((physical + 1))
         line="$(ip -details link show "$name" 2>/dev/null | tr '\n' ' ')"
         case "$line" in
-          *BUS-OFF*) fail "$name ($kind $state) is bus-off: check wiring, termination and the HAT's crystal setting" ;;
-          *ERROR-PASSIVE* | *ERROR-WARNING*) warn "$name ($kind $state) sees bus errors: check termination (60 ohm across CANH and CANL)" ;;
+          *BUS-OFF*) fail "$name (CAN $kind, $state) is bus-off: check wiring, termination and the HAT's crystal setting" ;;
+          *ERROR-PASSIVE* | *ERROR-WARNING*) warn "$name (CAN $kind, $state) sees bus errors: check termination (60 ohm across CANH and CANL)" ;;
           *) if [ "${received#rx=}" = 0 ]; then
-              warn "$name ($kind $state) has heard nothing yet: fine with no device powered on it, otherwise check wiring and the crystal setting"
+              warn "$name (CAN $kind, $state) has heard nothing yet: fine with no device powered on it, otherwise check wiring and the crystal setting"
             else
-              pass "$name ($kind $state) has received ${received#rx=} frames"
+              pass "$name (CAN $kind, $state) has received ${received#rx=} frames"
             fi ;;
         esac ;;
     esac

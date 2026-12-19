@@ -181,7 +181,18 @@ if [ "$hat" = no ]; then
 elif ! config="$(boot_config)"; then
   echo "    WARNING: no config.txt under /boot. Add the CAN HAT's overlays yourself (see the README)."
 elif grep -q '^[[:space:]]*dtoverlay=mcp251' "$config"; then
-  echo "    Already there, left as it is:"
+  # Kits before 2026-12-17 wrote the two interrupt pins the wrong way round: each controller's interrupt went to
+  # the other one's handler and neither bus moved a frame. Only lines this installer wrote are put right.
+  if grep -q '^# Galaxia mock SystemCore' "$config" &&
+    grep -q '^dtoverlay=mcp2515-can0,oscillator=[0-9]*,interrupt=25$' "$config" &&
+    grep -q '^dtoverlay=mcp2515-can1,oscillator=[0-9]*,interrupt=23$' "$config"; then
+    cp "$config" "$config.before-irq-swap"
+    sed -i -E -e 's/^(dtoverlay=mcp2515-can0,oscillator=[0-9]+,interrupt=)25$/\123/' \
+      -e 's/^(dtoverlay=mcp2515-can1,oscillator=[0-9]+,interrupt=)23$/\125/' "$config"
+    echo "    Put right: the HAT's two interrupt pins were the wrong way round (old file: $config.before-irq-swap)."
+  else
+    echo "    Already there, left as it is:"
+  fi
   grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config" | sed 's/^/      /'
 else
   cp "$config" "$config.before-galaxia"
@@ -198,8 +209,10 @@ else
     echo "# Galaxia mock SystemCore: the two MCP2515 controllers of the CAN HAT."
     echo "# The interrupt pins are the HAT's; the oscillator is the crystal beside each chip."
     grep -q '^[[:space:]]*dtparam=spi=on' "$config" || echo "dtparam=spi=on"
-    echo "dtoverlay=mcp2515-can0,oscillator=$hat_oscillator,interrupt=25"
-    echo "dtoverlay=mcp2515-can1,oscillator=$hat_oscillator,interrupt=23"
+    # Waveshare 2-CH CAN HAT: the controller on chip select 0 (can0) interrupts on GPIO 23, the one on chip
+    # select 1 (can1) on GPIO 25. Confirmed on David's Pi 5.
+    echo "dtoverlay=mcp2515-can0,oscillator=$hat_oscillator,interrupt=23"
+    echo "dtoverlay=mcp2515-can1,oscillator=$hat_oscillator,interrupt=25"
   } >>"$config"
   echo "    Added to $config (the old file is $config.before-galaxia):"
   tail -n 3 "$config" | sed 's/^/      /'

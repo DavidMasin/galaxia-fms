@@ -4,6 +4,9 @@
 package mocksystemcore
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
@@ -292,4 +295,47 @@ func TestInstallingAgainLeavesHandWrittenHatLinesAlone(t *testing.T) {
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))
 	assert.Equal(t, own, read(t, root, "mnt/config.txt"))
+}
+
+// canivoreFiles packs what CTRE's canivore-usb package holds.
+func canivoreFiles(t *testing.T) []byte {
+	var packed bytes.Buffer
+	compressor := gzip.NewWriter(&packed)
+	archive := tar.NewWriter(compressor)
+	for name, content := range map[string]string{
+		"./usr/bin/caniv":                             "caniv",
+		"./usr/bin/canivore_setup":                    "setup",
+		"./usr/bin/canivore_shutdown":                 "shutdown",
+		"./usr/src/canivore-usb-1.18/canivore-usb.ko": "module",
+	} {
+		require.NoError(t, archive.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))}))
+		_, err := archive.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, archive.Close())
+	require.NoError(t, compressor.Close())
+	return packed.Bytes()
+}
+
+func TestFirstStartInstallsTheCanivoreDriverForItsKernel(t *testing.T) {
+	for _, kernel := range []string{"6.12.112-v8-16k", "6.12.121-v8-16k"} {
+		root := newRoot(t)
+		t.Setenv("GALAXIA_SC_KERNEL", kernel)
+		card := filepath.Join(root, "boot/firmware")
+		require.NoError(t, os.MkdirAll(filepath.Join(card, "galaxia"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(card, "galaxia/canivore.tgz"), canivoreFiles(t), 0o644))
+		_, err := firstStart(t, root, "TEAM=5987\nHAT=no\nCANIVORE_KERNEL=6.12.112-v8-16k\n")
+		log := read(t, root, "boot/firmware/galaxia/setup.log")
+		require.NoError(t, err, log)
+		module := filepath.Join(root, "usr/lib/modules", kernel, "updates/canivore-usb/canivore-usb.ko")
+		if kernel == "6.12.112-v8-16k" {
+			assert.Equal(t, "module", read(t, root, "usr/lib/modules/"+kernel+"/updates/canivore-usb/canivore-usb.ko"))
+			assert.Equal(t, "caniv", read(t, root, "usr/bin/caniv"))
+			assert.Contains(t, log, "CANivore driver installed for kernel "+kernel)
+		} else {
+			assert.NoFileExists(t, module)
+			assert.Contains(t, log, "CANivore driver NOT installed: it is built for kernel 6.12.112-v8-16k")
+		}
+		assert.Contains(t, log, "DONE")
+	}
 }

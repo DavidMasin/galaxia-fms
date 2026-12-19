@@ -30,6 +30,10 @@ type Check struct {
 	// A fix the app can make: "network", "firewall" or "lock" (which needs a password from the person).
 	Fix      string `json:"fix,omitempty"`
 	FixLabel string `json:"fixLabel,omitempty"`
+	// What the person does when the app cannot fix it, in order, and a page that helps (the internet's guide).
+	Steps     []string `json:"steps,omitempty"`
+	Link      string   `json:"link,omitempty"`
+	LinkLabel string   `json:"linkLabel,omitempty"`
 }
 
 // Preflight is every check for one mode.

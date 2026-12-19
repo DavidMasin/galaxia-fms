@@ -2,7 +2,9 @@ package fieldctl
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
+	"fmt"
 	"github.com/stretchr/testify/assert"
 	"net"
 	"strings"
@@ -82,7 +84,8 @@ func TestInternetSteps(t *testing.T) {
 	steps := strings.Join(InternetSteps(profile), "\n")
 	for _, want := range []string{
 		"Add VLAN 900", "PVID 900 on ports 22-23", "Modify VLAN 1 (FIELD): untick ports 22-23",
-		"venue's internet cable into switch port 23", "WAN port (the blue one, marked Internet) into switch port 22",
+		"school's internet cable (from its wall socket) into switch port 23",
+		"WAN port (the blue one, marked Internet) into switch port 22",
 		"cabled to switch port 9", "Wireless Router", "IP address 10.0.100.9, subnet mask 255.255.255.0",
 		"Primary DNS 10.0.100.5", "Secondary DNS empty", "never to the router",
 	} {
@@ -205,8 +208,13 @@ func TestInternetOnAndOff(t *testing.T) {
 	for _, check := range checks {
 		ids = append(ids, check.Id)
 	}
-	assert.Equal(t, []string{"internet-setup", "internet-vlan", "internet-cables", "internet-stations",
-		"internet-router", "internet-lookups", "internet-computer", "internet-phones", "internet-field"}, ids)
+	assert.Equal(t, []string{"internet-setup", "internet-vlan", "internet-venue-cable", "internet-router-cable",
+		"internet-router", "internet-lookups", "internet-computer", "internet-phones", "internet-stations",
+		"internet-field"}, ids)
+	guide := controller.InternetGuide(t.Context())
+	assert.Equal(t, "30:de:4b:c8:00:01", guide.RouterMac)
+	assert.Contains(t, guide.Note, "30:DE:4B:C8:00:01")
+	assert.Contains(t, guide.Checks[6].Detail, "The school's network is at 172.16.4.1")
 
 	// Off again, and the phones' lookups are refused.
 	assert.NoError(t, controller.SetInternet(t.Context(), false))
@@ -243,7 +251,122 @@ func TestInternetCheckFindsTheVlanNotSet(t *testing.T) {
 	if assert.NotNil(t, vlan) {
 		assert.Equal(t, CheckFail, vlan.State)
 		assert.Contains(t, vlan.Detail, "not in VLAN 900")
+		// The school's cable is in already: it comes out until the ports are apart, and the app offers to set them.
+		assert.Contains(t, vlan.Detail, "Unplug the school's cable from port 23")
+		assert.Equal(t, InternetFixSwitch, vlan.Fix)
+		assert.NotEmpty(t, vlan.Steps)
 	}
+	// The cables' lines wait for the switch.
+	assert.Equal(t, CheckWait, internetCheckById(controller, "internet-venue-cable").State)
+}
+
+func internetCheckById(controller *Controller, id string) *Check {
+	for _, check := range controller.InternetCheck(context.Background()) {
+		if check.Id == id {
+			return check
+		}
+	}
+	return nil
+}
+
+// faultyInternet is the pretend field with something wrong on the school's side.
+type faultyInternet struct {
+	*SimulatedHardware
+	dnsErr   error
+	fetchErr map[string]error
+	hops     []string
+}
+
+func (faulty *faultyInternet) AskDns(ctx context.Context, server, name string) (int, error) {
+	if faulty.dnsErr != nil && server == faulty.Profile.Internet.Router {
+		return 0, faulty.dnsErr
+	}
+	return faulty.SimulatedHardware.AskDns(ctx, server, name)
+}
+
+func (faulty *faultyInternet) FetchText(ctx context.Context, url string) (string, error) {
+	if err := faulty.fetchErr[url]; err != nil {
+		return "", err
+	}
+	return faulty.SimulatedHardware.FetchText(ctx, url)
+}
+
+func (faulty *faultyInternet) RouteHops(ctx context.Context, ip string, hops int) []string {
+	if faulty.hops != nil {
+		return faulty.hops
+	}
+	return faulty.SimulatedHardware.RouteHops(ctx, ip, hops)
+}
+
+func TestInternetGuideFromNothing(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	controller.Profile.UseHP1700()
+	guide := controller.InternetGuide(t.Context())
+	assert.Len(t, guide.Checks, 1)
+	assert.Equal(t, InternetFixDefaults, guide.Checks[0].Fix)
+	assert.Contains(t, guide.Note, "on the label under the router")
+
+	assert.NoError(t, controller.Profile.UseDefaultInternet())
+	assert.Equal(t, InternetSettings{Router: "10.0.100.9", Wifi: true}, controller.Profile.Internet)
+	// A profile whose usual ports are taken is left as it was.
+	controller.Profile.Internet = InternetSettings{}
+	controller.Profile.Switch.Ports["red1"] = 23
+	assert.ErrorContains(t, controller.Profile.UseDefaultInternet(), "red1")
+	assert.Empty(t, controller.Profile.Internet.Router)
+}
+
+func TestInternetGuideSaysWhatTheSchoolsNetworkDoes(t *testing.T) {
+	controller, hardware := internetProfile(t)
+	faulty := &faultyInternet{SimulatedHardware: hardware, fetchErr: map[string]error{}}
+	controller.Hardware = faulty
+	controller.Refresh(t.Context())
+
+	// The router answers but the school's network gives it nothing: the later lines wait, and the steps say the
+	// school's side is alive and wants the router registered.
+	faulty.dnsErr = errors.New("no answer")
+	lookups := internetCheckById(controller, "internet-lookups")
+	assert.Equal(t, CheckFail, lookups.State)
+	assert.Contains(t, strings.Join(lookups.Steps, "\n"), "hears 2 device(s) on the school's side")
+	assert.Equal(t, "http://10.0.100.9/", lookups.Link)
+	assert.Equal(t, CheckWait, internetCheckById(controller, "internet-computer").State)
+	faulty.dnsErr = nil
+
+	// Off: the guide offers to turn it on.
+	assert.Equal(t, InternetFixOn, internetCheckById(controller, "internet-computer").Fix)
+	assert.NoError(t, controller.InternetFix(t.Context(), InternetFixOn))
+	assert.True(t, controller.State().Internet.On)
+
+	// A login page.
+	faulty.fetchErr[internetTestUrl] = &PortalError{Location: "https://login.school.example/start"}
+	computer := internetCheckById(controller, "internet-computer")
+	assert.Equal(t, CheckFail, computer.State)
+	assert.Contains(t, computer.Detail, "wants a login")
+	assert.Equal(t, "https://login.school.example/start", computer.Link)
+	// One at a 10.x address cannot be opened from this computer, so no link to it.
+	faulty.fetchErr[internetTestUrl] = &PortalError{Location: "http://10.1.1.1/login"}
+	computer = internetCheckById(controller, "internet-computer")
+	assert.Empty(t, computer.Link)
+	assert.Contains(t, computer.Steps[0], "http://10.1.1.1/login")
+	delete(faulty.fetchErr, internetTestUrl)
+
+	// A filter that opens secure traffic, and a school network on 10.x.
+	faulty.fetchErr[internetSecureUrl] = fmt.Errorf("Get: %w", x509.UnknownAuthorityError{})
+	faulty.hops = []string{"10.0.100.9", "10.20.0.1"}
+	computer = internetCheckById(controller, "internet-computer")
+	assert.Equal(t, CheckWarn, computer.State)
+	assert.Contains(t, computer.Detail, "school's filter opens secure traffic")
+	assert.Contains(t, computer.Detail, "It uses 10.x addresses")
+}
+
+func TestParseRouteHops(t *testing.T) {
+	windows := "\r\nTracing route to 1.1.1.1 over a maximum of 2 hops\r\n\r\n" +
+		"  1    <1 ms    <1 ms    <1 ms  10.0.100.9 \r\n  2     3 ms     2 ms     2 ms  172.16.4.1 \r\n\r\nTrace complete.\r\n"
+	assert.Equal(t, []string{"10.0.100.9", "172.16.4.1"}, parseRouteHops(windows))
+	silent := "  1    <1 ms    <1 ms    <1 ms  10.0.100.9\r\n  2     *        *        *     Request timed out.\r\n"
+	assert.Equal(t, []string{"10.0.100.9", ""}, parseRouteHops(silent))
+	linux := "traceroute to 1.1.1.1 (1.1.1.1), 2 hops max, 60 byte packets\n 1  10.0.100.9  0.412 ms\n 2  *\n"
+	assert.Equal(t, []string{"10.0.100.9", ""}, parseRouteHops(linux))
+	assert.Empty(t, parseRouteHops(""))
 }
 
 func TestInternetNotSetUp(t *testing.T) {

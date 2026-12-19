@@ -92,6 +92,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/network/confirm", s.local(s.networkConfirmHandler))
 	mux.HandleFunc("GET /api/internet/steps", s.local(s.internetStepsHandler))
 	mux.HandleFunc("POST /api/internet/check", s.local(s.internetCheckHandler))
+	mux.HandleFunc("POST /api/internet/fix/{fix}", s.local(s.internetFixHandler))
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
@@ -856,9 +857,45 @@ func (s *server) internetStepsHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string][]string{"steps": steps})
 }
 
-// internetCheckHandler tests the internet's setup without changing anything.
+// internetCheckHandler tests the internet's setup without changing anything: the guide's lines, in order.
 func (s *server) internetCheckHandler(w http.ResponseWriter, r *http.Request) {
-	writeJson(w, http.StatusOK, map[string][]*fieldctl.Check{"checks": s.controller.InternetCheck(r.Context())})
+	writeJson(w, http.StatusOK, s.controller.InternetGuide(r.Context()))
+}
+
+// internetFixHandler does what a line of the internet's guide offers: the usual settings, the switch's ports, or
+// turning the internet on.
+func (s *server) internetFixHandler(w http.ResponseWriter, r *http.Request) {
+	fix := r.PathValue("fix")
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	if fix != fieldctl.InternetFixDefaults {
+		if err := s.controller.InternetFix(ctx, fix); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		log.Printf("The internet's guide: %s", fix)
+		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: set the internet up once it has finished")
+		return
+	}
+	s.mutex.Lock()
+	err := s.profile.UseDefaultInternet()
+	if err == nil {
+		err = s.profile.Save()
+	}
+	s.mutex.Unlock()
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	log.Printf("The internet was set up the usual way from its guide")
+	// The switch's two ports straight away, where the app sets the switch; the guide's next line says how it went.
+	_ = s.controller.InternetFix(ctx, fieldctl.InternetFixSwitch)
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // internetHandler turns the internet on or off: on this computer, and for the phones the Wi-Fi lets have it.

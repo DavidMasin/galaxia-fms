@@ -502,9 +502,15 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 				entry.Macs = append(entry.Macs, MacEntry{Mac: thing.mac, Vlan: vlan})
 			}
 		}
-		if containsInt(sw.sim.Profile.Internet.ports(), port) {
-			// The venue's cable and the Wi-Fi router's WAN port, once the internet is set up.
+		if settings := sw.sim.Profile.Internet; containsInt(settings.ports(), port) {
+			// The venue's cable and the Wi-Fi router's WAN port, once the internet is set up: each hears the other,
+			// and the venue's side its gateway too.
 			entry.Up = true
+			entry.Macs = []MacEntry{{Mac: "30:de:4b:c8:00:01", Vlan: settings.vlan()}}
+			if port == settings.uplinkPort() {
+				entry.Macs = []MacEntry{{Mac: "00:1b:17:00:04:01", Vlan: settings.vlan()},
+					{Mac: "00:1b:17:00:04:02", Vlan: settings.vlan()}}
+			}
 		}
 		if port == 14 {
 			entry.InErrors = 1200 + uint64(running/(25*time.Second))
@@ -613,6 +619,16 @@ func (sim *SimulatedHardware) RouteNextHop(ctx context.Context, ip string) (stri
 		return sim.internet.Router, nil
 	}
 	return gateway, nil
+}
+
+// RouteHops pretends the venue's network is 172.16.4.x, past the Wi-Fi router.
+func (sim *SimulatedHardware) RouteHops(ctx context.Context, ip string, hops int) []string {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.internet == nil {
+		return nil
+	}
+	return []string{sim.internet.Router, "172.16.4.1"}
 }
 
 // AskDns pretends the Wi-Fi router is in router mode, and this computer's own lookups follow the internet switch.

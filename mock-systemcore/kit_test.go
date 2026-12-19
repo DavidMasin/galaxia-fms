@@ -4,6 +4,9 @@
 package mocksystemcore
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
@@ -60,8 +63,8 @@ func TestInstallWritesSettingsProgramsAndTheHatOverlays(t *testing.T) {
 	config := read(t, root, bootConfig)
 	assert.Contains(t, config, "arm_64bit=1\n")
 	assert.Contains(t, config, "dtparam=spi=on\n")
-	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=8000000,interrupt=25\n")
-	assert.Contains(t, config, "dtoverlay=mcp2515-can1,oscillator=8000000,interrupt=23\n")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=8000000,interrupt=23\n")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can1,oscillator=8000000,interrupt=25\n")
 	assert.Equal(t, "arm_64bit=1\n", read(t, root, bootConfig+".before-galaxia"))
 }
 
@@ -151,7 +154,7 @@ func TestFirstStartInstallsTheKitAndPutsTheCommandLineBack(t *testing.T) {
 	settings := read(t, root, "etc/galaxia-systemcore.conf")
 	assert.Contains(t, settings, "\nTEAM=5987\n")
 	assert.Contains(t, settings, "\nVOLTAGE_SOURCE=fixed\n")
-	assert.Contains(t, read(t, root, bootConfig), "dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=25\n")
+	assert.Contains(t, read(t, root, bootConfig), "dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=23\n")
 	assert.Equal(t, "the voltage program", read(t, root, "usr/local/sbin/galaxia-sc-agent"))
 	assert.FileExists(t, filepath.Join(root, "usr/local/share/galaxia-mock-systemcore/install.sh"))
 	assert.Contains(t, read(t, root, "etc/systemd/system/galaxia-sc-firstcheck.service"),
@@ -228,8 +231,8 @@ func TestInstallOnTheSystemcoreImageMakesRoomForTheHat(t *testing.T) {
 		"dtoverlay=dwc2,dr_mode=peripheral"} {
 		assert.Contains(t, config, "\n"+kept+"\n", kept)
 	}
-	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n"+
-		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n")
+	assert.Contains(t, config, "\ndtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23\n"+
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25\n")
 	assert.Equal(t, systemcoreConfig, read(t, root, "mnt/config.txt.before-galaxia"))
 	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.hat"), "dtoverlay=mcp2515-can0")
 
@@ -262,4 +265,77 @@ func TestInstallOnTheSystemcoreImageWithoutAHatLeavesItsCanLinesAlone(t *testing
 	// The image's CAN service would still fail on the virtual buses.
 	assert.NoFileExists(t,
 		filepath.Join(root, "etc/systemd/system/default.target.wants/limelight_canbusprocess.service"))
+}
+
+func TestInstallingAgainPutsRightTheSwappedInterruptPinsItWrote(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	old := systemcoreConfig + "\n[all]\n# Galaxia mock SystemCore: the two MCP2515 controllers of the CAN HAT.\n" +
+		"dtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n" +
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n"
+	require.NoError(t, os.WriteFile(filepath.Join(boot, "config.txt"), []byte(old), 0o644))
+	command := exec.Command("bash", "install.sh", "--team", "5987")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+
+	config := read(t, root, "mnt/config.txt")
+	assert.Contains(t, config, "dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23\n"+
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25\n")
+	assert.Equal(t, old, read(t, root, "mnt/config.txt.before-irq-swap"))
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.hat"), "mcp2515-can1,oscillator=16000000,interrupt=25")
+}
+
+func TestInstallingAgainLeavesHandWrittenHatLinesAlone(t *testing.T) {
+	root, boot := newSystemcoreRoot(t)
+	own := "dtparam=spi=on\ndtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25\n" +
+		"dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23\n"
+	require.NoError(t, os.WriteFile(filepath.Join(boot, "config.txt"), []byte(own), 0o644))
+	command := exec.Command("bash", "install.sh", "--team", "5987")
+	command.Env = append(os.Environ(), "GALAXIA_SC_ROOT="+root, "GALAXIA_SC_BOOT="+boot)
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+	assert.Equal(t, own, read(t, root, "mnt/config.txt"))
+}
+
+// canivoreFiles packs what CTRE's canivore-usb package holds.
+func canivoreFiles(t *testing.T) []byte {
+	var packed bytes.Buffer
+	compressor := gzip.NewWriter(&packed)
+	archive := tar.NewWriter(compressor)
+	for name, content := range map[string]string{
+		"./usr/bin/caniv":                             "caniv",
+		"./usr/bin/canivore_setup":                    "setup",
+		"./usr/bin/canivore_shutdown":                 "shutdown",
+		"./usr/src/canivore-usb-1.18/canivore-usb.ko": "module",
+	} {
+		require.NoError(t, archive.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))}))
+		_, err := archive.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, archive.Close())
+	require.NoError(t, compressor.Close())
+	return packed.Bytes()
+}
+
+func TestFirstStartInstallsTheCanivoreDriverForItsKernel(t *testing.T) {
+	for _, kernel := range []string{"6.12.112-v8-16k", "6.12.121-v8-16k"} {
+		root := newRoot(t)
+		t.Setenv("GALAXIA_SC_KERNEL", kernel)
+		card := filepath.Join(root, "boot/firmware")
+		require.NoError(t, os.MkdirAll(filepath.Join(card, "galaxia"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(card, "galaxia/canivore.tgz"), canivoreFiles(t), 0o644))
+		_, err := firstStart(t, root, "TEAM=5987\nHAT=no\nCANIVORE_KERNEL=6.12.112-v8-16k\n")
+		log := read(t, root, "boot/firmware/galaxia/setup.log")
+		require.NoError(t, err, log)
+		module := filepath.Join(root, "usr/lib/modules", kernel, "updates/canivore-usb/canivore-usb.ko")
+		if kernel == "6.12.112-v8-16k" {
+			assert.Equal(t, "module", read(t, root, "usr/lib/modules/"+kernel+"/updates/canivore-usb/canivore-usb.ko"))
+			assert.Equal(t, "caniv", read(t, root, "usr/bin/caniv"))
+			assert.Contains(t, log, "CANivore driver installed for kernel "+kernel)
+		} else {
+			assert.NoFileExists(t, module)
+			assert.Contains(t, log, "CANivore driver NOT installed: it is built for kernel 6.12.112-v8-16k")
+		}
+		assert.Contains(t, log, "DONE")
+	}
 }

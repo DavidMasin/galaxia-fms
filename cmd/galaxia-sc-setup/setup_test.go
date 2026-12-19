@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
@@ -257,7 +258,7 @@ func TestAnImageIsPreparedInACopy(t *testing.T) {
 		require.NoError(t, copyImage(image, out))
 		v, err := openImage(out)
 		require.NoError(t, err)
-		remarks, err := prepare(v, testAnswers, []byte("the kit"), []byte("the script"))
+		remarks, err := prepare(v, testAnswers, []byte("the kit"), []byte("the script"), nil)
 		require.NoError(t, err)
 		assert.Empty(t, remarks)
 		require.NoError(t, v.Close())
@@ -338,7 +339,7 @@ func TestACardIsPreparedOnceHoweverOftenItIsRun(t *testing.T) {
 	for _, team := range []int{254, 5987} {
 		a := testAnswers
 		a.team, a.hat = team, team != 254
-		_, err := prepare(v, a, []byte("kit"), []byte("script"))
+		_, err := prepare(v, a, []byte("kit"), []byte("script"), nil)
 		require.NoError(t, err)
 	}
 	cmdline, err := os.ReadFile(filepath.Join(card, "cmdline.txt"))
@@ -353,12 +354,12 @@ func TestACardIsPreparedOnceHoweverOftenItIsRun(t *testing.T) {
 func TestACardThatStartsSomethingElseIsRefused(t *testing.T) {
 	card := t.TempDir()
 	v := folderVolume{root: card}
-	_, err := prepare(v, testAnswers, nil, nil)
+	_, err := prepare(v, testAnswers, nil, nil, nil)
 	assert.ErrorContains(t, err, "not a Raspberry Pi boot partition")
 
 	other := "console=tty1 systemd.unit=rescue.target\n"
 	require.NoError(t, os.WriteFile(filepath.Join(card, "cmdline.txt"), []byte(other), 0o644))
-	_, err = prepare(v, testAnswers, nil, nil)
+	_, err = prepare(v, testAnswers, nil, nil, nil)
 	assert.ErrorContains(t, err, "already tells the system")
 	unchanged, _ := os.ReadFile(filepath.Join(card, "cmdline.txt"))
 	assert.Equal(t, other, string(unchanged))
@@ -403,4 +404,88 @@ func TestTheFirstRunCommandFindsTheBootPartition(t *testing.T) {
 	// Raspberry Pi OS names the root partition another way, and mounts the boot partition itself.
 	assert.Empty(t, cardDevice(stockCmdline))
 	assert.NotContains(t, firstRunWords(stockCmdline, 1), "mount")
+}
+
+// makeIpk packs files the way CTRE's canivore-usb package is packed: an ar archive with data.tar.gz in it.
+func makeIpk(t *testing.T, files map[string]string) []byte {
+	var data bytes.Buffer
+	compressor := gzip.NewWriter(&data)
+	archive := tar.NewWriter(compressor)
+	for name, content := range files {
+		require.NoError(t, archive.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))}))
+		_, err := archive.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, archive.Close())
+	require.NoError(t, compressor.Close())
+	ipk := bytes.NewBufferString("!<arch>\n")
+	for _, member := range []struct {
+		name    string
+		content []byte
+	}{{"debian-binary", []byte("2.0\n")}, {"control.tar.gz", []byte("odd")}, {"data.tar.gz", data.Bytes()}} {
+		fmt.Fprintf(ipk, "%-16s%-12s%-6s%-6s%-8s%-10d`\n", member.name, "0", "0", "0", "100644", len(member.content))
+		ipk.Write(member.content)
+		if len(member.content)%2 == 1 {
+			ipk.WriteByte('\n')
+		}
+	}
+	return ipk.Bytes()
+}
+
+func TestTheCanivoreDriverIsTakenFromCtresPackage(t *testing.T) {
+	ipk := makeIpk(t, map[string]string{
+		"./usr/bin/caniv": "program",
+		"./usr/src/canivore-usb-1.18/canivore-usb.ko": "\x7fELF...\x00vermagic=6.12.112-v8-16k SMP preempt_rt " +
+			"mod_unload\x00name=canivore_usb\x00",
+	})
+	files, kernel, err := canivoreDriver(ipk)
+	require.NoError(t, err)
+	assert.Equal(t, "6.12.112-v8-16k", kernel)
+	unpacked, err := gzip.NewReader(bytes.NewReader(files))
+	require.NoError(t, err)
+	_, err = tar.NewReader(unpacked).Next()
+	assert.NoError(t, err)
+
+	_, _, err = canivoreDriver(makeIpk(t, map[string]string{"./usr/bin/caniv": "program"}))
+	assert.ErrorContains(t, err, "no canivore-usb.ko")
+	_, _, err = canivoreDriver([]byte("<html>not found</html>"))
+	assert.ErrorContains(t, err, "not an .ipk")
+}
+
+func TestTheCanivoreDriverGoesOnTheCardWithItsKernel(t *testing.T) {
+	v := folderVolume{root: t.TempDir()}
+	require.NoError(t, v.WriteFile(cmdlineFile, []byte(stockCmdline)))
+	a := testAnswers
+	a.canivoreKernel = "6.12.112-v8-16k"
+	_, err := prepare(v, a, []byte("kit"), []byte("script"), []byte("driver"))
+	require.NoError(t, err)
+	driver, err := v.ReadFile(cardCanivore)
+	require.NoError(t, err)
+	assert.Equal(t, "driver", string(driver))
+	settings, err := v.ReadFile(cardAnswers)
+	require.NoError(t, err)
+	assert.Contains(t, string(settings), "\nCANIVORE_KERNEL=6.12.112-v8-16k\n")
+}
+
+func TestAnImageIsWrittenToTheCardAndCheckedBack(t *testing.T) {
+	folder := t.TempDir()
+	// Not a whole number of sectors or chunks, with the partition table in its first sector.
+	image := make([]byte, flashChunk+flashHead+1234)
+	for i := range image {
+		image[i] = byte(i * 7)
+	}
+	image[510], image[511] = 0x55, 0xaa
+	imagePath := filepath.Join(folder, "prepared.img")
+	require.NoError(t, os.WriteFile(imagePath, image, 0o644))
+	card, err := os.Create(filepath.Join(folder, "card"))
+	require.NoError(t, err)
+	defer card.Close()
+	require.NoError(t, card.Truncate(16<<20))
+
+	require.NoError(t, writeImage(card, imagePath))
+	written := make([]byte, len(image)+600)
+	_, err = card.ReadAt(written, 0)
+	require.NoError(t, err)
+	assert.True(t, bytes.Equal(image, written[:len(image)]))
+	assert.Equal(t, make([]byte, 600), written[len(image):], "the last sector is padded with zeros")
 }

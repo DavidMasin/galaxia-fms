@@ -34,23 +34,35 @@ The steps below say where that matters, and `galaxia-sc check` is there to find 
 
 ## The short way
 
-`galaxia-sc-setup.exe` (on the repository's Releases page, and in the kit's zip) makes a card that sets the Pi up
-by itself. Nobody logs in to the Pi.
+`galaxia-sc-setup.exe` (on the repository's Releases page, and in the kit's zip) does the whole card. Nobody logs
+in to the Pi, and nothing else needs installing on the computer.
 
-1. Start `galaxia-sc-setup.exe` and give it the FIRST SystemCore image file: drag the file onto the program, or
-   onto its window when it asks. `.img`, `.img.xz`, `.img.gz` and `.zip` all work. It asks for the team number and
-   the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and writes a second image beside the first,
-   such as `systemcore.team5987.img`. The original is not changed.
-2. Write that image to the SD card with Raspberry Pi Imager (Choose OS > Use custom) or balenaEtcher. If Imager
-   offers to apply OS customisation settings, answer No.
-3. Put the card in the Pi and power it. It installs the kit, restarts once by itself and is ready after about two
-   minutes: team address, CAN buses and voltage.
+1. Put the SD card (16 GB or more) in the computer and double-click `galaxia-sc-setup.exe`. Windows asks to let it
+   make changes: it needs that to write the card. Choose 1, "Everything".
+2. Give the team number and the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and pick the card.
+   Everything on the card is erased.
+3. It downloads SystemCore OS 2027.0.0-beta17 (850 MB, once: later cards reuse it) and CTRE's CANivore driver
+   for it, sets the image up, writes it to the card and reads it back to check it. About ten minutes.
+4. Put the card in the Pi and power it. It installs the kit and the CANivore driver, restarts once by itself and
+   is ready after about two minutes: team address, CAN HAT buses, CANivore and voltage. Windows may offer to
+   format parts of the card when it is written: press Cancel.
 
-The prepared image is good for any number of cards. For another team, run the program again, or change `TEAM=` in
-`galaxia/setup.txt` on a freshly written card before its first start.
+Why that OS build: CTRE's CANivore driver is built for one kernel, and beta17 (kernel 6.12.112) is the newest
+build it exists for. The 2027.1.0 builds have no driver yet, so a CANivore would not work on them. Downloads are
+kept in `%LOCALAPPDATA%\Galaxia\sc-setup`.
 
-**A card that is already written.** Start the program with the card in the computer. It finds the card's boot
-drive (the one with `cmdline.txt`), asks the same two questions and prepares the card in place.
+**Your own image.** Choose 2 and give the image file (`.img`, `.img.xz`, `.img.gz` or `.zip`), or drop it on the
+program. The CANivore driver is put on too, but the Pi installs it only when its kernel is the one the driver is
+built for (see [The CANivore's driver](#the-canivores-driver)); `setup.log` says which.
+
+**Only the image file**, to write with Raspberry Pi Imager or balenaEtcher yourself:
+`galaxia-sc-setup -team 5987 -no-flash`. It writes `....team5987.img` beside the downloaded image (or beside
+your own with `-image`). If Imager offers to apply OS customisation settings, answer No. The prepared image is
+good for any number of cards; for another team change `TEAM=` in `galaxia/setup.txt` on a freshly written card
+before its first start.
+
+**A card that is already written.** Choose 3. It finds the card's boot drive (the one with `cmdline.txt`), asks
+the same questions and prepares the card in place.
 
 **Seeing how it went, without logging in.** Put the card back in the computer. Its boot drive has a `galaxia`
 folder with `setup.log` (what the first start did) and, about a minute after the second start, `check.txt` (the
@@ -68,8 +80,10 @@ are still on the card: log in (`ssh systemcore@robot.local` or `systemcore.local
 **After a SystemCore system update** (an `.llupdate`) the Pi runs a fresh copy of the system without the kit.
 Set the card up again, or log in and run the line above.
 
-From the command line: `galaxia-sc-setup -team 5987 -hat-oscillator 16000000 -image systemcore.img.xz`, or
-`-card E:`. `-no-hat` is for a Pi without the HAT.
+From the command line (as administrator on Windows): `galaxia-sc-setup -team 5987 -disk 2` writes disk 2 (run
+it without `-disk` to see the list), `-image file` uses your own image, `-no-flash` or `-out file` only makes
+the image, `-card E:` sets up a card already written. `-no-hat` is for a Pi without the HAT, `-no-canivore`
+leaves the CANivore driver off and `-canivore file.ipk` puts another build's driver on.
 
 The rest of this page is the same setup step by step, for doing it by hand and for understanding what the card
 does.
@@ -137,8 +151,11 @@ What the installer changes:
   it as `config.txt.before-galaxia`):
 
       dtparam=spi=on
-      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
-      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25
+
+  Those are the Waveshare 2-CH CAN HAT's pins. With the two numbers the other way round, which kits before
+  2026-12-17 wrote, neither bus moves a frame; running the installer again puts lines it wrote right.
 
 - In the same file it switches off the SystemCore image's own CAN lines (`dtparam=spi=off`, the `spi1`, `spi2`
   and `spi3` overlays, the `sc-mcp2518` controllers and `i2c1,pins_10_11`) by putting `#galaxia#` in front. They
@@ -187,6 +204,23 @@ prepared card's `check.txt` holds that report.
   says which of these it is.
 - To see whether devices are on a bus without any robot program: `candump can_s0` (or `can_s1`) prints their
   frames, and the check counts the frames each bus has received.
+
+## The CANivore's driver
+
+The SystemCore image has no CANivore driver. CTRE ships it as a package (`canivore-usb`, an `.ipk` file) that is
+installed on top, once per card, and it is built for one kernel, so it has to match the OS build on the card.
+The links are on CTRE's SystemCore page: https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md
+
+- `galaxia-sc-setup` puts the beta17 driver on the card and the first start installs it, when the card's kernel
+  matches. By hand:
+- Install it from the SystemCore's own web page (its package upload), or copy the file to the Pi and run
+  `sudo opkg install <file>.ipk`. No restart is needed; `galaxia-sc check` then shows the CANivore with a CAN
+  interface.
+- On 2026-12-17 CTRE listed packages for OS builds alpha 14, beta 14 and 15 (kernel 6.12.77) and 17
+  (kernel 6.12.112). `uname -r` on the Pi prints the kernel. An OS build with no package for its kernel cannot
+  use a CANivore: use a build that has one.
+- Without the driver the CANivore still shows on USB, but as a serial port only, and Phoenix Tuner X lists
+  nothing that hangs on it.
 
 ## 7. Behind the robot radio
 
@@ -263,7 +297,8 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | Motors never enable, Driver Station shows enabled | `robot_heartbeat` is not loaded or `/dev/mrccan` is missing: the check says which |
 | The Driver Station went to E-stop and stays there | Space or Enter was pressed. `sudo systemctl restart robot` clears it |
 | Phoenix Tuner X lists no devices | No robot program on the card, or it is not running: Tuner X gets its list from the robot program (port 1250). See "Robot code" above. If the check shows the bus receiving frames, the wiring and the kit are fine |
-| A CANivore is on USB but the check says it has no CAN interface | The image on the card has no `canivore_usb` driver. Put the devices on a HAT bus, or use an image that has the driver |
+| A CANivore is on USB but the check says it has no CAN interface | The CANivore driver is not installed: see "The CANivore's driver" above |
+| A HAT bus counts a handful of frames and then stays silent, the Pi runs hot | The HAT's two interrupt pins are the wrong way round in `config.txt` (`grep mcp /proc/interrupts` shows one count racing). Run the installer again, or swap the two `interrupt=` numbers by hand, and restart |
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |
@@ -274,7 +309,7 @@ five buses are virtual.
 
 ## Files
 
-    galaxia-sc-setup.exe        prepares an image or a card (in the release zip; source in cmd/galaxia-sc-setup)
+    galaxia-sc-setup.exe        downloads the image, prepares it and writes the card (in the release zip; source in cmd/galaxia-sc-setup)
     firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
     provision.ps1               finds the Pi and runs the installer from Windows

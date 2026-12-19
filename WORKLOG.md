@@ -3077,6 +3077,7 @@ the switch sees on a port now shows only an address on the field network; an ARP
 left out. The devices Wi-Fi is recognized by Setup → Internet's router address (10.0.100.9 by default) as well as by
 a TP-Link MAC (a8:29:dc added), so the C80 is the "Field devices Wi-Fi" node itself. Test:
 TestNetworkMapLeavesOutOldAddresses.
+
 ## 2026-12-17: A shared folder on the field PC, with access chosen on the Network tab
 
 David asked for a network folder on the field PC where he chooses who has access. The Network tab has a **Shared
@@ -3085,3 +3086,30 @@ device rule has a "Shared folder" choice: no access, read, or read and write (a 
 lets it in). The firewall lets TCP 445 in only from the allowed addresses, refreshed with the map, and Windows' own
 SMB-In rules are turned off; read or write comes from two local accounts the app makes, galaxia-read and
 galaxia-write. See docs/field-modes.md. Tests: fieldctl/share_test.go. Not yet run on the real field PC.
+
+## 2026-12-17: Mock SystemCore: the HAT's interrupt pins were swapped, and the CANivore needs CTRE's package
+
+Read live on David's Pi. Two causes of "no devices in Tuner X", both now fixed on his card:
+
+- The installer wrote `mcp2515-can0 ... interrupt=25` and `mcp2515-can1 ... interrupt=23`. On his Waveshare 2-CH
+  CAN HAT it is the other way round (can0, chip select 0: GPIO 23; can1: GPIO 25). With the pins swapped GPIO 25's
+  interrupt fired about 66,000 times a second into the wrong controller's handler and neither bus moved frames.
+  After swapping them and restarting, `can_s0` received 262,000 frames in 90 s with no errors and the check read
+  12.08 V from the PDH. The installer now writes 23 and 25, and puts right the lines an earlier kit wrote
+  (it only touches a block with its own comment; the old file is kept as `config.txt.before-irq-swap`).
+- The image has no CANivore driver: CTRE's `canivore-usb` package has to be installed on the card, and exists only
+  for some OS builds. David installed it and the CANivore came up as `can2`. README: "The CANivore's driver".
+
+## 2026-12-19: galaxia-sc-setup does the whole card: download, CANivore driver, writing the SD card
+
+David asked for one tool to give other teams for a Pi 5 mock SystemCore. Started with nothing but the team number,
+`galaxia-sc-setup.exe` now downloads SystemCore OS 2027.0.0-beta17 (Limelight's `limelightsystemcorebetacm5` zip,
+cached in `%LOCALAPPDATA%\Galaxia\sc-setup`) and CTRE's `canivore-usb_1.18_systemcoreos_alphabeta_17.ipk`, puts
+the kit and the driver on the image's boot partition, lists the removable disks, writes the chosen one (partition
+table last, then read back) and deletes the prepared image. On Windows it relaunches itself as administrator. The
+first start installs the driver only when `uname -r` equals the kernel the module was built for (both
+6.12.112-v8-16k, checked in the image's `/usr/lib/modules` and the module's vermagic); `setup.log` says what it did.
+Includes the HAT interrupt-pin fix (PR 134). `-image`, `-card`, `-no-flash`/`-out`, `-disk`, `-no-canivore` and
+`-canivore` cover the other ways. Checked here: the whole run on Linux against the real beta17 zip, written to a
+file standing for the card, and its boot partition read back (cmdline.txt, setup.txt with CANIVORE_KERNEL,
+canivore.tgz). Not yet run on Windows with a real card: the disk listing, diskpart clean and the raw write.

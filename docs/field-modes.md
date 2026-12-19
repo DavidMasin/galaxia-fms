@@ -419,14 +419,14 @@ below, where its LAN is on the field's own addresses and hides nothing.
 ### Internet for the field
 
 The venue's internet can reach this computer, the phones and tablets on the field Wi-Fi, and any port chosen on the
-Network tab, switched on and off from the **Internet** tile on the Field tab. Setup → Internet has the steps, in the
-style of the switch's, and **Test the internet**.
+Network tab, switched on and off from the **Internet** tile on the Field tab. The tile's **Set it up** (later
+**Guide and test**) opens the guide, described below; Setup → Internet has the address and the ports.
 
 - **The switch.** The venue's cable goes into port 23 and the Wi-Fi router's WAN port into port 22, both in VLAN 900
   (the internet VLAN) and in nothing else, in every mode: the modes' VLAN steps and checks keep them there. On the
   1700 that is three clicks on its VLAN pages; the steps list them. A port given "The venue's internet" on the
   Network tab joins VLAN 900 too: a guest laptop there gets the venue's network and nothing on the field.
-- **The Wi-Fi router** (the Archer C54) goes into router mode, with its WAN on Dynamic IP and its LAN set to
+- **The Wi-Fi router** (a TP-Link Archer: C54 or C80) goes into router mode, with its WAN on Dynamic IP and its LAN set to
   `10.0.100.9`/24, on the field's own addresses, so phones keep their `10.0.100.1xx` addresses and reach Galaxia as
   before. Its DHCP hands out itself as the gateway and this computer (`10.0.100.5`) as the only DNS server.
 - **This computer** gets the internet from the router while it is on, through two half-routes (`0.0.0.0/1`,
@@ -444,10 +444,46 @@ style of the switch's, and **Test the internet**.
 Windows cannot share this computer's own internet onto the field network safely: its Internet Connection Sharing
 takes over the field adapter's address and starts a DHCP server on the field network. That is why the router does it.
 
-The test reads the switch's VLANs and links over SNMP, where this computer sends a driver station's address and an
-internet address, whether the router answers and looks names up (so it is in router mode with internet on its WAN),
-the internet itself, the phones' lookups (asking this computer, and how many phones asked lately), and the field
-radio and this computer's field address.
+#### The guide
+
+The guide is one list, in the order the internet is connected, and it looks again by itself every five seconds: a
+cable going in or a page saved on the router turns its line green without a click. The first line that is not right
+is marked **Do this next** and says what to do; lines that depend on it say **Later**. It changes nothing but what its
+buttons say.
+
+1. **This app's settings.** *Use the usual setup* saves the router at `10.0.100.9` with ports 22 and 23, and sets the
+   switch straight away.
+2. **The switch's two ports kept apart.** Read over SNMP. *Set up the switch* has the app put them in VLAN 900 alone.
+   If the school's cable is linked before that, the line says to unplug it: until then the two networks are joined.
+3. **The school's cable** and 4. **the router's WAN port**: each port's link, how many of the school's devices the
+   switch hears on the cable, and the router's WAN MAC address as the switch learned it.
+5. **The Wi-Fi router's address**, with the router's pages to set (written for TP-Link's Archers).
+6. **The school's internet at the router**: whether the router looks names up. When it does not, the steps tell the
+   cases apart: access point mode, a socket the switch hears nothing from (closed or dead), a network that is there
+   but gives the router no address (it wants the router registered), a fixed address, a login.
+7. **This computer's internet**, with *Turn the internet on*. Once on: a school login page is found by where the
+   network sends a plain page, with a button to open it (a page at a `10.x` address opens only from a phone on the
+   Wi-Fi, since this computer sends `10.0.0.0/8` to the field radio); a secure page says whether the school's filter
+   opens https or this computer's clock is wrong; and the second router on the way says where the school's network is.
+8. **Phones and tablets**: whether the router hands this computer out as their DNS server. Some Archer C80 firmware
+   forgets that setting on a restart, which leaves phones with the internet whatever the app says; the line says so.
+9. **Driver stations' networks** and 10. **the field network**: still on the field radio, as before.
+
+**A note for the school's IT**, under the list, says what will be plugged into their socket and what it needs, with
+the router's MAC address filled in, to copy into an email.
+
+What a school's network can do, and what answers it:
+
+| The school's network | What happens | What to do |
+|---|---|---|
+| Socket not connected | No link, or link and nothing heard | Another socket; ask IT to turn it on |
+| Only registered devices (MAC list, 802.1X) | Link, devices heard, no address for the router | Send IT the note |
+| Fixed addresses | The same | Static IP on the router's Internet page |
+| Login page | Router has an address, pages go to the login | Log in once from a phone on galaxia-devices |
+| One device per socket | Fine: the school sees the router only | Do not give other ports "The venue's internet" |
+| Filter that opens https | Plain pages work, secure ones fail | Ask IT to leave the router unfiltered |
+| Uses `10.x` addresses | Internet works | School-internal pages open from a phone only |
+| Uses `10.0.100.x` itself | The router moves its own LAN away | The field's addresses have to change |
 
 A profile saved before port 9 was added gets it the next time the app starts, unless another role already uses
 port 9; change the port on Setup if it should be another.

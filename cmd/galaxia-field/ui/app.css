@@ -112,6 +112,7 @@
 .check { display: grid; grid-template-columns: 74px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
 .check .pill { justify-content: center; }
 .check-title { font-weight: 600; }
+.check.next { border-color: rgba(245,165,36,.6); box-shadow: 0 0 0 1px rgba(245,165,36,.25); }
 
 /* Network: the map and its panel. */
 body:has(#page-network.active) main { max-width: 1720px; }

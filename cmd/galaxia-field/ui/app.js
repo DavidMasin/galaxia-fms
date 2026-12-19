@@ -424,9 +424,9 @@ function renderInternetTile() {
   const toggle = $("#internet-toggle");
   const test = $("#internet-test");
   if (!internet.configured) {
-    setTile("internet", "Not set up", "Setup → Internet has the steps: the venue's cable goes into the switch on a VLAN of its own.", "off");
+    setTile("internet", "Not set up", "Set up walks through connecting the school's internet cable, one step at a time.", "off");
     toggle.textContent = "Set it up";
-    toggle.onclick = () => { showTab("setup"); internetSteps(); };
+    toggle.onclick = internetGuide;
     test.classList.add("hidden");
     return;
   }
@@ -461,37 +461,107 @@ async function setInternet(on) {
 async function internetSteps() {
   try {
     const result = await api("/api/internet/steps");
-    modal("Setting up the internet", el("div", {},
-      el("p", { class: "muted", style: "margin-top:0" }, "The venue's internet goes into the switch on a VLAN of its own, with the Wi-Fi router's WAN port. The router, in router mode on the field's addresses, is the field network's one way out. Robots and driver stations stay on their own VLANs and never reach it."),
+    modal("Setting up the internet: every step", el("div", {},
+      el("p", { class: "muted", style: "margin-top:0" }, "The school's internet goes into the switch on a VLAN of its own, with the Wi-Fi router's WAN port. The router, in router mode on the field's addresses, is the field network's one way out. Robots and driver stations stay on their own VLANs and never reach it."),
       el("ol", { class: "steps-list" }, result.steps.map((step) => el("li", {}, step)))),
     [el("button", { class: "btn", onclick: closeModal }, "Close"),
-      el("button", { class: "btn primary", onclick: testInternet }, "Test the internet")]);
+      el("button", { class: "btn primary", onclick: internetGuide }, "Back to the guide")]);
   } catch (error) {
     toast(error.message, true);
   }
 }
 
-async function testInternet() {
-  modal("Testing the internet", el("p", { class: "muted" }, el("span", { class: "spinner" }), " Asking the switch, the Wi-Fi router and the internet…"), []);
-  let result;
+// The internet's guide: every stage of connecting the school's internet, in order, each with what the app finds.
+// The first stage that is not right says what to do, and the guide looks again by itself every few seconds, so
+// plugging a cable in or saving a page on the router turns its line green without a click.
+const internetGuideState = { open: false, timer: null, busy: false };
+
+function internetGuide() {
+  internetGuideState.open = true;
+  modal("Connecting the school's internet", el("p", { class: "muted" }, el("span", { class: "spinner" }), " Asking the switch, the Wi-Fi router and the internet…"), []);
+  refreshInternetGuide();
+}
+const testInternet = internetGuide;
+
+async function internetFix(check, button) {
+  button.disabled = true;
   try {
-    result = await api("/api/internet/check", { method: "POST" });
+    await api("/api/internet/fix/" + check.fix, { method: "POST" });
   } catch (error) {
-    modal("Testing the internet", el("p", { class: "notice error" }, error.message), [el("button", { class: "btn", onclick: closeModal }, "Close")]);
+    toast(error.message, true);
+  }
+  refreshInternetGuide();
+}
+
+async function refreshInternetGuide() {
+  clearTimeout(internetGuideState.timer);
+  const showing = () => internetGuideState.open && !$("#modal").classList.contains("hidden") && $("#modal-title").textContent.startsWith("Connecting the school");
+  if (!showing() || internetGuideState.busy) return;
+  internetGuideState.busy = true;
+  let guide, failure;
+  try {
+    guide = await api("/api/internet/check", { method: "POST" });
+  } catch (error) {
+    failure = error;
+  }
+  internetGuideState.busy = false;
+  if (!showing()) { internetGuideState.open = false; return; }
+  internetGuideState.timer = setTimeout(refreshInternetGuide, 5000);
+  if (failure) {
+    modal("Connecting the school's internet", el("p", { class: "notice error" }, failure.message), [el("button", { class: "btn", onclick: closeModal }, "Close")]);
     return;
   }
-  const failed = result.checks.some((check) => check.state === "fail");
-  const rows = result.checks.map((check) => el("li", { class: "check" },
-    el("span", { class: "pill " + checkLevel[check.state] }, { ok: "OK", warn: "Note", fail: "Problem" }[check.state]),
-    el("div", {},
-      el("div", { class: "check-title" }, check.title),
-      el("div", { class: "muted", style: "font-size:13px" }, check.detail))));
-  modal("Testing the internet", el("div", {},
-    el("p", { class: "muted" }, failed ? "Something is not right yet: the line marked Problem says what to do. The field network itself is not changed by any of this." : "Everything checks out. Nothing on the field was changed by the test."),
-    el("ul", { class: "checks" }, rows)),
-  [el("button", { class: "btn ghost", onclick: internetSteps }, "Setup steps"),
-    el("button", { class: "btn ghost", onclick: testInternet }, "Test again"),
+  const next = guide.checks.find((check) => check.state === "fail" || check.fix);
+  const done = !guide.checks.some((check) => check.state === "fail" || check.state === "wait") && !next;
+  const pills = { ok: ["ok", "OK"], warn: ["warn", "Note"], fail: ["bad", "Problem"], wait: ["", "Later"] };
+  const rows = guide.checks.map((check, index) => {
+    const isNext = check === next;
+    const extra = [];
+    if (check.steps && check.steps.length && check.state !== "ok") {
+      const list = el("ol", { class: "steps-list", style: "margin-top:8px;font-size:13px" }, check.steps.map((step) => el("li", {}, step)));
+      extra.push(isNext ? list : el("details", {}, el("summary", { class: "muted", style: "cursor:pointer;font-size:13px" }, "What to do"), list));
+    }
+    const actions = [];
+    if (check.fix) {
+      const button = el("button", { class: "btn small" + (isNext ? " primary" : "") }, check.fixLabel);
+      button.onclick = () => internetFix(check, button);
+      actions.push(button);
+    }
+    if (check.link) actions.push(el("a", { class: "btn small ghost", href: check.link, target: "_blank", rel: "noopener" }, check.linkLabel || "Open"));
+    if (actions.length) extra.push(el("div", { class: "inline", style: "margin-top:8px" }, ...actions));
+    return el("li", { class: "check" + (isNext ? " next" : ""), style: "align-items:start" + (check.state === "wait" ? ";opacity:.55" : "") },
+      el("span", { class: "pill " + pills[check.state][0] }, pills[check.state][1]),
+      el("div", {},
+        el("div", { class: "check-title" }, `${index + 1}. ${check.title}`, isNext ? el("span", { class: "pill warn", style: "margin-left:8px" }, "Do this next") : ""),
+        el("div", { class: "muted", style: "font-size:13px" }, check.detail),
+        ...extra));
+  });
+  const note = el("textarea", { readonly: "", rows: "6", style: "width:100%;margin-top:8px;font:inherit;font-size:13px" });
+  note.value = guide.note || "";
+  const copy = el("button", { class: "btn small", style: "margin-top:6px" }, "Copy");
+  copy.onclick = () => { note.select(); document.execCommand("copy"); toast("Copied."); };
+  const itNote = el("details", { id: "internet-it-note", style: "margin-top:14px" },
+    el("summary", { style: "cursor:pointer;font-weight:600" }, "A note for the school's IT"),
+    el("p", { class: "muted", style: "font-size:13px;margin:6px 0 0" }, "Most school networks let a new device on only once their IT knows it. This says what will be plugged in and what it needs, with the router's MAC address once the switch has heard it."),
+    note, copy);
+  // Looking again must not close what the person opened, or move the page under them.
+  const body = $("#modal-body");
+  const scroll = body.scrollTop;
+  const opened = new Set([...body.querySelectorAll("li.check")].map((row, index) => row.querySelector("details[open]") ? index : -1));
+  const noteOpen = !!body.querySelector("#internet-it-note[open]");
+  const selecting = document.activeElement && document.activeElement.tagName === "TEXTAREA" && body.contains(document.activeElement);
+  if (selecting) return;
+  rows.forEach((row, index) => { const details = row.querySelector("details"); if (details && opened.has(index)) details.open = true; });
+  itNote.open = noteOpen;
+  modal("Connecting the school's internet", el("div", {},
+    el("p", { class: "muted", style: "margin-top:0" }, done
+      ? "Everything checks out. The Internet tile on the Field tab turns it on and off."
+      : "Work down the list: the line marked “Do this next” says what to do. This looks again by itself every few seconds, so a cable going in or a setting saved shows here on its own. Nothing here changes the field network."),
+    el("ul", { class: "checks" }, rows),
+    itNote),
+  [el("button", { class: "btn ghost", onclick: internetSteps }, "Every step, as a list"),
     el("button", { class: "btn", onclick: closeModal }, "Close")]);
+  body.scrollTop = scroll;
 }
 
 // ---------------------------------------------------------------- Connections
@@ -885,8 +955,8 @@ function renderSetup() {
       field("Router's WAN on port", bind(["internet", "router_port"], { type: "number", placeholder: "22" }))),
     el("label", { class: "check-box" }, wifiBox, "Phones and tablets on the Wi-Fi get the internet too (each can be changed on the Network tab)"),
     el("div", { class: "inline" },
-      el("button", { class: "btn", onclick: internetSteps }, "Setup steps"),
-      el("button", { class: "btn", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } testInternet(); } }, "Test the internet"))));
+      el("button", { class: "btn primary", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } internetGuide(); } }, "Connect the internet, step by step"),
+      el("button", { class: "btn", onclick: internetSteps }, "Every step, as a list"))));
 
   cards.push(el("div", { class: "setup-card" },
     el("h3", {}, "Galaxia FMS"),

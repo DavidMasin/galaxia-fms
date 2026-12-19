@@ -3085,3 +3085,15 @@ device rule has a "Shared folder" choice: no access, read, or read and write (a 
 lets it in). The firewall lets TCP 445 in only from the allowed addresses, refreshed with the map, and Windows' own
 SMB-In rules are turned off; read or write comes from two local accounts the app makes, galaxia-read and
 galaxia-write. See docs/field-modes.md. Tests: fieldctl/share_test.go. Not yet run on the real field PC.
+
+## 2026-12-19: The internet's guide: connecting the school's cable one step at a time
+
+David asked that connecting the school's internet cable be easy, with everything thought of. The twelve steps and
+the separate test became one live guide (the Internet tile's "Set it up", then "Guide and test"): ten lines in the
+order of the work, looked at again every five seconds, the first wrong one marked "Do this next" with its steps and,
+where the app can, a button (the usual settings, the switch's two ports, turning the internet on). New in what it
+finds: the school's cable linked before its ports are apart (unplug it), what the switch hears on the school's side,
+the router's WAN MAC for the school's IT (and a note to send them), a school login page (with a button to open it),
+a filter that opens https, a wrong clock, and where the school's network is (tracert's second hop). The router's
+steps no longer name the C54 alone. See docs/field-modes.md, "The guide". Tests: fieldctl/internet_test.go. Run on
+the pretend field only: the C80 is still in access point mode, so nothing of this has met the real school network.

@@ -60,9 +60,11 @@ type Hardware interface {
 	SetShareFirewall(ctx context.Context, addresses []string) error
 	// The internet through the field devices' Wi-Fi router (see internet.go): turning it on or off, where this
 	// computer sends a packet for an address ("" for its own network), a name lookup on a DNS server (the number of
-	// answers), and the start of a web page.
+	// answers), the start of a web page (a *PortalError when the network sends the browser to a login page first),
+	// and the first routers on the way to an address ("" for one that did not answer; nil when it cannot be told).
 	SetInternet(ctx context.Context, routing InternetRouting, on bool) error
 	RouteNextHop(ctx context.Context, ip string) (string, error)
+	RouteHops(ctx context.Context, ip string, hops int) []string
 	AskDns(ctx context.Context, server, name string) (int, error)
 	FetchText(ctx context.Context, url string) (string, error)
 }

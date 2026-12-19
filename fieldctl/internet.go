@@ -26,11 +26,13 @@ package fieldctl
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -102,6 +104,7 @@ const (
 	internetTestName    = "www.msftconnecttest.com"
 	internetTestUrl     = "http://www.msftconnecttest.com/connecttest.txt"
 	internetTestText    = "Microsoft Connect Test"
+	internetSecureUrl   = "https://www.gstatic.com/generate_204"
 )
 
 // InternetRouting is what turning the internet on changes on this computer.
@@ -205,19 +208,88 @@ func (profile *Profile) internetRouting() InternetRouting {
 		Wifi: profile.Internet.Wifi}
 }
 
-// InternetSteps is how to set the internet up, by hand, in order: the switch's VLAN, the cables, the Wi-Fi router's
-// pages, and this app. The addresses and ports come from the profile, so the steps match the field.
-func InternetSteps(profile *Profile) []string {
+// internetSwitchSteps is the switch's part of the setup: the internet VLAN on the two ports, before any cable.
+func internetSwitchSteps(profile *Profile) []string {
 	settings := profile.Internet
-	router := nonEmpty(settings.Router, DefaultInternetRouter)
-	ip, mask, gateway := profile.fieldAddressing()
-	ip, mask = nonEmpty(ip, "10.0.100.5"), nonEmpty(mask, "255.255.255.0")
-	name := nonEmpty(profile.DevicesAccessPoint, "the field devices' Wi-Fi router")
 	vlan, uplink, wan := settings.vlan(), settings.uplinkPort(), settings.routerPort()
+	pair := PortList([]int{min(uplink, wan), max(uplink, wan)})
+	switch profile.Switch.Driver {
+	case "hp1700":
+		address := nonEmpty(profile.Switch.Address, "the switch's address")
+		return []string{
+			fmt.Sprintf("The switch, before any cable: “Set up the switch” in the internet's guide has the app put "+
+				"ports %s in VLAN %d alone, through the switch's page. By hand, should its page refuse: open "+
+				"http://%s/ on this computer and log in.", pair, vlan, address),
+			fmt.Sprintf("VLANs → VLAN Setup: Add VLAN %d (name INTERNET, if the page asks for one), tick ports %s. "+
+				"Apply.", vlan, pair),
+			fmt.Sprintf("VLANs → VLAN Port Config: PVID %d on ports %s. Packet Type All and VLAN Aware. Apply.", vlan,
+				pair),
+			fmt.Sprintf("VLANs → VLAN Setup: Modify VLAN 1 (FIELD): untick ports %s. Apply. If they are in any "+
+				"other VLAN, untick them there too: they are in VLAN %d alone.", pair, vlan)}
+	case "procurve":
+		return []string{fmt.Sprintf("The switch, before any cable: the app puts ports %s in VLAN %d alone with each "+
+			"mode change, and with “Set up the switch” in the internet's guide (vlan %d untagged %s).", pair, vlan,
+			vlan, pair)}
+	}
+	return []string{fmt.Sprintf("The switch, before any cable: make VLAN %d, with ports %s untagged in it and in no "+
+		"other VLAN.", vlan, pair)}
+}
+
+// routerName is what the steps call the field devices' Wi-Fi router.
+func routerName(profile *Profile) string {
+	return nonEmpty(profile.DevicesAccessPoint, "the field devices' Wi-Fi router")
+}
+
+// internetVenueCableSteps and internetRouterCableSteps are the two cables.
+func internetVenueCableSteps(profile *Profile) []string {
+	uplink := profile.Internet.uplinkPort()
+	return []string{
+		fmt.Sprintf("Plug the school's internet cable (from its wall socket) into switch port %d, and nowhere else: "+
+			"any other port would join the school's network to the field's.", uplink),
+		"No light on the port: try another cable, then another wall socket. Many school sockets are not connected " +
+			"until their IT turns them on."}
+}
+
+func internetRouterCableSteps(profile *Profile) []string {
 	devicesPort := "the switch port it is on now"
 	if port := profile.Switch.Ports["devices"]; port > 0 {
 		devicesPort = fmt.Sprintf("switch port %d, as now", port)
 	}
+	return []string{fmt.Sprintf("%s's WAN port (the blue one, marked Internet) into switch port %d. One of its LAN "+
+		"ports stays cabled to %s: the router has two cables to the switch.", capitalize(routerName(profile)),
+		profile.Internet.routerPort(), devicesPort)}
+}
+
+// internetRouterSteps is the Wi-Fi router's own pages, written for TP-Link's Archer routers (C54, C80).
+func internetRouterSteps(profile *Profile) []string {
+	router := nonEmpty(profile.Internet.Router, DefaultInternetRouter)
+	ip, mask, _ := profile.fieldAddressing()
+	ip, mask = nonEmpty(ip, "10.0.100.5"), nonEmpty(mask, "255.255.255.0")
+	return []string{
+		fmt.Sprintf("On a phone or laptop on the galaxia-devices Wi-Fi, open the router's page: http://%s/ if it has "+
+			"that address already, or http://tplinkwifi.net, and log in with its password.", router),
+		"Advanced → Operation Mode (under Advanced → System on some Archers): choose Wireless Router, not Access " +
+			"Point. Save. It restarts, and may go back to its factory address (http://tplinkwifi.net finds it).",
+		"Advanced → Network → Internet: Dynamic IP, so the school's network gives it an address. Save. The page " +
+			"shows an address there once the school's internet reaches it.",
+		fmt.Sprintf("Advanced → Network → LAN: IP address %s, subnet mask %s. Save. The page moves to http://%s/.",
+			router, mask, router),
+		fmt.Sprintf("Advanced → Network → DHCP Server: on, addresses 10.0.100.100 to 10.0.100.199, Default Gateway "+
+			"%s (the router itself), Primary DNS %s (this computer, which passes the phones' lookups on only while "+
+			"the internet is on, and only for those allowed), Secondary DNS empty: a second DNS server would let "+
+			"phones around the switch. Save.", router, ip),
+		"Wireless: keep the network name galaxia-devices and its password, so field devices and phones join as " +
+			"before. Then turn each phone's Wi-Fi off and on, so it takes the new settings."}
+}
+
+// InternetSteps is how to set the internet up, by hand, in order: the switch's VLAN, the cables, the Wi-Fi router's
+// pages, and this app. The addresses and ports come from the profile, so the steps match the field. The internet's
+// guide (InternetGuide) shows the same steps beside what it finds, one stage at a time.
+func InternetSteps(profile *Profile) []string {
+	settings := profile.Internet
+	router := nonEmpty(settings.Router, DefaultInternetRouter)
+	_, _, gateway := profile.fieldAddressing()
+	vlan, uplink, wan := settings.vlan(), settings.uplinkPort(), settings.routerPort()
 	gatewayText := "this computer's field gateway"
 	if gateway != "" {
 		gatewayText = "the field radio (" + gateway + ")"
@@ -228,49 +300,16 @@ func InternetSteps(profile *Profile) []string {
 		steps = append(steps, fmt.Sprintf("On Setup → Internet: enter %s as the Wi-Fi router and Save first, so "+
 			"that every mode change keeps ports %s on the internet VLAN.", router, pair))
 	}
-	switch profile.Switch.Driver {
-	case "hp1700":
-		address := nonEmpty(profile.Switch.Address, "the switch's address")
-		steps = append(steps,
-			fmt.Sprintf("The switch, before any cable: open http://%s/ on this computer and log in.", address),
-			fmt.Sprintf("VLANs → VLAN Setup: Add VLAN %d (name INTERNET, if the page asks for one), tick ports %s. "+
-				"Apply.", vlan, pair),
-			fmt.Sprintf("VLANs → VLAN Port Config: PVID %d on ports %s. Packet Type All and VLAN Aware. Apply.", vlan,
-				pair),
-			fmt.Sprintf("VLANs → VLAN Setup: Modify VLAN 1 (FIELD): untick ports %s. Apply. If they are in any "+
-				"other VLAN, untick them there too: they are in VLAN %d alone.", pair, vlan))
-	case "procurve":
-		steps = append(steps, fmt.Sprintf("The switch, before any cable: the app puts ports %s in VLAN %d alone "+
-			"with each mode change. Hold “Run the checks again” on the mode the field is in, so it does it now "+
-			"(vlan %d untagged %s).", pair, vlan, vlan, pair))
-	default:
-		steps = append(steps, fmt.Sprintf("The switch, before any cable: make VLAN %d, with ports %s untagged in it "+
-			"and in no other VLAN.", vlan, pair))
-	}
+	steps = append(steps, internetSwitchSteps(profile)...)
+	steps = append(steps, "Cables: "+internetVenueCableSteps(profile)[0]+" "+internetRouterCableSteps(profile)[0])
+	steps = append(steps, internetRouterSteps(profile)...)
 	steps = append(steps,
-		fmt.Sprintf("Cables: the venue's internet cable into switch port %d. %s's WAN port (the blue one, marked "+
-			"Internet) into switch port %d. One of its yellow LAN ports stays cabled to %s.", uplink, name, wan,
-			devicesPort),
-		"On a phone or laptop on the galaxia-devices Wi-Fi, open the router's page: http://tplinkwifi.net (or its "+
-			"address now) and log in with its password.",
-		"Operation Mode (Advanced → System → Operation Mode on the Archer C54; Quick Setup asks it too): choose "+
-			"Wireless Router. Save. It restarts.",
-		"Advanced → Network → Internet: Dynamic IP, so the venue's network gives it an address. Save. The page "+
-			"shows an address there once the venue's internet reaches it.",
-		fmt.Sprintf("Advanced → Network → LAN: IP address %s, subnet mask %s. Save. The page moves to http://%s/.",
-			router, mask, router),
-		fmt.Sprintf("Advanced → Network → DHCP Server: on, addresses 10.0.100.100 to 10.0.100.199, Default Gateway "+
-			"%s (the router itself), Primary DNS %s (this computer, which passes the phones' lookups on only while "+
-			"the internet is on, and only for those allowed), Secondary DNS empty: a second DNS server would let "+
-			"phones around the switch. Save.", router, ip),
-		"Wireless: keep the network name galaxia-devices and its password, so field devices and phones join as "+
-			"before. Then turn each phone's Wi-Fi off and on, so it takes the new settings.",
 		fmt.Sprintf("Driver stations need nothing: their networks lead to %s, never to the router. In normal mode "+
 			"every station port is on the field network, so give a driver station a static address there "+
 			"(10.TE.AM.5) rather than DHCP.", gatewayText),
 		fmt.Sprintf("Other things: on the Network tab, a port set to “The venue's internet” joins VLAN %d (the "+
-			"internet, and nothing on the field), and each phone or tablet can be allowed or kept off the internet.",
-			vlan),
+			"internet, and nothing on the field), and each phone or tablet can be allowed or kept off the internet. "+
+			"A school socket that lets one device on may shut when it sees a second one this way.", vlan),
 		fmt.Sprintf("Here: Setup → Internet, the router %s and the ports, Save, then Test the internet. Turn it on "+
 			"and off from the Internet tile on the Field tab.", router))
 	return steps
@@ -415,10 +454,62 @@ func (real *RealHardware) FetchText(ctx context.Context, url string) (string, er
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 512))
-	if response.StatusCode != http.StatusOK {
+	switch {
+	case response.StatusCode >= 300 && response.StatusCode < 400:
+		return "", &PortalError{Location: response.Header.Get("Location")}
+	case response.StatusCode == http.StatusNoContent:
+		return "", nil
+	case response.StatusCode != http.StatusOK:
 		return string(body), fmt.Errorf("the page answered %s", response.Status)
 	}
 	return string(body), nil
+}
+
+// PortalError is a web page that did not come: the network sent the browser to a page of its own first, as a
+// school's or hotel's login page does.
+type PortalError struct {
+	Location string
+}
+
+func (portal *PortalError) Error() string {
+	return "the network sends the browser to its own page first (" + nonEmpty(portal.Location, "a login page") + ")"
+}
+
+var (
+	hopLinePattern    = regexp.MustCompile(`^\s*\d+\s`)
+	hopAddressPattern = regexp.MustCompile(`\b\d{1,3}(?:\.\d{1,3}){3}\b`)
+)
+
+// RouteHops asks the system's traceroute for the first routers on the way to ip.
+func (real *RealHardware) RouteHops(ctx context.Context, ip string, hops int) []string {
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	var output string
+	switch runtime.GOOS {
+	case "windows":
+		output, _ = runQuiet(ctx, "tracert", "-d", "-h", fmt.Sprint(hops), "-w", "500", ip)
+	case "linux":
+		output, _ = runQuiet(ctx, "traceroute", "-n", "-q", "1", "-w", "1", "-m", fmt.Sprint(hops), ip)
+	}
+	return parseRouteHops(output)
+}
+
+// parseRouteHops reads tracert's or traceroute's lines: a hop number, then times and the router's address, or
+// stars when it did not answer.
+func parseRouteHops(output string) []string {
+	var found []string
+	for _, line := range strings.Split(output, "\n") {
+		if !hopLinePattern.MatchString(line) {
+			continue
+		}
+		addresses := hopAddressPattern.FindAllString(line, -1)
+		if len(addresses) == 0 {
+			found = append(found, "")
+		} else {
+			found = append(found, addresses[len(addresses)-1])
+		}
+	}
+	return found
 }
 
 // The controller.
@@ -587,39 +678,242 @@ func (controller *Controller) SetInternet(ctx context.Context, on bool) error {
 	return nil
 }
 
-// InternetCheck tests the internet's setup, one line each: the settings, that the driver stations' networks still go
-// to the field radio, the Wi-Fi router, the internet through it, the phones' name lookups, and the field itself. It
-// changes nothing.
+// CheckWait is a line of the internet's guide whose turn has not come: an earlier line has to be right first.
+const CheckWait = "wait"
+
+// The fixes the internet's guide offers.
+const (
+	InternetFixDefaults = "defaults"
+	InternetFixSwitch   = "switch"
+	InternetFixOn       = "on"
+)
+
+// InternetGuide is the internet's setup as the app finds it, in the order it is done: each line says what it sees,
+// and the first one that is not right says what to do. Note is what the school's IT may want to know.
+type InternetGuide struct {
+	Checks []*Check `json:"checks"`
+	Note   string   `json:"note"`
+	// The Wi-Fi router's WAN port's MAC address, as the switch heard it; "" until it has.
+	RouterMac string `json:"routerMac,omitempty"`
+}
+
+// internetFacts is what the switch says about the internet's two ports.
+type internetFacts struct {
+	// Whether the switch's ports could be read, and then each cable's link and what the switch hears on it.
+	read       bool
+	venueUp    bool
+	routerUp   bool
+	venueSpeed string
+	venueMacs  int
+	routerMac  string
+}
+
+// UseDefaultInternet sets the internet up the usual way: the Wi-Fi router at the address the steps give it, the
+// two ports at the end of the switch, and the Wi-Fi's phones allowed.
+func (profile *Profile) UseDefaultInternet() error {
+	before := profile.Internet
+	if profile.Internet.Router == "" {
+		profile.Internet.Router, profile.Internet.Wifi = DefaultInternetRouter, true
+	}
+	if problems := profile.validateInternet(); len(problems) > 0 {
+		profile.Internet = before
+		return errors.New(capitalize(strings.TrimPrefix(problems[0], "internet: ")) + ". Choose the address and " +
+			"the ports on Setup → Internet")
+	}
+	return nil
+}
+
+// InternetFix does what a line of the guide offers: setting the switch's ports, or turning the internet on.
+func (controller *Controller) InternetFix(ctx context.Context, fix string) error {
+	switch fix {
+	case InternetFixSwitch:
+		return controller.ApplyNetwork("The internet's ports, from the internet's guide.")
+	case InternetFixOn:
+		return controller.SetInternet(ctx, true)
+	}
+	return fmt.Errorf("no fix called %q", fix)
+}
+
+// InternetNote is a few lines for the school's IT: what will be plugged into their socket and what it needs.
+func InternetNote(profile *Profile, routerMac string) string {
+	mac := "on the label under the router (the switch has not heard it yet)"
+	if routerMac != "" {
+		mac = strings.ToUpper(routerMac)
+	}
+	return fmt.Sprintf("We would like to plug one device into the network socket at our robotics practice field: a "+
+		"Wi-Fi router (%s). Its MAC address is %s. It asks for an address by DHCP and needs ordinary internet "+
+		"access (web and DNS). Everything of ours stays behind it on a private network of its own, so your network "+
+		"sees this one device only, and nothing of ours hands out addresses on your network. If your network wants "+
+		"devices registered, a login, or a fixed address, please register this MAC address, or tell us the address, "+
+		"mask, gateway and DNS servers to enter.", routerName(profile), mac)
+}
+
+// InternetCheck is the guide's lines alone.
 func (controller *Controller) InternetCheck(ctx context.Context) []*Check {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	return controller.InternetGuide(ctx).Checks
+}
+
+// InternetGuide tests the internet's setup, one line each and in the order it is set up: the settings, the switch's
+// VLAN, the two cables, the Wi-Fi router, the school's internet through it, this computer, the phones, and that the
+// driver stations' networks and the field are as they were. It changes nothing.
+func (controller *Controller) InternetGuide(ctx context.Context) *InternetGuide {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	profile := controller.Profile
 	hardware := controller.Hardware
 	routing := profile.internetRouting()
 	view := controller.internetView()
 	ip, _, gateway := profile.fieldAddressing()
-	var checks []*Check
+	guide := &InternetGuide{}
 	add := func(id, title, state, detail string) *Check {
 		check := &Check{Id: id, Title: title, State: state, Detail: detail}
-		checks = append(checks, check)
+		guide.Checks = append(guide.Checks, check)
 		return check
 	}
 
 	if problems := profile.validateInternet(); routing.Router == "" || len(problems) > 0 {
-		detail := "Enter the Wi-Fi router's address on Setup → Internet, after the steps."
+		setup := add("internet-setup", "This app's settings", CheckFail, "")
 		if len(problems) > 0 {
-			detail = capitalize(strings.TrimPrefix(problems[0], "internet: ")) + "."
+			setup.Detail = capitalize(strings.TrimPrefix(problems[0], "internet: ")) + ". Change it on Setup → Internet."
+		} else {
+			settings := profile.Internet
+			setup.Detail = fmt.Sprintf("Not set up yet. The usual setup: the school's cable on switch port %d, %s's "+
+				"WAN port on switch port %d, and the router at %s. Other ports or another address: Setup → Internet.",
+				settings.uplinkPort(), routerName(profile), settings.routerPort(), DefaultInternetRouter)
+			setup.Fix, setup.FixLabel = InternetFixDefaults, "Use the usual setup"
 		}
-		add("internet-setup", "Setup", CheckFail, detail)
-		return checks
+		guide.Note = InternetNote(profile, "")
+		return guide
 	}
 	settings := profile.Internet
-	add("internet-setup", "Setup", CheckOk, fmt.Sprintf("Wi-Fi router at %s on the field network, its WAN on port %d "+
-		"and the venue's cable on port %d, in VLAN %d; %s", routing.Router, settings.routerPort(),
+	add("internet-setup", "This app's settings", CheckOk, fmt.Sprintf("Wi-Fi router at %s on the field network, its "+
+		"WAN on port %d and the school's cable on port %d, in VLAN %d; %s.", routing.Router, settings.routerPort(),
 		settings.uplinkPort(), settings.vlan(), map[bool]string{
 			true:  "phones and tablets on the Wi-Fi get the internet unless the Network tab keeps one off",
 			false: "phones and tablets get it only where the Network tab allows it"}[routing.Wifi]))
-	checks = append(checks, controller.checkInternetSwitch(ctx)...)
+	switchChecks, facts := controller.checkInternetSwitch(ctx)
+	guide.Checks = append(guide.Checks, switchChecks...)
+	guide.RouterMac = facts.routerMac
+	guide.Note = InternetNote(profile, facts.routerMac)
+	// Later lines wait for the cables: without them they could only repeat that nothing answers.
+	cabled := !facts.read || (facts.venueUp && facts.routerUp)
+	wait := func(id, title, after string) {
+		add(id, title, CheckWait, "Comes once "+after+".")
+	}
+
+	reached := hardware.Answers(ctx, net.JoinHostPort(routing.Router, "80"))
+	router := add("internet-router", "Wi-Fi router's address", CheckOk, "")
+	if reached {
+		router.Detail = fmt.Sprintf("%s answers at %s.", capitalize(routerName(profile)), routing.Router)
+	} else {
+		router.State = CheckFail
+		router.Detail = fmt.Sprintf("Nothing answers at %s: the router does not have that address yet, or its LAN "+
+			"cable to the switch is out.", routing.Router)
+		router.Steps = append(internetRouterSteps(profile), fmt.Sprintf("If it answered at %s until the school's "+
+			"cable went in: the school's network uses the field's own addresses, and the router moved its own out "+
+			"of the way. Say so in the thread: the field's addresses then need changing.", routing.Router))
+	}
+
+	routerInternet := false
+	switch {
+	case !reached:
+		wait("internet-lookups", "School's internet at the router", "the router answers")
+	case !cabled:
+		wait("internet-lookups", "School's internet at the router", "both cables are linked")
+	default:
+		lookups := add("internet-lookups", "School's internet at the router", CheckOk, "")
+		answers, err := hardware.AskDns(ctx, routing.Router, internetTestName)
+		if err == nil && answers > 0 {
+			routerInternet = true
+			lookups.Detail = "The router looks names up on the internet: it is in router mode and the school's " +
+				"network lets it through."
+			break
+		}
+		why := "it gave no address"
+		if err != nil {
+			why = err.Error()
+		}
+		lookups.State = CheckFail
+		lookups.Detail = fmt.Sprintf("The router answers, but does not reach the internet (%s).", why)
+		lookups.Link, lookups.LinkLabel = "http://"+routing.Router+"/", "Open the router's page"
+		lookups.Steps = []string{
+			fmt.Sprintf("Open the router's page (http://%s/) and look at its Internet status.", routing.Router),
+			"If it is in Access Point mode: change it to Wireless Router (Advanced → Operation Mode), then set " +
+				"its LAN address and DHCP server again, as the step above lists: the change resets them.",
+		}
+		heard := "The switch cannot say whether the school's side is alive."
+		if facts.read && facts.venueMacs == 0 {
+			heard = "The switch hears nothing from the school's side of the cable, so that wall socket looks " +
+				"closed or dead: try another socket, or ask the school's IT to open it."
+		} else if facts.read {
+			heard = fmt.Sprintf("The switch hears %d device(s) on the school's side, so the school's network is "+
+				"there but does not let the router on: it most likely wants the router registered. Send the "+
+				"school's IT the note below (it has the router's MAC address).", facts.venueMacs)
+		}
+		lookups.Steps = append(lookups.Steps,
+			"If its Internet address is 0.0.0.0: the school's network gives it none. "+heard,
+			"If the school gave a fixed address: Advanced → Network → Internet, choose Static IP and enter the "+
+				"address, mask, gateway and DNS servers they gave.",
+			"If it has an address and still no internet: the school's network wants a login. Join a phone to "+
+				"galaxia-devices and open any page: the login page that comes up covers everything behind the router.")
+	}
+
+	computer := &Check{Id: "internet-computer", Title: "This computer's internet", State: CheckOk}
+	switch {
+	case !routerInternet:
+		wait("internet-computer", "This computer's internet", "the router reaches the internet")
+	case !view.On:
+		guide.Checks = append(guide.Checks, computer)
+		computer.State = CheckWarn
+		computer.Detail = "Off. Turn it on to test the internet from this computer; the Internet tile on the Field " +
+			"tab turns it on and off afterwards."
+		if view.Blocker == "" {
+			computer.Fix, computer.FixLabel = InternetFixOn, "Turn the internet on"
+		} else {
+			computer.Detail += " " + view.Blocker
+		}
+	default:
+		guide.Checks = append(guide.Checks, computer)
+		controller.checkComputerInternet(ctx, computer)
+	}
+
+	if !reached {
+		wait("internet-phones", "Phones and tablets on the Wi-Fi", "the router answers")
+	} else {
+		phones := add("internet-phones", "Phones and tablets on the Wi-Fi", CheckOk, "")
+		_, relayErr := hardware.AskDns(ctx, ip, internetTestName)
+		switch {
+		case !view.Dns.Listening:
+			phones.State = CheckFail
+			phones.Detail = nonEmpty(capitalize(view.Dns.Error), "This computer is not answering name lookups yet") +
+				". Another program may hold port 53 (Windows' Internet Connection Sharing does: turn it off)."
+		case view.On && relayErr != nil && routerInternet:
+			phones.State = CheckFail
+			phones.Detail = fmt.Sprintf("This computer did not pass a lookup on to the router: %v.", relayErr)
+		case !view.On && !errors.Is(relayErr, ErrDnsRefused):
+			phones.State = CheckWarn
+			phones.Detail = fmt.Sprintf("The internet is off, but a lookup was not refused (%v).", relayErr)
+		case view.Dns.Clients == 0:
+			phones.State = CheckWarn
+			phones.Detail = fmt.Sprintf("No phone or tablet has asked this computer for a name in the last 10 " +
+				"minutes, so the app cannot tell yet whether the router hands this computer out as their DNS " +
+				"server. Until it does, phones get the internet whenever the router has it, whatever this app says.")
+			phones.Steps = []string{
+				fmt.Sprintf("On the router's page: Advanced → Network → DHCP Server, Primary DNS %s, Secondary DNS "+
+					"empty. Save.", ip),
+				"Turn a phone's Wi-Fi off and on, open any page on it, and look here again.",
+				"Some Archer C80 firmware forgets this setting when the router restarts: if this line comes back " +
+					"after a power cut, set it again, and update the router's firmware (Advanced → System → " +
+					"Firmware Update)."}
+		default:
+			state := "refused while the internet is off"
+			if view.On {
+				state = "passed on to the router for those allowed"
+			}
+			phones.Detail = fmt.Sprintf("%d phone(s) or tablet(s) asked this computer for names in the last 10 "+
+				"minutes, so the router hands it out; their lookups are %s.", view.Dns.Clients, state)
+		}
+	}
 
 	// The driver stations' networks must reach the field radio, whatever the internet does.
 	stations := add("internet-stations", "Driver stations' networks", CheckOk, "")
@@ -638,78 +932,6 @@ func (controller *Controller) InternetCheck(ctx context.Context) []*Check {
 			gateway)
 	}
 
-	reached := hardware.Answers(ctx, net.JoinHostPort(routing.Router, "80"))
-	router := add("internet-router", "Wi-Fi router", CheckOk, "")
-	if reached {
-		router.Detail = fmt.Sprintf("Answers at %s.", routing.Router)
-	} else {
-		router.State = CheckFail
-		router.Detail = fmt.Sprintf("Nothing answers at %s. Give the router that LAN address (step 5) and check its "+
-			"LAN cable to the switch.", routing.Router)
-	}
-
-	lookups := add("internet-lookups", "Router mode and the venue's internet", CheckOk, "")
-	if answers, err := hardware.AskDns(ctx, routing.Router, internetTestName); err == nil && answers > 0 {
-		lookups.Detail = "The router looks names up on the internet: it is in router mode with internet on its WAN port."
-	} else {
-		lookups.State = CheckFail
-		why := "it gave no address"
-		if err != nil {
-			why = err.Error()
-		}
-		lookups.Detail = fmt.Sprintf("The router does not look names up (%s). It is still in access point mode, or "+
-			"nothing is in its WAN port, or the venue's network gives it no internet. Its Status page says which.", why)
-	}
-
-	computer := add("internet-computer", "This computer's internet", CheckOk, "")
-	if !view.On {
-		computer.Detail = "Off. Turn it on from the Internet tile on the Field tab, then test again."
-	} else if hop, err := hardware.RouteNextHop(ctx, internetPublicProbe); err != nil {
-		computer.State, computer.Detail = CheckWarn, capitalize(err.Error())
-	} else if hop != routing.Router {
-		computer.State = CheckFail
-		computer.Detail = fmt.Sprintf("On, but this computer sends the internet to %s, not the router. Turn it off "+
-			"and on again.", nonEmpty(hop, "its own network"))
-	} else if text, err := hardware.FetchText(ctx, internetTestUrl); err != nil || !strings.Contains(text,
-		internetTestText) {
-		computer.State = CheckFail
-		why := "a different page came back: the venue's network may want a login in a browser first"
-		if err != nil {
-			why = err.Error()
-		}
-		computer.Detail = "On, through the router, but the internet did not answer: " + why + "."
-	} else {
-		computer.Detail = "On: the internet answers through the Wi-Fi router."
-	}
-
-	{
-		phones := add("internet-phones", "Phones and tablets on the Wi-Fi", CheckOk, "")
-		_, relayErr := hardware.AskDns(ctx, ip, internetTestName)
-		switch {
-		case !view.Dns.Listening:
-			phones.State = CheckFail
-			phones.Detail = nonEmpty(capitalize(view.Dns.Error), "This computer is not answering name lookups yet") +
-				". Another program may hold port 53 (Windows' Internet Connection Sharing does: turn it off)."
-		case view.On && relayErr != nil:
-			phones.State = CheckFail
-			phones.Detail = fmt.Sprintf("This computer did not pass a lookup on to the router: %v.", relayErr)
-		case !view.On && !errors.Is(relayErr, ErrDnsRefused):
-			phones.State = CheckWarn
-			phones.Detail = fmt.Sprintf("The internet is off, but a lookup was not refused (%v).", relayErr)
-		case view.Dns.Clients == 0:
-			phones.State = CheckWarn
-			phones.Detail = fmt.Sprintf("No phone or tablet has asked this computer for a name in the last 10 "+
-				"minutes. Set the router's Primary DNS to %s (step 6), then turn a phone's Wi-Fi off and on.", ip)
-		default:
-			state := "refused while the internet is off"
-			if view.On {
-				state = "passed on to the router for those allowed"
-			}
-			phones.Detail = fmt.Sprintf("%d phone(s) or tablet(s) asked this computer for names in the last 10 "+
-				"minutes, so the router hands it out; their lookups are %s.", view.Dns.Clients, state)
-		}
-	}
-
 	field := add("internet-field", "Field network", CheckOk, "")
 	state := controller.State()
 	switch {
@@ -722,7 +944,86 @@ func (controller *Controller) InternetCheck(ctx context.Context) []*Check {
 	default:
 		field.Detail = "The field radio answers and this computer keeps its field address."
 	}
-	return checks
+	return guide
+}
+
+// checkComputerInternet tests the internet from this computer while it is on: its route, a plain page (which a
+// school's login page answers instead), a secure page (which a school's filter may open), and where the school's
+// network is.
+func (controller *Controller) checkComputerInternet(ctx context.Context, computer *Check) {
+	hardware := controller.Hardware
+	router := controller.Profile.Internet.Router
+	hop, err := hardware.RouteNextHop(ctx, internetPublicProbe)
+	if err != nil {
+		computer.State, computer.Detail = CheckWarn, capitalize(err.Error())
+		return
+	}
+	if hop != router {
+		computer.State = CheckFail
+		computer.Detail = fmt.Sprintf("On, but this computer sends the internet to %s, not the router. Turn it off "+
+			"and on again.", nonEmpty(hop, "its own network"))
+		return
+	}
+	text, err := hardware.FetchText(ctx, internetTestUrl)
+	var portal *PortalError
+	switch {
+	case errors.As(err, &portal) || (err == nil && !strings.Contains(text, internetTestText)):
+		computer.State = CheckFail
+		computer.Detail = "On, through the router, but the school's network wants a login in a browser first."
+		where := "any page (try http://neverssl.com)"
+		if portal != nil && portal.Location != "" {
+			where = portal.Location
+			if host := portalHost(portal.Location); host == nil || !host.Equal(host.To4()) || host.To4()[0] != 10 {
+				computer.Link, computer.LinkLabel = portal.Location, "Open the login page"
+			}
+		}
+		computer.Steps = []string{
+			fmt.Sprintf("Join a phone or laptop to the galaxia-devices Wi-Fi and open %s. Log in there.", where),
+			"One login covers this computer and every phone: the school's network sees only the router.",
+			"A login that runs out (daily, often) brings this line back: log in again the same way. To be spared " +
+				"that, ask the school's IT to register the router (the note below).",
+			"This computer cannot open a school page whose address starts with 10: those addresses go to the " +
+				"field radio here. A phone on galaxia-devices can."}
+		return
+	case err != nil:
+		computer.State = CheckFail
+		computer.Detail = "On, through the router, but the internet did not answer: " + err.Error() + "."
+		return
+	}
+	computer.Detail = "On: the internet answers through the Wi-Fi router."
+	if hops := hardware.RouteHops(ctx, internetPublicProbe, 2); len(hops) >= 2 && hops[1] != "" {
+		computer.Detail += fmt.Sprintf(" The school's network is at %s.", hops[1])
+		if parsed := net.ParseIP(hops[1]).To4(); parsed != nil && parsed[0] == 10 {
+			computer.Detail += " It uses 10.x addresses, as the field does: the internet is not affected, but this " +
+				"computer cannot open pages inside the school's own network."
+		}
+	}
+	if _, err = hardware.FetchText(ctx, internetSecureUrl); err != nil {
+		computer.State = CheckWarn
+		var expired x509.CertificateInvalidError
+		var unknown x509.UnknownAuthorityError
+		switch {
+		case errors.As(err, &expired) && expired.Reason == x509.Expired:
+			computer.Detail += " Secure sites (https) fail because this computer's clock is wrong: set its date " +
+				"and time, and they work."
+		case errors.As(err, &unknown):
+			computer.Detail += " Secure sites (https) fail: the school's filter opens secure traffic and signs it " +
+				"itself. Ask the school's IT to leave this router unfiltered, or for their certificate to install " +
+				"on this computer. Until then The Blue Alliance, Nexus and streaming will not work from here."
+		default:
+			computer.Detail += " Plain pages work but a secure one (https) did not: " + err.Error() + ". The " +
+				"school's filter may block it."
+		}
+	}
+}
+
+// portalHost is the address in a login page's URL, or nil when it is a name.
+func portalHost(location string) net.IP {
+	parsed, err := url.Parse(location)
+	if err != nil {
+		return nil
+	}
+	return net.ParseIP(parsed.Hostname())
 }
 
 // vlanReader is a switch driver that reads its VLANs (the ProCurve 1700, over SNMP).
@@ -730,17 +1031,44 @@ type vlanReader interface {
 	ReadVlans(ctx context.Context) (*SwitchVlans, error)
 }
 
-// checkInternetSwitch checks that the internet VLAN holds the venue's cable and the router's WAN port and nothing
-// of the field's, and that both are linked.
-func (controller *Controller) checkInternetSwitch(ctx context.Context) []*Check {
+// checkInternetSwitch checks that the internet VLAN holds the school's cable and the router's WAN port and nothing
+// of the field's, and that each cable is linked, and says what the switch hears on them.
+func (controller *Controller) checkInternetSwitch(ctx context.Context) ([]*Check, internetFacts) {
 	profile := controller.Profile
 	settings := profile.Internet
 	vlan := settings.vlan()
-	ports := map[int]string{settings.uplinkPort(): "the venue's cable", settings.routerPort(): "the router's WAN"}
+	uplink, wan := settings.uplinkPort(), settings.routerPort()
+	ports := map[int]string{uplink: "the school's cable", wan: "the router's WAN"}
 	numbers := settings.ports()
 	sort.Ints(numbers)
 	driver := controller.Hardware.Switch()
-	vlans := &Check{Id: "internet-vlan", Title: fmt.Sprintf("Internet VLAN %d on the switch", vlan), State: CheckOk}
+	var facts internetFacts
+	var snapshot *SwitchSnapshot
+	var snapshotErr error
+	inspector, inspects := driver.(SwitchInspector)
+	if inspects {
+		if snapshot, snapshotErr = inspector.Inspect(ctx); snapshotErr == nil && snapshot != nil {
+			facts.read = true
+			for _, seen := range snapshot.Ports {
+				switch seen.Port {
+				case uplink:
+					facts.venueUp, facts.venueSpeed, facts.venueMacs = seen.Up, seen.Speed, len(seen.Macs)
+				case wan:
+					facts.routerUp = seen.Up
+					if len(seen.Macs) == 1 {
+						facts.routerMac = seen.Macs[0].Mac
+					}
+				}
+			}
+		}
+	}
+
+	vlans := &Check{Id: "internet-vlan", Title: fmt.Sprintf("Switch ports %s kept apart (VLAN %d)", PortList(numbers),
+		vlan), State: CheckOk}
+	controller.mutex.Lock()
+	apply := controller.network.apply
+	controller.mutex.Unlock()
+	vlanSet := true
 	if reader, ok := driver.(vlanReader); ok {
 		current, err := reader.ReadVlans(ctx)
 		if err != nil {
@@ -776,46 +1104,87 @@ func (controller *Controller) checkInternetSwitch(ctx context.Context) []*Check 
 						"internet on the Network tab", port, vlan))
 				}
 			}
-			if len(problems) > 0 {
+			sort.Strings(problems)
+			switch {
+			case len(problems) == 0:
+				vlans.Detail = fmt.Sprintf("Ports %s are in VLAN %d alone, apart from every field VLAN: the "+
+					"school's network and the field's cannot reach each other.", PortList(numbers), vlan)
+			case apply.Running:
+				vlanSet = false
+				vlans.State, vlans.Detail = CheckWarn, "The app is setting the switch now…"
+			default:
+				vlanSet = false
 				vlans.State = CheckFail
-				vlans.Detail = capitalize(strings.Join(problems, "; ")) + ". Do the switch steps in Setup steps; " +
-					"until then the venue's network may reach the field's."
-			} else {
-				vlans.Detail = fmt.Sprintf("Ports %s are in VLAN %d alone, apart from every field VLAN.",
-					PortList(numbers), vlan)
+				vlans.Detail = capitalize(strings.Join(problems, "; ")) + "."
+				if facts.venueUp {
+					vlans.Detail = fmt.Sprintf("Unplug the school's cable from port %d until this is set: the "+
+						"school's network and the field's are joined now. ", uplink) + vlans.Detail
+				}
+				if apply.Error != "" {
+					vlans.Detail += " The app's last try: " + apply.Error + "."
+				} else if apply.Manual {
+					vlans.Detail += " The app could not set them on the switch's page: do the steps by hand."
+				}
+				vlans.Fix, vlans.FixLabel = InternetFixSwitch, "Set up the switch"
+				vlans.Steps = internetSwitchSteps(profile)
 			}
 		}
 	} else if profile.Switch.Driver == "procurve" {
 		vlans.Detail = fmt.Sprintf("The app puts ports %s in VLAN %d alone with each mode change.", PortList(numbers),
 			vlan)
+		vlans.Fix, vlans.FixLabel = InternetFixSwitch, "Set the switch again"
 	} else {
 		vlans.State = CheckWarn
 		vlans.Detail = fmt.Sprintf("The app cannot read this switch: check by hand that ports %s are in VLAN %d and "+
-			"no other.", PortList(numbers), vlan)
+			"no other, before the school's cable goes in.", PortList(numbers), vlan)
+		vlans.Steps = internetSwitchSteps(profile)
 	}
 	checks := []*Check{vlans}
-	if inspector, ok := driver.(SwitchInspector); ok {
-		links := &Check{Id: "internet-cables", Title: "Internet cables", State: CheckOk}
-		if snapshot, err := inspector.Inspect(ctx); err != nil {
-			links.State, links.Detail = CheckWarn, "Could not read the switch's ports: "+err.Error()
-		} else {
-			var down []string
-			for _, port := range numbers {
-				for _, seen := range snapshot.Ports {
-					if seen.Port == port && !seen.Up {
-						down = append(down, fmt.Sprintf("port %d (%s)", port, ports[port]))
-					}
-				}
-			}
-			if len(down) > 0 {
-				links.State = CheckFail
-				links.Detail = "No link on " + strings.Join(down, " or ") + ": is the cable in, at both ends?"
-			} else {
-				links.Detail = fmt.Sprintf("The venue's cable is linked on port %d and the router's WAN on port %d.",
-					settings.uplinkPort(), settings.routerPort())
-			}
-		}
-		checks = append(checks, links)
+	if !inspects {
+		return checks, facts
 	}
-	return checks
+	venue := &Check{Id: "internet-venue-cable", Title: fmt.Sprintf("School's cable in switch port %d", uplink),
+		State: CheckOk}
+	routerCable := &Check{Id: "internet-router-cable", Title: fmt.Sprintf("Router's WAN port in switch port %d", wan),
+		State: CheckOk}
+	checks = append(checks, venue, routerCable)
+	switch {
+	case snapshotErr != nil || !facts.read:
+		detail := "Could not read the switch's ports"
+		if snapshotErr != nil {
+			detail += ": " + snapshotErr.Error()
+		}
+		venue.State, venue.Detail = CheckWarn, detail+"."
+		routerCable.State, routerCable.Detail = CheckWarn, detail+"."
+		return checks, facts
+	case !vlanSet:
+		venue.State, venue.Detail = CheckWait, "Comes once the switch's ports are set: not before."
+		routerCable.State, routerCable.Detail = CheckWait, "Comes once the switch's ports are set."
+		return checks, facts
+	}
+	if facts.venueUp {
+		venue.Detail = fmt.Sprintf("Linked at %s.", nonEmpty(facts.venueSpeed, "an unknown speed"))
+		if facts.venueMacs > 0 {
+			venue.Detail += fmt.Sprintf(" The switch hears %d device(s) of the school's network on it.",
+				facts.venueMacs)
+		} else {
+			venue.Detail += " The switch has heard nothing from the school's side yet."
+		}
+	} else {
+		venue.State = CheckFail
+		venue.Detail = fmt.Sprintf("No link on port %d.", uplink)
+		venue.Steps = internetVenueCableSteps(profile)
+	}
+	if facts.routerUp {
+		routerCable.Detail = "Linked."
+		if facts.routerMac != "" {
+			routerCable.Detail = fmt.Sprintf("Linked. The router's MAC address there is %s: the one the school's "+
+				"IT would register.", strings.ToUpper(facts.routerMac))
+		}
+	} else {
+		routerCable.State = CheckFail
+		routerCable.Detail = fmt.Sprintf("No link on port %d.", wan)
+		routerCable.Steps = internetRouterCableSteps(profile)
+	}
+	return checks, facts
 }

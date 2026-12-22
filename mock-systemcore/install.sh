@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --iface) new_iface="$2"; shift 2 ;;
     --rsl) new_rsl="$2"; shift 2 ;;
     --uninstall) uninstall=yes; shift ;;
-    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option $1. Try --help." >&2; exit 2 ;;
   esac
 done

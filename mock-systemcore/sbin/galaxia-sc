@@ -6,6 +6,7 @@
 #   sudo galaxia-sc team 5987   change the team number (and so the address) now
 #   sudo galaxia-sc apply       restart the kit's services after editing /etc/galaxia-systemcore.conf
 #   galaxia-sc voltage          where the battery voltage comes from right now
+#   sudo galaxia-sc rsl-test    show the Robot Signal Light's patterns once, to check its wiring
 #   galaxia-sc logs             what the kit's services wrote since boot
 #   sudo galaxia-sc report      the check plus the raw facts behind it, to send to whoever is helping
 
@@ -15,6 +16,7 @@ AGENT="$SBIN/galaxia-sc-agent"
 
 TEAM=0 ROBOT_ADDRESS='' CAN_FORCE_VIRTUAL=0
 VOLTAGE_SOURCE=auto VOLTAGE_TOPICS="/Galaxia/BatteryVoltage" VOLTAGE_FIXED=12.0
+RSL_GPIO=16 RSL_INVERT=0
 # shellcheck disable=SC1090
 [ -r "$CONF" ] && . "$CONF"
 
@@ -37,6 +39,11 @@ active() { systemctl is-active --quiet "$1" 2>/dev/null; }
 voltage_flags() {
   # The topics list is passed apart from these, quoted, because it has spaces.
   echo -source "$VOLTAGE_SOURCE" -fixed "$VOLTAGE_FIXED"
+}
+
+rsl_flags() {
+  echo -gpio "$RSL_GPIO"
+  [ "$RSL_INVERT" = 1 ] && echo -invert
 }
 
 can_buses() {
@@ -284,6 +291,22 @@ check() {
     esac
   fi
 
+  section "Robot Signal Light"
+  if [ "$RSL_GPIO" = off ]; then
+    note "RSL_GPIO is off: no light"
+  elif ! active galaxia-sc-rsl; then
+    fail "galaxia-sc-rsl.service is not running"
+  else
+    # Only the newest message counts: it says what the light shows now, or why it cannot.
+    local light
+    light="$(journalctl -b -u galaxia-sc-rsl -n 1 --no-pager -o cat 2>/dev/null)"
+    case "$light" in
+      "The robot is "*) pass "GPIO $RSL_GPIO shows the robot's state. $light" ;;
+      *) warn "GPIO $RSL_GPIO does not show the robot's state: ${light:-its log cannot be read, try with sudo}" ;;
+    esac
+    note "solid is disabled, blinking is enabled. The Pi cannot tell whether a light is wired: sudo galaxia-sc rsl-test"
+  fi
+
   echo
   echo "$passes ok, $warnings warnings, $failures failures"
   [ "$failures" = 0 ]
@@ -313,7 +336,8 @@ report() {
   systemctl --no-pager --no-legend list-units 'can-bringup*' 'galaxia*' 'robot*' 'mrccomm*' 'limelight_canbus*' 2>&1
   systemctl --no-pager --failed --no-legend 2>&1 | head -n 20
   section "Raw: logs since boot"
-  journalctl -b --no-pager -o short -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage 2>&1 | tail -n 60
+  journalctl -b --no-pager -o short -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage \
+    -u galaxia-sc-rsl 2>&1 | tail -n 60
   journalctl -b --no-pager -o short -u robot 2>&1 | tail -n 80
   journalctl -b --no-pager -o short -u mrccomm 2>&1 | tail -n 20
 }
@@ -356,8 +380,8 @@ case "${1:-}" in
     ;;
   apply)
     need_root "$@"
-    systemctl restart galaxia-sc-net galaxia-sc-voltage
-    echo "Network and voltage restarted. CAN changes take a reboot."
+    systemctl restart galaxia-sc-net galaxia-sc-voltage galaxia-sc-rsl
+    echo "Network, voltage and signal light restarted. CAN changes take a reboot."
     ;;
   voltage)
     # shellcheck disable=SC2046
@@ -366,6 +390,18 @@ case "${1:-}" in
   voltage-run)
     # shellcheck disable=SC2046
     exec "$AGENT" voltage $(voltage_flags) -topics "$VOLTAGE_TOPICS"
+    ;;
+  rsl-run)
+    # shellcheck disable=SC2046
+    exec "$AGENT" rsl $(rsl_flags)
+    ;;
+  rsl-test)
+    need_root "$@"
+    # The service holds the pin, so it steps aside for the test.
+    trap 'systemctl start galaxia-sc-rsl' EXIT
+    systemctl stop galaxia-sc-rsl
+    # shellcheck disable=SC2046
+    "$AGENT" rsl -test $(rsl_flags)
     ;;
   first-check)
     # What a prepared card's second start runs once: leave the check on the card's boot partition, which the
@@ -391,10 +427,10 @@ case "${1:-}" in
     echo "Also saved as /tmp/galaxia-report.txt"
     ;;
   logs)
-    journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage
+    journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage -u galaxia-sc-rsl
     ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

@@ -54,7 +54,8 @@ func TestInstallWritesSettingsProgramsAndTheHatOverlays(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotZero(t, info.Mode()&0o100, "%s must be executable", program)
 	}
-	for _, unit := range []string{"can-bringup.service", "galaxia-sc-net.service", "galaxia-sc-voltage.service"} {
+	for _, unit := range []string{"can-bringup.service", "galaxia-sc-net.service", "galaxia-sc-voltage.service",
+		"galaxia-sc-rsl.service"} {
 		assert.FileExists(t, filepath.Join(root, "etc/systemd/system", unit))
 	}
 	config := read(t, root, bootConfig)
@@ -89,11 +90,22 @@ func TestInstallWithoutAHatLeavesTheBootConfigurationAlone(t *testing.T) {
 	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.conf"), "\nCAN_FORCE_VIRTUAL=1\n")
 }
 
+func TestInstallSetsTheSignalLightsPin(t *testing.T) {
+	root := newRoot(t)
+	output, err := install(t, root, "--team", "5987")
+	require.NoError(t, err, output)
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.conf"), "\nRSL_GPIO=16\n")
+	output, err = install(t, root, "--rsl", "off")
+	require.NoError(t, err, output)
+	assert.Contains(t, read(t, root, "etc/galaxia-systemcore.conf"), "\nRSL_GPIO=off\n")
+}
+
 func TestInstallRefusesABadTeamOrCrystal(t *testing.T) {
 	root := newRoot(t)
 	for _, arguments := range [][]string{
 		{"--team", "0"}, {"--team", "25600"}, {"--team", "59x7"}, {"--team", "5987", "--hat-oscillator", "16"},
-		{"--team", "5987", "--voltage", "maybe"}, {},
+		{"--team", "5987", "--voltage", "maybe"},
+		{"--team", "5987", "--rsl", "28"}, {"--team", "5987", "--rsl", "-1"}, {},
 	} {
 		output, err := install(t, root, arguments...)
 		assert.Error(t, err, "%v: %s", arguments, output)

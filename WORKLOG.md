@@ -3097,3 +3097,12 @@ the router's WAN MAC for the school's IT (and a note to send them), a school log
 a filter that opens https, a wrong clock, and where the school's network is (tracert's second hop). The router's
 steps no longer name the C54 alone. See docs/field-modes.md, "The guide". Tests: fieldctl/internet_test.go. Run on
 the pretend field only: the C80 is still in access point mode, so nothing of this has met the real school network.
+
+## 2026-12-22: Mock SystemCore: a Robot Signal Light
+
+David asked for RSL support. Read as: the mock SystemCore gets the RSL port a Pi lacks. A new service,
+`galaxia-sc-rsl`, drives a light from GPIO 16 (free beside the CAN HAT and in the image's own config.txt) through a
+MOSFET or relay board: solid while disabled, blinking while enabled, off without the `robot_heartbeat` module. The
+state is `/dev/mrccan/enabledro`, which the real image's `iodaemon` also reads (checked in 2027.0.0-beta17). The
+blink rate, 250 ms on and off, is our choice; no source gives the SystemCore's. `sudo galaxia-sc rsl-test` checks the
+wiring. Tests: cmd/galaxia-sc-agent/rsl_test.go. Not yet tried on a real Pi.

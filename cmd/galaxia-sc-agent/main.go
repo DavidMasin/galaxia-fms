@@ -1,6 +1,7 @@
 // galaxia-sc-agent runs on a mock SystemCore (a Raspberry Pi with the SystemCore image, see mock-systemcore/).
 // A real SystemCore measures its own battery; the Pi cannot, so this program finds the voltage somewhere else and
-// publishes it where the SystemCore software looks for it. It also prints what a NetworkTables server holds, for
+// publishes it where the SystemCore software looks for it. It drives a Robot Signal Light on one of the Pi's pins,
+// which stands in for the SystemCore's RSL port. It also prints what a NetworkTables server holds, for
 // the kit's checks.
 package main
 
@@ -11,6 +12,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -49,6 +51,31 @@ func main() {
 			os.Exit(probeVoltage(ctx, options, *probe))
 		}
 		runVoltage(ctx, options)
+	case "rsl":
+		flags := flag.NewFlagSet("rsl", flag.ExitOnError)
+		options := rslOptions{}
+		pin := flags.String("gpio", "16", "the GPIO number of the pin the light is on, or off for no light")
+		flags.BoolVar(&options.activeLow, "invert", false, "the light is on while the pin is low")
+		flags.StringVar(&options.enabledFile, "enabled-file", enabledFile, "where the robot's enabled state is read")
+		test := flags.Bool("test", false, "show the light's patterns once, whatever the robot does, and stop")
+		flags.Parse(os.Args[2:])
+		if *pin == "off" {
+			log.Print("RSL_GPIO is off: nothing to do.")
+			if !*test {
+				<-ctx.Done()
+			}
+			return
+		}
+		var err error
+		// The header's pins are GPIO 2 to 27; 0 and 1 are kept for a HAT's identification.
+		if options.pin, err = strconv.Atoi(*pin); err != nil || options.pin < 2 || options.pin > 27 {
+			fmt.Fprintf(os.Stderr, "RSL_GPIO is %q: use a GPIO number from 2 to 27, or off\n", *pin)
+			os.Exit(2)
+		}
+		if *test {
+			os.Exit(testRsl(ctx, options))
+		}
+		runRsl(ctx, options)
 	case "nt-dump":
 		flags := flag.NewFlagSet("nt-dump", flag.ExitOnError)
 		server := flags.String("server", "127.0.0.1:6810", "the NetworkTables server")
@@ -66,6 +93,6 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr,
-		"usage: galaxia-sc-agent voltage [flags] | nt-dump [flags]   (-h after either lists its flags)")
+		"usage: galaxia-sc-agent voltage [flags] | rsl [flags] | nt-dump [flags]   (-h after each lists its flags)")
 	os.Exit(2)
 }

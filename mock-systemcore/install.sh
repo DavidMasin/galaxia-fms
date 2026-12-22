@@ -15,6 +15,7 @@
 #   --voltage SOURCE      auto (the default), can, nt, fixed or off
 #   --voltage-topics "A B"  robot program topics that hold the battery voltage
 #   --iface NAME          the wired port to the robot radio (default: eth0)
+#   --rsl PIN             the GPIO number of the Robot Signal Light's pin (16 to begin with), or off
 #   --uninstall           take the kit off again
 set -e
 
@@ -24,9 +25,9 @@ ROOT="${GALAXIA_SC_ROOT:-}"
 CONF="$ROOT/etc/galaxia-systemcore.conf"
 SBIN="$ROOT/usr/local/sbin"
 UNITS="$ROOT/etc/systemd/system"
-SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-voltage.service"
+SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-voltage.service galaxia-sc-rsl.service"
 
-new_team="" new_voltage="" new_topics="" new_iface="" hat=yes hat_oscillator=16000000 uninstall=no
+new_team="" new_voltage="" new_topics="" new_iface="" new_rsl="" hat=yes hat_oscillator=16000000 uninstall=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --team) new_team="$2"; shift 2 ;;
@@ -35,8 +36,9 @@ while [ $# -gt 0 ]; do
     --voltage) new_voltage="$2"; shift 2 ;;
     --voltage-topics) new_topics="$2"; shift 2 ;;
     --iface) new_iface="$2"; shift 2 ;;
+    --rsl) new_rsl="$2"; shift 2 ;;
     --uninstall) uninstall=yes; shift ;;
-    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option $1. Try --help." >&2; exit 2 ;;
   esac
 done
@@ -120,6 +122,10 @@ case "$new_voltage" in
   "" | auto | can | nt | fixed | off) ;;
   *) echo "--voltage is auto, can, nt, fixed or off." >&2; exit 2 ;;
 esac
+case "$new_rsl" in
+  "" | off | [2-9] | 1[0-9] | 2[0-7]) ;;
+  *) echo "--rsl is a GPIO number from 2 to 27, or off." >&2; exit 2 ;;
+esac
 
 if [ -z "$ROOT" ] && [ "$(uname -m)" != aarch64 ]; then
   echo "This is for a Raspberry Pi 5 (aarch64), and this computer is $(uname -m)." >&2
@@ -160,6 +166,7 @@ fi
 [ -n "$new_voltage" ] && set_value VOLTAGE_SOURCE "$new_voltage"
 [ -n "$new_topics" ] && set_value VOLTAGE_TOPICS "$new_topics"
 [ -n "$new_iface" ] && set_value ROBOT_IFACE "$new_iface"
+[ -n "$new_rsl" ] && set_value RSL_GPIO "$new_rsl"
 [ "$hat" = no ] && set_value CAN_FORCE_VIRTUAL 1
 echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 
@@ -167,10 +174,10 @@ echo "2/5 Programs ($SBIN)"
 install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" "$SBIN/"
 if [ -f "$HERE/bin/galaxia-sc-agent" ]; then
   # Stop it first: a running program's file cannot be written over.
-  systemd stop galaxia-sc-voltage.service 2>/dev/null || true
+  systemd stop galaxia-sc-voltage.service galaxia-sc-rsl.service 2>/dev/null || true
   install -m 0755 "$HERE/bin/galaxia-sc-agent" "$SBIN/galaxia-sc-agent"
 else
-  echo "    WARNING: bin/galaxia-sc-agent is not in this folder, so no battery voltage will be reported."
+  echo "    WARNING: bin/galaxia-sc-agent is not in this folder, so there is no battery voltage and no signal light."
   echo "    The kit in a Galaxia FMS release has it. From the source, build it on a computer with Go:"
   echo "      GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o mock-systemcore/bin/ ./cmd/galaxia-sc-agent"
 fi
@@ -234,10 +241,11 @@ fi
 systemd daemon-reload
 # shellcheck disable=SC2086
 systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES
-# The address and the voltage take effect now. The CAN buses wait for the reboot, so a running robot program
+# The address, the voltage and the signal light take effect now. The CAN buses wait for the reboot, so a running robot program
 # does not lose them under its feet.
 # (Not during the Pi's first start from a prepared card, where nothing else runs yet: see firstboot.sh.)
-[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-voltage.service
+[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service \
+  galaxia-sc-voltage.service galaxia-sc-rsl.service
 
 echo "5/5 Done"
 echo

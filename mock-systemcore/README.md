@@ -4,7 +4,7 @@ Turns a Raspberry Pi 5 that runs the FIRST SystemCore image into a robot control
 real one: it answers at the team's address (10.TE.AM.2) behind the robot radio, its CAN HAT and CANivore are the
 buses robot code expects, and it reports a battery voltage to the Driver Station and so to the FMS.
 
-The kit adds three small services and one command to the image. It does not replace anything the image has: the
+The kit adds four small services and one command to the image. It does not replace anything the image has: the
 robot program (`robot.service`), the Driver Station link (`mrccomm.service`) and the image's own network setup stay
 as they are.
 
@@ -13,6 +13,7 @@ as they are.
 | `can-bringup.service` | Names the CAN HAT's two buses `can_s0` and `can_s1`, makes the missing SystemCore buses as virtual ones, then loads the `robot_heartbeat` module so enabling reaches the motor controllers |
 | `galaxia-sc-net.service` | Keeps 10.TE.AM.2 on the wired port, beside whatever address the image gives it |
 | `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
+| `galaxia-sc-rsl.service` | Runs a Robot Signal Light on one of the Pi's pins: solid while the robot is disabled, blinking while it is enabled |
 | `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
 
 **What has been tried.** The scripts were tried on a Linux computer with made-up hardware, the voltage program
@@ -131,7 +132,7 @@ Then restart the Pi (`sudo reboot`): the CAN HAT lines in the boot configuration
 
 What the installer changes:
 
-- It adds the three services and the `galaxia-sc` command under `/usr/local/sbin`, and writes
+- It adds the four services and the `galaxia-sc` command under `/usr/local/sbin`, and writes
   `/etc/galaxia-systemcore.conf`.
 - When the boot configuration has no CAN HAT lines yet, it adds these to `config.txt` (the old file is kept beside
   it as `config.txt.before-galaxia`):
@@ -236,6 +237,43 @@ reads the topic, and warns when nothing does.
 its Driver Station reports 0 V, Galaxia FMS reads `/sys/battery` from the robot itself (10.TE.AM.2, port 6810)
 and shows and logs that. The Driver Station's own display stays empty in that case.
 
+## Robot Signal Light
+
+A real SystemCore has a port for the RSL. A Pi does not, so `galaxia-sc-rsl.service` runs the light from GPIO 16,
+which is **pin 36** of the header. Neither the CAN HAT nor the image's own hardware lines use it.
+
+| The light | The robot |
+|-----------|-----------|
+| Solid | On and disabled |
+| Blinking, twice a second | Enabled, in any mode |
+| Off | The Pi is off or still starting, or its `robot_heartbeat` module is not loaded |
+
+It follows the state that enables the motor controllers (`/dev/mrccan/enabledro`), the one a real SystemCore's own
+light follows, so an E-stop, a lost Driver Station or a disable from the field makes it solid too.
+
+**Never wire the light to the pin itself.** The light runs on 12 V, and more than 3.3 V on a pin destroys the Pi. The
+pin works a switch. Either:
+
+- **A MOSFET** that switches fully on at 3.3 V, or a ready-made MOSFET board that accepts a 3.3 V signal. For a
+  bare N-channel one: pin 36 through 220 ohm to the gate, 10 kohm from gate to source, the source to ground, and the
+  light's N terminal to the drain.
+- **A relay board** that accepts a 3.3 V signal, with the light's 12 V through its contact. Many of these switch on
+  when the input is low: set `RSL_INVERT=1` for one of those. It clicks along with the blinking and wears out, so
+  the MOSFET is the better one.
+
+The rest of the wiring, with the robot off:
+
+1. 12 V from a breaker or fuse of the power distribution board to the light's **Lb** terminal, and a short jumper from
+   **Lb** to **La** (as on any FRC robot; without it the light does not work as it should).
+2. The light's **N** (the middle one) to the MOSFET, or straight to ground with a relay in the 12 V wire.
+3. The Pi's ground, **pin 34**, to the ground of the MOSFET and the power distribution board.
+
+Then `sudo galaxia-sc rsl-test` shows solid, blinking and off, whatever the robot does. The robot stays disabled.
+
+Another pin is `RSL_GPIO=<GPIO number>`, no light is `RSL_GPIO=off`. With the CAN HAT, GPIO 7 to 11, 23 and 25 are
+taken; without it, the image's own lines take most of the others. As of 2026-12-22 the light has been tried with a
+pretend pin and not on a real Pi.
+
 ## Settings
 
 `/etc/galaxia-systemcore.conf` on the Pi holds everything, with a comment on each line. After a change run
@@ -247,6 +285,8 @@ and shows and logs that. The Driver Station's own display stays empty in that ca
 | HAT buses swapped | exchange the values of `CAN_S0` and `CAN_S1` |
 | CANivore only, HAT fitted | `CAN_FORCE_VIRTUAL=1` |
 | Robot program stops with `ioctl(SIOCGIFINDEX) for CAN can_d0 failed` | `CAN_D_BUSES=20` |
+| The signal light on another pin, or none | `RSL_GPIO=12`, or `RSL_GPIO=off` |
+| The signal light is on when it should be off | `RSL_INVERT=1` |
 | Another crystal | `sudo mount /dev/mmcblk0p2 /mnt`, edit `oscillator=` on both `dtoverlay=mcp2515` lines in `/mnt/config.txt`, restart |
 | Another wired port to the radio | `ROBOT_IFACE=eth1` |
 
@@ -267,6 +307,7 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |
+| The signal light never lights | `sudo galaxia-sc rsl-test`. If it stays dark, the wiring: 12 V at Lb, ground at pin 34, the MOSFET's legs. If it lights, the check's Robot Signal Light section says why the robot's state is unknown |
 | The voltage jumps between two values | Something else also publishes `/sys/battery` (the check names it). If it is the image's `limelight_iodaemon`: `sudo systemctl disable --now limelight_iodaemon` |
 
 `/etc/diy-can-virtual-only`, the switch of the earlier hand-made setup, still works: while that file exists all
@@ -279,8 +320,8 @@ five buses are virtual.
     install.sh                  the installer (run on the Pi)
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc
-    sbin/galaxia-sc             check, status, team, apply, voltage, logs
+    sbin/galaxia-sc             check, status, team, apply, voltage, rsl-test, logs
     sbin/galaxia-sc-can         CAN bring-up, run once at start
     sbin/galaxia-sc-net         the team address keeper
-    systemd/                    the three services
-    bin/galaxia-sc-agent        the voltage program (in the release zip; source in cmd/galaxia-sc-agent)
+    systemd/                    the four services
+    bin/galaxia-sc-agent        the voltage and signal light program (in the release zip; source in cmd/galaxia-sc-agent)

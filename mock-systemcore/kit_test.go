@@ -355,3 +355,67 @@ func TestInternetComesAndGoesWithTheRouter(t *testing.T) {
 	assert.Equal(t, addressesBefore, run("-n gsc-pi -4 -o addr show dev eth0"))
 	assert.Equal(t, imageNames, namesRead())
 }
+
+// Runs the drive-from-home script with stand-ins for systemd, ip and Tailscale, which write down what they are asked.
+func TestDrivingFromHome(t *testing.T) {
+	root := newRoot(t)
+	output, err := install(t, root, "--team", "5987", "--no-hat")
+	require.NoError(t, err, output)
+	assert.FileExists(t, filepath.Join(root, "etc/systemd/system/galaxia-sc-remote.service"))
+	assert.NotContains(t, output, "galaxia-sc-remote", "only a person switches it on")
+
+	stand := func(path, script string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("#!/bin/bash\n"+script), 0o755))
+	}
+	programs, tools, log := filepath.Join(root, "programs"), filepath.Join(root, "tools"), filepath.Join(root, "log")
+	stand(filepath.Join(tools, "systemctl"), `echo "systemctl $*" >>"$LOG"`)
+	// Deleting a rule that is not there fails, which is what ends the script's clean-up.
+	stand(filepath.Join(tools, "ip"), `echo "ip $*" >>"$LOG"; [ "$1 $2" != "rule del" ]`)
+	remote := func(state string, arguments ...string) (string, error) {
+		require.NoError(t, os.WriteFile(log, nil, 0o644))
+		command := exec.Command("bash", append([]string{"sbin/galaxia-sc-remote"}, arguments...)...)
+		command.Env = append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"), "LOG="+log, "STATE="+state,
+			"GALAXIA_SC_RUN="+filepath.Join(root, "run"), "GALAXIA_SC_REMOTE_PROGRAMS="+programs,
+			"GALAXIA_SC_CONF="+filepath.Join(root, "etc/galaxia-systemcore.conf"))
+		output, err := command.CombinedOutput()
+		return string(output), err
+	}
+
+	output, err = remote("Running", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "not on the robot yet")
+
+	stand(filepath.Join(programs, "tailscaled"), "")
+	stand(filepath.Join(programs, "tailscale"), `echo "tailscale $*" >>"$LOG"
+case "$*" in
+  *" status "*) echo '{"BackendState": "'"$STATE"'"}' ;;
+  *" up "*) [ "$STATE" != Stuck ] ;;
+esac`)
+	for _, minutes := range []string{"0", "481", "99999999999", "1h", "-5"} {
+		output, err = remote("Running", "on", minutes)
+		assert.Error(t, err, minutes)
+		assert.Contains(t, output, "up to 480", minutes)
+		assert.Empty(t, read(t, root, "log"), "nothing is touched for %s", minutes)
+	}
+
+	output, err = remote("Running", "on", "30")
+	require.NoError(t, err, output)
+	assert.Contains(t, output, "ON until")
+	assert.Contains(t, output, "Edit route settings", "the address is not let through yet")
+	assert.Contains(t, read(t, root, "run/systemd/system/galaxia-sc-remote.service.d/limit.conf"), "RuntimeMaxSec=1800\n")
+	asked := read(t, root, "log")
+	assert.Contains(t, asked, "--advertise-routes=10.59.87.2/32 ")
+	assert.Contains(t, asked, "ip route replace 100.64.0.0/10 dev tailscale0 src 10.59.87.2 table 5200\n")
+
+	// No internet: it must not stay half on.
+	output, err = remote("Stuck", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "off again")
+	assert.Contains(t, read(t, root, "log"), "systemctl stop galaxia-sc-remote.service\n")
+
+	output, err = remote("Running", "off")
+	require.NoError(t, err, output)
+	assert.Contains(t, read(t, root, "log"), "systemctl stop galaxia-sc-remote.service\n")
+	assert.NoFileExists(t, filepath.Join(root, "run/galaxia-remote-until"))
+}

@@ -3112,3 +3112,12 @@ second address on 10.0.100.x (the C80 only shares the internet with those), and 
 are there only while the router answers, so FMS mode is left as it was. `galaxia-sc download URL` fetches https
 files, which the image's wget and git cannot, with Mozilla's certificate list from the kit. Tests:
 mock-systemcore/kit_test.go, and TestInternet there in a network namespace (root on Linux only).
+
+## 2026-12-24: Driving the robot from home
+
+David asked how someone can drive the robot from home. `galaxia-sc remote on` puts the robot itself on a Tailscale
+network with only its team address offered, so a Driver Station at home works with the team number. Off by default,
+off after a restart, with a time limit; `drive-from-home.cmd` does it from Windows. Tried between two network namespaces
+with a private control server: 200 of 200 Driver Station packets answered from 10.59.87.2, and none after `off`.
+Found there: without a route of its own the robot answers from its Tailscale address. Not tried yet: the real robot
+and the real 2027 Driver Station.

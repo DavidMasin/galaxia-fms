@@ -1,0 +1,13 @@
+# Not enabled at start on purpose: "galaxia-sc remote on" starts it, with a time limit, and nothing restarts it.
+[Unit]
+Description=Driving the robot from home (Tailscale)
+After=network.target
+
+[Service]
+# The image has no certificates of its own.
+Environment=SSL_CERT_FILE=/usr/local/share/galaxia-ca-certificates.crt
+ExecStart=/usr/local/lib/galaxia-remote/tailscaled --statedir=/var/lib/galaxia-remote --socket=/run/galaxia-remote/tailscaled.sock
+RuntimeDirectory=galaxia-remote
+StateDirectory=galaxia-remote
+StateDirectoryMode=0700
+Restart=no

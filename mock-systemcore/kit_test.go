@@ -391,7 +391,7 @@ func TestDrivingFromHome(t *testing.T) {
 case "$*" in
   *" status "*) echo '{"BackendState": "'"$STATE"'"}' ;;
   *" up "*)
-    echo "Traffic received on can_d0 won't be forwarded" >&2
+    echo "Traffic received on can_d0 won't be forwarded"
     echo "https://login.tailscale.com/a/123" >&2
     [ "$STATE" = Waiting ] && kill -TERM $PPID
     [ "$STATE" != Stuck ] ;;

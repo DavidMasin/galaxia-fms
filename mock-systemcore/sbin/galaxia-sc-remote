@@ -119,10 +119,12 @@ case "${1:-status}" in
     fi
     # The firewall is left alone (netfilter-mode): nothing passes through the robot, it only answers for itself.
     # shellcheck disable=SC2086 # The tests' extra flags are words.
-    if ! tailscale up --reset --timeout="$wait" --hostname="robot-${team:-frc}" --advertise-routes="$address/32" \
-      --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS 2> >(without_router_warnings >&2); then
+    tailscale up --reset --timeout="$wait" --hostname="robot-${team:-frc}" --advertise-routes="$address/32" \
+      --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS 2>&1 | without_router_warnings
+    if [ "${PIPESTATUS[0]}" != 0 ]; then
       switch_off
-      fail "The robot could not connect, so it is off again. Is the field in normal mode, with internet on the robot?"
+      echo "The robot could not connect, so it is off again. Is the field in normal mode, with internet on the robot?" >&2
+      fail "If it is (galaxia-sc internet), its network may be blocking Tailscale: see the README."
     fi
     if ! answer_from "$address"; then
       switch_off

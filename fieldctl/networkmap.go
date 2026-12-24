@@ -63,6 +63,8 @@ type MapPort struct {
 	VlanName string `json:"vlanName"`
 	Trunk    bool   `json:"trunk"`
 	Reach    string `json:"reach"`
+	// One of the internet's two cables: what the switch hears there is the venue's, and is left off the map.
+	Venue bool `json:"venue"`
 	// Its rule, if any.
 	Rule  *PortAccess `json:"rule"`
 	Nodes []string    `json:"nodes"`
@@ -258,12 +260,24 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			portCount = max(portCount, port.Port)
 		}
 	}
+	// What is behind the internet's two cables (the venue's network, and the Wi-Fi router's WAN side) is not on the
+	// field: a school's switch port alone can hear a hundred of the school's computers.
+	venuePort := func(number int) bool {
+		return containsInt(profile.Internet.ports(), number) && profile.roleOfPort(number) == ""
+	}
+	venueMacs := map[string]bool{}
 	var router *MapNode
 	routerIp := nonEmpty(profile.Internet.Router, DefaultInternetRouter)
 	for number := 1; number <= portCount; number++ {
 		port, known := seen[number]
 		role := profile.roleOfPort(number)
 		if !known || role == "ap" || role == "fms" {
+			continue
+		}
+		if venuePort(number) {
+			for _, entry := range port.Macs {
+				venueMacs[entry.Mac] = true
+			}
 			continue
 		}
 		for _, entry := range port.Macs {
@@ -293,7 +307,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	// Computers this computer has talked to that the switch did not place (a switch set up by hand cannot say), on
 	// the field network only: the ARP table also holds whatever else this computer is connected to.
 	for _, neighbor := range in.neighbors {
-		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
+		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || venueMacs[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
 			(nodes["radio"] != nil && neighbor.Ip == nodes["radio"].Ip) || !onNets(in.fieldNets, neighbor.Ip) {
 			continue
 		}
@@ -487,7 +501,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	// Ports.
 	for number := 1; number <= portCount; number++ {
 		role := profile.roleOfPort(number)
-		port := MapPort{Port: number, Role: role, Label: roleLabel(role), Enabled: true}
+		port := MapPort{Port: number, Role: role, Label: roleLabel(role), Enabled: true, Venue: venuePort(number)}
 		if switchPort, known := seen[number]; known {
 			port.Known, port.Up, port.Enabled, port.Speed = true, switchPort.Up, switchPort.Enabled, switchPort.Speed
 		}

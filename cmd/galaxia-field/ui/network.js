@@ -536,7 +536,9 @@
         !port.enabled ? tag("Switched off", "bad") : null),
       port.reach ? el("p", { class: "net-reach" }, "Reaches: " + port.reach) : null,
       children.length ? el("div", { class: "net-children" }, ...children.map(nodeLine)) :
-        el("p", { class: "muted small" }, "Nothing seen on this port."),
+        el("p", { class: "muted small" }, port.venue ?
+          "The venue's side of the internet. Its computers are not on the field, so the map leaves them out." :
+          "Nothing seen on this port."),
       el("div", { class: "net-section" }, "Quick choices"),
       presetBar,
       form,

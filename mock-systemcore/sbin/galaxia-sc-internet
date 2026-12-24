@@ -155,8 +155,10 @@ url = sys.argv[1]
 if "://" not in url:
     url = "https://" + url
 target = sys.argv[2] if len(sys.argv) > 2 else ""
+# Some sites turn away Python's own name for itself.
+request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; galaxia-sc)"})
 try:
-    with urllib.request.urlopen(url, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=30) as response:
         if not target or os.path.isdir(target):
             name = response.headers.get_filename() or urllib.parse.unquote(urllib.parse.urlsplit(url).path)
             target = os.path.join(target, os.path.basename(name) or "download")

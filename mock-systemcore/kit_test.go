@@ -59,6 +59,9 @@ func TestInstallWritesSettingsProgramsAndTheHatOverlays(t *testing.T) {
 		"galaxia-sc-voltage.service"} {
 		assert.FileExists(t, filepath.Join(root, "etc/systemd/system", unit))
 	}
+	command, err := os.Readlink(filepath.Join(root, "usr/bin/galaxia-sc"))
+	require.NoError(t, err)
+	assert.Equal(t, "/usr/local/sbin/galaxia-sc", command)
 	assert.Contains(t, read(t, root, "usr/local/share/galaxia-ca-certificates.crt"), "BEGIN CERTIFICATE")
 	config := read(t, root, bootConfig)
 	assert.Contains(t, config, "arm_64bit=1\n")

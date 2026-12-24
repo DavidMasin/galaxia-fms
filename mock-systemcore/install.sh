@@ -90,6 +90,7 @@ IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.ser
 DISABLED="$ROOT/etc/galaxia-systemcore.disabled"
 HAT_RECORD="$ROOT/etc/galaxia-systemcore.hat"
 ROBOT_DROPIN="$UNITS/robot.service.d/galaxia.conf"
+COMMAND="$ROOT/usr/bin/galaxia-sc"
 CERTIFICATES="$ROOT/usr/local/share/galaxia-ca-certificates.crt"
 
 if [ "$uninstall" = yes ]; then
@@ -99,7 +100,7 @@ if [ "$uninstall" = yes ]; then
     rm -f "$UNITS/$service"
   done
   rm -f "$SBIN/galaxia-sc" "$SBIN/galaxia-sc-can" "$SBIN/galaxia-sc-net" "$SBIN/galaxia-sc-agent"
-  rm -f "$SBIN/galaxia-sc-internet" "$CERTIFICATES"
+  rm -f "$SBIN/galaxia-sc-internet" "$CERTIFICATES" "$COMMAND"
   rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
   if [ -f "$DISABLED" ]; then
@@ -168,6 +169,9 @@ echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 echo "2/5 Programs ($SBIN)"
 install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" \
   "$HERE/sbin/galaxia-sc-internet" "$SBIN/"
+# The image's own user has no sbin folder on its path.
+mkdir -p "$(dirname "$COMMAND")"
+ln -sf /usr/local/sbin/galaxia-sc "$COMMAND"
 # The image has no list of the certificate authorities websites are checked against.
 mkdir -p "$(dirname "$CERTIFICATES")"
 install -m 0644 "$HERE/ca-certificates.crt" "$CERTIFICATES"

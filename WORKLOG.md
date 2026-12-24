@@ -3097,3 +3097,10 @@ the router's WAN MAC for the school's IT (and a note to send them), a school log
 a filter that opens https, a wrong clock, and where the school's network is (tracert's second hop). The router's
 steps no longer name the C54 alone. See docs/field-modes.md, "The guide". Tests: fieldctl/internet_test.go. Run on
 the pretend field only: the C80 is still in access point mode, so nothing of this has met the real school network.
+
+## 2026-12-24: Network map: the school's computers behind the internet ports are left out
+
+With the school's cable in port 23 the map filled with about 87 of the school's computers. Whatever the switch hears
+on the internet's two ports (Setup → Internet, 22 and 23 by default) is now left off the map and out of its counts,
+also when an old field address for it is still in the ARP table. The ports still show their link, and clicking one
+says why nothing is listed. Test: TestNetworkMapLeavesOutTheVenue.

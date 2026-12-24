@@ -547,6 +547,10 @@ address has), and Galaxia's `/setup/field/clients` (driver stations, field devic
 open). A switch set up by hand cannot be read, so the map then shows computers without their port; choose the
 ProCurve driver on Setup to see ports.
 
+What the switch hears on the internet's two ports (Setup → Internet: the venue's cable and the Wi-Fi router's WAN,
+23 and 22 unless changed) is the venue's own network, often a hundred school computers. The map and its counts leave
+it out; the two ports still show their link.
+
 Click a port, or a device, to choose what it may do. Quick choices fill in common ones (scoring table, referee,
 audience or pit screen, field crew, team pit laptop, guest).
 

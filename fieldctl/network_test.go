@@ -364,3 +364,49 @@ func TestNetworkMapLeavesOutOldAddresses(t *testing.T) {
 	assert.Equal(t, "mac:"+wifi, byMac[laptop].Parent)
 	assert.Equal(t, "", byMac[other].Ip)
 }
+
+// The school's computers, heard on the internet's two ports, stay off the map; a device the switch also places on a
+// field port stays on it, and without the internet set up those ports are ordinary ones.
+func TestNetworkMapLeavesOutTheVenue(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	profile := controller.Profile
+	saved := profile.Internet
+	defer func() { profile.Internet = saved }()
+	laptop, moved, school, wan := "54:14:f3:59:9c:9b", "54:14:f3:59:9c:9c", "00:1b:17:00:04:01", "30:de:4b:c8:00:01"
+	build := func() (map[string]MapNode, map[int]MapPort) {
+		networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "normal", rules: profile.NetworkRules(),
+			fieldNets: fieldNets([]string{"10.0.100.5/24"}, profile.Modes["normal"]),
+			snapshot: &SwitchSnapshot{Ports: []SwitchPort{
+				{Port: 9, Enabled: true, Up: true, Macs: []MacEntry{{Mac: laptop, Vlan: 1}}},
+				{Port: 22, Enabled: true, Up: true, Macs: []MacEntry{{Mac: wan, Vlan: 900}}},
+				{Port: 23, Enabled: true, Up: true, Macs: []MacEntry{{Mac: school, Vlan: 900},
+					{Mac: moved, Vlan: 900}, {Mac: laptop, Vlan: 900}}}}},
+			neighbors: []Neighbor{{Ip: "10.0.100.101", Mac: laptop}, {Ip: "10.0.100.102", Mac: moved}}})
+		nodes, ports := map[string]MapNode{}, map[int]MapPort{}
+		for _, node := range networkMap.Nodes {
+			nodes[node.Mac] = node
+		}
+		for _, port := range networkMap.Switch.Ports {
+			ports[port.Port] = port
+		}
+		return nodes, ports
+	}
+
+	profile.Internet = InternetSettings{Router: DefaultInternetRouter}
+	nodes, ports := build()
+	for _, mac := range []string{school, moved, wan} {
+		assert.NotContains(t, nodes, mac)
+	}
+	assert.Equal(t, 9, nodes[laptop].Port)
+	for _, number := range []int{22, 23} {
+		assert.True(t, ports[number].Venue)
+		assert.True(t, ports[number].Up)
+		assert.Empty(t, ports[number].Nodes)
+	}
+	assert.False(t, ports[9].Venue)
+
+	profile.Internet = InternetSettings{}
+	nodes, ports = build()
+	assert.Equal(t, 23, nodes[school].Port)
+	assert.False(t, ports[23].Venue)
+}

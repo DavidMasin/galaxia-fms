@@ -52,6 +52,19 @@ forget_answer_from() {
   while ip rule del to 100.64.0.0/10 lookup "$TABLE" pref 5200 2>/dev/null; do :; done
 }
 
+# Tailscale warns, a line for every CAN bus, that this robot will not pass traffic on to other computers. It is
+# not meant to. Everything else, the sign-in link above all, goes through.
+without_router_warnings() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      "Warning: netfilter=off"* | "Warning: IP"*" forwarding is disabled"* | "Traffic received on "* | \
+        "Subnet routes and exit nodes may"* | *"/s/ip-forwarding"* | "Warning: UDP GRO"* | *"/s/ethtool-config"*) ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done
+}
+
 switch_off() {
   systemctl stop "$UNIT"
   forget_answer_from
@@ -89,7 +102,10 @@ case "${1:-status}" in
     printf '[Service]\nRuntimeMaxSec=%s\n' "$((minutes * 60))" >"$LIMIT"
     systemctl daemon-reload
     systemctl restart "$UNIT" || fail "Tailscale did not start: journalctl -u $UNIT"
-    date -d "+$minutes minutes" +%H:%M >"$UNTIL"
+    # Counted in seconds: the image's date (BusyBox) does not know "+120 minutes".
+    date -d "@$(($(date +%s) + minutes * 60))" +%H:%M >"$UNTIL"
+    # Giving up on the sign-in, or losing the window, must not leave it on.
+    trap 'switch_off; echo "Stopped: it is off again."; exit 1' INT TERM HUP
 
     # Right after its start the program is still working out whether it is signed in.
     for _ in $(seq 40); do
@@ -104,7 +120,7 @@ case "${1:-status}" in
     # The firewall is left alone (netfilter-mode): nothing passes through the robot, it only answers for itself.
     # shellcheck disable=SC2086 # The tests' extra flags are words.
     if ! tailscale up --reset --timeout="$wait" --hostname="robot-${team:-frc}" --advertise-routes="$address/32" \
-      --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS; then
+      --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS 2> >(without_router_warnings >&2); then
       switch_off
       fail "The robot could not connect, so it is off again. Is the field in normal mode, with internet on the robot?"
     fi
@@ -112,6 +128,7 @@ case "${1:-status}" in
       switch_off
       fail "The robot's way back to Tailscale could not be set, so it is off again."
     fi
+    trap - INT TERM HUP
     echo "ON until $(cat "$UNTIL") (the robot's clock). People at home reach the robot at $address."
     if ! tailscale status --json --peers=false | tr -d ' \n' | grep -qF "\"PrimaryRoutes\":[\"$address/32\"]"; then
       echo "One thing left, once: at https://login.tailscale.com/admin/machines open robot-${team:-frc}, choose"

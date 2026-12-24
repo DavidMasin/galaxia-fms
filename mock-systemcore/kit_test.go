@@ -390,7 +390,11 @@ func TestDrivingFromHome(t *testing.T) {
 	stand(filepath.Join(programs, "tailscale"), `echo "tailscale $*" >>"$LOG"
 case "$*" in
   *" status "*) echo '{"BackendState": "'"$STATE"'"}' ;;
-  *" up "*) [ "$STATE" != Stuck ] ;;
+  *" up "*)
+    echo "Traffic received on can_d0 won't be forwarded" >&2
+    echo "https://login.tailscale.com/a/123" >&2
+    [ "$STATE" = Waiting ] && kill -TERM $PPID
+    [ "$STATE" != Stuck ] ;;
 esac`)
 	for _, minutes := range []string{"0", "481", "99999999999", "1h", "-5"} {
 		output, err = remote("Running", "on", minutes)
@@ -401,7 +405,9 @@ esac`)
 
 	output, err = remote("Running", "on", "30")
 	require.NoError(t, err, output)
-	assert.Contains(t, output, "ON until")
+	assert.Regexp(t, `ON until \d\d:\d\d `, output)
+	assert.Contains(t, output, "https://login.tailscale.com/a/123")
+	assert.NotContains(t, output, "can_d0")
 	assert.Contains(t, output, "Edit route settings", "the address is not let through yet")
 	assert.Contains(t, read(t, root, "run/systemd/system/galaxia-sc-remote.service.d/limit.conf"), "RuntimeMaxSec=1800\n")
 	asked := read(t, root, "log")
@@ -412,6 +418,12 @@ esac`)
 	output, err = remote("Stuck", "on")
 	assert.Error(t, err)
 	assert.Contains(t, output, "off again")
+	assert.Contains(t, read(t, root, "log"), "systemctl stop galaxia-sc-remote.service\n")
+
+	// The window is closed, or Ctrl+C pressed, while it waits for somebody to sign in.
+	output, err = remote("Waiting", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "it is off again")
 	assert.Contains(t, read(t, root, "log"), "systemctl stop galaxia-sc-remote.service\n")
 
 	output, err = remote("Running", "off")

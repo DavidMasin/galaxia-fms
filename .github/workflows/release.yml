@@ -55,6 +55,7 @@ jobs:
           bundle windows amd64
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
+          GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-relay.exe ./cmd/galaxia-relay
           cp tools/start-simulation.bat tools/simulation-address.ps1 galaxia-fms/
           mkdir galaxia-fms/firmware
           printf 'Put the VH-109 firmware images (.img.enc) from Vivid-Hosting here: the practice access point one and the\nordinary radio one. See docs/field-modes.md.\n' > galaxia-fms/firmware/README.txt

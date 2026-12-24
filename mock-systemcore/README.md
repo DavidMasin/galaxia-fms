@@ -269,10 +269,14 @@ internet and back.
 that disables the robot. Check it on blocks the first time: enable, switch the home computer's Wi-Fi off, and see
 the motors stop.
 
-**If no sign-in link appears,** the network the robot's internet comes from may block Tailscale, as school networks do.
-Open https://controlplane.tailscale.com/key?v=100 on a computer behind the same router: a line of text means it is let
-through, a page that never loads means it is blocked. Whoever runs that network can allow it
-([what it needs](https://tailscale.com/kb/1082/firewall-ports)).
+**If the robot cannot reach Tailscale,** the network behind the field's router may block it, as wired school networks
+can. Open https://controlplane.tailscale.com/key?v=100 on a computer behind that router: a line of text means it is
+let through, a page that never loads means it is blocked. Whoever runs the network can allow it
+([what it needs](https://tailscale.com/kb/1082/firewall-ports)), which gives the least delay. If the field computer is
+also on a Wi-Fi that does let Tailscale through, **and the people who run that Wi-Fi agree**, start `galaxia-relay.exe`
+on the field computer, wait for READY, and switch the robot on as usual: it finds the relay by itself. Only the robot
+can use the relay, only for Tailscale's servers. Everything then goes by way of those servers, so the robot reacts
+later. Closing the relay's window cuts the driver off too.
 
 On the robot itself the commands are `sudo galaxia-sc remote on [minutes]`, `off` and `status`. The Tailscale program
 runs on the robot, not on a computer beside it, because the robot answers a Driver Station at the address its

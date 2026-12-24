@@ -372,10 +372,13 @@ func TestDrivingFromHome(t *testing.T) {
 	stand(filepath.Join(tools, "systemctl"), `echo "systemctl $*" >>"$LOG"`)
 	// Deleting a rule that is not there fails, which is what ends the script's clean-up.
 	stand(filepath.Join(tools, "ip"), `echo "ip $*" >>"$LOG"; [ "$1 $2" != "rule del" ]`)
+	// Stands in for the question whether Tailscale answers: BLOCKED is "", "direct" or "all".
+	stand(filepath.Join(tools, "python3"), `[ -z "$BLOCKED" ] || { [ "$BLOCKED" = direct ] && [ -n "$3" ]; }`)
+	blocked := ""
 	remote := func(state string, arguments ...string) (string, error) {
 		require.NoError(t, os.WriteFile(log, nil, 0o644))
 		command := exec.Command("bash", append([]string{"sbin/galaxia-sc-remote"}, arguments...)...)
-		command.Env = append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"), "LOG="+log, "STATE="+state,
+		command.Env = append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"), "LOG="+log, "STATE="+state, "BLOCKED="+blocked,
 			"GALAXIA_SC_RUN="+filepath.Join(root, "run"), "GALAXIA_SC_REMOTE_PROGRAMS="+programs,
 			"GALAXIA_SC_CONF="+filepath.Join(root, "etc/galaxia-systemcore.conf"))
 		output, err := command.CombinedOutput()
@@ -413,6 +416,28 @@ esac`)
 	asked := read(t, root, "log")
 	assert.Contains(t, asked, "--advertise-routes=10.59.87.2/32 ")
 	assert.Contains(t, asked, "ip route replace 100.64.0.0/10 dev tailscale0 src 10.59.87.2 table 5200\n")
+
+	way := filepath.Join(root, "run/systemd/system/galaxia-sc-remote.service.d/way.conf")
+	assert.NoFileExists(t, way)
+
+	blocked = "direct"
+	output, err = remote("Running", "on")
+	require.NoError(t, err, output)
+	assert.Contains(t, output, "through the relay")
+	content, err := os.ReadFile(way)
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "HTTPS_PROXY=http://10.0.100.5:8790 ")
+
+	blocked = "all"
+	output, err = remote("Running", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "galaxia-relay.exe")
+	assert.NotContains(t, read(t, root, "log"), "restart", "it is not started for nothing")
+
+	blocked = ""
+	output, err = remote("Running", "on")
+	require.NoError(t, err, output)
+	assert.NoFileExists(t, way, "the relay is left out again when it is not needed")
 
 	// No internet: it must not stay half on.
 	output, err = remote("Stuck", "on")

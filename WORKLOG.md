@@ -3121,3 +3121,9 @@ off after a restart, with a time limit; `drive-from-home.cmd` does it from Windo
 with a private control server: 200 of 200 Driver Station packets answered from 10.59.87.2, and none after `off`.
 Found there: without a route of its own the robot answers from its Tailscale address. Not tried yet: the real robot
 and the real 2027 Driver Station.
+
+On the field's internet (the school's wired socket) Tailscale's control server never answers, while the school's Wi-Fi
+lets it through, and David says the school agrees to using that. `galaxia-relay.exe` (cmd/galaxia-relay) runs on the
+field PC and passes the robot's Tailscale traffic, and nothing else, out through its Wi-Fi; the robot finds it by itself.
+Tried in network namespaces with the straight way blocked: 200 of 200 packets answered, none after the relay closed.
+Its Windows parts (the adapter choice, the firewall rule) are only compiled, not tried.

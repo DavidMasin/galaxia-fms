@@ -24,6 +24,12 @@ UNIT=galaxia-sc-remote.service
 DEFAULT_MINUTES=120
 MAX_MINUTES=480
 TABLE=5200
+WAY="$RUN/systemd/system/galaxia-sc-remote.service.d/way.conf"
+# Where Tailscale's programs sign in, and the relay on the field computer (galaxia-relay.exe) for a network that does
+# not let them.
+CONTROL="${GALAXIA_SC_REMOTE_CONTROL:-https://controlplane.tailscale.com}"
+RELAY="${GALAXIA_SC_REMOTE_RELAY:-http://10.0.100.5:8790}"
+CERTIFICATES=/usr/local/share/galaxia-ca-certificates.crt
 
 tailscale() { "$PROGRAMS/tailscale" --socket="$SOCKET" "$@"; }
 
@@ -50,6 +56,20 @@ answer_from() { # the team address
 
 forget_answer_from() {
   while ip rule del to 100.64.0.0/10 lookup "$TABLE" pref 5200 2>/dev/null; do :; done
+}
+
+# Whether Tailscale answers, asked straight or through the relay given. A block can take the connection and then say
+# nothing, so this asks for a page.
+tailscale_answers() { # the relay, or nothing
+  [ -r "$CERTIFICATES" ] && export SSL_CERT_FILE="${SSL_CERT_FILE:-$CERTIFICATES}"
+  python3 - "$CONTROL/key?v=100" "${1:-}" <<'PYTHON' 2>/dev/null
+import sys
+import urllib.request
+page, relay = sys.argv[1:]
+proxies = {"https": relay} if relay else {}
+opener = urllib.request.build_opener(urllib.request.ProxyHandler(proxies))
+sys.exit(0 if opener.open(page, timeout=12 if relay else 6).status == 200 else 1)
+PYTHON
 }
 
 # Tailscale warns, a line for every CAN bus, that this robot will not pass traffic on to other computers. It is
@@ -99,6 +119,18 @@ case "${1:-status}" in
     team="$(sed -n 's/^TEAM=//p' "${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}" 2>/dev/null | tr -cd '0-9')"
 
     mkdir -p "$(dirname "$LIMIT")"
+    if tailscale_answers; then
+      rm -f "$WAY"
+    elif tailscale_answers "$RELAY"; then
+      echo "Going through the relay on the field computer."
+      # Everything takes the relay, also what Tailscale would send to the other side directly over the blocked network.
+      printf '[Service]\nEnvironment=HTTPS_PROXY=%s TS_DEBUG_NEVER_DIRECT_UDP=true\n' "$RELAY" >"$WAY"
+    else
+      echo "The robot cannot reach Tailscale, so it stays as it was. Check, in this order:" >&2
+      echo "  - the field is in normal mode, and the robot is online: galaxia-sc internet" >&2
+      echo "  - if that says online, the network blocks Tailscale: start galaxia-relay.exe on the field computer," >&2
+      fail "    wait until it says READY, and try again."
+    fi
     printf '[Service]\nRuntimeMaxSec=%s\n' "$((minutes * 60))" >"$LIMIT"
     systemctl daemon-reload
     systemctl restart "$UNIT" || fail "Tailscale did not start: journalctl -u $UNIT"
@@ -123,8 +155,7 @@ case "${1:-status}" in
       --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS 2>&1 | without_router_warnings
     if [ "${PIPESTATUS[0]}" != 0 ]; then
       switch_off
-      echo "The robot could not connect, so it is off again. Is the field in normal mode, with internet on the robot?" >&2
-      fail "If it is (galaxia-sc internet), its network may be blocking Tailscale: see the README."
+      fail "The robot could not connect, or nobody signed it in, so it is off again."
     fi
     if ! answer_from "$address"; then
       switch_off

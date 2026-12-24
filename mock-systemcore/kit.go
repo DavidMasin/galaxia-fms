@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-//go:embed install.sh firstboot.sh galaxia-systemcore.conf README.md sbin systemd
+//go:embed install.sh firstboot.sh galaxia-systemcore.conf ca-certificates.crt README.md sbin systemd
 var files embed.FS
 
 // FirstBoot is the script that installs the kit when a prepared card starts for the first time.

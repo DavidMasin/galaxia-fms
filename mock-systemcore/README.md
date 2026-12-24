@@ -4,7 +4,7 @@ Turns a Raspberry Pi 5 that runs the FIRST SystemCore image into a robot control
 real one: it answers at the team's address (10.TE.AM.2) behind the robot radio, its CAN HAT and CANivore are the
 buses robot code expects, and it reports a battery voltage to the Driver Station and so to the FMS.
 
-The kit adds three small services and one command to the image. It does not replace anything the image has: the
+The kit adds four small services and one command to the image. It does not replace anything the image has: the
 robot program (`robot.service`), the Driver Station link (`mrccomm.service`) and the image's own network setup stay
 as they are.
 
@@ -12,6 +12,7 @@ as they are.
 |-------|--------------|
 | `can-bringup.service` | Names the CAN HAT's two buses `can_s0` and `can_s1`, makes the missing SystemCore buses as virtual ones, then loads the `robot_heartbeat` module so enabling reaches the motor controllers |
 | `galaxia-sc-net.service` | Keeps 10.TE.AM.2 on the wired port, beside whatever address the image gives it |
+| `galaxia-sc-internet.service` | In normal mode, gives the robot the internet through the field's router (see [Internet on the robot](#internet-on-the-robot)) |
 | `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
 | `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
 
@@ -131,7 +132,7 @@ Then restart the Pi (`sudo reboot`): the CAN HAT lines in the boot configuration
 
 What the installer changes:
 
-- It adds the three services and the `galaxia-sc` command under `/usr/local/sbin`, and writes
+- It adds the four services and the `galaxia-sc` command under `/usr/local/sbin`, and writes
   `/etc/galaxia-systemcore.conf`.
 - When the boot configuration has no CAN HAT lines yet, it adds these to `config.txt` (the old file is kept beside
   it as `config.txt.before-galaxia`):
@@ -202,6 +203,29 @@ the Pi is 10.TE.AM.2.
   voltage.
 
 Nothing else changes on the FMS, the field app or the driver station app for a mock SystemCore: they see a robot.
+
+## Internet on the robot
+
+With the field in normal mode, its internet router connected and the field app's Internet tile on, the robot is
+online by itself. Log in to it and download with:
+
+    galaxia-sc download https://example.com/file.zip
+
+The file lands in the current folder; a name or a folder after the address puts it elsewhere. The SystemCore image
+has no `curl`, and its `wget` and `git` cannot open https addresses, which is why the kit brings its own command
+and Mozilla's list of certificate authorities (`ca-certificates.crt`, from https://curl.se/docs/caextract.html). A
+Python program of your own can use that list too: run it with
+`SSL_CERT_FILE=/usr/local/share/galaxia-ca-certificates.crt`.
+
+`galaxia-sc internet` says whether the robot is online and, if not, what is missing. `sudo galaxia-sc internet off`
+switches it off until `on`; do that before taking the robot to an event.
+
+**How it works.** The router only shares the internet with 10.0.100.x addresses, and in normal mode the robot's
+network and the field's are one. The service gives the Pi a second address, 10.0.100.80 to .98 by team number
+(`INTERNET_ADDRESS` sets another), and asks the router every few seconds whether it is there. While it answers, the
+Pi's default route goes through it and names are looked up at the field PC, 10.0.100.5. In FMS mode each team is on
+a network of its own, the router does not answer, and both come off again within about fifteen seconds. The
+robot's own address, 10.TE.AM.2, is never touched.
 
 ## Battery voltage
 

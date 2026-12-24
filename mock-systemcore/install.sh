@@ -24,7 +24,7 @@ ROOT="${GALAXIA_SC_ROOT:-}"
 CONF="$ROOT/etc/galaxia-systemcore.conf"
 SBIN="$ROOT/usr/local/sbin"
 UNITS="$ROOT/etc/systemd/system"
-SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-voltage.service"
+SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service"
 
 new_team="" new_voltage="" new_topics="" new_iface="" hat=yes hat_oscillator=16000000 uninstall=no
 while [ $# -gt 0 ]; do
@@ -90,6 +90,7 @@ IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.ser
 DISABLED="$ROOT/etc/galaxia-systemcore.disabled"
 HAT_RECORD="$ROOT/etc/galaxia-systemcore.hat"
 ROBOT_DROPIN="$UNITS/robot.service.d/galaxia.conf"
+CERTIFICATES="$ROOT/usr/local/share/galaxia-ca-certificates.crt"
 
 if [ "$uninstall" = yes ]; then
   echo "Taking the mock SystemCore kit off"
@@ -98,6 +99,7 @@ if [ "$uninstall" = yes ]; then
     rm -f "$UNITS/$service"
   done
   rm -f "$SBIN/galaxia-sc" "$SBIN/galaxia-sc-can" "$SBIN/galaxia-sc-net" "$SBIN/galaxia-sc-agent"
+  rm -f "$SBIN/galaxia-sc-internet" "$CERTIFICATES"
   rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
   if [ -f "$DISABLED" ]; then
@@ -164,7 +166,11 @@ fi
 echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 
 echo "2/5 Programs ($SBIN)"
-install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" "$SBIN/"
+install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" \
+  "$HERE/sbin/galaxia-sc-internet" "$SBIN/"
+# The image has no list of the certificate authorities websites are checked against.
+mkdir -p "$(dirname "$CERTIFICATES")"
+install -m 0644 "$HERE/ca-certificates.crt" "$CERTIFICATES"
 if [ -f "$HERE/bin/galaxia-sc-agent" ]; then
   # Stop it first: a running program's file cannot be written over.
   systemd stop galaxia-sc-voltage.service 2>/dev/null || true
@@ -237,7 +243,7 @@ systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES
 # The address and the voltage take effect now. The CAN buses wait for the reboot, so a running robot program
 # does not lose them under its feet.
 # (Not during the Pi's first start from a prepared card, where nothing else runs yet: see firstboot.sh.)
-[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-voltage.service
+[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service
 
 echo "5/5 Done"
 echo

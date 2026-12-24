@@ -87,7 +87,7 @@ if ($LASTEXITCODE -ne 0) { throw "The copy failed." }
 # One line for the Pi: put the folder in place, undo Windows line endings in case the files were edited here,
 # and install. -t lets sudo ask for the password.
 $remote = "rm -rf galaxia-mock-systemcore && mv $folder galaxia-mock-systemcore && cd galaxia-mock-systemcore && " +
-    "sed -i 's/\r`$//' install.sh galaxia-systemcore.conf sbin/* systemd/* && sudo bash install.sh $options"
+    "sed -i 's/\r`$//' install.sh galaxia-systemcore.conf ca-certificates.crt sbin/* systemd/* && sudo bash install.sh $options"
 Write-Host "Installing (password: systemcore, once to log in and once for sudo)..."
 ssh -t -o StrictHostKeyChecking=accept-new "${User}@${Pi}" $remote
 if ($LASTEXITCODE -ne 0) { throw "The install did not finish. Read the messages above." }

@@ -3104,3 +3104,11 @@ With the school's cable in port 23 the map filled with about 87 of the school's 
 on the internet's two ports (Setup → Internet, 22 and 23 by default) is now left off the map and out of its counts,
 also when an old field address for it is still in the ARP table. The ports still show their link, and clicking one
 says why nothing is listed. Test: TestNetworkMapLeavesOutTheVenue.
+
+## 2026-12-24: The robot gets the internet in normal mode
+
+David wants to download things onto the robot. The mock SystemCore kit has a fourth service, galaxia-sc-internet: a
+second address on 10.0.100.x (the C80 only shares the internet with those), and a default route and name server that
+are there only while the router answers, so FMS mode is left as it was. `galaxia-sc download URL` fetches https
+files, which the image's wget and git cannot, with Mozilla's certificate list from the kit. Tests:
+mock-systemcore/kit_test.go, and TestInternet there in a network namespace (root on Linux only).

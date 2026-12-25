@@ -47,7 +47,9 @@ func TestSetUpLeavesOwnScenesAlone(t *testing.T) {
 	assert.Zero(t, fake.count("SetVideoSettings"), "it can stop OBS 32 for good")
 
 	made := fake.collections[collectionName]
-	assert.Equal(t, map[string]bool{"Desktop Audio": true, "Mic/Aux": true}, made.muted)
+	assert.Equal(t, map[string]bool{"Desktop Audio": true, "Mic/Aux": true, computerSound: true, microphone: true},
+		made.muted, "nobody is heard without having asked for it")
+	assert.Equal(t, "keyint=60", fake.loaded["SimpleOutput.x264Settings"], "recordings can start within two seconds")
 	for _, scene := range []string{titleScene, replayScene, allScene, insetScene, "Camera a", "Camera b", "Camera c"} {
 		items := made.scenes[scene]
 		require.NotEmpty(t, items, scene)
@@ -81,8 +83,8 @@ func TestBuildTwiceAddsNothingAndANewCameraGetsItsScene(t *testing.T) {
 	assert.Equal(t, muted, fake.count("SetInputMute"), "sound that a person turned on stays on")
 
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, true), ""))
-	assert.Len(t, made.scenes["Camera c"], 2)
-	assert.Len(t, made.scenes[allScene], 4)
+	assert.Len(t, made.scenes["Camera c"], 4, "the camera, two sounds and the overlay")
+	assert.Len(t, made.scenes[allScene], 6)
 }
 
 func TestCamerasThatAreNoLongerListedAreHidden(t *testing.T) {
@@ -91,7 +93,7 @@ func TestCamerasThatAreNoLongerListedAreHidden(t *testing.T) {
 	shown := func(scene string) []string {
 		names := []string{}
 		for _, item := range fake.collections["Mine"].scenes[scene] {
-			if item.enabled && item.source != overlayInput {
+			if item.enabled && strings.HasPrefix(item.source, cameraSource) {
 				names = append(names, item.source)
 			}
 		}
@@ -120,13 +122,21 @@ func TestSetUpWaitsForSomebodysOwnStream(t *testing.T) {
 	fake := newFakeObs()
 	fake.streaming = true
 	assert.ErrorIs(t, openCollection(context.Background(), fake.call, qualities["720p"]), errBusy)
+	assert.Error(t, setQuality(context.Background(), fake.call, qualities["720p"]))
+	assert.Empty(t, fake.profiles["Mine"], "the quality is never written into somebody's own profile")
+	fake.requests = fake.requests[:1]
 	assert.Equal(t, []string{"GetStreamStatus"}, fake.requests, "nothing was changed")
 }
 
 func TestInsetsShowTheLargeCameraAndOnlyLiveOnesBesideIt(t *testing.T) {
 	fake := newFakeObs()
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, false), "b"))
-	items := fake.collections["Mine"].scenes[insetScene]
+	items := []*fakeItem{}
+	for _, item := range fake.collections["Mine"].scenes[insetScene] {
+		if item.source != computerSound && item.source != microphone {
+			items = append(items, item)
+		}
+	}
 	require.Len(t, items, 4)
 	assert.Equal(t, "Picture b", items[0].source, "the large one is behind the others")
 	assert.Equal(t, 1920.0, items[0].transform["boundsWidth"])

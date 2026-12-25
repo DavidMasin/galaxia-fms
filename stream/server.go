@@ -293,6 +293,8 @@ func (studio *Studio) State() State {
 	} else if strings.Contains(status.Problem, "refused") && isLocal(studio.config.Obs.Address) {
 		// Nothing listens there, in the words of Windows or of Linux.
 		state.Obs.Problem = "OBS is closed."
+	} else if strings.Contains(status.Problem, "connection to OBS was lost") {
+		state.Obs.Problem = "OBS stopped answering."
 	}
 	if studio.cutOff {
 		state.Obs.Problem = "OBS went away during the stream, so viewers see nothing new. Open it, then go live again."

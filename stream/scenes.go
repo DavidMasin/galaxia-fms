@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/obs"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -19,15 +20,17 @@ const (
 	collectionName = "Galaxia"
 	profileName    = "Galaxia"
 
-	cameraScene  = "Camera "
-	allScene     = "All cameras"
-	insetScene   = "Camera with insets"
-	titleScene   = "Title"
-	replayScene  = "Replay"
-	cameraSource = "Picture "
-	overlayInput = "Overlay"
-	delayFilter  = "As late as the cameras"
-	replayInput  = "Last replay"
+	cameraScene   = "Camera "
+	allScene      = "All cameras"
+	insetScene    = "Camera with insets"
+	titleScene    = "Title"
+	replayScene   = "Replay"
+	cameraSource  = "Picture "
+	overlayInput  = "Overlay"
+	computerSound = "Computer sound"
+	microphone    = "Microphone"
+	delayFilter   = "As late as the cameras"
+	replayInput   = "Last replay"
 )
 
 const (
@@ -252,9 +255,6 @@ func (builder *builder) build(cameras []camera, large string) error {
 		if err != nil {
 			return err
 		}
-		if err := builder.top(scene); err != nil {
-			return err
-		}
 		if _, err := builder.camera(allScene, camera, &boxes[i]); err != nil {
 			return err
 		}
@@ -265,9 +265,14 @@ func (builder *builder) build(cameras []camera, large string) error {
 	if err := builder.onlyListed(insetScene, cameras, false); err != nil {
 		return err
 	}
-	for _, scene := range []string{titleScene, replayScene, allScene} {
-		if err := builder.top(scene); err != nil {
-			return err
+	if err := builder.sounds(); err != nil {
+		return err
+	}
+	for _, scene := range sortedNames(builder.scenes) {
+		if ownScene(scene) && scene != insetScene {
+			if err := builder.top(scene); err != nil {
+				return err
+			}
 		}
 	}
 	if err := builder.delay(); err != nil {
@@ -284,6 +289,63 @@ func (builder *builder) build(cameras []camera, large string) error {
 		return builder.insets(cameras, large)
 	}
 	return nil
+}
+
+// sounds gives every scene the computer's sound and the microphone, muted when they are new: nobody should be heard on
+// a stream without having asked for it. OBS gives a new scene collection no sound of its own.
+func (builder *builder) sounds() error {
+	var kinds struct {
+		Kinds []string `json:"inputKinds"`
+	}
+	if err := builder.call(builder.ctx, "GetInputKindList", object{"unversioned": true}, &kinds); err != nil {
+		return err
+	}
+	for _, sound := range [][2]string{{computerSound, "_output_capture"}, {microphone, "_input_capture"}} {
+		kind := ""
+		for _, one := range kinds.Kinds {
+			// Windows, Linux and macOS each have their own.
+			for _, system := range []string{"wasapi", "pulse", "coreaudio"} {
+				if one == system+sound[1] {
+					kind = one
+				}
+			}
+		}
+		if kind == "" {
+			continue
+		}
+		for _, scene := range sortedNames(builder.scenes) {
+			if !ownScene(scene) {
+				continue
+			}
+			isNew := !builder.inputs[sound[0]]
+			_, err := builder.place(scene, sound[0], kind, object{"device_id": "default"}, nil)
+			if err == nil && isNew {
+				err = builder.call(builder.ctx, "SetInputMute", object{"inputName": sound[0], "inputMuted": true}, nil)
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ownScene tells this program's scenes from ones that a person has added to them.
+func ownScene(name string) bool {
+	switch name {
+	case titleScene, replayScene, allScene, insetScene:
+		return true
+	}
+	return strings.HasPrefix(name, cameraScene)
+}
+
+func sortedNames(set map[string]bool) []string {
+	names := []string{}
+	for name := range set {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // onlyListed hides the cameras in a scene that the receiver no longer lists, and with show brings the listed ones back.
@@ -375,17 +437,35 @@ func (builder *builder) insets(cameras []camera, large string) error {
 	return builder.top(insetScene)
 }
 
-// settle waits for OBS to finish changing to another profile or scene collection, in which it refuses other requests.
-func settle(ctx context.Context, call caller) error {
+// Which of OBS's lists says what is open now.
+var (
+	openProfile    = [2]string{"GetProfileList", "currentProfileName"}
+	openScenes     = [2]string{"GetSceneCollectionList", "currentSceneCollectionName"}
+	longestOpening = 10 * time.Second
+)
+
+// settle waits until OBS really has this profile or scene collection open. It answers the request for it before that,
+// and whatever is written meanwhile lands in somebody's own.
+func settle(ctx context.Context, call caller, list [2]string, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, longestOpening)
+	defer cancel()
 	for {
-		err := call(ctx, "GetSceneList", nil, nil)
-		if !isCode(err, 207) {
+		var now map[string]any
+		err := call(ctx, list[0], nil, &now)
+		if err == nil && now[list[1]] == name {
+			// In the middle of a change OBS refuses everything else.
+			err = call(ctx, "GetSceneList", nil, nil)
+			if err == nil {
+				return nil
+			}
+		}
+		if err != nil && !isCode(err, 207) {
 			return err
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(200 * time.Millisecond):
+			return fmt.Errorf("OBS did not open %q", name)
+		case <-time.After(20 * time.Millisecond):
 		}
 	}
 }
@@ -439,7 +519,7 @@ func openCollection(ctx context.Context, call caller, quality quality) error {
 	if err != nil {
 		return fmt.Errorf("could not open the profile: %w", err)
 	}
-	if err := settle(ctx, call); err != nil {
+	if err := settle(ctx, call, openProfile, profileName); err != nil {
 		return err
 	}
 	if err := setQuality(ctx, call, quality); err != nil {
@@ -449,11 +529,10 @@ func openCollection(ctx context.Context, call caller, quality quality) error {
 		if err := call(ctx, "CreateSceneCollection", object{"sceneCollectionName": collectionName}, nil); err != nil {
 			return fmt.Errorf("could not make the scene collection: %w", err)
 		}
-		if err := settle(ctx, call); err != nil {
+		if err := settle(ctx, call, openScenes, collectionName); err != nil {
 			return err
 		}
-		// A new collection listens to the computer's sound and its microphone. Nobody should be heard on a stream
-		// without having asked for it.
+		// Some versions of OBS let a new collection listen to the computer and its microphone from the start.
 		return muteAll(ctx, call)
 	}
 	if collections.Current != collectionName {
@@ -461,7 +540,7 @@ func openCollection(ctx context.Context, call caller, quality quality) error {
 		if err != nil {
 			return fmt.Errorf("could not open the scene collection: %w", err)
 		}
-		return settle(ctx, call)
+		return settle(ctx, call, openScenes, collectionName)
 	}
 	return nil
 }
@@ -490,6 +569,17 @@ func soundInputs(ctx context.Context, call caller) ([]soundInput, error) {
 		}
 		inputs = append(inputs, soundInput{*special[slot], state.InputMuted})
 	}
+	for _, name := range []string{computerSound, microphone} {
+		var state struct {
+			InputMuted bool `json:"inputMuted"`
+		}
+		err := call(ctx, "GetInputMute", object{"inputName": name}, &state)
+		if err == nil {
+			inputs = append(inputs, soundInput{name, state.InputMuted})
+		} else if !isCode(err, 600) {
+			return nil, err
+		}
+	}
 	return inputs, nil
 }
 
@@ -511,6 +601,16 @@ func muteAll(ctx context.Context, call caller) error {
 // this, SetVideoSettings, can stop OBS 32.2 for good: it resets the picture on another thread than OBS itself does,
 // and the two wait for each other.
 func setQuality(ctx context.Context, call caller, quality quality) error {
+	var profiles struct {
+		Current  string   `json:"currentProfileName"`
+		Profiles []string `json:"profiles"`
+	}
+	if err := call(ctx, "GetProfileList", nil, &profiles); err != nil {
+		return err
+	}
+	if profiles.Current != profileName {
+		return fmt.Errorf("OBS has the profile %q open, which is not this program's; press Set up OBS", profiles.Current)
+	}
 	settings := [][3]string{
 		{"Video", "BaseCX", strconv.Itoa(canvasWidth)},
 		{"Video", "BaseCY", strconv.Itoa(canvasHeight)},
@@ -522,6 +622,10 @@ func setQuality(ctx context.Context, call caller, quality quality) error {
 		{"SimpleOutput", "VBitrate", strconv.Itoa(quality.Bitrate)},
 		{"SimpleOutput", "ABitrate", "160"},
 		{"SimpleOutput", "RecQuality", "Stream"}, // The same picture, encoded once.
+		// A whole picture every two seconds. A recording that begins during a stream shares the stream's encoder and
+		// can only start at one; left alone, that is up to eight seconds late.
+		{"SimpleOutput", "UseAdvanced", "true"},
+		{"SimpleOutput", "x264Settings", "keyint=60"},
 		{"SimpleOutput", "RecRB", "true"},
 		{"SimpleOutput", "RecRBTime", strconv.Itoa(replayBufferSec)},
 	}
@@ -546,13 +650,6 @@ func setQuality(ctx context.Context, call caller, quality quality) error {
 	if !changed {
 		return nil
 	}
-	var profiles struct {
-		Current  string   `json:"currentProfileName"`
-		Profiles []string `json:"profiles"`
-	}
-	if err := call(ctx, "GetProfileList", nil, &profiles); err != nil {
-		return err
-	}
 	for _, other := range profiles.Profiles {
 		if other == profiles.Current {
 			continue
@@ -561,7 +658,7 @@ func setQuality(ctx context.Context, call caller, quality quality) error {
 			if err := call(ctx, "SetCurrentProfile", object{"profileName": name}, nil); err != nil {
 				return fmt.Errorf("could not open the profile again: %w", err)
 			}
-			if err := settle(ctx, call); err != nil {
+			if err := settle(ctx, call, openProfile, name); err != nil {
 				return err
 			}
 		}

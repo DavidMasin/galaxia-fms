@@ -37,6 +37,8 @@ type fakeObs struct {
 	nextID      int
 	requests    []string
 	streaming   bool
+	coming      string // The profile that opens after a few more looks at the list.
+	wait        int
 	loaded      map[string]string // The settings that each profile was last opened with.
 }
 
@@ -49,6 +51,16 @@ func newFakeCollection() *fakeCollection {
 func newFakeObs() *fakeObs {
 	return &fakeObs{collections: map[string]*fakeCollection{"Mine": newFakeCollection()}, collection: "Mine",
 		profiles: map[string]map[string]string{"Mine": {}}, profile: "Mine", program: "Scene"}
+}
+
+func (fake *fakeObs) open(profile string) {
+	fake.profile, fake.coming, fake.loaded = profile, "", map[string]string{}
+	if fake.profiles[profile] == nil {
+		fake.profiles[profile] = map[string]string{}
+	}
+	for name, value := range fake.profiles[profile] {
+		fake.loaded[name] = value
+	}
 }
 
 func (fake *fakeObs) count(request string) int {
@@ -120,21 +132,22 @@ func (fake *fakeObs) handle(request string, asked object) (any, int) {
 		fake.collections[fake.collection] = newFakeCollection()
 	case "SetCurrentSceneCollection":
 		fake.collection = text("sceneCollectionName")
+	case "GetInputKindList":
+		return object{"inputKinds": []string{"browser_source", "wasapi_input_capture", "wasapi_output_capture"}}, 0
 	case "GetProfileList":
+		// Like OBS, which answers first and changes the profile a moment later.
+		if fake.coming != "" {
+			if fake.wait--; fake.wait == 0 {
+				fake.open(fake.coming)
+			}
+		}
 		names := []string{}
 		for name := range fake.profiles {
 			names = append(names, name)
 		}
 		return object{"currentProfileName": fake.profile, "profiles": names}, 0
 	case "CreateProfile", "SetCurrentProfile":
-		fake.profile = text("profileName")
-		if fake.profiles[fake.profile] == nil {
-			fake.profiles[fake.profile] = map[string]string{}
-		}
-		fake.loaded = map[string]string{}
-		for name, value := range fake.profiles[fake.profile] {
-			fake.loaded[name] = value
-		}
+		fake.coming, fake.wait = text("profileName"), 3
 	case "GetProfileParameter":
 		value, ok := fake.profiles[fake.profile][text("parameterCategory")+"."+text("parameterName")]
 		if !ok {
@@ -195,7 +208,11 @@ func (fake *fakeObs) handle(request string, asked object) (any, int) {
 	case "GetSpecialInputs":
 		return object{"desktop1": "Desktop Audio", "desktop2": nil, "mic1": "Mic/Aux"}, 0
 	case "GetInputMute":
-		return object{"inputMuted": now.muted[text("inputName")]}, 0
+		muted, ok := now.muted[text("inputName")]
+		if !ok {
+			return nil, 600
+		}
+		return object{"inputMuted": muted}, 0
 	case "SetInputMute":
 		now.muted[text("inputName")] = asked["inputMuted"].(bool)
 	default:

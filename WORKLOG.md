@@ -3225,4 +3225,7 @@ is measured in colour too: a red robot can be exactly as bright as the carpet. D
 connected unless `withNtPublish(true)` is set.
 
 **Checked** with a real OBS on Linux, simulated cameras and robot, a real FMS, and a stream to the same computer.
-**Not checked:** Windows, the real cameras and robot, YouTube, a hardware encoder.
+Then on Windows with a separate portable OBS 32.2.2, which showed that OBS answers `CreateProfile` before it changes
+the profile (the settings went into the person's own one; now it waits, and refuses to write into any other profile),
+that recordings made during a stream began up to 8 seconds late, and that a new scene collection has no sound at all.
+**Not checked:** the real cameras and robot, YouTube, a hardware encoder.

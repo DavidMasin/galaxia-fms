@@ -28,8 +28,9 @@ only.
    **Unlisted** or **Private** there.
 6. **Robot data**: type the team number, then a part of a value's name under **Add a value**.
 
-Sound starts muted, so that a microphone in the room is not on the internet by accident. The boxes "Viewers hear ..."
-under **Picture, sound and timing** turn each source on.
+The computer's sound and its microphone start muted, so that nobody in the room is on the internet by accident. The
+boxes "Viewers hear ..." under **Picture, sound and timing** turn each one on. The FMS's match sounds have their own
+switch, under **Match**.
 
 ## Each time
 
@@ -104,6 +105,8 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 
 ## When something is wrong
 
+- **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a whole
+  picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing.
 - **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go live
   by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
 - **OBS asks about Safe Mode** after a crash: choose Normal Mode. In Safe Mode it has neither browser sources nor the
@@ -120,9 +123,10 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 
 ## What was tried and what was not
 
-Tried on Linux with OBS 32.2.0, simulated cameras, a simulated robot, a real FMS on the same computer, and a stream to a
-server on the same computer. Not tried yet: Windows, the real cameras, the real robot, YouTube, a hardware encoder, and
-the internet connection of the field. Do one private broadcast before the first public one.
+Tried with simulated cameras and a stream to a server on the same computer: on Linux with OBS 32.2.0, a simulated robot
+and a real FMS, and on Windows with OBS 32.2.2 on a laptop (i7-1185G7, no separate graphics card), where OBS and three
+cameras took about a fifth of the processor and no picture was late. Not tried yet: the real cameras, the real robot,
+YouTube, a hardware encoder, the internet connection of the field, and the computer at the field. Do one private broadcast before the first public one.
 
 One thing learned on the way: OBS 32.2.0 can hang when `SetVideoSettings` comes over the WebSocket. The picture size is
 therefore written into the profile, which is then loaded again.

@@ -44,7 +44,8 @@ func startApart(command *exec.Cmd) error {
 		desktop, err := windows.OpenProcess(windows.PROCESS_CREATE_PROCESS|windows.PROCESS_DUP_HANDLE, false, id)
 		if err == nil {
 			defer windows.CloseHandle(desktop)
-			command.SysProcAttr = &syscall.SysProcAttr{ParentProcess: syscall.Handle(desktop)}
+			command.SysProcAttr = &syscall.SysProcAttr{ParentProcess: syscall.Handle(desktop),
+				CreationFlags: windows.CREATE_NO_WINDOW} // The desktop has no console for a console program to share.
 			if command.Start() == nil {
 				return command.Process.Release()
 			}

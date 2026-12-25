@@ -102,7 +102,8 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list|compare [options]   (-h after a command shows its options)")
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list|compare [options]   "+
+		"(-h after a command shows its options)")
 	os.Exit(2)
 }
 

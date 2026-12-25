@@ -160,6 +160,7 @@ type computerStatus struct {
 	LastSeen    time.Time `json:"last_seen"`
 	Live        bool      `json:"live"`
 	Problem     string    `json:"problem"`
+	Version     string    `json:"version,omitempty"`
 	Temperature float64   `json:"temperature,omitempty"`
 }
 
@@ -167,9 +168,13 @@ func (receiver *Receiver) computerStatus() []computerStatus {
 	result := []computerStatus{}
 	for id, one := range receiver.computers {
 		status := computerStatus{ID: id, Name: one.report.Name, From: one.from, LastSeen: one.lastSeen,
-			Live: receiver.isLive(one), Problem: one.report.Health.Problem, Temperature: one.report.Health.Temperature}
+			Live: receiver.isLive(one), Problem: one.report.Health.Problem, Version: one.report.Version,
+			Temperature: one.report.Health.Temperature}
 		if !status.Live {
 			status.Problem = "This computer is not heard from."
+		} else if status.Problem == "" && receiver.version != "" && status.Version < receiver.version {
+			status.Problem = "It runs an older camera program than the computer that collects the pictures. Put " +
+				"the same on both."
 		}
 		result = append(result, status)
 	}

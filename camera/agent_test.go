@@ -470,3 +470,18 @@ func TestNetworkUse(t *testing.T) {
 	}
 	assert.Zero(t, receiver.status().Cameras[0].Kbps)
 }
+
+func TestOlderProgramIsSaid(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	problem := func(version string) string {
+		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: "pc", Name: "FIELD", Version: version})
+		return receiver.status().Computers[0].Problem
+	}
+	receiver.version = "2026-12-26T10:00:00Z"
+	assert.Contains(t, problem("2026-12-25T10:00:00Z"), "older")
+	assert.Contains(t, problem(""), "older", "from before there were versions")
+	assert.Empty(t, problem("2026-12-26T10:00:00Z"))
+	receiver.version = ""
+	assert.Empty(t, problem("2026-12-25T10:00:00Z"), "nobody can tell")
+}

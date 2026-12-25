@@ -4,6 +4,7 @@ import collections
 import math
 import unittest
 
+import cv2
 import numpy as np
 
 import drive
@@ -168,6 +169,22 @@ class Standing(unittest.TestCase):
                 pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
             seen = things(i * 0.1, picture, [], 0.42)
         self.assertEqual(len(seen), 1)
+
+    def test_a_shadow_on_the_tape_does_not_move_it(self):
+        camera = pretend.CAMERAS["one"]
+        places = []
+        for spike in False, True:
+            things, empty = Things(camera), pretend.floor_picture(camera)
+            for i in range(40):
+                picture = empty.copy()
+                if i > 20:
+                    pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.35, 0.3, (40, 90, 140))
+                    if spike:
+                        (x, y), _ = camera.project([-1.0, -1.0, 0.0])[0][0], None
+                        cv2.rectangle(picture, (int(x), int(y)), (int(x) + 9, int(y) + 85), (10, 10, 10), -1)
+                seen = things(i * 0.1, picture, [], 0.42)
+            places.append(seen[0][0])
+        self.assertLess(np.linalg.norm(places[0] - places[1]), 0.06)
 
     def test_floor_under_a_person_at_the_start(self):
         camera = pretend.CAMERAS["one"]

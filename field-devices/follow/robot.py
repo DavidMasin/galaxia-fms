@@ -20,9 +20,10 @@ def turn_between(a, b):
     return math.remainder(a - b, math.tau)
 
 
-def shape(length=0.71, width=0.70, arm=(0.65, -0.35, 0.18, 0.2)):
+def shape(length=0.71, width=0.70, arm=(0.6, -0.3, 0.15, 0.2)):
     """The robot's outermost points, x ahead and y left of its middle. arm: how far ahead its tip is, from where to where
-    it goes sideways, and how high it hangs. As measured on the robot of 2026."""
+    it goes sideways, and how high it hangs. As measured on the robot of 2026, whose arm is 5 cm longer all around, but
+    clear, so that the cameras miss its ends."""
     ahead, right, left, high = arm
     return np.array([[x, y, z] for x in (-length / 2, length / 2) for y in (-width / 2, width / 2) for z in (0, 0.08)] +
                     [[ahead, y, z] for y in (right, left) for z in (high, high + 0.1)])
@@ -76,7 +77,9 @@ class Things:
             right, bottom = left + width, top + height
             if area < 60:
                 continue
-            spot = self.on_floor(left, right, bottom, radius)
+            # Where a thing's shadow crosses the white tape, a thin tip hangs below it.
+            rows = np.flatnonzero((labels[top:bottom, left:right] == label).sum(axis=1) >= 0.1 * width)
+            spot = self.on_floor(left, right, top + rows[-1] + 1 if len(rows) else bottom, radius)
             if spot is None or spot[1] < 0.25:
                 continue
             if self.settles(now, spot[0], lambda: self.uncovered(labels == label, level, mask, bodies)):
@@ -233,7 +236,7 @@ class Finder:
         under it had never been seen."""
         if not self.found or np.linalg.norm(self.pose()[0] - place) < 1.0:
             return False
-        if math.isfinite(self.start[0]) and np.linalg.norm(turned(self.start, self.turn) + self.shift - place) < 0.7:
+        if math.isfinite(self.start[0]) and np.linalg.norm(turned(self.start, self.turn) + self.shift - place) < 0.85:
             return True
         return any(abs(when - since) < 1.5 and np.linalg.norm(turned((x, y), self.turn) + self.shift - place) < 0.7
                    for when, x, y, _ in list(self.driven)[::10])
@@ -269,7 +272,7 @@ class Finder:
             place, whole = best[1], True
             if camera in self.eyes:
                 # Partly hidden, or together with something else, it says that the robot is there but not where exactly.
-                whole = usual is not None and abs(best[2] - usual[1]) < 0.18 * usual[1]
+                whole = usual is not None and 0.78 * usual[1] < best[2] < 1.18 * usual[1]
                 place = best[1] - (usual[0] - expected) if whole else None
             if whole:
                 self.sightings.append((now, camera, place, own, best[1]))

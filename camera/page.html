@@ -19,6 +19,13 @@
 <div id="cameras"></div>
 <script>
   const figures = {};
+  // Each picture is asked for when the one before it has been drawn, so a slow computer shows fewer, not older ones.
+  function play(image, name) {
+    const next = () => { if (image.isConnected) image.src = "/picture/" + name + "?" + Date.now(); };
+    image.onload = () => setTimeout(next, 50);
+    image.onerror = () => setTimeout(next, 1000);
+    next();
+  }
   async function refresh() {
     let cameras;
     try {
@@ -36,10 +43,10 @@
         figure = figures[camera.name] = document.createElement("figure");
         figure.append(document.createElement("img"), document.createElement("figcaption"));
         document.getElementById("cameras").append(figure);
+        play(figure.children[0], camera.name);
       }
       const [image, caption] = figure.children;
       image.hidden = !camera.live;
-      if (camera.live) image.src = "/picture/" + camera.name + "?" + Date.now();
       caption.className = camera.live ? "" : "off";
       caption.textContent = camera.name + (camera.live ? " (" + camera.from + ")" : ": no pictures");
     }

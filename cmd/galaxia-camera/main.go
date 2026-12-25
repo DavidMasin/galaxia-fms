@@ -95,13 +95,13 @@ func send(ctx context.Context, arguments []string) error {
 	to := flags.String("to", "", "address of the computer that receives, such as 10.0.100.20")
 	name := flags.String("name", "", "what to call this camera: small letters, digits and dashes")
 	device := flags.String("camera", "", "which camera, by a part of its name (see list); asks when there are several")
-	rate := flags.Float64("rate", 1, "pictures a second, 0.1 to 5")
+	rate := flags.Float64("rate", 10, "pictures a second, 0.1 to 30")
 	_ = flags.Parse(arguments)
 	if *to == "" || !camera.ValidName(*name) {
 		return errors.New("-to and -name are needed; a name is 1-30 small letters, digits and dashes")
 	}
-	if *rate < 0.1 || *rate > 5 {
-		return errors.New("-rate is 0.1 to 5")
+	if *rate < 0.1 || *rate > 30 {
+		return errors.New("-rate is 0.1 to 30")
 	}
 	address := *to
 	if _, _, err := net.SplitHostPort(address); err != nil {

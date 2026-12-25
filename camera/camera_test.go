@@ -67,6 +67,22 @@ func TestReceiverKeepsTheNewestPicture(t *testing.T) {
 	assert.Empty(t, history)
 }
 
+func TestReceiverSavesOnePictureASecond(t *testing.T) {
+	folder := t.TempDir()
+	receiver, err := NewReceiver(folder)
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	for i := range 21 {
+		picture := testPicture(t, 30+i)
+		assert.Equal(t, http.StatusNoContent, request(receiver, "POST", "/picture?name=pi", "10.0.100.150", "x", picture).Code)
+		assert.Equal(t, picture, request(receiver, "GET", "/picture/pi", "127.0.0.1", "localhost:8791", nil).Body.Bytes())
+		now = now.Add(100 * time.Millisecond)
+	}
+	history, _ := filepath.Glob(filepath.Join(folder, "history", "camera-pi", "*.jpg"))
+	assert.Len(t, history, 3)
+}
+
 func TestReceiverRefuses(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)

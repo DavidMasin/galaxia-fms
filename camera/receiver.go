@@ -34,6 +34,9 @@ const (
 	staleAfter = 15 * time.Second
 	// Pictures of the last two minutes are kept, to look back at what just happened.
 	keepHistory = 2 * time.Minute
+	// The page shows every picture; one a second goes to the folder. A little under a second, so that a camera that
+	// sends one a second does not miss every other one.
+	saveEvery = 900 * time.Millisecond
 )
 
 //go:embed page.html
@@ -49,12 +52,13 @@ type feed struct {
 	Height   int       `json:"height"`
 	Live     bool      `json:"live"`
 	picture  []byte
+	saved    time.Time
 }
 
 // Receiver takes in the cameras' pictures over HTTP and keeps them in a folder:
 //
-//	<name>.jpg                    the newest picture, only while the camera is live
-//	history/<name>/<time>.jpg     the last two minutes
+//	camera-<name>.jpg             the newest picture, only while the camera is live
+//	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
 type Receiver struct {
 	folder string
@@ -211,10 +215,13 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		http.Error(w, "another camera already has this name", http.StatusConflict)
 		return
 	}
-	if err := receiver.save(name, now, picture); err != nil {
-		log.Printf("%s: could not save the picture: %v", name, err)
-		http.Error(w, "could not save the picture", http.StatusInternalServerError)
-		return
+	if !current.Live || now.Sub(current.saved) >= saveEvery {
+		if err := receiver.save(name, now, picture); err != nil {
+			log.Printf("%s: could not save the picture: %v", name, err)
+			http.Error(w, "could not save the picture", http.StatusInternalServerError)
+			return
+		}
+		current.saved = now
 	}
 	if !current.Live {
 		log.Printf("%s: pictures are coming in from %s (%d x %d)", name, from, size.Width, size.Height)

@@ -630,7 +630,7 @@ cameras' pictures while it does so: both need the same port.
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,
 which adds 10.0.100.5 to the adapter the computer reaches the internet through (Windows asks for administrator
-once). The address lasts until Windows restarts and is never used for the computer's own traffic;
+once). `start-simulation.bat no-address` starts everything without it. The address lasts until Windows restarts and is never used for the computer's own traffic;
 `simulation-address.ps1 -Remove` takes it off sooner, and it should be off before this computer joins the real field
 network, where the FMS computer has it. With no robot, Rad and Rbt stay red and grey.
 

@@ -3174,3 +3174,7 @@ David's first walk in the tent: his place was right within about 11 cm, but a ra
 Pi's camera saw him from behind, cut off, and guessed his arms wrong with fair scores, and all cameras were averaged. Now
 the largest group of cameras that agree counts, and arms at a picture's edge are left out. Gestures are also read at
 about 3 pictures a second, and on Windows the graphics card is used. Test: test_a_camera_that_guesses_the_arms_wrong.
+
+Later the same day: his raised hand was above the top of both field PC pictures, so there the upper arm alone tells that
+it is up (test_a_raised_hand_above_the_picture). The search for objects uses OpenCV instead of numpy (3 times faster,
+same result) and runs beside the person finder, as does drawing the page's pictures.

@@ -49,10 +49,11 @@ class Things:
             np.median(self.floor.reshape(-1, 3)[::7], axis=0), 1)
         gain = np.clip(gain, 0.5, 2).astype(np.float32)
         level = small.astype(np.float32) / gain
-        off = np.abs(level - self.floor).max(axis=2)
-        mask = (off > 22).astype(np.uint8)
+        # OpenCV does these on the whole picture several times faster than numpy.
+        blue, green, red = cv2.split(cv2.absdiff(level, self.floor))
+        mask = cv2.threshold(cv2.max(cv2.max(blue, green), red), 22, 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
         # A cable that swings or a door that opens lights up everything: such a picture says nothing.
-        if mask.mean() > 0.6:
+        if cv2.countNonZero(mask) > 0.6 * mask.size:
             self.floor += 0.05 * (level - self.floor)
             return []
         without = mask.copy()
@@ -84,9 +85,10 @@ class Things:
             result.append((spot[0], spot[1], cut or spot[1] > 2.2))
         self.still = [item for item in self.still if now - item[2] < 2]
         # The floor itself changes slowly, with the light. What stands on it must not become a part of it.
-        slow = cv2.dilate(mask, np.ones((9, 9), np.uint8)) == 0
-        self.floor[slow] += 0.02 * (level[slow] - self.floor[slow])
-        self.floor[settled > 0] = level[settled > 0]
+        slow = (cv2.dilate(mask, np.ones((9, 9), np.uint8)) == 0).astype(np.uint8)
+        cv2.accumulateWeighted(level, self.floor, 0.02, slow)
+        if settled.any():
+            self.floor[settled > 0] = level[settled > 0]
         return result
 
     def on_floor(self, left, right, bottom, radius):

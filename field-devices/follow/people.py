@@ -195,9 +195,10 @@ def agreeing(views, joints, height):
 
 
 def in_picture(camera, points, margin=0.01):
-    """Whether the points are inside, as the model puts what is cut off at the picture's edge."""
+    """Whether the points are not cut off by the picture's sides or its lower edge, where the model guesses. The upper
+    edge is allowed: a raised hand is often above it, and what is seen of the arm still says that it is up."""
     edge = margin * camera.size[0]
-    return bool((points > edge).all() and (points < np.array(camera.size) - edge).all())
+    return bool((points[:, 0] > edge).all() and (points < np.array(camera.size) - edge).all())
 
 
 def read_arm(views, side, height):
@@ -205,6 +206,9 @@ def read_arm(views, side, height):
     seeing, together = agreeing(views, joints, height)
     if not seeing:
         return Arm()
+    if any(points[WRIST[side]][1] <= 0.01 * camera.size[0] for camera, points, _ in seeing):
+        # The hand is above the picture, so it is not where the model puts it. The upper arm tells whether it is up.
+        return Arm(up=all(upper_arm_is_up(camera, points, side, height) for camera, points, _ in seeing))
     if together:
         shoulder, elbow, wrist = together
         reach = np.linalg.norm(wrist - shoulder)
@@ -230,6 +234,15 @@ def read_arm(views, side, height):
     # People point ahead of themselves rather than behind their back.
     ahead, spot = max(spots, key=lambda item: item[0])
     return Arm(points_at=spot) if ahead > -0.3 else Arm()
+
+
+def upper_arm_is_up(camera, points, side, height):
+    shoulder = camera.at_height(points[SHOULDER[side]], SHOULDER_HEIGHT * height)[0]
+    if np.isnan(shoulder).any():
+        return False
+    (_, highest), _ = camera.project([shoulder, shoulder + [0, 0, UPPER_ARM * height]])
+    along = highest - points[SHOULDER[side]]
+    return bool((points[ELBOW[side]] - points[SHOULDER[side]]) @ along > 0.75 * (along @ along))
 
 
 def straight_arms(camera, points, joints, height):

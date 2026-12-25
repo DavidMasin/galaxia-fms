@@ -335,6 +335,23 @@ class Pointing(unittest.TestCase):
             self.assertGreater(aims, 0.7 * tries, (pace, tries))
 
 
+    def test_a_raised_hand_above_the_picture(self):
+        """As in the tent, near a camera: the model then puts the hand at the upper edge."""
+        body = pretend.Body((0, 0))
+        body.right = "up"
+        views = []
+        for side in (-1.7, 1.7):
+            camera = pretend.camera("near", (-4, side, 3.5), (0, side / 4, 0.2), 1400)
+            points, _ = body.seen_by(camera)
+            self.assertLess(points[p.WRIST[1]][1], 0)
+            self.assertGreater(points[p.ELBOW[1]][1], -60)
+            points[:, 1] = np.maximum(points[:, 1], 0)
+            views.append((camera, points, np.full(26, 0.9)))
+        sight = p.Sight(np.zeros(2), views)
+        p.read_arms(sight, 1.75)
+        self.assertTrue(sight.arms[1].up)
+
+
 class Words(unittest.TestCase):
     def test_understand(self):
         say = lambda text, sure=0.95: voice.understand([(word, sure) for word in text.split()])

@@ -450,7 +450,11 @@ func (director *Director) onObsEvent(event Event) {
 		json.Unmarshal(event.Data, &data)
 		switch data.OutputState {
 		case "OBS_WEBSOCKET_OUTPUT_STARTED":
-			director.update(func(status *Status) { status.Recording = true })
+			// Before the end of a recording that has been stopped here, this can only be that one's own beginning,
+			// heard late.
+			if !director.stopping {
+				director.update(func(status *Status) { status.Recording = true })
+			}
 		case "OBS_WEBSOCKET_OUTPUT_STOPPED":
 			if director.stopping {
 				// The stop the FMS asked for, which it has dealt with already; a recording it started since must

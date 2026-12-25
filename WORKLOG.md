@@ -3237,4 +3237,4 @@ starts out kept off. **Check everything** tries the pictures, a recording, a rep
 that OBS puts the page of a camera that is not on air to sleep, so each cut began with up to a second of black: all
 cameras now stand beside the canvas in every scene.
 **Decided:** only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
-**Not checked:** the real cameras and robot, the follow program running beside it, YouTube, the films on Windows.
+**Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.

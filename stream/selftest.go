@@ -17,6 +17,7 @@ import (
 
 const (
 	testRecordSec = 6
+	longestHeld   = 15 * time.Second
 	littleSpace   = 20 << 30 // Some hours of recordings.
 	// A picture whose brightest and darkest parts differ by less than this shows nothing.
 	blank = 8
@@ -192,6 +193,9 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 	if err := studio.Record(true); err != nil {
 		return []check{{"bad", "OBS does not record: " + err.Error() + "."}}
 	}
+	studio.lock.Lock()
+	studio.replayFile = ""
+	studio.lock.Unlock()
 	results, ready := []check{}, false
 	for range 2 * testRecordSec {
 		time.Sleep(500 * time.Millisecond)
@@ -237,9 +241,32 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 	if err != nil || made.Size() < 10_000 {
 		return append(results, check{"bad", "The recording " + file + " is missing or empty."})
 	}
-	// Only this test's own file: its name was not there before, and it is no match's.
-	_ = os.Remove(file)
+	// Only this test's own files: their names were not there before, and they are no match's.
+	studio.lock.Lock()
+	replay := studio.replayFile
+	studio.lock.Unlock()
+	if err := removeSoon(longestHeld, file, replay); err != nil {
+		return append(results, check{"note", "A recording was made, but it could not be removed: " + err.Error() + "."})
+	}
 	return append(results, check{"good", "A recording was made, and removed again."})
+}
+
+// removeSoon removes files that OBS may still hold: on Windows for some seconds after it has said that they are done.
+func removeSoon(longest time.Duration, files ...string) error {
+	until := time.Now().Add(longest)
+	for _, file := range files {
+		for file != "" {
+			err := os.Remove(file)
+			if err == nil || errors.Is(err, os.ErrNotExist) {
+				break
+			}
+			if time.Now().After(until) {
+				return err
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	return nil
 }
 
 func (studio *Studio) testInternet(context.Context) []check {

@@ -279,6 +279,11 @@ func (builder *builder) build(cameras []camera, large string) error {
 			}
 		}
 	}
+	err := builder.call(builder.ctx, "SetInputSettings", object{"inputName": overlayInput,
+		"inputSettings": object{"url": builder.overlay + "/overlay"}, "overlay": true}, nil)
+	if err != nil {
+		return err
+	}
 	if err := builder.delay(); err != nil {
 		return err
 	}

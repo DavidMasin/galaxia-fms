@@ -73,9 +73,11 @@ func TestBuildTwiceAddsNothingAndANewCameraGetsItsScene(t *testing.T) {
 	// What a person moved by hand in a camera's own scene stays there.
 	made := fake.collections[collectionName]
 	made.scenes["Camera a"][0].transform = object{"positionX": 7.0}
+	made.inputs[overlayInput]["url"] = "http://localhost:1/old"
 	muted := fake.count("SetInputMute")
 	require.NoError(t, openCollection(context.Background(), fake.call, qualities["720p"]))
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true), ""))
+	assert.NotEqual(t, "http://localhost:1/old", made.inputs[overlayInput]["url"])
 	again, itemsAgain := count()
 	assert.Equal(t, scenes, again)
 	assert.Equal(t, items, itemsAgain)

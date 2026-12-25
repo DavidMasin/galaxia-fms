@@ -72,6 +72,9 @@ func (studio *Studio) Replay() error {
 	if !studio.await("ReplayBufferSaved", 10*time.Second, &saved) || saved.Path == "" {
 		return errors.New("OBS did not save the replay")
 	}
+	studio.lock.Lock()
+	studio.replayFile = saved.Path
+	studio.lock.Unlock()
 	call := studio.director.Call
 	err = studio.act(func(ctx context.Context) error {
 		err := call(ctx, "SetInputSettings", object{"inputName": replayInput, "overlay": true, "inputSettings": object{

@@ -3147,3 +3147,14 @@ pretend field: with those measured, cameras agree on a floor point to about 10 c
 only 7 places were shared by two cameras, which left over 1 m of doubt, so the tape line's crosses were added as points on
 the floor (now part of person.py). Result: about 35 cm of doubt at most; two cameras put the same pebbles within 7 cm.
 That result came from a separate script on the Galaxia PC; person.py's own version was run only on the pretend field.
+
+## 2026-12-25: The robot follows a person and goes where they point
+
+David wants the cameras to know where he and the robot are, and the robot to follow him, go where he points and listen.
+New: field-devices/follow, a Python program beside the cameras' receiver, and robot/CameraDrive.kt for the robot. The
+robot has no marker, as David does not want one: it is found by matching what moves in the pictures with its odometry,
+after a short drive by hand. It drives only while L1 on the controller is held, so a mistake of the cameras ends when a
+hand opens. Whoever was in the picture before is looked for by RTMPose alone, because YOLOX loses people whose legs the
+robot hides. After a stop an arm has to come down before it counts again. Everything runs on that computer, speech too.
+Tests: test_follow.py on a pretend field, and a run of the real programs with a pretend field's video, a photographed
+person, speech and NetworkTables. Not tried yet: a real person in the tent, the real robot, a real microphone.

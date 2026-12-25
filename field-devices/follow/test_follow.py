@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 import drive
+import follow
 import people as p
 import pretend
 import voice
@@ -182,6 +183,17 @@ class Standing(unittest.TestCase):
                     self.assertTrue(seen)
                 seen = things(i * 0.1, picture, bodies, 0.42)
             self.assertEqual(bool(seen), box)
+
+
+class Area(unittest.TestCase):
+    def test_corners(self):
+        ring = [[math.cos(a) * 2, math.sin(a) * 2] for a in np.linspace(0, math.tau, 40, endpoint=False)]
+        follow.check_area(ring)
+        follow.check_area([[0, 0], [4, 0], [4, 4], [2, 1], [0, 4]])
+        for wrong, why in ((ring[:2], "at least three"), (ring * 3, "100 is the most"),
+                           ([[0, 0], [4, 4], [4, 0], [0, 4]], "crosses itself")):
+            with self.assertRaisesRegex(ValueError, why):
+                follow.check_area(wrong)
 
 
 class Whole(unittest.TestCase):

@@ -224,8 +224,7 @@ class Program:
                 if np.isnan(spot).any():
                     raise ValueError("One of the corners is not on the floor.")
                 corners.append(spot[:2].round(3).tolist())
-            if not 3 <= len(corners) <= 20:
-                raise ValueError("Mark at least three corners.")
+            check_area(corners)
             with self.lock:
                 self.brain.driver.wait()
                 self.brain.driver.area = np.array(corners)
@@ -235,6 +234,21 @@ class Program:
             self.map_path.write_text(json.dumps(checked_map(what["map"]), indent=2))
         else:
             raise ValueError("Unknown.")
+
+
+def check_area(corners):
+    if len(corners) < 3:
+        raise ValueError("Mark at least three corners.")
+    if len(corners) > 100:
+        raise ValueError(f"These are {len(corners)} corners, and 100 is the most. Press Cancel and mark only the turns.")
+    sides = list(zip(corners, corners[1:] + corners[:1]))
+
+    def left(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0
+    for i, (a, b) in enumerate(sides):
+        for c, d in sides[i + 2:len(sides) - (i == 0)]:
+            if left(a, b, c) != left(a, b, d) and left(c, d, a) != left(c, d, b):
+                raise ValueError("The outline crosses itself. Press Cancel and click the corners in order around the edge.")
 
 
 def checked_map(drawn):

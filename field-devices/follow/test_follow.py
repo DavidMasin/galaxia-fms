@@ -341,10 +341,10 @@ class Pointing(unittest.TestCase):
         body.right = "up"
         views = []
         for side in (-1.7, 1.7):
-            camera = pretend.camera("near", (-4, side, 3.5), (0, side / 4, 0.2), 1400)
+            camera = pretend.camera("near", (-4, side, 3.5), (0, side / 4, 0.45), 1400)
             points, _ = body.seen_by(camera)
             self.assertLess(points[p.WRIST[1]][1], 0)
-            self.assertGreater(points[p.ELBOW[1]][1], -60)
+            self.assertGreater(points[p.ELBOW[1]][1], 0)
             points[:, 1] = np.maximum(points[:, 1], 0)
             views.append((camera, points, np.full(26, 0.9)))
         sight = p.Sight(np.zeros(2), views)

@@ -72,12 +72,12 @@ They cannot change anything, and see no recordings.
 - `known-cameras.json` and `right-place`: what the receiver remembers, with a few small grey pictures of what each
   camera should see, by day and by lamplight.
 
-Closing the receiver deletes the pictures, but not the small grey ones. Recordings stay.
+Closing the camera program deletes the pictures, but not the small grey ones. Recordings stay.
 
 ## Recordings, and the FMS
 
-The collecting computer follows the match in Galaxia FMS, and records every match from every camera: from 3 seconds
-before the countdown until 10 seconds after the end. They go to `Documents\field-cameras\recordings`, a folder for
+The camera program on the driver station PC follows the match in Galaxia FMS, and records every match from every
+camera: from 3 seconds before the countdown until 10 seconds after the end. They go to `Documents\field-cameras\recordings`, a folder for
 each match with an ordinary `.mp4` for each camera and `recording.json`: the teams, the score, and at which second
 each phase, score and foul came, and a robot was stopped or lost its connection. A video is saved as the camera sent
 it, so recording costs the computer very little; a match of three minutes takes about 90 MB a camera. A start that is
@@ -101,9 +101,9 @@ wants logins, make an API token of the read-only role in it (Setup, Users and AP
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
 recorded. It is told names and times only. The videos can be seen only on the
-collecting computer, also when others may look at the live pictures.
+driver station PC, also when others may look at the live pictures.
 
-For programs on the collecting computer, at `http://localhost:8791`:
+For programs on the driver station PC, at `http://localhost:8791`:
 
 | Address | What |
 |---------|------|

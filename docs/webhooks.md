@@ -202,7 +202,7 @@ result.
 | `station.bandwidth` | A team went over the per-team bandwidth limit, or came back under it | |
 | `station.stop_command` | A team E-stop display asked for an E-stop or an A-stop, carried out or refused | |
 | `field.reset`, `field.volunteers` | The field was signalled safe | |
-| `camera.offline`, `camera.online` | A field camera went away, or came back; also when the computer that collects the pictures goes silent for 10 seconds | |
+| `camera.offline`, `camera.online` | A field camera went away, or came back; also when the camera program on the driver station PC goes silent for 10 seconds | |
 | `device.online`, `device.offline`, `device.pending`, `device.manifest` | A field device came, went, or described itself | |
 | `device.fault`, `device.fault_cleared`, `device.refused` | Safety faults and refused inputs | |
 | `device.input`, `device.output` | A device input or output changed. Many a second. | |

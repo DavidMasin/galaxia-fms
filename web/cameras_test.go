@@ -66,7 +66,7 @@ func TestCameras(t *testing.T) {
 	view = seeCameras(t, web)
 	assert.Equal(t, []int{0, 2}, []int{view.Live, view.Total})
 	assert.False(t, view.Recording)
-	assert.Equal(t, []string{"The cameras' computer GALAXIA does not report any more."}, view.Problems)
+	assert.Equal(t, []string{"The camera program on GALAXIA does not report any more."}, view.Problems)
 	assert.Len(t, view.Receivers[0].Recordings, 1)
 }
 
@@ -94,7 +94,7 @@ func TestTheCamerasComputerGoesSilent(t *testing.T) {
 	now = now.Add(time.Second)
 	events = reports.fallSilent("x")
 	assert.Equal(t, []string{"a false"}, names(events), "b was missing already, and the spare one is meant to be off")
-	assert.Equal(t, "The cameras' computer GALAXIA does not report any more.", events[0].Problem)
+	assert.Equal(t, "The camera program on GALAXIA does not report any more.", events[0].Problem)
 	assert.Empty(t, reports.fallSilent("x"), "only once")
 
 	// It is back, with one camera that did not come back with it.

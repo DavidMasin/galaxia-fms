@@ -308,9 +308,9 @@ func (controller *Controller) trackCameras(clients *FmsClients) {
 				id := "cameras:" + receiver.Address
 				seen[id] = true
 				computer := nonEmpty(receiver.Computer, receiver.Address)
-				link := all.get(id, "camera", "Camera computer "+computer, receiver.Address, "It reports to Galaxia")
+				link := all.get(id, "camera", "Camera program on "+computer, receiver.Address, "It reports to Galaxia")
 				if !receiver.Live {
-					link.report(fmt.Errorf("Its camera program does not report. Is galaxia-camera running there?"),
+					link.report(fmt.Errorf("It does not report. Is galaxia-camera running there?"),
 						false, now)
 				} else {
 					link.report(nil, false, now)

@@ -314,7 +314,7 @@ func (receiver *cameraReceiver) name() string {
 
 // silence is what to say when the computer reports no more.
 func (receiver *cameraReceiver) silence() string {
-	return fmt.Sprintf("The cameras' computer %s does not report any more.", receiver.name())
+	return fmt.Sprintf("The camera program on %s does not report any more.", receiver.name())
 }
 
 // addCameraRoutes registers the page of the cameras.

@@ -525,8 +525,8 @@ see what let the field down and when:
   lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
   Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
   logged.
-- **Cameras** (only while Galaxia runs, as the app reads them from it): the computer that collects the field cameras'
-  pictures, and each camera, with the reason when one is off. The network map shows the cameras' computers too.
+- **Cameras** (only while Galaxia runs, as the app reads them from it): the camera program on the driver station PC,
+  and each camera, with the reason when one is off. The network map shows them too.
 - **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
 
 The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the
@@ -621,11 +621,11 @@ field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080
 stations are pretend too: whether your Driver Station linked shows on Match Play at http://localhost:8080.
 
 With `galaxia-camera.exe` and `ffmpeg.exe` in the same folder, it also starts three simulated field cameras, with their
-page at http://localhost:8791, and with `galaxia-stream.exe` the live stream's program. To see the whole chain: on Match
+page at http://localhost:8791, and with `galaxia-stream.exe` the stream program. To see the whole chain: on Match
 Play press **Load Test Match**, bypass the stations (Byp), press **Start Match**, call a foul on the referee panel, and
 after the match open **Run, Cameras** for its recording. Start in the simulated field app's practice timer records
-too. The recordings are in `simulation-cameras\recordings`. Do not start it on a computer that collects the real
-cameras' pictures while it does so: both need the same port.
+too. The recordings are in `simulation-cameras\recordings`. Do not start it on the driver station PC while the
+camera program runs there: both need the same port.
 
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,

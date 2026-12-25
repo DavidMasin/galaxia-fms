@@ -3167,3 +3167,10 @@ and shifts their places onto the drawing, by the cameras that are in both. The d
 field-map.json beside follow.json. It is a page on that computer because the drawing's own page, on the internet,
 cannot reach the cameras, and where people stand should not leave the tent. Tests: test_follow.py, and the page with
 pretend people in a browser. Not tried yet: a real person.
+
+## 2026-12-25: The follow program reads gestures when one camera is wrong
+
+David's first walk in the tent: his place was right within about 11 cm, but a raised hand and pointing were missed. The
+Pi's camera saw him from behind, cut off, and guessed his arms wrong with fair scores, and all cameras were averaged. Now
+the largest group of cameras that agree counts, and arms at a picture's edge are left out. Gestures are also read at
+about 3 pictures a second, and on Windows the graphics card is used. Test: test_a_camera_that_guesses_the_arms_wrong.

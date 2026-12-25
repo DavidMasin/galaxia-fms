@@ -61,7 +61,12 @@ three minutes takes about 90 MB a camera. A start that is called off leaves noth
   and the pages warn from 10 GB.
 - After a power cut, a recording that was cut off is finished at the next start.
 
-The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. While the FMS
+In normal mode, where the FMS runs no matches, the field app's **practice timer** does the same: Start in the timer
+starts a recording, with a mark for each phase, and it ends 5 seconds after the last phase, at Reset, or after a pause
+of a minute. Without the timer, record by hand.
+
+The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
+is looked for on the same computer (`-field-app <address>` for another). While the FMS
 wants logins, make an API token of the read-only role in it (Setup, Users and API Tokens) and give it with
 `-fms-token`. These options go after `receive`.
 

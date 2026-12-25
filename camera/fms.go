@@ -62,6 +62,7 @@ type FmsState struct {
 	Robots      []FmsRobot         `json:"robots"`
 	DrivesObs   bool               `json:"drives_obs"`
 	Recording   bool               `json:"recording"`
+	Practice    bool               `json:"practice"` // This is the field app's practice timer, and no match of the FMS.
 }
 
 // fmsMatch is the FMS's answer about the current match.
@@ -222,6 +223,13 @@ func (follower *FmsFollower) State() FmsState {
 		state.State = match.State
 	}
 	return state
+}
+
+// matchRuns says whether the FMS has a match going on.
+func (follower *FmsFollower) matchRuns() bool {
+	follower.mutex.Lock()
+	defer follower.mutex.Unlock()
+	return follower.match != nil && follower.match.running()
 }
 
 func (match *fmsMatch) running() bool {

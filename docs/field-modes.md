@@ -376,7 +376,8 @@ normal mode, when Galaxia is not running matches: pick a game (the built-in ones
 beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
 driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
-enable robots: the Driver Station does.
+enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
+the timer.
 
 ## Wireless field devices
 

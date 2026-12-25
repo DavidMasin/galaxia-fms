@@ -97,9 +97,12 @@ func receive(ctx context.Context, arguments []string) error {
 	port := flags.Int("port", camera.DefaultPort, "port to listen on")
 	fms := flags.String("fms", camera.DefaultFms, "the FMS's address, to follow its matches; \"\" for no FMS")
 	fmsToken := flags.String("fms-token", "", "an API token of the FMS, when it wants logins")
+	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
+		"FMS's computer)")
 	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
 	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all")
-	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS")
+	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, and practice by the field "+
+		"app's timer")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
@@ -138,6 +141,13 @@ func receive(ctx context.Context, arguments []string) error {
 			return err
 		}
 		go receiver.Fms.Run(ctx)
+		if *recordMatches {
+			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
+			if err != nil {
+				return err
+			}
+			go receiver.Practice.Run(ctx)
+		}
 	}
 	recorded := make(chan struct{})
 	go func() {

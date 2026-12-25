@@ -3220,4 +3220,7 @@ In the FMS: `GET` and `POST /api/v1/cameras`, the page Run, Cameras, a warning u
 "Video" on Match Review, the events `camera.offline` and `camera.online`, and `robots` in `/api/v1/match`. In the field app: the
 cameras in Health and on the network map.
 
+In normal mode, where the FMS runs no matches, the field app's practice timer starts and ends the recordings
+(`practice.go`).
+
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

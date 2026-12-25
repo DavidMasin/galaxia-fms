@@ -87,8 +87,9 @@ type feed struct {
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
 //	right-place/<name>.png        a small grey picture of what the camera should see, to notice when it moves
 type Receiver struct {
-	Recorder *Recorder    // nil: nothing is recorded.
-	Fms      *FmsFollower // nil: no FMS is followed.
+	Recorder *Recorder         // nil: nothing is recorded.
+	Fms      *FmsFollower      // nil: no FMS is followed.
+	Practice *PracticeFollower // nil: the practice timer is not followed.
 
 	Viewers []netip.Prefix // Who may look besides this computer.
 
@@ -218,7 +219,11 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch {
 	case r.URL.Path == "/fms.json" && receiver.Fms != nil:
-		answerJson(w, http.StatusOK, receiver.Fms.State())
+		state := receiver.Fms.State()
+		if receiver.Practice != nil {
+			receiver.Practice.show(&state)
+		}
+		answerJson(w, http.StatusOK, state)
 	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
 		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":

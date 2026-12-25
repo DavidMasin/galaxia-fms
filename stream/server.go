@@ -163,6 +163,8 @@ func (studio *Studio) takeCommand(w http.ResponseWriter, r *http.Request) {
 		}
 	case "layout":
 		err = studio.Take(order.Layout, order.Camera)
+	case "off-stream":
+		err = studio.KeepOff(order.Camera, order.On)
 	case "auto":
 		if err = studio.SetAuto(order.On); err == nil && order.On {
 			state := studio.State()

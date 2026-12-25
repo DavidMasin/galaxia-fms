@@ -61,6 +61,11 @@ closed.
 clearly more movement elsewhere to switch, and looks at another camera after 25 seconds if something moves there. A
 camera that goes off is left at once. Choosing a camera by hand turns it off.
 
+**Keep off the stream**, under each camera, hides one from viewers in every layout and from the choice by itself. If it is
+on air, another camera takes its place at once. A camera that nobody has seen before and that joins during a stream,
+such as somebody's phone, starts out kept off, until a person lets it on. The recordings and short films of the match
+still have every camera.
+
 While the follow program (`field-devices/follow`) runs on the same computer and knows where the robot is, movement
 counts up to twice for the cameras near it. People who walk past another camera then do not take the picture from the
 robot. This only reads the follow program's status, and never sends it anything.
@@ -93,7 +98,7 @@ With **Make a short film of each match** (under **Match**, off at first) every m
 in
 `Videos\Galaxia films`. It shows the seconds around each score, foul and stop, taken from the cameras' own recordings,
 each from the camera with the most movement at that moment. A practice run without a score shows its liveliest moments.
-There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
+The camera program has to record the matches for this, which its page shows. There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
 
 Making one takes the computer some work, so it happens at the lowest priority, and stops for a match, a stream, a
 recording or a replay to be made again afterwards. It also waits while the follow program can drive a robot. Matches of the last 24 hours are taken when it is turned on. It needs

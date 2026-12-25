@@ -57,6 +57,10 @@ type ObsConfig struct {
 // CamerasConfig says where the camera receiver is.
 type CamerasConfig struct {
 	Address string `json:"address"`
+	// The names of the cameras that are kept off the stream, and of all that have been seen. Only the program changes
+	// these two; settings from the page keep them as they are.
+	Off  []string `json:"off,omitempty"`
+	Seen []string `json:"seen,omitempty"`
 }
 
 // FmsConfig says where the FMS is and what is shown and done with its match.

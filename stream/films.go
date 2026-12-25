@@ -22,6 +22,7 @@ import (
 const (
 	filmLead, filmTail = 4.0, 3.0 // Seconds shown before and after a moment.
 	filmLongest        = 90.0
+	filmMostCuts       = 20              // Each is one more video that ffmpeg has open.
 	filmPiece          = 8.0             // The longest time on one camera.
 	filmPeaks          = 8               // Moments found by movement when a match has hardly any marks.
 	filmPeakGap        = 12.0            // Seconds between those.
@@ -176,7 +177,7 @@ func planFilm(recording recording, activity activityLog) []cut {
 			last = best
 		}
 	}
-	return cuts
+	return cuts[:min(len(cuts), filmMostCuts)]
 }
 
 // peaks finds the moments with the most movement, as a practice run without a score has no others.

@@ -173,6 +173,9 @@ func (studio *Studio) SetConfig(config Config) error {
 	if config.Obs.Password == "" && config.Obs.Address == previous.Obs.Address {
 		config.Obs.Password = previous.Obs.Password
 	}
+	// These have commands of their own. The page that sends the settings may have been open since before the last one.
+	config.Cameras.Off, config.Cameras.Seen = previous.Cameras.Off, previous.Cameras.Seen
+	config.Auto.On, config.Title = previous.Auto.On, previous.Title
 	if err := config.save(studio.path); err != nil {
 		studio.lock.Unlock()
 		return fmt.Errorf("could not save the settings: %w", err)
@@ -261,8 +264,10 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 			problem = "The camera receiver has no pages for OBS, so the cameras stay black there. It needs a newer version."
 		}
 	}
+	streaming := studio.director.Status().Streaming
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
+	studio.greet(cameras, streaming)
 	studio.cameraProblem = problem
 	studio.pictures = map[string][]byte{}
 	for i := range cameras {
@@ -396,7 +401,7 @@ func (studio *Studio) SetUp() error {
 
 func (studio *Studio) build(ctx context.Context) error {
 	studio.lock.Lock()
-	cameras := append([]camera{}, studio.cameras...)
+	cameras := onStream(studio.cameras)
 	address := studio.receiver.address
 	large, delayMs := studio.large, studio.config.OverlayDelayMs
 	studio.lock.Unlock()
@@ -439,7 +444,7 @@ func (studio *Studio) Take(layout, name string) error {
 func (studio *Studio) take(ctx context.Context, layout, name string) error {
 	scene := studio.director.Status().Scene
 	studio.lock.Lock()
-	ready, cameras := studio.ready, append([]camera{}, studio.cameras...)
+	ready, cameras := studio.ready, onStream(studio.cameras)
 	nowLayout, nowCamera := studio.onAir(scene)
 	arranged := studio.arranged
 	studio.lock.Unlock()
@@ -467,7 +472,7 @@ func (studio *Studio) take(ctx context.Context, layout, name string) error {
 		scene = allScene
 	case LayoutFull, LayoutInsets:
 		if !known {
-			return fmt.Errorf("there is no camera %q", name)
+			return fmt.Errorf("there is no camera %q for the stream", name)
 		}
 		scene = cameraScene + name
 		if layout == LayoutInsets {
@@ -699,17 +704,22 @@ func (studio *Studio) checks() []check {
 		add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
 			"OBS has no stream key in the Galaxia profile. Put it in under Where to stream.")
 	}
-	live := 0
+	live, off := 0, []string{}
 	for _, camera := range studio.cameras {
-		if camera.Live {
+		if camera.Off {
+			off = append(off, camera.Label)
+		} else if camera.Live {
 			live++
 		}
 	}
 	if studio.cameraProblem != "" {
 		checks = append(checks, check{"note", studio.cameraProblem})
 	} else {
-		add(live > 0, "note", fmt.Sprintf("%d of %d cameras are live.", live, len(studio.cameras)),
+		add(live > 0, "note", fmt.Sprintf("%d of %d cameras are live.", live, len(studio.cameras)-len(off)),
 			"No camera is live, so viewers would see a black picture.")
+	}
+	if len(off) > 0 {
+		checks = append(checks, check{"note", "Kept off the stream: " + strings.Join(off, ", ") + "."})
 	}
 	add(fmsThere, "note", "The FMS answers at "+fms+".", "No FMS at "+fms+". Without it there is no match on the picture.")
 	switch {
@@ -804,7 +814,7 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	studio.lock.Lock()
 	ready := studio.ready
 	rebuild := ready && len(studio.cameras) > 0 && studio.built !=
-		buildKey(studio.receiver.address, studio.config.OverlayDelayMs, studio.cameras)
+		buildKey(studio.receiver.address, studio.config.OverlayDelayMs, onStream(studio.cameras))
 	studio.lock.Unlock()
 	if !ready {
 		return
@@ -848,7 +858,7 @@ func (studio *Studio) RefreshPages() error {
 func (studio *Studio) chooseCamera(status obs.Status) {
 	studio.lock.Lock()
 	layout, current := studio.onAir(status.Scene)
-	cameras := append([]camera{}, studio.cameras...)
+	cameras := onStream(studio.cameras)
 	next := current
 	if studio.config.Auto.On && !studio.replaying && (layout == LayoutFull || layout == LayoutInsets) {
 		next = choose(preferNear(cameras, studio.nearness), current, studio.now().Sub(studio.sceneSince), studio.config.Auto)

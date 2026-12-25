@@ -2,6 +2,7 @@ package stream
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"strings"
@@ -58,6 +59,23 @@ func TestPlanFilmIsShort(t *testing.T) {
 	assert.LessOrEqual(t, total, filmLongest)
 	assert.Greater(t, total, filmLongest-10)
 	assert.True(t, both, "the scene with two scores stays")
+}
+
+func TestPlanFilmOpensFewVideos(t *testing.T) {
+	marks := []string{}
+	for second := range 150 { // Something happens all the time, and the cameras take turns.
+		marks = append(marks, fmt.Sprintf(`{"at": %d, "kind": "score"}`, second))
+	}
+	one, activity := testRecording(t, strings.Join(marks, ",")), activityLog{}
+	one.Cameras[1].StartsAt, one.Cameras[1].Seconds = 0, 151
+	for second := range 150 {
+		at := one.Started.Add(time.Duration(second) * time.Second)
+		activity.add("a", at, 100*(second/4%2))
+		activity.add("b", at, 100-100*(second/4%2))
+	}
+	cuts := planFilm(one, activity)
+	assert.LessOrEqual(t, len(cuts), filmMostCuts)
+	assert.NotEmpty(t, cuts)
 }
 
 func TestPlanFilmOfAPracticeRun(t *testing.T) {

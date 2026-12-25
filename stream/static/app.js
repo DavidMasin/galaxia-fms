@@ -102,12 +102,20 @@ function drawCameras() {
     line.append(document.createElement("b"), document.createElement("small"));
     tile.append(picture, document.createElement("i"), line);
     tile.onclick = () => command({ command: "camera", camera: tile.dataset.name });
-    return tile;
+    const cell = document.createElement("div"), label = document.createElement("label"), box = document.createElement("input");
+    cell.className = "cell";
+    label.className = "keep-off";
+    box.type = "checkbox";
+    box.onchange = () => command({ command: "off-stream", camera: tile.dataset.name, on: box.checked });
+    label.append(box, "Keep off the stream");
+    cell.append(tile, label);
+    return cell;
   });
   state.cameras.forEach((camera, i) => {
-    const tile = tiles[i], [picture, activity, line] = tile.children;
+    const [tile, label] = tiles[i].children, [picture, activity, line] = tile.children;
     tile.dataset.name = camera.name;
-    tile.disabled = !state.ready;
+    tile.disabled = !state.ready || camera.off;
+    if (label.firstChild !== document.activeElement) label.firstChild.checked = camera.off;
     tile.title = camera.problem || "";
     tile.setAttribute("aria-pressed", camera.name === state.camera);
     if (camera.live) picture.src = "/camera/" + encodeURIComponent(camera.name) + "?" + Date.now();

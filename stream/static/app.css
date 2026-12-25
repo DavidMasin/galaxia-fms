@@ -42,6 +42,8 @@ kbd { margin-left: 6px; color: var(--soft); font: inherit; font-size: 13px; }
 .camera span { display: flex; justify-content: space-between; padding: 8px 10px; }
 .camera .off { color: var(--bad); }
 .camera[aria-pressed=true] { border-color: var(--live); box-shadow: inset 0 0 0 2px var(--live); }
+.camera:disabled img { filter: grayscale(1) brightness(.5); }
+.keep-off { display: flex; align-items: center; gap: 6px; padding: 4px 2px; font-size: 13px; color: var(--soft); }
 .camera i { display: block; height: 4px; background: var(--accent); transition: width .5s; }
 #side section, #side details { margin-bottom: 10px; padding: 14px 16px; border-radius: 8px; background: var(--panel); }
 summary { cursor: pointer; font-weight: 600; font-size: 17px; }

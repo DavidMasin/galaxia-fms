@@ -21,6 +21,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
 | `camera/`, `cmd/galaxia-camera/` | Still pictures from USB cameras around the field, collected in a folder on one computer |
+| `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 

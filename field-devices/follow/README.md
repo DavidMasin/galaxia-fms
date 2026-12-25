@@ -1,0 +1,93 @@
+# The robot follows you and goes where you point
+
+A program on the driver station PC watches the [field cameras](../camera/), finds the people and the robot, and drives
+the robot over NetworkTables. The robot needs no marker, and nothing leaves the computer.
+
+**It is not a safety device.** It can be wrong, and it sees only what the cameras see. Somebody must hold the
+controller, watch the robot and be ready to let go or disable it.
+
+## What it does
+
+The robot moves only **while L1 on the driver's controller is held**, in teleop. Letting go stops it, and pressing
+again does not continue the drive: give the command again. Moving a stick takes over.
+
+| Do this | Or say | The robot |
+|---------|--------|-----------|
+| One hand up for a second | "Robot, follow me" | follows you, 1.5 m away |
+| Point at the floor for a second, once it follows you | "Robot, drive here" while you point | goes there and waits |
+| | "Robot, come here" | comes to you once |
+| Both hands up (anyone) | "Stop" | stops |
+| | "Robot, open elevator" / "close elevator" / "elevator middle" | moves the elevator |
+
+One pointing counts once: lower the arm before you point again. Pointing goes along the line from your eye to your
+fingertip.
+
+It drives at up to 0.8 m/s, slows down from 2.4 m to a person, and never drives towards anyone nearer than 1.15 m. It
+stops when it loses the person, the robot, a camera or the connection. It stays inside the area that you mark.
+
+## Set up
+
+1. **Cameras.** They send their live video to this computer ([camera/](../camera/)) and their places are measured:
+   `positions.json` from the positions tool, with the floor known. Whenever a camera moves, measure again.
+2. **Install.** Copy this folder to the computer, beside `galaxia-cameras` (or put the path of `positions.json` in
+   `follow.json`), and run `install.bat` once.
+3. **Try without the robot.** Run `start-looking.bat`. The page opens at `http://localhost:8794`. Walk around: a
+   skeleton should be drawn on you, and your dot on the map should be where you are.
+4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
+   the program started is **not** seen as being in the way, so leave it out.
+5. **The robot's program.** Put [robot/CameraDrive.kt](robot/CameraDrive.kt) in `src/main/kotlin/frc/robot/lib/`, and
+   call it in `RobotContainer`:
+
+   ```kotlin
+   CameraDrive.bind(
+       driverController.L1(),
+       mapOf("high" to Elevator::high, "mid" to Elevator::mid, "close" to Elevator::close),
+       holdElevator = { Elevator.hold() },
+   )
+   ```
+
+   `holdElevator` stops the elevator where it is when L1 is let go. The elevator needs such a command; without one a
+   move that has begun goes on to its end. For a first try, leave the elevator out: `CameraDrive.bind(driverController.L1())`.
+6. **Drive.** Run `start-follow.bat` with an empty floor in view. Enable teleop and **drive the robot about 1.5 m by
+   hand**: it is found by what moves the way its wheels say. Then hold L1 and raise a hand.
+
+The first time with the real robot, put it on blocks, then try on a clear floor with one person holding the controller.
+
+## Microphones
+
+By default this computer's own microphone is used. A camera's microphone is far away and hears the tent; a headset or a
+clip-on microphone on the person works much better. To use one on another computer on the field's network, set
+`"other_microphones": true` in `follow.json` here, and run `start-microphone.bat` there with `ffmpeg.exe` beside it.
+Only the commands above are listened for, on this computer, and no sound is kept.
+
+## Settings: `follow.json`
+
+Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `area`, `speed` (at most 1 m/s),
+`follow_distance`, `robot_radius` (middle to side with bumpers), `microphone` (true, false or a part of its name),
+`other_microphones`.
+
+## Known limits
+
+- Pointing is not always read, least of all **towards** the only camera that sees you, as the arm then looks like one
+  that hangs. In a simulation with this tent's three cameras about half of all pointings were taken right and a fifth
+  gave a spot too far off. Watch the ring on the page, say "stop" and point again. It works best away from the cameras.
+- With a processor only, expect about 5 pictures a second. `pip install onnxruntime-directml` instead of `onnxruntime`
+  should use the graphics card (not tried yet).
+- The robot's place is right to about 10 cm in simulation, and it forgets the place when the robot's own position is
+  reset. It then has to be driven by hand again.
+
+## How it works
+
+| File | |
+|------|-|
+| `view.py` | The live video, and where a point in a picture is on the floor |
+| `people.py` | YOLOX finds people, RTMPose their body points; places, raised hands, pointing |
+| `robot.py` | What moves in front of the empty floor, matched with the robot's odometry |
+| `drive.py` | Where to drive, and everything that holds it back |
+| `brain.py` | Gestures and words into goals |
+| `voice.py` | Speech, with Vosk and only the commands as its vocabulary |
+| `link.py` | NetworkTables: `Follow/robot`, `Follow/velocity`, `Follow/elevator` |
+| `follow.py`, `page.html` | The program and its page, on 127.0.0.1 only |
+
+Tests: `python test_follow.py`, on a pretend field and a pretend clock, without the models. The models all have the
+Apache 2.0 licence: YOLOX-tiny and RTMPose-m from OpenMMLab, and vosk-model-small-en-us-0.15.

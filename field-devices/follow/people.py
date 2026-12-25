@@ -1,0 +1,343 @@
+"""Finds people in the pictures, where they stand, and what they say with their arms."""
+
+import itertools
+import math
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+# The body's points, in the order of the Halpe 26 set that the model gives.
+NOSE, LEFT_EAR, RIGHT_EAR, HEAD, NECK = 0, 3, 4, 17, 18
+SHOULDER, ELBOW, WRIST = (5, 6), (7, 8), (9, 10)  # Left, right.
+HIP, ANKLE = (11, 12), (15, 16)
+BONES = [(5, 7), (7, 9), (6, 8), (8, 10), (5, 6), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
+         (18, 17)]
+UPPER = [0, 1, 2, 3, 4, 5, 6, 11, 12, 17, 18]  # From the head to the hips, without the arms.
+SURE = 0.35  # A point under this score is not seen.
+
+# Parts of the body's height.
+SHOULDER_HEIGHT, EYE_HEIGHT, ANKLE_HEIGHT = 0.815, 0.93, 0.045
+UPPER_ARM, FOREARM, HAND = 0.186, 0.146, 0.10
+ARM = UPPER_ARM + FOREARM
+
+
+class BodyFinder:
+    """People's body points in a picture: YOLOX finds the people and RTMPose their points."""
+
+    def __init__(self, people_model, body_model, threads=2):
+        import onnxruntime
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = threads
+        # A graphics card, where onnxruntime-directml is installed, and the processor otherwise.
+        wanted = ["DmlExecutionProvider", "CPUExecutionProvider"]
+        providers = [p for p in wanted if p in onnxruntime.get_available_providers()]
+        self.people = onnxruntime.InferenceSession(str(people_model), options, providers=providers)
+        self.body = onnxruntime.InferenceSession(str(body_model), options, providers=providers)
+
+    def boxes(self, picture, least=0.4):
+        side = self.people.get_inputs()[0].shape[2]
+        scale = side / max(picture.shape[:2])
+        small = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
+        padded = np.full((side, side, 3), 114, np.uint8)
+        padded[:small.shape[0], :small.shape[1]] = small
+        found, _ = self.people.run(None, {"input": padded.transpose(2, 0, 1)[None].astype(np.float32)})
+        return [box[:4] / scale for box in found[0] if box[4] >= least]
+
+    def __call__(self, picture, before=()):
+        """[(26 points, 26 scores)], one for each person. before: what this gave for the picture before.
+
+        YOLOX loses people whose legs are hidden, as when the robot is between them and the camera. RTMPose does not,
+        so whoever was there in the picture before is looked for at the same place."""
+        boxes = self.boxes(picture)
+        fresh = len(boxes)
+        for points, scores in before:
+            box = box_around(points, scores)
+            if all(overlap(box, other) < 0.3 for other in boxes):
+                boxes.append(box)
+        if not boxes:
+            return []
+        width, height = 192, 256
+        crops, backs = [], []
+        for left, top, right, bottom in boxes:
+            middle = np.array([(left + right) / 2, (top + bottom) / 2])
+            tall = max(bottom - top, (right - left) * height / width) * 1.25
+            scale = height / tall
+            matrix = np.array([[scale, 0, width / 2 - middle[0] * scale], [0, scale, height / 2 - middle[1] * scale]])
+            crop = cv2.warpAffine(picture, matrix, (width, height), flags=cv2.INTER_LINEAR).astype(np.float32)
+            crops.append(((crop - (103.53, 116.28, 123.675)) / (57.375, 57.12, 58.395)).transpose(2, 0, 1))
+            backs.append((scale, matrix[:, 2]))
+        x, y = self.body.run(None, {"input": np.array(crops, np.float32)})
+        result = []
+        for one_x, one_y, (scale, shift) in zip(x, y, backs):
+            points = np.column_stack([one_x.argmax(1), one_y.argmax(1)]) / 2  # The model answers in half pixels.
+            scores = np.minimum(one_x.max(1), one_y.max(1))
+            points = (points - shift) / scale
+            # On an empty floor this is at most 0.23, and on somebody with hidden legs at least 0.58.
+            if scores[UPPER].mean() < (0.3 if len(result) < fresh else 0.45):
+                result.append(None)
+            elif any(other and overlap(box_around(points, scores), box_around(*other)) > 0.6 for other in result):
+                result.append(None)  # The same one twice.
+            else:
+                result.append((points, scores))
+        return [one for one in result if one]
+
+
+def box_around(points, scores):
+    seen = points[scores >= SURE]
+    low, high = seen.min(axis=0), seen.max(axis=0)
+    margin = 0.08 * (high - low).max()
+    return np.concatenate([low - margin, high + margin])
+
+
+def overlap(a, b):
+    """The part of both boxes that they share."""
+    shared = np.prod(np.maximum(np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2]), 0))
+    return shared / max(np.prod(np.subtract(a[2:], a[:2])) + np.prod(np.subtract(b[2:], b[:2])) - shared, 1e-6)
+
+
+@dataclass
+class Arm:
+    up: bool = False
+    points_at: np.ndarray | None = None  # The spot on the floor.
+
+
+@dataclass
+class Sight:
+    """One person, as one or more cameras see them at about the same time."""
+    place: np.ndarray  # On the floor.
+    views: list  # [(camera, points, scores)]
+    height: float = 1.72
+    arms: tuple = field(default_factory=lambda: (Arm(), Arm()))
+
+
+def standing_place(camera, points, scores, height=1.72):
+    """Where on the floor a person stands, by the ankles, or by the neck where something hides the ankles."""
+    ankles = [p for p in ANKLE if scores[p] >= SURE]
+    if ankles:
+        spot = np.nanmean(camera.at_height(points[ankles], ANKLE_HEIGHT * height), axis=0)
+    elif scores[NECK] >= SURE:
+        spot = camera.at_height(points[NECK], SHOULDER_HEIGHT * height)[0]
+    else:
+        return None
+    return None if np.isnan(spot).any() else spot[:2]
+
+
+def body_height(camera, points, scores, place):
+    """How tall the person is, from the top of the head over the place where they stand."""
+    if scores[HEAD] < SURE or max(scores[list(ANKLE)]) < SURE:
+        return None
+    ray = camera.rays(points[HEAD])[0]
+    level = np.linalg.norm(ray[:2])
+    if level < 0.3:  # Seen from right above.
+        return None
+    along = (place - camera.position[:2]) @ ray[:2] / level ** 2
+    height = camera.position[2] + ray[2] * along
+    return height if 1.2 < height < 2.2 else None
+
+
+def join_views(found, height=1.72):
+    """Joins the people that several cameras see. found: [(camera, points, scores)]."""
+    sights = []
+    for camera, points, scores in found:
+        place = standing_place(camera, points, scores, height)
+        if place is None:
+            continue
+        near = [s for s in sights if np.linalg.norm(s.place - place) < 0.7 and
+                all(view[0].name != camera.name for view in s.views)]
+        if near:
+            sight = min(near, key=lambda s: np.linalg.norm(s.place - place))
+            sight.place = (sight.place * len(sight.views) + place) / (len(sight.views) + 1)
+            sight.views.append((camera, points, scores))
+        else:
+            sights.append(Sight(place, [(camera, points, scores)]))
+    return sights
+
+
+def meet(lines):
+    """The point nearest to several lines [(start, direction)], or None when they are nearly parallel."""
+    if len(lines) < 2 or max(np.linalg.norm(np.cross(a[1], b[1])) for a, b in itertools.combinations(lines, 2)) < 0.2:
+        return None
+    sides = [np.eye(3) - np.outer(d, d) for _, d in lines]
+    return np.linalg.solve(sum(sides), sum(side @ start for side, (start, _) in zip(sides, lines)))
+
+
+def read_arms(sight, height):
+    """What each arm does. A straight arm has a known length, so even one camera can tell where its hand is."""
+    sight.height = height
+    sight.arms = tuple(read_arm(sight.views, side, height) for side in (0, 1))
+
+
+def read_arm(views, side, height):
+    joints = (SHOULDER[side], ELBOW[side], WRIST[side])
+    seeing = [(camera, points) for camera, points, scores in views if min(scores[list(joints)]) >= SURE]
+    if not seeing:
+        return Arm()
+    together = [meet([(camera.position, camera.rays(points[joint])[0]) for camera, points in seeing])
+                for joint in joints]
+    if all(joint is not None for joint in together):
+        shoulder, elbow, wrist = together
+        reach = np.linalg.norm(wrist - shoulder)
+        bones = np.linalg.norm(elbow - shoulder) + np.linalg.norm(wrist - elbow)
+        if not 0.7 * ARM * height < reach < 1.35 * ARM * height or reach < 0.93 * bones:
+            return Arm()
+        choices = [(shoulder, (wrist - shoulder) / reach)]
+    else:
+        choices = straight_arms(*seeing[0], joints, height)
+    if any(direction[2] > math.cos(math.radians(38)) for _, direction in choices):
+        return Arm(up=True)
+    # To one camera, a hanging arm and one that points towards the camera can look the same. Hanging is far more common.
+    if any(direction[2] < -math.cos(math.radians(28)) for _, direction in choices):
+        return Arm()
+    arm = reach if all(joint is not None for joint in together) else ARM * height  # Measured, where it can be.
+    spots = []
+    for shoulder, direction in choices:
+        spot = pointed_spot(views, shoulder, shoulder + direction * (arm + HAND * height), height)
+        if spot is not None:
+            spots.append(spot)
+    if not spots:
+        return Arm()
+    # People point ahead of themselves rather than behind their back.
+    ahead, spot = max(spots, key=lambda item: item[0])
+    return Arm(points_at=spot) if ahead > -0.3 else Arm()
+
+
+def straight_arms(camera, points, joints, height):
+    """The straight arms that look like this in the picture: up to two, one nearer to the camera and one further."""
+    shoulder = camera.at_height(points[joints[0]], SHOULDER_HEIGHT * height)[0]
+    if np.isnan(shoulder).any():
+        return []
+    ray, length = camera.rays(points[joints[2]])[0], ARM * height
+    nearest = (shoulder - camera.position) @ ray
+    miss = np.linalg.norm(camera.position + ray * nearest - shoulder)
+    if miss > 1.3 * length:
+        return []
+    half = math.sqrt(max(length ** 2 - miss ** 2, 0))
+    result = []
+    for along in ({nearest} if half < 0.05 * length else (nearest - half, nearest + half)):
+        direction = camera.position + ray * along - shoulder
+        direction /= np.linalg.norm(direction)
+        # In a bent arm the elbow is not where a straight one has it.
+        (elbow, wrist), depth = camera.project([shoulder + direction * UPPER_ARM * height, shoulder + direction * length])
+        size = camera.focal * length / depth[0]
+        if np.linalg.norm(elbow - points[joints[1]]) < 0.17 * size + 3:
+            result.append((shoulder, direction))
+    return result
+
+
+def pointed_spot(views, shoulder, finger, height):
+    """(how much ahead of the body it is, the spot on the floor) on the line from the eyes over the fingertip."""
+    eyes = [(camera.position, camera.rays(points[NOSE])[0]) for camera, points, scores in views if scores[NOSE] >= SURE]
+    eye = meet(eyes)
+    if eye is None:
+        camera, points, scores = views[0]
+        eye = shoulder + [0, 0, (EYE_HEIGHT - SHOULDER_HEIGHT) * height]
+        neck = camera.at_height(points[NECK], SHOULDER_HEIGHT * height)[0] if scores[NECK] >= SURE else None
+        if neck is not None and not np.isnan(neck).any():
+            eye[:2] = neck[:2]
+    line = finger - eye
+    if line[2] > -0.08 * np.linalg.norm(line):  # Further away than anyone can aim.
+        return None
+    spot = (eye - line * eye[2] / line[2])[:2]
+    if not 0.8 < np.linalg.norm(spot - eye[:2]) < 12:
+        return None
+    return facing(views, height) @ (line[:2] / np.linalg.norm(line[:2])), spot
+
+
+def facing(views, height):
+    """The way the body looks, by its left and right shoulder and hip. Zero when it cannot be told."""
+    left = np.zeros(2)
+    for camera, points, scores in views:
+        for pair, level in ((SHOULDER, SHOULDER_HEIGHT), (HIP, 0.53)):
+            if min(scores[list(pair)]) >= SURE:
+                a, b = camera.at_height(points[list(pair)], level * height)
+                if not np.isnan([a, b]).any():
+                    left += (a - b)[:2]
+    size = np.linalg.norm(left)
+    return np.zeros(2) if size < 0.08 else np.array([left[1], -left[0]]) / size
+
+
+class Person:
+    """Someone followed from picture to picture."""
+
+    def __init__(self, number, now, place):
+        self.number, self.seen, self.place, self.speed = number, now, np.asarray(place, float), np.zeros(2)
+        self.height, self.sight = 1.72, None
+        self.ups = []  # [(time, how many hands are up)]
+        self.aims = []  # [(time, spot)] of the arm that points now.
+        self.used = False  # What the arm says now is done with. It counts again after it has come down.
+
+    def update(self, now, sight):
+        passed = max(now - self.seen, 1e-3)
+        ahead = self.place + self.speed * passed
+        self.place = ahead + 0.6 * (sight.place - ahead)
+        self.speed = np.clip(self.speed + 0.25 * (sight.place - ahead) / max(passed, 0.05), -3, 3)
+        self.seen, self.sight = now, sight
+        heights = [h for view in sight.views if (h := body_height(*view, sight.place)) is not None]
+        if heights:
+            self.height += 0.1 * (float(np.mean(heights)) - self.height)
+        read_arms(sight, self.height)
+        self.ups = [up for up in self.ups if now - up[0] < 1.5] + [(now, sum(arm.up for arm in sight.arms))]
+        spots = [arm.points_at for arm in sight.arms if arm.points_at is not None]
+        if len(spots) == 1:  # Both arms at once say nothing.
+            self.aims.append((now, spots[0]))
+        self.aims = [aim for aim in self.aims if now - aim[0] < 1.5]
+        if not self.aims:
+            self.used = False
+
+    def at(self, now):
+        """Where they are now, a little ahead of the last picture."""
+        return self.place + self.speed * min(max(now - self.seen, 0), 0.5)
+
+    def hand_up(self, now, hold=0.8):
+        """One hand held up. A picture now and then in which it is missed does not matter."""
+        recent = [count for when, count in self.ups if now - when <= hold]
+        # Two hands of which one is missed must not look like one.
+        return (any(now - when >= hold for when, _ in self.ups) and len(recent) >= 4 and recent[-1] == 1 and
+                all(count < 2 for _, count in self.ups) and sum(recent) >= 0.7 * len(recent))
+
+    def both_up(self, now):
+        recent = [count for when, count in self.ups if now - when <= 0.5]
+        return recent.count(2) >= 2 and recent[-1] > 0
+
+    def pointing(self, now, hold=0.9):
+        """The spot they point at steadily, or None."""
+        recent = [aim for aim in self.aims if now - aim[0] <= hold + 0.2]
+        if len(recent) < 4 or now - recent[-1][0] > 0.4 or recent[-1][0] - recent[0][0] < 0.75 * hold:
+            return None
+        spots = np.array([spot for _, spot in recent])
+        middle = np.median(spots, axis=0)
+        # The further away, the less steady a finger is.
+        wide = 0.25 + 0.08 * np.linalg.norm(middle - self.place)
+        return middle if np.mean(np.linalg.norm(spots - middle, axis=1) < wide) > 0.75 else None
+
+
+class People:
+    """Everyone on the field."""
+
+    def __init__(self):
+        self.all, self.count = [], 0
+
+    def update(self, now, found):
+        """found: [(camera, points, scores)] from pictures taken at about this time."""
+        sights = join_views(found)
+        pairs = sorted(((np.linalg.norm(person.at(now) - sight.place), i, j) for i, person in enumerate(self.all)
+                        for j, sight in enumerate(sights)), key=lambda pair: pair[0])
+        people, taken = set(), set()
+        for distance, i, j in pairs:
+            person = self.all[i]
+            if i in people or j in taken or distance > 0.6 + 1.5 * min(now - person.seen, 1):
+                continue
+            people.add(i)
+            taken.add(j)
+            person.update(now, sights[j])
+        for j, sight in enumerate(sights):
+            if j not in taken:
+                self.count += 1
+                person = Person(self.count, now, sight.place)
+                person.update(now, sight)
+                self.all.append(person)
+        self.all = [person for person in self.all if now - person.seen < 3]
+
+    def get(self, number):
+        return next((person for person in self.all if person.number == number), None)

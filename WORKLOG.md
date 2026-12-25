@@ -3123,3 +3123,14 @@ picture is deleted, so an old one is never taken for the field now. See field-de
 camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
 view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
 driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.
+
+## 2026-12-25: The robot follows a person and goes where they point
+
+David wants the cameras to know where he and the robot are, and the robot to follow him, go where he points and listen.
+New: field-devices/follow, a Python program beside the cameras' receiver, and robot/CameraDrive.kt for the robot. The
+robot has no marker, as David does not want one: it is found by matching what moves in the pictures with its odometry,
+after a short drive by hand. It drives only while L1 on the controller is held, so a mistake of the cameras ends when a
+hand opens. Whoever was in the picture before is looked for by RTMPose alone, because YOLOX loses people whose legs the
+robot hides. After a stop an arm has to come down before it counts again. Everything runs on that computer, speech too.
+Tests: test_follow.py on a pretend field, and a run of the real programs with a pretend field's video, a photographed
+person, speech and NetworkTables. Not tried yet: a real person in the tent, the real robot, a real microphone.

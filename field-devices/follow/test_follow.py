@@ -1,0 +1,321 @@
+"""python test_follow.py: the whole thing on a pretend field, on a pretend clock, without cameras or a robot."""
+
+import collections
+import math
+import unittest
+
+import numpy as np
+
+import drive
+import people as p
+import pretend
+import voice
+from brain import Brain
+from robot import Things, turned
+
+
+class Field:
+    """A pretend robot and people, with the delays and errors of the real ones."""
+
+    LAG = 0.25  # How old the pictures are.
+
+    def __init__(self, robot=(-1.0, -1.0), turn=0.7, bodies=(), noise=1.5, seed=0, area=pretend.AREA):
+        self.random, self.noise, self.now = np.random.default_rng(seed), noise, 100.0
+        self.place, self.turn, self.velocity = np.array(robot, float), turn, np.zeros(3)
+        # The robot's own position begins anywhere, and drifts a little.
+        self.own, self.own_turn = np.array([5.0, 2.0]), -1.1
+        self.bodies = list(bodies)
+        self.brain = Brain(area)
+        self.cameras = pretend.CAMERAS
+        self.empty = {name: pretend.floor_picture(camera) for name, camera in self.cameras.items()}
+        self.finders = {name: Things(camera, self.brain.finder.left_behind) for name, camera in self.cameras.items()}
+        self.waiting = collections.deque()  # Pictures on their way.
+        self.held, self.hand, self.nearest, self.connected = False, None, math.inf, True
+        self.dark, self.script = set(), None
+        self.steps = 0
+
+    def look(self):
+        found, things = [], {}
+        for name, camera in self.cameras.items():
+            if name in self.dark:
+                continue
+            picture = self.empty[name].copy()
+            far = sorted([(np.linalg.norm(self.place - camera.position[:2]), None)] +
+                         [(np.linalg.norm(b.place - camera.position[:2]), b) for b in self.bodies],
+                         key=lambda item: -item[0])
+            for _, body in far:
+                if body is None:
+                    pretend.draw_box(picture, camera, self.place, self.turn, 0.38, 0.25, (40, 40, 190))
+                    pretend.draw_box(picture, camera, self.place, self.turn, 0.15, 0.9, (150, 150, 150))
+                else:
+                    pretend.draw_body(picture, body, camera)
+            seen = [s for body in self.bodies if (s := body.seen_by(camera, self.noise, self.random))]
+            found += [(camera, *s) for s in seen]
+            things[name] = (picture, seen)
+        self.waiting.append((self.now + self.LAG, found, things))
+
+    def run(self, seconds):
+        for _ in range(round(seconds * 50)):
+            self.now += 0.02
+            self.steps += 1
+            if self.script:
+                self.script(self)
+            if self.connected:
+                self.brain.told(self.now, *self.own, self.own_turn, self.held)
+            if self.steps % 5 == 0:
+                self.look()
+            while self.waiting and self.waiting[0][0] <= self.now:
+                _, found, things = self.waiting.popleft()
+                self.brain.saw(self.now, found, {name: self.finders[name](self.now, picture, seen, 0.42)
+                                                 for name, (picture, seen) in things.items()})
+            asked = np.array(self.brain.step(self.now))
+            if self.hand is not None:
+                asked = np.array(self.hand, float)  # Somebody drives it with the sticks.
+            elif not self.held:
+                asked = np.zeros(3)
+            self.velocity += np.clip(asked - self.velocity, -0.12, 0.12)
+            move = turned(self.velocity[:2] * 0.02, self.turn)
+            self.place = self.place + move
+            self.own = self.own + turned(self.velocity[:2] * 0.02 * 1.01, self.own_turn)
+            self.turn += self.velocity[2] * 0.02
+            self.own_turn += self.velocity[2] * 0.02
+            for body in self.bodies:
+                self.nearest = min(self.nearest, np.linalg.norm(body.place - self.place))
+
+    def find_robot(self):
+        """What the person does at the start: an empty floor first, then a short drive by hand."""
+        self.run(3)
+        self.hand = (0.6, 0.1, 0.0)
+        self.run(3.5)
+        # The page says when it is found. Until then they drive on, another way.
+        for _ in range(8):
+            if self.brain.finder.found:
+                break
+            middle = turned(-self.place, -self.turn) + [0.3, 0.8]
+            self.hand = (*(middle / np.linalg.norm(middle) * 0.6), 0.0)
+            self.run(1)
+        self.hand = (0, 0, 0)
+        self.run(1)
+        self.hand = None
+        self.held = True
+        self.run(0.1)
+        self.nearest = math.inf  # The program did not drive until now.
+
+    def error(self):
+        place, turn = self.brain.finder.pose()
+        return np.linalg.norm(place - self.place), abs(math.remainder(turn - self.turn, math.tau))
+
+
+def walk(body, speed):
+    def script(field):
+        body.place = body.place + np.array(speed) * 0.02
+        body.looks = math.atan2(speed[1], speed[0])
+    return script
+
+
+class Robot(unittest.TestCase):
+    def test_found_by_its_movement(self):
+        for seed, start, turn in ((0, (-1, -1), 0.7), (1, (1.5, 1.0), 2.6), (2, (0, -1.5), 1.4)):
+            person = pretend.Body((2.5, 0))
+            field = Field(start, turn, [person], seed=seed)
+            field.script = walk(person, (-0.25, 0.1))  # Someone else moves too.
+            field.find_robot()
+            self.assertTrue(field.brain.finder.found, field.brain.finder.why)
+            place, angle = field.error()
+            self.assertLess(place, 0.25)
+            self.assertLess(angle, 0.2)
+
+    def test_not_found_while_it_stands(self):
+        person = pretend.Body((2.5, 0))
+        field = Field(bodies=[person])
+        field.script = walk(person, (-0.3, 0))
+        field.run(12)
+        self.assertFalse(field.brain.finder.found)
+
+    def test_position_jump_forgets(self):
+        field = Field()
+        field.find_robot()
+        self.assertTrue(field.brain.finder.found)
+        field.own = field.own + 3
+        field.run(0.1)
+        self.assertFalse(field.brain.finder.found)
+
+
+class Whole(unittest.TestCase):
+    def test_follow_point_stop(self):
+        body = pretend.Body((2.2, 1.2), looks=math.pi)
+        field = Field(bodies=[body])
+        field.find_robot()
+        body.right = "up"
+        field.run(1.6)
+        body.right = "hang"
+        self.assertEqual(field.brain.driver.goal.mode, drive.FOLLOW)
+        field.run(6)
+        distance = np.linalg.norm(field.place - body.place)
+        self.assertTrue(1.2 < distance < 2.0, distance)
+        # They walk away, and it comes along.
+        field.script = walk(body, (0.0, -0.5))
+        field.run(5)
+        field.script = None
+        field.run(4)
+        distance = np.linalg.norm(field.place - body.place)
+        self.assertTrue(1.2 < distance < 2.0, distance)
+        # They point somewhere.
+        spot = np.array([2.7, 1.7])
+        body.looks = math.atan2(*(spot - body.place)[::-1])
+        body.right = spot
+        field.run(2)
+        self.assertEqual(field.brain.driver.goal.mode, drive.GO, field.brain.log)
+        field.run(10)
+        self.assertLess(np.linalg.norm(field.place - spot), 0.7)
+        self.assertGreater(field.nearest, 0.85)
+        # Both hands stop it at once.
+        body.right = "up"
+        field.run(1.5)
+        body.right = "hang"
+        field.run(1)
+        self.assertGreater(np.linalg.norm(field.velocity[:2]), 0.1, field.brain.says)
+        body.left = body.right = "up"
+        field.run(1.2)
+        self.assertLess(np.linalg.norm(field.velocity[:2]), 0.02)
+        self.assertEqual(field.brain.driver.goal.mode, drive.WAIT)
+
+    def following(self):
+        body = pretend.Body((2.6, 1.5), looks=math.pi)
+        field = Field((-2.5, -1.5), bodies=[body])
+        field.find_robot()
+        field.brain.heard(field.now, "follow")
+        field.run(1.2)
+        self.assertGreater(np.linalg.norm(field.velocity[:2]), 0.3, field.brain.says)
+        return field, body
+
+    def stands(self, field, within):
+        field.run(within)
+        self.assertLess(np.linalg.norm(field.velocity[:2]), 0.02, field.brain.says)
+
+    def test_letting_go_stops_and_stays_stopped(self):
+        field, _ = self.following()
+        field.held = False
+        self.stands(field, 0.4)
+        field.held = True
+        self.stands(field, 2)
+
+    def test_lost_video_stops(self):
+        field, _ = self.following()
+        field.dark = {"two"}
+        self.stands(field, 1.5)
+
+    def test_lost_connection_stops(self):
+        field, _ = self.following()
+        field.connected = False
+        self.stands(field, 0.7)
+
+    def test_lost_person_stops(self):
+        field, body = self.following()
+        body.place = np.array([40.0, 40.0])
+        self.stands(field, 1.8)
+
+    def test_stop_beats_an_arm_that_still_points(self):
+        field, body = self.following()
+        body.right = field.place + turned(np.array([0.0, 1.5]), field.turn)
+        body.looks = math.atan2(*(body.right - body.place)[::-1])
+        field.run(2)
+        self.assertEqual(field.brain.driver.goal.mode, drive.GO, field.brain.log)
+        field.brain.heard(field.now, "stop")
+        field.script = lambda f: setattr(body, "right", body.right + np.array([0.0, -0.01]))
+        field.run(4)
+        self.assertEqual(field.brain.driver.goal.mode, drive.WAIT)
+
+    def test_does_not_push_through_someone(self):
+        """Somebody stands right in the way."""
+        body, other = pretend.Body((3.0, 0.8), looks=math.pi), pretend.Body((0.6, 0.2))
+        field = Field((-2.4, -0.9), 0.3, [body, other])
+        field.find_robot()
+        field.brain.leader = min(field.brain.people.all, key=lambda x: np.linalg.norm(x.place - body.place)).number
+        field.brain.heard(field.now, "follow")
+        start = np.linalg.norm(field.place - other.place)  # Where the driving by hand ended, maybe near them.
+        field.nearest = math.inf
+        field.run(12)
+        self.assertGreater(field.nearest, min(start, 1.0) - 0.05)
+        self.assertGreater(np.linalg.norm(field.place - other.place), 1.0)
+
+    def test_someone_steps_in_front(self):
+        field, _ = self.following()
+        other = pretend.Body(field.place + np.array([1.9, 1.6]))
+        field.bodies.append(other)
+        towards = field.place - other.place
+        field.script = walk(other, 0.8 * towards / np.linalg.norm(towards))
+        field.run(1.2)
+        field.script = None
+        field.run(3)
+        self.assertGreater(field.nearest, 0.75)
+
+    def test_stays_in_its_area(self):
+        body = pretend.Body((1.0, 0.0), looks=0)
+        field = Field(bodies=[body])
+        field.find_robot()
+        field.brain.heard(field.now, "follow")
+        field.run(3)
+        field.script = lambda f: (walk(body, (0, 0.9))(f) if body.place[1] < 2.9 else None,
+                                  self.assertLess(f.place[1], 2.7))
+        field.run(9)
+
+    def test_pointing_outside_is_refused(self):
+        driver = drive.Driver(pretend.AREA)
+        self.assertFalse(driver.go((9, 0)))
+        self.assertTrue(driver.go((3.9, 2.9)))
+        self.assertTrue(drive.inside(driver.goal.spot, driver.area))
+
+    def test_elevator_needs_the_button(self):
+        brain = Brain(pretend.AREA)
+        brain.heard(1, "elevator high")
+        self.assertEqual(brain.elevator_count, 0)
+        brain.held = True
+        brain.heard(1, "elevator high")
+        self.assertEqual((brain.elevator, brain.elevator_count), ("high", 1))
+
+
+class Pointing(unittest.TestCase):
+    def test_one_camera_is_enough(self):
+        random, errors, hung = np.random.default_rng(3), [], 0
+        camera = pretend.CAMERAS["one"]
+        for _ in range(250):
+            place, spot = random.uniform([-3, -2.5], [3, 1]), random.uniform([-4, -3], [4, 3])
+            way = spot - place
+            if not 1.3 < np.linalg.norm(way) < 4:
+                continue
+            body = pretend.Body(place, math.atan2(way[1], way[0]) + random.normal(0, 0.3), random.uniform(1.6, 1.9))
+            body.right = spot
+            person = None
+            for i in range(12):
+                seen = body.seen_by(camera, 1.5, random)
+                if seen is None:
+                    break
+                found = p.join_views([(camera, *seen)])
+                person = person or p.Person(1, 0, found[0].place)
+                person.update(i / 10, found[0])
+            if person is None or person.pointing(1.1) is None:
+                continue
+            errors.append(np.linalg.norm(person.pointing(1.1) - spot) / np.linalg.norm(way))
+            hung += person.sight.arms[0].points_at is not None
+        self.assertGreater(len(errors), 60)
+        self.assertLess(np.median(errors), 0.12)
+        self.assertLess(np.percentile(errors, 90), 0.4)
+        self.assertEqual(hung, 0)
+
+
+class Words(unittest.TestCase):
+    def test_understand(self):
+        say = lambda text, sure=0.95: voice.understand([(word, sure) for word in text.split()])
+        self.assertEqual(say("robot drive here"), "here")
+        self.assertEqual(say("robot open elevator"), "elevator high")
+        self.assertEqual(say("[unk] robot follow me"), "follow")
+        self.assertEqual(say("stop", 0.3), "stop")
+        self.assertIsNone(say("drive here"))
+        self.assertIsNone(say("robot drive here", 0.5))
+        self.assertIsNone(say("robot open [unk]"))
+        self.assertIsNone(say("[unk]"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -130,8 +130,8 @@ func TestParseDirectShow(t *testing.T) {
 		"[dshow @ 000001]   Alternative name \"@device_cm_4\"\r\n" +
 		"[in#0 @ 000002] Error opening input: Immediate exit requested\r\n"
 	assert.Equal(t, []Device{
-		{ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
-		{ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
 	}, parseDirectShow(output))
 }
 

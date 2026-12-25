@@ -1,0 +1,141 @@
+package camera
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net"
+	"os"
+	"strconv"
+	"time"
+)
+
+// Cameras find their receiver by calling out on the field's network, so nobody has to type its address, and a receiver
+// that gets another address is found again. The question and the answer are one UDP packet each, on DefaultPort.
+
+const findQuestion = "galaxia-camera: who receives?"
+
+// Found is a receiver that answered.
+type Found struct {
+	ID       string `json:"galaxia_camera_receiver"` // Stays with the receiver when its address changes.
+	Computer string `json:"computer"`
+	Port     int    `json:"port"`
+	Address  string `json:"-"` // host:port
+}
+
+// answerFinders answers the cameras that look for a receiver until the context ends.
+func answerFinders(ctx context.Context, connection net.PacketConn, id string, port int) {
+	go func() {
+		<-ctx.Done()
+		_ = connection.Close()
+	}()
+	computer, _ := os.Hostname()
+	answer, _ := json.Marshal(Found{ID: id, Computer: computer, Port: port})
+	buffer := make([]byte, 100)
+	for {
+		size, from, err := connection.ReadFrom(buffer)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			// Windows reports here that an earlier answer could not be delivered.
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		if string(buffer[:size]) == findQuestion && isLocal(from) {
+			_, _ = connection.WriteTo(answer, from)
+		}
+	}
+}
+
+func isLocal(address net.Addr) bool {
+	from, ok := address.(*net.UDPAddr)
+	return ok && (from.IP.IsPrivate() || from.IP.IsLoopback() || from.IP.IsLinkLocalUnicast())
+}
+
+// AnswerFinders lets cameras on the field's network find the receiver with this ID and port.
+func AnswerFinders(ctx context.Context, id string, port int) {
+	connection, err := net.ListenPacket("udp4", ":"+strconv.Itoa(port))
+	if err != nil {
+		log.Printf("Cameras cannot find this computer by themselves: %v", err)
+		return
+	}
+	answerFinders(ctx, connection, id, port)
+}
+
+// Find asks every network this computer is on, and this computer itself, for receivers.
+func Find(ctx context.Context) []Found {
+	return find(ctx, broadcastAddresses(), DefaultPort, 1500*time.Millisecond)
+}
+
+func find(ctx context.Context, addresses []net.IP, port int, wait time.Duration) []Found {
+	connection, err := net.ListenUDP("udp4", nil)
+	if err != nil {
+		return nil
+	}
+	defer connection.Close()
+	for _, address := range addresses {
+		_, _ = connection.WriteToUDP([]byte(findQuestion), &net.UDPAddr{IP: address, Port: port})
+	}
+	deadline := time.Now().Add(wait)
+	found := []Found{}
+	buffer := make([]byte, 1000)
+	for ctx.Err() == nil && time.Now().Before(deadline) {
+		_ = connection.SetReadDeadline(deadline)
+		size, from, err := connection.ReadFromUDP(buffer)
+		if err != nil {
+			continue
+		}
+		var answer Found
+		if json.Unmarshal(buffer[:size], &answer) != nil || answer.ID == "" || answer.Port < 1 || answer.Port > 65535 {
+			continue
+		}
+		answer.Address = net.JoinHostPort(from.IP.String(), strconv.Itoa(answer.Port))
+		found = addFound(found, answer, from.IP.IsLoopback())
+	}
+	return found
+}
+
+// addFound keeps one address for each receiver, as one on several networks answers several times. This computer's own
+// address for itself never changes, so that one is best; else the first to answer.
+func addFound(found []Found, answer Found, loopback bool) []Found {
+	for i := range found {
+		if found[i].ID == answer.ID {
+			if loopback {
+				found[i] = answer
+			}
+			return found
+		}
+	}
+	return append(found, answer)
+}
+
+func broadcastAddresses() []net.IP {
+	addresses := []net.IP{net.IPv4(127, 0, 0, 1)}
+	interfaces, _ := net.Interfaces()
+	for _, one := range interfaces {
+		if one.Flags&net.FlagUp == 0 || one.Flags&net.FlagBroadcast == 0 {
+			continue
+		}
+		networks, _ := one.Addrs()
+		for _, address := range networks {
+			network, ok := address.(*net.IPNet)
+			if !ok || network.IP.To4() == nil || len(network.Mask) == 0 {
+				continue
+			}
+			ip, mask := network.IP.To4(), network.Mask
+			if len(mask) == net.IPv6len {
+				mask = mask[12:]
+			}
+			if !(ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
+				continue
+			}
+			broadcast := make(net.IP, 4)
+			for i := range broadcast {
+				broadcast[i] = ip[i] | ^mask[i]
+			}
+			addresses = append(addresses, broadcast)
+		}
+	}
+	return addresses
+}

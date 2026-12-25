@@ -17,7 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +28,7 @@ const (
 
 	maxPictureBytes = 4 << 20
 	maxPictureSide  = 4096
-	maxCameras      = 4
+	maxCameras      = 16
 	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now.
 	staleAfter = 15 * time.Second
 	// Pictures of the last two minutes are kept, to look back at what just happened.
@@ -37,6 +36,8 @@ const (
 	// One picture a second goes to the folder, however many come. A little under a second, so that a camera that
 	// sends one a second does not miss every other one.
 	saveEvery = 900 * time.Millisecond
+
+	nameTaken = "another camera already has this name"
 )
 
 //go:embed page.html
@@ -46,15 +47,27 @@ var validName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
 type feed struct {
 	Name     string    `json:"name"`
+	Label    string    `json:"label"` // What people call it; its name stays, as its measured place hangs on it.
+	Order    int       `json:"order"` // Among the others, from 1; 0 where nobody chose.
 	From     string    `json:"from"`
 	LastSeen time.Time `json:"last_seen"`
 	Width    int       `json:"width"`
 	Height   int       `json:"height"`
 	Live     bool      `json:"live"`
 	Video    bool      `json:"video"`
-	video    *videoStream
-	picture  []byte
-	saved    time.Time
+	State    string    `json:"state"`
+	Problem  string    `json:"problem"` // One sentence that a person can act on.
+	Since    time.Time `json:"since"`   // When State last changed.
+	Restarts int       `json:"restarts"`
+	Kind     Kind      `json:"kind"`     // Empty for a camera that sends without reporting.
+	Device   string    `json:"device"`   // The camera's model.
+	Computer string    `json:"computer"` // The name of the computer it is on.
+
+	computerID string
+	reported   SenderState
+	video      *videoStream
+	picture    []byte
+	saved      time.Time
 }
 
 // Receiver takes in the cameras' pictures over HTTP and keeps them in a folder:
@@ -62,20 +75,30 @@ type feed struct {
 //	camera-<name>.jpg             the newest picture, only while the camera is live
 //	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
+//	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
 type Receiver struct {
-	folder string
-	now    func() time.Time
-	mutex  sync.Mutex
-	feeds  map[string]*feed
+	Viewers []netip.Prefix // Who may look besides this computer.
+
+	folder    string
+	id        string
+	now       func() time.Time
+	mutex     sync.Mutex
+	feeds     map[string]*feed
+	computers map[string]*computer
 }
+
+// ID tells this receiver apart from others, whatever its address is.
+func (receiver *Receiver) ID() string { return receiver.id }
 
 // NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
 func NewReceiver(folder string) (*Receiver, error) {
-	receiver := &Receiver{folder: folder, now: time.Now, feeds: map[string]*feed{}}
+	receiver := &Receiver{folder: folder, now: time.Now, feeds: map[string]*feed{},
+		computers: map[string]*computer{}}
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err
 	}
 	receiver.Clear()
+	receiver.loadKnown()
 	return receiver, receiver.writeStatus()
 }
 
@@ -151,10 +174,26 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		receiver.takeVideo(w, r, ip.String())
 		return
 	}
+	if r.Method == http.MethodPost && r.URL.Path == "/computer" {
+		if !ip.IsLoopback() && !ip.IsPrivate() {
+			http.Error(w, "only from the field's own network", http.StatusForbidden)
+			return
+		}
+		receiver.takeReport(w, r, ip.String())
+		return
+	}
 	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
 	host, _, err := net.SplitHostPort(r.Host)
-	if !ip.IsLoopback() || err != nil || (host != "localhost" && host != "127.0.0.1") {
+	if err != nil || !receiver.mayLook(ip, host) {
 		http.Error(w, "the pictures can only be seen on the computer that receives them", http.StatusForbidden)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		if !ip.IsLoopback() {
+			http.Error(w, "the cameras can only be changed on the computer that receives them", http.StatusForbidden)
+			return
+		}
+		receiver.serveChanges(w, r)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -165,6 +204,9 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/status.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(receiver.status())
+	case r.URL.Path == "/cameras.json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(receiver.cameraList())
 	case strings.HasPrefix(r.URL.Path, "/picture/"):
 		receiver.mutex.Lock()
 		var picture []byte
@@ -290,9 +332,10 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		}
 		current = &feed{Name: name}
 		receiver.feeds[name] = current
+		receiver.saveKnown()
 	}
 	if current.Live && current.From != from {
-		http.Error(w, "another camera already has this name", http.StatusConflict)
+		http.Error(w, nameTaken, http.StatusConflict)
 		return
 	}
 	if !current.Live || now.Sub(current.saved) >= saveEvery {
@@ -339,8 +382,9 @@ func replaceFile(path string, data []byte) error {
 }
 
 type status struct {
-	Time    time.Time `json:"time"`
-	Cameras []feed    `json:"cameras"`
+	Time      time.Time        `json:"time"`
+	Cameras   []feed           `json:"cameras"`
+	Computers []computerStatus `json:"computers"`
 }
 
 func (receiver *Receiver) status() status {
@@ -350,11 +394,11 @@ func (receiver *Receiver) status() status {
 }
 
 func (receiver *Receiver) statusLocked() status {
-	result := status{Time: receiver.now(), Cameras: []feed{}}
-	for _, feed := range receiver.feeds {
+	result := status{Time: receiver.now(), Cameras: []feed{}, Computers: receiver.computerStatus()}
+	for _, feed := range receiver.sortedFeeds() {
+		receiver.judge(feed)
 		result.Cameras = append(result.Cameras, *feed)
 	}
-	sort.Slice(result.Cameras, func(i, j int) bool { return result.Cameras[i].Name < result.Cameras[j].Name })
 	return result
 }
 

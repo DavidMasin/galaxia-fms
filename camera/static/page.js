@@ -174,6 +174,7 @@ class Tile {
       else if (this.player.showing === "picture") facts.push("1 picture a second, no video");
       if (this.scale > 1) facts.push(`${this.scale.toFixed(1)}×`);
     }
+    if (camera.live && !past && camera.kbps) facts.push(`${(camera.kbps / 1000).toFixed(1)} Mbit/s`);
     if (camera.live && camera.problem) facts.unshift(camera.problem);
     this.facts.textContent = facts.join(" · ");
     if (!camera.live) {
@@ -333,11 +334,17 @@ repeat(async () => {
   nothing("Waiting for the first camera", "", list.computers || []);
   settings = "computers" in list;
   $("add").hidden = !settings;
-  const problems = (list.computers || []).filter(computer => computer.live && computer.problem)
-    .map(computer => `${computer.name}: ${computer.problem}`);
-  if (recordings.problem) problems.push(`Recordings: ${recordings.problem}`);
+  const problems = (list.computers || []).filter(computer => computer.live && computer.problem).map(computer => {
+    const line = make("span", {}, `${computer.name}: ${computer.problem} `);
+    // The setup page answers only on its own computer. The firewall is always this one's.
+    const here = /^(127\.|::1)/.test(computer.from) || /firewall/i.test(computer.problem);
+    if (here) line.append(make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page"), " ");
+    return line;
+  });
+  if (recordings.problem) problems.push(make("span", {}, `Recordings: ${recordings.problem}`));
   $("problems").hidden = !problems.length;
-  $("problems").textContent = problems.join(" ");
+  // Only when it changed: a link that is replaced every second loses its click and the keyboard's place.
+  if (problems.map(line => line.textContent).join("") !== $("problems").textContent) $("problems").replaceChildren(...problems);
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
   const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name, "en", { numeric: true }));

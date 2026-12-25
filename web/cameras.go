@@ -1,0 +1,317 @@
+// The field's cameras. The computer that collects their pictures (galaxia-camera, field-devices/camera) follows the
+// match over the read API and reports here which cameras there are and what it recorded. The pictures stay on it.
+
+package web
+
+import (
+	"encoding/json"
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/model"
+	"net"
+	"net/http"
+	"regexp"
+	"sort"
+	"sync"
+	"time"
+)
+
+const (
+	maxCameraReportBytes = 1 << 20
+	maxCameraReceivers   = 4
+	maxReportedCameras   = 32
+	maxReportedVideos    = 200
+	maxReportedText      = 300
+	// A computer that has not reported for this long has its cameras shown as off.
+	cameraReceiverSilent = 10 * time.Second
+	// And after this long it is forgotten.
+	cameraReceiverForgotten = 12 * time.Hour
+	cameraOff               = "off" // The state of a camera that somebody turned off, which is not missed.
+)
+
+var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
+
+// reportedCamera is one camera as its receiver knows it.
+type reportedCamera struct {
+	Name     string    `json:"name"`
+	Label    string    `json:"label,omitempty"` // What people call it, when that is not its name.
+	From     string    `json:"from"`            // The address of the computer it is plugged into.
+	Computer string    `json:"computer,omitempty"`
+	LastSeen time.Time `json:"last_seen"`
+	Width    int       `json:"width"`
+	Height   int       `json:"height"`
+	Live     bool      `json:"live"`
+	Video    bool      `json:"video"`
+	State    string    `json:"state,omitempty"`
+	Problem  string    `json:"problem,omitempty"`
+}
+
+func (camera *reportedCamera) missing() bool {
+	return !camera.Live && camera.State != cameraOff
+}
+
+// title is what to call the camera to people.
+func (camera *reportedCamera) title() string {
+	if camera.Label != "" {
+		return camera.Label
+	}
+	return camera.Name
+}
+
+// reportedRecording is one recording that is kept on the receiver.
+type reportedRecording struct {
+	Id      string    `json:"id"`
+	Kind    string    `json:"kind"`
+	Match   string    `json:"match"`
+	MatchId int       `json:"matchId"`
+	Started time.Time `json:"started"`
+	Seconds float64   `json:"seconds"`
+	GoingOn bool      `json:"goingOn"`
+	Cameras []string  `json:"cameras"`
+	Fouls   int       `json:"fouls"`
+}
+
+// cameraReport is what a receiver sends every few seconds.
+type cameraReport struct {
+	Computer   string              `json:"computer"`
+	Recorder   bool                `json:"recorder"` // It records matches.
+	Recording  bool                `json:"recording"`
+	Problem    string              `json:"problem"`
+	UsedBytes  int64               `json:"usedBytes"`
+	FreeBytes  int64               `json:"freeBytes"`
+	Cameras    []reportedCamera    `json:"cameras"`
+	Recordings []reportedRecording `json:"recordings"`
+}
+
+// cameraReceiver is a receiver as the API shows it.
+type cameraReceiver struct {
+	cameraReport
+	Address  string    `json:"address"`
+	LastSeen time.Time `json:"lastSeen"`
+	Live     bool      `json:"live"`
+	Here     bool      `json:"here"` // Whoever asks is on this computer, the only one that can show the pictures.
+}
+
+// camerasView is everything about the cameras, for pages and programs.
+type camerasView struct {
+	Receivers []cameraReceiver `json:"receivers"`
+	Total     int              `json:"total"` // Cameras that should be there.
+	Live      int              `json:"live"`
+	Recording bool             `json:"recording"`
+	Problems  []string         `json:"problems"` // What is wrong, in sentences.
+}
+
+// cameraReports holds the last report of each receiver, by its address.
+type cameraReports struct {
+	mutex     sync.Mutex
+	receivers map[string]*cameraReceiver
+	now       func() time.Time
+}
+
+func (reports *cameraReports) time() time.Time {
+	if reports.now != nil {
+		return reports.now()
+	}
+	return time.Now()
+}
+
+func shorten(text *string) {
+	if letters := []rune(*text); len(letters) > maxReportedText {
+		*text = string(letters[:maxReportedText])
+	}
+}
+
+// check refuses a report that no receiver would send, and cuts texts that are too long.
+func (report *cameraReport) check() error {
+	if len(report.Cameras) > maxReportedCameras || len(report.Recordings) > maxReportedVideos {
+		return fmt.Errorf("at most %d cameras and %d recordings", maxReportedCameras, maxReportedVideos)
+	}
+	shorten(&report.Computer)
+	shorten(&report.Problem)
+	for i := range report.Cameras {
+		camera := &report.Cameras[i]
+		if !validCameraName.MatchString(camera.Name) {
+			return fmt.Errorf("a camera's name is 1-30 small letters, digits and dashes")
+		}
+		if net.ParseIP(camera.From) == nil {
+			camera.From = ""
+		}
+		for _, text := range []*string{&camera.Label, &camera.Computer, &camera.State, &camera.Problem} {
+			shorten(text)
+		}
+	}
+	for i := range report.Recordings {
+		recording := &report.Recordings[i]
+		if len(recording.Cameras) > maxReportedCameras {
+			return fmt.Errorf("at most %d cameras in a recording", maxReportedCameras)
+		}
+		for _, name := range recording.Cameras {
+			if !validCameraName.MatchString(name) {
+				return fmt.Errorf("a camera's name is 1-30 small letters, digits and dashes")
+			}
+		}
+		if recording.Cameras == nil {
+			recording.Cameras = []string{}
+		}
+		for _, text := range []*string{&recording.Id, &recording.Kind, &recording.Match} {
+			shorten(text)
+		}
+	}
+	if report.Cameras == nil {
+		report.Cameras = []reportedCamera{}
+	}
+	if report.Recordings == nil {
+		report.Recordings = []reportedRecording{}
+	}
+	return nil
+}
+
+// cameraEvent is a camera that went away or came back, for the event bus.
+type cameraEvent struct {
+	Camera  string `json:"camera"`
+	Label   string `json:"label"`
+	Live    bool   `json:"live"`
+	Problem string `json:"problem"`
+}
+
+// take keeps a report, and returns which cameras went away or came back since the last one.
+func (reports *cameraReports) take(address string, report cameraReport) ([]cameraEvent, error) {
+	if err := report.check(); err != nil {
+		return nil, err
+	}
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	now := reports.time()
+	for other, receiver := range reports.receivers {
+		if now.Sub(receiver.LastSeen) > cameraReceiverForgotten {
+			delete(reports.receivers, other)
+		}
+	}
+	previous := reports.receivers[address]
+	if previous == nil && len(reports.receivers) >= maxCameraReceivers {
+		return nil, fmt.Errorf("at most %d computers can report cameras", maxCameraReceivers)
+	}
+	var events []cameraEvent
+	if previous != nil {
+		was := map[string]reportedCamera{}
+		for _, camera := range previous.Cameras {
+			was[camera.Name] = camera
+		}
+		for _, camera := range report.Cameras {
+			before, known := was[camera.Name]
+			if known && before.missing() != camera.missing() {
+				events = append(events, cameraEvent{
+					Camera: camera.Name, Label: camera.title(), Live: camera.Live, Problem: camera.Problem,
+				})
+			}
+		}
+	}
+	if reports.receivers == nil {
+		reports.receivers = map[string]*cameraReceiver{}
+	}
+	reports.receivers[address] = &cameraReceiver{cameraReport: report, Address: address, LastSeen: now}
+	return events, nil
+}
+
+// view is the cameras as somebody at the address sees them.
+func (reports *cameraReports) view(viewer string) camerasView {
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	now := reports.time()
+	view := camerasView{Receivers: []cameraReceiver{}, Problems: []string{}}
+	for _, known := range reports.receivers {
+		receiver := *known
+		receiver.Live = now.Sub(receiver.LastSeen) <= cameraReceiverSilent
+		receiver.Here = receiver.Address == viewer || isLoopback(receiver.Address) && isLoopback(viewer)
+		receiver.Cameras = append([]reportedCamera{}, receiver.Cameras...)
+		receiver.Recording = receiver.Recording && receiver.Live
+		view.Recording = view.Recording || receiver.Recording
+		if !receiver.Live {
+			view.Problems = append(view.Problems,
+				fmt.Sprintf("The cameras' computer %s does not report any more.", receiver.name()))
+		} else if receiver.Problem != "" {
+			view.Problems = append(view.Problems, receiver.Problem)
+		}
+		for i := range receiver.Cameras {
+			camera := &receiver.Cameras[i]
+			if !receiver.Live {
+				camera.Live, camera.Video = false, false
+			}
+			if camera.State == cameraOff && !camera.Live {
+				continue
+			}
+			view.Total++
+			if camera.Live {
+				view.Live++
+			} else if receiver.Live {
+				problem := fmt.Sprintf("The camera %s is off.", camera.title())
+				if camera.Problem != "" {
+					problem = fmt.Sprintf("The camera %s is off: %s", camera.title(), camera.Problem)
+				}
+				view.Problems = append(view.Problems, problem)
+			}
+		}
+		view.Receivers = append(view.Receivers, receiver)
+	}
+	sort.Slice(view.Receivers, func(i, j int) bool { return view.Receivers[i].Address < view.Receivers[j].Address })
+	sort.Strings(view.Problems)
+	return view
+}
+
+func (receiver *cameraReceiver) name() string {
+	if receiver.Computer != "" {
+		return receiver.Computer
+	}
+	return receiver.Address
+}
+
+// addCameraRoutes registers the page of the cameras.
+func (web *Web) addCameraRoutes(mux *routeMux) {
+	mux.HandleFunc("GET /cameras", web.camerasPageHandler)
+}
+
+func (web *Web) apiCamerasHandler(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, web.cameras.view(clientAddress(r)))
+}
+
+// apiCameraReportHandler takes a receiver's report. It needs no more than the right to read: a report changes nothing
+// but what is shown about the cameras, and the receiver reads the match with the same token.
+func (web *Web) apiCameraReportHandler(w http.ResponseWriter, r *http.Request) {
+	// A page of another site cannot send this type without being allowed to first.
+	if r.Header.Get("Content-Type") != "application/json" {
+		writeJsonError(w, http.StatusUnsupportedMediaType, "send application/json")
+		return
+	}
+	var report cameraReport
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxCameraReportBytes)).Decode(&report); err != nil {
+		writeJsonError(w, http.StatusBadRequest, "the report could not be read: "+err.Error())
+		return
+	}
+	events, err := web.cameras.take(clientAddress(r), report)
+	if err != nil {
+		writeJsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	for _, event := range events {
+		kind := "camera.offline"
+		if event.Live {
+			kind = "camera.online"
+		}
+		web.arena.Bus.Publish(kind, event)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (web *Web) camerasPageHandler(w http.ResponseWriter, r *http.Request) {
+	if !web.userCanRead(w, r) {
+		return
+	}
+	template, err := web.parseFiles("templates/cameras.html", "templates/base.html")
+	if err != nil {
+		handleWebErr(w, err)
+		return
+	}
+	data := struct{ *model.EventSettings }{web.arena.EventSettings}
+	if err = template.ExecuteTemplate(w, "base", data); err != nil {
+		handleWebErr(w, err)
+	}
+}

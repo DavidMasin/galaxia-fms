@@ -120,6 +120,8 @@ var EventTypes = []EventType{
 		Description: "The playoff alliances were finalized.", Planned: true},
 	{Type: "rankings.updated", Group: "Schedule and alliances", Description: "The rankings were recalculated.",
 		Planned: true},
+	{Type: "camera.offline", Group: "Field", Description: "A field camera that was there went away."},
+	{Type: "camera.online", Group: "Field", Description: "A field camera came back."},
 	{Type: "device.online", Group: "Devices", Description: "A field device connected."},
 	{Type: "device.offline", Group: "Devices", Description: "A field device went away."},
 	{Type: "device.pending", Group: "Devices", Description: "A new device is waiting for approval."},

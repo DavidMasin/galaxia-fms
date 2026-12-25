@@ -1,0 +1,45 @@
+{{/*
+The field's cameras: which are live, and the recordings of matches. The pictures and videos are on the computer that
+collects them. Drawn from /api/v1/cameras by static/js/cameras.js.
+*/}}
+{{define "title"}}Cameras{{end}}
+{{define "body"}}
+<div id="camerasPage">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h3 class="me-auto mb-0">Cameras</h3>
+    <span class="badge text-bg-danger d-none" id="camerasRecording"><i class="bi bi-record-circle"></i> Recording</span>
+    <span class="badge text-bg-secondary" id="camerasCount">–</span>
+  </div>
+  <div id="camerasMessages"></div>
+  <div id="camerasNone" class="d-none">
+    <p>No camera computer has reported to the FMS.</p>
+    <p class="text-secondary">
+      The computer that collects the cameras' pictures runs <code>start-receiver.bat</code> (galaxia-camera). It finds
+      the FMS at <code>10.0.100.5:8080</code> by itself; for another address start it with <code>-fms</code>. While
+      logins are needed here, it also needs an <a href="/setup/users">API token</a> of the read-only role, given with
+      <code>-fms-token</code>.
+    </p>
+  </div>
+  <div id="camerasReceivers"></div>
+  <div id="camerasRecordings" class="d-none">
+    <div class="d-flex align-items-center flex-wrap gap-2 mt-4 mb-2">
+      <h4 class="me-auto mb-0">Recordings</h4>
+      <input type="search" class="form-control form-control-sm" id="camerasFilter" placeholder="Find a match"
+        aria-label="Find a match" style="max-width: 14rem">
+    </div>
+    <p class="text-secondary small" id="camerasWhere"></p>
+    <div class="table-responsive">
+      <table class="table table-striped table-hover align-middle">
+        <thead>
+          <tr><th>Match</th><th>Recorded</th><th>Length</th><th>Cameras</th><th>Fouls</th><th></th></tr>
+        </thead>
+        <tbody id="camerasRecordingRows"></tbody>
+      </table>
+    </div>
+    <p class="text-secondary d-none" id="camerasNoRecordings"></p>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/cameras.js"></script>
+{{end}}

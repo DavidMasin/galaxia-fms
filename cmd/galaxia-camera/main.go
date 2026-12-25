@@ -65,6 +65,11 @@ func receive(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("receive", flag.ExitOnError)
 	folder := flags.String("folder", "field-cameras", "where the pictures go")
 	port := flags.Int("port", camera.DefaultPort, "port to listen on")
+	fms := flags.String("fms", camera.DefaultFms, "the FMS's address, to follow its matches; \"\" for no FMS")
+	fmsToken := flags.String("fms-token", "", "an API token of the FMS, when it wants logins")
+	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
+	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all")
+	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS")
 	_ = flags.Parse(arguments)
 
 	// The port first: a second copy must not empty the folder that the first one is filling.
@@ -76,6 +81,24 @@ func receive(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
+	if *recordings == "" {
+		*recordings = filepath.Join(*folder, "recordings")
+	}
+	if receiver.Recorder, err = camera.NewRecorder(*recordings, *keepGb<<30); err != nil {
+		return err
+	}
+	if *fms != "" {
+		receiver.Fms, err = camera.NewFmsFollower(*fms, *fmsToken, receiver, receiver.Recorder, *recordMatches)
+		if err != nil {
+			return err
+		}
+		go receiver.Fms.Run(ctx)
+	}
+	recorded := make(chan struct{})
+	go func() {
+		receiver.Recorder.Run(ctx.Done())
+		close(recorded)
+	}()
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go receiver.Run(ctx.Done())
 	go func() {
@@ -84,10 +107,12 @@ func receive(ctx context.Context, arguments []string) error {
 	}()
 	log.Printf("Waiting for cameras. See them on this computer at http://localhost:%d", *port)
 	log.Printf("Pictures are in %s. Ctrl+C stops and deletes them.", *folder)
+	log.Printf("Recordings are in %s, and stay there.", *recordings)
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	receiver.Clear()
+	<-recorded
 	return nil
 }
 

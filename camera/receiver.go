@@ -63,6 +63,9 @@ type feed struct {
 //	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
 type Receiver struct {
+	Recorder *Recorder    // nil: nothing is recorded.
+	Fms      *FmsFollower // nil: no FMS is followed.
+
 	folder string
 	now    func() time.Time
 	mutex  sync.Mutex
@@ -159,6 +162,10 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	switch {
+	case r.URL.Path == "/fms.json" && receiver.Fms != nil:
+		answerJson(w, http.StatusOK, receiver.Fms.State())
+	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
+		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(page)
@@ -216,6 +223,9 @@ func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from
 	}
 	current.video, current.Video = stream, true
 	receiver.mutex.Unlock()
+	if receiver.Recorder != nil {
+		go receiver.Recorder.follow(current.Name, stream)
+	}
 
 	err := stream.readFrom(deadlineReader{r.Body, http.NewResponseController(w)})
 	stream.end()

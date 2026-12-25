@@ -131,3 +131,11 @@ func TestParseDirectShow(t *testing.T) {
 		{ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
 	}, parseDirectShow(output))
 }
+
+func TestInputArguments(t *testing.T) {
+	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-vcodec", "mjpeg", "-video_size", "1280x720", "-i", "video=cam"},
+		inputArguments("windows", "cam", true, true))
+	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-i", "video=cam"}, inputArguments("windows", "cam", false, false))
+	assert.Equal(t, []string{"-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720", "-i", "/dev/video0"},
+		inputArguments("linux", "/dev/video0", true, true))
+}

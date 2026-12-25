@@ -23,6 +23,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -94,7 +95,7 @@ func send(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("send", flag.ExitOnError)
 	to := flags.String("to", "", "address of the computer that receives, such as 10.0.100.20")
 	name := flags.String("name", "", "what to call this camera: small letters, digits and dashes")
-	device := flags.String("camera", "", "which camera, by a part of its name (see list); asks when there are several")
+	device := flags.String("camera", "", "which camera, by a part of its name (see list), or \"all\"; asks when there are several")
 	rate := flags.Float64("rate", 10, "pictures a second, 0.1 to 30")
 	_ = flags.Parse(arguments)
 	if *to == "" || !camera.ValidName(*name) {
@@ -111,17 +112,31 @@ func send(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
-	chosen, err := chooseCamera(ctx, ffmpeg, *device)
+	chosen, err := chooseCameras(ctx, ffmpeg, *device)
 	if err != nil {
 		return err
 	}
-	log.Printf("Using the camera %q", chosen.Name)
-	sender := camera.Sender{Name: *name, Server: address, FFmpeg: ffmpeg, Device: chosen.ID, Rate: *rate}
-	sender.Run(ctx)
+	var running sync.WaitGroup
+	for i, device := range chosen {
+		sender := camera.Sender{Name: *name, Server: address, FFmpeg: ffmpeg, Device: device.ID, Rate: *rate}
+		if i > 0 {
+			sender.Name += "-" + strconv.Itoa(i+1)
+		}
+		if !camera.ValidName(sender.Name) {
+			return errors.New("the name is too long for several cameras")
+		}
+		log.Printf("%s is the camera %q", sender.Name, device.Name)
+		running.Go(func() { sender.Run(ctx) })
+	}
+	running.Wait()
 	return nil
 }
 
-func chooseCamera(ctx context.Context, ffmpeg, wanted string) (camera.Device, error) {
+func chooseCameras(ctx context.Context, ffmpeg, wanted string) ([]camera.Device, error) {
+	all := wanted == "all"
+	if all {
+		wanted = ""
+	}
 	said := false
 	for {
 		found := []camera.Device{}
@@ -130,8 +145,8 @@ func chooseCamera(ctx context.Context, ffmpeg, wanted string) (camera.Device, er
 				found = append(found, device)
 			}
 		}
-		if len(found) == 1 {
-			return found[0], nil
+		if len(found) == 1 || all && len(found) > 0 {
+			return found, nil
 		}
 		if len(found) > 1 {
 			return ask(found)
@@ -142,26 +157,31 @@ func chooseCamera(ctx context.Context, ffmpeg, wanted string) (camera.Device, er
 		}
 		select {
 		case <-ctx.Done():
-			return camera.Device{}, ctx.Err()
+			return nil, ctx.Err()
 		case <-time.After(3 * time.Second):
 		}
 	}
 }
 
-func ask(devices []camera.Device) (camera.Device, error) {
+func ask(devices []camera.Device) ([]camera.Device, error) {
 	fmt.Println("Which camera looks at the field?")
 	for i, device := range devices {
 		fmt.Printf("  %d  %s\n", i+1, device.Name)
 	}
+	fmt.Println("  a  all of them")
 	input := bufio.NewScanner(os.Stdin)
 	for {
-		fmt.Print("Number: ")
+		fmt.Print("Number, or a: ")
 		if !input.Scan() {
-			return camera.Device{}, errors.New("there are several cameras: choose one with -camera")
+			return nil, errors.New("there are several cameras: choose one with -camera")
 		}
-		number, err := strconv.Atoi(strings.TrimSpace(input.Text()))
+		answer := strings.ToLower(strings.TrimSpace(input.Text()))
+		if answer == "a" {
+			return devices, nil
+		}
+		number, err := strconv.Atoi(answer)
 		if err == nil && number >= 1 && number <= len(devices) {
-			return devices[number-1], nil
+			return devices[number-1 : number], nil
 		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -34,17 +35,16 @@ func ValidName(name string) bool {
 func (sender *Sender) Run(ctx context.Context) {
 	pictures := make(chan []byte, 1)
 	go sender.send(ctx, pictures)
-	hd := true
+	try := 0
 	for ctx.Err() == nil {
-		count, err := sender.capture(ctx, hd, pictures)
+		count, err := sender.capture(ctx, inputTries[try], pictures)
 		if ctx.Err() != nil {
 			return
 		}
 		if count == 0 {
-			// Not every camera has 1280x720; the next try takes what the camera gives by itself.
-			hd = !hd
+			try = (try + 1) % len(inputTries)
 		}
-		log.Printf("The camera stopped: %v. Trying again.", err)
+		log.Printf("%s: the camera stopped: %v. Trying again.", sender.Name, err)
 		select {
 		case <-ctx.Done():
 		case <-time.After(3 * time.Second):
@@ -52,10 +52,11 @@ func (sender *Sender) Run(ctx context.Context) {
 	}
 }
 
-func (sender *Sender) capture(ctx context.Context, hd bool, pictures chan []byte) (int, error) {
+func (sender *Sender) capture(ctx context.Context, try [2]bool, pictures chan []byte) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, inputArguments(sender.Device, hd)...)
+	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"},
+		inputArguments(runtime.GOOS, sender.Device, try[0], try[1])...)
 	arguments = append(arguments, "-an", "-vf", "fps="+strconv.FormatFloat(sender.Rate, 'f', -1, 64),
 		"-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-flush_packets", "1", "pipe:1")
 	command := exec.CommandContext(ctx, sender.FFmpeg, arguments...)
@@ -146,7 +147,7 @@ func (sender *Sender) send(ctx context.Context, pictures <-chan []byte) {
 				if result == "" {
 					log.Printf("Sending pictures to %s as %q", sender.Server, sender.Name)
 				} else {
-					log.Printf("The receiving computer did not take the picture: %s", result)
+					log.Printf("%s: the receiving computer did not take the picture: %s", sender.Name, result)
 				}
 				last = result
 			}

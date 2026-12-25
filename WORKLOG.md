@@ -3117,7 +3117,7 @@ mock-systemcore/kit_test.go, and TestInternet there in a network namespace (root
 
 David wants Claude to see the field through two USB cameras, one on the field PC and one on a Raspberry Pi. New:
 galaxia-camera (camera/, cmd/galaxia-camera). Each camera's computer sends a picture a second to the driver station PC,
-which keeps the newest and the last two minutes in Documents\field-cameras, a folder Claude can read there. The cameras
+which keeps the newest and the last two minutes in Documents\field-cameras, a folder Claude can read there. One computer can send several cameras. The cameras
 send, rather than being asked, so only one address has to be known and one firewall opened. A silent camera's last
 picture is deleted, so an old one is never taken for the field now. See field-devices/camera/README.md. Tests:
 camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live

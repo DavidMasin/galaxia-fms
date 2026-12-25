@@ -63,17 +63,20 @@ func parseDirectShow(output string) []Device {
 	return devices
 }
 
-func inputArguments(device string, hd bool) []string {
-	size := []string{}
+// inputTries are the ways to open a camera, best first. Uncompressed pictures of 1280x720 are more than USB 2 carries at
+// a good rate, let alone from two cameras, so compressed ones are asked for before leaving it to the camera.
+var inputTries = [][2]bool{{true, true}, {false, true}, {true, false}, {false, false}}
+
+func inputArguments(goos, device string, compressed, hd bool) []string {
+	arguments, compressedOption, input := []string{"-f", "v4l2"}, "-input_format", device
+	if goos == "windows" {
+		arguments, compressedOption, input = []string{"-f", "dshow", "-rtbufsize", "64M"}, "-vcodec", "video="+device
+	}
+	if compressed {
+		arguments = append(arguments, compressedOption, "mjpeg")
+	}
 	if hd {
-		size = []string{"-video_size", "1280x720"}
+		arguments = append(arguments, "-video_size", "1280x720")
 	}
-	if runtime.GOOS == "windows" {
-		return append(append([]string{"-f", "dshow", "-rtbufsize", "64M"}, size...), "-i", "video="+device)
-	}
-	if hd {
-		// Uncompressed 1280x720 is more than many cameras can send over USB 2.
-		size = append(size, "-input_format", "mjpeg")
-	}
-	return append(append([]string{"-f", "v4l2"}, size...), "-i", device)
+	return append(arguments, "-i", input)
 }

@@ -134,8 +134,8 @@ const Cameras = (function () {
     $("#camerasNoRecordings").toggleClass("d-none", shown.length > 0)
       .text(recordings.length ? "No recording fits." : "Nothing has been recorded yet.");
 
-    const elsewhere = view.receivers.filter((receiver) => !receiver.here).map((receiver) =>
-      receiver.computer || receiver.address);
+    const elsewhere = view.receivers.filter((receiver) => !receiver.here && receiver.recordings.length > 0)
+      .map((receiver) => receiver.computer || receiver.address);
     let where = "The videos are on the computer that recorded them, and only there.";
     if (elsewhere.length > 0) {
       where += " To watch them, open this page on " + elsewhere.join(" or ") + ".";

@@ -1,0 +1,59 @@
+# Field cameras
+
+Pictures of the field from USB cameras, collected on one computer: live video at 30 pictures a second, and one picture
+a second saved in a folder. Claude, or anything else that can read files there, looks at the field through that folder.
+
+| Computer | Runs | Needs |
+|----------|------|-------|
+| The one that collects (the driver station PC, `10.0.100.20`) | `start-receiver.bat` | `galaxia-camera.exe` |
+| A Windows PC with a USB camera (the field PC) | `start-camera.bat` | `galaxia-camera.exe` and `ffmpeg.exe` in the same folder |
+| A Raspberry Pi with a USB camera | `pi/install.sh` | the `pi` folder, and the internet once for ffmpeg |
+
+All of them have to be on the field's network (`10.0.100.x`). Start the collecting one first.
+
+**The collecting computer.** Run `start-receiver.bat`. Windows asks once about the network: allow it on private and
+public networks, as Windows often takes the field's network for a public one. The cameras show at
+<http://localhost:8791>, on this computer only.
+
+**The Windows PC with a camera.** Run `start-camera.bat`. With several cameras it asks for the one that looks at the
+field; answer `a` for all of them, and the second one is called `field-pc-2`. Only one program can use a USB camera at a time, so not this and OBS together.
+
+**The Raspberry Pi** (3, 4, 5 or Zero 2 W, with Raspberry Pi OS). Do not use the robot's Pi. Copy the `pi` folder to it
+from the collecting computer and install, with the Pi's own user name and host name:
+
+```sh
+scp -r pi pi@raspberrypi.local:galaxia-camera
+ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
+```
+
+It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
+
+Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
+(`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
+4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not
+found, run `galaxia-camera list`.
+
+## The folder
+
+`Documents\field-cameras`:
+
+- `camera-<name>.jpg`: the newest picture. It is deleted when the camera has been silent for 15 seconds, so what is
+  there is always the field now.
+- `history\camera-<name>\`: the last two minutes, each file named by its time.
+- `status.json`: each camera, and when its last picture came.
+
+Closing the receiver deletes the pictures.
+
+## What it is not
+
+- Not a safety device. Nothing stops or starts because of a picture; a person stays at the stops.
+- Not private on the field's network: pictures travel unencrypted, and anyone on that network can send pictures too.
+  Aim the cameras at the field, and tell the people there.
+
+## Building it
+
+```sh
+GOOS=windows GOARCH=amd64 go build -o field-devices/camera/galaxia-camera.exe ./cmd/galaxia-camera
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o field-devices/camera/pi/galaxia-camera-arm64 ./cmd/galaxia-camera
+CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -o field-devices/camera/pi/galaxia-camera-armhf ./cmd/galaxia-camera
+```

@@ -3112,3 +3112,14 @@ second address on 10.0.100.x (the C80 only shares the internet with those), and 
 are there only while the router answers, so FMS mode is left as it was. `galaxia-sc download URL` fetches https
 files, which the image's wget and git cannot, with Mozilla's certificate list from the kit. Tests:
 mock-systemcore/kit_test.go, and TestInternet there in a network namespace (root on Linux only).
+
+## 2026-12-25: Field cameras that Claude can look through
+
+David wants Claude to see the field through two USB cameras, one on the field PC and one on a Raspberry Pi. New:
+galaxia-camera (camera/, cmd/galaxia-camera). Each camera's computer sends a picture a second to the driver station PC,
+which keeps the newest and the last two minutes in Documents\field-cameras, a folder Claude can read there. One computer can send several cameras. The cameras
+send, rather than being asked, so only one address has to be known and one firewall opened. A silent camera's last
+picture is deleted, so an old one is never taken for the field now. See field-devices/camera/README.md. Tests:
+camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
+view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
+driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.

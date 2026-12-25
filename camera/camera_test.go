@@ -1,0 +1,206 @@
+package camera
+
+import (
+	"bytes"
+	"encoding/binary"
+	"github.com/stretchr/testify/assert"
+	"image"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+	"testing/iotest"
+	"time"
+)
+
+func testPicture(t *testing.T, width int) []byte {
+	var buffer bytes.Buffer
+	assert.Nil(t, jpeg.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, width, 20)), nil))
+	return buffer.Bytes()
+}
+
+func request(receiver *Receiver, method, target, from, host string, body []byte) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, bytes.NewReader(body))
+	r.RemoteAddr = from + ":5000"
+	r.Host = host
+	r.Header.Set("Content-Type", "image/jpeg")
+	recorder := httptest.NewRecorder()
+	receiver.ServeHTTP(recorder, r)
+	return recorder
+}
+
+func TestReceiverKeepsTheNewestPicture(t *testing.T) {
+	folder := t.TempDir()
+	latest := filepath.Join(folder, "camera-pi.jpg")
+	assert.Nil(t, os.WriteFile(latest, []byte("from yesterday"), 0o644))
+	assert.Nil(t, os.WriteFile(filepath.Join(folder, "mine.jpg"), []byte("not ours"), 0o644))
+	receiver, err := NewReceiver(folder)
+	assert.Nil(t, err)
+	assert.NoFileExists(t, latest)
+	assert.FileExists(t, filepath.Join(folder, "mine.jpg"))
+
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	for _, width := range []int{30, 40} {
+		response := request(receiver, "POST", "/picture?name=pi", "10.0.100.150", "10.0.100.20:8791", testPicture(t, width))
+		assert.Equal(t, http.StatusNoContent, response.Code)
+		now = now.Add(time.Second)
+	}
+	saved, err := os.ReadFile(latest)
+	assert.Nil(t, err)
+	assert.Equal(t, testPicture(t, 40), saved)
+	history, _ := filepath.Glob(filepath.Join(folder, "history", "camera-pi", "*.jpg"))
+	assert.Len(t, history, 2)
+	assert.Equal(t, saved, request(receiver, "GET", "/picture/pi", "127.0.0.1", "localhost:8791", nil).Body.Bytes())
+
+	// A silent camera's last picture is not left there to be taken for the field now.
+	now = now.Add(staleAfter + time.Second)
+	receiver.tidy()
+	assert.NoFileExists(t, latest)
+	assert.Equal(t, http.StatusNotFound, request(receiver, "GET", "/picture/pi", "127.0.0.1", "localhost:8791", nil).Code)
+	assert.False(t, receiver.status().Cameras[0].Live)
+
+	now = now.Add(keepHistory)
+	receiver.tidy()
+	history, _ = filepath.Glob(filepath.Join(folder, "history", "camera-pi", "*.jpg"))
+	assert.Empty(t, history)
+}
+
+func TestReceiverSavesOnePictureASecond(t *testing.T) {
+	folder := t.TempDir()
+	receiver, err := NewReceiver(folder)
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	for i := range 21 {
+		picture := testPicture(t, 30+i)
+		assert.Equal(t, http.StatusNoContent, request(receiver, "POST", "/picture?name=pi", "10.0.100.150", "x", picture).Code)
+		assert.Equal(t, picture, request(receiver, "GET", "/picture/pi", "127.0.0.1", "localhost:8791", nil).Body.Bytes())
+		now = now.Add(100 * time.Millisecond)
+	}
+	history, _ := filepath.Glob(filepath.Join(folder, "history", "camera-pi", "*.jpg"))
+	assert.Len(t, history, 3)
+}
+
+func TestReceiverRefuses(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	good := testPicture(t, 30)
+	assert.Equal(t, http.StatusNoContent, request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", good).Code)
+	for _, test := range []struct {
+		name, method, target, from, host string
+		body                             []byte
+		code                             int
+	}{
+		{"a name that is a path", "POST", "/picture?name=../a", "10.0.100.5", "x", good, http.StatusBadRequest},
+		{"no name", "POST", "/picture", "10.0.100.5", "x", good, http.StatusBadRequest},
+		{"no picture", "POST", "/picture?name=b", "10.0.100.5", "x", []byte("hello"), http.StatusBadRequest},
+		{"a huge picture", "POST", "/picture?name=b", "10.0.100.5", "x", testPicture(t, 5000), http.StatusBadRequest},
+		{"the internet", "POST", "/picture?name=b", "8.8.8.8", "x", good, http.StatusForbidden},
+		{"a name in use", "POST", "/picture?name=a", "10.0.100.6", "x", good, http.StatusConflict},
+		{"looking from elsewhere", "GET", "/picture/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
+		{"another site's name", "GET", "/picture/a", "127.0.0.1", "evil.example:8791", nil, http.StatusForbidden},
+	} {
+		assert.Equal(t, test.code, request(receiver, test.method, test.target, test.from, test.host, test.body).Code, test.name)
+	}
+}
+
+func TestSplitPictures(t *testing.T) {
+	first, second := testPicture(t, 30), testPicture(t, 700)
+	stream := append(append(append([]byte{}, first...), second...), first[:50]...)
+	var pictures [][]byte
+	assert.Nil(t, splitPictures(iotest.HalfReader(bytes.NewReader(stream)), func(picture []byte) {
+		pictures = append(pictures, picture)
+	}))
+	assert.Equal(t, [][]byte{first, second}, pictures)
+}
+
+func TestParseDirectShow(t *testing.T) {
+	output := "[dshow @ 000001] \"HD Webcam C270\" (video)\r\n" +
+		"[dshow @ 000001]   Alternative name \"@device_pnp_\\\\?\\usb#1\"\r\n" +
+		"[dshow @ 000001] \"HD Webcam C270\" (none)\r\n" +
+		"[dshow @ 000001]   Alternative name \"@device_pnp_\\\\?\\usb#2\"\r\n" +
+		"[dshow @ 000001] \"OBS Virtual Camera\" (video)\r\n" +
+		"[dshow @ 000001]   Alternative name \"@device_sw_3\"\r\n" +
+		"[dshow @ 000001] \"Microphone (HD Webcam C270)\" (audio)\r\n" +
+		"[dshow @ 000001]   Alternative name \"@device_cm_4\"\r\n" +
+		"[in#0 @ 000002] Error opening input: Immediate exit requested\r\n"
+	assert.Equal(t, []Device{
+		{ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
+		{ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
+	}, parseDirectShow(output))
+}
+
+func TestInputArguments(t *testing.T) {
+	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-vcodec", "mjpeg", "-video_size", "1280x720", "-i", "video=cam"},
+		inputArguments("windows", "cam", true, true))
+	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-i", "video=cam"}, inputArguments("windows", "cam", false, false))
+	assert.Equal(t, []string{"-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720", "-i", "/dev/video0"},
+		inputArguments("linux", "/dev/video0", true, true))
+}
+
+func box(kind, content string) []byte {
+	return append(binary.BigEndian.AppendUint32(nil, uint32(8+len(content))), kind+content...)
+}
+
+func TestVideoStream(t *testing.T) {
+	stream := newVideoStream()
+	early := stream.watch()
+	start := append(box("ftyp", "a"), box("moov", "b")...)
+	first, second := append(box("moof", "1"), box("mdat", "one")...), append(box("moof", "2"), box("mdat", "two")...)
+	assert.Nil(t, stream.readFrom(iotest.OneByteReader(bytes.NewReader(append(append([]byte{}, start...), first...)))))
+	late := stream.watch()
+	assert.Nil(t, stream.readFrom(bytes.NewReader(append(append([]byte{}, start...), second...))))
+	assert.Equal(t, start, <-early)
+	assert.Equal(t, first, <-early)
+	assert.Equal(t, start, <-late)
+	// One that never reads is let go, and the others go on.
+	for range 100 {
+		stream.send(first)
+	}
+	assert.Empty(t, stream.watchers)
+	stream.end()
+	_, open := <-stream.watch()
+	assert.False(t, open)
+	assert.NotNil(t, newVideoStream().readFrom(bytes.NewReader([]byte("this is not a video at all"))))
+}
+
+func TestReceiverPassesVideoOn(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	server := httptest.NewServer(receiver)
+	defer server.Close()
+	post := func(target, kind string, body io.Reader) int {
+		response, err := http.Post(server.URL+target, kind, body)
+		assert.Nil(t, err)
+		response.Body.Close()
+		return response.StatusCode
+	}
+	assert.Equal(t, http.StatusConflict, post("/video?name=pi", "video/mp4", bytes.NewReader(nil)))
+	assert.Equal(t, http.StatusNoContent, post("/picture?name=pi", "image/jpeg", bytes.NewReader(testPicture(t, 30))))
+	assert.Equal(t, http.StatusUnsupportedMediaType, post("/video?name=pi", "text/plain", bytes.NewReader(nil)))
+
+	reader, writer := io.Pipe()
+	ended := make(chan int)
+	go func() { ended <- post("/video?name=pi", "video/mp4", reader) }()
+	start := append(box("ftyp", "a"), box("moov", "b")...)
+	_, _ = writer.Write(start)
+	assert.Eventually(t, func() bool { return receiver.status().Cameras[0].Video }, time.Second, 5*time.Millisecond)
+	address, _ := url.Parse(server.URL)
+	response, err := http.Get("http://127.0.0.1:" + address.Port() + "/video/pi")
+	assert.Nil(t, err)
+	defer response.Body.Close()
+	piece := append(box("moof", "1"), box("mdat", "one")...)
+	_, _ = writer.Write(piece)
+	got := make([]byte, len(start)+len(piece))
+	_, err = io.ReadFull(response.Body, got)
+	assert.Nil(t, err)
+	assert.Equal(t, append(start, piece...), got)
+	writer.Close()
+	assert.Equal(t, http.StatusNoContent, <-ended)
+	assert.False(t, receiver.status().Cameras[0].Video)
+}

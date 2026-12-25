@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Galaxia field cameras</title>
+<style>
+  body { margin: 0; padding: 24px; background: #11131a; color: #e8eaf0; font: 16px system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  #cameras { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #1b1e28; border-radius: 8px; overflow: hidden; }
+  img, video { display: block; width: 100%; }
+  [hidden], .silent img, .silent video { display: none; }
+  figcaption { padding: 10px 14px; }
+  .off { color: #ff9b8a; }
+</style>
+</head>
+<body>
+<h1>Field cameras</h1>
+<p id="empty">Waiting for a camera. Start galaxia-camera on the computer that has one.</p>
+<div id="cameras"></div>
+<script>
+  const figures = {};
+  // Plays the camera's live video, and shows its pictures, one a second, whenever there is no video.
+  async function play(video, image, name) {
+    while (video.isConnected) {
+      try {
+        await playVideo(video, image, name);
+      } catch {}
+      video.hidden = true;
+      image.hidden = false;
+      image.src = "/picture/" + name + "?" + Date.now();
+      await new Promise(done => setTimeout(done, 1000));
+    }
+  }
+
+  async function playVideo(video, image, name) {
+    const response = await fetch("/video/" + name);
+    if (!response.ok) return;
+    const reader = response.body.getReader();
+    const source = new MediaSource();
+    const address = URL.createObjectURL(source);
+    try {
+      video.src = address;
+      await new Promise(done => source.addEventListener("sourceopen", done, { once: true }));
+      const buffer = source.addSourceBuffer('video/mp4; codecs="avc1.42E01F"');
+      const ready = () => new Promise((done, failed) => {
+        buffer.addEventListener("updateend", done, { once: true });
+        video.addEventListener("error", failed, { once: true });
+      });
+      while (video.isConnected) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        let updated = ready();
+        buffer.appendBuffer(value);
+        await updated;
+        if (!buffer.buffered.length) continue;
+        const end = buffer.buffered.end(buffer.buffered.length - 1);
+        // Stay close to now: it is a view of the field, not a film to see all of.
+        if (video.currentTime < buffer.buffered.start(0) || end - video.currentTime > 0.6) video.currentTime = end - 0.1;
+        if (video.paused) video.play().catch(() => {});
+        if (video.readyState >= 2) {
+          video.hidden = false;
+          image.hidden = true;
+        }
+        if (end - buffer.buffered.start(0) > 20) {
+          updated = ready();
+          buffer.remove(0, end - 10);
+          await updated;
+        }
+      }
+    } finally {
+      reader.cancel().catch(() => {});
+      URL.revokeObjectURL(address);
+    }
+  }
+
+  async function refresh() {
+    let cameras;
+    try {
+      cameras = (await (await fetch("/status.json")).json()).cameras;
+    } catch {
+      document.getElementById("empty").hidden = false;
+      document.getElementById("empty").textContent = "The camera program on this computer has stopped.";
+      for (const name in figures) { figures[name].remove(); delete figures[name]; }
+      return;
+    }
+    document.getElementById("empty").hidden = cameras.length > 0;
+    for (const camera of cameras) {
+      let figure = figures[camera.name];
+      if (!figure) {
+        figure = figures[camera.name] = document.createElement("figure");
+        const video = document.createElement("video");
+        video.muted = true;
+        video.hidden = true;
+        figure.append(video, document.createElement("img"), document.createElement("figcaption"));
+        document.getElementById("cameras").append(figure);
+        play(video, figure.children[1], camera.name);
+      }
+      const caption = figure.children[2];
+      figure.classList.toggle("silent", !camera.live);
+      caption.className = camera.live ? "" : "off";
+      caption.textContent = camera.name + (camera.live ? " (" + camera.from + ")" : ": no pictures");
+    }
+  }
+  refresh();
+  setInterval(refresh, 1000);
+</script>
+</body>
+</html>

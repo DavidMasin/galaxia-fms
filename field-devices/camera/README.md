@@ -6,6 +6,8 @@ there. Claude, or anything else that can read files, looks at the field through 
 Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the one that collects by
 itself, uses every camera that is plugged in, and starts again whatever stops.
 
+Which page is for what, the first time in order, and what the warnings mean: [docs/cameras.md](../../docs/cameras.md).
+
 ## Set up
 
 All computers have to be on the field's network (`10.0.100.x`).
@@ -63,7 +65,7 @@ They cannot change anything, and see no recordings.
 
 ## The page
 
-<http://localhost:8791> on the collecting computer has everything in one place. A part shows up by itself when its
+<http://localhost:8791> on the driver station PC has everything in one place. A part shows up by itself when its
 program runs.
 
 - **Cameras.** All of them, each as large as fits. Click one, or press its number, to make it large; there the mouse

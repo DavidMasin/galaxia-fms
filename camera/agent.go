@@ -352,6 +352,7 @@ func (agent *Agent) state(camera CameraSettings) SenderState {
 type Report struct {
 	ID      string         `json:"id"`
 	Name    string         `json:"name"`
+	Version string         `json:"version,omitempty"`
 	Health  Health         `json:"health"`
 	Cameras []ReportCamera `json:"cameras"`
 }
@@ -380,7 +381,7 @@ func (agent *Agent) report() Report {
 	agent.mutex.Lock()
 	defer agent.mutex.Unlock()
 	name, _ := os.Hostname()
-	report := Report{ID: agent.settings.ID, Name: name, Health: agent.health, Cameras: []ReportCamera{}}
+	report := Report{ID: agent.settings.ID, Name: name, Version: Version(), Health: agent.health, Cameras: []ReportCamera{}}
 	for _, camera := range agent.settings.Cameras {
 		if camera.Allowed {
 			report.Cameras = append(report.Cameras, ReportCamera{Name: camera.Name, Kind: camera.Kind,

@@ -3223,6 +3223,10 @@ A camera that may have been moved has an amber bar on its picture and an amber r
 picture from before and the one of now in turn. With no camera yet the page says what to plug in and start. Tried with 16
 simulated cameras, at the size of a phone, and with the livestream program and a stand-in for OBS.
 
+Four programs around the cameras have a page each now. `camera/static/bar.js` is one bar for all of them, which links the
+pages and shows which run; a page takes it with one script line from port 8791. docs/cameras.md is the one guide on top of
+the others: what runs where, the first morning, what each warning means, and one name for each thing.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one program

@@ -71,11 +71,7 @@ func (receiver *Receiver) ServePhones(ctx context.Context, listener net.Listener
 	if err != nil {
 		return err
 	}
-	pair, err := keptFile(filepath.Join(receiver.folder, "phone-certificate.pem"), makeCertificate)
-	if err != nil {
-		return err
-	}
-	certificate, err := tls.X509KeyPair(pair, pair)
+	certificate, err := keptCertificate(filepath.Join(receiver.folder, "phone-certificate.pem"))
 	if err != nil {
 		return err
 	}
@@ -109,6 +105,23 @@ func keptFile(path string, make func() ([]byte, error)) ([]byte, error) {
 	return data, os.WriteFile(path, data, 0o600)
 }
 
+// keptCertificate makes a new certificate only when the one there was no longer holds, as phones have to accept it.
+func keptCertificate(path string) (tls.Certificate, error) {
+	for {
+		pair, err := keptFile(path, makeCertificate)
+		if err != nil {
+			return tls.Certificate{}, err
+		}
+		certificate, err := tls.X509KeyPair(pair, pair)
+		if err == nil && time.Until(certificate.Leaf.NotAfter) > 7*24*time.Hour {
+			return certificate, nil
+		}
+		if err := os.Remove(path); err != nil {
+			return tls.Certificate{}, err
+		}
+	}
+}
+
 // makeCertificate gives a certificate and its key. No phone trusts it by itself; a person accepts it once.
 func makeCertificate() ([]byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -119,8 +132,9 @@ func makeCertificate() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// iPhones refuse one that holds for more than 825 days.
 	template := &x509.Certificate{SerialNumber: number, Subject: pkix.Name{CommonName: "Galaxia cameras"},
-		NotBefore: time.Now().Add(-24 * time.Hour), NotAfter: time.Now().AddDate(10, 0, 0),
+		NotBefore: time.Now().Add(-24 * time.Hour), NotAfter: time.Now().AddDate(0, 0, 800),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		DNSNames: []string{"localhost"}, BasicConstraintsValid: true}
 	for _, address := range ownAddresses() {

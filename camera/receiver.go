@@ -96,6 +96,7 @@ type Receiver struct {
 
 	folder    string
 	id        string
+	version   string
 	now       func() time.Time
 	mutex     sync.Mutex
 	feeds     map[string]*feed
@@ -109,7 +110,7 @@ func (receiver *Receiver) ID() string { return receiver.id }
 
 // NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
 func NewReceiver(folder string) (*Receiver, error) {
-	receiver := &Receiver{folder: folder, now: time.Now, feeds: map[string]*feed{},
+	receiver := &Receiver{folder: folder, version: Version(), now: time.Now, feeds: map[string]*feed{},
 		computers: map[string]*computer{}, followAddress: DefaultFollowAddress}
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err

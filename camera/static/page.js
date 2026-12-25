@@ -723,7 +723,7 @@ repeat(async () => {
   // Set at the end only: the tiles are drawn while this waits.
   stream = await getJSON("http://localhost:8792/state.json", 2500).catch(() => null);
   const link = $("stream");
-  link.hidden = !stream;
+  link.hidden = !stream?.obs?.connected;  // Until then the bar above says enough.
   if (!stream) return 8000;
   link.textContent = stream.obs?.streaming ? "Streaming live" : stream.obs?.connected && stream.ready !== false ? "OBS is ready" : "Set up the stream";
   return 1000;

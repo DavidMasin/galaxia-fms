@@ -30,7 +30,9 @@ type camera struct {
 	View     string `json:"view"`
 	Picture  string `json:"picture"`
 	Activity int    `json:"activity"` // How much moves in the picture, 0 to 100.
-	Off      bool   `json:"off"`      // Kept off the stream.
+	// How long after it was taken a picture reaches the receiver. The camera's own delay and OBS's come on top.
+	LateMs float64 `json:"late_ms,omitempty"`
+	Off    bool    `json:"off"` // Kept off the stream.
 }
 
 // receiver asks the camera receiver on this computer. Never through a proxy.

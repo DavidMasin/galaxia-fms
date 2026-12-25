@@ -106,6 +106,9 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 	studio.lock.Unlock()
 	results, seen := []check{}, 0
 	for _, camera := range cameras {
+		if text := lateText(camera, studio.Config().OverlayDelayMs); text != "" {
+			results = append(results, check{"note", text})
+		}
 		if !camera.Live {
 			results = append(results, check{"note", camera.Label + " is off."})
 			continue
@@ -132,6 +135,19 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 		results = append(results, check{"note", "There is no camera for the stream."})
 	}
 	return results
+}
+
+// lateText warns when a camera's picture comes later than the overlay on it even before OBS has drawn it.
+func lateText(camera camera, overlayMs int) string {
+	if !camera.Live || camera.LateMs <= float64(overlayMs) {
+		return ""
+	}
+	if overlayMs < maxDelayMs {
+		return fmt.Sprintf("%s arrives %.0f ms late, so the clock and the score run ahead of its picture. Raise Overlay "+
+			"later by.", camera.Label, camera.LateMs)
+	}
+	return fmt.Sprintf("%s arrives %.0f ms late, more than the overlay can wait. Look at its network.", camera.Label,
+		camera.LateMs)
 }
 
 // judgeShots says what is wrong with a camera in OBS, from two pictures of it there and the camera's own.

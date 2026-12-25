@@ -24,6 +24,13 @@ func TestJudgeShots(t *testing.T) {
 	assert.Contains(t, judgeShots(black, black, black), "lens")
 }
 
+func TestLateCamera(t *testing.T) {
+	assert.Empty(t, lateText(camera{Live: true}, 0), "a receiver that does not measure it")
+	assert.Empty(t, lateText(camera{Live: true, LateMs: 300}, 400))
+	assert.Contains(t, lateText(camera{Live: true, LateMs: 450}, 400), "Raise")
+	assert.Contains(t, lateText(camera{Live: true, LateMs: 900}, maxDelayMs), "network")
+}
+
 func TestSelfTestNeedsObs(t *testing.T) {
 	studio := newTestStudio(t)
 	assert.ErrorContains(t, studio.StartSelfTest(), "not connected")

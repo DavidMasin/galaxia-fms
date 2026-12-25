@@ -62,8 +62,12 @@ type feed struct {
 	Kind     Kind      `json:"kind"`     // Empty for a camera that sends without reporting.
 	Device   string    `json:"device"`   // The camera's model.
 	Computer string    `json:"computer"` // The name of the computer it is on.
+	// Check is why a person should look whether the camera still sees what it saw when its place was measured. Empty when
+	// there is no reason, or once a person has looked.
+	Check string `json:"check"`
 
 	computerID string
+	movedAt    time.Time // When its computer last found it on another port, as far as it is known here.
 	reported   SenderState
 	video      *videoStream
 	picture    []byte
@@ -133,9 +137,7 @@ func (receiver *Receiver) tidy() {
 	now := receiver.now()
 	for _, feed := range receiver.feeds {
 		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
-			feed.Live = false
-			feed.picture = nil
-			_ = os.Remove(receiver.picturePath(feed.Name))
+			receiver.dark(feed)
 			log.Printf("%s: no pictures any more", feed.Name)
 		}
 	}
@@ -148,6 +150,13 @@ func (receiver *Receiver) tidy() {
 	if err := receiver.writeStatus(); err != nil {
 		log.Printf("Could not write the status: %v", err)
 	}
+}
+
+// dark takes away the newest picture of a camera that gives none now.
+func (receiver *Receiver) dark(feed *feed) {
+	feed.Live = false
+	feed.picture = nil
+	_ = os.Remove(receiver.picturePath(feed.Name))
 }
 
 func (receiver *Receiver) picturePath(name string) string {
@@ -184,7 +193,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
 	host, _, err := net.SplitHostPort(r.Host)
-	if err != nil || !receiver.mayLook(ip, host) {
+	if err != nil || !receiver.mayLook(ip, host, r.URL.Path) {
 		http.Error(w, "the pictures can only be seen on the computer that receives them", http.StatusForbidden)
 		return
 	}

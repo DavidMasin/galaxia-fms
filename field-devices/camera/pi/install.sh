@@ -1,10 +1,13 @@
 #!/bin/sh
-# Makes a Raspberry Pi with a USB camera send pictures of the field, from now on and after every restart:
-#   sudo sh install.sh [receiving computer's address] [camera's name]
+# Makes a Raspberry Pi send the pictures of all its cameras, from now on and after every restart:
+#   sudo sh install.sh [the first camera's name] [the receiving computer's address]
+# Without an address it finds the receiving computer by itself. Run it again to put a newer version on.
 set -eu
-to=${1:-10.0.100.20}
-name=${2:-pi}
+name=${1:-pi}
+to=${2:-}
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo: sudo sh install.sh"; exit 1; }
+# Before, the address came first.
+case $name in *.*) echo "The camera's name comes first now: sudo sh install.sh pi $name"; exit 1 ;; esac
 cd "$(dirname "$0")"
 
 # The system's programs decide, not the processor: Raspberry Pi OS can be 32-bit on a 64-bit board.
@@ -17,29 +20,74 @@ esac
 if ! command -v ffmpeg >/dev/null; then
 	echo "Installing ffmpeg (this needs the internet)..."
 	apt-get update
-	apt-get install -y ffmpeg
+	apt-get install -y --no-install-recommends ffmpeg
 fi
 
 systemctl stop galaxia-camera 2>/dev/null || true
-install -m 755 "$program" /usr/local/bin/galaxia-camera
+install -m 755 "$program" /usr/local/bin/galaxia-camera.new
+install -m 755 check.sh /usr/local/bin/galaxia-camera-check
 cat > /etc/systemd/system/galaxia-camera.service <<UNIT
 [Unit]
-Description=Galaxia field camera
+Description=Galaxia field cameras
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
-ExecStart=/usr/local/bin/galaxia-camera send -to $to -name $name
+# The options count only the first time; what is chosen later is in /var/lib/galaxia-camera.
+ExecStart=/usr/local/bin/galaxia-camera run -cameras all -name $name -to "$to"
 DynamicUser=yes
 SupplementaryGroups=video
+StateDirectory=galaxia-camera
 Restart=always
 RestartSec=5
+# It has to say every two minutes that it is well.
+WatchdogSec=120
 
 [Install]
 WantedBy=multi-user.target
 UNIT
+cat > /etc/systemd/system/galaxia-camera-started.service <<UNIT
+[Unit]
+Description=Write on the card how the Galaxia camera's last run ended
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/galaxia-camera-check start
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/galaxia-camera-check.service <<UNIT
+[Unit]
+Description=Look after the Galaxia camera's network
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/galaxia-camera-check
+UNIT
+cat > /etc/systemd/system/galaxia-camera-check.timer <<UNIT
+[Unit]
+Description=Look after the Galaxia camera's network every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+UNIT
+# The Pi's own watchdog turns it off and on when the whole system hangs. 15 seconds is the most it can do.
+mkdir -p /etc/systemd/system.conf.d /etc/systemd/journald.conf.d
+printf '[Manager]\nRuntimeWatchdogSec=15s\n' > /etc/systemd/system.conf.d/galaxia-camera.conf
+# Without this the reason for a failure is gone after a restart.
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=50M\n' > /etc/systemd/journald.conf.d/galaxia-camera.conf
 systemctl daemon-reload
-systemctl enable --now galaxia-camera
+systemctl restart systemd-journald || true
+systemctl enable galaxia-camera galaxia-camera-started galaxia-camera-check.timer
+# Last, as an unfinished installation is begun again only while this program is not there (see the card's user-data).
+mv /usr/local/bin/galaxia-camera.new /usr/local/bin/galaxia-camera
+systemctl start galaxia-camera galaxia-camera-check.timer
 sleep 6
-journalctl -u galaxia-camera -n 8 --no-pager -o cat
+journalctl -u galaxia-camera -n 8 --no-pager -o cat || true
 echo "Done. To stop it: sudo systemctl disable --now galaxia-camera"

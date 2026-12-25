@@ -3,6 +3,7 @@
 //
 //	galaxia-camera                 on Windows: sets this computer up, from then on it starts by itself
 //	galaxia-camera run             the same in this window; what a Raspberry Pi runs
+//	galaxia-camera card            makes a Raspberry Pi's SD card into a field camera's
 //	galaxia-camera demo            a receiver with simulated cameras, for trying things out
 //
 // And the parts by themselves:
@@ -58,6 +59,8 @@ func main() {
 		err = keep(ctx, os.Args[2:])
 	case "run":
 		err = run(ctx, os.Args[2:])
+	case "card":
+		err = card(os.Args[2:])
 	case "demo":
 		err = demo(ctx, os.Args[2:])
 	case "receive":
@@ -84,7 +87,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|demo|receive|send|list [options]   (-h after a command shows its options)")
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|demo|receive|send|list [options]   (-h after a command shows its options)")
 	os.Exit(2)
 }
 

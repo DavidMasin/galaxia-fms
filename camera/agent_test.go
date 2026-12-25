@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,13 @@ import (
 
 // TestMain lets this test program play ffmpeg: a camera that gives a picture every 20 ms and breaks after 25.
 func TestMain(m *testing.M) {
+	if os.Getenv("GALAXIA_FAKE_CONTROLS") != "" && slices.Contains(os.Args, "controls") {
+		openControls = func(id string) (cameraControls, error) { return fakeCamera(id), nil }
+		if DoControls(os.Stdin, os.Stdout) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("GALAXIA_FAKE_FFMPEG") == "" {
 		os.Exit(m.Run())
 	}

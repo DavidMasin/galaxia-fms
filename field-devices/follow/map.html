@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field map, live</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; display: grid; grid-template-rows: auto 1fr; background: #1559a6; color: #fff; font: 17px system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 18px; background: #0c2f5c; }
+  #says { font-size: 24px; font-weight: 600; flex: 1 1 300px; margin: 0; }
+  a { color: #ffe45c; }
+  button { font: inherit; min-height: 42px; padding: 0 14px; border: 0; border-radius: 6px; background: #fff; color: #11202f; cursor: pointer; }
+  main { position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  dialog { border: 0; border-radius: 10px; padding: 20px; width: min(560px, 90vw); color: #11202f; }
+  textarea { width: 100%; height: 160px; box-sizing: border-box; font: 14px monospace; }
+  #problem { color: #a82510; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <p id="says" role="status">Starting</p>
+  <label><input type="checkbox" id="trails" checked> Show the way walked</label>
+  <button id="change">Change the drawing</button>
+  <a href="/">Camera pictures</a>
+</header>
+<main><canvas id="map"></canvas></main>
+<dialog id="dialog">
+  <p>In the field camera map, press <b>Copy map as JSON</b> and paste it here.</p>
+  <textarea id="pasted" aria-label="The map as JSON"></textarea>
+  <p id="problem"></p>
+  <button id="use">Use it</button> <button id="cancel">Cancel</button>
+</dialog>
+<script>
+  const $ = id => document.getElementById(id), canvas = $("map"), c = canvas.getContext("2d");
+  const COLOURS = ["#ffe45c", "#ff8fb8", "#6df0d2", "#ffb072"];
+  let field = null, status = null, came = 0;
+  const dots = new Map();  // Person's number -> where the dot is, where it goes, when they were last seen, the way.
+
+  // The turn and shift from the cameras' measured places to the drawing, by the cameras that are in both.
+  function toDrawing() {
+    const on = status.cameras.filter(x => field.cameras[x.name]);
+    if (on.length < 2) return null;
+    const q = on.map(x => x.place), p = on.map(x => [field.cameras[x.name].x, field.cameras[x.name].y]);
+    const mean = list => [0, 1].map(k => list.reduce((sum, a) => sum + a[k], 0) / list.length);
+    const a = mean(q), b = mean(p);
+    let cos = 0, sin = 0;
+    q.forEach((m, i) => {
+      const u = [m[0] - a[0], m[1] - a[1]], v = [p[i][0] - b[0], p[i][1] - b[1]];
+      cos += u[0] * v[0] + u[1] * v[1];
+      sin += u[0] * v[1] - u[1] * v[0];
+    });
+    const turn = Math.atan2(sin, cos), C = Math.cos(turn), S = Math.sin(turn);
+    return { turn, put: m => [b[0] + (m[0] - a[0]) * C - (m[1] - a[1]) * S, b[1] + (m[0] - a[0]) * S + (m[1] - a[1]) * C] };
+  }
+
+  function inside([x, y]) {
+    const P = field.perimeter;
+    let yes = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) yes = !yes;
+    }
+    return yes;
+  }
+
+  function draw() {
+    requestAnimationFrame(draw);
+    const ratio = devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight, now = performance.now();
+    if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) {
+      canvas.width = Math.round(W * ratio);
+      canvas.height = Math.round(H * ratio);
+    }
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.clearRect(0, 0, W, H);
+    if (!field) return;
+    const spots = [...field.perimeter, ...Object.values(field.cameras)], xs = spots.map(p => p.x), ys = spots.map(p => p.y);
+    const left = Math.min(...xs), right = Math.max(...xs), low = Math.min(...ys), high = Math.max(...ys);
+    const k = Math.min((W - 140) / (right - left), (H - 110) / (high - low));
+    const X = x => W / 2 + (x - (left + right) / 2) * k, Y = y => H / 2 - (y - (low + high) / 2) * k;
+    const text = (words, x, y, size = 15) => {
+      c.font = `600 ${size}px system-ui, sans-serif`;
+      c.textAlign = "center";
+      c.lineWidth = 4; c.strokeStyle = "#1559a6"; c.strokeText(words, x, y);
+      c.fillStyle = "#fff"; c.fillText(words, x, y);
+    };
+    c.beginPath();
+    for (let x = Math.ceil(left - 5); x < right + 5; x++) { c.moveTo(X(x), 0); c.lineTo(X(x), H); }
+    for (let y = Math.ceil(low - 5); y < high + 5; y++) { c.moveTo(0, Y(y)); c.lineTo(W, Y(y)); }
+    c.lineWidth = 1; c.strokeStyle = "rgba(255,255,255,.13)"; c.stroke();
+    c.beginPath(); field.perimeter.forEach(p => c.lineTo(X(p.x), Y(p.y))); c.closePath();
+    c.fillStyle = "rgba(255,255,255,.12)"; c.fill();
+    c.lineWidth = 4; c.lineJoin = "round"; c.strokeStyle = "#fff"; c.stroke();
+
+    const alive = status && now - came < 2000, fit = alive && toDrawing();
+    Object.entries(field.cameras).sort().forEach(([name, p], i) => {
+      const live = alive && status.cameras.find(x => x.name === name)?.live;
+      c.beginPath(); c.arc(X(p.x), Y(p.y), 9, 0, 7);
+      c.fillStyle = live ? COLOURS[i % COLOURS.length] : "#8b98a8"; c.fill();
+      c.lineWidth = 2; c.strokeStyle = "#11202f"; c.stroke();
+      text(name + (live ? "" : ", no video"), X(p.x), Y(p.y) + 28, 14);
+    });
+    if (fit && status.robot) {
+      const [x, y] = fit.put(status.robot), turn = status.robot[2] + fit.turn;
+      c.save(); c.translate(X(x), Y(y)); c.rotate(-turn);
+      c.fillStyle = "#ff7a3c"; c.fillRect(-.38 * k, -.38 * k, .76 * k, .76 * k);
+      c.fillStyle = "#fff"; c.fillRect(.24 * k, -.3 * k, .1 * k, .6 * k);
+      c.restore();
+      text("robot", X(x), Y(y) + .4 * k + 20);
+    }
+    for (const [number, dot] of dots) {
+      const age = now - dot.seen;
+      if (age > 1500) { dots.delete(number); continue; }
+      // Glides to the newest place: pictures come a few times a second, the screen draws 60.
+      const step = 1 - Math.exp(-(now - dot.drawn) / 120);
+      dot.drawn = now;
+      dot.at = dot.at.map((v, i) => v + (dot.to[i] - v) * step);
+      if (!dot.way.length || Math.hypot(dot.at[0] - dot.way.at(-1).x, dot.at[1] - dot.way.at(-1).y) > .08) {
+        dot.way.push({ x: dot.at[0], y: dot.at[1], when: now });
+      }
+      dot.way = dot.way.filter(p => now - p.when < 15000);
+      const on = inside(dot.at);
+      c.globalAlpha = Math.min(1, (1500 - age) / 700);
+      if ($("trails").checked && dot.way.length > 1) {
+        c.beginPath(); dot.way.forEach(p => c.lineTo(X(p.x), Y(p.y)));
+        c.lineWidth = 3; c.strokeStyle = "rgba(255,228,92,.55)"; c.stroke();
+      }
+      c.beginPath(); c.arc(X(dot.at[0]), Y(dot.at[1]), Math.max(12, .28 * k), 0, 7);
+      c.lineWidth = 4;
+      if (on) { c.fillStyle = "#ffe45c"; c.fill(); }
+      c.strokeStyle = dot.leader ? "#8fe3a4" : on ? "#fff" : "#ffe45c"; c.stroke();
+      text(dots.size === 1 ? "person" : "person " + number, X(dot.at[0]), Y(dot.at[1]) - Math.max(12, .28 * k) - 10, 18);
+      c.globalAlpha = 1;
+    }
+  }
+
+  function say() {
+    if (!field) return "No drawing of the field yet. Press Change the drawing.";
+    if (!status || performance.now() - came > 2000) return "The program does not answer. Is it running?";
+    if (!toDrawing()) return "The drawing needs at least two of the cameras, with the same names.";
+    const dark = status.cameras.filter(x => !x.live).length;
+    if (dark === status.cameras.length) return "No video from any camera.";
+    const on = [...dots.values()].filter(dot => inside(dot.to)).length, off = dots.size - on;
+    if (!dots.size) return "Nobody in view.";
+    return `${on} on the field` + (off ? `, ${off} beside it` : "");
+  }
+
+  async function look() {
+    try {
+      const response = await fetch("/status.json", { signal: AbortSignal.timeout(1500) });
+      status = await response.json();
+      came = performance.now();
+      const fit = field && toDrawing();
+      if (fit) for (const person of status.people) {
+        const to = fit.put(person.place), old = dots.get(person.number);
+        if (old) Object.assign(old, { to, seen: came, leader: person.leader });
+        else dots.set(person.number, { at: to, to, seen: came, drawn: came, leader: person.leader, way: [] });
+      }
+    } catch { }
+    $("says").textContent = say();
+    setTimeout(look, 80);
+  }
+
+  async function load() {
+    const response = await fetch("/field-map.json");
+    field = response.ok ? await response.json() : null;
+    dots.clear();
+  }
+
+  $("change").onclick = () => { $("problem").textContent = ""; $("pasted").value = ""; $("dialog").showModal(); };
+  $("cancel").onclick = () => $("dialog").close();
+  $("use").onclick = async () => {
+    let map;
+    try { map = JSON.parse($("pasted").value); } catch { $("problem").textContent = "That is not a copied map."; return; }
+    const response = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ do: "map", map }) });
+    if (!response.ok) { $("problem").textContent = await response.text(); return; }
+    await load();
+    $("dialog").close();
+  };
+  load().catch(() => {}).then(look);
+  draw();
+</script>
+</body>
+</html>

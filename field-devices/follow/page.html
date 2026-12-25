@@ -9,6 +9,7 @@
   h1 { font-size: 26px; margin: 0; flex: 1; }
   button { font: inherit; color: inherit; background: #2a2f3e; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
   button:hover { background: #363c4f; }
+  a { color: #9cc7ff; }
   #stop { background: #c62f2f; font-weight: 700; padding: 14px 34px; }
   #lights { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   #lights span { background: #1b1e28; border-radius: 99px; padding: 5px 13px; color: #ff9b8a; }
@@ -26,7 +27,7 @@
 </style>
 </head>
 <body>
-<header><h1 id="says">Starting</h1><button id="stop">Stop</button></header>
+<header><h1 id="says">Starting</h1><a href="/map">Field map</a><button id="stop">Stop</button></header>
 <div id="lights"></div>
 <div id="marking" hidden>
   Click the corners of the floor where the robot may drive, one after the other around it, in any of the pictures. Leave

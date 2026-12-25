@@ -3201,3 +3201,8 @@ The second dry run: both hands up were once read as one hand, so it followed ins
 stops a robot that drives, and it has to come down before it means anything again. Goals near an inward corner of the
 area could end up outside it (`pull_inside`), and the floor under the robot at the start stayed an obstacle when the
 robot drove off slowly.
+
+The first drive by the cameras on the floor worked, with two faults. The turning switched on and off, now it starts at 10
+degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
+cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
+the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.

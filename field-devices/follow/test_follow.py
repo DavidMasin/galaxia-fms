@@ -547,6 +547,21 @@ class Pointing(unittest.TestCase):
                 p.read_arms(sight, 1.83)
                 self.assertTrue(sight.arms[1].up, one)
 
+    def test_a_bent_raised_arm(self):
+        """Parts of a vertical upper arm by which the upper arm and the forearm went up, in the tent."""
+        camera = pretend.CAMERAS["one"]
+        shoulder = np.array([0.0, 0.0, p.SHOULDER_HEIGHT * 1.83])
+        (low, high), _ = camera.project([shoulder, shoulder + [0, 0, p.UPPER_ARM * 1.83]])
+        up = high - low
+        side = np.array([up[1], -up[0]])
+        for upper, lower, raised in ((0.37, 0.31, True), (0.21, 0.57, True), (0.28, 0.44, True), (0.6, 0.0, True),
+                                     (-0.86, -0.77, False), (0.0, 0.0, False), (0.0, 0.5, False), (0.3, 0.0, False)):
+            points = np.zeros((26, 2))
+            points[p.SHOULDER[1]] = low
+            points[p.ELBOW[1]] = low + upper * up + 0.7 * side
+            points[p.WRIST[1]] = points[p.ELBOW[1]] + lower * up + 0.3 * side
+            self.assertEqual(p.upper_arm_is_up(camera, points, 1, 1.83), raised, (upper, lower))
+
 
 class Words(unittest.TestCase):
     def test_understand(self):

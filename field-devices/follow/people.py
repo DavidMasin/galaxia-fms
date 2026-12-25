@@ -238,8 +238,8 @@ def read_arm(views, side, height):
 
 
 def upper_arm_is_up(camera, points, side, height):
-    """A raised upper arm leans out: in the tent it gave 0.50 to 0.72 of a vertical one, and with a bent arm 0.23 to 0.39,
-    but then the forearm goes up from there. An arm that points sideways gives about 0 in both."""
+    """A raised upper arm leans out: in the tent it gave 0.50 to 0.72 of a vertical one, and with a bent arm 0.21 to 0.37,
+    but then the forearm goes up from there by 0.31 to 0.57. An arm that points sideways gives about 0 in both."""
     shoulder = camera.at_height(points[SHOULDER[side]], SHOULDER_HEIGHT * height)[0]
     if np.isnan(shoulder).any():
         return False
@@ -248,7 +248,7 @@ def upper_arm_is_up(camera, points, side, height):
     upper = (points[ELBOW[side]] - points[SHOULDER[side]]) @ along / (along @ along)
     # The hand is cut off, so the forearm looks shorter than it is.
     lower = (points[WRIST[side]] - points[ELBOW[side]]) @ along / (along @ along)
-    return bool(upper > 0.45 or upper > 0.2 and lower > 0.2)
+    return bool(upper > 0.45 or upper > 0.1 and lower > 0.2)
 
 
 def straight_arms(camera, points, joints, height):

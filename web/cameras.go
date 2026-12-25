@@ -21,6 +21,7 @@ const (
 	maxReportedCameras   = 32
 	maxReportedVideos    = 200
 	maxReportedText      = 300
+	cameraUserAgent      = "galaxia-camera"
 	// A computer that has not reported for this long has its cameras shown as off.
 	cameraReceiverSilent = 10 * time.Second
 	// And after this long it is forgotten.

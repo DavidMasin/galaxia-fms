@@ -24,9 +24,10 @@ const (
 // Link is one thing the field keeps trying to reach.
 type Link struct {
 	// radio, switch, fms, devices-ap (the field devices' Wi-Fi, seen on its switch port), robot-R1 (by station),
-	// robot-team (normal mode's robot), device:<Galaxia's id>.
+	// robot-team (normal mode's robot), device:<Galaxia's id>, cameras:<address> (the computer that collects the cameras'
+	// pictures), camera:<address>:<name>.
 	Id string `json:"id"`
-	// radio, switch, fms, router, robot, device, phone.
+	// radio, switch, fms, router, robot, device, phone, camera.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
 	// The address or addresses tried.
@@ -74,6 +75,10 @@ func linkOrder(id string) int {
 		return 3
 	case strings.HasPrefix(id, "robot-"):
 		return 4
+	case strings.HasPrefix(id, "cameras:"):
+		return 6
+	case strings.HasPrefix(id, "camera:"):
+		return 7
 	}
 	return 5
 }
@@ -291,6 +296,51 @@ func (controller *Controller) trackDevices(clients *FmsClients) {
 			}
 		}
 		all.forget("device:", seen)
+	})
+}
+
+// trackCameras follows the field cameras and the computer that collects their pictures, which reports to Galaxia.
+func (controller *Controller) trackCameras(clients *FmsClients) {
+	controller.linkUpdate(func(all links, now time.Time) {
+		seen := map[string]bool{}
+		if clients != nil {
+			for _, receiver := range clients.Cameras.Receivers {
+				id := "cameras:" + receiver.Address
+				seen[id] = true
+				computer := nonEmpty(receiver.Computer, receiver.Address)
+				link := all.get(id, "camera", "Camera computer "+computer, receiver.Address, "It reports to Galaxia")
+				if !receiver.Live {
+					link.report(fmt.Errorf("Its camera program does not report. Is start-receiver.bat running there?"),
+						false, now)
+				} else {
+					link.report(nil, false, now)
+				}
+				link.Detail = receiver.Problem
+				if receiver.Recording {
+					link.Detail = strings.TrimSpace("Recording. " + receiver.Problem)
+				}
+				for _, camera := range receiver.Cameras {
+					id := "camera:" + receiver.Address + ":" + camera.Name
+					seen[id] = true
+					link := all.get(id, "camera", "Camera "+nonEmpty(camera.Label, camera.Name), camera.From,
+						computer+" waits for its pictures")
+					switch {
+					case !receiver.Live:
+						link.off("Not known while the computer that collects the pictures does not report", now)
+					case camera.Live:
+						link.report(nil, false, now)
+						link.Detail = fmt.Sprintf("%d × %d", camera.Width, camera.Height)
+					case camera.State == "off":
+						link.off("Turned off", now)
+					default:
+						link.report(fmt.Errorf("%s", nonEmpty(camera.Problem, "No pictures come from it")), false, now)
+						link.Detail = ""
+					}
+				}
+			}
+		}
+		all.forget("camera:", seen)
+		all.forget("cameras:", seen)
 	})
 }
 

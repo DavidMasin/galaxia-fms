@@ -345,6 +345,7 @@ func (follower *FmsFollower) request(ctx context.Context, method, path string, b
 	if err != nil {
 		return err
 	}
+	request.Header.Set("User-Agent", "galaxia-camera")
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

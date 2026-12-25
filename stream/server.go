@@ -289,6 +289,12 @@ func (studio *Studio) State() State {
 	}
 	if studio.obsProblem != "" && !status.Connected {
 		state.Obs.Problem = studio.obsProblem
+	} else if strings.Contains(status.Problem, "refused") && isLocal(studio.config.Obs.Address) {
+		// Nothing listens there, in the words of Windows or of Linux.
+		state.Obs.Problem = "OBS is closed."
+	}
+	if studio.cutOff {
+		state.Obs.Problem = "OBS went away during the stream, so viewers see nothing new. Open it, then go live again."
 	}
 	state.Layout, state.Camera = studio.onAir(status.Scene)
 	return state
@@ -325,12 +331,16 @@ func (studio *Studio) overlay() overlayState {
 			state.Title.Until = &until
 		}
 	}
+	practice := studio.match != nil && studio.match.Practice
+	if practice && state.Show == MatchFms {
+		state.Show = MatchStrip // The FMS's display knows nothing of the practice timer.
+	}
 	if state.Show == MatchFms && fmsThere {
 		state.Fms = fms + "/displays/audience?" + url.Values{"displayId": {"galaxia-stream"},
 			"nickname": {"Live stream"}, "background": {"transparent"}, "countdown": {"overlay"},
 			"sound": {fmt.Sprint(studio.config.Fms.Sound)}}.Encode()
 	}
-	if state.Show == MatchStrip && studio.match != nil && studio.match.Connected {
+	if state.Show == MatchStrip && studio.match != nil && (studio.match.Connected || practice) {
 		state.Match = studio.match
 	}
 	if studio.config.Robot.Show && robotThere {

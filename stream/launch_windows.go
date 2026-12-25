@@ -16,7 +16,7 @@ func obsRunning() (bool, error) {
 	return strings.Contains(strings.ToLower(string(output)), "obs64.exe"), err
 }
 
-func startObs() error {
+func startObs(options ...string) error {
 	for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramW6432"),
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), "Steam", "steamapps", "common")} {
 		for _, name := range []string{"obs-studio", "OBS Studio"} {
@@ -25,7 +25,7 @@ func startObs() error {
 				continue
 			}
 			// OBS looks for its files from the folder it starts in.
-			command := exec.Command(program)
+			command := exec.Command(program, options...)
 			command.Dir = filepath.Dir(program)
 			if err := command.Start(); err != nil {
 				return err

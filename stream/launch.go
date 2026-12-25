@@ -130,5 +130,16 @@ func openObs() error {
 	if err := enableObsServer(folder); err != nil {
 		return err
 	}
-	return startObs()
+	return startObs(ownScenes(folder)...)
+}
+
+// ownScenes makes OBS open with this program's scenes and settings, once they are there. After a crash it could come
+// back with others.
+func ownScenes(folder string) []string {
+	for _, path := range []string{filepath.Join("scenes", collectionName+".json"), filepath.Join("profiles", profileName)} {
+		if _, err := os.Stat(filepath.Join(folder, "basic", path)); err != nil {
+			return nil
+		}
+	}
+	return []string{"--collection", collectionName, "--profile", profileName}
 }

@@ -16,8 +16,8 @@ func obsRunning() (bool, error) {
 	return err == nil, err
 }
 
-func startObs() error {
-	command := exec.Command("obs")
+func startObs(options ...string) error {
+	command := exec.Command("obs", options...)
 	if err := command.Start(); err != nil {
 		return errors.New("OBS Studio is not installed on this computer")
 	}

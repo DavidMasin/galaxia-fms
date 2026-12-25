@@ -281,6 +281,16 @@ func TestObsServerSettings(t *testing.T) {
 	assert.Equal(t, "broken", string(data), "what cannot be read is not written over")
 }
 
+func TestObsOpensWithOurScenesOnceTheyAreThere(t *testing.T) {
+	folder := t.TempDir()
+	assert.Empty(t, ownScenes(folder))
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "basic", "profiles", "Galaxia"), 0o700))
+	assert.Empty(t, ownScenes(folder))
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "basic", "scenes"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "basic", "scenes", "Galaxia.json"), nil, 0o600))
+	assert.Equal(t, []string{"--collection", "Galaxia", "--profile", "Galaxia"}, ownScenes(folder))
+}
+
 func TestReceiverList(t *testing.T) {
 	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/status.json" {
@@ -487,6 +497,31 @@ func TestPasswordAndKeyAreNotShown(t *testing.T) {
 	err := studio.SetService("youtube", "", "very-secret")
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "very-secret")
+}
+
+func TestPracticeTimerIsAMatchToo(t *testing.T) {
+	seconds := func(left float64) *float64 { return &left }
+	started, events := false, []string{}
+	for _, match := range []*matchState{
+		{Connected: true, Running: true}, // The FMS's own match has its own events.
+		{Practice: true},
+		{Practice: true, Running: true, SecondsLeft: seconds(150)},
+		{Practice: true, Running: true, SecondsLeft: seconds(149)},
+		{Practice: true, SecondsLeft: seconds(100)}, // Paused.
+		nil,
+		{Practice: true, Running: true, SecondsLeft: seconds(100)},
+		{Practice: true, SecondsLeft: seconds(0)},
+		{Practice: true, SecondsLeft: seconds(0)},
+		{Practice: true, Running: true, SecondsLeft: seconds(150)},
+		{Connected: true},
+		{Connected: true},
+	} {
+		if event := practiceEvent(started, match); event != "" {
+			started = event == "match.started"
+			events = append(events, event)
+		}
+	}
+	assert.Equal(t, []string{"match.started", "match.ended", "match.started", "match.ended"}, events)
 }
 
 func TestReadMatch(t *testing.T) {

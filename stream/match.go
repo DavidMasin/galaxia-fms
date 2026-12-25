@@ -25,6 +25,7 @@ type matchState struct {
 	Alliances   []alliance `json:"alliances"`
 	Address     string     `json:"address,omitempty"`
 	DrivesObs   bool       `json:"drives_obs"`
+	Practice    bool       `json:"practice"` // The field app's practice timer, while the FMS runs no match.
 }
 
 type alliance struct {
@@ -41,6 +42,20 @@ func readMatch(data []byte) *matchState {
 		return nil
 	}
 	return &match
+}
+
+// practiceEvent is what happened to the practice timer since the last look, as the FMS would call it, or nothing. A
+// timer that only pauses has not ended.
+func practiceEvent(started bool, match *matchState) string {
+	switch {
+	case match == nil:
+		return "" // The receiver is away for a moment; the timer goes on without it.
+	case !started && match.Practice && match.Running:
+		return "match.started"
+	case started && !match.Practice, started && !match.Running && match.SecondsLeft != nil && *match.SecondsLeft < 1:
+		return "match.ended"
+	}
+	return ""
 }
 
 // fmsLink follows the FMS and passes its match events on to a bus of this program's own, which the Director reads as
@@ -146,10 +161,14 @@ func (link *fmsLink) follow(ctx context.Context, address string) {
 		if json.Unmarshal([]byte(data), &event) != nil {
 			continue
 		}
-		link.lock.Lock()
-		link.match = event.Match
-		link.lock.Unlock()
-		link.bus.Publish(event.Type, event.Data)
-		link.onEvent(event.Type)
+		link.tell(event.Type, event.Match, event.Data)
 	}
+}
+
+func (link *fmsLink) tell(kind, match string, data any) {
+	link.lock.Lock()
+	link.match = match
+	link.lock.Unlock()
+	link.bus.Publish(kind, data)
+	link.onEvent(kind)
 }

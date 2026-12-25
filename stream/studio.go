@@ -50,7 +50,10 @@ type Studio struct {
 	pictures      map[string][]byte
 	match         *matchState
 	obsProblem    string // Why this program cannot reach OBS, when it knows better than the Director.
+	practice      bool   // A match of the practice timer has started.
 	wasConnected  bool
+	wasStreaming  bool
+	cutOff        bool // OBS went away in the middle of a stream.
 	ready         bool // OBS has this program's own scene collection open.
 	built         string
 	arranged      string
@@ -190,8 +193,10 @@ func (studio *Studio) applyConfig() {
 			fms = address
 		}
 	}
+	// With somebody's own scenes open in OBS there is nothing of ours to record.
+	records := config.Fms.RecordMatches && studio.ready && !(studio.match != nil && studio.match.DrivesObs)
 	settings := obs.Settings{Enabled: true, Address: config.Obs.Address, Password: config.Obs.Password,
-		RecordMatches: config.Fms.RecordMatches && !(studio.match != nil && studio.match.DrivesObs), RecordAfterSec: 10}
+		RecordMatches: records, RecordAfterSec: 10}
 	studio.obsProblem = ""
 	if config.Obs.Password == "" && isLocal(config.Obs.Address) {
 		if folder, err := obsFolder(); err == nil {
@@ -274,7 +279,14 @@ func (studio *Studio) watchMatch(ctx context.Context) {
 	}
 	studio.lock.Lock()
 	studio.match = match
+	event := practiceEvent(studio.practice, match)
+	if event != "" {
+		studio.practice = event == "match.started"
+	}
 	studio.lock.Unlock()
+	if event != "" {
+		studio.fms.tell(event, match.Match, nil)
+	}
 	if match != nil && (before == nil || before.Address != match.Address || before.DrivesObs != match.DrivesObs) {
 		studio.applyConfig()
 	}
@@ -691,6 +703,11 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	studio.lock.Lock()
 	was := studio.wasConnected
 	studio.wasConnected = status.Connected
+	if status.Connected {
+		studio.wasStreaming, studio.cutOff = status.Streaming, false
+	} else if studio.wasStreaming {
+		studio.wasStreaming, studio.cutOff = false, true
+	}
 	if !status.Connected {
 		studio.ready, studio.replayReady, studio.health = false, false, health{}
 		studio.sound, studio.service = []soundInput{}, serviceState{}
@@ -724,6 +741,7 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 		}
 		_ = call(ask, "GetStreamServiceSettings", nil, &service)
 		studio.lock.Lock()
+		changed := studio.ready != (collections.Current == collectionName)
 		studio.ready = collections.Current == collectionName
 		if err == nil {
 			studio.sound = sound
@@ -733,6 +751,9 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 			studio.service.Name = service.Settings.Server
 		}
 		studio.lock.Unlock()
+		if changed {
+			studio.applyConfig()
+		}
 	}
 	studio.watchHealth(ask, status)
 

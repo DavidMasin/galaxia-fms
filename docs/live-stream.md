@@ -59,7 +59,8 @@ camera that goes off is left at once. Choosing a camera by hand turns it off.
 
 ![One camera, one with small ones, all cameras, and the title card](images/live-stream-layouts.jpg)
 
-- **The match**: the FMS's own audience display, or a small score strip, or nothing.
+- **The match**: the FMS's own audience display, or a small score strip, or nothing. In the field's normal mode, where
+  the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
   the names begin with `/Robot/`, and a unit given in the robot's code is taken over. A value that has not arrived, or a
@@ -99,6 +100,11 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 
 ## When something is wrong
 
+- **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go live
+  by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
+- **OBS asks about Safe Mode** after a crash: choose Normal Mode. In Safe Mode it has neither browser sources nor the
+  WebSocket server.
+- **The internet drops**: OBS connects again by itself, and the page says that it is trying.
 - **OBS not connected**: it is closed, or its WebSocket server is off. **Open OBS** does both, when OBS is closed.
 - **A camera is black in OBS**: if the page says that the receiver has no pages for OBS, the camera program is an older
   version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in

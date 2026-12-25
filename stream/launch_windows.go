@@ -50,6 +50,12 @@ func startObs(options ...string) error {
 	return startApart(command)
 }
 
+// inBackground keeps a program out of the way of everything else on this computer.
+func inBackground(command *exec.Cmd) {
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
+		CreationFlags: windows.CREATE_NO_WINDOW | windows.IDLE_PRIORITY_CLASS}
+}
+
 // startApart starts a program as if the person had opened it from the desktop. The camera program may have started this
 // one, and Windows then ends everything that this one started together with the camera program: OBS would go away in the
 // middle of a stream.

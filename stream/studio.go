@@ -65,6 +65,10 @@ type Studio struct {
 	service       serviceState
 	health        health
 	chapters      []chapter // Of the stream that runs, or of the last one.
+	activity      activityLog
+	films         string // The folder for films; empty for the usual one.
+	lastFilm      string
+	filmProblem   string
 	uploadRates   []float64 // Of the last test of the internet connection.
 	replaying     bool
 	replayReady   bool
@@ -98,7 +102,8 @@ type health struct {
 func NewStudio(path string) (*Studio, error) {
 	config, err := LoadConfig(path)
 	studio := &Studio{path: path, now: time.Now, config: config, robot: newRobot(), events: make(chan obs.Event, 64),
-		motions: map[string]*motion{}, pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
+		motions: map[string]*motion{}, activity: activityLog{},
+		pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
 	studio.receiver = newReceiver(config.Cameras.Address)
 	studio.fms = newFmsLink(studio.matchEvent)
 	studio.director = obs.NewDirector(studio.fms.bus)
@@ -121,6 +126,7 @@ func (studio *Studio) Run(ctx context.Context) {
 	running.Go(func() { studio.fms.run(ctx) })
 	running.Go(func() { every(ctx, time.Second, func() { studio.watchCameras(ctx) }) })
 	running.Go(func() { every(ctx, 500*time.Millisecond, func() { studio.watchMatch(ctx) }) })
+	running.Go(func() { every(ctx, 5*time.Second, func() { studio.watchFilms(ctx) }) })
 	running.Go(func() {
 		count := 0
 		every(ctx, time.Second, func() {
@@ -267,6 +273,7 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 		if studio.motions[name].add(pictures[i]) == nil {
 			studio.pictures[name] = pictures[i]
 			cameras[i].Activity = studio.motions[name].activity()
+			studio.activity.add(name, studio.now(), cameras[i].Activity)
 		}
 	}
 	studio.cameras = cameras
@@ -910,7 +917,8 @@ func (last health) next(now health, wanted int) health {
 	case now.DroppedPct > 10:
 		now.Verdict, now.Advice = "bad", fmt.Sprintf("The internet does not take %d kbit/s. Choose a lower quality.", wanted)
 	case now.SlowPct > 10:
-		now.Verdict, now.Advice = "bad", "This computer is too slow for the picture. Close other programs, or choose a lower quality."
+		now.Verdict, now.Advice = "bad", "This computer is too slow for the picture. Close other programs, or choose "+
+			"a lower quality."
 	case now.DroppedPct > 1:
 		now.Verdict, now.Advice = "poor", "The internet drops some pictures."
 	case now.SlowPct > 2:

@@ -235,6 +235,8 @@ type State struct {
 	Sound         []soundInput `json:"sound"`
 	Service       serviceState `json:"service"`
 	Health        health       `json:"health"`
+	LastFilm      string       `json:"last_film,omitempty"`
+	FilmProblem   string       `json:"film_problem,omitempty"`
 	Chapters      string       `json:"chapters,omitempty"`
 	Checks        []check      `json:"checks"`
 	Fms           fmsState     `json:"fms"`
@@ -275,15 +277,17 @@ func (studio *Studio) State() State {
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
 	state := State{
-		Obs: obsState{Connected: status.Connected, Installed: studio.obsThere || status.Connected, Version: status.ObsVersion, Problem: status.Problem,
+		Obs: obsState{Connected: status.Connected, Installed: studio.obsThere || status.Connected,
+			Version: status.ObsVersion, Problem: status.Problem,
 			Scene: status.Scene, Streaming: status.Streaming, Recording: status.Recording,
 			RecordingMatch: status.RecordingMatch, LastFile: status.LastFile},
 		Ready: studio.ready, Auto: studio.config.Auto.On, Replaying: studio.replaying, ReplayReady: studio.replayReady,
 		Cameras: append([]camera{}, studio.cameras...), CameraProblem: studio.cameraProblem,
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
-		Chapters: chapterText(studio.chapters),
-		Fms:      fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
-		Robot:    robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
+		Chapters: chapterText(studio.chapters), LastFilm: studio.lastFilm,
+		FilmProblem: studio.filmProblem,
+		Fms:         fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
+		Robot:       robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs

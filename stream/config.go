@@ -42,6 +42,7 @@ type Config struct {
 	Replay  ReplayConfig  `json:"replay"`
 	Title   TitleConfig   `json:"title"`
 	Quality string        `json:"quality"`
+	Films   bool          `json:"films"` // Make a short film of each match.
 	// How much later the overlay is shown, so that the clock and the score fit the picture, which takes this long to
 	// come from the camera.
 	OverlayDelayMs int `json:"overlay_delay_ms"`

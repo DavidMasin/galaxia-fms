@@ -184,6 +184,7 @@ function draw(latest) {
   replay.title = state.replay_ready ? "" : "Replays work while streaming or recording";
   byId("fms-state").textContent = (state.fms.connected ? "Connected to the FMS at " : "No FMS at ") + state.fms.address +
     (state.fms.drives_obs ? ". The FMS drives OBS itself, so it does the match recordings and scenes." : ".");
+  byId("last-film").textContent = state.film_problem || (state.last_film ? "Last film: " + state.last_film : "");
   byId("robot-state").textContent = state.robot.connected ? state.robot.problem || "The robot is connected." :
     (state.robot.problem || "Give a team number to read the robot's values.") + " Nothing is shown while it is off.";
   for (const row of byId("tiles").children) {

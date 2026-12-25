@@ -28,3 +28,7 @@ func startObs(options ...string) error {
 	}
 	return command.Process.Release()
 }
+
+// inBackground keeps a program out of the way of everything else. Only Windows has a way to say so beforehand; the
+// computer at the field runs Windows.
+func inBackground(*exec.Cmd) {}

@@ -83,6 +83,17 @@ camera that goes off is left at once. Choosing a camera by hand turns it off.
   a camera on the field's timer, or on a screen that shows it, and change it until both change together.
 - **Replays** come from OBS's replay buffer, up to 30 seconds back. They show what was on air, not another camera.
 
+## A short film of each match
+
+With **Make a short film of each match** (under **Match**, off at first) every match leaves a film of up to 90 seconds in
+`Videos\Galaxia films`. It shows the seconds around each score, foul and stop, taken from the cameras' own recordings,
+each from the camera with the most movement at that moment. A practice run without a score shows its liveliest moments.
+There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
+
+Making one takes the computer some work, so it happens at the lowest priority, and stops for a match, a stream, a
+recording or a replay to be made again afterwards. Matches of the last 24 hours are taken when it is turned on. It needs
+the `ffmpeg.exe` that the camera program brings, in the same folder.
+
 ## Who drives OBS
 
 Only one program changes OBS's scenes and records matches. The FMS can do it too

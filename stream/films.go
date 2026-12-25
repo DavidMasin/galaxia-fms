@@ -308,7 +308,8 @@ func (studio *Studio) busy() bool {
 	status := studio.director.Status()
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
-	return status.Streaming || status.Recording || studio.replaying || studio.match != nil && studio.match.Running
+	return status.Streaming || status.Recording || studio.replaying || studio.steers ||
+		studio.match != nil && studio.match.Running
 }
 
 func (studio *Studio) makeFilm(ctx context.Context, recording recording, receiver string) (string, error) {

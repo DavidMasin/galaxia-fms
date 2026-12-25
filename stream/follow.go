@@ -15,8 +15,9 @@ const (
 )
 
 type followStatus struct {
-	Connected bool      `json:"connected"`
-	Robot     []float64 `json:"robot"` // x, y in metres, and where it points; null until it is found.
+	Connected bool      `json:"connected"` // To a robot.
+	LookOnly  bool      `json:"look_only"` // It sends the robot nothing.
+	Robot     []float64 `json:"robot"`     // x, y in metres, and where it points; null until it is found.
 	Cameras   []struct {
 		Name  string    `json:"name"`
 		Place []float64 `json:"place"`
@@ -58,8 +59,8 @@ func preferNear(cameras []camera, nearness map[string]float64) []camera {
 
 func (studio *Studio) watchFollow(ctx context.Context) {
 	var nearness map[string]float64
-	if studio.Config().Auto.On {
-		var status followStatus
+	var status followStatus
+	if config := studio.Config(); config.Auto.On || config.Films {
 		data, err := studio.follow.get(ctx, "/status.json", 1<<20)
 		if err == nil && json.Unmarshal(data, &status) == nil {
 			nearness = status.nearness()
@@ -67,5 +68,6 @@ func (studio *Studio) watchFollow(ctx context.Context) {
 	}
 	studio.lock.Lock()
 	studio.nearness = nearness
+	studio.steers = status.Connected && !status.LookOnly
 	studio.lock.Unlock()
 }

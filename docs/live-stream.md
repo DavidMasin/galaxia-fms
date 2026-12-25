@@ -96,7 +96,7 @@ each from the camera with the most movement at that moment. A practice run witho
 There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
 
 Making one takes the computer some work, so it happens at the lowest priority, and stops for a match, a stream, a
-recording or a replay to be made again afterwards. Matches of the last 24 hours are taken when it is turned on. It needs
+recording or a replay to be made again afterwards. It also waits while the follow program can drive a robot. Matches of the last 24 hours are taken when it is turned on. It needs
 the `ffmpeg.exe` that the camera program brings, in the same folder.
 
 ## Who drives OBS

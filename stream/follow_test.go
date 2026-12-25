@@ -34,11 +34,14 @@ func TestTheCameraNearTheRobotIsPreferred(t *testing.T) {
 	assert.Equal(t, "near", pick(30, 30, "far"))
 	assert.Equal(t, "far", pick(5, 40, "near"), "near the robot, but it sees nothing")
 
+	assert.True(t, studio.steers, "films have to wait")
+
 	robot = "null"
 	studio.watchFollow(context.Background())
 	assert.Nil(t, studio.nearness)
 	assert.Equal(t, "far", pick(30, 60, "near"), "as without the follow program")
 	server.Close()
 	studio.watchFollow(context.Background())
+	assert.False(t, studio.steers)
 	assert.Nil(t, studio.nearness)
 }

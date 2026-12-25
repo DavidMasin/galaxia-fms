@@ -67,6 +67,7 @@ type Studio struct {
 	chapters      []chapter // Of the stream that runs, or of the last one.
 	activity      activityLog
 	follow        *receiver
+	steers        bool               // The follow program can drive a robot now.
 	nearness      map[string]float64 // How near each camera is to the robot, while that is known.
 	films         string             // The folder for films; empty for the usual one.
 	lastFilm      string

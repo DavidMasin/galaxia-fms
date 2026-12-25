@@ -634,7 +634,7 @@ repeat(async () => {
   const match = !!list.recording && !going;
   $("record").classList.toggle("on", going || match);
   $("record").disabled = match || recordBusy;
-  $("record").textContent = match ? "Recording the match" : going ? "Stop recording" : "Record";
+  $("record").textContent = match ? "Recording match" : going ? "Stop recording" : "Record";
   $("record").onclick = async () => {
     $("record").disabled = recordBusy = true;
     try {
@@ -650,9 +650,9 @@ $("clip").onclick = async () => {
   $("clip").disabled = true;
   try {
     await send("/recordings/clip", { seconds: 30 });
-    $("clip").textContent = "Saved to Recordings";
+    $("clip").textContent = "Saved";
   } catch (problem) { notice("The clip was not saved: " + problem.message); }
-  setTimeout(() => { $("clip").textContent = "Save the last 30 seconds"; $("clip").disabled = false; }, 2500);
+  setTimeout(() => { $("clip").textContent = "Save last 30 s"; $("clip").disabled = false; }, 2500);
 };
 
 repeat(async () => {

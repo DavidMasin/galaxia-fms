@@ -9,7 +9,8 @@
 </head>
 <body data-view="both">
 <header>
-  <h1><i class="logo"></i>Field cameras</h1>
+  <div id="top">
+  <h1><i class="logo"></i><span>Field cameras</span></h1>
   <nav id="views" aria-label="What to show">
     <button data-view="cameras">Cameras</button><button data-view="both">Cameras and map</button><button
       data-view="map">Map</button><button data-view="recordings" hidden>Recordings</button>
@@ -17,10 +18,9 @@
   <div id="match" hidden></div>
   <span class="space"></span>
   <a id="stream" href="http://localhost:8792" target="_blank" rel="noopener" hidden></a>
-  <button id="clip" class="quiet" hidden>Save the last 30 seconds</button>
+  <button id="clip" class="quiet" hidden>Save last 30 s</button>
   <button id="record" class="quiet" hidden></button>
-  <button id="add" class="quiet" hidden>Add a camera</button>
-  <button id="help" class="quiet" title="Keys and tips">Keys</button>
+  </div>
   <button id="stop" hidden title="Ends the driving by the cameras. The real stop is letting go of L1.">Stop the robot</button>
 </header>
 <div id="not-stopped" role="alert" hidden><b>Stop did not arrive.</b> Let go of L1, or disable the robot.
@@ -50,6 +50,8 @@
   <div id="track"><input id="when" type="range" min="0" max="120" step="0.1" value="120"
     aria-label="Look back over the last two minutes"><output id="ago">Live</output></div>
   <button id="live" class="main" hidden>Back to live</button>
+  <button id="add" class="quiet" hidden>Add a camera</button>
+  <button id="help" class="quiet" title="Keys and tips">Keys</button>
 </footer>
 <dialog id="dialog"></dialog>
 <script type="module" src="/page.js"></script>

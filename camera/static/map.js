@@ -114,7 +114,7 @@ export class FieldMap {
     if (!spots.length) return;
     const xs = spots.map(p => p.x), ys = spots.map(p => p.y);
     const left = Math.min(...xs), right = Math.max(...xs), low = Math.min(...ys), high = Math.max(...ys);
-    const k = Math.min((W - 90) / Math.max(right - left, 3), (H - 120) / Math.max(high - low, 3));
+    const k = Math.min((W - Math.min(90, W * .25)) / Math.max(right - left, 3), (H - Math.min(120, H * .35)) / Math.max(high - low, 3));
     const X = x => W / 2 + (x - (left + right) / 2) * k, Y = y => H / 2 + 8 - (y - (low + high) / 2) * k;
     const words = (text, x, y, size = 13) => {
       c.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;

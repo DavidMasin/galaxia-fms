@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,6 +68,41 @@ func TestCameras(t *testing.T) {
 	assert.False(t, view.Recording)
 	assert.Equal(t, []string{"The cameras' computer GALAXIA does not report any more."}, view.Problems)
 	assert.Len(t, view.Receivers[0].Recordings, 1)
+}
+
+func TestTheCamerasComputerGoesSilent(t *testing.T) {
+	now := time.Now()
+	reports := &cameraReports{now: func() time.Time { return now }}
+	report := func(missing string) cameraReport {
+		cameras := []reportedCamera{{Name: "a", Live: true}, {Name: "b", Live: true}, {Name: "spare", State: cameraOff}}
+		for i := range cameras {
+			cameras[i].Live = cameras[i].Live && cameras[i].Name != missing
+		}
+		return cameraReport{Computer: "GALAXIA", Cameras: cameras}
+	}
+	names := func(events []cameraEvent) (result []string) {
+		for _, event := range events {
+			result = append(result, fmt.Sprint(event.Camera, " ", event.Live))
+		}
+		return result
+	}
+	_, _ = reports.take("x", report(""))
+	events, _ := reports.take("x", report("b"))
+	assert.Equal(t, []string{"b false"}, names(events))
+	now = now.Add(cameraReceiverSilent - time.Second)
+	assert.Empty(t, reports.fallSilent("x"))
+	now = now.Add(time.Second)
+	events = reports.fallSilent("x")
+	assert.Equal(t, []string{"a false"}, names(events), "b was missing already, and the spare one is meant to be off")
+	assert.Equal(t, "The cameras' computer GALAXIA does not report any more.", events[0].Problem)
+	assert.Empty(t, reports.fallSilent("x"), "only once")
+
+	// It is back, with one camera that did not come back with it.
+	events, _ = reports.take("x", report("a"))
+	assert.Equal(t, []string{"b true"}, names(events))
+	events, _ = reports.take("x", report(""))
+	assert.Equal(t, []string{"a true"}, names(events))
+	assert.Empty(t, reports.fallSilent("unknown"))
 }
 
 func TestCameraReportsAreChecked(t *testing.T) {

@@ -94,6 +94,7 @@ type cameraReceiver struct {
 	Address  string    `json:"address"`
 	LastSeen time.Time `json:"lastSeen"`
 	Live     bool      `json:"live"`
+	silent   bool      // Its cameras were told to be gone since it reports no more.
 	Here     bool      `json:"here"` // Whoever asks is on this computer, the only one that can show the pictures.
 }
 
@@ -204,7 +205,8 @@ func (reports *cameraReports) take(address string, report cameraReport) ([]camer
 		}
 		for _, camera := range report.Cameras {
 			before, known := was[camera.Name]
-			if known && before.missing() != camera.missing() {
+			gone := before.missing() || previous.silent && before.State != cameraOff
+			if known && gone != camera.missing() {
 				events = append(events, cameraEvent{
 					Camera: camera.Name, Label: camera.title(), Live: camera.Live, Problem: camera.Problem,
 				})
@@ -216,6 +218,27 @@ func (reports *cameraReports) take(address string, report cameraReport) ([]camer
 	}
 	reports.receivers[address] = &cameraReceiver{cameraReport: report, Address: address, LastSeen: now}
 	return events, nil
+}
+
+// fallSilent gives the cameras that went away because the computer at the address has not reported for too long, once.
+func (reports *cameraReports) fallSilent(address string) []cameraEvent {
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	receiver := reports.receivers[address]
+	if receiver == nil || receiver.silent || reports.time().Sub(receiver.LastSeen) < cameraReceiverSilent {
+		return nil
+	}
+	receiver.silent = true
+	var events []cameraEvent
+	for _, camera := range receiver.Cameras {
+		// One that was missing before has been told.
+		if camera.State != cameraOff && !camera.missing() {
+			events = append(events, cameraEvent{
+				Camera: camera.Name, Label: camera.title(), Problem: receiver.silence(),
+			})
+		}
+	}
+	return events
 }
 
 // view is the cameras as somebody at the address sees them.
@@ -232,8 +255,7 @@ func (reports *cameraReports) view(viewer string) camerasView {
 		receiver.Recording = receiver.Recording && receiver.Live
 		view.Recording = view.Recording || receiver.Recording
 		if !receiver.Live {
-			view.Problems = append(view.Problems,
-				fmt.Sprintf("The cameras' computer %s does not report any more.", receiver.name()))
+			view.Problems = append(view.Problems, receiver.silence())
 		} else if receiver.Problem != "" {
 			view.Problems = append(view.Problems, receiver.Problem)
 		}
@@ -290,6 +312,11 @@ func (receiver *cameraReceiver) name() string {
 	return receiver.Address
 }
 
+// silence is what to say when the computer reports no more.
+func (receiver *cameraReceiver) silence() string {
+	return fmt.Sprintf("The cameras' computer %s does not report any more.", receiver.name())
+}
+
 // addCameraRoutes registers the page of the cameras.
 func (web *Web) addCameraRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /cameras", web.camerasPageHandler)
@@ -312,11 +339,19 @@ func (web *Web) apiCameraReportHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusBadRequest, "the report could not be read: "+err.Error())
 		return
 	}
-	events, err := web.cameras.take(clientAddress(r), report)
+	address := clientAddress(r)
+	events, err := web.cameras.take(address, report)
 	if err != nil {
 		writeJsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	web.publishCameras(events)
+	// Nobody may be looking when the reports end, so each one makes sure that this is noticed.
+	time.AfterFunc(cameraReceiverSilent, func() { web.publishCameras(web.cameras.fallSilent(address)) })
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (web *Web) publishCameras(events []cameraEvent) {
 	for _, event := range events {
 		kind := "camera.offline"
 		if event.Live {
@@ -324,7 +359,6 @@ func (web *Web) apiCameraReportHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		web.arena.Bus.Publish(kind, event)
 	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (web *Web) camerasPageHandler(w http.ResponseWriter, r *http.Request) {

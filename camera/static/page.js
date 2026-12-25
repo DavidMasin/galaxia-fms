@@ -7,6 +7,7 @@ import { Recordings } from "/recordings.js";
 const tiles = new Map();  // Camera's name -> its tile.
 let order = [];           // The names as they are shown.
 let big = kept.get("big", null), view = kept.get("view", "both");
+const guest = !["localhost", "127.0.0.1"].includes(location.hostname);  // Another computer may look and change nothing.
 let settings = false;     // Whether the receiver can change cameras.
 let stream = null, follow = null, seesProgram = false, corners = null, past = null;
 const trail = [];         // What the follow program said in the last two minutes, for the map while looking back.
@@ -148,7 +149,7 @@ class Tile {
     this.number.textContent = number < 10 ? number : "";
     this.number.hidden = number > 9;
     this.more.hidden = !settings;
-    this.toAir.hidden = !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
+    this.toAir.hidden = guest || !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
     const air = !!stream?.obs?.connected && stream.camera === camera.name;
     this.air.hidden = !air;
     this.air.textContent = stream?.obs?.streaming ? "On air" : "In OBS";
@@ -310,7 +311,13 @@ repeat(async () => {
   }
   $("empty").querySelector("h2").textContent = "Waiting for a camera";
   $("empty").querySelector("p").textContent = "Start the camera program on the computer that has one. It shows up here by itself.";
-  settings = list.cameras.some(camera => "state" in camera || "order" in camera);
+  settings = !guest && "computers" in list;
+  $("add").hidden = !settings;
+  const problems = (list.computers || []).filter(computer => computer.live && computer.problem);
+  $("problems").hidden = !problems.length;
+  $("problems").textContent = problems.map(computer => `${computer.name}: ${computer.problem}`).join(" ");
+  // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
+  for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
   const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name));
   const names = cameras.map(camera => camera.name);
   for (const [name, tile] of tiles) if (!names.includes(name)) { tile.player.stop(); tile.element.remove(); tiles.delete(name); }
@@ -331,28 +338,32 @@ repeat(async () => {
 
 async function change(camera) {
   const path = "/api/cameras/" + encodeURIComponent(camera.name);
-  const act = (text, what, method) => make("button", {
-    type: "button", className: method ? "danger" : "", onclick: async () => {
+  const act = (text, what) => make("button", {
+    type: "button", onclick: async () => {
       try {
-        await send(path, what, method);
+        await send(path, what);
         $("dialog").close();
       } catch (problem) { $("dialog").querySelector(".problem").textContent = problem.message; }
     },
   }, text);
-  const buttons = [camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }), act("Start it again", { restart: true })];
-  if (camera.kind === "network") buttons.push(act("Remove", {}, "DELETE"));
-  const facts = [["Model", camera.device], ["On", camera.computer || camera.from], ["Name for programs", camera.name],
+  const buttons = [];
+  // One that an older program sends says no kind, and cannot be told anything from here.
+  if (camera.kind) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
+  if (camera.kind && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
+  buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
+  const facts = [["Model", camera.device], ["Connected to", camera.computer || camera.from], ["Name for programs", camera.name],
                  ["Picture", camera.width && `${camera.width} × ${camera.height}`]].filter(([, value]) => value);
+  const was = order.indexOf(camera.name) + 1;
   await ask(camera.label || camera.name, [
     make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, key), make("dd", {}, value)])),
-    make("label", {}, "What to call it", make("input", { name: "label", value: camera.label || "", placeholder: camera.name, maxLength: 40 })),
-    make("label", {}, "Its place in the order", make("input", { name: "order", type: "number", min: 1, max: 99, value: order.indexOf(camera.name) + 1 })),
+    make("label", {}, "What to call it", make("input", { name: "label", value: camera.label || "", placeholder: camera.name, maxLength: 60 })),
+    make("label", {}, "Its place in the order", make("input", { name: "order", type: "number", min: 1, max: order.length, value: was })),
     make("div", { className: "buttons" }, ...buttons),
   ], {
     check: async form => {
       const label = form.get("label").trim(), place = Number(form.get("order"));
       if (label !== (camera.label || "")) await send(path, { label });
-      if (place !== order.indexOf(camera.name) + 1) {
+      if (place !== was) {
         // The others move over, so every camera gets its number.
         const names = order.filter(name => name !== camera.name);
         names.splice(Math.max(place - 1, 0), 0, camera.name);
@@ -361,6 +372,22 @@ async function change(camera) {
     },
   });
 }
+
+function remove(camera, path) {
+  $("dialog").close();
+  // After the first dialog's own end.
+  setTimeout(() => ask(`Remove ${camera.label || camera.name}?`, [make("p", {}, camera.kind === "network"
+    ? "Its address is forgotten. To have it back, add it again."
+    : "It leaves this page, the stream and the recordings. A camera that is plugged in can be added again on its own computer.")],
+    { yes: "Remove", danger: true, check: () => send(path, {}, "DELETE") }));
+}
+
+$("add").onclick = () => ask("Add a camera", [
+  make("p", {}, "A USB camera: plug it into a computer that runs the camera program. It shows up here by itself, or is added at http://localhost:8793 on that computer."),
+  make("p", {}, "A network camera, or a phone with a camera app: give its video address."),
+  make("label", {}, "Address", make("input", { name: "url", required: true, placeholder: "rtsp://10.0.100.60/stream" })),
+  make("label", {}, "Short name, if you want to choose it", make("input", { name: "name", pattern: "[a-z0-9][a-z0-9\\-]{0,29}", placeholder: "gate", title: "Small letters, digits and dashes" })),
+], { yes: "Add", check: form => send("/api/cameras", { url: form.get("url").trim(), name: form.get("name").trim() }) });
 
 // --- Looking back ---
 
@@ -514,6 +541,7 @@ repeat(async () => {
   missed = 0;
   follow = status;
   $("stop").hidden = !status;
+  document.body.classList.toggle("no-map", !status && !map.field);
   if (began) getJSON("/follow/field-map.json").then(field => map.setField(field), () => {});
   if (!status && seesProgram) { seesProgram = false; play(); }
   robot(status);
@@ -597,7 +625,7 @@ $("clip").onclick = async () => {
 
 repeat(async () => {
   stream = null;
-  try { stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
+  try { if (!guest) stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
   const link = $("stream");
   link.hidden = !stream;
   if (!stream) return 8000;
@@ -639,4 +667,5 @@ $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
 for (const button of $("views").children) button.onclick = () => show(button.dataset.view);
 new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
 document.addEventListener("visibilitychange", play);
+document.body.classList.toggle("guest", guest);
 show(["cameras", "both", "map"].includes(view) ? view : "both");

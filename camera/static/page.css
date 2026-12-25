@@ -8,10 +8,10 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
-  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
+  display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
   font: 15px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
 }
-body > header { grid-row: 1; } #notice { grid-row: 2; } #marking { grid-row: 3; } main { grid-row: 4; } footer { grid-row: 5; }
+body > header { grid-row: 1; } #notice { grid-row: 2; } #problems { grid-row: 3; } #marking { grid-row: 4; } main { grid-row: 5; } footer { grid-row: 6; }
 h1 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 h2 { font-size: 17px; margin: 0 0 6px; }
 p { margin: 0; }
@@ -44,12 +44,16 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 #match b { font-size: 20px; }
 #match .side { border-bottom: 3px solid var(--side); padding: 0 4px; }
 #notice { background: #5a1a1a; padding: 10px 16px; font-weight: 600; }
+#problems { background: #3b3010; color: #ffe2a8; padding: 8px 16px; }
 #marking { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #3b3010; }
 #marking p { flex: 1 1 340px; }
 
 #field { display: grid; gap: 10px; padding: 10px; }
 [data-view=both] #field { grid-template-columns: minmax(0, 1fr) minmax(300px, 32%); }
 [data-view=cameras] #side, [data-view=map] #cameras { display: none; }
+/* Nothing to draw: no follow program and no drawing from before. */
+[data-view=both].no-map #field { grid-template-columns: minmax(0, 1fr); }
+[data-view=both].no-map #side { display: none; }
 [data-view=recordings] #field, [data-view=recordings] #time { display: none; }
 #cameras { position: relative; overflow: hidden; }
 #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding: 20px; }
@@ -139,3 +143,5 @@ dialog dt { font-weight: 700; } dialog dd { margin: 0; }
   footer, #track { flex-wrap: wrap; } #track { flex-basis: 100%; order: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+/* Another computer that may only look. */
+.guest :is(#stop, #record, #clip, #stream, #drawing, #robot .buttons) { display: none !important; }

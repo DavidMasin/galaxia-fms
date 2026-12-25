@@ -11,6 +11,7 @@ import (
 
 // Device is a camera on this computer.
 type Device struct {
+	Kind Kind
 	ID   string // What ffmpeg opens.
 	Name string // What a person reads.
 }
@@ -19,17 +20,56 @@ type Device struct {
 func Devices(ffmpeg string) []Device {
 	if runtime.GOOS == "windows" {
 		// ffmpeg always ends this with an error, as "dummy" is no camera; the list is in what it says.
-		output, _ := exec.Command(ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy").
-			CombinedOutput()
+		command := exec.Command(ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy")
+		hideWindow(command)
+		output, _ := command.CombinedOutput()
 		return parseDirectShow(string(output))
 	}
-	// These names stay with the camera when the numbers of /dev/video* change. index0 is the picture; a camera's
-	// other entries carry only its data.
-	paths, _ := filepath.Glob("/dev/v4l/by-id/usb-*-video-index0")
+	return append(linuxDevices("/dev/v4l"), piDevices()...)
+}
+
+// linuxDevices lists the USB cameras below /dev/v4l. The names in by-id stay with the camera when the numbers of
+// /dev/video* change or it moves to another port. Two cameras of a model without serial numbers share one name there, so
+// the one that is hidden gets its port's name. index0 is the picture; a camera's other entries carry only its data.
+func linuxDevices(folder string) []Device {
 	devices := []Device{}
-	for _, path := range paths {
+	seen := map[string]bool{}
+	named, _ := filepath.Glob(filepath.Join(folder, "by-id", "usb-*-video-index0"))
+	ports, _ := filepath.Glob(filepath.Join(folder, "by-path", "*-usb*-video-index0"))
+	for _, path := range append(named, ports...) {
+		target, err := filepath.EvalSymlinks(path)
+		if err != nil || seen[target] {
+			continue
+		}
+		seen[target] = true
 		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "usb-"), "-video-index0")
-		devices = append(devices, Device{ID: path, Name: strings.ReplaceAll(name, "_", " ")})
+		devices = append(devices, Device{Kind: KindUSB, ID: path, Name: strings.ReplaceAll(name, "_", " ")})
+	}
+	return devices
+}
+
+var piCamera = regexp.MustCompile(`(?m)^(\d+) : (\S+) \[`)
+
+// piDevices lists the cameras on a Raspberry Pi's own camera connectors.
+func piDevices() []Device {
+	for _, program := range []string{"rpicam-hello", "libcamera-hello"} {
+		if path, err := exec.LookPath(program); err == nil {
+			output, _ := exec.Command(path, "--list-cameras").CombinedOutput()
+			return parsePiCameras(string(output))
+		}
+	}
+	return nil
+}
+
+func parsePiCameras(output string) []Device {
+	devices := []Device{}
+	for _, match := range piCamera.FindAllStringSubmatch(output, -1) {
+		// libcamera lists USB cameras too, with the port they are on.
+		line := output[strings.Index(output, match[0]):]
+		if line, _, _ = strings.Cut(line, "\n"); strings.Contains(line, "/usb@") {
+			continue
+		}
+		devices = append(devices, Device{Kind: KindPi, ID: match[1], Name: "Pi camera " + match[2]})
 	}
 	return devices
 }
@@ -57,7 +97,7 @@ func parseDirectShow(output string) []Device {
 				isCamera = false
 			}
 			if isCamera {
-				devices = append(devices, Device{ID: match[1], Name: match[1]})
+				devices = append(devices, Device{Kind: KindUSB, ID: match[1], Name: match[1]})
 			}
 		}
 	}

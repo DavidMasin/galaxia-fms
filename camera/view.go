@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,7 +15,7 @@ import (
 	"time"
 )
 
-// What the page shows beside the live video, all for this computer only: ServeHTTP lets nobody else get here.
+// What the page shows beside the live video. ServeHTTP lets only this computer and the listed viewers get here.
 //
 //	/                          the page: cameras, live map, the follow program, looking back
 //	/view/<name>, /view/all   one camera, or all of them, and nothing else: for OBS (also as /watch/)
@@ -167,6 +168,11 @@ func (receiver *Receiver) askFollow(w http.ResponseWriter, r *http.Request, path
 		(path == "/status.json" || path == "/field-map.json" || strings.HasPrefix(path, "/picture/"))
 	if !get && !(r.Method == http.MethodPost && path == "/act") {
 		http.NotFound(w, r)
+		return
+	}
+	// Others may be let in to look, but not to steer.
+	if address, err := netip.ParseAddrPort(r.RemoteAddr); !get && (err != nil || !address.Addr().Unmap().IsLoopback()) {
+		http.Error(w, "the robot can only be steered on the computer that receives the cameras", http.StatusForbidden)
 		return
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, "http://"+receiver.followAddress+path,

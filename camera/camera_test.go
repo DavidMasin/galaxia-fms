@@ -133,8 +133,8 @@ func TestParseDirectShow(t *testing.T) {
 		"[dshow @ 000001]   Alternative name \"@device_cm_4\"\r\n" +
 		"[in#0 @ 000002] Error opening input: Immediate exit requested\r\n"
 	assert.Equal(t, []Device{
-		{ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
-		{ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
 	}, parseDirectShow(output))
 }
 
@@ -331,6 +331,21 @@ func TestReceiverAsksTheFollowProgram(t *testing.T) {
 	assert.Equal(t, "POST /act application/json "+stop, asked[0])
 
 	assert.Equal(t, http.StatusForbidden, ask("POST", "/follow/act", "10.0.100.5", "application/json", stop))
+	// A computer that may look may not steer the robot.
+	receiver.Viewers, _ = ParseViewers("10.0.100.5")
+	r := httptest.NewRequest("GET", "/follow/status.json", nil)
+	r.RemoteAddr, r.Host = "10.0.100.5:5000", "10.0.100.20:8791"
+	recorder := httptest.NewRecorder()
+	receiver.ServeHTTP(recorder, r)
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	r = httptest.NewRequest("POST", "/follow/act", strings.NewReader(stop))
+	r.RemoteAddr, r.Host = "10.0.100.5:5000", "10.0.100.20:8791"
+	r.Header.Set("Content-Type", "application/json")
+	recorder = httptest.NewRecorder()
+	receiver.ServeHTTP(recorder, r)
+	assert.Equal(t, http.StatusForbidden, recorder.Code)
+	assert.Len(t, asked, 4)
+	asked = asked[:3]
 	assert.Equal(t, http.StatusNotFound, ask("GET", "/follow/", here, "", ""))
 	assert.Equal(t, http.StatusNotFound, ask("POST", "/follow/status.json", here, "application/json", "{}"))
 	assert.Len(t, asked, 3)

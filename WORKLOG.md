@@ -3196,3 +3196,8 @@ The first dry run (somebody holds L1, the program only looks) showed four things
 top of the picture was missed when the arm was bent; a spot near the edge of the area was refused; one camera alone
 misjudged a spot 5 m away by 4 m, so then it asks for a nearer one; and a hand that reached into a second camera's
 picture counted as an obstacle.
+
+The second dry run: both hands up were once read as one hand, so it followed instead of stopping. Now any raised hand
+stops a robot that drives, and it has to come down before it means anything again. Goals near an inward corner of the
+area could end up outside it (`pull_inside`), and the floor under the robot at the start stayed an obstacle when the
+robot drove off slowly.

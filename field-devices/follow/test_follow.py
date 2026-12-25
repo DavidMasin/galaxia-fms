@@ -298,6 +298,20 @@ class Arm(unittest.TestCase):
         self.assertEqual(drive.Limits().turn_speed, 1.2)
         self.assertLess(drive.Limits(speed=0.3).turn_speed, 0.5)
 
+    def test_goals_are_inside_the_real_area(self):
+        area = [[4.01, 5.02], [7.16, 4.93], [7.77, 4.24], [9.89, 4.25], [9.93, 3.40], [10.78, 3.36], [10.82, 0.33],
+                [10.64, -0.93], [10.95, -2.34], [7.51, -2.29], [6.67, -1.58], [5.40, -1.06], [4.31, -0.94]]
+        driver, accepted = drive.Driver(area, drive.Limits(reach=0.9)), 0
+        for x in np.arange(2, 13, 0.3):
+            for y in np.arange(-4, 7, 0.3):
+                if driver.go((x, y)):
+                    accepted += 1
+                    self.assertTrue(drive.has_room(driver.goal.spot, area, driver.limits.edge - 1e-6)[0], (x, y))
+                else:
+                    self.assertFalse(drive.inside((x, y), area))
+        self.assertGreater(accepted, 400)
+        self.assertFalse(drive.Driver([[0, 0], [2, 0], [2, 2], [0, 2]], drive.Limits(reach=0.9)).go((1, 1)))
+
     def test_a_spot_near_the_edge_is_not_refused(self):
         driver = drive.Driver([[0, 0], [6, 0], [6, 6], [0, 6]], drive.Limits(reach=0.9))
         for spot, goes in ((0.1, 3), True), ((5.8, 5.8), True), ((-0.3, 3), True), ((-1.0, 3), False):
@@ -346,6 +360,8 @@ class Whole(unittest.TestCase):
         self.assertLess(np.linalg.norm(field.place - spot), 0.7)
         self.assertGreater(field.nearest, 0.85)
         # Both hands stop it at once.
+        body.right = "hang"
+        field.run(1)
         body.right = "up"
         field.run(1.5)
         body.right = "hang"
@@ -368,6 +384,25 @@ class Whole(unittest.TestCase):
     def stands(self, field, within):
         field.run(within)
         self.assertLess(np.linalg.norm(field.velocity[:2]), 0.02, field.brain.says)
+
+    def test_one_hand_stops_it_too(self):
+        """Of two raised hands only one may be seen. It once took that for "follow me"."""
+        for command in "follow", "go":
+            field, body = self.following()
+            if command == "go":
+                field.brain.go(field.now, np.array([1.0, 1.0]), "Going there.")
+            body.right = "up"
+            self.stands(field, 1.6)
+            self.assertEqual(field.brain.driver.goal.mode, drive.WAIT)
+            field.run(3)  # Still up: that is no new command.
+            self.assertEqual(field.brain.driver.goal.mode, drive.WAIT, command)
+            body.right = "hang"
+            field.run(1)
+            body.right = "up"
+            field.run(1.6)
+            self.assertEqual(field.brain.driver.goal.mode, drive.FOLLOW)
+            field.run(2)  # The hand that started it does not stop it.
+            self.assertEqual(field.brain.driver.goal.mode, drive.FOLLOW)
 
     def test_letting_go_stops_and_stays_stopped(self):
         field, _ = self.following()

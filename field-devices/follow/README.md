@@ -13,7 +13,7 @@ again does not continue the drive: give the command again. Moving a stick takes 
 
 | Do this | Or say | The robot |
 |---------|--------|-----------|
-| One hand up for a second | "Robot, follow me" | follows you, 1.5 m away |
+| One hand up for a second | "Robot, follow me" | follows you, about 2 m away |
 | Point at the floor for a second, once it follows you | "Robot, drive here" while you point | goes there and waits |
 | | "Robot, come here" | comes to you once |
 | Both hands up (anyone) | "Stop" | stops |
@@ -22,7 +22,9 @@ again does not continue the drive: give the command again. Moving a stick takes 
 One pointing counts once: lower the arm before you point again. Pointing goes along the line from your eye to your
 fingertip.
 
-It drives at up to 0.8 m/s, slows down from 2.4 m to a person, and never drives towards anyone nearer than 1.15 m. It
+It drives at up to 0.8 m/s, slows down for people, and never drives towards anyone nearer than about 0.7 m from the tip
+of its arm. That needs `robot_reach` in follow.json, from the robot's middle to the tip of what sticks out: **set it to the
+furthest the arm can go.** The robot
 stops when it loses the person, the robot, a camera or the connection. It stays inside the area that you mark.
 
 ## Set up

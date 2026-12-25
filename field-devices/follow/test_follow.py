@@ -221,6 +221,59 @@ class Lost(unittest.TestCase):
         self.assertGreater(finder.unseen(now)[1], 0.1)
 
 
+class Arm(unittest.TestCase):
+    def finder(self):
+        finder = Finder()
+        finder.turn, finder.shift, finder.reach = 0.0, np.zeros(2), 0.9
+        finder.cameras = {"one": (-3.0, 0.5, 3.5), "side": (1.0, 7.0, 3.5)}
+        return finder
+
+    def test_the_arm_is_not_in_its_way(self):
+        finder = self.finder()
+        for i in range(300):
+            now, x = i * 0.05, i * 0.01
+            finder.odometry(now, x, 0.0, 0.0)
+            if i > 10:
+                late = finder.own_place(now - 0.2)
+                # As it was on the real field: seen from the side, the arm seems to stand beside the robot.
+                for name, arm in ("one", (1.2, 0.0)), ("side", (0.57, -0.82)):
+                    self.assertEqual(finder.things(now, name, [(late, 0.8, False), (late + arm, 0.32, False)]), [], name)
+
+    def test_a_box_in_front_is(self):
+        finder, box = self.finder(), np.array([3.0, 0.1])
+        for i in range(210):
+            now, x = i * 0.05, i * 0.01
+            finder.odometry(now, x, 0.0, 0.0)
+            if i > 10:
+                late = finder.own_place(now - 0.2)
+                self.assertEqual(len(finder.things(now, "one", [(late, 0.8, False), (box, 0.3, False)])), 1, x)
+
+    def test_a_box_that_comes_out_from_behind_it(self):
+        """Only seen once the robot is near: it counts as soon as the robot has moved on a little."""
+        finder, box, seen = self.finder(), np.array([3.0, 0.1]), {}
+        for i in range(300):
+            now, x = i * 0.05, 2.0 + max(0, 100 - i) * -0.01 + max(0, i - 200) * -0.01
+            finder.odometry(now, x, 0.0, 0.0)
+            if i > 105:
+                late = finder.own_place(now - 0.2)
+                seen[round(x, 2)] = len(finder.things(now, "one", [(late, 0.8, False), (box, 0.3, False)]))
+        self.assertEqual(seen[1.5], 1)
+
+    def test_keeps_the_arm_away_from_people(self):
+        limits = drive.Limits(reach=0.9)
+        self.assertGreater(limits.person_stop - limits.reach, 0.7)
+        body = pretend.Body((2.2, 1.2), looks=math.pi)
+        field = Field(bodies=[body])
+        field.brain.driver.limits = limits
+        field.brain.finder.reach = 0.9
+        field.brain.finder.cameras = {name: camera.position for name, camera in field.cameras.items()}
+        field.find_robot()
+        field.brain.heard(field.now, "follow")
+        field.run(8)
+        self.assertGreater(field.nearest, 1.6)
+        self.assertLess(np.linalg.norm(field.place - body.place), 2.4)
+
+
 class Area(unittest.TestCase):
     def test_corners(self):
         ring = [[math.cos(a) * 2, math.sin(a) * 2] for a in np.linspace(0, math.tau, 40, endpoint=False)]

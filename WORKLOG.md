@@ -3187,3 +3187,7 @@ Later the same evening the robot was drawn 2 m and 28 degrees away from where it
 for the robot and pulled the place and the direction along. Now what stays put while the robot drives is never used, a
 direction that no longer fits starts the search again, so does a lost robot that is driven on, and a small jump of the
 gyro is noticed. The page takes up to 100 corners of the area and says what is wrong with them.
+
+The robot's arm (0.65 m in front of its middle, 0.25 m above the floor) showed up as a thing on the carpet beside the
+robot, and the distances to people did not know of it. Now `robot_reach` in follow.json widens every distance, and what
+a camera sees where the arm must appear is not an obstacle, unless it was there while the robot was elsewhere.

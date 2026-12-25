@@ -144,6 +144,9 @@ class Finder:
     def __init__(self):
         self.driven = collections.deque(maxlen=6000)  # (time, x, y, turn) as the robot says.
         self.lag = {}  # How old a camera's picture is when it comes.
+        self.spots = []  # Where something was seen: [place, last seen, {the robot's own places then: how often}]
+        self.radius = self.reach = 0.42  # From the robot's middle to its side, and to the tip of its arm in front.
+        self.cameras = {}  # Name -> where it hangs, (x, y, z).
         self.forget("Drive the robot around by hand where a camera sees it, until I find it.")
 
     def forget(self, why):
@@ -223,7 +226,10 @@ class Finder:
                     continue
             if (lost or not self.found) and not unsure and 0.4 < width < 1.8:
                 (self.others if lost else self.sightings).append((now, camera, place, own))
+            if self.found and self.is_arm(camera, place, width, expected, own, now):
+                continue
             others.append((place, width))
+        self.spots = [spot for spot in self.spots if now - spot[1] < self.MEMORY]
         self.sightings = [s for s in self.sightings if now - s[0] < self.MEMORY]
         self.others = [s for s in self.others if now - s[0] < self.MEMORY] if lost and not best else []
         if best:
@@ -237,6 +243,38 @@ class Finder:
             else:
                 self.search(now, self.others if lost else self.sightings)
         return others
+
+    def is_arm(self, camera, place, width, middle, own, now):
+        """Whether this is the robot's own arm, seen apart from the rest of it. The arm shows up beside the robot
+        only when the robot is there; anything else in that spot was already there while the robot was elsewhere, or
+        is still there once the robot has driven on a little."""
+        here = (round(own[0] / 0.2), round(own[1] / 0.2))
+        spot = next((s for s in self.spots if np.linalg.norm(s[0] - place) < 0.15), None)
+        if spot is None:
+            spot = [place, now, {}]
+            self.spots.append(spot)
+        spot[1] = now
+        spot[2][here] = spot[2].get(here, 0) + 1
+        if self.reach <= 0.5 or width > 0.6 or camera not in self.cameras:
+            return False
+        # The arm hangs above the floor. The camera sees it before floor that is further away, on any side of the robot.
+        ahead, left, high = (part.ravel() for part in np.meshgrid(
+            np.arange(0.35, self.reach + 0.01, 0.1), (-0.3, 0, 0.3), np.arange(0.05, 0.56, 0.05)))
+        arm = turned((ahead, left), self.pose()[1]).T + middle
+        eye = np.asarray(self.cameras[camera], float)
+        away = arm - eye[:2]
+        away /= np.linalg.norm(away, axis=1)[:, None]
+        seen = eye[:2] + (arm - eye[:2]) * (eye[2] / (eye[2] - high))[:, None] + away * self.radius
+        if np.linalg.norm(seen - place, axis=1).min() > 0.3:
+            return False
+        # The arm moves as far as the robot does, so it is in about the same spot only where the robot is too.
+        there = 0
+        for s in self.spots:
+            apart = np.linalg.norm(s[0] - place)
+            if apart < 0.35:
+                there += sum(n for (x, y), n in s[2].items()
+                             if math.hypot(x * 0.2 - own[0], y * 0.2 - own[1]) > apart + 0.35)
+        return there < 3
 
     def stays(self, place, own):
         """Whether something was seen in this same spot while the robot was somewhere else, so that it is not the robot."""

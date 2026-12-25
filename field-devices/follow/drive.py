@@ -20,6 +20,15 @@ class Limits:
     person_slow: float = 2.4  # and slows down from here.
     edge: float = 0.65  # From the middle of the robot to the edge of its area.
     radius: float = 0.42  # From the middle of the robot to its side.
+    reach: float = 0.42  # From the middle of the robot to the tip of what sticks out of it, such as its arm.
+
+    def __post_init__(self):
+        # The robot turns, so its arm can point anywhere.
+        self.reach = max(self.reach, self.radius)
+        self.person_stop = max(self.person_stop, self.reach + 0.73)
+        self.person_slow = max(self.person_slow, self.person_stop + 1.25)
+        self.follow_distance = max(self.follow_distance, self.person_stop + 0.35)
+        self.edge = max(self.edge, self.reach + 0.23)
 
 
 @dataclass
@@ -198,7 +207,7 @@ class Driver:
             for spot in (np.asarray(person, float), np.asarray(person, float) + np.asarray(speed, float) * 0.4):
                 keep.append((spot - place, limits.person_stop, limits.person_slow, True))
         for thing, width in world.things:
-            stop = limits.radius + min(width, 1.5) / 2 + 0.3
+            stop = limits.reach + min(width, 1.5) / 2 + 0.3
             keep.append((np.asarray(thing, float) - place, stop, stop + 1.0, True))
         for near in nearest_edges(place, self.area):
             keep.append((near - place, limits.edge - 0.05, limits.edge + 0.75, False))

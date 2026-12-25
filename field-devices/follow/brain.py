@@ -16,6 +16,7 @@ class Brain:
 
     def __init__(self, area, limits=None, say=lambda text: None):
         self.people, self.finder, self.driver = People(), Finder(), drive.Driver(area, limits)
+        self.finder.radius, self.finder.reach = self.driver.limits.radius, self.driver.limits.reach
         self.things, self.pictures = {}, {}  # Camera -> its things; -> when its last picture came.
         self.leader, self.leader_place = None, None
         self.held, self.odometry_at = False, -np.inf

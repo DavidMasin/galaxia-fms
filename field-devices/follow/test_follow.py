@@ -332,5 +332,20 @@ class DrawnField(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checked_map({"perimeter": corners, "cameras": {}})
 
+
+class Page(unittest.TestCase):
+    def test_status_with_a_person_and_a_thing(self):
+        import threading
+        from follow import Program
+        field = Field(bodies=[pretend.Body((1.0, 0.5))])
+        field.run(2)
+        program = Program.__new__(Program)
+        program.lock, program.brain, program.cameras = threading.Lock(), field.brain, field.cameras
+        program.look_only, program.voice, program.speed, program.velocity = True, "off", 5.0, (0, 0, 0)
+        program.spoken = []
+        # As the real Things gives them, with more than the page needs.
+        program.brain.things = {name: [(np.array([2.0, 1.0]), 0.8, None, None)] for name in field.cameras}
+        self.assertEqual(program.status()["things"][0], [2.0, 1.0, 0.8])
+
 if __name__ == "__main__":
     unittest.main()

@@ -186,7 +186,7 @@ class Program:
                 "area": brain.driver.area.tolist() if brain.driver.area is not None else None,
                 "people": [{"number": p.number, "place": p.at(now).tolist(), "leader": p.number == brain.leader}
                            for p in brain.people.all if now - p.seen < 1],
-                "things": [[*map(float, place), float(width)] for those in brain.things.values() for place, width in those],
+                "things": [[*map(float, place), float(width)] for those in brain.things.values() for place, width, *_ in those],
                 "cameras": [{"name": name, "place": camera.position[:2].tolist(), "live": name in brain.pictures and
                              now - brain.pictures[name] < 1} for name, camera in self.cameras.items()],
                 "log": brain.log[-8:], "spoken": self.spoken[-5:],

@@ -20,7 +20,10 @@ var firewallNeeds = []struct {
 // lets says whether Windows' firewall lets others reach a program, from its rules as the registry has them, such as
 // v2.32|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=C:\a.exe|Name=a|. What netsh prints is in the
 // language of Windows. A block is stronger than a permission, and Windows makes one when its question is not answered.
-func lets(rules []string, program string) bool {
+//
+// A person who answers it allows one kind of network, public or private. That does until Windows takes the network for
+// the other kind, so everywhere asks for more.
+func lets(rules []string, program string, everywhere bool) bool {
 	open := make([]bool, len(firewallNeeds))
 	for _, rule := range rules {
 		fields := map[string][]string{}
@@ -39,9 +42,12 @@ func lets(rules []string, program string) bool {
 			return false
 		}
 		for i, need := range firewallNeeds {
-			// Without a profile it holds on every kind of network.
-			if is("Action", "Allow") && is("Protocol", need.number) && len(fields["Profile"]) == 0 &&
-				!slices.ContainsFunc(need.ports, func(port string) bool { return !slices.Contains(fields["LPort"], port) }) {
+			// Without ports it is for all of them, and without a profile for every kind of network.
+			ports := fields["LPort"]
+			hasPorts := len(ports)+len(fields["LPort2_10"]) == 0 ||
+				!slices.ContainsFunc(need.ports, func(port string) bool { return !slices.Contains(ports, port) })
+			if is("Action", "Allow") && is("Protocol", need.number) && hasPorts &&
+				(!everywhere || len(fields["Profile"]) == 0) {
 				open[i] = true
 			}
 		}

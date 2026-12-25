@@ -46,6 +46,8 @@ type CameraSettings struct {
 	Allowed bool `json:"allowed"`
 	// MovedAt is when adopt last took a camera on another port for this one.
 	MovedAt time.Time `json:"moved_at,omitzero"`
+	// Locked is what the camera's exposure and focus are kept at; empty while it chooses by itself.
+	Locked Controls `json:"locked,omitempty"`
 }
 
 // SettingsFolder is where the camera program keeps its settings and its log.

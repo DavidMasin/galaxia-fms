@@ -329,7 +329,7 @@ func (agent *Agent) reconcile(ctx context.Context) {
 			continue
 		}
 		sender := &Sender{Name: name, Servers: servers, FFmpeg: agent.FFmpeg, Rate: agent.settings.Rate,
-			Source: source}
+			Source: source, Began: func() { agent.began(name) }}
 		sender.setState(StateStarting, "")
 		cameraContext, cancel := context.WithCancel(ctx)
 		one := &runningCamera{sender: sender, cancel: cancel, done: make(chan struct{}), servers: servers}
@@ -394,6 +394,8 @@ type ReportCamera struct {
 	Device string `json:"device"`
 	// MovedAt is when it was last found on another port.
 	MovedAt time.Time `json:"moved_at,omitzero"`
+	Locked  bool      `json:"locked,omitempty"`
+	CanLock bool      `json:"can_lock,omitempty"`
 	SenderState
 }
 
@@ -403,6 +405,7 @@ type Command struct {
 	Camera  string `json:"camera"`
 	On      *bool  `json:"on,omitempty"`
 	Restart bool   `json:"restart,omitempty"`
+	Lock    *bool  `json:"lock,omitempty"` // Keep the exposure and focus as they are now, or let the camera choose.
 	Remove  bool   `json:"remove,omitempty"`
 	AddURL  string `json:"add_url,omitempty"`
 }
@@ -415,7 +418,8 @@ func (agent *Agent) report() Report {
 	for _, camera := range agent.settings.Cameras {
 		if camera.Allowed {
 			report.Cameras = append(report.Cameras, ReportCamera{Name: camera.Name, Kind: camera.Kind,
-				Device: camera.Device, MovedAt: camera.MovedAt, SenderState: agent.state(camera)})
+				Device: camera.Device, MovedAt: camera.MovedAt,
+				Locked: len(camera.Locked) > 0, CanLock: lockable(camera.Kind), SenderState: agent.state(camera)})
 		}
 	}
 	return report
@@ -490,6 +494,9 @@ func (agent *Agent) Do(command Command) error {
 		}
 		return errors.New("this camera is not running")
 	}
+	if command.Lock != nil {
+		return agent.lockCamera(command.Camera, *command.Lock)
+	}
 	return agent.Change(func(settings *Settings) error {
 		camera := settings.camera(command.Camera)
 		if camera == nil || !camera.Allowed {
@@ -510,6 +517,56 @@ func (agent *Agent) Do(command Command) error {
 		}
 		return nil
 	})
+}
+
+// lockCamera keeps a camera's exposure and focus at what they are now, or lets it choose them by itself again.
+func (agent *Agent) lockCamera(name string, on bool) error {
+	agent.mutex.Lock()
+	camera := CameraSettings{}
+	if one := agent.settings.camera(name); one != nil {
+		camera = *one
+	}
+	running := agent.running[name]
+	agent.mutex.Unlock()
+	if !lockable(camera.Kind) {
+		return errNoControls
+	}
+	var locked Controls
+	if on {
+		// Without pictures it has chosen nothing yet.
+		if running == nil || running.sender.State().State != StateLive {
+			return errors.New("the camera gives no picture now, so there is nothing to keep")
+		}
+		var err error
+		if locked, err = lockNow(camera.ID); err != nil {
+			return err
+		}
+	} else if err := unlock(camera.ID); err != nil {
+		return err
+	}
+	log.Printf("%s: locked %v", name, locked)
+	return agent.Change(func(settings *Settings) error {
+		if one := settings.camera(name); one != nil {
+			one.Locked = locked
+		}
+		return nil
+	})
+}
+
+// began locks a camera again that has begun to give pictures: it may have been without power.
+func (agent *Agent) began(name string) {
+	agent.mutex.Lock()
+	camera := CameraSettings{}
+	if one := agent.settings.camera(name); one != nil {
+		camera = *one
+	}
+	agent.mutex.Unlock()
+	if len(camera.Locked) == 0 || !lockable(camera.Kind) {
+		return
+	}
+	if err := lockAgain(camera.ID, camera.Locked); err != nil {
+		log.Printf("%s: %v", name, err)
+	}
 }
 
 // AddNetworkCamera adds a camera that is reached by an address. The name is optional.

@@ -109,6 +109,8 @@ type tape struct {
 	name   string
 	start  []byte
 	pieces []tapePiece
+	times  pictureTimes
+	clock  lateness // Says when a picture was taken, also when it came late.
 }
 
 func (tape *tape) add(at time.Time, data []byte) {
@@ -242,6 +244,7 @@ func (recorder *Recorder) follow(name string, stream *videoStream) {
 			return
 		}
 		tape := &tape{name: name, start: start}
+		tape.times.newest(start)
 		recorder.mutex.Lock()
 		recorder.tapes[name] = tape
 		for _, session := range recorder.sessions {
@@ -269,6 +272,9 @@ func (recorder *Recorder) take(tape *tape, data []byte) {
 		return // The camera began a new video before this one was known to be over.
 	}
 	now := recorder.now()
+	if picture, ok := tape.times.newest(data); ok {
+		tape.clock.came(now, picture)
+	}
 	tape.add(now, data)
 	for _, session := range recorder.sessions {
 		recorder.write(session, tape.name, now, data)
@@ -315,8 +321,7 @@ func (recorder *Recorder) write(session *session, name string, at time.Time, dat
 	}
 	camera := writing.camera
 	if camera.Bytes == 0 {
-		// What is in the piece was seen before it came.
-		camera.StartsAt = at.Sub(session.Started).Seconds() - pieceSeconds(recorder.tapes[name], data)
+		camera.StartsAt = recorder.tapes[name].taken(at, data).Sub(session.Started).Seconds()
 		camera.Problem = ""
 		session.changed = true
 	}
@@ -344,31 +349,20 @@ func (recorder *Recorder) broken(writing *writing, err error) {
 	recorder.fail("Could not record " + writing.camera.Name + ": " + err.Error())
 }
 
-// pieceSeconds is how long a piece of a camera's video lasts.
-func pieceSeconds(tape *tape, data []byte) float64 {
-	boxes, err := splitBoxes(tape.start)
-	if err != nil {
-		return 0
+// taken is when the camera took the first picture of a piece that came at a moment. The marks in a recording are about
+// that, and cameras whose videos come with different delays are in step with each other.
+func (tape *tape) taken(came time.Time, data []byte) time.Time {
+	start := fields{data: inside(data, "moof", "traf", "tfdt")}
+	version := start.uint32() >> 24
+	at := uint64(start.uint32())
+	if version == 1 {
+		at = at<<32 | uint64(start.uint32())
 	}
-	var defaults sampleDefaults
-	var scale float64
-	for _, box := range boxes {
-		if box.kind == "moov" {
-			scale = float64(timescale(boxAt(box.data, "trak", "mdia", "mdhd")))
-			extends := fields{data: boxAt(box.data, "mvex", "trex")}
-			extends.skip(12)
-			defaults = sampleDefaults{extends.uint32(), extends.uint32(), extends.uint32()}
-		}
+	if start.short || tape.times.perSecond == 0 || tape.clock.zero.IsZero() {
+		return came
 	}
-	samples, err := readMoof(boxAt(data, "moof"), 0, defaults)
-	if err != nil || scale == 0 {
-		return 0
-	}
-	var units uint64
-	for _, picture := range samples {
-		units += uint64(picture.duration)
-	}
-	return float64(units) / scale
+	picture := time.Duration(float64(at) / float64(tape.times.perSecond) * float64(time.Second))
+	return tape.clock.zero.Add(picture - leastLate)
 }
 
 // end closes the file of a camera in a recording.

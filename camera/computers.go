@@ -103,6 +103,7 @@ func (receiver *Receiver) takeReport(w http.ResponseWriter, r *http.Request, fro
 		one.computerID, one.Computer = report.ID, report.Name
 		one.Kind, one.Device = camera.Kind, camera.Device
 		one.reported = camera.SenderState
+		one.Locked, one.CanLock = camera.Locked, camera.CanLock
 		// What was still on its way when it was turned off can take a moment.
 		if camera.State == StateOff && one.Live && known.lastSeen.Sub(one.LastSeen) > 2*time.Second {
 			receiver.dark(one)
@@ -286,6 +287,7 @@ type change struct {
 	Order    *int    `json:"order"`
 	On       *bool   `json:"on"`
 	Restart  bool    `json:"restart"`
+	Lock     *bool   `json:"lock"`     // Its exposure and focus.
 	Checked  bool    `json:"checked"`  // A person looked: the camera sees what it should.
 	Measured bool    `json:"measured"` // With Checked: its place has been measured anew, as it is now.
 	URL      string  `json:"url"`
@@ -342,8 +344,9 @@ func (receiver *Receiver) tell(computerID string, command Command) error {
 }
 
 func (receiver *Receiver) change(one *feed, asked change) error {
-	if asked.On != nil || asked.Restart {
-		if err := receiver.tell(one.computerID, Command{Camera: one.Name, On: asked.On, Restart: asked.Restart}); err != nil {
+	if asked.On != nil || asked.Restart || asked.Lock != nil {
+		if err := receiver.tell(one.computerID, Command{Camera: one.Name, On: asked.On, Restart: asked.Restart,
+			Lock: asked.Lock}); err != nil {
 			return err
 		}
 	}

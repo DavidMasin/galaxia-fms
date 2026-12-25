@@ -103,6 +103,9 @@ func TestMovedCameraIsToBeChecked(t *testing.T) {
 	receiver, err = NewReceiver(folder)
 	assert.Nil(t, err)
 	assert.NotEmpty(t, report("pc", moved))
+	assert.Equal(t, http.StatusConflict,
+		sendJSON(t, receiver, "POST", "/api/cameras/a", "127.0.0.1", "localhost:8791", map[string]any{"checked": true}).Code)
+	request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", testPicture(t, 320))
 	assert.Equal(t, http.StatusNoContent,
 		sendJSON(t, receiver, "POST", "/api/cameras/a", "127.0.0.1", "localhost:8791", map[string]any{"checked": true}).Code)
 	assert.Empty(t, report("pc", moved))

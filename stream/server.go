@@ -286,7 +286,7 @@ func (studio *Studio) State() State {
 		Ready: studio.ready, Auto: studio.config.Auto.On, Replaying: studio.replaying, ReplayReady: studio.replayReady,
 		Cameras: append([]camera{}, studio.cameras...), CameraProblem: studio.cameraProblem,
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
-		Chapters: chapterText(studio.chapters), LastFilm: studio.lastFilm,
+		Chapters: chapterText(studio.chapters.List), LastFilm: studio.lastFilm,
 		FilmProblem: studio.filmProblem,
 		Fms:         fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
 		Robot:       robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
@@ -386,4 +386,18 @@ func (studio *Studio) overlayEvents(w http.ResponseWriter, r *http.Request) {
 			cancel()
 		}
 	})
+}
+
+// Answers says that this program runs already on this computer, and not another one on the same port.
+func Answers() bool {
+	client := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{}}
+	response, err := client.Get(fmt.Sprintf("http://localhost:%d/state.json", DefaultPort))
+	if err != nil {
+		return false
+	}
+	defer response.Body.Close()
+	var state struct {
+		Layout *string `json:"layout"`
+	}
+	return json.NewDecoder(response.Body).Decode(&state) == nil && state.Layout != nil
 }

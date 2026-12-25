@@ -64,7 +64,7 @@ type Studio struct {
 	sound         []soundInput
 	service       serviceState
 	health        health
-	chapters      []chapter // Of the stream that runs, or of the last one.
+	chapters      streamChapters // Of the stream that runs, or of the last one.
 	activity      activityLog
 	follow        *receiver
 	steers        bool               // The follow program can drive a robot now.
@@ -105,7 +105,7 @@ type health struct {
 func NewStudio(path string) (*Studio, error) {
 	config, err := LoadConfig(path)
 	studio := &Studio{path: path, now: time.Now, config: config, robot: newRobot(), events: make(chan obs.Event, 64),
-		motions: map[string]*motion{}, activity: activityLog{}, follow: newReceiver(followAddress),
+		motions: map[string]*motion{}, chapters: readChapters(path), activity: activityLog{}, follow: newReceiver(followAddress),
 		pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
 	studio.receiver = newReceiver(config.Cameras.Address)
 	studio.fms = newFmsLink(studio.matchEvent)
@@ -317,7 +317,9 @@ func (studio *Studio) matchEvent(kind string) {
 	drives := studio.match != nil && studio.match.DrivesObs
 	replay, ready := studio.config.Fms.ReplayAtEnd, studio.ready
 	if kind == "match.started" && studio.health.Verdict != "" {
-		studio.chapters = addChapter(studio.chapters, studio.health.Seconds, studio.fms.now())
+		studio.chapters.List = addChapter(studio.chapters.List, studio.health.Seconds, studio.fms.now())
+		studio.chapters.Began = studio.now().Add(-time.Duration(studio.health.Seconds) * time.Second)
+		studio.chapters.save(studio.path)
 	}
 	studio.lock.Unlock()
 	if drives || !ready {
@@ -895,8 +897,9 @@ func (studio *Studio) watchHealth(ctx context.Context, status obs.Status) {
 	}
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
-	if studio.health.Verdict == "" && stream.Duration < 10_000 {
-		studio.chapters = nil // A new stream.
+	began := studio.now().Add(-time.Duration(stream.Duration) * time.Millisecond)
+	if studio.health.Verdict == "" && (stream.Duration < 10_000 || !studio.chapters.ofStream(began)) {
+		studio.chapters = streamChapters{} // A new stream.
 	}
 	studio.health = studio.health.next(health{
 		Seconds: int(stream.Duration / 1000), CpuPct: stats.Cpu, Reconnecting: stream.Reconnecting, bytes: stream.Bytes,

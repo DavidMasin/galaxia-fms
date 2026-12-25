@@ -2,7 +2,9 @@ package stream
 
 import (
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"testing"
+	"time"
 )
 
 func TestChapters(t *testing.T) {
@@ -16,4 +18,16 @@ func TestChapters(t *testing.T) {
 	assert.Equal(t, "0:00:00 Before the matches\n0:01:30 P1\n0:06:35 P2\n0:11:35 P3\n1:06:40 P1 (2)",
 		chapterText(chapters))
 	assert.Equal(t, []chapter{{0, "Test match"}}, addChapter(nil, 8, "T"), "the stream began with a match")
+}
+
+func TestChaptersOutliveTheProgram(t *testing.T) {
+	studio := newTestStudio(t)
+	assert.Empty(t, studio.chapters.List)
+	began := time.Now().Add(-time.Hour)
+	streamChapters{Began: began, List: []chapter{{0, "P1"}}}.save(studio.path)
+	again, err := NewStudio(studio.path)
+	require.NoError(t, err)
+	assert.Equal(t, []chapter{{0, "P1"}}, again.chapters.List)
+	assert.True(t, again.chapters.ofStream(began.Add(3*time.Second)))
+	assert.False(t, again.chapters.ofStream(began.Add(20*time.Minute)), "another stream")
 }

@@ -3,9 +3,14 @@
 package stream
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/obs"
+	"log"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 )
 
 const (
@@ -15,8 +20,40 @@ const (
 )
 
 type chapter struct {
-	second int
-	name   string
+	Second int    `json:"second"`
+	Name   string `json:"name"`
+}
+
+// streamChapters are the chapters of one stream. They are kept in a file, as OBS goes on streaming when this program is
+// closed or started again.
+type streamChapters struct {
+	Began time.Time `json:"began"`
+	List  []chapter `json:"list"`
+}
+
+func (chapters streamChapters) ofStream(began time.Time) bool {
+	return chapters.Began.Sub(began).Abs() < time.Minute
+}
+
+func chaptersFile(settings string) string {
+	return filepath.Join(filepath.Dir(settings), "chapters.json")
+}
+
+func readChapters(settings string) (chapters streamChapters) {
+	if data, err := os.ReadFile(chaptersFile(settings)); err == nil && json.Unmarshal(data, &chapters) != nil {
+		return streamChapters{}
+	}
+	return chapters
+}
+
+func (chapters streamChapters) save(settings string) {
+	data, err := json.Marshal(chapters)
+	if err == nil {
+		err = os.WriteFile(chaptersFile(settings), data, 0o600)
+	}
+	if err != nil {
+		log.Printf("Could not keep the chapters: %v", err)
+	}
 }
 
 // addChapter notes that a match starts at this second of the stream.
@@ -27,7 +64,7 @@ func addChapter(chapters []chapter, second int, match string) []chapter {
 	}
 	name, times := obs.MatchLabel(match), 1
 	for _, one := range chapters {
-		if one.name == name || strings.HasPrefix(one.name, name+" (") {
+		if one.Name == name || strings.HasPrefix(one.Name, name+" (") {
 			times++
 		}
 	}
@@ -36,9 +73,9 @@ func addChapter(chapters []chapter, second int, match string) []chapter {
 	}
 	second = max(0, second-chapterLead)
 	last := &chapters[len(chapters)-1]
-	if second-last.second < shortestChapter {
+	if second-last.Second < shortestChapter {
 		// Started again at once, or right at the beginning of the stream: this match is what the chapter is about.
-		last.name = name
+		last.Name = name
 		return chapters
 	}
 	return append(chapters, chapter{second, name})
@@ -49,14 +86,14 @@ func chapterText(chapters []chapter) string {
 	if len(chapters) < fewestChapters {
 		return ""
 	}
-	long := chapters[len(chapters)-1].second >= 3600
+	long := chapters[len(chapters)-1].Second >= 3600
 	lines := []string{}
 	for _, one := range chapters {
-		at := fmt.Sprintf("%d:%02d", one.second/60, one.second%60)
+		at := fmt.Sprintf("%d:%02d", one.Second/60, one.Second%60)
 		if long {
-			at = fmt.Sprintf("%d:%02d:%02d", one.second/3600, one.second/60%60, one.second%60)
+			at = fmt.Sprintf("%d:%02d:%02d", one.Second/3600, one.Second/60%60, one.Second%60)
 		}
-		lines = append(lines, at+" "+one.name)
+		lines = append(lines, at+" "+one.Name)
 	}
 	return strings.Join(lines, "\n")
 }

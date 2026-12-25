@@ -28,12 +28,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	byHand := stream.ByHand()
 	settings := flag.String("settings", path, "the file with the settings")
 	flag.Parse()
 
 	// The port first: a second copy must not take OBS away from the first one.
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", stream.DefaultPort))
 	if err != nil {
+		if byHand && stream.Answers() {
+			return stream.OpenPage() // It runs, started by the camera program; the person wants its page.
+		}
 		return fmt.Errorf("is it already running? %w", err)
 	}
 	studio, err := stream.NewStudio(*settings)
@@ -53,6 +57,12 @@ func run() error {
 		close(finished)
 	}()
 	log.Printf("The live stream's page is at http://localhost:%d on this computer.", stream.DefaultPort)
+	if byHand {
+		log.Print("Closing this window ends the program. A stream goes on in OBS.")
+		if err := stream.OpenPage(); err != nil {
+			log.Printf("Could not open the page: %v", err)
+		}
+	}
 	err = server.Serve(listener)
 	stop()
 	<-finished

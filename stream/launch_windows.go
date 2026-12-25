@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"fmt"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"os"
@@ -48,6 +49,21 @@ func startObs(options ...string) error {
 	// OBS looks for its files from the folder it starts in.
 	command.Dir = filepath.Dir(command.Path)
 	return startApart(command)
+}
+
+// ByHand says that a person started this program in a window of its own, and not the camera program without one.
+func ByHand() bool {
+	window, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow").Call()
+	return window != 0 && windows.IsWindowVisible(windows.HWND(window))
+}
+
+// OpenPage shows the page in the person's browser.
+func OpenPage() error {
+	page, err := windows.UTF16PtrFromString(fmt.Sprintf("http://localhost:%d", DefaultPort))
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, nil, page, nil, nil, windows.SW_SHOWNORMAL)
 }
 
 // inBackground keeps a program out of the way of everything else on this computer.

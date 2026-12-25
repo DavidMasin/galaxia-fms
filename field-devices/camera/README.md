@@ -29,6 +29,7 @@ ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
 
 It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
 
+Several computers can receive at once: put their addresses with commas between, such as `10.0.100.20,10.0.100.109`.
 Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
 (`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
 4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not

@@ -3180,5 +3180,5 @@ it is up (test_a_raised_hand_above_the_picture). The search for objects uses Ope
 same result) and runs beside the person finder, as does drawing the page's pictures.
 
 And in the first test with the real robot: whatever stood still for 20 s became a part of the floor, so a waiting robot
-was lost and a box that was put down was no longer in the way. Now only the hole where the robot stood at the start is
-taken into the floor. Tests: class Standing.
+was lost and a box that was put down was no longer in the way. Now only bare floor that the robot or a person
+hid at the start is taken into the floor. Tests: class Standing.

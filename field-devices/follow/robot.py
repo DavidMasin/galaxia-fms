@@ -32,6 +32,7 @@ class Things:
         self.camera = camera.scaled((self.WIDTH, round(camera.size[1] * self.WIDTH / camera.size[0])))
         self.first, self.floor, self.last = [], None, None
         self.still = []  # [(middle, since, last seen)]
+        self.hidden = np.zeros(self.camera.size[::-1], np.uint8)  # Floor that people hid while it was learned.
 
     def __call__(self, now, picture, bodies, radius):
         """[(place of the middle, how wide)] in metres, for things about as big as a robot or a person. bodies: this
@@ -39,6 +40,7 @@ class Things:
         small = cv2.GaussianBlur(cv2.resize(picture, self.camera.size, interpolation=cv2.INTER_AREA), (5, 5), 0)
         if self.floor is None:
             self.first.append(small)
+            self.paint(self.hidden, bodies, 1, 0.3)
             if len(self.first) >= 12:
                 self.floor = np.median(np.array(self.first), axis=0).astype(np.float32)
                 self.first = []
@@ -56,14 +58,7 @@ class Things:
             self.floor += 0.05 * (level - self.floor)
             return []
         without = mask.copy()
-        scale = self.camera.size[0] / self.whole.size[0]
-        for points, scores in bodies:
-            seen = (points[scores >= people.SURE] * scale).astype(np.int32)
-            if len(seen) >= 3:
-                tall = np.ptp(seen[:, 1]) + np.ptp(seen[:, 0])
-                hull = cv2.convexHull(seen)
-                cv2.fillConvexPoly(without, hull, 0)
-                cv2.polylines(without, [hull], True, 0, max(int(tall * 0.16), 5))
+        self.paint(without, bodies, 0, 0.16)
         without = cv2.morphologyEx(without, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         without = cv2.morphologyEx(without, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
         result, settled = [], np.zeros_like(mask)
@@ -76,8 +71,9 @@ class Things:
             spot = self.on_floor(left, right, bottom, radius)
             if spot is None or spot[1] < 0.25:
                 continue
-            if self.settles(now, spot[0]):
+            if self.settles(now, spot[0], lambda: self.uncovered(labels == label, level, mask, bodies)):
                 settled[labels == label] = 1
+                self.hidden[labels == label] = 0
                 continue
             # Cut off by the picture's edge, or as wide as nothing here is: its middle cannot be told.
             cut = left <= 1 or right >= self.camera.size[0] - 1 or bottom >= self.camera.size[1] - 1
@@ -90,6 +86,30 @@ class Things:
             self.floor[settled > 0] = level[settled > 0]
         return result
 
+    def paint(self, mask, bodies, value, thick):
+        scale = self.camera.size[0] / self.whole.size[0]
+        for points, scores in bodies:
+            seen = (points[scores >= people.SURE] * scale).astype(np.int32)
+            if len(seen) >= 3:
+                tall = np.ptp(seen[:, 1]) + np.ptp(seen[:, 0])
+                hull = cv2.convexHull(seen)
+                cv2.fillConvexPoly(mask, hull, value)
+                cv2.polylines(mask, [hull], True, value, max(int(tall * thick), 5))
+
+    def uncovered(self, region, level, mask, bodies):
+        """Whether this is bare floor that a person hid when the program began. It has to look like the floor around it,
+        so that a box they left there stays a thing."""
+        if self.hidden[region].mean() < 0.8:
+            return False
+        here = np.zeros_like(mask)
+        self.paint(here, bodies, 1, 0.16)
+        if here[region].any():
+            return False
+        around = (cv2.dilate(region.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0) & (mask == 0)
+        if around.sum() < 30:
+            return False
+        return (np.abs(level[region] - np.median(level[around], axis=0)).max(axis=1) < 22).mean() > 0.8
+
     def on_floor(self, left, right, bottom, radius):
         """Where the middle of a thing is that stands on the floor: a robot's radius behind its lowest edge."""
         middle, a, b = self.camera.at_height([[(left + right) / 2, bottom], [left, bottom], [right, bottom]])
@@ -101,13 +121,14 @@ class Things:
         width = np.linalg.norm(a - b) * (distance + radius) / max(distance, 0.1)
         return middle[:2] + away / max(distance, 1e-6) * radius, width
 
-    def settles(self, now, place):
-        """Whether this is not a thing but the floor, which was never seen before because the robot stood on it."""
+    def settles(self, now, place, uncovered):
+        """Whether this is not a thing but the floor, which was never seen before because the robot or
+        a person stood on it."""
         for i, (middle, since, _) in enumerate(self.still):
             if np.linalg.norm(middle - place) < 0.12:
                 self.still[i] = (middle, since, now)
                 # Nothing else ever becomes a part of the floor: not the robot that waits, nor a box that was put down.
-                return now - since > 1 and self.left_behind(middle, since)
+                return now - since > 1 and (self.left_behind(middle, since) or uncovered())
         self.still.append((place, now, now))
         return False
 

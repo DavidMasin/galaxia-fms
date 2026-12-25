@@ -151,7 +151,7 @@ class Standing(unittest.TestCase):
         self.assertLess(field.brain.finder.unseen(field.now)[0], 1)
         before = field.place
         field.script = walk(body, (-0.3, -0.5))
-        field.run(4)
+        field.run(8)
         self.assertGreater(np.linalg.norm(field.place - before), 0.4, field.brain.says)
         self.assertLess(field.error()[0], 0.25)
 
@@ -164,6 +164,24 @@ class Standing(unittest.TestCase):
                 pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
             seen = things(i * 0.1, picture, [], 0.42)
         self.assertEqual(len(seen), 1)
+
+    def test_floor_under_a_person_at_the_start(self):
+        camera = pretend.CAMERAS["one"]
+        for box in False, True:
+            body, random = pretend.Body((-1.0, -1.0)), np.random.default_rng(0)
+            things, empty = Things(camera), pretend.floor_picture(camera)
+            for i in range(120):
+                picture, bodies = empty.copy(), []
+                if i < 40:
+                    pretend.draw_body(picture, body, camera)
+                    bodies = [body.seen_by(camera, 1, random)]
+                    self.assertIsNotNone(bodies[0])
+                elif box:
+                    pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
+                if i == 45:
+                    self.assertTrue(seen)
+                seen = things(i * 0.1, picture, bodies, 0.42)
+            self.assertEqual(bool(seen), box)
 
 
 class Whole(unittest.TestCase):

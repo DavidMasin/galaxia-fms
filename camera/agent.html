@@ -88,6 +88,8 @@
   <label class="check"><input type="checkbox" id="receive">
     <span>This computer collects the pictures of all cameras. One computer on the field does that. Windows asks for
       permission once; if nothing seems to happen, look at the taskbar.</span></label>
+  <p id="closed" hidden>Windows' firewall keeps out the cameras of other computers.
+    <button class="button main" id="open">Let them in</button></p>
   <details><summary>Send to a fixed address instead</summary>
     <form class="row" id="fixed" style="margin-top:8px">
       <input type="text" class="wide" id="to" aria-label="Fixed address" placeholder="Empty: find it">
@@ -213,6 +215,7 @@ function show() {
   $("add-plugged").checked = state.add_plugged;
   $("receive").checked = state.receive;
   $("phone").hidden = !state.receive;
+  $("closed").hidden = !state.health.firewall_closed;
   $("pi").hidden = !state.can_make_cards;
   $("start").hidden = !state.can_autostart;
   $("autostart").checked = state.autostart;
@@ -223,7 +226,7 @@ function show() {
   $("summary").textContent = !state.set_up && names.size ? "Not set up yet." :
     used ? sending + " of " + used + " cameras in use " + (sending === 1 ? "is" : "are") + " sending." :
     "No camera is in use.";
-  if (state.health.problem) $("summary").textContent += " " + state.health.problem;
+  if (state.health.problem && !state.health.firewall_closed) $("summary").textContent += " " + state.health.problem;
 
   const target = $("target"), there = state.reached ? "" : " It does not answer now; this keeps trying.";
   target.textContent = "";
@@ -258,6 +261,11 @@ $("autostart").onchange = (event) => tell({autostart: event.target.checked});
 $("receive").onchange = async (event) => {
   event.target.disabled = true;
   await tell({receive: event.target.checked});
+  event.target.disabled = false;
+};
+$("open").onclick = async (event) => {
+  event.target.disabled = true;
+  await tell({receive: true});
   event.target.disabled = false;
 };
 $("network").onsubmit = async (event) => {

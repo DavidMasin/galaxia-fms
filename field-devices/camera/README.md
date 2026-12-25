@@ -11,7 +11,8 @@ itself, uses every camera that is plugged in, and starts again whatever stops.
 All computers have to be on the field's network (`10.0.100.x`).
 
 **The computer that collects** (the driver station PC): run `start-receiver.bat` once. Windows asks once for permission
-to let the cameras in. The cameras show at <http://localhost:8791>, on this computer only.
+to let the cameras in; without it the setup page says so and offers it again. The cameras show at
+<http://localhost:8791>, on this computer only.
 
 **A Windows computer with cameras** (the field PC): run `start-camera.bat` once. It uses all its cameras and calls them
 `field-pc`, `field-pc-2` and so on. On another computer, change `NAME` in the file first, or double-click

@@ -105,6 +105,7 @@ class Driver:
         self.limits = limits or Limits()
         self.goal = Goal()
         self.velocity, self.turning, self.moving = np.zeros(2), 0.0, False
+        self.look, self.turns = None, False  # Where to look, evened out, and whether it is turning there.
         self.last = None
         self.says = ""
 
@@ -157,6 +158,7 @@ class Driver:
         if why:
             self.says = why
             self.velocity, self.turning, self.moving = np.zeros(2), 0.0, False
+            self.look, self.turns = None, False
             return 0.0, 0.0, 0.0
         place, turn = np.asarray(world.pose[0], float), world.pose[1]
         wanted, look = self.wanted(place, world)
@@ -170,10 +172,18 @@ class Driver:
         # Easing the change must not push it towards someone either.
         self.velocity = self.held_back(place, self.velocity, world, around=False)
         spin = 0.0
-        if look is not None:
-            off = turn_between(look, turn)
-            spin = 0.0 if abs(off) < 0.06 else float(np.clip(2.0 * off, -1, 1) * self.limits.turn_speed)
-        self.turning += float(np.clip(spin - self.turning, -3 * passed, 3 * passed))
+        if look is None:
+            self.look, self.turns = None, False
+        else:
+            # The cameras' places tremble by some centimetres. The wheels would steer back and forth with every one.
+            before = look if self.look is None else self.look
+            self.look = before + turn_between(look, before) * (1 - math.exp(-passed / 0.35))
+            off = turn_between(self.look, turn)
+            self.turns = abs(off) > (0.05 if self.turns else 0.17)
+            if self.turns:
+                # The real robot does not follow a turn slower than this.
+                spin = math.copysign(min(max(1.5 * abs(off), 0.12), self.limits.turn_speed), off)
+        self.turning += float(np.clip(spin - self.turning, -1.5 * passed, 1.5 * passed))
         forward, left = turned(self.velocity, -turn)
         return float(forward), float(left), self.turning
 

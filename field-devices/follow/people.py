@@ -360,7 +360,8 @@ class Person:
 
     def both_up(self, now):
         recent = [count for when, count in self.ups if now - when <= 0.5]
-        return recent.count(2) >= 2 and recent[-1] > 0
+        # The hand that just started it may still be up, and seen from the side it can look like two.
+        return recent.count(2) >= (4 if self.answered else 2) and recent[-1] > 0
 
     def pointing(self, now, hold=0.9):
         """The spot they point at steadily, or None."""

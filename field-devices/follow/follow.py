@@ -94,7 +94,7 @@ class Program:
                 bodies[name] = self.finder(picture, bodies.get(name, ()))
                 found += [(camera, points, scores) for points, scores in bodies[name]]
                 if name not in self.things or self.things[name].whole.size != size:
-                    self.things[name] = Things(camera, self.brain.finder.left_behind)
+                    self.things[name] = self.brain.finder.eyes[name] = Things(camera, self.brain.finder.left_behind)
                 searches[name] = workers.submit(self.things[name], came, picture, bodies[name],
                                                 self.brain.driver.limits.radius)
             things = {name: search.result() for name, search in searches.items()}

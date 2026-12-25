@@ -33,6 +33,9 @@ stops when it loses the person, the robot, a camera or the connection. It stays 
    `follow.json`), and run `install.bat` once.
 3. **Try without the robot.** Run `start-looking.bat`. The page opens at `http://localhost:8794`. Walk around: a
    skeleton should be drawn on you, and your dot on the map should be where you are.
+   *Field map* on that page (`http://localhost:8794/map`) shows everybody live on your own drawing of the field. Give it
+   the drawing once: *Copy map as JSON* in the drawing app, then *Change the drawing* here. The cameras tie the two
+   together, so at least two of them have to be on the drawing under the same names.
 4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
    the program started is **not** seen as being in the way, so leave it out.
 5. **The robot's program.** Put [robot/CameraDrive.kt](robot/CameraDrive.kt) in `src/main/kotlin/frc/robot/lib/`, and
@@ -87,7 +90,7 @@ Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `
 | `brain.py` | Gestures and words into goals |
 | `voice.py` | Speech, with Vosk and only the commands as its vocabulary |
 | `link.py` | NetworkTables: `Follow/robot`, `Follow/velocity`, `Follow/elevator` |
-| `follow.py`, `page.html` | The program and its page, on 127.0.0.1 only |
+| `follow.py`, `page.html`, `map.html` | The program and its pages, on 127.0.0.1 only |
 
 Tests: `python test_follow.py`, on a pretend field and a pretend clock, without the models. The models all have the
 Apache 2.0 licence: YOLOX-tiny and RTMPose-m from OpenMMLab, and vosk-model-small-en-us-0.15.

@@ -3134,3 +3134,12 @@ hand opens. Whoever was in the picture before is looked for by RTMPose alone, be
 robot hides. After a stop an arm has to come down before it counts again. Everything runs on that computer, speech too.
 Tests: test_follow.py on a pretend field, and a run of the real programs with a pretend field's video, a photographed
 person, speech and NetworkTables. Not tried yet: a real person in the tent, the real robot, a real microphone.
+
+## 2026-12-25: Everybody live on the drawn field
+
+David drew the field and placed the cameras in a page of his own, and wants to see where he is on it in real time. New:
+the page /map of the follow program (field-devices/follow/map.html). It has the people already; the page only turns
+and shifts their places onto the drawing, by the cameras that are in both. The drawing is pasted in once and kept in
+field-map.json beside follow.json. It is a page on that computer because the drawing's own page, on the internet,
+cannot reach the cameras, and where people stand should not leave the tent. Tests: test_follow.py, and the page with
+pretend people in a browser. Not tried yet: a real person.

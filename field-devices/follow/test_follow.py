@@ -317,5 +317,20 @@ class Words(unittest.TestCase):
         self.assertIsNone(say("[unk]"))
 
 
+
+class DrawnField(unittest.TestCase):
+    CORNERS = [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 5}]
+
+    def test_keeps_only_what_the_page_needs(self):
+        from follow import checked_map
+        kept = checked_map({"perimeter": self.CORNERS, "closed": True, "cameras": {"pi": {"x": 1, "y": 2, "down": 20}}})
+        self.assertEqual(kept, {"perimeter": self.CORNERS, "cameras": {"pi": {"x": 1, "y": 2}}})
+
+    def test_refuses_what_is_no_field(self):
+        from follow import checked_map
+        for corners in (self.CORNERS[:2], self.CORNERS + [{"x": float("nan"), "y": 0}], [{"x": "a", "y": 1}] * 3):
+            with self.assertRaises(ValueError):
+                checked_map({"perimeter": corners, "cameras": {}})
+
 if __name__ == "__main__":
     unittest.main()

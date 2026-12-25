@@ -63,6 +63,7 @@ class Program:
         self.things = {}
         self.drawn = {}  # Camera -> its newest picture with what was found, as a JPEG.
         self.speed, self.velocity, self.voice = 0.0, (0, 0, 0), "off"
+        self.map_path = self.path.with_name("field-map.json")  # The drawn field, for the page /map.
 
     def say(self, text):
         self.spoken.append((self.spoken[-1][0] + 1 if self.spoken else 1, text))
@@ -183,7 +184,7 @@ class Program:
                 "robot": [*pose[0].tolist(), pose[1]] if pose else None,
                 "goal": goal.spot.tolist() if goal.spot is not None else None,
                 "area": brain.driver.area.tolist() if brain.driver.area is not None else None,
-                "people": [{"place": p.at(now).tolist(), "leader": p.number == brain.leader}
+                "people": [{"number": p.number, "place": p.at(now).tolist(), "leader": p.number == brain.leader}
                            for p in brain.people.all if now - p.seen < 1],
                 "things": [[*map(float, place), float(width)] for those in brain.things.values() for place, width in those],
                 "cameras": [{"name": name, "place": camera.position[:2].tolist(), "live": name in brain.pictures and
@@ -217,8 +218,23 @@ class Program:
                 self.brain.driver.area = np.array(corners)
             self.settings["area"] = corners
             self.path.write_text(json.dumps(self.settings, indent=2))
+        elif what.get("do") == "map":
+            self.map_path.write_text(json.dumps(checked_map(what["map"]), indent=2))
         else:
             raise ValueError("Unknown.")
+
+
+def checked_map(drawn):
+    """The part of a drawn field that the page /map needs. Metres; the program itself does not use it."""
+    def spot(p):
+        x, y = float(p["x"]), float(p["y"])
+        if not (abs(x) < 500 and abs(y) < 500):
+            raise ValueError("The drawing has a place that cannot be right.")
+        return {"x": x, "y": y}
+    corners = [spot(p) for p in drawn["perimeter"]]
+    if not 3 <= len(corners) <= 100:
+        raise ValueError("The drawing has no closed perimeter.")
+    return {"perimeter": corners, "cameras": {str(name)[:30]: spot(c) for name, c in drawn["cameras"].items()}}
 
 
 def whole(point):
@@ -245,6 +261,10 @@ def page_for(program):
                 self.answer(403, "text/plain", b"only on this computer")
             elif path == "/":
                 self.answer(200, "text/html; charset=utf-8", (HERE / "page.html").read_bytes())
+            elif path == "/map":
+                self.answer(200, "text/html; charset=utf-8", (HERE / "map.html").read_bytes())
+            elif path == "/field-map.json" and program.map_path.exists():
+                self.answer(200, "application/json", program.map_path.read_bytes())
             elif path == "/status.json":
                 self.answer(200, "application/json", json.dumps(program.status()).encode())
             elif path.startswith("/picture/") and (picture := program.drawn.get(path[9:])):

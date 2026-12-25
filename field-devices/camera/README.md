@@ -16,7 +16,8 @@ public networks, as Windows often takes the field's network for a public one. Th
 <http://localhost:8791>, on this computer only.
 
 **The Windows PC with a camera.** Run `start-camera.bat`. With several cameras it asks for the one that looks at the
-field; answer `a` for all of them, and the second one is called `field-pc-2`. Only one program can use a USB camera at a time, so not this and OBS together.
+field; answer `a` for all of them, and the second one is called `field-pc-2`. A RealSense works as a colour camera on Windows, in a USB 3
+port; its depth is not used. Only one program can use a USB camera at a time, so not this and OBS together.
 
 **The Raspberry Pi** (3, 4, 5 or Zero 2 W, with Raspberry Pi OS). Do not use the robot's Pi. Copy the `pi` folder to it
 from the collecting computer and install, with the Pi's own user name and host name:

@@ -3123,3 +3123,9 @@ picture is deleted, so an old one is never taken for the field now. See field-de
 camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
 view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
 driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.
+
+## 2026-12-25: Field cameras: a RealSense as a colour camera
+
+David wants a RealSense as one of the field cameras, without its depth for now. galaxia-camera leaves out the depth and
+infrared sensors that Windows lists beside its colour one. Windows only: on a Pi the first of its entries is the depth.
+Test: TestOnlyColour, with names as written from memory of a D435i; not yet run with the real camera.

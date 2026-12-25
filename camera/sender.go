@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -17,13 +18,13 @@ import (
 	"time"
 )
 
-// Sender takes pictures from one USB camera with ffmpeg and sends them to a Receiver.
+// Sender takes one USB camera's pictures and live video with ffmpeg and sends them to a Receiver.
 type Sender struct {
 	Name   string
-	Server string // host:port of the receiver.
-	FFmpeg string // The ffmpeg program.
-	Device string // As Devices gives it.
-	Rate   float64
+	Server string  // host:port of the receiver.
+	FFmpeg string  // The ffmpeg program.
+	Device string  // As Devices gives it.
+	Rate   float64 // Of the live video, in pictures a second.
 }
 
 // ValidName says whether the receiver takes a camera of this name.
@@ -35,9 +36,18 @@ func ValidName(name string) bool {
 func (sender *Sender) Run(ctx context.Context) {
 	pictures := make(chan []byte, 1)
 	go sender.send(ctx, pictures)
+	// ffmpeg gives the video to this program and not straight to the receiver, as it would stop altogether whenever
+	// the receiver is away.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Printf("%s: no live video, only pictures: %v", sender.Name, err)
+		return
+	}
+	defer listener.Close()
+	go sender.takeVideo(ctx, listener)
 	try := 0
 	for ctx.Err() == nil {
-		count, err := sender.capture(ctx, inputTries[try], pictures)
+		count, err := sender.capture(ctx, inputTries[try], listener.Addr().String(), pictures)
 		if ctx.Err() != nil {
 			return
 		}
@@ -52,13 +62,13 @@ func (sender *Sender) Run(ctx context.Context) {
 	}
 }
 
-func (sender *Sender) capture(ctx context.Context, try [2]bool, pictures chan []byte) (int, error) {
+func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress string,
+	pictures chan []byte) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"},
 		inputArguments(runtime.GOOS, sender.Device, try[0], try[1])...)
-	arguments = append(arguments, "-an", "-vf", "fps="+strconv.FormatFloat(sender.Rate, 'f', -1, 64),
-		"-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-flush_packets", "1", "pipe:1")
+	arguments = append(arguments, outputArguments(sender.Rate, videoAddress)...)
 	command := exec.CommandContext(ctx, sender.FFmpeg, arguments...)
 	var problem tail
 	command.Stderr = &problem
@@ -93,6 +103,71 @@ func (sender *Sender) capture(ctx context.Context, try [2]bool, pictures chan []
 		readErr = errors.New("no more pictures")
 	}
 	return count, readErr
+}
+
+// outputArguments asks ffmpeg for a picture a second as JPEG, and the live video as H.264, which takes a small part of
+// the network that as many JPEGs would.
+func outputArguments(rate float64, videoAddress string) []string {
+	perSecond := strconv.FormatFloat(rate, 'f', -1, 64)
+	return []string{
+		"-map", "0:v:0", "-vf", "fps=1", "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-flush_packets", "1", "pipe:1",
+		"-map", "0:v:0", "-vf", "fps=" + perSecond + ",scale='min(1280,iw)':-2,format=yuv420p",
+		"-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "baseline",
+		// A whole picture every second, where a new watcher can begin.
+		"-force_key_frames", "expr:gte(t,n_forced)",
+		"-b:v", "4M", "-maxrate", "4M", "-bufsize", "2M",
+		"-f", "mp4", "-movflags", "empty_moov+default_base_moof", "-frag_duration", "60000", "-flush_packets", "1",
+		"tcp://" + videoAddress,
+	}
+}
+
+// takeVideo reads each run of ffmpeg's video and sends it to the receiver.
+func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
+	for {
+		connection, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			defer connection.Close()
+			stream := newVideoStream()
+			videoContext, cancel := context.WithCancel(ctx)
+			defer cancel()
+			go sender.sendVideo(videoContext, stream)
+			_ = stream.readFrom(connection)
+			stream.end()
+		}()
+	}
+}
+
+// sendVideo keeps one long request open to the receiver, and opens another when it breaks.
+func (sender *Sender) sendVideo(ctx context.Context, stream *videoStream) {
+	client := &http.Client{Transport: &http.Transport{}}
+	address := "http://" + sender.Server + "/video?name=" + url.QueryEscape(sender.Name)
+	for ctx.Err() == nil {
+		pieces := stream.watch()
+		reader, writer := io.Pipe()
+		go func() {
+			for piece := range pieces {
+				if _, err := writer.Write(piece); err != nil {
+					break
+				}
+			}
+			stream.leave(pieces)
+			_ = writer.Close()
+		}()
+		if request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, reader); err == nil {
+			request.Header.Set("Content-Type", "video/mp4")
+			if response, err := client.Do(request); err == nil {
+				_ = response.Body.Close()
+			}
+		}
+		_ = reader.Close()
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 // tail keeps the end of what ffmpeg says, where the reason is.

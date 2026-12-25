@@ -2,11 +2,14 @@ package camera
 
 import (
 	"bytes"
+	"encoding/binary"
 	"github.com/stretchr/testify/assert"
 	"image"
 	"image/jpeg"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -138,4 +141,66 @@ func TestInputArguments(t *testing.T) {
 	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-i", "video=cam"}, inputArguments("windows", "cam", false, false))
 	assert.Equal(t, []string{"-f", "v4l2", "-input_format", "mjpeg", "-video_size", "1280x720", "-i", "/dev/video0"},
 		inputArguments("linux", "/dev/video0", true, true))
+}
+
+func box(kind, content string) []byte {
+	return append(binary.BigEndian.AppendUint32(nil, uint32(8+len(content))), kind+content...)
+}
+
+func TestVideoStream(t *testing.T) {
+	stream := newVideoStream()
+	early := stream.watch()
+	start := append(box("ftyp", "a"), box("moov", "b")...)
+	first, second := append(box("moof", "1"), box("mdat", "one")...), append(box("moof", "2"), box("mdat", "two")...)
+	assert.Nil(t, stream.readFrom(iotest.OneByteReader(bytes.NewReader(append(append([]byte{}, start...), first...)))))
+	late := stream.watch()
+	assert.Nil(t, stream.readFrom(bytes.NewReader(append(append([]byte{}, start...), second...))))
+	assert.Equal(t, start, <-early)
+	assert.Equal(t, first, <-early)
+	assert.Equal(t, start, <-late)
+	// One that never reads is let go, and the others go on.
+	for range 100 {
+		stream.send(first)
+	}
+	assert.Empty(t, stream.watchers)
+	stream.end()
+	_, open := <-stream.watch()
+	assert.False(t, open)
+	assert.NotNil(t, newVideoStream().readFrom(bytes.NewReader([]byte("this is not a video at all"))))
+}
+
+func TestReceiverPassesVideoOn(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	server := httptest.NewServer(receiver)
+	defer server.Close()
+	post := func(target, kind string, body io.Reader) int {
+		response, err := http.Post(server.URL+target, kind, body)
+		assert.Nil(t, err)
+		response.Body.Close()
+		return response.StatusCode
+	}
+	assert.Equal(t, http.StatusConflict, post("/video?name=pi", "video/mp4", bytes.NewReader(nil)))
+	assert.Equal(t, http.StatusNoContent, post("/picture?name=pi", "image/jpeg", bytes.NewReader(testPicture(t, 30))))
+	assert.Equal(t, http.StatusUnsupportedMediaType, post("/video?name=pi", "text/plain", bytes.NewReader(nil)))
+
+	reader, writer := io.Pipe()
+	ended := make(chan int)
+	go func() { ended <- post("/video?name=pi", "video/mp4", reader) }()
+	start := append(box("ftyp", "a"), box("moov", "b")...)
+	_, _ = writer.Write(start)
+	assert.Eventually(t, func() bool { return receiver.status().Cameras[0].Video }, time.Second, 5*time.Millisecond)
+	address, _ := url.Parse(server.URL)
+	response, err := http.Get("http://127.0.0.1:" + address.Port() + "/video/pi")
+	assert.Nil(t, err)
+	defer response.Body.Close()
+	piece := append(box("moof", "1"), box("mdat", "one")...)
+	_, _ = writer.Write(piece)
+	got := make([]byte, len(start)+len(piece))
+	_, err = io.ReadFull(response.Body, got)
+	assert.Nil(t, err)
+	assert.Equal(t, append(start, piece...), got)
+	writer.Close()
+	assert.Equal(t, http.StatusNoContent, <-ended)
+	assert.False(t, receiver.status().Cameras[0].Video)
 }

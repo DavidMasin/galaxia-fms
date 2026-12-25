@@ -34,7 +34,7 @@ const (
 	staleAfter = 15 * time.Second
 	// Pictures of the last two minutes are kept, to look back at what just happened.
 	keepHistory = 2 * time.Minute
-	// The page shows every picture; one a second goes to the folder. A little under a second, so that a camera that
+	// One picture a second goes to the folder, however many come. A little under a second, so that a camera that
 	// sends one a second does not miss every other one.
 	saveEvery = 900 * time.Millisecond
 )
@@ -51,6 +51,8 @@ type feed struct {
 	Width    int       `json:"width"`
 	Height   int       `json:"height"`
 	Live     bool      `json:"live"`
+	Video    bool      `json:"video"`
+	video    *videoStream
 	picture  []byte
 	saved    time.Time
 }
@@ -145,6 +147,10 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		receiver.takePicture(w, r, ip.String())
 		return
 	}
+	if r.Method == http.MethodPost && r.URL.Path == "/video" {
+		receiver.takeVideo(w, r, ip.String())
+		return
+	}
 	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
 	host, _, err := net.SplitHostPort(r.Host)
 	if !ip.IsLoopback() || err != nil || (host != "localhost" && host != "127.0.0.1") {
@@ -172,8 +178,82 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "image/jpeg")
 		_, _ = w.Write(picture)
+	case strings.HasPrefix(r.URL.Path, "/video/"):
+		receiver.showVideo(w, strings.TrimPrefix(r.URL.Path, "/video/"))
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+// deadlineReader gives up on a sender that has gone quiet, where the server's own time limit is for whole requests.
+type deadlineReader struct {
+	io.Reader
+	control *http.ResponseController
+}
+
+func (reader deadlineReader) Read(data []byte) (int, error) {
+	_ = reader.control.SetReadDeadline(time.Now().Add(staleAfter))
+	return reader.Reader.Read(data)
+}
+
+// takeVideo passes on a camera's live video for as long as it comes. The camera's pictures come first: they are what
+// says that the camera is there, and from which computer.
+func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from string) {
+	if r.Header.Get("Content-Type") != "video/mp4" {
+		http.Error(w, "not a video", http.StatusUnsupportedMediaType)
+		return
+	}
+	stream := newVideoStream()
+	receiver.mutex.Lock()
+	current := receiver.feeds[r.URL.Query().Get("name")]
+	if current == nil || !current.Live || current.From != from {
+		receiver.mutex.Unlock()
+		http.Error(w, "this camera's pictures come first", http.StatusConflict)
+		return
+	}
+	if current.video != nil {
+		current.video.end()
+	}
+	current.video, current.Video = stream, true
+	receiver.mutex.Unlock()
+
+	err := stream.readFrom(deadlineReader{r.Body, http.NewResponseController(w)})
+	stream.end()
+	receiver.mutex.Lock()
+	if current.video == stream {
+		current.video, current.Video = nil, false
+	}
+	receiver.mutex.Unlock()
+	if err != nil {
+		http.Error(w, "the video stopped", http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (receiver *Receiver) showVideo(w http.ResponseWriter, name string) {
+	receiver.mutex.Lock()
+	var stream *videoStream
+	if feed := receiver.feeds[name]; feed != nil {
+		stream = feed.video
+	}
+	receiver.mutex.Unlock()
+	if stream == nil {
+		http.Error(w, "no video from this camera", http.StatusNotFound)
+		return
+	}
+	pieces := stream.watch()
+	defer stream.leave(pieces)
+	control := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "video/mp4")
+	for piece := range pieces {
+		_ = control.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := w.Write(piece); err != nil {
+			return
+		}
+		if err := control.Flush(); err != nil {
+			return
+		}
 	}
 }
 

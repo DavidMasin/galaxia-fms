@@ -1,7 +1,7 @@
 # Field cameras
 
-Pictures of the field from USB cameras, collected on one computer: a live view at 10 pictures a second, and one a
-second saved in a folder. Claude, or anything else that can read files there, looks at the field through that folder.
+Pictures of the field from USB cameras, collected on one computer: live video at 30 pictures a second, and one picture
+a second saved in a folder. Claude, or anything else that can read files there, looks at the field through that folder.
 
 | Computer | Runs | Needs |
 |----------|------|-------|
@@ -29,8 +29,8 @@ ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
 It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
 
 Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
-(`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. `-rate 15` after the name makes the live view
-smoother (up to 30); each 10 pictures a second take very roughly 10 Mbit/s of the field's network. If the camera stays black or is not
+(`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
+4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not
 found, run `galaxia-camera list`.
 
 ## The folder

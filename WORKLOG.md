@@ -3121,4 +3121,5 @@ which keeps the newest and the last two minutes in Documents\field-cameras, a fo
 send, rather than being asked, so only one address has to be known and one firewall opened. A silent camera's last
 picture is deleted, so an old one is never taken for the field now. See field-devices/camera/README.md. Tests:
 camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
-view shows 10 pictures a second, after David found one a second too slow; the folder still gets one.
+view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
+driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.

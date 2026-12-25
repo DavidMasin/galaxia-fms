@@ -196,6 +196,8 @@ func (studio *Studio) takeCommand(w http.ResponseWriter, r *http.Request) {
 		err = studio.RefreshPages()
 	case "mute":
 		err = studio.SetMute(order.Input, order.On)
+	case "test-everything":
+		err = studio.StartSelfTest()
 	case "test-upload":
 		err = studio.TestUpload()
 	case "service":
@@ -241,6 +243,7 @@ type State struct {
 	FilmProblem   string       `json:"film_problem,omitempty"`
 	Chapters      string       `json:"chapters,omitempty"`
 	Checks        []check      `json:"checks"`
+	Test          selfTest     `json:"test"`
 	Fms           fmsState     `json:"fms"`
 	Robot         robotState   `json:"robot"`
 }
@@ -287,9 +290,9 @@ func (studio *Studio) State() State {
 		Cameras: append([]camera{}, studio.cameras...), CameraProblem: studio.cameraProblem,
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
 		Chapters: chapterText(studio.chapters.List), LastFilm: studio.lastFilm,
-		FilmProblem: studio.filmProblem,
-		Fms:         fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
-		Robot:       robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
+		FilmProblem: studio.filmProblem, Test: studio.test,
+		Fms:   fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
+		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs
@@ -366,6 +369,10 @@ func (studio *Studio) overlay() overlayState {
 func (studio *Studio) overlayEvents(w http.ResponseWriter, r *http.Request) {
 	control := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream")
+	if strings.Contains(r.UserAgent(), "OBS/") {
+		studio.overlays.Add(1)
+		defer studio.overlays.Add(-1)
+	}
 	var last []byte
 	quietFor := 0
 	ctx, cancel := context.WithCancel(r.Context())

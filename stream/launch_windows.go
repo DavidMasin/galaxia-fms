@@ -66,6 +66,16 @@ func OpenPage() error {
 	return windows.ShellExecute(0, nil, page, nil, nil, windows.SW_SHOWNORMAL)
 }
 
+func freeSpace(folder string) (uint64, error) {
+	path, err := windows.UTF16PtrFromString(folder)
+	if err != nil {
+		return 0, err
+	}
+	var free uint64
+	err = windows.GetDiskFreeSpaceEx(path, &free, nil, nil)
+	return free, err
+}
+
 // inBackground keeps a program out of the way of everything else on this computer.
 func inBackground(command *exec.Cmd) {
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,

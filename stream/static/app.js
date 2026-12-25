@@ -151,6 +151,16 @@ function drawStream() {
   record.textContent = state.obs.recording ? "Stop recording" : "Record";
   record.disabled = !state.obs.connected;
   byId("test-upload").hidden = state.obs.streaming;
+  const test = state.test, tried = setChildren(byId("test-results"), test.results.length, () => document.createElement("li"));
+  test.results.forEach((result, i) => {
+    tried[i].textContent = result.text;
+    tried[i].className = result.state;
+  });
+  byId("test-results").hidden = state.obs.streaming;
+  byId("test-everything").hidden = state.obs.streaming;
+  byId("test-everything").disabled = !state.ready || !!test.running;
+  byId("test-running").textContent = test.running ? "Trying: " + test.running + ". This takes about a minute, and nobody sees it." :
+    test.results.length ? "What the last check found:" : "";
   if (!testing) byId("upload").textContent = "";
   const chapters = byId("chapters").querySelector("textarea");
   byId("chapters").hidden = !state.chapters;
@@ -342,6 +352,7 @@ byId("start-button").onclick = (event) => {
 byId("replay").onclick = () => command({ command: "replay" });
 byId("auto").onchange = (event) => command({ command: "auto", on: event.target.checked });
 byId("record").onclick = (event) => command({ command: "record", on: !state.obs.recording }, event.target);
+byId("test-everything").onclick = (event) => command({ command: "test-everything" }, event.target);
 byId("test-upload").onclick = async (event) => {
   testing = true;
   byId("upload").textContent = "Sending test data for ten seconds. Nothing goes to your channel.";

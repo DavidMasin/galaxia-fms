@@ -15,8 +15,10 @@ only.
 The page says at every point what is missing and gives the button for it. In full:
 
 1. Install [OBS Studio](https://obsproject.com) 28 or newer and start it once, so that it has made its settings.
-2. Start `galaxia-stream.exe` (the camera receiver starts it by itself when the two are in the same folder), and open
-   `http://localhost:8792`.
+2. Put `galaxia-stream.exe` beside `galaxia-camera.exe` before the camera program is installed on this computer. The
+   camera program then starts it with Windows and keeps it running; do not add it to Windows' autostart as well. Without
+   the camera program's help, a double click starts it. Either way a double click also opens the page,
+   `http://localhost:8792`. Starting this program never puts anything on air and does not open OBS.
 3. **Open OBS**. This turns on OBS's WebSocket server, which is off after an installation, and opens OBS. The password
    is read from OBS's own settings on this computer, so there is nothing to copy; if there is none yet, one is made. The
    settings as they were stay beside them, in `config.json.before-galaxia`. If OBS was already open with the
@@ -119,6 +121,7 @@ programme with everything drawn on it. The receiver records each camera as it is
 | Part | Where |
 |------|-------|
 | Cameras | One browser source each, showing the receiver's bare page (`view` in `http://localhost:8791/cameras.json`) |
+| Cameras kept ready | A scene with every camera, beside the canvas in the other scenes. It keeps OBS from putting a camera's page to sleep, which made each change begin with a second of black |
 | Overlay | `http://localhost:8792/overlay`, a transparent browser source |
 | OBS | Its WebSocket server, port 4455, through `obs/` |
 | Match | `http://localhost:8791/fms.json` and the FMS's event stream |
@@ -128,8 +131,30 @@ programme with everything drawn on it. The receiver records each camera as it is
 The camera page can put cameras on air through `GET /state.json` and `POST /command`
 (`{"command": "camera", "camera": "pi"}`). Only pages of this computer may do that. Going live needs `"confirm": true`.
 
+**Check everything** tries each part without going live: that every camera moves in OBS and is not black, the overlay,
+the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
+and says in words what to do about what it finds. Do it before each event.
+
+## The first time on the real setup
+
+None of this has been tried with the real cameras yet. In this order, as each step needs the one before:
+
+1. Cameras: `http://localhost:8791` shows all of them, live.
+2. The page of this program: every line at the top of **Stream** is green, or says something you know about.
+3. **Check everything**. Each camera should be good; look at each scene once by hand too.
+4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
+   change **Overlay later by**.
+5. A practice match with the FMS and a robot, with **Record each match to its own file**: the score, the clock and the
+   robot's values are right on the recording. If the robot's values stop when the match starts, its DogLog needs
+   `withNtPublish(true)`.
+6. A minute of driving with **Choose cameras by itself**: it follows the robot and is not nervous.
+7. The driver station while OBS records: nothing about driving feels slower. If it does, stream from another computer.
+8. YouTube with a **Private** broadcast for ten minutes, watched on a phone away from the school's network.
+
 ## When something is wrong
 
+- **This program stops or is closed during a stream**: the stream goes on in OBS as it is. Start the program again; it
+  finds the stream, and the list of chapters is still there.
 - **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a
   whole picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing. With
   Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as the

@@ -5,6 +5,7 @@ package stream
 import (
 	"errors"
 	"os/exec"
+	"syscall"
 )
 
 func obsRunning() (bool, error) {
@@ -34,6 +35,14 @@ func ByHand() bool { return false }
 
 // OpenPage shows the page in the person's browser.
 func OpenPage() error { return nil }
+
+func freeSpace(folder string) (uint64, error) {
+	var disk syscall.Statfs_t
+	if err := syscall.Statfs(folder, &disk); err != nil {
+		return 0, err
+	}
+	return disk.Bavail * uint64(disk.Bsize), nil
+}
 
 // inBackground keeps a program out of the way of everything else. Only Windows has a way to say so beforehand; the
 // computer at the field runs Windows.

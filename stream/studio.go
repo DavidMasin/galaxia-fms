@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -65,6 +66,8 @@ type Studio struct {
 	service       serviceState
 	health        health
 	chapters      streamChapters // Of the stream that runs, or of the last one.
+	test          selfTest
+	overlays      atomic.Int32 // The overlay pages that OBS has open.
 	activity      activityLog
 	follow        *receiver
 	steers        bool               // The follow program can drive a robot now.
@@ -105,7 +108,8 @@ type health struct {
 func NewStudio(path string) (*Studio, error) {
 	config, err := LoadConfig(path)
 	studio := &Studio{path: path, now: time.Now, config: config, robot: newRobot(), events: make(chan obs.Event, 64),
-		motions: map[string]*motion{}, chapters: readChapters(path), activity: activityLog{}, follow: newReceiver(followAddress),
+		motions: map[string]*motion{}, chapters: readChapters(path),
+		test: selfTest{Results: []check{}}, activity: activityLog{}, follow: newReceiver(followAddress),
 		pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
 	studio.receiver = newReceiver(config.Cameras.Address)
 	studio.fms = newFmsLink(studio.matchEvent)

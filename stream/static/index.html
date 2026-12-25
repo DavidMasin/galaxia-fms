@@ -38,13 +38,16 @@
   <div id="side">
     <section>
       <h2>Stream</h2>
-      <ul id="checks"></ul>
+      <ul id="checks" class="checks"></ul>
       <div id="health" hidden></div>
       <div class="row">
         <button id="live" class="live">Go live</button>
         <button id="record">Record</button>
         <button id="test-upload">Test the internet</button>
+        <button id="test-everything">Check everything</button>
       </div>
+      <p id="test-running" class="note"></p>
+      <ul id="test-results" class="checks"></ul>
       <p id="upload" class="note"></p>
       <p id="file" class="note"></p>
       <div id="chapters" hidden>
@@ -121,5 +124,6 @@
   <div class="row"><button value="yes" class="live">Go live</button><button value="no">Cancel</button></div>
 </dialog>
 <script src="/static/app.js"></script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
 </body>
 </html>

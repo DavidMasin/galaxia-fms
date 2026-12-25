@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/stream"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -32,20 +33,38 @@ func run() error {
 	settings := flag.String("settings", path, "the file with the settings")
 	flag.Parse()
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	kept := isPipe(os.Stdin)
+	if kept {
+		// The camera program started this one, and asks it to end by closing its input.
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			stop()
+		}()
+	}
 	// The port first: a second copy must not take OBS away from the first one.
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", stream.DefaultPort))
-	if err != nil {
-		if byHand && stream.Answers() {
-			return stream.OpenPage() // It runs, started by the camera program; the person wants its page.
+	address := fmt.Sprintf("127.0.0.1:%d", stream.DefaultPort)
+	listener, err := net.Listen("tcp", address)
+	if err != nil && stream.Answers() {
+		if byHand {
+			return stream.OpenPage() // The person wants the page of the one that runs.
 		}
-		return fmt.Errorf("is it already running? %w", err)
+		if kept {
+			log.Print("Somebody started this program by hand. Waiting until that one ends.")
+			listener, err = waitForPort(ctx, address)
+		}
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("could not open the page's port: %w", err)
 	}
 	studio, err := stream.NewStudio(*settings)
 	if err != nil {
 		log.Printf("%v. Going on with what could be read.", err)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	server := &http.Server{Handler: studio.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -70,4 +89,22 @@ func run() error {
 		return nil
 	}
 	return err
+}
+
+func isPipe(file *os.File) bool {
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeNamedPipe != 0
+}
+
+func waitForPort(ctx context.Context, address string) (net.Listener, error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+		if listener, err := net.Listen("tcp", address); err == nil {
+			return listener, nil
+		}
+	}
 }

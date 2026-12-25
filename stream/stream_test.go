@@ -83,8 +83,16 @@ func TestBuildTwiceAddsNothingAndANewCameraGetsItsScene(t *testing.T) {
 	assert.Equal(t, muted, fake.count("SetInputMute"), "sound that a person turned on stays on")
 
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, true), ""))
-	assert.Len(t, made.scenes["Camera c"], 4, "the camera, two sounds and the overlay")
-	assert.Len(t, made.scenes[allScene], 6)
+	assert.Len(t, made.scenes["Camera c"], 5, "the camera, two sounds, the overlay and the cameras kept ready")
+	assert.Len(t, made.scenes[allScene], 7)
+	assert.Len(t, made.scenes[readyScene], 3)
+	for name, items := range made.scenes {
+		for _, item := range items {
+			if item.source == readyScene {
+				assert.GreaterOrEqual(t, item.transform["positionX"], float64(canvasWidth), "nobody sees it in "+name)
+			}
+		}
+	}
 }
 
 func TestCamerasThatAreNoLongerListedAreHidden(t *testing.T) {
@@ -133,7 +141,7 @@ func TestInsetsShowTheLargeCameraAndOnlyLiveOnesBesideIt(t *testing.T) {
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, false), "b"))
 	items := []*fakeItem{}
 	for _, item := range fake.collections["Mine"].scenes[insetScene] {
-		if item.source != computerSound && item.source != microphone {
+		if item.source != computerSound && item.source != microphone && item.source != readyScene {
 			items = append(items, item)
 		}
 	}

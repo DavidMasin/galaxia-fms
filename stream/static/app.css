@@ -8,11 +8,11 @@ h1 { margin: 0; font-size: 22px; }
 h2 { margin: 0 0 10px; font-size: 17px; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 14px; }
 #lights { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; color: var(--soft); }
-#lights li::before, #checks li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+#lights li::before, .checks li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
   border-radius: 50%; background: var(--soft); }
-#lights .good::before, #checks .good::before { background: var(--good); }
-#lights .bad::before, #checks .bad::before { background: var(--bad); }
-#checks .note::before { background: var(--accent); }
+#lights .good::before, .checks .good::before { background: var(--good); }
+#lights .bad::before, .checks .bad::before { background: var(--bad); }
+.checks .note::before { background: var(--accent); }
 #onair { margin-left: auto; padding: 4px 14px; border-radius: 4px; font-weight: 700; color: var(--soft); }
 #onair.on { background: var(--live); color: #fff; }
 #message { margin: 0 0 14px; padding: 10px 14px; border-radius: 6px; background: #4a2023; }
@@ -51,8 +51,8 @@ details[open] summary { margin-bottom: 10px; }
 #side label:not(.switch) { display: block; margin: 10px 0; color: var(--soft); }
 #side input:not([type=checkbox]), #side select, #side textarea { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px 10px;
   color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 6px; }
-#checks { margin: 0 0 12px; padding: 0; list-style: none; }
-#checks li { margin: 4px 0; padding-left: 18px; text-indent: -18px; overflow-wrap: anywhere; }
+.checks { margin: 0 0 12px; padding: 0; list-style: none; }
+.checks li { margin: 4px 0; padding-left: 18px; text-indent: -18px; overflow-wrap: anywhere; }
 #health { margin: 0 0 12px; padding: 10px 12px; border-left: 4px solid var(--good); background: var(--ground); }
 #health.poor { border-color: var(--accent); }
 #health.bad { border-color: var(--bad); }

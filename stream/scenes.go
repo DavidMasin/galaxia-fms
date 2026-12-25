@@ -24,6 +24,7 @@ const (
 	allScene      = "All cameras"
 	insetScene    = "Camera with insets"
 	titleScene    = "Title"
+	readyScene    = "Cameras kept ready"
 	replayScene   = "Replay"
 	cameraSource  = "Picture "
 	overlayInput  = "Overlay"
@@ -265,6 +266,9 @@ func (builder *builder) build(cameras []camera, large string) error {
 	if err := builder.onlyListed(insetScene, cameras, false); err != nil {
 		return err
 	}
+	if err := builder.keepReady(cameras, boxes); err != nil {
+		return err
+	}
 	if err := builder.sounds(); err != nil {
 		return err
 	}
@@ -287,6 +291,33 @@ func (builder *builder) build(cameras []camera, large string) error {
 			large = cameras[0].Name
 		}
 		return builder.insets(cameras, large)
+	}
+	return nil
+}
+
+// keepReady keeps the pages of all cameras running whatever is on air. OBS puts a page to sleep that no scene on air
+// has in it, and each change to another camera would begin with up to a second of black. So all cameras are in one more
+// scene, and that one stands beside the canvas in every other, where nobody sees it.
+func (builder *builder) keepReady(cameras []camera, boxes []box) error {
+	if err := builder.scene(readyScene); err != nil {
+		return err
+	}
+	for i, camera := range cameras {
+		if _, err := builder.camera(readyScene, camera, &boxes[i]); err != nil {
+			return err
+		}
+	}
+	if err := builder.onlyListed(readyScene, cameras, true); err != nil {
+		return err
+	}
+	builder.inputs[readyScene] = true // A scene is put into another one just like a source.
+	for _, scene := range sortedNames(builder.scenes) {
+		if !ownScene(scene) {
+			continue
+		}
+		if _, err := builder.place(scene, readyScene, "", nil, &box{canvasWidth + 16, 0, 32, 18}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -25,7 +25,6 @@ class Things:
     people. The camera does not move, so everything that differs from the picture of the empty floor is a thing."""
 
     WIDTH = 480
-    SETTLED = 20  # Seconds after which something that stands still belongs to the floor.
 
     def __init__(self, camera, left_behind=lambda place, since: False):
         self.left_behind = left_behind
@@ -103,10 +102,12 @@ class Things:
         return middle[:2] + away / max(distance, 1e-6) * radius, width
 
     def settles(self, now, place):
+        """Whether this is not a thing but the floor, which was never seen before because the robot stood on it."""
         for i, (middle, since, _) in enumerate(self.still):
             if np.linalg.norm(middle - place) < 0.12:
                 self.still[i] = (middle, since, now)
-                return now - since > self.SETTLED or now - since > 1 and self.left_behind(middle, since)
+                # Nothing else ever becomes a part of the floor: not the robot that waits, nor a box that was put down.
+                return now - since > 1 and self.left_behind(middle, since)
         self.still.append((place, now, now))
         return False
 

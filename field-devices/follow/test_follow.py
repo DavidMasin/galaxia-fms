@@ -141,6 +141,31 @@ class Robot(unittest.TestCase):
         self.assertFalse(field.brain.finder.found)
 
 
+class Standing(unittest.TestCase):
+    def test_waits_a_minute_and_goes_on(self):
+        body = pretend.Body((2.6, 1.5), looks=math.pi)
+        field = Field((-2.5, -1.5), bodies=[body])
+        field.find_robot()
+        field.brain.heard(field.now, "follow")
+        field.run(70)
+        self.assertLess(field.brain.finder.unseen(field.now)[0], 1)
+        before = field.place
+        field.script = walk(body, (-0.3, -0.5))
+        field.run(4)
+        self.assertGreater(np.linalg.norm(field.place - before), 0.4, field.brain.says)
+        self.assertLess(field.error()[0], 0.25)
+
+    def test_a_box_stays_in_the_way(self):
+        camera = pretend.CAMERAS["one"]
+        things, empty = Things(camera), pretend.floor_picture(camera)
+        for i in range(600):
+            picture = empty.copy()
+            if i > 20:
+                pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
+            seen = things(i * 0.1, picture, [], 0.42)
+        self.assertEqual(len(seen), 1)
+
+
 class Whole(unittest.TestCase):
     def test_follow_point_stop(self):
         body = pretend.Body((2.2, 1.2), looks=math.pi)

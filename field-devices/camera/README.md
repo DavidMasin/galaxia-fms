@@ -65,7 +65,8 @@ program runs.
 - **Cameras.** All of them, each as large as fits. Click one, or press its number, to make it large; there the mouse
   wheel zooms and dragging moves around. A camera that is off says since when.
   *Settings* on a camera gives it a name and a place in the order, turns it off or starts it again; *Add a camera* adds one
-  from the network.
+  from the network. *Has it moved?* on a camera means that its measured place may be wrong now: *Compare* shows what it
+  should see and what it sees, in turn. If nothing jumps, press *It looks at the same place*.
 - **Map.** The drawn field with the people, the robot and what each camera looks at, when the
   [follow program](../follow/) runs. Click a camera on it to see its picture. Below it are the follow program's messages and buttons, and the
   red *Stop the robot* is at the top in every view. It is no safety device: letting go of L1 is the real stop.

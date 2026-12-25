@@ -51,14 +51,21 @@ function arrange() {
       put(big, 0, 0, W, H);
     } else {
       // The others go beside the big one or under it, whichever leaves it larger.
-      const n = others.length, side = Math.min(W * .24, (H - gap * (n - 1)) / n * wide), under = Math.min(H * .22, (W - gap * (n - 1)) / n / wide);
-      const beside = Math.min(W - side - gap, H * wide), above = Math.min(W, (H - under - gap) * wide);
-      if (beside >= above) {
-        put(big, 0, 0, W - side - gap, H);
-        others.forEach((name, i) => put(name, W - side, i * (side / wide + gap), side, side / wide));
+      // Many of them take a second or third line, so that none is too small to see something in.
+      const lines = width => {
+        for (let count = 1; ; count++) if (count === 3 || width(count) >= 150) return [count, width(count)];
+      };
+      const inLine = (count, long, size) => (long - gap * (count - 1)) / count * size;
+      const [columns, side] = lines(c => Math.min((W * .28 - gap * (c - 1)) / c, inLine(Math.ceil(others.length / c), H, wide)));
+      const [rows, under] = lines(r => Math.min((H * .4 - gap * (r - 1)) / r * wide, H * .22 * wide, inLine(Math.ceil(others.length / r), W, 1)));
+      const sideAll = columns * (side + gap), underAll = rows * (under / wide + gap);
+      if (Math.min(W - sideAll, H * wide) >= Math.min(W, (H - underAll) * wide)) {
+        put(big, 0, 0, W - sideAll, H);
+        others.forEach((name, i) => put(name, W - sideAll + gap + i % columns * (side + gap), Math.floor(i / columns) * (side / wide + gap), side, side / wide));
       } else {
-        put(big, 0, 0, W, H - under - gap);
-        others.forEach((name, i) => put(name, i * (under * wide + gap), H - under, under * wide, under));
+        const perRow = Math.ceil(others.length / rows);
+        put(big, 0, 0, W, H - underAll);
+        others.forEach((name, i) => put(name, i % perRow * (under + gap), H - underAll + gap + Math.floor(i / perRow) * (under / wide + gap), under, under / wide));
       }
     }
   }
@@ -99,12 +106,14 @@ class Tile {
     this.off = make("div", { className: "off" });
     this.number = make("span", { className: "number" });
     this.air = make("span", { className: "on-air", hidden: true }, "On air");
+    this.moved = make("div", { className: "moved", hidden: true }, make("b", {}, "Has it moved?"), make("span"),
+      make("button", { onclick: () => compare(this.camera) }, "Compare"));
     this.label = make("span", { className: "name" });
     this.facts = make("span", { className: "facts" });
     this.toAir = make("button", { hidden: true, title: "Show this camera in the stream" }, "Put on air");
     this.more = make("button", { hidden: true }, "Settings");
     const save = make("button", { title: "Save this picture as a file" }, "Save picture");
-    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air,
+    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air, this.moved,
       make("div", { className: "bar" }, this.label, this.facts, this.toAir, save, this.more));
     this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
     this.player = new Player(this.holder, name);
@@ -148,11 +157,17 @@ class Tile {
     this.number.textContent = number < 10 ? number : "";
     this.number.hidden = number > 9;
     this.more.hidden = !settings;
-    this.toAir.hidden = !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
-    const air = !!stream?.obs?.connected && stream.camera === camera.name;
+    const ready = !!stream?.obs?.connected && stream.ready !== false;
+    // The stream can also show all cameras, or a title or a replay and none.
+    const alone = stream?.camera === camera.name && !["all", "title", "replay"].includes(stream.layout);
+    const air = ready && (alone || stream.layout === "all");
+    this.toAir.hidden = !ready || alone || !camera.live;
     this.air.hidden = !air;
     this.air.textContent = stream?.obs?.streaming ? "On air" : "In OBS";
     this.element.classList.toggle("air", air);
+    this.moved.hidden = !camera.check;
+    this.moved.children[1].textContent = camera.check || "";
+    this.element.classList.toggle("check", !!camera.check);
     const facts = [];
     if (camera.live && !past) {
       if (this.player.showing === "video") facts.push(`${this.player.video.videoHeight}p, ${this.player.rate} fps`);
@@ -281,6 +296,15 @@ function mark(on) {
 
 // --- The cameras, from the receiver ---
 
+// What the page says while there is no camera. computers are those that report without having one.
+function nothing(title, text, computers) {
+  $("empty").querySelector("h2").textContent = title;
+  $("empty").querySelector("p").textContent = text;
+  $("first").hidden = !computers;
+  $("heard").replaceChildren(...(computers || []).filter(computer => computer.live).map(computer =>
+    make("li", {}, `${computer.name} is here${computer.problem ? ": " + computer.problem : ", but it has no camera that works."}`)));
+}
+
 let listAddress = "/cameras.json";
 async function askCameras() {
   try {
@@ -298,8 +322,7 @@ repeat(async () => {
   try {
     list = await askCameras();
   } catch {
-    $("empty").querySelector("h2").textContent = "The camera program has stopped";
-    $("empty").querySelector("p").textContent = "Start it again on this computer (start-receiver). This page goes on by itself.";
+    nothing("The camera program on this computer has stopped", "Run start-receiver.bat again. This page goes on by itself.");
     for (const tile of tiles.values()) { tile.player.stop(); tile.element.remove(); }
     tiles.clear();
     order = [];
@@ -307,21 +330,17 @@ repeat(async () => {
     arrange();
     return 1000;
   }
-  $("empty").querySelector("h2").textContent = "Waiting for a camera";
-  $("empty").querySelector("p").textContent = "Start the camera program on the computer that has one. It shows up here by itself.";
+  nothing("Waiting for the first camera", "", list.computers || []);
   settings = "computers" in list;
   $("add").hidden = !settings;
   const problems = (list.computers || []).filter(computer => computer.live && computer.problem)
     .map(computer => `${computer.name}: ${computer.problem}`);
-  for (const camera of list.cameras) {
-    if (camera.check) problems.push(`${camera.label || camera.name}: ${camera.check} See whether it still looks at the same place, then open its Settings.`);
-  }
   if (recordings.problem) problems.push(`Recordings: ${recordings.problem}`);
   $("problems").hidden = !problems.length;
   $("problems").textContent = problems.join(" ");
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
-  const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name));
+  const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name, "en", { numeric: true }));
   const names = cameras.map(camera => camera.name);
   for (const [name, tile] of tiles) if (!names.includes(name)) { tile.player.stop(); tile.element.remove(); tiles.delete(name); }
   for (const camera of cameras) {
@@ -330,6 +349,7 @@ repeat(async () => {
     tile.update(camera, names.indexOf(camera.name) + 1);
     map.live[camera.name] = camera.live;
     map.labels[camera.name] = camera.label;
+    map.doubt[camera.name] = !!camera.check;
   }
   const changed = names.join() !== order.join();
   order = names;
@@ -354,12 +374,14 @@ async function change(camera) {
   if (camera.kind) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
   if (camera.kind && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
-  const check = camera.check ? [make("p", { className: "check" }, `${camera.check} If it looks somewhere else now, its place on the map is wrong and has to be measured again.`),
-    make("div", { className: "buttons" }, act("It looks at the same place", { checked: true }))] : [];
+  if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {
+    $("dialog").close();
+    setTimeout(() => compare(camera));  // After the first dialog's own end.
+  } }, "Has it moved?"));
   const facts = [["Model", camera.device], ["Connected to", camera.computer || camera.from], ["Name for programs", camera.name],
                  ["Picture", camera.width && `${camera.width} × ${camera.height}`]].filter(([, value]) => value);
   const was = order.indexOf(camera.name) + 1;
-  await ask(camera.label || camera.name, [...check,
+  await ask(camera.label || camera.name, [
     make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, key), make("dd", {}, value)])),
     make("label", {}, "What to call it", make("input", { name: "label", value: camera.label || "", placeholder: camera.name, maxLength: 60 })),
     make("label", {}, "Its place in the order", make("input", { name: "order", type: "number", min: 1, max: order.length, value: was })),
@@ -376,6 +398,34 @@ async function change(camera) {
       }
     },
   });
+}
+
+// What the camera should see and what it sees now, one after the other in one place: a shift jumps to the eye.
+function compare(camera) {
+  const picture = make("img", { alt: "" }), says = make("figcaption"), name = encodeURIComponent(camera.name);
+  const addresses = { Before: `/right-place/${name}?${Date.now()}`, Now: "" };
+  let shows = "Now", by = null;
+  const change = async () => {
+    const next = shows === "Now" ? "Before" : "Now", image = new Image();
+    image.src = addresses[next] || `/picture/${name}?${Date.now()}`;
+    if (!await image.decode().then(() => true, () => false)) {
+      says.textContent = next === "Now" ? "It sends no picture now." : "There is no picture from before.";
+      if (next === "Before") picture.src = `/picture/${name}?${Date.now()}`;
+      return;
+    }
+    shows = next;
+    picture.src = image.src;
+    says.textContent = next;
+  };
+  change();
+  by = setInterval(change, 900);
+  const same = "It looks at the same place";
+  ask(`Has ${camera.label || camera.name} moved?`, [
+    make("p", {}, camera.check),
+    make("figure", { className: "compare" }, picture, says),
+    make("p", {}, `If the floor and the walls stay where they are, press "${same}". If they jump, turn the camera back until they fit, ` +
+      "or measure the cameras' places again (positions\\measure.bat). Until then its place on the map, and where the robot is driven by it, can be wrong."),
+  ], { yes: same, check: () => send("/api/cameras/" + name, { checked: true }) }).finally(() => clearInterval(by));
 }
 
 function remove(camera, path) {
@@ -660,12 +710,12 @@ $("clip").onclick = async () => {
 };
 
 repeat(async () => {
-  stream = null;
-  try { stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
+  // Set at the end only: the tiles are drawn while this waits.
+  stream = await getJSON("http://localhost:8792/state.json", 2500).catch(() => null);
   const link = $("stream");
   link.hidden = !stream;
   if (!stream) return 8000;
-  link.textContent = stream.obs?.streaming ? "Streaming live" : stream.obs?.connected ? "OBS is ready" : "Set up the stream";
+  link.textContent = stream.obs?.streaming ? "Streaming live" : stream.obs?.connected && stream.ready !== false ? "OBS is ready" : "Set up the stream";
   return 1000;
 });
 

@@ -1,7 +1,7 @@
 // The live map: the drawn field, the cameras and what they look at, the people and the robot.
 import { $, kept } from "/static/common.js";
 
-const COLOURS = { robot: "#ff7a3c", person: "#ffe45c", leader: "#8fe3a4", water: "#1559a6" };
+const COLOURS = { robot: "#ff7a3c", person: "#ffe45c", leader: "#8fe3a4", water: "#1559a6", doubt: "#ffb020" };
 
 // The turn and shift from the cameras' measured places to the drawing, by the cameras that are in both.
 export function fitToDrawing(cameras, field) {
@@ -36,6 +36,7 @@ export class FieldMap {
     this.status = null;
     this.live = {};  // Camera -> whether its pictures come, as the receiver says.
     this.labels = {};
+    this.doubt = {};  // Camera -> whether it may have been moved, so that it is not where the map has it.
     this.dots = new Map();  // Person's number -> where the dot is, where it goes, when they were last seen, the way.
     this.robot = null;
     this.places = [];  // Of the cameras on the screen, to click.
@@ -141,19 +142,20 @@ export class FieldMap {
       c.setLineDash([8, 6]); c.lineWidth = 2; c.strokeStyle = "#bfe0ff"; c.stroke(); c.setLineDash([]);
     }
     for (const camera of cameras) {
-      const x = X(camera.x), y = Y(camera.y), live = this.live[camera.name];
+      const x = X(camera.x), y = Y(camera.y), live = this.live[camera.name], doubt = this.doubt[camera.name];
       const { heading, fov } = measured[camera.name] || {};
       if (live && heading !== undefined) {
         const turn = -(heading + fit.turn), far = 5 * k, glow = c.createRadialGradient(x, y, 0, x, y, far);
-        glow.addColorStop(0, "rgba(255,255,255,.3)");
-        glow.addColorStop(1, "rgba(255,255,255,0)");
+        glow.addColorStop(0, doubt ? "rgba(255,176,32,.4)" : "rgba(255,255,255,.3)");
+        glow.addColorStop(1, doubt ? "rgba(255,176,32,0)" : "rgba(255,255,255,0)");
         c.beginPath(); c.moveTo(x, y); c.arc(x, y, far, turn - fov / 2, turn + fov / 2); c.closePath();
         c.fillStyle = glow; c.fill();
       }
       c.beginPath(); c.arc(x, y, 8, 0, 7);
       c.fillStyle = live ? "#fff" : "#7d8ea6"; c.fill();
       c.lineWidth = 2; c.strokeStyle = "#0c2f5c"; c.stroke();
-      words((this.labels[camera.name] || camera.name) + (live ? "" : " (off)"), x, y + 26);
+      if (doubt) { c.beginPath(); c.arc(x, y, 14, 0, 7); c.lineWidth = 4; c.strokeStyle = COLOURS.doubt; c.stroke(); }
+      words((this.labels[camera.name] || camera.name) + (live ? "" : " (off)") + (doubt ? ": moved?" : ""), x, y + (doubt ? 32 : 26));
       this.places.push({ name: camera.name, x, y });
     }
     for (const [x, y, width] of status?.things || []) {

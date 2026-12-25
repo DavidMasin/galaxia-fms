@@ -22,6 +22,7 @@ import (
 //	/static/                   the pages' scripts and styles
 //	/live/<name>               its video over a WebSocket
 //	/history.json, /history/   the pictures of the last two minutes
+//	/right-place/<name>        the small picture of what a camera should see
 //	/follow/                   the follow program on this computer (field-devices/follow)
 
 // DefaultFollowAddress is where the follow program answers on this computer.
@@ -44,7 +45,8 @@ var followClient = &http.Client{Timeout: 5 * time.Second, Transport: &http.Trans
 func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool {
 	path := r.URL.Path
 	// Viewers get the live pictures, but not where people are, what was, or the robot.
-	if strings.HasPrefix(path, "/follow/") || strings.HasPrefix(path, "/history") {
+	if strings.HasPrefix(path, "/follow/") || strings.HasPrefix(path, "/history") ||
+		strings.HasPrefix(path, "/right-place/") {
 		if address, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !address.Addr().Unmap().IsLoopback() {
 			http.Error(w, "only on the computer that receives the cameras", http.StatusForbidden)
 			return true
@@ -63,6 +65,8 @@ func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool
 		_ = json.NewEncoder(w).Encode(receiver.historyList())
 	case strings.HasPrefix(path, "/history/"):
 		receiver.showHistory(w, r, strings.TrimPrefix(path, "/history/"))
+	case strings.HasPrefix(path, "/right-place/"):
+		receiver.showRightPlace(w, r, strings.TrimPrefix(path, "/right-place/"))
 	case strings.HasPrefix(path, "/live/"):
 		receiver.liveVideo(w, r, strings.TrimPrefix(path, "/live/"))
 	case strings.HasPrefix(path, "/view/"), strings.HasPrefix(path, "/watch/"):
@@ -170,6 +174,22 @@ func (receiver *Receiver) showHistory(w http.ResponseWriter, r *http.Request, pa
 		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(picture)
+}
+
+// showRightPlace gives what the camera saw when its place was right, so that a person can compare.
+func (receiver *Receiver) showRightPlace(w http.ResponseWriter, r *http.Request, name string) {
+	if !ValidName(name) {
+		http.NotFound(w, r)
+		return
+	}
+	picture, err := os.ReadFile(receiver.scenePath(name))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(picture)
 }
 

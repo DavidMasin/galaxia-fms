@@ -3219,6 +3219,10 @@ camera, or even the status, would have waited for ever. /view/<name> and /view/a
 camera_test.go, and the page in a browser with a pretend field's video, people and robot. Not tried yet: the real cameras,
 the real follow program, Windows.
 
+A camera that may have been moved has an amber bar on its picture and an amber ring on the map, and *Compare* shows the
+picture from before and the one of now in turn. With no camera yet the page says what to plug in and start. Tried with 16
+simulated cameras, at the size of a phone, and with the livestream program and a stand-in for OBS.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one program

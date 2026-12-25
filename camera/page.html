@@ -35,8 +35,19 @@
 </div>
 <main id="field">
   <section id="cameras" aria-label="Cameras">
-    <div id="empty"><h2>Waiting for a camera</h2>
-      <p>Start the camera program on the computer that has one. It shows up here by itself.</p></div>
+    <div id="empty" hidden><h2></h2><p></p>
+      <div id="first">
+        <ol>
+          <li>Plug a camera into a computer on the field's network (10.0.100.x). This one works too.</li>
+          <li>Run <b>start-camera.bat</b> there once, from the <b>galaxia-cameras</b> folder. From then on it starts by itself.</li>
+          <li>The camera shows up here within half a minute.</li>
+        </ol>
+        <p>A Raspberry Pi with a camera needs only its power and the network. For a phone or a network camera, press
+          <b>Add a camera</b> below.</p>
+        <p>Nothing comes? Open <b>http://localhost:8793</b> on the computer with the camera: it says what is wrong. If Windows
+          asks there or here whether the program may use the network, allow it.</p>
+        <ul id="heard"></ul>
+      </div></div>
   </section>
   <aside id="side">
     <div id="map-box"><canvas id="map" aria-label="Map of the field"></canvas><p id="map-says" role="status"></p>

@@ -266,6 +266,19 @@ func TestReceiverLooksBack(t *testing.T) {
 	}
 }
 
+func TestReceiverShowsWhatACameraShouldSee(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	assert.Nil(t, receiver.remember("pi", testPicture(t, 30)))
+	response := request(receiver, "GET", "/right-place/pi", "127.0.0.1", "localhost:8791", nil)
+	assert.Equal(t, http.StatusOK, response.Code)
+	assert.Equal(t, "image/png", response.Header().Get("Content-Type"))
+	for _, name := range []string{"field-pc", "", "../pi", "../known-cameras"} {
+		assert.Equal(t, http.StatusNotFound, request(receiver, "GET", "/right-place/"+name, "127.0.0.1", "localhost:8791", nil).Code, name)
+	}
+	assert.Equal(t, http.StatusForbidden, request(receiver, "GET", "/right-place/pi", "10.0.100.5", "10.0.100.20:8791", nil).Code)
+}
+
 func TestReceiverSendsVideoOverAWebSocket(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)

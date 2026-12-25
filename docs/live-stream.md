@@ -116,7 +116,7 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 - **Pictures are lost**: the internet is too slow for the quality. Choose a lower one before the next stream; it cannot
   change while OBS is sending. The upload should be about one and a half times the bitrate.
 - **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings → Output).
-- **This program stops**: OBS goes on streaming what it shows. Start it again; it finds everything as it was.
+- **This program or the camera program stops**: OBS goes on streaming what it shows. Start it again; it finds everything as it was.
 
 ## What was tried and what was not
 

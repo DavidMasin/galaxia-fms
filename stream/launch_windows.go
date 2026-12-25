@@ -2,6 +2,7 @@ package stream
 
 import (
 	"errors"
+	"golang.org/x/sys/windows"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,12 +28,34 @@ func startObs(options ...string) error {
 			// OBS looks for its files from the folder it starts in.
 			command := exec.Command(program, options...)
 			command.Dir = filepath.Dir(program)
-			if err := command.Start(); err != nil {
-				return err
-			}
-			return command.Process.Release()
+			return startApart(command)
 		}
 	}
 	return errors.New("OBS Studio is not installed on this computer. Get it from https://obsproject.com, then press " +
 		"this button again")
+}
+
+// startApart starts a program as if the person had opened it from the desktop. The camera program may have started this
+// one, and Windows then ends everything that this one started together with the camera program: OBS would go away in the
+// middle of a stream.
+func startApart(command *exec.Cmd) error {
+	var id uint32
+	if _, err := windows.GetWindowThreadProcessId(windows.GetShellWindow(), &id); err == nil && id != 0 {
+		desktop, err := windows.OpenProcess(windows.PROCESS_CREATE_PROCESS|windows.PROCESS_DUP_HANDLE, false, id)
+		if err == nil {
+			defer windows.CloseHandle(desktop)
+			command.SysProcAttr = &syscall.SysProcAttr{ParentProcess: syscall.Handle(desktop)}
+			if command.Start() == nil {
+				return command.Process.Release()
+			}
+			// Not allowed, as with a desktop that runs with more rights. Better OBS in the ordinary way than none.
+			again := exec.Command(command.Path, command.Args[1:]...)
+			again.Dir = command.Dir
+			command = again
+		}
+	}
+	if err := command.Start(); err != nil {
+		return err
+	}
+	return command.Process.Release()
 }

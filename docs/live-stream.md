@@ -33,6 +33,10 @@ under **Picture, sound and timing** turn each source on.
 
 ## Each time
 
+**Test the internet** sends test data for ten seconds and says which quality the connection can carry. The data goes to
+Cloudflare's public speed test and not to the channel, so nobody sees anything. Do it at the field, on the network that
+the stream will use, before the first stream of the day.
+
 The list under **Stream** says what is still missing. **Go live** asks once more, then OBS starts sending; the first
 picture is on YouTube some 10 to 30 seconds later. While live, the same place shows the bitrate, lost pictures and what
 to do about them.

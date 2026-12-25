@@ -6,6 +6,7 @@ const all = (selector) => document.querySelectorAll(selector);
 let state = null;
 let config = null;
 let topics = [];
+let testing = false;
 
 function say(text) {
   byId("message").textContent = text;
@@ -132,6 +133,8 @@ function drawStream() {
   const record = byId("record");
   record.textContent = state.obs.recording ? "Stop recording" : "Record";
   record.disabled = !state.obs.connected;
+  byId("test-upload").hidden = state.obs.streaming;
+  if (!testing) byId("upload").textContent = state.upload && !state.obs.streaming ? state.upload.text : "";
   byId("file").textContent = state.obs.last_file ? "Last recording: " + state.obs.last_file : "";
 }
 
@@ -314,6 +317,13 @@ byId("start-button").onclick = (event) => command({ command: event.target.datase
 byId("replay").onclick = () => command({ command: "replay" });
 byId("auto").onchange = (event) => command({ command: "auto", on: event.target.checked });
 byId("record").onclick = (event) => command({ command: "record", on: !state.obs.recording }, event.target);
+byId("test-upload").onclick = async (event) => {
+  testing = true;
+  byId("upload").textContent = "Sending test data for ten seconds. Nothing goes to your channel.";
+  await command({ command: "test-upload" }, event.target);
+  testing = false;
+  draw(state);
+};
 byId("refresh").onclick = (event) => command({ command: "refresh" }, event.target);
 byId("again").onclick = (event) => command({ command: "set-up" }, event.target);
 byId("live").onclick = () => {

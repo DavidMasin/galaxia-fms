@@ -38,7 +38,8 @@ type Studio struct {
 	robot    *robot
 	events   chan obs.Event
 
-	acting sync.Mutex // Held while something is being changed in OBS, so that two changes never mix.
+	acting    sync.Mutex // Held while something is being changed in OBS, so that two changes never mix.
+	uploading sync.Mutex // Held while the internet connection is being tested.
 
 	lock          sync.Mutex
 	config        Config
@@ -59,6 +60,7 @@ type Studio struct {
 	sound         []soundInput
 	service       serviceState
 	health        health
+	upload        *upload
 	replaying     bool
 	replayReady   bool
 	titleUntil    time.Time

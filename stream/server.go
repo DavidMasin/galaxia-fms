@@ -194,6 +194,8 @@ func (studio *Studio) takeCommand(w http.ResponseWriter, r *http.Request) {
 		err = studio.RefreshPages()
 	case "mute":
 		err = studio.SetMute(order.Input, order.On)
+	case "test-upload":
+		err = studio.TestUpload()
 	case "service":
 		err = studio.SetService(order.Service, order.Server, order.Key)
 	default:
@@ -233,6 +235,7 @@ type State struct {
 	Sound         []soundInput `json:"sound"`
 	Service       serviceState `json:"service"`
 	Health        health       `json:"health"`
+	Upload        *upload      `json:"upload,omitempty"`
 	Checks        []check      `json:"checks"`
 	Fms           fmsState     `json:"fms"`
 	Robot         robotState   `json:"robot"`
@@ -277,8 +280,9 @@ func (studio *Studio) State() State {
 		Ready: studio.ready, Auto: studio.config.Auto.On, Replaying: studio.replaying, ReplayReady: studio.replayReady,
 		Cameras: append([]camera{}, studio.cameras...), CameraProblem: studio.cameraProblem,
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
-		Fms:   fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
-		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
+		Upload: studio.upload,
+		Fms:    fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
+		Robot:  robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs

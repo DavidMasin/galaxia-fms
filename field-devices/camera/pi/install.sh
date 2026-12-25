@@ -1,11 +1,24 @@
 #!/bin/sh
 # Makes a Raspberry Pi send the pictures of all its cameras, from now on and after every restart:
 #   sudo sh install.sh [the first camera's name] [the receiving computer's address]
-# Without an address it finds the receiving computer by itself. Run it again to put a newer version on.
+# Without an address it finds the receiving computer by itself. Run it again to put a newer version on, and
+#   sudo sh install.sh --back
+# to have the version from before again.
 set -eu
+[ "$(id -u)" = 0 ] || { echo "Run it with sudo: sudo sh install.sh"; exit 1; }
+before=/usr/local/share/galaxia-camera-before
+if [ "${1:-}" = --back ]; then
+	[ -f "$before/galaxia-camera" ] || { echo "There is no version from before."; exit 1; }
+	systemctl disable --now galaxia-camera galaxia-camera-check.timer
+	install -m 755 "$before/galaxia-camera" /usr/local/bin/galaxia-camera
+	cp "$before/galaxia-camera.service" /etc/systemd/system/galaxia-camera.service
+	systemctl daemon-reload
+	systemctl enable --now galaxia-camera
+	echo "The version from before runs again."
+	exit 0
+fi
 name=${1:-pi}
 to=${2:-}
-[ "$(id -u)" = 0 ] || { echo "Run it with sudo: sudo sh install.sh"; exit 1; }
 # Before, the address came first.
 case $name in *.*) echo "The camera's name comes first now: sudo sh install.sh pi $name"; exit 1 ;; esac
 cd "$(dirname "$0")"
@@ -24,6 +37,11 @@ if ! command -v ffmpeg >/dev/null; then
 fi
 
 systemctl stop galaxia-camera 2>/dev/null || true
+if [ -f /etc/systemd/system/galaxia-camera.service ] && [ -f /usr/local/bin/galaxia-camera ] &&
+	! cmp -s "$program" /usr/local/bin/galaxia-camera; then
+	mkdir -p "$before"
+	cp /usr/local/bin/galaxia-camera /etc/systemd/system/galaxia-camera.service "$before/"
+fi
 install -m 755 "$program" /usr/local/bin/galaxia-camera.new
 install -m 755 check.sh /usr/local/bin/galaxia-camera-check
 cat > /etc/systemd/system/galaxia-camera.service <<UNIT

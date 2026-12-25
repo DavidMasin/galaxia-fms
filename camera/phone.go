@@ -204,7 +204,7 @@ func (phones *Phones) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Galaxia-Key")), []byte(phones.key)) != 1 {
-		http.Error(w, "Scan the QR code on the camera computer again.", http.StatusForbidden)
+		http.Error(w, "Scan the QR code on the driver station PC again.", http.StatusForbidden)
 		return
 	}
 	if r.Method != http.MethodPost {

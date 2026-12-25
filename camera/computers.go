@@ -173,7 +173,7 @@ func (receiver *Receiver) computerStatus() []computerStatus {
 		if !status.Live {
 			status.Problem = "This computer is not heard from."
 		} else if status.Problem == "" && receiver.version != "" && status.Version < receiver.version {
-			status.Problem = "It runs an older camera program than the computer that collects the pictures. Put " +
+			status.Problem = "It runs an older camera program than the driver station PC. Put " +
 				"the same on both."
 		}
 		result = append(result, status)

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/autostart"
 	"github.com/DavidMasin/galaxia-fms/camera"
 	"io"
 	"log"
@@ -34,7 +35,7 @@ func addFirstSettings(flags *flag.FlagSet) firstSettings {
 		to:      flags.String("to", "", "the first time: address of the computer that receives, instead of finding it"),
 		cameras: flags.String("cameras", "", "the first time: \"all\" to use every camera without asking"),
 		receive: flags.Bool("receive", false, "the first time: this computer receives the pictures"),
-		port:    flags.Int("page-port", camera.AgentPort, "port of the setup page"),
+		port:    flags.Int("page-port", camera.AgentPort, "port of the camera setup page"),
 	}
 }
 
@@ -187,7 +188,7 @@ func start(ctx context.Context, arguments []string) error {
 		}
 	}
 	if !answers(page) {
-		if err := startDetached(installed, append([]string{"keep"}, first.arguments()...)...); err != nil {
+		if err := autostart.Detached(installed, append([]string{"keep"}, first.arguments()...)...); err != nil {
 			return err
 		}
 		for tries := 0; !answers(page); tries++ {
@@ -209,6 +210,16 @@ func start(ctx context.Context, arguments []string) error {
 		}
 	}
 	return openPage(page)
+}
+
+// runValue is this program's name among what starts with Windows.
+const runValue = "Galaxia cameras"
+
+func setAutostart(program string, on bool) error {
+	if on {
+		return autostart.Set(runValue, `"`+program+`" start -hidden`)
+	}
+	return autostart.Remove(runValue)
 }
 
 // install copies the program and what belongs to it, unless it is there already.

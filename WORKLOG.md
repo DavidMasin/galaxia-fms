@@ -3228,4 +3228,9 @@ connected unless `withNtPublish(true)` is set.
 Then on Windows with a separate portable OBS 32.2.2, which showed that OBS answers `CreateProfile` before it changes
 the profile (the settings went into the person's own one; now it waits, and refuses to write into any other profile),
 that recordings made during a stream began up to 8 seconds late, and that a new scene collection has no sound at all.
-**Not checked:** the real cameras and robot, YouTube, a hardware encoder.
+Again with OBS 33.0.3. Intel's hardware encoder saves little there and put a key frame only every 8 seconds, so x264
+stays.
+**Later that night:** a short film of each match from the camera receiver's recordings (off until somebody turns it on;
+made only while nothing is played, recorded or streamed), and cameras near the robot are preferred while the follow
+program knows where it is.
+**Not checked:** the real cameras and robot, the follow program running beside it, YouTube, the films on Windows.

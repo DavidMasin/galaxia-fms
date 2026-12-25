@@ -61,6 +61,10 @@ closed.
 clearly more movement elsewhere to switch, and looks at another camera after 25 seconds if something moves there. A
 camera that goes off is left at once. Choosing a camera by hand turns it off.
 
+While the follow program (`field-devices/follow`) runs on the same computer and knows where the robot is, movement
+counts up to twice for the cameras near it. People who walk past another camera then do not take the picture from the
+robot. This only reads the follow program's status, and never sends it anything.
+
 **Set up OBS** refuses while OBS streams or records, so it cannot interrupt a stream of your own.
 
 ## What is on the picture
@@ -85,7 +89,8 @@ camera that goes off is left at once. Choosing a camera by hand turns it off.
 
 ## A short film of each match
 
-With **Make a short film of each match** (under **Match**, off at first) every match leaves a film of up to 90 seconds in
+With **Make a short film of each match** (under **Match**, off at first) every match leaves a film of up to 90 seconds
+in
 `Videos\Galaxia films`. It shows the seconds around each score, foul and stop, taken from the cameras' own recordings,
 each from the camera with the most movement at that moment. A practice run without a score shows its liveliest moments.
 There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
@@ -120,12 +125,12 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 
 ## When something is wrong
 
-- **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a whole
-  picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing.
-  With Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as
-  the processor manages it.
-- **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go live
-  by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
+- **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a
+  whole picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing. With
+  Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as the
+  processor manages it.
+- **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go
+  live by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
 - **OBS opens with other scenes**, as it can after a crash when it is opened from its own icon: press **Set up OBS**.
 - **OBS asks about Safe Mode** after a crash: choose Normal Mode. In Safe Mode it has neither browser sources nor the
   WebSocket server.
@@ -138,14 +143,16 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
   change while OBS is sending. The upload should be about one and a half times the bitrate.
 - **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings →
   Output), with the drawback above.
-- **This program or the camera program stops**: OBS goes on streaming what it shows. Start it again; it finds everything as it was.
+- **This program or the camera program stops**: OBS goes on streaming what it shows. Start it again; it finds everything
+  as it was.
 
 ## What was tried and what was not
 
 Tried with simulated cameras and a stream to a server on the same computer: on Linux with OBS 32.2.0, a simulated robot
-and a real FMS, and on Windows with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card), where OBS and three
-cameras took about a fifth of the processor and no picture was late. Not tried yet: the real cameras, the real robot,
-YouTube, the internet connection of the field, and the computer at the field. Do one private broadcast before the first public one.
+and a real FMS, and on Windows with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card), where OBS
+and three cameras took about a fifth of the processor and no picture was late. Not tried yet: the real cameras, the real
+robot, YouTube, the internet connection of the field, and the computer at the field. Do one private broadcast before the
+first public one.
 
 One thing learned on the way: OBS 32.2.0 can hang when `SetVideoSettings` comes over the WebSocket. The picture size is
 therefore written into the profile, which is then loaded again.

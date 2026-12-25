@@ -66,7 +66,9 @@ type Studio struct {
 	health        health
 	chapters      []chapter // Of the stream that runs, or of the last one.
 	activity      activityLog
-	films         string // The folder for films; empty for the usual one.
+	follow        *receiver
+	nearness      map[string]float64 // How near each camera is to the robot, while that is known.
+	films         string             // The folder for films; empty for the usual one.
 	lastFilm      string
 	filmProblem   string
 	uploadRates   []float64 // Of the last test of the internet connection.
@@ -102,7 +104,7 @@ type health struct {
 func NewStudio(path string) (*Studio, error) {
 	config, err := LoadConfig(path)
 	studio := &Studio{path: path, now: time.Now, config: config, robot: newRobot(), events: make(chan obs.Event, 64),
-		motions: map[string]*motion{}, activity: activityLog{},
+		motions: map[string]*motion{}, activity: activityLog{}, follow: newReceiver(followAddress),
 		pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
 	studio.receiver = newReceiver(config.Cameras.Address)
 	studio.fms = newFmsLink(studio.matchEvent)
@@ -127,6 +129,7 @@ func (studio *Studio) Run(ctx context.Context) {
 	running.Go(func() { every(ctx, time.Second, func() { studio.watchCameras(ctx) }) })
 	running.Go(func() { every(ctx, 500*time.Millisecond, func() { studio.watchMatch(ctx) }) })
 	running.Go(func() { every(ctx, 5*time.Second, func() { studio.watchFilms(ctx) }) })
+	running.Go(func() { every(ctx, time.Second, func() { studio.watchFollow(ctx) }) })
 	running.Go(func() {
 		count := 0
 		every(ctx, time.Second, func() {
@@ -847,7 +850,7 @@ func (studio *Studio) chooseCamera(status obs.Status) {
 	cameras := append([]camera{}, studio.cameras...)
 	next := current
 	if studio.config.Auto.On && !studio.replaying && (layout == LayoutFull || layout == LayoutInsets) {
-		next = choose(cameras, current, studio.now().Sub(studio.sceneSince), studio.config.Auto)
+		next = choose(preferNear(cameras, studio.nearness), current, studio.now().Sub(studio.sceneSince), studio.config.Auto)
 	}
 	again := layout == LayoutInsets && studio.arranged != arrangeKey(cameras, next)
 	studio.lock.Unlock()

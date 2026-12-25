@@ -269,7 +269,7 @@ func TestReceiverLooksBack(t *testing.T) {
 func TestReceiverShowsWhatACameraShouldSee(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
-	assert.Nil(t, receiver.remember("pi", testPicture(t, 30)))
+	assert.Nil(t, receiver.remember("pi", testPicture(t, 30), true))
 	response := request(receiver, "GET", "/right-place/pi", "127.0.0.1", "localhost:8791", nil)
 	assert.Equal(t, http.StatusOK, response.Code)
 	assert.Equal(t, "image/png", response.Header().Get("Content-Type"))

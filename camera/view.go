@@ -183,7 +183,12 @@ func (receiver *Receiver) showRightPlace(w http.ResponseWriter, r *http.Request,
 		http.NotFound(w, r)
 		return
 	}
-	picture, err := os.ReadFile(receiver.scenePath(name))
+	paths := receiver.scenePaths(name)
+	if len(paths) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	picture, err := os.ReadFile(paths[len(paths)-1]) // The newest: its light is the likeliest.
 	if err != nil {
 		http.NotFound(w, r)
 		return

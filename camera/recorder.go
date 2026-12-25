@@ -25,6 +25,8 @@ const (
 	maxMarks         = 1000
 	// Below this the disk is too full to record: the computer needs the rest for itself.
 	leastFree = 5 << 30
+	// A camera goes on in a new file after this much, so that finishing one always fits in what is left of the disk.
+	largestVideo = 4 << 30
 	// And below this it is time to say so: there is room for some 20 matches.
 	littleFree = 10 << 30
 	// How often the size of the folder and the free space are looked at.
@@ -147,7 +149,8 @@ type Recorder struct {
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
-	disk *diskQueue
+	disk    *diskQueue
+	largest int64 // largestVideo, but for tests.
 
 	mutex     sync.Mutex
 	tapes     map[string]*tape
@@ -163,7 +166,7 @@ type Recorder struct {
 func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	recorder := &Recorder{
 		folder: folder, keepBytes: keepBytes, now: time.Now, freeSpace: freeSpace, tapes: map[string]*tape{},
-		disk: newDiskQueue(),
+		disk: newDiskQueue(), largest: largestVideo,
 	}
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return nil, err
@@ -499,7 +502,13 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 				camera.Problem = "The video could not be finished: " + err.Error()
 			}
 		}
+		recorder.save(recording)
 		recorder.mutex.Unlock()
+		if err == nil {
+			// Only now: until it is written down that the video is finished, it may have to be finished again.
+			recorder.disk.flush()
+			_ = os.Remove(writing.path + unfinished)
+		}
 	}
 	recorder.mutex.Lock()
 	if recording.Seconds == 0 {
@@ -509,12 +518,6 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 	recorder.save(recording)
 	recorder.mutex.Unlock()
 	recorder.disk.flush()
-	// Only now: until it is written down that the videos are finished, they may have to be finished again.
-	for _, writing := range files {
-		if writing.camera.File != "" {
-			_ = os.Remove(writing.path + unfinished)
-		}
-	}
 	recorder.checkDisk()
 	log.Printf("Saved the recording %q", recording.Id)
 }
@@ -651,6 +654,9 @@ func (recorder *Recorder) tick(now time.Time) {
 		for name, writing := range session.files {
 			if tape := recorder.tapes[name]; writing.behind && tape != nil && recorder.disk.empty() {
 				recorder.begin(session, tape, time.Time{})
+			} else if tape != nil && !writing.ended && writing.camera.Bytes > recorder.largest {
+				// From a little earlier, as a video can only begin at a whole picture.
+				recorder.begin(session, tape, now.Add(-1500*time.Millisecond))
 			}
 		}
 		if session.changed {

@@ -399,6 +399,32 @@ func TestAStuckDiskIsTold(t *testing.T) {
 	assert.Contains(t, recording.Cameras[2].File, "slow_2.mp4")
 }
 
+func TestALongVideoGoesOnInANewFile(t *testing.T) {
+	folder := t.TempDir()
+	recorder, clock := newTestRecorder(t, folder, 0)
+	camera := plugIn(t, recorder, clock, "pi")
+	camera.send(5)
+	_, err := recorder.StartByHand("Long")
+	require.NoError(t, err)
+	recorder.largest = 1
+	camera.send(25)
+	recorder.mutex.Lock()
+	recorder.tick(clock.now())
+	recorder.largest = largestVideo
+	recorder.mutex.Unlock()
+	camera.send(25)
+	require.NoError(t, recorder.StopByHand())
+	recorder.finishing.Wait()
+	videos := recorder.List().Recordings[0].Cameras
+	require.Len(t, videos, 2)
+	assert.LessOrEqual(t, videos[1].StartsAt, videos[0].StartsAt+videos[0].Seconds+0.05, "nothing is missing between them")
+	folder = filepath.Join(folder, recorder.List().Recordings[0].Id)
+	checkVideo(t, filepath.Join(folder, "pi_2.mp4"))
+	entries, err := os.ReadDir(folder)
+	require.NoError(t, err)
+	assert.Len(t, entries, 3)
+}
+
 func TestRecordingsOverHttp(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	require.NoError(t, err)

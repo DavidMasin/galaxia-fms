@@ -457,5 +457,9 @@ func finishVideo(from, to string) (saved savedVideo, err error) {
 		}
 	}
 	saved.bytes = dataAt + bytes
-	return saved, writer.Flush()
+	if err = writer.Flush(); err != nil {
+		return saved, err
+	}
+	// What it was made from is deleted afterwards, so it has to be on the disk also when the power goes.
+	return saved, target.Sync()
 }

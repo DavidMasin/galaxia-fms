@@ -66,8 +66,8 @@ wants logins, make an API token of the read-only role in it (Setup, Users and AP
 `-fms-token`. These options go after `receive`.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
-recorded. It is told names and times only. The videos can be
-seen only on the collecting computer, also when others may look at the live pictures.
+recorded. It is told names and times only. The videos can be seen only on the
+collecting computer, also when others may look at the live pictures.
 
 For programs on the collecting computer, at `http://localhost:8791`:
 

@@ -1,5 +1,5 @@
 // The recorded matches: every camera's film side by side, kept together on one clock.
-import { ask, clock, make, minutes, notice, send } from "/common.js";
+import { ask, clock, make, minutes, notice, send } from "/static/common.js";
 
 const KINDS = { phase: "phase", foul: "foul", score: "score", end: "phase" };
 

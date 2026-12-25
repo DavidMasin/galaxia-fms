@@ -17,7 +17,7 @@
 <body>
 <script type="module">
   // One camera (/view/<name>) or all of them (/view/all) and nothing else, for OBS. ?fit=contain, ?label=1.
-  import { Player } from "/player.js";
+  import { Player } from "/static/player.js";
   const name = decodeURIComponent(location.pathname.split("/")[2] || "all"), options = new URLSearchParams(location.search);
   if (options.get("fit") === "contain") document.body.style.setProperty("--fit", "contain");
   const places = new Map();

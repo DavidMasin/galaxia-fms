@@ -1,13 +1,12 @@
 // The cameras' page: the wall of cameras, looking back, the map, the follow program and what the FMS and the stream say.
-import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/common.js";
-import { FieldMap } from "/map.js";
-import { Player } from "/player.js";
-import { Recordings } from "/recordings.js";
+import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/static/common.js";
+import { FieldMap } from "/static/map.js";
+import { Player } from "/static/player.js";
+import { Recordings } from "/static/recordings.js";
 
 const tiles = new Map();  // Camera's name -> its tile.
 let order = [];           // The names as they are shown.
 let big = kept.get("big", null), view = kept.get("view", "both");
-const guest = !["localhost", "127.0.0.1"].includes(location.hostname);  // Another computer may look and change nothing.
 let settings = false;     // Whether the receiver can change cameras.
 let stream = null, follow = null, seesProgram = false, corners = null, past = null;
 const trail = [];         // What the follow program said in the last two minutes, for the map while looking back.
@@ -149,7 +148,7 @@ class Tile {
     this.number.textContent = number < 10 ? number : "";
     this.number.hidden = number > 9;
     this.more.hidden = !settings;
-    this.toAir.hidden = guest || !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
+    this.toAir.hidden = !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
     const air = !!stream?.obs?.connected && stream.camera === camera.name;
     this.air.hidden = !air;
     this.air.textContent = stream?.obs?.streaming ? "On air" : "In OBS";
@@ -310,10 +309,13 @@ repeat(async () => {
   }
   $("empty").querySelector("h2").textContent = "Waiting for a camera";
   $("empty").querySelector("p").textContent = "Start the camera program on the computer that has one. It shows up here by itself.";
-  settings = !guest && "computers" in list;
+  settings = "computers" in list;
   $("add").hidden = !settings;
   const problems = (list.computers || []).filter(computer => computer.live && computer.problem)
     .map(computer => `${computer.name}: ${computer.problem}`);
+  for (const camera of list.cameras) {
+    if (camera.check) problems.push(`${camera.label || camera.name}: ${camera.check} See whether it still looks at the same place, then open its Settings.`);
+  }
   if (recordings.problem) problems.push(`Recordings: ${recordings.problem}`);
   $("problems").hidden = !problems.length;
   $("problems").textContent = problems.join(" ");
@@ -352,10 +354,12 @@ async function change(camera) {
   if (camera.kind) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
   if (camera.kind && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
+  const check = camera.check ? [make("p", { className: "check" }, `${camera.check} If it looks somewhere else now, its place on the map is wrong and has to be measured again.`),
+    make("div", { className: "buttons" }, act("It looks at the same place", { checked: true }))] : [];
   const facts = [["Model", camera.device], ["Connected to", camera.computer || camera.from], ["Name for programs", camera.name],
                  ["Picture", camera.width && `${camera.width} × ${camera.height}`]].filter(([, value]) => value);
   const was = order.indexOf(camera.name) + 1;
-  await ask(camera.label || camera.name, [
+  await ask(camera.label || camera.name, [...check,
     make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, key), make("dd", {}, value)])),
     make("label", {}, "What to call it", make("input", { name: "label", value: camera.label || "", placeholder: camera.name, maxLength: 60 })),
     make("label", {}, "Its place in the order", make("input", { name: "order", type: "number", min: 1, max: order.length, value: was })),
@@ -547,7 +551,6 @@ async function stop() {
 
 let missed = 0;
 repeat(async () => {
-  if (guest) return 60000;
   let status = null;
   try { status = await getJSON("/follow/status.json", 2500); } catch { }
   // One late answer is no reason to take the Stop button away.
@@ -624,7 +627,7 @@ addEventListener("hashchange", () => { if (!$("record").hidden) openLinked(); })
 
 repeat(async () => {
   let list = null;
-  try { if (!guest) list = await getJSON("/recordings.json"); } catch { }
+  try { list = await getJSON("/recordings.json"); } catch { }
   $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
   if (!list) { if (view === "recordings") show("both"); return 10000; }
   recordings.tell(list);
@@ -657,7 +660,7 @@ $("clip").onclick = async () => {
 
 repeat(async () => {
   stream = null;
-  try { if (!guest) stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
+  try { stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
   const link = $("stream");
   link.hidden = !stream;
   if (!stream) return 8000;
@@ -699,5 +702,4 @@ $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
 for (const button of $("views").children) button.onclick = () => show(button.dataset.view);
 new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
 document.addEventListener("visibilitychange", play);
-document.body.classList.toggle("guest", guest);
-show(guest ? "cameras" : ["cameras", "both", "map"].includes(view) ? view : "both");
+show(["cameras", "both", "map"].includes(view) ? view : "both");

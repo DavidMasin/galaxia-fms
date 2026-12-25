@@ -137,6 +137,7 @@ dialog label { display: grid; gap: 4px; }
 dialog input, dialog textarea { width: 100%; background: #0d1220; }
 dialog textarea { height: 150px; color: inherit; border: 1px solid var(--line); border-radius: 9px; font: 13px Consolas, monospace; }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+dialog .check { color: #ffe2a8; }
 dialog .problem { color: #ffb4a6; font-weight: 600; }
 dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
 dialog dt { font-weight: 700; } dialog dd { margin: 0; }
@@ -153,6 +154,3 @@ dialog dt { font-weight: 700; } dialog dd { margin: 0; }
   footer, #track { flex-wrap: wrap; } #track { flex-basis: 100%; order: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
-/* Another computer that may only look at the live pictures. */
-.guest #field { grid-template-columns: minmax(0, 1fr) !important; }
-.guest :is(#stop, #record, #clip, #stream, #side, #time, #views) { display: none !important; }

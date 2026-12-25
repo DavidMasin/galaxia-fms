@@ -1,5 +1,5 @@
 // The live map: the drawn field, the cameras and what they look at, the people and the robot.
-import { $, kept } from "/common.js";
+import { $, kept } from "/static/common.js";
 
 const COLOURS = { robot: "#ff7a3c", person: "#ffe45c", leader: "#8fe3a4", water: "#1559a6" };
 

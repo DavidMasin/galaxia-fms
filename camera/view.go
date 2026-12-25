@@ -19,6 +19,7 @@ import (
 //
 //	/                          the page: cameras, live map, the follow program, looking back
 //	/view/<name>, /view/all   one camera, or all of them, and nothing else: for OBS (also as /watch/)
+//	/static/                   the pages' scripts and styles
 //	/live/<name>               its video over a WebSocket
 //	/history.json, /history/   the pictures of the last two minutes
 //	/follow/                   the follow program on this computer (field-devices/follow)
@@ -68,14 +69,17 @@ func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool
 		data, _ := staticFiles.ReadFile("static/view.html")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(data)
-	default:
+	case strings.HasPrefix(path, "/static/"):
 		kind := staticTypes[filepath.Ext(path)]
-		data, err := staticFiles.ReadFile("static" + path)
+		data, err := staticFiles.ReadFile(path[1:])
 		if kind == "" || err != nil {
-			return false
+			http.NotFound(w, r)
+			return true
 		}
 		w.Header().Set("Content-Type", kind)
 		_, _ = w.Write(data)
+	default:
+		return false
 	}
 	return true
 }

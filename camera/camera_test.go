@@ -225,12 +225,12 @@ func TestReceiverServesThePage(t *testing.T) {
 		code       int
 	}{
 		{"/", "text/html; charset=utf-8", http.StatusOK},
-		{"/page.js", "text/javascript; charset=utf-8", http.StatusOK},
-		{"/page.css", "text/css; charset=utf-8", http.StatusOK},
+		{"/static/page.js", "text/javascript; charset=utf-8", http.StatusOK},
+		{"/static/page.css", "text/css; charset=utf-8", http.StatusOK},
 		{"/view/field-pc", "text/html; charset=utf-8", http.StatusOK},
 		{"/watch/all", "text/html; charset=utf-8", http.StatusOK},
-		{"/view.html", "text/plain; charset=utf-8", http.StatusNotFound},
-		{"/../receiver.go", "text/plain; charset=utf-8", http.StatusNotFound},
+		{"/static/view.html", "text/plain; charset=utf-8", http.StatusNotFound},
+		{"/static/../receiver.go", "text/plain; charset=utf-8", http.StatusNotFound},
 		{"/live/nobody", "text/plain; charset=utf-8", http.StatusNotFound},
 	} {
 		response := request(receiver, "GET", test.path, "127.0.0.1", "localhost:8791", nil)
@@ -339,9 +339,9 @@ func TestReceiverAsksTheFollowProgram(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, ask("POST", "/follow/act", here, "application/json", stop), other)
 	}
 	origin = "http://localhost:8791"
-	// A computer that may look at the cameras gets nothing of this.
+	// A computer that may look at the cameras gets the bare pages and nothing of this.
 	receiver.Viewers, _ = ParseViewers("10.0.100.5")
-	for _, target := range []string{"GET /", "GET /view/pi", "GET /follow/status.json", "POST /follow/act", "GET /history.json",
+	for _, target := range []string{"GET /view/all", "GET /static/player.js", "GET /", "GET /follow/status.json", "POST /follow/act", "GET /history.json",
 		"GET /history/pi/120000.000.jpg"} {
 		method, path, _ := strings.Cut(target, " ")
 		r := httptest.NewRequest(method, path, strings.NewReader(stop))
@@ -350,7 +350,7 @@ func TestReceiverAsksTheFollowProgram(t *testing.T) {
 		r.Header.Set("Origin", "http://10.0.100.20:8791")
 		recorder := httptest.NewRecorder()
 		receiver.ServeHTTP(recorder, r)
-		assert.Equal(t, path != "/" && path != "/view/pi", recorder.Code == http.StatusForbidden, target)
+		assert.Equal(t, path != "/view/all" && path != "/static/player.js", recorder.Code == http.StatusForbidden, target)
 	}
 	assert.Len(t, asked, 3)
 	assert.Equal(t, http.StatusNotFound, ask("GET", "/follow/", here, "", ""))

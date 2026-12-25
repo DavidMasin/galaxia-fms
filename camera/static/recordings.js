@@ -14,6 +14,7 @@ export class Recordings {
     this.playing = false;
     this.speed = 1;
     this.films = [];
+    this.places = [];
     setInterval(() => this.tick(), 100);
   }
 
@@ -32,7 +33,7 @@ export class Recordings {
     this.list.replaceChildren(...(problem ? [make("p", {}, problem)] : []), ...recordings.map(recording => {
       const button = make("button", { onclick: () => this.open(recording) }, make("b", {}, recording.match || "Recording"),
         make("small", {}, `${new Date(recording.started).toLocaleDateString()} ${clock(recording.started).slice(0, 5)}, ` +
-          (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${recording.cameras.length} cameras`)));
+          (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${new Set(recording.cameras.map(camera => camera.name)).size} cameras`)));
       button.setAttribute("aria-pressed", recording.id === this.chosen?.id);
       return button;
     }));
@@ -50,6 +51,7 @@ export class Recordings {
     this.pause();
     for (const { video } of this.films) { video.removeAttribute("src"); video.load(); }
     this.films = [];
+    this.places = [];
     this.chosen = null;
     this.stage.replaceChildren();
   }
@@ -63,19 +65,32 @@ export class Recordings {
     this.chosen = recording;
     this.at = 0;
     const films = make("div", { className: "films" });
-    this.films = recording.cameras.map(({ name, file, starts_at = 0 }) => {
-      const video = make("video", { muted: true, playsInline: true, preload: "auto", src: new URL(file, location.origin + "/").href });
-      const figure = make("figure", { onclick: () => {
+    this.films = [];
+    this.places = [];  // One for each camera. One that dropped and came back has several films, one after the other.
+    for (const name of new Set(recording.cameras.map(camera => camera.name))) {
+      const own = recording.cameras.filter(camera => camera.name === name), withFile = own.filter(camera => camera.file);
+      const gap = make("p", { className: "gap" }, own.map(camera => camera.problem).filter(Boolean).join(" ") || "No pictures here");
+      const label = make("figcaption", {}, name), figure = make("figure", {}, gap), its = [];
+      withFile.forEach(({ file, starts_at = 0, seconds }, i) => {
+        const video = make("video", { muted: true, playsInline: true, preload: "auto", src: new URL(file, location.origin + "/").href });
+        its.push({ video, starts: starts_at, seconds });
+        figure.append(video);
+        label.append(" ", make("a", {
+          href: video.src, download: `${recording.match || "Recording"} ${name}${i ? " " + (i + 1) : ""}.mp4`,
+          onclick: event => event.stopPropagation(),
+        }, withFile.length > 1 ? `Save film ${i + 1}` : "Save film"));
+      });
+      figure.append(label);
+      figure.onclick = () => {
         const alone = films.dataset.alone !== name;
         films.dataset.alone = alone ? name : "";
         for (const other of films.children) other.hidden = alone && other !== figure;
         columns();
-      } }, video, make("figcaption", {}, name, " ", make("a", {
-        href: video.src, download: `${recording.match || "Recording"} ${name}.mp4`, onclick: event => event.stopPropagation(),
-      }, "Save film")));
+      };
       films.append(figure);
-      return { video, starts: starts_at };
-    });
+      this.films.push(...its);
+      this.places.push({ gap, its });
+    }
     const columns = () => {
       const shown = [...films.children].filter(figure => !figure.hidden).length;
       films.style.gridTemplateColumns = `repeat(${Math.ceil(Math.sqrt(shown)) || 1}, minmax(0, 1fr))`;
@@ -99,7 +114,7 @@ export class Recordings {
         make("button", { className: KINDS[kind] || "", onclick: () => this.seek(Math.max(at - (kind === "phase" ? 0 : 2), 0)) }, `${minutes(at)} ${text}`))));
     this.told = null;
     // The cameras' films can begin later than the recording, as in a clip from just after a camera's start.
-    this.seek(Math.max(Math.min(...this.films.map(film => film.starts)), 0) || 0);
+    this.seek(Math.max(this.films.length ? Math.min(...this.films.map(film => film.starts)) : 0, 0) || 0);
   }
 
   toggle() {
@@ -129,7 +144,7 @@ export class Recordings {
     if (!this.playing) return;
     const now = performance.now();
     // Where one film has to load, all wait for it.
-    if (!this.films.some(({ video, starts }) => this.at >= starts && !video.ended && !video.error && video.readyState < 3)) {
+    if (!this.films.some(film => this.covers(film) && !film.video.ended && !film.video.error && film.video.readyState < 3)) {
       this.at = Math.min(this.at + (now - this.last) / 1000 * this.speed, this.chosen.seconds);
     }
     this.last = now;
@@ -137,10 +152,16 @@ export class Recordings {
     this.settle();
   }
 
+  // Whether a film has something to show now.
+  covers({ video, starts, seconds }) {
+    return this.at >= starts && this.at <= starts + (video.duration || seconds || Infinity) && !video.error;
+  }
+
   // Brings every film to the clock: its speed, whether it runs, and its place when it has drifted.
   settle() {
-    for (const { video, starts } of this.films) {
-      const mine = this.at - starts, over = mine < 0 || mine > (video.duration || Infinity);
+    for (const { gap, its } of this.places) gap.hidden = its.some(film => this.covers(film));
+    for (const film of this.films) {
+      const { video, starts } = film, mine = this.at - starts, over = !this.covers(film);
       video.style.visibility = over ? "hidden" : "";
       video.playbackRate = this.speed;
       if (!over && !video.seeking && Math.abs(video.currentTime - mine) > (this.playing ? 0.25 : 0.04)) video.currentTime = mine;

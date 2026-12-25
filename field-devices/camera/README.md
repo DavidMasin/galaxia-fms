@@ -42,6 +42,19 @@ The camera setup page is <http://localhost:8793> on each computer with cameras. 
 4 Mbit/s of the field's network. Only one program can use a USB camera at a time, so OBS has to take a camera's video from
 the cameras page. A RealSense works as a colour camera, in a USB 3 port.
 
+## Exposure and focus
+
+A USB camera chooses its exposure, focus and colours by itself, and the whole picture changes when the light does or when
+somebody walks by. "Lock exposure and focus" in the camera setup page keeps them as they are at that moment, also after the
+camera was unplugged. Press it when the picture looks right, and again after the light in the tent has changed for good: a
+locked picture gets too dark in the evening. Nothing is locked by itself.
+
+## How late the pictures are
+
+`late_ms` in `/cameras.json` says how long after it was taken a picture of the live video comes in, without what the camera
+itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
+comes much too late; the quality stays the same, as other programs measure in these pictures.
+
 ## When something is wrong
 
 The cameras page and the camera setup page say it in a sentence: not plugged in, used by another program, its computer
@@ -88,7 +101,7 @@ Stopping the camera program deletes the pictures, but not the small grey ones.
 camera program from 2026-12-25 and this one work together, whichever computer gets the new one first.
 
 For other programs: `/cameras.json` has every camera with its state and the paths of its picture and video. Changes are
-JSON to `/api/cameras/<name>`: `label`, `order`, `on`, `restart`, `checked`; `POST /api/cameras` with a `url` adds a network
+JSON to `/api/cameras/<name>`: `label`, `order`, `on`, `restart`, `lock`, `checked`; `POST /api/cameras` with a `url` adds a network
 camera and `DELETE` removes one.
 
 ## Building it

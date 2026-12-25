@@ -73,6 +73,8 @@ type feed struct {
 	Kind     Kind   `json:"kind"`     // Empty for a camera that sends without reporting.
 	Device   string `json:"device"`   // The camera's model.
 	Computer string `json:"computer"` // The name of the computer it is on.
+	Locked   bool   `json:"locked"`   // Its exposure and focus stay as they were chosen.
+	CanLock  bool   `json:"can_lock"`
 	// Check is why a person should look whether the camera still sees what it saw when its place was measured. Empty when
 	// there is no reason, or once a person has looked.
 	Check string `json:"check"`

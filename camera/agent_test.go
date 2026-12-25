@@ -441,3 +441,17 @@ func TestAgentKeepsCamerasGoing(t *testing.T) {
 		t.Fatal("the agent does not stop")
 	}
 }
+
+func TestFirewallPermissionRefused(t *testing.T) {
+	agent, err := NewAgent("ffmpeg", t.TempDir())
+	assert.Nil(t, err)
+	refused := errors.New("the permission was not given")
+	agent.OpenFirewall = func() error { return refused }
+	on := true
+	assert.ErrorContains(t, agent.do(asked{Receive: &on}), "not given")
+	assert.True(t, agent.settings.Receive, "its own cameras need no permission")
+	agent.health.FirewallClosed = true
+	refused = nil
+	assert.Nil(t, agent.do(asked{Receive: &on}))
+	assert.False(t, agent.health.FirewallClosed)
+}

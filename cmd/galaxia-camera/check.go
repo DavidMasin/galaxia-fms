@@ -122,9 +122,6 @@ func (report *report) program(page, ffmpeg string) (receives bool) {
 	if sending && !state.Reached {
 		report.bad("The pictures do not reach the computer that collects them.")
 	}
-	if state.Receive && runtime.GOOS == "windows" && !firewallIsOpen() {
-		report.bad("Windows' firewall may keep the other cameras out. Untick and tick \"collects the pictures\" on its page.")
-	}
 	return state.Receive
 }
 

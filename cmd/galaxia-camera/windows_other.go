@@ -14,5 +14,3 @@ func prepareAgent(*camera.Agent) {}
 func setAutostart(string, bool) error { return errors.ErrUnsupported }
 
 func startDetached(string, ...string) error { return errors.ErrUnsupported }
-
-func firewallIsOpen() bool { return true }

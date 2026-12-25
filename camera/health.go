@@ -15,11 +15,21 @@ import (
 type Health struct {
 	Problem     string  `json:"problem,omitempty"` // One sentence that a person can act on.
 	Temperature float64 `json:"temperature,omitempty"`
+	// FirewallClosed is for the setup page, which can open it.
+	FirewallClosed bool `json:"firewall_closed,omitempty"`
 }
 
 func (agent *Agent) watchHealth(ctx context.Context) {
 	for {
 		health := readHealth(ctx)
+		agent.mutex.Lock()
+		receive := agent.settings.Receive
+		agent.mutex.Unlock()
+		if receive && agent.FirewallIsOpen != nil && !agent.FirewallIsOpen() {
+			health.Problem = "Windows' firewall keeps out the cameras of other computers. Let them in on this computer's " +
+				"camera setup page."
+			health.FirewallClosed = true
+		}
 		agent.mutex.Lock()
 		changed := health.Problem != agent.health.Problem
 		agent.health = health

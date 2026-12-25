@@ -423,7 +423,8 @@ func TestRecordingsOverHttp(t *testing.T) {
 	camera.send(20)
 	assert.Equal(t, 403, ask("POST", "/recordings/start", "10.0.100.9", asJson, `{}`).Code)
 	receiver.Viewers = []netip.Prefix{netip.MustParsePrefix("10.0.100.8/32")}
-	assert.Equal(t, 200, ask("GET", "/recordings.json", "10.0.100.8", "", "").Code)
+	// Who may look at the cameras sees what is now, not what was.
+	assert.Equal(t, 403, ask("GET", "/recordings.json", "10.0.100.8", "", "").Code)
 	assert.Equal(t, 403, ask("POST", "/recordings/start", "10.0.100.8", asJson, `{}`).Code)
 	assert.Equal(t, 415, ask("POST", "/recordings/start", here, "text/plain", `{}`).Code)
 	assert.Equal(t, 409, ask("POST", "/recordings/stop", here, asJson, ``).Code)

@@ -139,6 +139,7 @@ class Finder:
 
     NEEDED = 1.2  # Metres the robot has to have driven.
     MEMORY = 45  # Seconds of sightings kept.
+    LOST = 0.7  # Metres driven with no camera seeing it where it should be: then it is looked for everywhere again.
 
     def __init__(self):
         self.driven = collections.deque(maxlen=6000)  # (time, x, y, turn) as the robot says.
@@ -147,6 +148,7 @@ class Finder:
 
     def forget(self, why):
         self.sightings = []  # (time, camera, place, the robot's own x, y then)
+        self.others = []  # The same for what is not where the robot should be, while it is lost.
         self.turn, self.shift = None, None  # Field from odometry.
         self.last_seen, self.last_seen_at, self.last_try = -math.inf, None, -math.inf
         self.why = why
@@ -161,8 +163,12 @@ class Finder:
             if now <= before[0]:
                 return
             # Somebody reset the robot's position, or its program began again.
-            allowed = 0.3 + 6 * min(now - before[0], 1)
-            if math.hypot(x - before[1], y - before[2]) > allowed or abs(turn_between(turn, before[3])) > allowed:
+            step = min(now - before[0], 1)
+            # A button that sets the gyro to zero may turn it by little, so go by how fast the robot was turning.
+            earlier = self.driven[-min(len(self.driven), 6)]
+            rate = abs(turn_between(before[3], earlier[3])) / max(before[0] - earlier[0], 0.05)
+            if math.hypot(x - before[1], y - before[2]) > 0.3 + 6 * step or \
+                    abs(turn_between(turn, before[3])) > 0.1 + (rate + 40 * step) * max(step, 0.04):
                 self.driven.clear()
                 self.forget("The robot's own position jumped. Drive it around by hand until I find it again.")
         self.driven.append((now, x, y, turn))
@@ -206,35 +212,43 @@ class Finder:
         own = self.own_place(when)
         if own is None:
             return [thing for thing in things if thing[1] > 0.25]
-        others, best = [], None
+        others, best, lost = [], None, self.found and self.unseen(now)[1] > self.LOST
         expected = turned(own, self.turn) + self.shift if self.found else None
         for place, width, unsure in things:
             if self.found:
                 off = float(np.linalg.norm(place - expected))
                 if off < 0.45 + width / 2:
-                    if not unsure and off < 0.5 and (best is None or off < best[0]):
+                    if not unsure and off < 0.5 and (best is None or off < best[0]) and not self.stays(place, own):
                         best = (off, place)
                     continue
-            elif not unsure and 0.4 < width < 1.8:
-                self.sightings.append((now, camera, place, own))
+            if (lost or not self.found) and not unsure and 0.4 < width < 1.8:
+                (self.others if lost else self.sightings).append((now, camera, place, own))
             others.append((place, width))
         self.sightings = [s for s in self.sightings if now - s[0] < self.MEMORY]
+        self.others = [s for s in self.others if now - s[0] < self.MEMORY] if lost and not best else []
         if best:
             self.sightings.append((now, camera, best[1], own))
             self.last_seen, self.last_seen_at = now, own
             self.shift = self.shift + 0.12 * (best[1] - expected)
         if now - self.last_try > (1.0 if self.found else 0.5):
             self.last_try = now
-            self.refine() if self.found else self.search(now)
+            if self.found and not lost:
+                self.refine()
+            else:
+                self.search(now, self.others if lost else self.sightings)
         return others
 
-    def search(self, now):
+    def stays(self, place, own):
+        """Whether something was seen in this same spot while the robot was somewhere else, so that it is not the robot."""
+        return sum(np.linalg.norm(s[2] - place) < 0.1 and np.linalg.norm(s[3] - own) > 0.35 for s in self.sightings) >= 3
+
+    def search(self, now, sightings):
         """Among everything the cameras saw, what moved the way the robot did?"""
-        if len(self.sightings) < 15:
+        if len(sightings) < 15:
             return
-        times = np.array([s[0] for s in self.sightings])
-        seen = np.array([s[2] for s in self.sightings])
-        own = np.array([s[3] for s in self.sightings])
+        times = np.array([s[0] for s in sightings])
+        seen = np.array([s[2] for s in sightings])
+        own = np.array([s[3] for s in sightings])
         # What was in this same spot while the robot was somewhere else is not the robot.
         near = np.linalg.norm(seen[:, None] - seen[None], axis=2) < 0.1
         other = np.linalg.norm(own[:, None] - own[None], axis=2) > 0.35
@@ -266,7 +280,7 @@ class Finder:
         fits = best[1]
         if np.linalg.norm(np.ptp(own[fits], axis=0)) < self.NEEDED or now - times[fits].max() > 1.5:
             return
-        kept = [s for s, keep in zip(self.sightings, moved) if keep]
+        kept = [s for s, keep in zip(sightings, moved) if keep]
         self.sightings = [s for s, fit in zip(kept, fits) if fit]
         self.turn, self.shift = fit_turn(own[fits], seen[fits])
         self.last_seen, self.last_seen_at = self.sightings[-1][0], self.sightings[-1][3]
@@ -280,6 +294,9 @@ class Finder:
         own = np.array([s[3] for s in self.sightings])
         if np.linalg.norm(np.ptp(own, axis=0)) > self.NEEDED:
             turn, _ = fit_turn(own, seen)
+            if abs(turn_between(turn, self.turn)) > 0.2:
+                self.forget("I am no longer sure where the robot is. Drive it around by hand until I find it again.")
+                return
             pivot = np.array(self.sightings[-1][3])
             step = float(np.clip(turn_between(turn, self.turn), -0.05, 0.05)) * 0.5
             # Turn about where the robot is, so that its place stays.

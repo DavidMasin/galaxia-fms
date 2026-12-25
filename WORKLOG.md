@@ -3182,3 +3182,8 @@ same result) and runs beside the person finder, as does drawing the page's pictu
 And in the first test with the real robot: whatever stood still for 20 s became a part of the floor, so a waiting robot
 was lost and a box that was put down was no longer in the way. Now only bare floor that the robot or a person
 hid at the start is taken into the floor. Tests: class Standing.
+
+Later the same evening the robot was drawn 2 m and 28 degrees away from where it stood: the spot it had left was taken
+for the robot and pulled the place and the direction along. Now what stays put while the robot drives is never used, a
+direction that no longer fits starts the search again, so does a lost robot that is driven on, and a small jump of the
+gyro is noticed. The page takes up to 100 corners of the area and says what is wrong with them.

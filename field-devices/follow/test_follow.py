@@ -12,7 +12,7 @@ import people as p
 import pretend
 import voice
 from brain import Brain
-from robot import Things, turned
+from robot import Finder, Things, turned
 
 
 class Field:
@@ -183,6 +183,42 @@ class Standing(unittest.TestCase):
                     self.assertTrue(seen)
                 seen = things(i * 0.1, picture, bodies, 0.42)
             self.assertEqual(bool(seen), box)
+
+
+class Lost(unittest.TestCase):
+    def test_moved_while_it_could_not_tell(self):
+        """Lifted and turned by hand, or its gyro set to zero: its own idea of the field is wrong from then on."""
+        field = Field((-1.5, -1.0))
+        field.find_robot()
+        field.run(3)
+        field.place, field.turn = field.place + (1.8, 0.4), field.turn + 0.42
+        field.run(1)
+        field.find_robot()
+        field.hand = None
+        field.run(1)
+        self.assertLess(field.error()[0], 0.25)
+        self.assertLess(field.error()[1], 0.15)
+
+    def test_a_button_that_sets_the_gyro(self):
+        field = Field((-1.5, -1.0))
+        field.find_robot()
+        field.hand = (0, 0, 2.0)
+        field.run(2)
+        self.assertTrue(field.brain.finder.found)
+        field.own_turn += 0.25
+        field.run(0.1)
+        self.assertFalse(field.brain.finder.found)
+
+    def test_an_empty_spot_does_not_pull_it(self):
+        finder = Finder()
+        finder.turn, finder.shift = 0.0, np.zeros(2)
+        for i in range(400):
+            now, x = i * 0.05, max(0, i - 100) * 0.002
+            finder.odometry(now, x, 0.0, 0.0)
+            if i > 10:
+                finder.things(now, "one", [(np.zeros(2), 0.8, False)])
+        self.assertLess(abs(finder.pose()[0][0] - x), 0.35)
+        self.assertGreater(finder.unseen(now)[1], 0.1)
 
 
 class Area(unittest.TestCase):

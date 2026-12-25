@@ -32,6 +32,10 @@ const (
 // that is also on the venue's Wi-Fi must not send the field's pictures to somebody else's receiver.
 var fieldNetwork = netip.MustParsePrefix("10.0.100.0/24")
 
+// usualReceiver is the driver station PC. A receiver from before there was finding does not answer, so it is looked for
+// there.
+const usualReceiver = "10.0.100.20:8791"
+
 // Agent runs one computer's cameras for good: it finds the receiver, uses every camera that is plugged in, and starts
 // again whatever stops. It has a page for setting it up, on this computer only.
 type Agent struct {
@@ -60,6 +64,7 @@ type Agent struct {
 	running  map[string]*runningCamera
 	found    []Found
 	finding  bool
+	older    string    // Where a receiver from before there was finding is, as long as no other is found.
 	reached  time.Time // When a receiver last answered.
 	health   Health
 	quit     context.CancelFunc
@@ -204,6 +209,8 @@ func (agent *Agent) servers() []string {
 		}
 	} else if len(servers) == 0 && agent.settings.ReceiverAt != "" {
 		servers = append(servers, agent.settings.ReceiverAt)
+	} else if len(servers) == 0 && agent.older != "" {
+		servers = append(servers, agent.older)
 	}
 	return servers
 }
@@ -220,7 +227,8 @@ func WithPort(address string) string {
 // findReceiver looks for the receiver while there is none, or while the known one does not answer.
 func (agent *Agent) findReceiver(ctx context.Context) {
 	agent.mutex.Lock()
-	needed := !agent.settings.Receive && len(agent.settings.To) == 0 && time.Since(agent.reached) > 10*time.Second
+	needed := !agent.settings.Receive && len(agent.settings.To) == 0 &&
+		(agent.older != "" || time.Since(agent.reached) > 10*time.Second)
 	if !needed || agent.finding {
 		agent.mutex.Unlock()
 		return
@@ -229,8 +237,12 @@ func (agent *Agent) findReceiver(ctx context.Context) {
 	agent.mutex.Unlock()
 	go func() {
 		found := Find(ctx)
+		older := ""
+		if len(found) == 0 && isOlderReceiver(ctx, usualReceiver) {
+			older = usualReceiver
+		}
 		agent.mutex.Lock()
-		agent.found = found
+		agent.found, agent.older = found, older
 		current, at := agent.settings.Receiver, agent.settings.ReceiverAt
 		agent.mutex.Unlock()
 		if chosen, ok := chooseReceiver(current, found); ok && (chosen.ID != current.ID || chosen.Address != at) {
@@ -248,6 +260,24 @@ func (agent *Agent) findReceiver(ctx context.Context) {
 		agent.finding = false
 		agent.mutex.Unlock()
 	}()
+}
+
+// isOlderReceiver says whether a receiver from before there was finding is at an address: it answers other computers with
+// this sentence.
+func isOlderReceiver(ctx context.Context, address string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+"/status.json", nil)
+	if err != nil {
+		return false
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return false
+	}
+	defer response.Body.Close()
+	text, _ := io.ReadAll(io.LimitReader(response.Body, 200))
+	return response.StatusCode == http.StatusForbidden && strings.Contains(string(text), "the pictures can only be seen")
 }
 
 // chooseReceiver keeps to the receiver that was used before, wherever it is now. Without one it takes the only one

@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -484,4 +485,51 @@ func TestOlderProgramIsSaid(t *testing.T) {
 	assert.Empty(t, problem("2026-12-26T10:00:00Z"))
 	receiver.version = ""
 	assert.Empty(t, problem("2026-12-25T10:00:00Z"), "nobody can tell")
+}
+
+func TestOlderReceiver(t *testing.T) {
+	text, code := "the pictures can only be seen on the computer that receives them", http.StatusForbidden
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, text, code)
+	}))
+	defer server.Close()
+	address := strings.TrimPrefix(server.URL, "http://")
+	assert.True(t, isOlderReceiver(t.Context(), address))
+	code = http.StatusOK
+	assert.False(t, isOlderReceiver(t.Context(), address), "another program")
+
+	agent, err := NewAgent("ffmpeg", t.TempDir())
+	assert.Nil(t, err)
+	assert.Empty(t, agent.servers())
+	agent.older = usualReceiver
+	assert.Equal(t, []string{usualReceiver}, agent.servers())
+	agent.settings.ReceiverAt = "10.0.100.21:8791"
+	assert.Equal(t, []string{"10.0.100.21:8791"}, agent.servers(), "one that was found comes first")
+}
+
+// TestKeepRunning is how the livestream program runs beside the cameras: it comes back when it ends, and is asked to end
+// by the end of its input, so that it can tidy up.
+func TestKeepRunning(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell")
+	}
+	folder := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		KeepRunning(ctx, func() bool { return true }, "sh", "-c",
+			`cd "$0"; if [ ! -f first ]; then touch first; sleep 11; exit 1; fi; touch second; cat >input; touch tidy`, folder)
+	}()
+	assert.Eventually(t, func() bool { return isFile(folder + "/second") }, 25*time.Second, 50*time.Millisecond)
+	assert.False(t, isFile(folder+"/tidy"), "its input stays open while it is wanted")
+	cancel()
+	<-done
+	assert.True(t, isFile(folder+"/tidy"))
+}
+
+func isFile(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

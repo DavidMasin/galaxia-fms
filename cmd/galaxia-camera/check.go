@@ -67,7 +67,7 @@ func check(ctx context.Context) error {
 	}
 	found := camera.Find(ctx)
 	for _, one := range found {
-		report.good("%s collects pictures at %s", one.Computer, one.Address)
+		report.good("The driver station PC, %s, answers at %s", one.Computer, one.Address)
 	}
 	if len(found) == 0 {
 		report.bad("The camera program on the driver station PC does not answer. Is it on, on this network, and past its firewall?")
@@ -131,10 +131,10 @@ func (report *report) receiver(page string) {
 		Cameras []checkedCamera `json:"cameras"`
 	}
 	if err := answersJSON(page+"/status.json", &status); err != nil {
-		report.bad("The pictures are not collected here, though they should be: %v", err)
+		report.bad("This is the driver station PC, but it gets no pictures: %v", err)
 		return
 	}
-	report.good("This computer collects the pictures of %d camera(s); see them at %s", len(status.Cameras), page)
+	report.good("This computer gets the pictures of %d camera(s); see them at %s", len(status.Cameras), page)
 	for _, one := range status.Cameras {
 		report.camera(one)
 		if one.State == camera.StateLive && !one.Video {

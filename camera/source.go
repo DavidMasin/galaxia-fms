@@ -14,6 +14,7 @@ const (
 	KindUSB       Kind = "usb"
 	KindPi        Kind = "pi"        // On the Raspberry Pi's own camera connector.
 	KindNetwork   Kind = "network"   // An RTSP or HTTP address: a network camera, or a phone with a camera app.
+	KindPhone     Kind = "phone"     // A phone with the receiver's page open (see phone.go), on no computer.
 	KindSimulated Kind = "simulated" // A moving test picture, or a video file played over and over.
 )
 

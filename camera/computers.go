@@ -131,6 +131,9 @@ func (receiver *Receiver) judge(one *feed) {
 	if one.Computer != "" {
 		problem = "The computer " + one.Computer + " is not heard from. Is it on, and on this network?"
 	}
+	if one.Kind == KindPhone {
+		problem = "The phone's page is closed, or the phone is asleep. Open the page on it again."
+	}
 	computer := receiver.computers[one.computerID]
 	if computer != nil && receiver.isLive(computer) {
 		state, problem = one.reported.State, one.reported.Problem
@@ -278,7 +281,8 @@ type change struct {
 	Order    *int    `json:"order"`
 	On       *bool   `json:"on"`
 	Restart  bool    `json:"restart"`
-	Checked  bool    `json:"checked"` // A person looked: the camera sees what it should.
+	Checked  bool    `json:"checked"`  // A person looked: the camera sees what it should.
+	Measured bool    `json:"measured"` // With Checked: its place has been measured anew, as it is now.
 	URL      string  `json:"url"`
 	Name     string  `json:"name"`
 	Computer string  `json:"computer"` // The ID of the computer that should fetch a network camera.
@@ -352,7 +356,8 @@ func (receiver *Receiver) change(one *feed, asked change) error {
 		if one.picture == nil {
 			return errors.New("the camera gives no picture now, so nobody can see whether it is right")
 		}
-		if err := receiver.remember(one.Name, one.picture); err != nil {
+		if err := receiver.remember(one.Name, one.picture,
+			asked.Measured || one.verdict == verdictMoved); err != nil {
 			return err
 		}
 		one.Check, one.movedInPicture, one.verdicts = "", false, 0
@@ -371,7 +376,7 @@ func (receiver *Receiver) remove(name string) error {
 		one.video.end()
 	}
 	_ = os.Remove(receiver.picturePath(name))
-	_ = os.Remove(receiver.scenePath(name))
+	_ = os.RemoveAll(filepath.Join(receiver.folder, "right-place", name))
 	delete(receiver.feeds, name)
 	receiver.saveKnown()
 	return nil

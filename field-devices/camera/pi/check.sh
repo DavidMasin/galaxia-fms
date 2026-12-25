@@ -7,6 +7,12 @@ set -u
 if [ "${1:-}" = start ]; then
 	card=/boot/firmware
 	[ -d "$card" ] || card=/boot
+	# The network takes a moment, and the address is what a person looks for in this file.
+	tries=0
+	while [ -z "$(hostname -I | tr -d ' ')" ] && [ "$tries" -lt 30 ]; do
+		tries=$((tries + 1))
+		sleep 1
+	done
 	{
 		echo "Turned on: $(date)"
 		echo "Address: $(hostname -I)"

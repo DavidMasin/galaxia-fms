@@ -425,6 +425,7 @@ func demo(ctx context.Context, arguments []string) error {
 		return err
 	}
 	if err := agent.Change(func(settings *camera.Settings) error {
+		settings.ID = "demo" // The same each time, or the cameras of a kept folder would seem to be on another computer.
 		settings.SetUp, settings.AddPlugged = true, false
 		settings.To = []string{"127.0.0.1:" + strconv.Itoa(*port)}
 		for i, source := range sources {
@@ -440,6 +441,7 @@ func demo(ctx context.Context, arguments []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	working.Go(func() { agent.Run(ctx) })
-	return receive(ctx, append([]string{"-folder", *folder, "-port", strconv.Itoa(*port)},
+	// For this computer only, so that no firewall asks.
+	return receive(ctx, append([]string{"-address", "127.0.0.1", "-folder", *folder, "-port", strconv.Itoa(*port)},
 		strings.Fields(*options)...))
 }

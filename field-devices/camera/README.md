@@ -30,8 +30,10 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 ## More cameras
 
 - **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
-- **Network cameras and phones:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set
-  up. Phone apps that make an "IP camera" give such an address.
+- **A phone:** on the computer that collects the pictures, press "Use a phone as a camera" in the setup page (or open
+  http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
+  computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
+- **Network cameras:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set up.
 - **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
 
 The setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
@@ -41,7 +43,8 @@ the receiver. A RealSense works as a colour camera, in a USB 3 port.
 ## When something is wrong
 
 The camera page and the setup page say it in a sentence: not plugged in, used by another program, its computer is not
-heard from, too little power for the Pi. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
+heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
+from its cameras to the firewall, and says what to do. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
 `sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
 `galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
 
@@ -65,8 +68,8 @@ They cannot change anything, and see no recordings.
   there is always the field now.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
 - `status.json`: every camera there ever was, also those that are off (`live` says which are on), and what is wrong.
-- `known-cameras.json` and `right-place`: what the receiver remembers, with a small grey picture of what each camera
-  should see.
+- `known-cameras.json` and `right-place`: what the receiver remembers, with a few small grey pictures of what each
+  camera should see, by day and by lamplight.
 
 Closing the receiver deletes the pictures, but not the small grey ones. Recordings stay.
 

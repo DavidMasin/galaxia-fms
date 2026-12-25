@@ -4,6 +4,7 @@
 //	galaxia-camera                 on Windows: sets this computer up, from then on it starts by itself
 //	galaxia-camera run             the same in this window; what a Raspberry Pi runs
 //	galaxia-camera card            makes a Raspberry Pi's SD card into a field camera's
+//	galaxia-camera check           says what works on this computer and what does not
 //	galaxia-camera demo            a receiver with simulated cameras, for trying things out
 //
 // And the parts by themselves:
@@ -61,6 +62,8 @@ func main() {
 		err = run(ctx, os.Args[2:])
 	case "card":
 		err = card(os.Args[2:])
+	case "check":
+		err = check(ctx)
 	case "demo":
 		err = demo(ctx, os.Args[2:])
 	case "receive":
@@ -87,7 +90,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|demo|receive|send|list [options]   (-h after a command shows its options)")
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list [options]   (-h after a command shows its options)")
 	os.Exit(2)
 }
 
@@ -95,6 +98,7 @@ func receive(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("receive", flag.ExitOnError)
 	folder := flags.String("folder", "field-cameras", "where the pictures go")
 	port := flags.Int("port", camera.DefaultPort, "port to listen on")
+	address := flags.String("address", "", "listen only on this address of this computer, such as 127.0.0.1")
 	fms := flags.String("fms", camera.DefaultFms, "the FMS's address, to follow its matches; \"\" for no FMS")
 	fmsToken := flags.String("fms-token", "", "an API token of the FMS, when it wants logins")
 	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
@@ -105,6 +109,7 @@ func receive(ctx context.Context, arguments []string) error {
 		"app's timer")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
+	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
 	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
 	_ = flags.Parse(arguments)
 	mayLook, err := camera.ParseViewers(*viewers)
@@ -121,7 +126,7 @@ func receive(ctx context.Context, arguments []string) error {
 	}
 
 	// The port first: a second copy must not empty the folder that the first one is filling.
-	listener, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
+	listener, err := net.Listen("tcp", net.JoinHostPort(*address, strconv.Itoa(*port)))
 	if err != nil {
 		return fmt.Errorf("is it already running? %w", err)
 	}
@@ -155,9 +160,20 @@ func receive(ctx context.Context, arguments []string) error {
 		close(recorded)
 	}()
 	receiver.Viewers = mayLook
-	go camera.AnswerFinders(ctx, receiver.ID(), *port)
+	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go receiver.Run(ctx.Done())
+	if *phonePort != 0 {
+		go func() {
+			listener, err := net.Listen("tcp", net.JoinHostPort(*address, strconv.Itoa(*phonePort)))
+			if err == nil {
+				err = receiver.ServePhones(ctx, listener)
+			}
+			if err != nil {
+				log.Printf("Phones cannot be used as cameras: %v", err)
+			}
+		}()
+	}
 	go func() {
 		<-ctx.Done()
 		_ = server.Close()

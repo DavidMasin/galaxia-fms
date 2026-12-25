@@ -100,6 +100,7 @@ def overlap(a, b):
 class Arm:
     up: bool = False
     points_at: np.ndarray | None = None  # The spot on the floor.
+    sure: bool = True  # Whether two cameras measured the arm. One alone has to guess how long it is.
 
 
 @dataclass
@@ -233,17 +234,21 @@ def read_arm(views, side, height):
         return Arm()
     # People point ahead of themselves rather than behind their back.
     ahead, spot = max(spots, key=lambda item: item[0])
-    return Arm(points_at=spot) if ahead > -0.3 else Arm()
+    return Arm(points_at=spot, sure=bool(together)) if ahead > -0.3 else Arm()
 
 
 def upper_arm_is_up(camera, points, side, height):
-    """More than half upright. A raised upper arm leans out: in the tent it gave 0.50 to 0.72 of a vertical one."""
+    """A raised upper arm leans out: in the tent it gave 0.50 to 0.72 of a vertical one, and with a bent arm 0.21 to 0.37,
+    but then the forearm goes up from there by 0.31 to 0.57. An arm that points sideways gives about 0 in both."""
     shoulder = camera.at_height(points[SHOULDER[side]], SHOULDER_HEIGHT * height)[0]
     if np.isnan(shoulder).any():
         return False
     (_, highest), _ = camera.project([shoulder, shoulder + [0, 0, UPPER_ARM * height]])
     along = highest - points[SHOULDER[side]]
-    return bool((points[ELBOW[side]] - points[SHOULDER[side]]) @ along > 0.45 * (along @ along))
+    upper = (points[ELBOW[side]] - points[SHOULDER[side]]) @ along / (along @ along)
+    # The hand is cut off, so the forearm looks shorter than it is.
+    lower = (points[WRIST[side]] - points[ELBOW[side]]) @ along / (along @ along)
+    return bool(upper > 0.45 or upper > 0.1 and lower > 0.2)
 
 
 def straight_arms(camera, points, joints, height):
@@ -310,6 +315,7 @@ class Person:
         self.height, self.sight = 1.72, None
         self.ups = []  # [(time, how many hands are up)]
         self.aims = []  # [(time, spot)] of the arm that points now.
+        self.sure = True  # Whether the arm was measured by two cameras.
         self.used = False  # What the arm says now is done with. It counts again after it has come down.
 
     def update(self, now, sight):
@@ -323,9 +329,10 @@ class Person:
             self.height += 0.1 * (float(np.mean(heights)) - self.height)
         read_arms(sight, self.height)
         self.ups = [up for up in self.ups if now - up[0] < 2] + [(now, sum(arm.up for arm in sight.arms))]
-        spots = [arm.points_at for arm in sight.arms if arm.points_at is not None]
-        if len(spots) == 1:  # Both arms at once say nothing.
-            self.aims.append((now, spots[0]))
+        arms = [arm for arm in sight.arms if arm.points_at is not None]
+        if len(arms) == 1:  # Both arms at once say nothing.
+            self.aims.append((now, arms[0].points_at))
+            self.sure = arms[0].sure
         self.aims = [aim for aim in self.aims if now - aim[0] < 2]
         if not self.aims:
             self.used = False

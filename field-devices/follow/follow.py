@@ -36,6 +36,7 @@ SETTINGS = {
     "speed": 0.8,
     "follow_distance": 1.5,
     "robot_radius": 0.42,  # From the robot's middle to its side, bumpers included.
+    "robot_reach": 0.9,  # From its middle to the tip of its arm. It keeps this much further away from everything.
     "microphone": True,  # This computer's own; true, false or a part of its name.
     "other_microphones": False,  # Take sound that start-microphone.bat sends from another computer.
 }
@@ -57,7 +58,9 @@ class Program:
         self.spoken = []  # [(number, text)] for the page to say aloud.
         self.brain = Brain(self.settings["area"], drive.Limits(
             speed=min(float(self.settings["speed"]), 1.0), radius=float(self.settings["robot_radius"]),
+            reach=float(self.settings["robot_reach"]),
             follow_distance=max(float(self.settings["follow_distance"]), 1.3)), self.say)
+        self.brain.finder.cameras = {name: camera.position for name, camera in self.cameras.items()}
         models = HERE / "models"
         self.finder = people.BodyFinder(models / "people.onnx", models / "body.onnx", max(os.cpu_count() // 2, 2))
         self.videos = {name: Video(name, self.settings["receiver"]) for name in self.cameras}

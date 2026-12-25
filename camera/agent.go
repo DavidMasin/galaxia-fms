@@ -44,6 +44,10 @@ type Agent struct {
 	SetAutostart func(bool) error
 	// OpenFirewall lets the cameras' pictures in.
 	OpenFirewall func() error
+	// PiFolder has the files for a Raspberry Pi's card; empty when they did not come along. Keys gives the public
+	// SSH keys that may sign in on it, so that a Pi that hangs somewhere high can be looked into from this computer.
+	PiFolder string
+	Keys     func() []string
 
 	mutex    sync.Mutex
 	settings Settings
@@ -355,6 +359,8 @@ type ReportCamera struct {
 	Name   string `json:"name"`
 	Kind   Kind   `json:"kind"`
 	Device string `json:"device"`
+	// MovedAt is when it was last found on another port.
+	MovedAt time.Time `json:"moved_at,omitzero"`
 	SenderState
 }
 
@@ -376,7 +382,7 @@ func (agent *Agent) report() Report {
 	for _, camera := range agent.settings.Cameras {
 		if camera.Allowed {
 			report.Cameras = append(report.Cameras, ReportCamera{Name: camera.Name, Kind: camera.Kind,
-				Device: camera.Device, SenderState: agent.state(camera)})
+				Device: camera.Device, MovedAt: camera.MovedAt, SenderState: agent.state(camera)})
 		}
 	}
 	return report

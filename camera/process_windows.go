@@ -10,8 +10,8 @@ import (
 
 const createNoWindow = 0x08000000
 
-// hideWindow keeps a console program from opening a window of its own when this one runs without any.
-func hideWindow(command *exec.Cmd) {
+// HideWindow keeps a console program from opening a window of its own when this one runs without any.
+func HideWindow(command *exec.Cmd) {
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
 
@@ -33,7 +33,7 @@ var children = sync.OnceValue(func() windows.Handle {
 
 // startChild starts a program that ends when this one does.
 func startChild(command *exec.Cmd) error {
-	hideWindow(command)
+	HideWindow(command)
 	if err := command.Start(); err != nil {
 		return err
 	}

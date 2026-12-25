@@ -21,7 +21,7 @@ func Devices(ffmpeg string) []Device {
 	if runtime.GOOS == "windows" {
 		// ffmpeg always ends this with an error, as "dummy" is no camera; the list is in what it says.
 		command := exec.Command(ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy")
-		hideWindow(command)
+		HideWindow(command)
 		output, _ := command.CombinedOutput()
 		return parseDirectShow(string(output))
 	}

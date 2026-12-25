@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -40,6 +41,7 @@ type agentState struct {
 	Health       Health        `json:"health"`
 	Autostart    bool          `json:"autostart"`
 	CanAutostart bool          `json:"can_autostart"`
+	CanMakeCards bool          `json:"can_make_cards"`
 }
 
 type foundOnPage struct {
@@ -55,7 +57,7 @@ func (agent *Agent) pageState() agentState {
 	state := agentState{Program: true, Name: settings.Name, SetUp: settings.SetUp, AddPlugged: settings.AddPlugged,
 		Receive: settings.Receive, To: settings.To, Receiver: settings.Receiver, ReceiverAt: settings.ReceiverAt,
 		Reached: time.Since(agent.reached) < 10*time.Second, Health: agent.health, Autostart: autostart,
-		CanAutostart: agent.SetAutostart != nil, Found: []foundOnPage{}, Cameras: []agentCamera{}}
+		CanAutostart: agent.SetAutostart != nil, CanMakeCards: agent.PiFolder != "", Found: []foundOnPage{}, Cameras: []agentCamera{}}
 	for _, one := range agent.found {
 		state.Found = append(state.Found, foundOnPage{one, one.Address})
 	}
@@ -87,6 +89,7 @@ type asked struct {
 	To         *string         `json:"to"`   // Fixed addresses, with commas between; empty to find one.
 	Pair       string          `json:"pair"` // The ID of a receiver in Found.
 	Autostart  *bool           `json:"autostart"`
+	Card       *Card           `json:"card"`
 	Quit       bool            `json:"quit"`
 }
 
@@ -107,6 +110,9 @@ func (agent *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/state.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(agent.pageState())
+	case r.Method == http.MethodGet && r.URL.Path == "/cards.json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(append([]string{}, FindCards()...))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/look/"):
 		picture, err := agent.Look(r.Context(), strings.TrimPrefix(r.URL.Path, "/look/"))
 		if err != nil {
@@ -139,6 +145,8 @@ func (agent *Agent) do(asked asked) error {
 		// After the answer has gone out.
 		time.AfterFunc(200*time.Millisecond, agent.Quit)
 		return nil
+	case asked.Card != nil:
+		return agent.MakeCard(*asked.Card)
 	case asked.Autostart != nil:
 		if agent.SetAutostart == nil {
 			return errors.New("this computer starts the cameras in its own way")
@@ -189,6 +197,21 @@ func (agent *Agent) do(asked asked) error {
 		})
 	}
 	return agent.Do(asked.Command)
+}
+
+// MakeCard makes a card for a Raspberry Pi.
+func (agent *Agent) MakeCard(card Card) error {
+	if agent.PiFolder == "" {
+		return errors.New("the folder pi with the files for a Raspberry Pi is missing beside galaxia-camera")
+	}
+	if !slices.Contains(FindCards(), card.Drive) {
+		return errors.New("the card is not there any more")
+	}
+	card.Country, card.Timezone = "IL", "Asia/Jerusalem"
+	if agent.Keys != nil {
+		card.Keys = agent.Keys()
+	}
+	return card.Write(agent.PiFolder)
 }
 
 func (settings *Settings) sendTo(text string) error {
@@ -242,7 +265,7 @@ func ServeAgent(agent *Agent, port string) (net.Listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	server := &http.Server{Handler: agent, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second}
+	server := &http.Server{Handler: agent, ReadTimeout: 10 * time.Second, WriteTimeout: 3 * time.Minute}
 	go func() { _ = server.Serve(listener) }()
 	return listener, nil
 }

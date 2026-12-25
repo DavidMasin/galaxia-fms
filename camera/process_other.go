@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func hideWindow(*exec.Cmd) {}
+func HideWindow(*exec.Cmd) {}
 
 // startChild starts a program that ends when this one does; the service manager sees to that here.
 func startChild(command *exec.Cmd) error { return command.Start() }

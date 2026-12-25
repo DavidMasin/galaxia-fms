@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Settings are what one computer's camera program remembers.
@@ -42,6 +44,8 @@ type CameraSettings struct {
 	// Allowed is true once a person at this computer has let the camera be used. Only then does the receiver hear of
 	// it and may turn it off and on: nobody else decides about, say, a laptop's own camera.
 	Allowed bool `json:"allowed"`
+	// MovedAt is when adopt last took a camera on another port for this one.
+	MovedAt time.Time `json:"moved_at,omitzero"`
 }
 
 // SettingsFolder is where the camera program keeps its settings and its log.
@@ -162,7 +166,9 @@ func (settings *Settings) adopt(devices []Device) bool {
 		}
 		changed = true
 		if len(missing) == 1 && sameModel == 1 {
-			settings.Cameras[missing[0]].ID = device.ID
+			camera := &settings.Cameras[missing[0]]
+			log.Printf("%s is on another port now: %s, before %s", camera.Name, device.ID, camera.ID)
+			camera.ID, camera.MovedAt = device.ID, time.Now()
 			continue
 		}
 		use := settings.SetUp && settings.AddPlugged

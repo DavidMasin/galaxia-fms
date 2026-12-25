@@ -62,12 +62,21 @@ type feed struct {
 	Kind     Kind      `json:"kind"`     // Empty for a camera that sends without reporting.
 	Device   string    `json:"device"`   // The camera's model.
 	Computer string    `json:"computer"` // The name of the computer it is on.
+	// Check is why a person should look whether the camera still sees what it saw when its place was measured. Empty when
+	// there is no reason, or once a person has looked.
+	Check string `json:"check"`
 
 	computerID string
+	movedAt    time.Time // When its computer last found it on another port, as far as it is known here.
 	reported   SenderState
-	video      *videoStream
-	picture    []byte
-	saved      time.Time
+
+	verdict        verdict // What the last comparison said (see moved.go), and how many in a row said so.
+	verdicts       int
+	movedInPicture bool // Check is from a comparison.
+
+	video   *videoStream
+	picture []byte
+	saved   time.Time
 }
 
 // Receiver takes in the cameras' pictures over HTTP and keeps them in a folder:
@@ -76,6 +85,7 @@ type feed struct {
 //	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
+//	right-place/<name>.png        a small grey picture of what the camera should see, to notice when it moves
 type Receiver struct {
 	Recorder *Recorder    // nil: nothing is recorded.
 	Fms      *FmsFollower // nil: no FMS is followed.
@@ -118,6 +128,7 @@ func (receiver *Receiver) Clear() {
 
 // Run marks silent cameras as off and deletes old pictures until stop is closed.
 func (receiver *Receiver) Run(stop <-chan struct{}) {
+	go receiver.watchPlaces(stop)
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -136,9 +147,7 @@ func (receiver *Receiver) tidy() {
 	now := receiver.now()
 	for _, feed := range receiver.feeds {
 		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
-			feed.Live = false
-			feed.picture = nil
-			_ = os.Remove(receiver.picturePath(feed.Name))
+			receiver.dark(feed)
 			log.Printf("%s: no pictures any more", feed.Name)
 		}
 	}
@@ -151,6 +160,13 @@ func (receiver *Receiver) tidy() {
 	if err := receiver.writeStatus(); err != nil {
 		log.Printf("Could not write the status: %v", err)
 	}
+}
+
+// dark takes away the newest picture of a camera that gives none now.
+func (receiver *Receiver) dark(feed *feed) {
+	feed.Live = false
+	feed.picture = nil
+	_ = os.Remove(receiver.picturePath(feed.Name))
 }
 
 func (receiver *Receiver) picturePath(name string) string {
@@ -187,7 +203,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
 	host, _, err := net.SplitHostPort(r.Host)
-	if err != nil || !receiver.mayLook(ip, host) {
+	if err != nil || !receiver.mayLook(ip, host, r.URL.Path) {
 		http.Error(w, "the pictures can only be seen on the computer that receives them", http.StatusForbidden)
 		return
 	}

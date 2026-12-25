@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/stretchr/testify/assert"
+	"go.yaml.in/yaml/v3"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -68,6 +69,75 @@ func TestAdopt(t *testing.T) {
 	settings.AddPlugged = false
 	settings.adopt([]Device{camera("5", "C920")})
 	assert.Equal(t, "pc=1:true pc-2=4:true pc-3=5:false", names(settings))
+}
+
+// David's cameras were measured under the names that the program gave them before it had settings: the name, and -2 and
+// so on behind it, in ffmpeg's order.
+func TestFirstRunKeepsTheOldNames(t *testing.T) {
+	output := "[dshow @ 1] \"HD Webcam C270\" (video)\n[dshow @ 1]   Alternative name \"@one\"\n" +
+		"[dshow @ 1] \"HD Webcam C270\" (video)\n[dshow @ 1]   Alternative name \"@two\"\n"
+	settings := Settings{Name: "field-pc", SetUp: true, AddPlugged: true}
+	settings.adopt(parseDirectShow(output))
+	assert.Len(t, settings.Cameras, 2)
+	assert.Equal(t, "field-pc @one", settings.Cameras[0].Name+" "+settings.Cameras[0].ID)
+	assert.Equal(t, "field-pc-2 @two", settings.Cameras[1].Name+" "+settings.Cameras[1].ID)
+	assert.True(t, settings.Cameras[0].On && settings.Cameras[1].On)
+	pi := Settings{Name: "pi", SetUp: true, AddPlugged: true}
+	pi.adopt([]Device{{KindUSB, "/dev/v4l/by-id/usb-Brio", "Brio 100"}})
+	assert.Equal(t, "pi", pi.Cameras[0].Name)
+}
+
+// A camera on another port keeps its name, and a person hears of it until they have looked.
+func TestMovedCameraIsToBeChecked(t *testing.T) {
+	folder := t.TempDir()
+	receiver, err := NewReceiver(folder)
+	assert.Nil(t, err)
+	report := func(id string, movedAt time.Time) string {
+		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: id, Name: "FIELD",
+			Cameras: []ReportCamera{{Name: "a", MovedAt: movedAt, SenderState: SenderState{State: StateLive}}}})
+		return receiver.status().Cameras[0].Check
+	}
+	moved := time.Now()
+	assert.Empty(t, report("pc", time.Time{}))
+	assert.NotEmpty(t, report("pc", moved))
+	receiver, err = NewReceiver(folder)
+	assert.Nil(t, err)
+	assert.NotEmpty(t, report("pc", moved))
+	assert.Equal(t, http.StatusConflict,
+		sendJSON(t, receiver, "POST", "/api/cameras/a", "127.0.0.1", "localhost:8791", map[string]any{"checked": true}).Code)
+	request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", testPicture(t, 320))
+	assert.Equal(t, http.StatusNoContent,
+		sendJSON(t, receiver, "POST", "/api/cameras/a", "127.0.0.1", "localhost:8791", map[string]any{"checked": true}).Code)
+	assert.Empty(t, report("pc", moved))
+	assert.NotEmpty(t, report("pc", moved.Add(time.Minute)))
+}
+
+func TestCard(t *testing.T) {
+	from, drive := t.TempDir(), t.TempDir()
+	card := Card{Drive: drive, Name: "pi-2", WiFi: `Tent: "5"`, WiFiPassword: "a'b: #c d", Country: "IL"}
+	assert.ErrorContains(t, card.Write(from), "not a card")
+	for _, name := range []string{"cmdline.txt", "config.txt"} {
+		assert.Nil(t, os.WriteFile(filepath.Join(drive, name), nil, 0o644))
+	}
+	assert.ErrorContains(t, card.Write(from), "too old")
+	assert.Nil(t, os.WriteFile(filepath.Join(drive, "user-data"), nil, 0o644))
+	for _, name := range piFiles {
+		assert.Nil(t, os.WriteFile(filepath.Join(from, name), []byte("one\r\ntwo"), 0o644))
+	}
+	assert.Nil(t, card.Write(from))
+	script, _ := os.ReadFile(filepath.Join(drive, "galaxia-camera", "install.sh"))
+	assert.Equal(t, "one\ntwo", string(script))
+	program, _ := os.ReadFile(filepath.Join(drive, "galaxia-camera", "galaxia-camera-arm64"))
+	assert.Equal(t, "one\r\ntwo", string(program))
+	user, _ := os.ReadFile(filepath.Join(drive, "user-data"))
+	assert.True(t, strings.HasPrefix(string(user), "#cloud-config\n"))
+	assert.Contains(t, string(user), "install.sh pi-2\n")
+	network, _ := os.ReadFile(filepath.Join(drive, "network-config"))
+	var read map[string]any
+	assert.Nil(t, yaml.Unmarshal(network, &read))
+	assert.Contains(t, fmt.Sprint(read), `map[Tent: "5":map[password:a'b: #c d]]`)
+	card.WiFiPassword = "short"
+	assert.NotNil(t, card.Write(from))
 }
 
 func TestSettingsSurviveABrokenFile(t *testing.T) {
@@ -297,6 +367,11 @@ func TestViewers(t *testing.T) {
 		{"10.0.100.5", "evil.example:8791", http.StatusForbidden},
 	} {
 		assert.Equal(t, test.code, request(receiver, "GET", "/cameras.json", test.from, test.host, nil).Code, test)
+	}
+	// Looking is not changing, and not looking back either.
+	for _, path := range []string{"/", "/api/cameras/a", "/follow/act", "/follow/", "/history/a"} {
+		assert.Equal(t, http.StatusForbidden, request(receiver, "GET", path, "10.0.100.5", "10.0.100.20:8791", nil).Code, path)
+		assert.Equal(t, http.StatusForbidden, request(receiver, "POST", path, "10.0.100.5", "10.0.100.20:8791", nil).Code, path)
 	}
 	_, err = ParseViewers("field-pc")
 	assert.NotNil(t, err)

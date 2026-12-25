@@ -151,4 +151,4 @@ dialog dt { font-weight: 700; } dialog dd { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 /* Another computer that may only look at the live pictures. */
 .guest #field { grid-template-columns: minmax(0, 1fr) !important; }
-.guest :is(#stop, #record, #stream, #side, #time, #views) { display: none !important; }
+.guest :is(#stop, #record, #clip, #stream, #side, #time, #views) { display: none !important; }

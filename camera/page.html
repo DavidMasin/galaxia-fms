@@ -17,6 +17,7 @@
   <div id="match" hidden></div>
   <span class="space"></span>
   <a id="stream" href="http://localhost:8792" target="_blank" rel="noopener" hidden></a>
+  <button id="clip" class="quiet" hidden>Save the last 30 seconds</button>
   <button id="record" class="quiet" hidden></button>
   <button id="add" class="quiet" hidden>Add a camera</button>
   <button id="help" class="quiet" title="Keys and tips">Keys</button>
@@ -49,7 +50,6 @@
   <div id="track"><input id="when" type="range" min="0" max="120" step="0.1" value="120"
     aria-label="Look back over the last two minutes"><output id="ago">Live</output></div>
   <button id="live" class="main" hidden>Back to live</button>
-  <button id="clip" class="quiet" hidden>Save the last 30 seconds</button>
 </footer>
 <dialog id="dialog"></dialog>
 <script type="module" src="/page.js"></script>

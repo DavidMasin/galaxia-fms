@@ -64,7 +64,7 @@ class Brain:
             if len(mine) == 1:
                 self.leader = mine[0][0].number
                 mine[0][0].used = True
-                self.go(now, mine[0][1], "Going there.")
+                self.there(now, *mine[0])
             else:
                 self.tell(now, "I do not see where you point." if not mine else "Several people point.")
 
@@ -92,7 +92,7 @@ class Brain:
         spot = leader.pointing(now)
         if spot is not None and not leader.used:
             leader.used = True
-            self.go(now, spot, "Going there.")
+            self.there(now, leader, spot)
 
     def follow(self, now, person):
         person.ups, person.used = [], True  # One gesture counts once.
@@ -100,6 +100,13 @@ class Brain:
         if self.ready(now):
             self.driver.follow(person.number)
             self.tell(now, "Following you.")
+
+    def there(self, now, person, spot):
+        # In the tent, one camera alone was once 4 m off with a spot 5 m away, and right with spots 3 m away.
+        if not person.sure and np.linalg.norm(spot - person.place) > 3.5:
+            self.tell(now, "I cannot see well where you point. Point at the floor nearer to you.")
+        else:
+            self.go(now, spot, "Going there.")
 
     def go(self, now, spot, words, distance=0.0):
         if self.ready(now):
@@ -110,6 +117,20 @@ class Brain:
             person.used = True  # An arm that is still stretched out must not start it again.
         self.driver.wait()
         self.tell(now, "Stopped.")
+
+    def is_hand(self, now, camera, place, width, cut):
+        """Whether a thing that is cut off by the picture's edge is a person's arm that reaches into the picture. It is
+        above the floor, so it seems to lie behind them. The person keeps the robot away anyway."""
+        eye = self.finder.cameras.get(camera)
+        if not cut or eye is None or width > 1.0:
+            return False
+        eye, way = eye[:2], place - eye[:2]
+        for person in self.people.all:
+            if now - person.seen < 1:
+                along = np.clip((person.at(now) - eye) @ way / (way @ way), 0, 1)
+                if np.linalg.norm(eye + way * along - person.at(now)) < 1.0:
+                    return True
+        return False
 
     def ready(self, now):
         if not self.held:
@@ -137,7 +158,8 @@ class Brain:
             pose=self.finder.pose(), held=self.held, odometry_age=now - self.odometry_at, unseen_time=unseen_time,
             unseen_way=unseen_way, silent=silent,
             people=[(person.at(now), person.speed) for person in self.people.all if now - person.seen < 2],
-            things=[thing for things in self.things.values() for thing in things], leader=self.leader_place))
+            things=[thing[:2] for name, things in self.things.items() for thing in things
+                    if not self.is_hand(now, name, *thing)], leader=self.leader_place))
         if mode == drive.GO and self.driver.goal.mode == drive.WAIT and self.driver.says == "I am there.":
             self.tell(now, "I am there.")
         return velocity

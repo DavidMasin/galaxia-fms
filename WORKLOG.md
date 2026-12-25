@@ -3191,3 +3191,8 @@ gyro is noticed. The page takes up to 100 corners of the area and says what is w
 The robot's arm (0.65 m in front of its middle, 0.25 m above the floor) showed up as a thing on the carpet beside the
 robot, and the distances to people did not know of it. Now `robot_reach` in follow.json widens every distance, and what
 a camera sees where the arm must appear is not an obstacle, unless it was there while the robot was elsewhere.
+
+The first dry run (somebody holds L1, the program only looks) showed four things, all changed: a raised hand cut off at the
+top of the picture was missed when the arm was bent; a spot near the edge of the area was refused; one camera alone
+misjudged a spot 5 m away by 4 m, so then it asks for a nearer one; and a hand that reached into a second camera's
+picture counted as an obstacle.

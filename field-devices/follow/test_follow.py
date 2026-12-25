@@ -273,6 +273,34 @@ class Arm(unittest.TestCase):
         self.assertGreater(field.nearest, 1.6)
         self.assertLess(np.linalg.norm(field.place - body.place), 2.4)
 
+    def test_a_hand_that_reaches_into_a_picture(self):
+        brain = Brain([[-4, -4], [4, -4], [4, 4], [-4, 4]])
+        brain.finder.cameras = {"one": np.array([-6.0, 0.0, 3.5])}
+        person = p.Person(1, 10.0, np.array([0.0, 0.8]))
+        person.seen = 10.0
+        brain.people.all = [person]
+        hand = np.array([2.5, 0.3])
+        self.assertTrue(brain.is_hand(10.1, "one", hand, 0.5, True))
+        self.assertFalse(brain.is_hand(10.1, "one", hand, 0.5, False))
+        self.assertFalse(brain.is_hand(10.1, "one", np.array([2.5, -3.0]), 0.5, True))
+        self.assertFalse(brain.is_hand(12.0, "one", hand, 0.5, True))
+
+    def test_one_camera_does_not_guess_a_far_spot(self):
+        for sure, away, goes in (False, 3.0, True), (False, 4.5, False), (True, 4.5, True):
+            brain = Brain([[-9, -9], [9, -9], [9, 9], [-9, 9]])
+            brain.held = True
+            person = p.Person(1, 10.0, np.zeros(2))
+            person.sure = sure
+            brain.there(10.0, person, np.array([away, 0.0]))
+            self.assertEqual(brain.driver.goal.mode == drive.GO, goes, (sure, away))
+
+    def test_a_spot_near_the_edge_is_not_refused(self):
+        driver = drive.Driver([[0, 0], [6, 0], [6, 6], [0, 6]], drive.Limits(reach=0.9))
+        for spot, goes in ((0.1, 3), True), ((5.8, 5.8), True), ((-0.3, 3), True), ((-1.0, 3), False):
+            self.assertEqual(driver.go(spot), goes, spot)
+        driver.go((0.1, 3))
+        self.assertGreater(driver.goal.spot[0], 1.0)
+
 
 class Area(unittest.TestCase):
     def test_corners(self):

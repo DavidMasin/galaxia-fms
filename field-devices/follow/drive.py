@@ -105,7 +105,7 @@ class Driver:
         if self.area is None:
             return False
         reachable = pull_inside(spot, self.area, self.limits.edge)
-        if np.linalg.norm(reachable - spot) > 1.0:
+        if not inside(spot, self.area) and np.linalg.norm(reachable - spot) > self.limits.edge + 0.35:
             return False
         self.goal = Goal(GO, spot=reachable, distance=distance)
         return True

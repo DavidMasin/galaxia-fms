@@ -210,7 +210,7 @@ class Finder:
                    for when, x, y, _ in list(self.driven)[::10])
 
     def things(self, now, camera, things):
-        """Takes a camera's things in. Returns those that are not the robot."""
+        """Takes a camera's things in. Returns those that are not the robot, [(place, how wide, whether cut off)]."""
         when = now - self.lag.get(camera, 0.2)
         own = self.own_place(when)
         if own is None:
@@ -228,7 +228,7 @@ class Finder:
                 (self.others if lost else self.sightings).append((now, camera, place, own))
             if self.found and self.is_arm(camera, place, width, expected, own, now):
                 continue
-            others.append((place, width))
+            others.append((place, width, unsure))
         self.spots = [spot for spot in self.spots if now - spot[1] < self.MEMORY]
         self.sightings = [s for s in self.sightings if now - s[0] < self.MEMORY]
         self.others = [s for s in self.others if now - s[0] < self.MEMORY] if lost and not best else []

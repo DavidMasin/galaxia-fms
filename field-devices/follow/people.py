@@ -237,12 +237,13 @@ def read_arm(views, side, height):
 
 
 def upper_arm_is_up(camera, points, side, height):
+    """More than half upright. A raised upper arm leans out: in the tent it gave 0.50 to 0.72 of a vertical one."""
     shoulder = camera.at_height(points[SHOULDER[side]], SHOULDER_HEIGHT * height)[0]
     if np.isnan(shoulder).any():
         return False
     (_, highest), _ = camera.project([shoulder, shoulder + [0, 0, UPPER_ARM * height]])
     along = highest - points[SHOULDER[side]]
-    return bool((points[ELBOW[side]] - points[SHOULDER[side]]) @ along > 0.75 * (along @ along))
+    return bool((points[ELBOW[side]] - points[SHOULDER[side]]) @ along > 0.45 * (along @ along))
 
 
 def straight_arms(camera, points, joints, height):

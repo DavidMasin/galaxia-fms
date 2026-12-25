@@ -352,6 +352,30 @@ class Pointing(unittest.TestCase):
         self.assertTrue(sight.arms[1].up)
 
 
+    def test_a_raised_hand_from_the_tent(self):
+        """Shoulder, elbow and wrist as the two cameras saw them, each second of a raised hand."""
+        def tent(name, x, y, heading, down, focal):
+            a, b = math.radians(heading), math.radians(down)
+            ahead = np.array([math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), -math.sin(b)])
+            return pretend.camera(name, (x, y, 3.54), np.array([x, y, 3.54]) + ahead, focal)
+        first, second = tent("one", -0.38, -3.54, -6.6, 26.7, 1485), tent("two", 0, 0, 0, 27.2, 1512)
+        joints = [p.SHOULDER[1], p.ELBOW[1], p.WRIST[1]]
+        for one, two in (([(196, 87), (156, 57), (129, 11)], [(1166, 66), (1144, 20), (1149, -13)]),
+                         ([(208, 86), (177, 42), (161, -6)], [(1169, 65), (1149, 21), (1154, -13)]),
+                         ([(206, 85), (175, 40), (163, -8)], [(1168, 66), (1150, 19), (1157, -44)]),
+                         ([(204, 86), (173, 39), (161, -8)], [(1166, 67), (1146, 21), (1152, -13)]),
+                         ([(204, 86), (173, 41), (160, -7)], [(1166, 67), (1147, 21), (1153, -13)])):
+            views = []
+            for camera, arm in ((first, one), (second, two)):
+                points, scores = np.zeros((26, 2)), np.zeros(26)
+                points[joints], scores[joints] = arm, 0.7
+                views.append((camera, points, scores))
+            for seen in (views, views[1:]):
+                sight = p.Sight(np.zeros(2), seen)
+                p.read_arms(sight, 1.83)
+                self.assertTrue(sight.arms[1].up, one)
+
+
 class Words(unittest.TestCase):
     def test_understand(self):
         say = lambda text, sure=0.95: voice.understand([(word, sure) for word in text.split()])

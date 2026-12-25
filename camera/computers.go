@@ -192,6 +192,7 @@ type knownCamera struct {
 	Off        bool   `json:"off,omitempty"`
 
 	Check   string    `json:"check,omitempty"`
+	Moved   bool      `json:"moved,omitempty"` // Check is from a comparison of pictures.
 	MovedAt time.Time `json:"moved_at,omitzero"`
 }
 
@@ -211,7 +212,7 @@ func (receiver *Receiver) loadKnown() {
 		if ValidName(one.Name) && len(receiver.feeds) < maxCameras {
 			feed := &feed{Name: one.Name, Label: one.Label, Order: one.Order, Kind: one.Kind,
 				Device: one.Device, Computer: one.Computer, computerID: one.ComputerID,
-				Check: one.Check, movedAt: one.MovedAt}
+				Check: one.Check, movedAt: one.MovedAt, movedInPicture: one.Moved}
 			if one.Off {
 				feed.reported.State = StateOff
 			}
@@ -227,7 +228,8 @@ func (receiver *Receiver) saveKnown() {
 	for _, one := range receiver.sortedFeeds() {
 		known.Cameras = append(known.Cameras, knownCamera{Name: one.Name, Label: one.Label, Order: one.Order,
 			Kind: one.Kind, Device: one.Device, Computer: one.Computer, ComputerID: one.computerID,
-			Off: one.reported.State == StateOff, Check: one.Check, MovedAt: one.movedAt})
+			Off: one.reported.State == StateOff, Check: one.Check, MovedAt: one.movedAt,
+			Moved: one.movedInPicture})
 	}
 	data, err := json.MarshalIndent(known, "", "  ")
 	if err == nil {
@@ -347,7 +349,13 @@ func (receiver *Receiver) change(one *feed, asked change) error {
 		one.Order = *asked.Order
 	}
 	if asked.Checked {
-		one.Check = ""
+		if one.picture == nil {
+			return errors.New("the camera gives no picture now, so nobody can see whether it is right")
+		}
+		if err := receiver.remember(one.Name, one.picture); err != nil {
+			return err
+		}
+		one.Check, one.movedInPicture, one.verdicts = "", false, 0
 	}
 	receiver.saveKnown()
 	return nil
@@ -363,6 +371,7 @@ func (receiver *Receiver) remove(name string) error {
 		one.video.end()
 	}
 	_ = os.Remove(receiver.picturePath(name))
+	_ = os.Remove(receiver.scenePath(name))
 	delete(receiver.feeds, name)
 	receiver.saveKnown()
 	return nil

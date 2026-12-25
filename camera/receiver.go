@@ -29,8 +29,9 @@ const (
 	maxPictureBytes = 4 << 20
 	maxPictureSide  = 4096
 	maxCameras      = 16
-	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now.
-	staleAfter = 15 * time.Second
+	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now. One
+	// that works sends every second.
+	staleAfter = 6 * time.Second
 	// Pictures of the last two minutes are kept, to look back at what just happened.
 	keepHistory = 2 * time.Minute
 	// One picture a second goes to the folder, however many come. A little under a second, so that a camera that
@@ -69,9 +70,14 @@ type feed struct {
 	computerID string
 	movedAt    time.Time // When its computer last found it on another port, as far as it is known here.
 	reported   SenderState
-	video      *videoStream
-	picture    []byte
-	saved      time.Time
+
+	verdict        verdict // What the last comparison said (see moved.go), and how many in a row said so.
+	verdicts       int
+	movedInPicture bool // Check is from a comparison.
+
+	video   *videoStream
+	picture []byte
+	saved   time.Time
 }
 
 // Receiver takes in the cameras' pictures over HTTP and keeps them in a folder:
@@ -80,6 +86,7 @@ type feed struct {
 //	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
+//	right-place/<name>.png        a small grey picture of what the camera should see, to notice when it moves
 type Receiver struct {
 	Viewers []netip.Prefix // Who may look besides this computer.
 
@@ -121,7 +128,8 @@ func (receiver *Receiver) Clear() {
 
 // Run marks silent cameras as off and deletes old pictures until stop is closed.
 func (receiver *Receiver) Run(stop <-chan struct{}) {
-	ticker := time.NewTicker(2 * time.Second)
+	go receiver.watchPlaces(stop)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		select {

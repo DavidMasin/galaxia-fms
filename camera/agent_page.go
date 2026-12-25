@@ -153,15 +153,22 @@ func (agent *Agent) do(asked asked) error {
 		}
 		return agent.SetAutostart(*asked.Autostart)
 	case asked.Receive != nil:
-		if *asked.Receive && agent.OpenFirewall != nil {
-			if err := agent.OpenFirewall(); err != nil {
-				return errors.New("Windows' firewall was not opened for the cameras: " + err.Error())
-			}
-		}
-		return agent.Change(func(settings *Settings) error {
+		// Without the permission this computer's own cameras still work, and the page offers it again.
+		if err := agent.Change(func(settings *Settings) error {
 			settings.Receive = *asked.Receive
 			return nil
-		})
+		}); err != nil || !*asked.Receive || agent.OpenFirewall == nil {
+			return err
+		}
+		if err := agent.OpenFirewall(); err != nil {
+			return errors.New("Windows' firewall was not opened for the cameras of other computers: " + err.Error())
+		}
+		agent.mutex.Lock()
+		defer agent.mutex.Unlock()
+		if agent.health.FirewallClosed {
+			agent.health = Health{}
+		}
+		return nil
 	case asked.SetUp != nil:
 		return agent.Change(func(settings *Settings) error {
 			settings.SetUp = true

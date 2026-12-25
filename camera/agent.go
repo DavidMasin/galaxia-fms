@@ -44,6 +44,8 @@ type Agent struct {
 	SetAutostart func(bool) error
 	// OpenFirewall lets the cameras' pictures in.
 	OpenFirewall func() error
+	// FirewallIsOpen says whether they get in now.
+	FirewallIsOpen func() bool
 	// PiFolder has the files for a Raspberry Pi's card; empty when they did not come along. Keys gives the public
 	// SSH keys that may sign in on it, so that a Pi that hangs somewhere high can be looked into from this computer.
 	PiFolder string

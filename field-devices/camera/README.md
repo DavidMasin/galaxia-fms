@@ -11,7 +11,8 @@ itself, uses every camera that is plugged in, and starts again whatever stops.
 All computers have to be on the field's network (`10.0.100.x`).
 
 **The computer that collects** (the driver station PC): run `start-receiver.bat` once. Windows asks once for permission
-to let the cameras in. The cameras show at <http://localhost:8791>, on this computer only.
+to let the cameras in; without it the setup page says so and offers it again. The cameras show at
+<http://localhost:8791>, on this computer only.
 
 **A Windows computer with cameras** (the field PC): run `start-camera.bat` once. It uses all its cameras and calls them
 `field-pc`, `field-pc-2` and so on. On another computer, change `NAME` in the file first, or double-click
@@ -43,7 +44,8 @@ the receiver. A RealSense works as a colour camera, in a USB 3 port.
 ## When something is wrong
 
 The camera page and the setup page say it in a sentence: not plugged in, used by another program, its computer is not
-heard from, too little power for the Pi. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
+heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
+from its cameras to the firewall, and says what to do. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
 `sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
 `galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
 

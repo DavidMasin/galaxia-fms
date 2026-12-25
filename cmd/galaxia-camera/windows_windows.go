@@ -32,6 +32,7 @@ func prepareAgent(agent *camera.Agent) {
 	}
 	agent.SetAutostart = func(on bool) error { return setAutostart(self, on) }
 	agent.OpenFirewall = func() error { return openFirewall(self) }
+	agent.FirewallIsOpen = func() bool { return firewallIsOpen(self, false) }
 }
 
 // setAutostart lets the program start when this user signs in. That is the way that needs no administrator, and a
@@ -63,23 +64,35 @@ func startDetached(program string, arguments ...string) error {
 	return command.Process.Release()
 }
 
-func firewallIsOpen() bool {
-	command := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name="+firewallRule)
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	return command.Run() == nil
+func firewallIsOpen(program string, everywhere bool) bool {
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE,
+		`SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`, registry.QUERY_VALUE)
+	if err != nil {
+		return true // Nobody can tell, and a false alarm would send a person looking for nothing.
+	}
+	defer key.Close()
+	names, _ := key.ReadValueNames(0)
+	rules := []string{}
+	for _, name := range names {
+		if rule, _, err := key.GetStringValue(name); err == nil {
+			rules = append(rules, rule)
+		}
+	}
+	return lets(rules, program, everywhere)
 }
 
-// openFirewall lets the cameras in from the networks this computer is on. Windows asks an administrator once. What
-// Windows itself set up for this program goes first: it blocks a program whose first question was closed, and a block
-// is stronger than a permission.
+// openFirewall lets the cameras in from the networks this computer is on, whatever kind Windows takes them for. Windows
+// asks an administrator once. What Windows itself set up for this program goes first: it blocks a program whose first
+// question was closed.
 func openFirewall(program string) error {
-	if firewallIsOpen() {
+	if firewallIsOpen(program, true) {
 		return nil
 	}
 	commands := []string{`netsh advfirewall firewall delete rule name=all program="` + program + `"`}
-	for _, protocol := range []string{"TCP", "UDP"} {
-		commands = append(commands, `netsh advfirewall firewall add rule name="`+firewallRule+
-			`" dir=in action=allow profile=any remoteip=localsubnet protocol=`+protocol+` localport=8791`)
+	for _, need := range firewallNeeds {
+		commands = append(commands, `netsh advfirewall firewall add rule name="`+firewallRule+`" program="`+program+
+			`" dir=in action=allow profile=any remoteip=localsubnet protocol=`+need.protocol+
+			` localport=`+strings.Join(need.ports, ","))
 	}
 	verb, _ := windows.UTF16PtrFromString("runas")
 	file, _ := windows.UTF16PtrFromString(filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"))
@@ -91,7 +104,7 @@ func openFirewall(program string) error {
 		return errors.New("the permission was not given")
 	}
 	for range 40 {
-		if firewallIsOpen() {
+		if firewallIsOpen(program, true) {
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)

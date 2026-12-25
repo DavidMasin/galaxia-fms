@@ -65,10 +65,18 @@ function drawLights() {
 // The one thing to do next, while something is still missing.
 function drawStart() {
   let heading = "", text = "", label = "", action = "";
-  if (!state.obs.connected) {
+  if (!state.obs.installed) {
+    heading = "Install OBS Studio";
+    text = "The live stream is made with OBS Studio, a free program, and it is not on this computer. Download it, " +
+      "install it with the choices it suggests, and come back to this page. It goes on by itself.";
+    [label, action] = ["Open obsproject.com", "https://obsproject.com/download"];
+  } else if (!state.obs.connected) {
     heading = "Open OBS";
     text = (state.obs.problem ? state.obs.problem + " " : "") + "This opens OBS on this computer and connects to it.";
     [label, action] = ["Open OBS", "open-obs"];
+  } else if (!state.ready && (state.obs.streaming || state.obs.recording)) {
+    heading = "OBS is busy";
+    text = "OBS is streaming or recording with scenes of your own. Stop that in OBS first; then this page can set it up.";
   } else if (!state.ready) {
     heading = "Set up OBS";
     text = "This makes a scene for each camera, the overlays and the replay in a scene collection and a profile called " +
@@ -78,6 +86,7 @@ function drawStart() {
   byId("start").hidden = !heading;
   byId("start-heading").textContent = heading;
   byId("start-text").textContent = text;
+  byId("start-button").hidden = !label;
   byId("start-button").textContent = label;
   byId("start-button").dataset.command = action;
 }
@@ -134,7 +143,7 @@ function drawStream() {
   record.textContent = state.obs.recording ? "Stop recording" : "Record";
   record.disabled = !state.obs.connected;
   byId("test-upload").hidden = state.obs.streaming;
-  if (!testing) byId("upload").textContent = state.upload && !state.obs.streaming ? state.upload.text : "";
+  if (!testing) byId("upload").textContent = "";
   const chapters = byId("chapters").querySelector("textarea");
   byId("chapters").hidden = !state.chapters;
   if (chapters.value !== (state.chapters || "")) chapters.value = state.chapters || "";
@@ -175,7 +184,7 @@ function draw(latest) {
   replay.title = state.replay_ready ? "" : "Replays work while streaming or recording";
   byId("fms-state").textContent = (state.fms.connected ? "Connected to the FMS at " : "No FMS at ") + state.fms.address +
     (state.fms.drives_obs ? ". The FMS drives OBS itself, so it does the match recordings and scenes." : ".");
-  byId("robot-state").textContent = state.robot.connected ? "The robot is connected." :
+  byId("robot-state").textContent = state.robot.connected ? state.robot.problem || "The robot is connected." :
     (state.robot.problem || "Give a team number to read the robot's values.") + " Nothing is shown while it is off.";
   for (const row of byId("tiles").children) {
     const tile = state.robot.tiles.find((one) => one.topic === row.dataset.topic);
@@ -316,7 +325,11 @@ async function refresh() {
 for (const button of all("[data-layout]")) {
   button.onclick = () => command({ command: "layout", layout: button.dataset.layout }, button);
 }
-byId("start-button").onclick = (event) => command({ command: event.target.dataset.command }, event.target);
+byId("start-button").onclick = (event) => {
+  const action = event.target.dataset.command;
+  if (action.startsWith("https:")) window.open(action, "_blank", "noopener");
+  else command({ command: action }, event.target);
+};
 byId("replay").onclick = () => command({ command: "replay" });
 byId("auto").onchange = (event) => command({ command: "auto", on: event.target.checked });
 byId("record").onclick = (event) => command({ command: "record", on: !state.obs.recording }, event.target);

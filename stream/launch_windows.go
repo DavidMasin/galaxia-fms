@@ -1,8 +1,8 @@
 package stream
 
 import (
-	"errors"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,22 +17,37 @@ func obsRunning() (bool, error) {
 	return strings.Contains(strings.ToLower(string(output)), "obs64.exe"), err
 }
 
-func startObs(options ...string) error {
+// obsProgram finds OBS where its installer or Steam put it.
+func obsProgram() string {
+	folders := []string{}
+	for _, view := range []uint32{registry.WOW64_64KEY, registry.WOW64_32KEY} {
+		key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\OBS Studio`, registry.QUERY_VALUE|view)
+		if err != nil {
+			continue
+		}
+		if folder, _, err := key.GetStringValue(""); err == nil && folder != "" {
+			folders = append(folders, folder)
+		}
+		_ = key.Close()
+	}
 	for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramW6432"),
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), "Steam", "steamapps", "common")} {
-		for _, name := range []string{"obs-studio", "OBS Studio"} {
-			program := filepath.Join(base, name, "bin", "64bit", "obs64.exe")
-			if _, err := os.Stat(program); base == "" || err != nil {
-				continue
-			}
-			// OBS looks for its files from the folder it starts in.
-			command := exec.Command(program, options...)
-			command.Dir = filepath.Dir(program)
-			return startApart(command)
+		folders = append(folders, filepath.Join(base, "obs-studio"), filepath.Join(base, "OBS Studio"))
+	}
+	for _, folder := range folders {
+		program := filepath.Join(folder, "bin", "64bit", "obs64.exe")
+		if _, err := os.Stat(program); err == nil && filepath.IsAbs(program) {
+			return program
 		}
 	}
-	return errors.New("OBS Studio is not installed on this computer. Get it from https://obsproject.com, then press " +
-		"this button again")
+	return ""
+}
+
+func startObs(options ...string) error {
+	command := exec.Command(obsProgram(), options...)
+	// OBS looks for its files from the folder it starts in.
+	command.Dir = filepath.Dir(command.Path)
+	return startApart(command)
 }
 
 // startApart starts a program as if the person had opened it from the desktop. The camera program may have started this

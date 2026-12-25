@@ -29,11 +29,11 @@ const (
 
 // upload is the result of the last measurement.
 type upload struct {
-	Mbps   float64    `json:"mbps"`
-	Lowest float64    `json:"lowest"` // The slowest second.
-	Fits   string     `json:"fits"`   // The best quality for it; empty when none fits.
-	Text   string     `json:"text"`
-	At     *time.Time `json:"at,omitempty"`
+	Mbps   float64 `json:"mbps"`
+	Lowest float64 `json:"lowest"` // The slowest second.
+	Fits   string  `json:"fits"`   // The best quality for it; empty when none fits.
+	Enough bool    `json:"enough"` // For the quality that is chosen.
+	Text   string  `json:"text"`
 }
 
 // countingNoise is data that no program on the way can make smaller, and counts what was taken of it.
@@ -144,6 +144,7 @@ func judgeUpload(rates []float64, wanted string) upload {
 	case result.Fits == "":
 		result.Text = speed + "That is too slow for a steady stream. Try another network, or a phone's hotspot."
 	case qualities[wanted].Bitrate <= qualities[result.Fits].Bitrate:
+		result.Enough = true
 		result.Text = speed + "That is enough for " + say(wanted) + "."
 	default:
 		result.Text = speed + "That is too slow for " + say(wanted) + "; choose " + say(result.Fits) + "."
@@ -168,8 +169,6 @@ func (studio *Studio) TestUpload() error {
 	}
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
-	result, now := judgeUpload(rates, studio.config.Quality), studio.now()
-	result.At = &now
-	studio.upload = &result
+	studio.uploadRates = rates
 	return nil
 }

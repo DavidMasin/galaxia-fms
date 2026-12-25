@@ -380,6 +380,30 @@ func TestRobotReadings(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 }
 
+func TestOldValuesOfTheRobotsLogAreNotShown(t *testing.T) {
+	robot := newRobot()
+	robot.connected = true
+	robot.tiles = []Tile{{Topic: "/Robot/Speed", Style: "graph"}, {Topic: "/Dashboard/Mode"}}
+	receive := func(topic string, value any) { robot.received(nt4.Value{Topic: topic, Value: value}) }
+	kinds := func() string {
+		tiles, _, problem := robot.readings()
+		return tiles[0].Kind + " " + tiles[1].Kind + " " + short(problem, 21)
+	}
+	receive("/Robot/Speed", 4.5)
+	receive("/Dashboard/Mode", "Left")
+	robot.logAt = time.Now().Add(-time.Minute)
+	assert.Equal(t, "number text ", kinds(), "a value may stand still")
+	receive(controlWord, int64(0x31))
+	assert.Equal(t, " text The robot's log stopp", kinds())
+	robot.sample(time.Now())
+	assert.Nil(t, robot.graphs["/Robot/Speed"][0])
+	receive(logPulse[0], 12.1) // withNtPublish(true): the log goes on.
+	assert.Equal(t, "number text ", kinds())
+	robot.logAt = time.Now().Add(-time.Minute)
+	receive(controlWord, int64(0x20))
+	assert.Equal(t, "number text ", kinds(), "the FMS is gone")
+}
+
 func TestFmsEventsReachTheBus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "match", r.URL.Query().Get("types"))

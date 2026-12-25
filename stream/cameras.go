@@ -107,7 +107,8 @@ func (receiver *receiver) list(ctx context.Context) ([]camera, error) {
 
 const (
 	gridWidth, gridHeight = 64, 36
-	// A point counts as moving when its brightness or colour changes by more than the noise of a cheap camera in poor light.
+	// A point counts as moving when its brightness or colour changes by more than the noise of a cheap camera in poor
+	// light.
 	movingBy = 14
 	// This part of the picture moving counts as 100. A robot across the field covers about a hundredth of it.
 	fullActivity = 0.05

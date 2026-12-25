@@ -110,6 +110,9 @@ func enableObsServer(folder string) error {
 	return os.WriteFile(path, data, 0o600)
 }
 
+const obsMissing = "OBS Studio is not installed on this computer. Get it from obsproject.com, install it, and come " +
+	"back here"
+
 // openObs starts OBS on this computer with its WebSocket server on.
 func openObs() error {
 	running, err := obsRunning()
@@ -127,6 +130,9 @@ func openObs() error {
 		}
 		return errors.New("OBS is open already")
 	}
+	if obsProgram() == "" {
+		return errors.New(obsMissing)
+	}
 	if err := enableObsServer(folder); err != nil {
 		return err
 	}
@@ -136,7 +142,8 @@ func openObs() error {
 // ownScenes makes OBS open with this program's scenes and settings, once they are there. After a crash it could come
 // back with others.
 func ownScenes(folder string) []string {
-	for _, path := range []string{filepath.Join("scenes", collectionName+".json"), filepath.Join("profiles", profileName)} {
+	for _, path := range []string{filepath.Join("scenes", collectionName+".json"),
+		filepath.Join("profiles", profileName)} {
 		if _, err := os.Stat(filepath.Join(folder, "basic", path)); err != nil {
 			return nil
 		}

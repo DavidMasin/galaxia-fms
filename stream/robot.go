@@ -21,7 +21,19 @@ const (
 	// A graph shows this many seconds.
 	graphSec    = 20
 	graphPoints = 100
+
+	// DogLog puts everything under this name. Unless it is told otherwise it stops while an FMS is attached, and the last
+	// values stay on NetworkTables as if they were still true.
+	logPrefix = "/Robot/"
+	logSilent = 3 * time.Second
+	// WPILib's word about the match; the bit says that an FMS is attached.
+	controlWord = "/FMSInfo/FMSControlWord"
+	fmsAttached = 0x10
 )
+
+// Values that DogLog writes fifty times a second and that never stand still on a real robot.
+var logPulse = []string{"/Robot/SystemStats/BatteryVoltage", "/Robot/SystemStats/3v3Rail/Voltage",
+	"/Robot/SystemStats/5vRail/Voltage", "/Robot/SystemStats/CANBus/Utilization"}
 
 // topicInfo is a topic a person can choose from.
 type topicInfo struct {
@@ -52,6 +64,8 @@ type robot struct {
 	values    map[string]any
 	graphs    map[string][]*float64
 	graphAt   time.Time
+	logAt     time.Time // When something of the robot's log last came.
+	inMatch   bool      // An FMS is attached to the robot.
 }
 
 func newRobot() *robot {
@@ -82,7 +96,7 @@ func (robot *robot) run(ctx context.Context) {
 		}
 		robot.lock.Lock()
 		robot.connected, robot.topics, robot.values = false, map[string]nt4.Topic{}, map[string]any{}
-		robot.graphs = map[string][]*float64{}
+		robot.graphs, robot.inMatch = map[string][]*float64{}, false
 		robot.lock.Unlock()
 		select {
 		case <-ctx.Done():
@@ -108,7 +122,8 @@ func (robot *robot) follow(ctx context.Context, address string) {
 		return
 	}
 	defer client.Close()
-	if client.Browse("", robot.announced) != nil || robot.subscribe(client) != nil {
+	err = client.SubscribeEvery(append([]string{controlWord}, logPulse...), time.Second, robot.received)
+	if err != nil || client.Browse("", robot.announced) != nil || robot.subscribe(client) != nil {
 		return
 	}
 	for {
@@ -144,11 +159,25 @@ func (robot *robot) subscribe(client *nt4.Client) error {
 	if len(names) == 0 {
 		return nil
 	}
-	return client.SubscribeEvery(names, robotPeriod, func(value nt4.Value) {
-		robot.lock.Lock()
-		robot.values[value.Topic] = value.Value
-		robot.lock.Unlock()
-	})
+	return client.SubscribeEvery(names, robotPeriod, robot.received)
+}
+
+func (robot *robot) received(value nt4.Value) {
+	robot.lock.Lock()
+	defer robot.lock.Unlock()
+	robot.values[value.Topic] = value.Value
+	if strings.HasPrefix(value.Topic, logPrefix) {
+		robot.logAt = time.Now()
+	}
+	if word, ok := number(value.Value); ok && value.Topic == controlWord {
+		robot.inMatch = int64(word)&fmsAttached != 0
+	}
+}
+
+// logStopped says that the robot's log no longer reaches NetworkTables because of the FMS. Without an FMS values that
+// stand still are just that, as in a simulated robot. The lock is held.
+func (robot *robot) logStopped(now time.Time) bool {
+	return robot.connected && robot.inMatch && now.Sub(robot.logAt) > logSilent
 }
 
 func (robot *robot) announced(topic nt4.Topic) {
@@ -193,12 +222,14 @@ func (robot *robot) sample(now time.Time) {
 		return
 	}
 	robot.graphAt = now
+	stopped := robot.logStopped(now)
 	for _, tile := range robot.tiles {
 		if tile.Style != "graph" {
 			continue
 		}
 		var point *float64
-		if number, ok := number(robot.values[tile.Topic]); ok {
+		number, ok := number(robot.values[tile.Topic])
+		if ok && !(stopped && strings.HasPrefix(tile.Topic, logPrefix)) {
 			point = &number
 		}
 		graph := append(robot.graphs[tile.Topic], point)
@@ -214,12 +245,19 @@ func (robot *robot) readings() ([]reading, bool, string) {
 	robot.lock.Lock()
 	defer robot.lock.Unlock()
 	readings := []reading{}
+	stopped, problem := robot.logStopped(time.Now()), robot.problem
 	for _, tile := range robot.tiles {
 		one := reading{Tile: tile}
 		if tile.Unit == "" {
 			one.Unit = robot.topics[tile.Topic].Unit
 		}
-		switch value := robot.values[tile.Topic].(type) {
+		latest := robot.values[tile.Topic]
+		if stopped && strings.HasPrefix(tile.Topic, logPrefix) {
+			latest = nil // Viewers would take an old value for the present one.
+			problem = "The robot's log stopped because an FMS is connected. In the robot's code, give DogLog " +
+				"withNtPublish(true) to see its values in matches."
+		}
+		switch value := latest.(type) {
 		case nil:
 		case bool:
 			one.Kind, one.Value = "flag", value
@@ -233,7 +271,7 @@ func (robot *robot) readings() ([]reading, bool, string) {
 		}
 		readings = append(readings, one)
 	}
-	return readings, robot.connected, robot.problem
+	return readings, robot.connected, problem
 }
 
 // number reads a NetworkTables number. Not a number and infinity cannot be sent on as JSON.

@@ -51,6 +51,7 @@ type Studio struct {
 	match         *matchState
 	obsProblem    string // Why this program cannot reach OBS, when it knows better than the Director.
 	practice      bool   // A match of the practice timer has started.
+	obsThere      bool   // OBS is installed, or on another computer.
 	wasConnected  bool
 	wasStreaming  bool
 	cutOff        bool // OBS went away in the middle of a stream.
@@ -64,7 +65,7 @@ type Studio struct {
 	service       serviceState
 	health        health
 	chapters      []chapter // Of the stream that runs, or of the last one.
-	upload        *upload
+	uploadRates   []float64 // Of the last test of the internet connection.
 	replaying     bool
 	replayReady   bool
 	titleUntil    time.Time
@@ -199,6 +200,7 @@ func (studio *Studio) applyConfig() {
 	settings := obs.Settings{Enabled: true, Address: config.Obs.Address, Password: config.Obs.Password,
 		RecordMatches: records, RecordAfterSec: 10}
 	studio.obsProblem = ""
+	studio.obsThere = !isLocal(config.Obs.Address) || obsProgram() != ""
 	if config.Obs.Password == "" && isLocal(config.Obs.Address) {
 		if folder, err := obsFolder(); err == nil {
 			address, password, err := obsServer(folder)
@@ -668,6 +670,8 @@ type check struct {
 
 func (studio *Studio) checks() []check {
 	status := studio.director.Status()
+	tiles, robotThere, robotProblem := studio.robot.readings()
+	fms, fmsThere := studio.fms.state()
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
 	checks := []check{}
@@ -679,20 +683,45 @@ func (studio *Studio) checks() []check {
 		}
 	}
 	add(status.Connected, "bad", "OBS is connected.", "OBS is not connected.")
-	if !status.Connected {
-		return checks
+	if status.Connected {
+		add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet. Press Set up OBS.")
+		add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
+			"OBS has no stream key in the Galaxia profile. Put it in under Where to stream.")
 	}
-	add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet. Press Set up OBS.")
-	add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
-		"OBS has no stream key in the Galaxia profile.")
 	live := 0
 	for _, camera := range studio.cameras {
 		if camera.Live {
 			live++
 		}
 	}
-	add(live > 0, "note", fmt.Sprintf("%d of %d cameras are live.", live, len(studio.cameras)),
-		"No camera is live, so viewers would see a black picture.")
+	if studio.cameraProblem != "" {
+		checks = append(checks, check{"note", studio.cameraProblem})
+	} else {
+		add(live > 0, "note", fmt.Sprintf("%d of %d cameras are live.", live, len(studio.cameras)),
+			"No camera is live, so viewers would see a black picture.")
+	}
+	add(fmsThere, "note", "The FMS answers at "+fms+".", "No FMS at "+fms+". Without it there is no match on the picture.")
+	switch {
+	case !studio.config.Robot.Show || studio.config.Robot.Address == "" || len(tiles) == 0:
+		// Nobody has asked for the robot's values.
+	case robotProblem != "":
+		checks = append(checks, check{"note", robotProblem})
+	default:
+		arrived := 0
+		for _, tile := range tiles {
+			if tile.Kind != "" {
+				arrived++
+			}
+		}
+		add(robotThere && arrived == len(tiles), "note", "All robot values arrive.",
+			fmt.Sprintf("%d of %d robot values arrive.", arrived, len(tiles)))
+	}
+	if studio.uploadRates == nil {
+		checks = append(checks, check{"note", "The internet has not been tested since this program started."})
+	} else {
+		result := judgeUpload(studio.uploadRates, studio.config.Quality)
+		add(result.Enough, "note", result.Text, result.Text)
+	}
 	for _, input := range studio.sound {
 		if !input.Muted {
 			checks = append(checks, check{"note", "Viewers hear " + input.Name + "."})

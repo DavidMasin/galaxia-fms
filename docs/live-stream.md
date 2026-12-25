@@ -12,6 +12,8 @@ only.
 
 ## The first time
 
+The page says at every point what is missing and gives the button for it. In full:
+
 1. Install [OBS Studio](https://obsproject.com) 28 or newer and start it once, so that it has made its settings.
 2. Start `galaxia-stream.exe` (the camera receiver starts it by itself when the two are in the same folder), and open
    `http://localhost:8792`.
@@ -38,7 +40,8 @@ switch, under **Match**.
 Cloudflare's public speed test and not to the channel, so nobody sees anything. Do it at the field, on the network that
 the stream will use, before the first stream of the day.
 
-The list under **Stream** says what is still missing. **Go live** asks once more, then OBS starts sending; the first
+The list under **Stream** goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
+sentence. **Go live** asks once more, then OBS starts sending; the first
 picture is on YouTube some 10 to 30 seconds later. While live, the same place shows the bitrate, lost pictures and what
 to do about them.
 
@@ -72,7 +75,8 @@ camera that goes off is left at once. Choosing a camera by hand turns it off.
   robot that is off, leaves no empty box.
 
   **DogLog stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
-  vanish as soon as a match is run from the FMS. In the robot's code:
+  go as soon as a match is run from the FMS. The last ones would stay on NetworkTables and look alive, so they are taken
+  off the picture, and the page says why. In the robot's code:
   `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already).
 - **Everything drawn over the cameras is shown 0.4 s late**, because the cameras' pictures are too; otherwise the score
   would change before the shot. Under **Picture, sound and timing** it can be 0 to 500 ms. To set it: start a match with

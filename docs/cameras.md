@@ -27,7 +27,8 @@ The same thing has the same name everywhere:
 
 ## The first time, in this order
 
-1. Turn on the field's network and the computers. Close the windows of the old camera program, if they are open.
+1. Turn on the field's network and the computers. An older `galaxia-cameras` folder stays as it is, for the way back: put
+   the new one beside it, and close the windows of the old camera program.
 2. **Driver station PC:** run `start-receiver.bat` in the `galaxia-cameras` folder. Windows asks once whether the other
    computers' cameras may come in: say yes. The cameras page opens.
 3. **Field PC:** run `start-camera.bat`. Its cameras show up on the cameras page within half a minute.
@@ -53,6 +54,7 @@ you need them.
 | **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
 | **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |
 | **The camera program has stopped** | Nothing comes to this page | `start-receiver.bat` |
+| **The camera program on ... does not report any more** (in the FMS) | The FMS has heard nothing from the driver station PC for 10 seconds | `start-receiver.bat` there, or the network between the two PCs |
 | **Stop did not arrive** | The follow program did not get the Stop | **Let go of L1**, or disable the robot |
 
 *Compare* shows the picture from before and the one of now in turn. If the floor and the walls stay still, press *It looks at the
@@ -66,8 +68,9 @@ everything and says what to do.
 
 ## Matches are recorded
 
-While the FMS runs a match, every camera is recorded on the driver station PC, up to 50 GB; then the oldest matches go.
-Tell the people at the field. How to turn it off, and how long things are kept, is in the
+While the FMS runs a match, or the field app's practice timer runs in normal mode, every camera is recorded on the driver
+station PC, up to 50 GB; then the oldest go. What you record by hand, and clips, stay until you delete them. Tell the
+people at the field that they are recorded. How to turn it off, and how long things are kept, is in the
 [cameras guide](../field-devices/camera/README.md).
 
 ## More

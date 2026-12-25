@@ -71,6 +71,7 @@ type Status struct {
 
 type command struct {
 	name  string
+	call  func() error // Carried out instead of a named command.
 	reply chan error
 }
 
@@ -83,6 +84,7 @@ type Director struct {
 	commands        chan command
 	stop            chan struct{}
 	stopped         chan struct{}
+	onEvent         func(Event)
 
 	lock            sync.Mutex
 	pendingSettings *Settings
@@ -146,8 +148,29 @@ func (director *Director) Status() Status {
 	return status
 }
 
+// OnEvent has every event from OBS handed to handle too. It must be called before Start; handle must not block, and
+// must not call back into the Director.
+func (director *Director) OnEvent(handle func(Event)) {
+	director.onEvent = handle
+}
+
 // Command carries out one of the page's commands and waits for OBS to answer.
 func (director *Director) Command(ctx context.Context, name string) error {
+	return director.hand(ctx, command{name: name})
+}
+
+// Call sends OBS a request of the caller's own, and puts the answer in into unless that is nil.
+func (director *Director) Call(ctx context.Context, requestType string, data any, into any) error {
+	// The answer may come after the caller has given up, so it must not be written where the caller reads.
+	var answer json.RawMessage
+	err := director.hand(ctx, command{call: func() error { return director.request(requestType, data, &answer) }})
+	if err != nil || into == nil || len(answer) == 0 {
+		return err
+	}
+	return json.Unmarshal(answer, into)
+}
+
+func (director *Director) hand(ctx context.Context, order command) error {
 	director.lock.Lock()
 	running := director.running
 	director.lock.Unlock()
@@ -155,8 +178,9 @@ func (director *Director) Command(ctx context.Context, name string) error {
 		return errors.New("the OBS connection is not running")
 	}
 	reply := make(chan error, 1)
+	order.reply = reply
 	select {
-	case director.commands <- command{name: name, reply: reply}:
+	case director.commands <- order:
 	case <-ctx.Done():
 		return errors.New("the OBS connection is busy; try again")
 	}
@@ -219,10 +243,17 @@ func (director *Director) run(subscription *bus.Subscription) {
 				director.setScene(director.settings.ResultsScene)
 			}
 		case command := <-director.commands:
-			command.reply <- director.onCommand(command.name)
+			if command.call != nil {
+				command.reply <- command.call()
+			} else {
+				command.reply <- director.onCommand(command.name)
+			}
 		case event, ok := <-obsEvents:
 			if ok {
 				director.onObsEvent(event)
+				if director.onEvent != nil {
+					director.onEvent(event)
+				}
 			}
 		case <-obsDone:
 			err := director.client.Err()
@@ -461,6 +492,10 @@ func (director *Director) onObsEvent(event Event) {
 		}
 		json.Unmarshal(event.Data, &data)
 		director.update(func(status *Status) { status.Scene = data.SceneName })
+	case "CurrentSceneCollectionChanged":
+		// OBS does not say which scene of the other collection is on air.
+		scene, scenes := director.currentScene(), director.sceneList()
+		director.update(func(status *Status) { status.Scene, status.Scenes = scene, scenes })
 	case "SceneCreated", "SceneRemoved", "SceneNameChanged", "SceneListChanged":
 		scenes := director.sceneList()
 		director.update(func(status *Status) { status.Scenes = scenes })

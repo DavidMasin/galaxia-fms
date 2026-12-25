@@ -1,0 +1,25 @@
+//go:build !windows
+
+package stream
+
+import (
+	"errors"
+	"os/exec"
+)
+
+func obsRunning() (bool, error) {
+	var none *exec.ExitError
+	err := exec.Command("pgrep", "-x", "obs").Run()
+	if errors.As(err, &none) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func startObs() error {
+	command := exec.Command("obs")
+	if err := command.Start(); err != nil {
+		return errors.New("OBS Studio is not installed on this computer")
+	}
+	return command.Process.Release()
+}

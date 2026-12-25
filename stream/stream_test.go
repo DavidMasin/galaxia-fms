@@ -1,0 +1,463 @@
+package stream
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/nt4"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func testCameras(live ...bool) []camera {
+	cameras := []camera{}
+	for i, one := range live {
+		name := string(rune('a' + i))
+		cameras = append(cameras, camera{Name: name, Label: name, Live: one, View: "/watch/" + name})
+	}
+	return cameras
+}
+
+func newTestBuilder(fake *fakeObs) *builder {
+	return &builder{call: fake.call, ctx: context.Background(), overlay: "http://localhost:8792",
+		cameras: "http://localhost:8791"}
+}
+
+func TestSetUpLeavesOwnScenesAlone(t *testing.T) {
+	fake := newFakeObs()
+	require.NoError(t, openCollection(context.Background(), fake.call, qualities["720p"]))
+	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, true), ""))
+
+	assert.Equal(t, collectionName, fake.collection)
+	assert.Equal(t, profileName, fake.profile)
+	assert.Equal(t, newFakeCollection(), fake.collections["Mine"], "the person's own scenes")
+	assert.Empty(t, fake.profiles["Mine"], "the person's own settings")
+	assert.Equal(t, "4000", fake.loaded["SimpleOutput.VBitrate"], "OBS opened the profile again after the change")
+	assert.Zero(t, fake.count("SetVideoSettings"), "it can stop OBS 32 for good")
+
+	made := fake.collections[collectionName]
+	assert.Equal(t, map[string]bool{"Desktop Audio": true, "Mic/Aux": true}, made.muted)
+	for _, scene := range []string{titleScene, replayScene, allScene, insetScene, "Camera a", "Camera b", "Camera c"} {
+		items := made.scenes[scene]
+		require.NotEmpty(t, items, scene)
+		assert.Equal(t, overlayInput, items[len(items)-1].source, "the overlay is on top in %s", scene)
+	}
+	assert.Equal(t, "http://localhost:8791/watch/a", made.inputs["Picture a"]["url"])
+}
+
+func TestBuildTwiceAddsNothingAndANewCameraGetsItsScene(t *testing.T) {
+	fake := newFakeObs()
+	require.NoError(t, openCollection(context.Background(), fake.call, qualities["720p"]))
+	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true), ""))
+	count := func() (scenes, items int) {
+		for _, scene := range fake.collections[collectionName].scenes {
+			scenes++
+			items += len(scene)
+		}
+		return
+	}
+	scenes, items := count()
+	// What a person moved by hand in a camera's own scene stays there.
+	made := fake.collections[collectionName]
+	made.scenes["Camera a"][0].transform = object{"positionX": 7.0}
+	muted := fake.count("SetInputMute")
+	require.NoError(t, openCollection(context.Background(), fake.call, qualities["720p"]))
+	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true), ""))
+	again, itemsAgain := count()
+	assert.Equal(t, scenes, again)
+	assert.Equal(t, items, itemsAgain)
+	assert.Equal(t, object{"positionX": 7.0}, made.scenes["Camera a"][0].transform)
+	assert.Equal(t, muted, fake.count("SetInputMute"), "sound that a person turned on stays on")
+
+	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, true), ""))
+	assert.Len(t, made.scenes["Camera c"], 2)
+	assert.Len(t, made.scenes[allScene], 4)
+}
+
+func TestInsetsShowTheLargeCameraAndOnlyLiveOnesBesideIt(t *testing.T) {
+	fake := newFakeObs()
+	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, false), "b"))
+	items := fake.collections["Mine"].scenes[insetScene]
+	require.Len(t, items, 4)
+	assert.Equal(t, "Picture b", items[0].source, "the large one is behind the others")
+	assert.Equal(t, 1920.0, items[0].transform["boundsWidth"])
+	shown := map[string]bool{}
+	for _, item := range items {
+		shown[item.source] = item.enabled
+	}
+	assert.Equal(t, map[string]bool{"Picture a": true, "Picture b": true, "Picture c": false, overlayInput: true}, shown)
+}
+
+func TestGridStaysOnTheCanvas(t *testing.T) {
+	assert.Empty(t, grid(0))
+	for count := 1; count <= 16; count++ {
+		boxes := grid(count)
+		require.Len(t, boxes, count)
+		for i, one := range boxes {
+			assert.InDelta(t, 16.0/9, one.width/one.height, 0.001)
+			assert.True(t, one.x >= -0.01 && one.y >= -0.01 && one.x+one.width <= canvasWidth+0.01 &&
+				one.y+one.height <= canvasHeight+0.01, "%d of %d: %v", i, count, one)
+			for _, other := range boxes[:i] {
+				apart := one.x+0.01 >= other.x+other.width || other.x+0.01 >= one.x+one.width ||
+					one.y+0.01 >= other.y+other.height || other.y+0.01 >= one.y+one.height
+				assert.True(t, apart, "%d of %d lies over another", i, count)
+			}
+		}
+	}
+}
+
+func TestChooseCamera(t *testing.T) {
+	config := AutoConfig{On: true, HoldSec: 6, LongSec: 25}
+	cameras := func(a, b, c int) []camera {
+		all := testCameras(a >= 0, b >= 0, c >= 0)
+		all[0].Activity, all[1].Activity, all[2].Activity = a, b, c
+		return all
+	}
+	for _, test := range []struct {
+		name    string
+		cameras []camera
+		seconds int
+		want    string
+	}{
+		{"much more elsewhere", cameras(10, 60, 0), 7, "b"},
+		{"too soon", cameras(10, 60, 0), 5, "a"},
+		{"a little more elsewhere", cameras(50, 60, 0), 10, "a"},
+		{"another view after a long time", cameras(50, 40, 0), 25, "b"},
+		{"nothing to see elsewhere", cameras(50, 10, 0), 60, "a"},
+		{"nothing moves", cameras(0, 5, 0), 60, "a"},
+		{"the camera went off", cameras(-1, 0, 3), 0, "c"},
+		{"every camera went off", cameras(-1, -1, -1), 60, "a"},
+	} {
+		assert.Equal(t, test.want, choose(test.cameras, "a", time.Duration(test.seconds)*time.Second, config), test.name)
+	}
+}
+
+func testPicture(t *testing.T, ground uint8, at image.Rectangle, robot color.Color) []byte {
+	picture := image.NewYCbCr(image.Rect(0, 0, 640, 360), image.YCbCrSubsampleRatio420)
+	for i := range picture.Y {
+		picture.Y[i] = ground
+	}
+	for i := range picture.Cb {
+		picture.Cb[i], picture.Cr[i] = 128, 128
+	}
+	canvas := image.NewRGBA(picture.Bounds())
+	draw.Draw(canvas, canvas.Bounds(), picture, image.Point{}, draw.Src)
+	draw.Draw(canvas, at, image.NewUniform(robot), image.Point{}, draw.Src)
+	var data bytes.Buffer
+	require.NoError(t, jpeg.Encode(&data, canvas, nil))
+	return data.Bytes()
+}
+
+func TestMotionSeesARobotAndNotTheLight(t *testing.T) {
+	var still, light, robot, red motion
+	for i := range 6 {
+		require.NoError(t, still.add(testPicture(t, 60, image.Rect(100, 100, 150, 150), color.White)))
+		require.NoError(t, light.add(testPicture(t, uint8(60+30*(i%2)), image.Rectangle{}, color.White)))
+		require.NoError(t, robot.add(testPicture(t, 60, image.Rect(100+60*i, 100, 150+60*i, 150), color.White)))
+		// As bright as the ground, so that only its colour shows it.
+		require.NoError(t, red.add(testPicture(t, 76, image.Rect(100+60*i, 100, 150+60*i, 150), color.RGBA{255, 0, 0, 255})))
+	}
+	assert.Zero(t, still.activity())
+	assert.Zero(t, light.activity())
+	assert.Greater(t, robot.activity(), 2*quiet)
+	assert.Greater(t, red.activity(), 2*quiet)
+	assert.Error(t, robot.add([]byte("no picture")))
+}
+
+func TestConfigChecksWhatAPersonTypes(t *testing.T) {
+	config := DefaultConfig()
+	config.Cameras.Address, config.Fms.Address, config.Robot.Address = "10.0.100.20", "10.0.100.5:8080/", "254"
+	config.Robot.Tiles = []Tile{{Topic: "/Robot/Shooter/SpeedRpm", Decimals: 9, Style: "pie"}}
+	config.Auto = AutoConfig{HoldSec: 0, LongSec: 1}
+	require.NoError(t, config.check())
+	assert.Equal(t, "http://10.0.100.20:8791", config.Cameras.Address)
+	assert.Equal(t, "http://10.0.100.5:8080", config.Fms.Address)
+	assert.Equal(t, Tile{Topic: "/Robot/Shooter/SpeedRpm", Label: "Speed Rpm", Decimals: 4, Style: "number"},
+		config.Robot.Tiles[0])
+	assert.Equal(t, AutoConfig{HoldSec: 2, LongSec: 2}, config.Auto)
+
+	for text, want := range map[string]string{"": "", "254": "10.2.54.2:5810", "10203": "10.102.3.2:5810",
+		"robot.local": "robot.local:5810", "127.0.0.1:99": "127.0.0.1:99"} {
+		address, err := robotAddress(text)
+		require.NoError(t, err)
+		assert.Equal(t, want, address)
+	}
+	for _, change := range []func(*Config){
+		func(config *Config) { config.Robot.Address = "99999" },
+		func(config *Config) { config.Robot.Address = "http://robot" },
+		func(config *Config) { config.Cameras.Address = "file:///c" },
+		func(config *Config) { config.Fms.Address = "http://user:word@fms" },
+		func(config *Config) { config.Fms.Show = "loud" },
+		func(config *Config) { config.Quality = "8k" },
+		func(config *Config) { config.Robot.Tiles = make([]Tile, maxTiles+1) },
+		func(config *Config) { config.Robot.Tiles = make([]Tile, 1) },
+	} {
+		config := DefaultConfig()
+		change(&config)
+		assert.Error(t, config.check())
+	}
+}
+
+func TestObsServerSettings(t *testing.T) {
+	folder := t.TempDir()
+	_, _, err := obsServer(folder)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+
+	require.NoError(t, enableObsServer(folder))
+	address, password, err := obsServer(folder)
+	require.NoError(t, err)
+	assert.Equal(t, "localhost:4455", address)
+	assert.NotEmpty(t, password)
+
+	// OBS's own password, port and other settings stay.
+	path := obsServerFile(folder)
+	require.NoError(t, os.WriteFile(path, []byte(`{"server_enabled": false, "auth_required": true, "server_port": 4460,
+		"server_password": "kept", "something_new": 5}`), 0o600))
+	_, _, err = obsServer(folder)
+	assert.ErrorIs(t, err, errServerOff)
+	require.NoError(t, enableObsServer(folder))
+	address, password, err = obsServer(folder)
+	require.NoError(t, err)
+	assert.Equal(t, "localhost:4460", address)
+	assert.Equal(t, "kept", password)
+	data, _ := os.ReadFile(path)
+	assert.Contains(t, string(data), "something_new")
+
+	require.NoError(t, os.WriteFile(path, []byte("broken"), 0o600))
+	assert.Error(t, enableObsServer(folder))
+	data, _ = os.ReadFile(path)
+	assert.Equal(t, "broken", string(data), "what cannot be read is not written over")
+}
+
+func TestReceiverList(t *testing.T) {
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/status.json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"cameras": [{"name": "pi", "live": true}, {"name": "field-pc", "live": false}]}`))
+	}))
+	defer old.Close()
+	cameras, err := newReceiver(old.URL).list(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []camera{
+		{Name: "field-pc", Label: "field-pc", View: "/watch/field-pc", Picture: "/picture/field-pc"},
+		{Name: "pi", Label: "pi", Live: true, View: "/watch/pi", Picture: "/picture/pi"},
+	}, cameras)
+
+	current := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"cameras": [{"name": "a", "order": 2, "view": "https://elsewhere/"},
+			{"name": "b", "label": "Left", "order": 1, "view": "/view/b", "picture": "/picture/b"}]}`))
+	}))
+	defer current.Close()
+	cameras, err = newReceiver(current.URL).list(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "Left", cameras[0].Label)
+	assert.Equal(t, "/view/b", cameras[0].View)
+	assert.Equal(t, "/watch/a", cameras[1].View, "only pages of the receiver itself go into OBS")
+}
+
+func TestRobotReadings(t *testing.T) {
+	server := nt4.NewTestServer(t)
+	program, err := nt4.Dial(context.Background(), server.Address(), "robot")
+	require.NoError(t, err)
+	defer program.Close()
+	publish := func(name, kind string, value any) {
+		publisher, err := program.Publish(name, kind)
+		require.NoError(t, err)
+		require.NoError(t, publisher.Set(value))
+		go func() {
+			for publisher.Set(value) == nil {
+				time.Sleep(20 * time.Millisecond)
+			}
+		}()
+	}
+	publish("/Robot/Battery", "double", 12.5)
+	publish("/Robot/Ready", "boolean", true)
+	publish("/Dashboard/Mode", "string", "Left side")
+	publish("/Robot/Pose", "raw", []byte{1})
+
+	robot := newRobot()
+	robot.configure(RobotConfig{Address: server.Address(), Tiles: []Tile{
+		{Topic: "/Robot/Battery", Style: "graph"}, {Topic: "/Robot/Ready"}, {Topic: "/Robot/Nothing"}}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go robot.run(ctx)
+	require.Eventually(t, func() bool {
+		tiles, connected, _ := robot.readings()
+		return connected && tiles[0].Kind == "number" && tiles[1].Kind == "flag" && len(robot.list()) == 3
+	}, 5*time.Second, 10*time.Millisecond)
+	robot.sample(time.Now())
+	tiles, _, _ := robot.readings()
+	assert.Equal(t, 12.5, tiles[0].Value)
+	assert.Len(t, tiles[0].Graph, 1)
+	assert.Empty(t, tiles[2].Kind)
+	assert.Equal(t, "/Robot/Battery", robot.list()[0].Name)
+	assert.Equal(t, "/Dashboard/Mode", robot.list()[2].Name)
+
+	robot.configure(RobotConfig{Address: server.Address(), Tiles: []Tile{{Topic: "/Dashboard/Mode"}}})
+	require.Eventually(t, func() bool {
+		tiles, _, _ := robot.readings()
+		return len(tiles) == 1 && tiles[0].Value == "Left side"
+	}, 5*time.Second, 10*time.Millisecond)
+
+	robot.configure(RobotConfig{})
+	require.Eventually(t, func() bool {
+		_, connected, _ := robot.readings()
+		return !connected
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestFmsEventsReachTheBus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "match", r.URL.Query().Get("types"))
+		_, _ = w.Write([]byte("retry: 2000\n\nid: 4\nevent: match.started\n" +
+			`data: {"seq": 4, "type": "match.started", "match": "P3"}` + "\n\n: keep-alive\n\ndata: broken\n\n"))
+	}))
+	defer server.Close()
+	heard := make(chan string, 4)
+	link := newFmsLink(func(kind string) { heard <- kind })
+	subscription := link.bus.Subscribe([]string{"match"}, 4)
+	defer subscription.Close()
+	link.setAddress(server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go link.run(ctx)
+	event := <-subscription.C
+	assert.Equal(t, "match.started", event.Type)
+	assert.Equal(t, "P3", event.Match, "recordings are named after it")
+	assert.Equal(t, "match.started", <-heard)
+}
+
+func TestHealth(t *testing.T) {
+	start := time.Now()
+	now := health{}.next(health{at: start}, 4000)
+	assert.Equal(t, "good", now.Verdict)
+	run := func(bytes, total, skipped, rendered, slow float64) health {
+		result := now
+		for i := range 15 {
+			seconds := float64(i + 1)
+			result = result.next(health{at: start.Add(time.Duration(i+1) * time.Second), bytes: bytes * seconds,
+				total: total * seconds, skipped: skipped * seconds, rendered: rendered * seconds, slow: slow * seconds}, 4000)
+		}
+		return result
+	}
+	good := run(500_000, 30, 0, 30, 0)
+	assert.Equal(t, "good", good.Verdict)
+	assert.InDelta(t, 4000, good.Kbps, 1)
+	assert.Equal(t, "poor", run(400_000, 30, 1, 30, 0).Verdict)
+	internet := run(200_000, 30, 15, 30, 0)
+	assert.Equal(t, "bad", internet.Verdict)
+	assert.Contains(t, internet.Advice, "internet")
+	assert.Contains(t, run(500_000, 30, 0, 30, 15).Advice, "computer")
+}
+
+func newTestStudio(t *testing.T) *Studio {
+	studio, err := NewStudio(filepath.Join(t.TempDir(), "stream.json"))
+	require.NoError(t, err)
+	return studio
+}
+
+func ask(studio *Studio, method, path, body string, change func(*http.Request)) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, "http://localhost:8792"+path, strings.NewReader(body))
+	request.RemoteAddr = "127.0.0.1:5000"
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if change != nil {
+		change(request)
+	}
+	recorder := httptest.NewRecorder()
+	studio.Handler().ServeHTTP(recorder, request)
+	return recorder
+}
+
+func TestOnlyThisComputerIsServed(t *testing.T) {
+	studio := newTestStudio(t)
+	assert.Equal(t, http.StatusOK, ask(studio, "GET", "/state.json", "", nil).Code)
+	assert.Equal(t, http.StatusOK, ask(studio, "GET", "/", "", nil).Code)
+	assert.Equal(t, http.StatusOK, ask(studio, "GET", "/overlay", "", nil).Code)
+	assert.Equal(t, http.StatusOK, ask(studio, "GET", "/static/app.js", "", nil).Code)
+
+	for name, change := range map[string]func(*http.Request){
+		"another computer":     func(r *http.Request) { r.RemoteAddr = "10.0.100.7:5000" },
+		"a name made to match": func(r *http.Request) { r.Host = "evil.example:8792" },
+		"a page elsewhere":     func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") },
+		"another local page":   func(r *http.Request) { r.Header.Set("Origin", "http://localhost:3000") },
+	} {
+		recorder := ask(studio, "POST", "/command", `{"command": "auto", "on": true}`, change)
+		assert.Equal(t, http.StatusForbidden, recorder.Code, name)
+	}
+	assert.False(t, studio.Config().Auto.On)
+
+	recorder := ask(studio, "POST", "/command", `{"command": "auto", "on": true}`, func(r *http.Request) {
+		r.Header.Set("Content-Type", "text/plain")
+	})
+	assert.Equal(t, http.StatusUnsupportedMediaType, recorder.Code)
+
+	recorder = ask(studio, "POST", "/command", `{"command": "auto", "on": true}`, func(r *http.Request) {
+		r.Header.Set("Origin", "http://localhost:8791") // The cameras' page.
+	})
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, "http://localhost:8791", recorder.Header().Get("Access-Control-Allow-Origin"))
+	assert.True(t, studio.Config().Auto.On)
+}
+
+func TestGoingLiveNeedsAYes(t *testing.T) {
+	studio := newTestStudio(t)
+	for _, body := range []string{`{"command": "go-live"}`, `{"command": "go-live", "confirm": true}`,
+		`{"command": "camera", "camera": "pi"}`, `{"command": "nonsense"}`} {
+		recorder := ask(studio, "POST", "/command", body, nil)
+		assert.Equal(t, http.StatusConflict, recorder.Code, body)
+		var answer map[string]string
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &answer))
+		assert.NotEmpty(t, answer["error"])
+	}
+}
+
+func TestPasswordAndKeyAreNotShown(t *testing.T) {
+	studio := newTestStudio(t)
+	config := studio.Config()
+	config.Obs = ObsConfig{Address: "10.0.100.40:4455", Password: "hunter2"}
+	require.NoError(t, studio.SetConfig(config))
+	assert.NotContains(t, ask(studio, "GET", "/config.json", "", nil).Body.String(), "hunter2")
+	assert.NotContains(t, ask(studio, "GET", "/state.json", "", nil).Body.String(), "hunter2")
+
+	// Saving something else from the page keeps it; another address does not get it.
+	config = studio.Config()
+	config.Quality = "1080p"
+	require.NoError(t, studio.SetConfig(config))
+	assert.Equal(t, "hunter2", studio.config.Obs.Password)
+	config.Obs.Address = "10.0.100.41:4455"
+	require.NoError(t, studio.SetConfig(config))
+	assert.Empty(t, studio.config.Obs.Password)
+
+	err := studio.SetService("youtube", "", "very-secret")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "very-secret")
+}
+
+func TestReadMatch(t *testing.T) {
+	match := readMatch([]byte(`{"connected": true, "match": "Practice 3", "seconds_left": 87.5, "drives_obs": true,
+		"alliances": [{"id": "red", "teams": [254, "1690B"], "score": 12}]}`))
+	require.NotNil(t, match)
+	assert.True(t, match.DrivesObs)
+	encoded, err := json.Marshal(match)
+	require.NoError(t, err)
+	assert.Contains(t, string(encoded), `"teams":[254,"1690B"],"score":12`)
+	assert.Nil(t, readMatch([]byte("<html>")))
+	assert.NotNil(t, readMatch([]byte(`{"connected": false}`)))
+	_, err = json.Marshal(readMatch([]byte(`{"alliances": [{"id": "red"}]}`)))
+	assert.NoError(t, err)
+}

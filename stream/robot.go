@@ -1,0 +1,255 @@
+// The robot's data: values that the robot program puts on NetworkTables, as DogLog and other logging libraries do.
+// This only ever reads.
+
+package stream
+
+import (
+	"context"
+	"github.com/DavidMasin/galaxia-fms/nt4"
+	"math"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	robotPeriod = 100 * time.Millisecond
+	robotRetry  = 3 * time.Second
+	// Robots have thousands of topics at most; more than this is not listed.
+	maxTopics = 5000
+	// A graph shows this many seconds.
+	graphSec    = 20
+	graphPoints = 100
+)
+
+// topicInfo is a topic a person can choose from.
+type topicInfo struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Unit  string `json:"unit"`
+	Label string `json:"label"`
+}
+
+// reading is a tile with its value now.
+type reading struct {
+	Tile
+	Kind  string     `json:"kind"` // number, flag, text, or empty before the first value.
+	Value any        `json:"value"`
+	Graph []*float64 `json:"graph,omitempty"`
+}
+
+type robot struct {
+	name    string
+	changed chan struct{}
+
+	lock      sync.Mutex
+	address   string
+	tiles     []Tile
+	connected bool
+	problem   string
+	topics    map[string]nt4.Topic
+	values    map[string]any
+	graphs    map[string][]*float64
+	graphAt   time.Time
+}
+
+func newRobot() *robot {
+	return &robot{name: "galaxia-stream", changed: make(chan struct{}, 1), topics: map[string]nt4.Topic{},
+		values: map[string]any{}, graphs: map[string][]*float64{}}
+}
+
+// configure sets where the robot is and what is read from it.
+func (robot *robot) configure(config RobotConfig) {
+	address, _ := robotAddress(config.Address)
+	robot.lock.Lock()
+	robot.address, robot.tiles = address, config.Tiles
+	robot.lock.Unlock()
+	select {
+	case robot.changed <- struct{}{}:
+	default:
+	}
+}
+
+// run keeps a connection to the robot. A robot that is off is normal, so it goes on trying without a word.
+func (robot *robot) run(ctx context.Context) {
+	for ctx.Err() == nil {
+		robot.lock.Lock()
+		address := robot.address
+		robot.lock.Unlock()
+		if address != "" {
+			robot.follow(ctx, address)
+		}
+		robot.lock.Lock()
+		robot.connected, robot.topics, robot.values = false, map[string]nt4.Topic{}, map[string]any{}
+		robot.graphs = map[string][]*float64{}
+		robot.lock.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-robot.changed:
+		case <-time.After(robotRetry):
+		}
+	}
+}
+
+// follow reads one connection until it ends or the settings change.
+func (robot *robot) follow(ctx context.Context, address string) {
+	dial, cancel := context.WithTimeout(ctx, 5*time.Second)
+	client, err := nt4.Dial(dial, address, robot.name)
+	cancel()
+	robot.lock.Lock()
+	robot.problem = ""
+	if err != nil {
+		robot.problem = "The robot does not answer at " + address + "."
+	}
+	robot.connected = err == nil
+	robot.lock.Unlock()
+	if err != nil {
+		return
+	}
+	defer client.Close()
+	if client.Browse("", robot.announced) != nil || robot.subscribe(client) != nil {
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-client.Done():
+			return
+		case <-robot.changed:
+			robot.lock.Lock()
+			moved := robot.address != address
+			robot.lock.Unlock()
+			if moved || robot.subscribe(client) != nil {
+				select {
+				case robot.changed <- struct{}{}: // Connect again at once.
+				default:
+				}
+				return
+			}
+		}
+	}
+}
+
+// subscribe asks for the tiles' values. Values that are no longer shown keep coming until the next connection, which
+// is less trouble than following what was asked for before.
+func (robot *robot) subscribe(client *nt4.Client) error {
+	robot.lock.Lock()
+	names := []string{}
+	for _, tile := range robot.tiles {
+		names = append(names, tile.Topic)
+	}
+	robot.lock.Unlock()
+	if len(names) == 0 {
+		return nil
+	}
+	return client.SubscribeEvery(names, robotPeriod, func(value nt4.Value) {
+		robot.lock.Lock()
+		robot.values[value.Topic] = value.Value
+		robot.lock.Unlock()
+	})
+}
+
+func (robot *robot) announced(topic nt4.Topic) {
+	robot.lock.Lock()
+	defer robot.lock.Unlock()
+	if len(robot.topics) < maxTopics {
+		robot.topics[topic.Name] = topic
+	}
+}
+
+// list gives the topics whose values can be shown, those of DogLog and other robot logs first.
+func (robot *robot) list() []topicInfo {
+	robot.lock.Lock()
+	defer robot.lock.Unlock()
+	topics := []topicInfo{}
+	for _, topic := range robot.topics {
+		switch topic.Type {
+		case "double", "float", "int", "boolean", "string":
+		default:
+			continue
+		}
+		if strings.HasPrefix(topic.Name, "$") || strings.Contains(topic.Name, "/.") {
+			continue // What the server says about itself, and what dashboards keep for themselves.
+		}
+		topics = append(topics, topicInfo{topic.Name, topic.Type, topic.Unit, labelFor(topic.Name)})
+	}
+	sort.Slice(topics, func(i, j int) bool {
+		first, second := strings.HasPrefix(topics[i].Name, "/Robot/"), strings.HasPrefix(topics[j].Name, "/Robot/")
+		if first != second {
+			return first
+		}
+		return topics[i].Name < topics[j].Name
+	})
+	return topics
+}
+
+// sample keeps a point of each graph. It is called ten times a second or less.
+func (robot *robot) sample(now time.Time) {
+	robot.lock.Lock()
+	defer robot.lock.Unlock()
+	if now.Sub(robot.graphAt) < graphSec*time.Second/graphPoints {
+		return
+	}
+	robot.graphAt = now
+	for _, tile := range robot.tiles {
+		if tile.Style != "graph" {
+			continue
+		}
+		var point *float64
+		if number, ok := number(robot.values[tile.Topic]); ok {
+			point = &number
+		}
+		graph := append(robot.graphs[tile.Topic], point)
+		if len(graph) > graphPoints {
+			graph = graph[len(graph)-graphPoints:]
+		}
+		robot.graphs[tile.Topic] = graph
+	}
+}
+
+// readings gives the tiles with their values, and whether the robot is there.
+func (robot *robot) readings() ([]reading, bool, string) {
+	robot.lock.Lock()
+	defer robot.lock.Unlock()
+	readings := []reading{}
+	for _, tile := range robot.tiles {
+		one := reading{Tile: tile}
+		if tile.Unit == "" {
+			one.Unit = robot.topics[tile.Topic].Unit
+		}
+		switch value := robot.values[tile.Topic].(type) {
+		case nil:
+		case bool:
+			one.Kind, one.Value = "flag", value
+		case string:
+			one.Kind, one.Value = "text", short(value, 40)
+		default:
+			if number, ok := number(value); ok {
+				one.Kind, one.Value = "number", number
+				one.Graph = append([]*float64{}, robot.graphs[tile.Topic]...)
+			}
+		}
+		readings = append(readings, one)
+	}
+	return readings, robot.connected, robot.problem
+}
+
+// number reads a NetworkTables number. Not a number and infinity cannot be sent on as JSON.
+func number(value any) (float64, bool) {
+	var result float64
+	switch value := value.(type) {
+	case float64:
+		result = value
+	case float32:
+		result = float64(value)
+	case int64:
+		result = float64(value)
+	case uint64:
+		result = float64(value)
+	default:
+		return 0, false
+	}
+	return result, !math.IsNaN(result) && !math.IsInf(result, 0)
+}

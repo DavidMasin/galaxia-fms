@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+	"time"
 )
 
 // room is a pretend room with boxes of different greys, seen by a camera that is shifted by dx, dy pixels and turned by
@@ -53,6 +54,7 @@ func room(dx, dy, roll, light float64, people uint64) image.Image {
 }
 
 func TestCompare(t *testing.T) {
+	t.Parallel()
 	before := newScene(room(0, 0, 0, 1, 1))
 	for _, test := range []struct {
 		name string
@@ -74,7 +76,48 @@ func TestCompare(t *testing.T) {
 	assert.Equal(t, verdictUnknown, compare(plain, before).verdict())
 }
 
+// From day to lamps: little by little other shadows fall on the room, until nearly nothing is as it was.
+func TestLightChangesOverTheDay(t *testing.T) {
+	t.Parallel()
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	at := func(evening, shift float64) scene {
+		day, lamps := newScene(room(shift, 0, 0, 1, 1)), newScene(room(shift, 0, 0, 1, 1))
+		for i := range day.pixels {
+			x, y := float64(i%day.width)+shift/4, float64(i/day.width)
+			// Hard shadows of another kind in the evening.
+			shadow := 60 * (math.Copysign(1, math.Sin(x/5)*math.Sin(y/6)))
+			day.pixels[i] = float32((1-evening)*float64(day.pixels[i]) + evening*(120+shadow+0.1*float64(lamps.pixels[i])))
+		}
+		return day
+	}
+	assert.NotEqual(t, verdictStill, compare(at(0, 0), at(1, 0)).verdict(), "the light must matter in this test")
+	receiver.feeds["pi"] = &feed{Name: "pi"}
+	assert.Nil(t, receiver.rememberScene("pi", at(0, 0), true))
+	for step := range 11 {
+		seen := at(float64(step)/10, 0)
+		result, err := receiver.compareScenes("pi", seen)
+		assert.Nil(t, err)
+		assert.Equal(t, verdictStill, result.verdict(), "step %d: %+v", step, result)
+		if result.looksOther() {
+			now = now.Add(time.Minute)
+			assert.Nil(t, receiver.rememberScene("pi", seen, false))
+		}
+	}
+	assert.LessOrEqual(t, len(receiver.scenePaths("pi")), maxScenes)
+	// Both lights are known now, and a push is noticed in either.
+	for _, evening := range []float64{0, 1} {
+		result, _ := receiver.compareScenes("pi", at(evening, 0))
+		assert.Equal(t, verdictStill, result.verdict())
+	}
+	result, _ := receiver.compareScenes("pi", at(0, 30))
+	assert.Equal(t, verdictMoved, result.verdict(), "%+v", result)
+}
+
 func TestReceiverNoticesAMovedCamera(t *testing.T) {
+	t.Parallel()
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
 	show := func(picture image.Image, times int) string {

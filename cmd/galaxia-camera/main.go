@@ -95,6 +95,7 @@ func receive(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("receive", flag.ExitOnError)
 	folder := flags.String("folder", "field-cameras", "where the pictures go")
 	port := flags.Int("port", camera.DefaultPort, "port to listen on")
+	address := flags.String("address", "", "listen only on this address of this computer, such as 127.0.0.1")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
@@ -113,7 +114,7 @@ func receive(ctx context.Context, arguments []string) error {
 	}
 
 	// The port first: a second copy must not empty the folder that the first one is filling.
-	listener, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
+	listener, err := net.Listen("tcp", net.JoinHostPort(*address, strconv.Itoa(*port)))
 	if err != nil {
 		return fmt.Errorf("is it already running? %w", err)
 	}
@@ -122,7 +123,7 @@ func receive(ctx context.Context, arguments []string) error {
 		return err
 	}
 	receiver.Viewers = mayLook
-	go camera.AnswerFinders(ctx, receiver.ID(), *port)
+	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go receiver.Run(ctx.Done())
 	go func() {

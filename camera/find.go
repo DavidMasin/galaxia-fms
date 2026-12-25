@@ -53,9 +53,10 @@ func isLocal(address net.Addr) bool {
 	return ok && (from.IP.IsPrivate() || from.IP.IsLoopback() || from.IP.IsLinkLocalUnicast())
 }
 
-// AnswerFinders lets cameras on the field's network find the receiver with this ID and port.
-func AnswerFinders(ctx context.Context, id string, port int) {
-	connection, err := net.ListenPacket("udp4", ":"+strconv.Itoa(port))
+// AnswerFinders lets cameras on the field's network find the receiver with this ID and port. The address is as in
+// net.Listen, empty for every one of this computer.
+func AnswerFinders(ctx context.Context, id, address string, port int) {
+	connection, err := net.ListenPacket("udp4", net.JoinHostPort(address, strconv.Itoa(port)))
 	if err != nil {
 		log.Printf("Cameras cannot find this computer by themselves: %v", err)
 		return

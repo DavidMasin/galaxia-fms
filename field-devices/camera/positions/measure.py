@@ -221,7 +221,7 @@ class Measuring:
         unchecked = []
         for name in result["cameras"]:
             # From now on the receiver tells when a camera no longer sees what it sees now.
-            request = urllib.request.Request(f"http://{self.receiver}/api/cameras/{name}", b'{"checked": true}',
+            request = urllib.request.Request(f"http://{self.receiver}/api/cameras/{name}", b'{"checked": true, "measured": true}',
                                              {"Content-Type": "application/json"})
             try:
                 urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5).close()

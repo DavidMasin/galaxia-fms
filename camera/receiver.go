@@ -86,7 +86,7 @@ type feed struct {
 //	history/camera-<name>/        the last two minutes
 //	status.json                   each camera, and when its last picture came
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
-//	right-place/<name>.png        a small grey picture of what the camera should see, to notice when it moves
+//	right-place/<name>/*.png      small grey pictures of what the camera should see, in several lights, to notice when it moves
 type Receiver struct {
 	Viewers []netip.Prefix // Who may look besides this computer.
 

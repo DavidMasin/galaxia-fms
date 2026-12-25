@@ -65,8 +65,8 @@ They cannot change anything, and see no recordings.
   there is always the field now.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
 - `status.json`: every camera there ever was, also those that are off (`live` says which are on), and what is wrong.
-- `known-cameras.json` and `right-place`: what the receiver remembers, with a small grey picture of what each camera
-  should see.
+- `known-cameras.json` and `right-place`: what the receiver remembers, with a few small grey pictures of what each
+  camera should see, by day and by lamplight.
 
 Closing the receiver deletes the pictures, but not the small grey ones.
 

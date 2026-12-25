@@ -135,6 +135,9 @@ function drawStream() {
   record.disabled = !state.obs.connected;
   byId("test-upload").hidden = state.obs.streaming;
   if (!testing) byId("upload").textContent = state.upload && !state.obs.streaming ? state.upload.text : "";
+  const chapters = byId("chapters").querySelector("textarea");
+  byId("chapters").hidden = !state.chapters;
+  if (chapters.value !== (state.chapters || "")) chapters.value = state.chapters || "";
   byId("file").textContent = state.obs.last_file ? "Last recording: " + state.obs.last_file : "";
 }
 
@@ -323,6 +326,11 @@ byId("test-upload").onclick = async (event) => {
   await command({ command: "test-upload" }, event.target);
   testing = false;
   draw(state);
+};
+byId("copy-chapters").onclick = async (event) => {
+  await navigator.clipboard.writeText(state.chapters);
+  event.target.textContent = "Copied";
+  setTimeout(() => { byId("copy-chapters").textContent = "Copy chapters"; }, 2000);
 };
 byId("refresh").onclick = (event) => command({ command: "refresh" }, event.target);
 byId("again").onclick = (event) => command({ command: "set-up" }, event.target);

@@ -63,6 +63,7 @@ type Studio struct {
 	sound         []soundInput
 	service       serviceState
 	health        health
+	chapters      []chapter // Of the stream that runs, or of the last one.
 	upload        *upload
 	replaying     bool
 	replayReady   bool
@@ -297,6 +298,9 @@ func (studio *Studio) matchEvent(kind string) {
 	studio.lock.Lock()
 	drives := studio.match != nil && studio.match.DrivesObs
 	replay, ready := studio.config.Fms.ReplayAtEnd, studio.ready
+	if kind == "match.started" && studio.health.Verdict != "" {
+		studio.chapters = addChapter(studio.chapters, studio.health.Seconds, studio.fms.now())
+	}
 	studio.lock.Unlock()
 	if drives || !ready {
 		return
@@ -841,6 +845,9 @@ func (studio *Studio) watchHealth(ctx context.Context, status obs.Status) {
 	}
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
+	if studio.health.Verdict == "" && stream.Duration < 10_000 {
+		studio.chapters = nil // A new stream.
+	}
 	studio.health = studio.health.next(health{
 		Seconds: int(stream.Duration / 1000), CpuPct: stats.Cpu, Reconnecting: stream.Reconnecting, bytes: stream.Bytes,
 		skipped: stream.Skipped, total: stream.Total, slow: stats.Slow, rendered: stats.Rendered, at: studio.now(),

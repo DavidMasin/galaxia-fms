@@ -20,7 +20,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; mar
 #start p { margin: 0 0 14px; max-width: 70ch; color: var(--soft); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 @media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: #222c3d;
   cursor: pointer; }
 button:hover { background: #2b374c; }
@@ -47,7 +47,7 @@ kbd { margin-left: 6px; color: var(--soft); font: inherit; font-size: 13px; }
 summary { cursor: pointer; font-weight: 600; font-size: 17px; }
 details[open] summary { margin-bottom: 10px; }
 #side label:not(.switch) { display: block; margin: 10px 0; color: var(--soft); }
-#side input:not([type=checkbox]), #side select { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px 10px;
+#side input:not([type=checkbox]), #side select, #side textarea { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px 10px;
   color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 6px; }
 #checks { margin: 0 0 12px; padding: 0; list-style: none; }
 #checks li { margin: 4px 0; padding-left: 18px; text-indent: -18px; overflow-wrap: anywhere; }

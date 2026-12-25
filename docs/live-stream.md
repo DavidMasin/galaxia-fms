@@ -41,6 +41,10 @@ The list under **Stream** says what is still missing. **Go live** asks once more
 picture is on YouTube some 10 to 30 seconds later. While live, the same place shows the bitrate, lost pictures and what
 to do about them.
 
+After three matches the same place has a list of **chapters**, one per match. Copy it into the video's description on
+YouTube after the stream, and people can jump to a match. The list stays until the next stream starts or the program is
+closed.
+
 | Key | What it does |
 |-----|--------------|
 | 1 to 9 | Put that camera on air |

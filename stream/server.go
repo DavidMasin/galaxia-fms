@@ -236,6 +236,7 @@ type State struct {
 	Service       serviceState `json:"service"`
 	Health        health       `json:"health"`
 	Upload        *upload      `json:"upload,omitempty"`
+	Chapters      string       `json:"chapters,omitempty"`
 	Checks        []check      `json:"checks"`
 	Fms           fmsState     `json:"fms"`
 	Robot         robotState   `json:"robot"`
@@ -280,9 +281,9 @@ func (studio *Studio) State() State {
 		Ready: studio.ready, Auto: studio.config.Auto.On, Replaying: studio.replaying, ReplayReady: studio.replayReady,
 		Cameras: append([]camera{}, studio.cameras...), CameraProblem: studio.cameraProblem,
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
-		Upload: studio.upload,
-		Fms:    fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
-		Robot:  robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
+		Upload: studio.upload, Chapters: chapterText(studio.chapters),
+		Fms:   fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
+		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs

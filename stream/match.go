@@ -97,6 +97,13 @@ func (link *fmsLink) setAddress(address string) {
 	}
 }
 
+// now names the match that the last event was about.
+func (link *fmsLink) now() string {
+	link.lock.Lock()
+	defer link.lock.Unlock()
+	return link.match
+}
+
 func (link *fmsLink) state() (address string, connected bool) {
 	link.lock.Lock()
 	defer link.lock.Unlock()

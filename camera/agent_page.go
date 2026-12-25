@@ -24,6 +24,7 @@ type agentCamera struct {
 	CameraSettings
 	SenderState
 	Picture bool `json:"picture"`
+	CanLock bool `json:"can_lock"`
 }
 
 type agentState struct {
@@ -62,7 +63,7 @@ func (agent *Agent) pageState() agentState {
 		state.Found = append(state.Found, foundOnPage{one, one.Address})
 	}
 	for _, camera := range settings.Cameras {
-		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera)}
+		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera), CanLock: lockable(camera.Kind)}
 		if !camera.On && !agent.pluggedIn(camera) {
 			shown.State = StateUnplugged
 		}

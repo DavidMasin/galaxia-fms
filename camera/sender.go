@@ -25,6 +25,7 @@ type Sender struct {
 	Name    string
 	Servers []string // host:port of each receiver.
 	FFmpeg  string   // The ffmpeg program.
+	Began   func()   // Called each time the camera begins to give pictures; may be nil.
 	Source  Source
 	Rate    float64 // Of the live video, in pictures a second.
 
@@ -255,6 +256,9 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 		watchdog.Reset(nextPictureWithin)
 		if count == 0 {
 			sender.setState(StateLive, "")
+			if sender.Began != nil {
+				go sender.Began()
+			}
 		}
 		count++
 		sender.mutex.Lock()

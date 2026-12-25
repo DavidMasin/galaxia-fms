@@ -144,6 +144,8 @@ function makeCard(name) {
   card.tick = element("input", {type: "checkbox"});
   card.ticked = element("label", {className: "check"}, card.tick, element("span", {textContent: "Use this camera"}));
   card.rename = element("button", {type: "button", className: "button", textContent: "Rename"});
+  card.lock = element("button", {type: "button", className: "button",
+    title: "The light and the sharpness stay as they are now, whatever the camera sees"});
   card.onOff = element("button", {type: "button", className: "button"});
   card.remove = element("button", {type: "button", className: "button", textContent: "Remove"});
   card.input = element("input", {type: "text", value: name, maxLength: 30});
@@ -151,7 +153,7 @@ function makeCard(name) {
   card.form = element("form", {className: "row", hidden: true}, card.input,
     element("button", {className: "button", textContent: "Save"}),
     element("div", {className: "quiet", textContent: "Its measured place on the field goes by its name, so measure again after this."}));
-  card.buttons = element("div", {className: "row", style: "margin-top:8px"}, card.onOff, card.rename, card.remove);
+  card.buttons = element("div", {className: "row", style: "margin-top:8px"}, card.onOff, card.lock, card.rename, card.remove);
   card.root = element("div", {className: "camera"}, card.view, element("div", {},
     element("div", {className: "row"}, card.title, card.state), card.device, card.problem, card.ticked, card.buttons,
     card.form));
@@ -162,6 +164,7 @@ function makeCard(name) {
     event.preventDefault();
     if (card.input.value === name || await tell({camera: name, rename: card.input.value.trim()})) card.form.hidden = true;
   };
+  card.lock.onclick = () => tell({camera: name, lock: !card.locked});
   card.onOff.onclick = () => tell({set_up: {[name]: !card.on}});
   card.remove.onclick = () => tell({camera: name, remove: true});
   $("cameras").append(card.root);
@@ -205,6 +208,9 @@ function show() {
     if (!chosen.has(camera.name)) chosen.set(camera.name, false);
     card.tick.checked = chosen.get(camera.name);
     card.onOff.hidden = !state.set_up;
+    card.locked = Boolean(camera.locked);
+    card.lock.hidden = !state.set_up || !camera.on || !camera.can_lock;
+    card.lock.textContent = card.locked ? "Unlock exposure and focus" : "Lock exposure and focus";
     card.onOff.textContent = camera.on ? "Turn off" : "Use it";
     card.remove.hidden = !state.set_up || !camera.allowed || camera.state !== "unplugged" && camera.kind !== "network";
     if (camera.picture) look(card, camera.name);

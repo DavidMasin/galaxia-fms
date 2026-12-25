@@ -293,8 +293,13 @@ class Finder:
         seen = np.array([s[2] for s in self.sightings])
         own = np.array([s[3] for s in self.sightings])
         if np.linalg.norm(np.ptp(own, axis=0)) > self.NEEDED:
-            turn, _ = fit_turn(own, seen)
+            turn, shift = fit_turn(own, seen)
             if abs(turn_between(turn, self.turn)) > 0.2:
+                # The first look was a poor one, if everything seen fits another direction well.
+                off = np.linalg.norm([turned(o, turn) + shift - s for o, s in zip(own, seen)], axis=1)
+                if np.median(off) < 0.12 and np.quantile(off, 0.9) < 0.25:
+                    self.turn, self.shift = turn, shift
+                    return
                 self.forget("I am no longer sure where the robot is. Drive it around by hand until I find it again.")
                 return
             pivot = np.array(self.sightings[-1][3])

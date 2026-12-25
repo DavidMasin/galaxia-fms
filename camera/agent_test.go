@@ -455,3 +455,18 @@ func TestFirewallPermissionRefused(t *testing.T) {
 	assert.Nil(t, agent.do(asked{Receive: &on}))
 	assert.False(t, agent.health.FirewallClosed)
 }
+
+func TestNetworkUse(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	picture := testPicture(t, 320)
+	for range 20 {
+		request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", picture)
+		receiver.tidy()
+	}
+	assert.InDelta(t, len(picture)*8/1000, receiver.status().Cameras[0].Kbps, 4)
+	for range 20 {
+		receiver.tidy()
+	}
+	assert.Zero(t, receiver.status().Cameras[0].Kbps)
+}

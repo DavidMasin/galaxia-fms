@@ -61,6 +61,7 @@ type feed struct {
 	Problem  string    `json:"problem"` // One sentence that a person can act on.
 	Since    time.Time `json:"since"`   // When State last changed.
 	Restarts int       `json:"restarts"`
+	Kbps     int       `json:"kbps"`     // What it takes of the network, evened out over a few seconds.
 	Kind     Kind      `json:"kind"`     // Empty for a camera that sends without reporting.
 	Device   string    `json:"device"`   // The camera's model.
 	Computer string    `json:"computer"` // The name of the computer it is on.
@@ -77,6 +78,7 @@ type feed struct {
 	movedInPicture bool // Check is from a comparison.
 
 	video   *videoStream
+	bytes   int // That came since the last tidy.
 	picture []byte
 	saved   time.Time
 }
@@ -141,11 +143,14 @@ func (receiver *Receiver) Run(stop <-chan struct{}) {
 	}
 }
 
+// tidy is called once a second.
 func (receiver *Receiver) tidy() {
 	receiver.mutex.Lock()
 	defer receiver.mutex.Unlock()
 	now := receiver.now()
 	for _, feed := range receiver.feeds {
+		feed.Kbps = (feed.Kbps*3 + feed.bytes*8/1000) / 4
+		feed.bytes = 0
 		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
 			receiver.dark(feed)
 			log.Printf("%s: no pictures any more", feed.Name)
@@ -286,6 +291,17 @@ func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from
 
 var errPicturesFirst = errors.New("this camera's pictures come first")
 
+type countingReader struct {
+	io.Reader
+	count func(int)
+}
+
+func (reader countingReader) Read(data []byte) (int, error) {
+	count, err := reader.Reader.Read(data)
+	reader.count(count)
+	return count, err
+}
+
 func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 	stream := newVideoStream()
 	receiver.mutex.Lock()
@@ -300,7 +316,11 @@ func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 	current.video, current.Video = stream, true
 	receiver.mutex.Unlock()
 
-	err := stream.readFrom(source)
+	err := stream.readFrom(countingReader{source, func(count int) {
+		receiver.mutex.Lock()
+		current.bytes += count
+		receiver.mutex.Unlock()
+	}})
 	stream.end()
 	receiver.mutex.Lock()
 	defer receiver.mutex.Unlock()
@@ -387,6 +407,7 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		log.Printf("%s: pictures are coming in from %s (%d x %d)", name, from, size.Width, size.Height)
 	}
 	current.From, current.LastSeen, current.Live = from, now, true
+	current.bytes += len(picture)
 	current.Width, current.Height, current.picture = size.Width, size.Height, picture
 	w.WriteHeader(http.StatusNoContent)
 }

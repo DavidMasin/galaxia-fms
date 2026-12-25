@@ -12,6 +12,7 @@
 //	galaxia-camera receive -folder C:\Users\Field\Documents\field-cameras
 //	galaxia-camera send -to 10.0.100.20 -name field-pc
 //	galaxia-camera list
+//	galaxia-camera compare before.jpg now.jpg   whether the receiver would say that the camera moved
 package main
 
 import (
@@ -70,6 +71,17 @@ func main() {
 		err = receive(ctx, os.Args[2:])
 	case "send":
 		err = send(ctx, os.Args[2:])
+	case "compare":
+		if len(os.Args) < 4 {
+			log.Fatal("Give a picture of the camera from before, and one or more later ones.")
+		}
+		for _, path := range os.Args[3:] {
+			var result string
+			if result, err = camera.CompareFiles(os.Args[2], path); err != nil {
+				break
+			}
+			fmt.Printf("%s: %s\n", path, result)
+		}
 	case "list":
 		var ffmpeg string
 		if ffmpeg, err = findFFmpeg(); err == nil {
@@ -90,7 +102,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list [options]   (-h after a command shows its options)")
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list|compare [options]   (-h after a command shows its options)")
 	os.Exit(2)
 }
 

@@ -3206,3 +3206,15 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-25: One page for the cameras, the map and the follow program
+
+David wants a better page for the cameras; until now the live view (8791), the follow page and the map (8794) were
+separate. The receiver's page now has them all: the cameras with one large and zoom, the live map with what each camera
+looks at, the follow program's messages and buttons with Stop always at the top, and looking back over the last two
+minutes on all cameras and the map at once. The receiver passes on only what the page needs from the follow program,
+which stays as it was, its own pages too; its status now also says which way each camera looks. The video goes over
+WebSockets (/live/<name>), because a browser opens only six ordinary requests to one address at a time and a seventh
+camera, or even the status, would have waited for ever. /view/<name> and /view/all are bare pages for OBS. Tests:
+camera_test.go, and the page in a browser with a pretend field's video, people and robot. Not tried yet: the real cameras,
+the real follow program, Windows.

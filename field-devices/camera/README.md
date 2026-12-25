@@ -35,6 +35,25 @@ Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give t
 4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not
 found, run `galaxia-camera list`.
 
+## The page
+
+<http://localhost:8791> on the collecting computer has everything in one place. A part shows up by itself when its
+program runs.
+
+- **Cameras.** All of them, each as large as fits. Click one, or press its number, to make it large; there the mouse
+  wheel zooms and dragging moves around. A camera that is off says since when.
+- **Map.** The drawn field with the people, the robot and what each camera looks at, when the
+  [follow program](../follow/) runs. Click a camera on it to see its picture. Below it are the follow program's messages and buttons, and the
+  red *Stop the robot* is at the top in every view. It is no safety device: letting go of L1 is the real stop.
+- **Looking back.** *Pause*, or drag the bar at the bottom: every camera shows the same moment of the last two minutes,
+  one picture a second, and so does the map if the page was open then. The pictures stay for as long as you look. *Save picture*
+  saves what a camera shows.
+- **Recordings**, the match and *Put on air* are there when the receiver records, the FMS is connected, or the stream
+  program runs.
+
+*Keys* on the page lists the keys. `http://localhost:8791/view/<name>` is one camera and nothing else, for OBS or a second
+screen, and `/view/all` all of them. `?fit=contain` shows the whole picture instead of filling the window, `?label=1` adds the name.
+
 ## The folder
 
 `Documents\field-cameras`:

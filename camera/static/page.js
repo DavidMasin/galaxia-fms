@@ -1,0 +1,642 @@
+// The cameras' page: the wall of cameras, looking back, the map, the follow program and what the FMS and the stream say.
+import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/common.js";
+import { FieldMap } from "/map.js";
+import { Player } from "/player.js";
+import { Recordings } from "/recordings.js";
+
+const tiles = new Map();  // Camera's name -> its tile.
+let order = [];           // The names as they are shown.
+let big = kept.get("big", null), view = kept.get("view", "both");
+let settings = false;     // Whether the receiver can change cameras.
+let stream = null, follow = null, seesProgram = false, corners = null, past = null;
+const trail = [];         // What the follow program said in the last two minutes, for the map while looking back.
+
+const map = new FieldMap($("map"), name => { if (tiles.has(name)) { if (view === "map") show("both"); enlarge(name); } });
+const recordings = new Recordings($("recordings"));
+
+// --- What is shown ---
+
+function show(what) {
+  view = document.body.dataset.view = what;
+  kept.set("view", what);
+  for (const button of $("views").children) button.setAttribute("aria-pressed", button.dataset.view === what);
+  $("field").hidden = what === "recordings";
+  $("recordings").hidden = what !== "recordings";
+  recordings.shown(what === "recordings");
+  arrange();
+}
+
+function enlarge(name) {
+  const changed = name !== big;
+  big = name;
+  kept.set("big", big);
+  if (changed) for (const tile of tiles.values()) tile.zoom(1);
+  arrange();
+}
+
+// Tiles are placed by hand and never moved to another parent: a video that is moved stops.
+function arrange() {
+  const box = $("cameras"), W = box.clientWidth, H = box.clientHeight, gap = 8, wide = 16 / 9;
+  $("empty").hidden = order.length > 0;
+  const put = (name, x, y, w, h) => {
+    const tile = tiles.get(name);
+    Object.assign(tile.element.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    tile.element.classList.toggle("big", name === big);
+  };
+  if (W && H && order.length) {
+    const others = tiles.has(big) ? order.filter(name => name !== big) : order;
+    if (others.length === order.length) {
+      grid(others, 0, 0, W, H);
+    } else if (!others.length) {
+      put(big, 0, 0, W, H);
+    } else {
+      // The others go beside the big one or under it, whichever leaves it larger.
+      const n = others.length, side = Math.min(W * .24, (H - gap * (n - 1)) / n * wide), under = Math.min(H * .22, (W - gap * (n - 1)) / n / wide);
+      const beside = Math.min(W - side - gap, H * wide), above = Math.min(W, (H - under - gap) * wide);
+      if (beside >= above) {
+        put(big, 0, 0, W - side - gap, H);
+        others.forEach((name, i) => put(name, W - side, i * (side / wide + gap), side, side / wide));
+      } else {
+        put(big, 0, 0, W, H - under - gap);
+        others.forEach((name, i) => put(name, i * (under * wide + gap), H - under, under * wide, under));
+      }
+    }
+  }
+  function grid(names, left, top, W, H) {
+    let best = { w: 0 };
+    for (let columns = 1; columns <= names.length; columns++) {
+      const rows = Math.ceil(names.length / columns);
+      const w = Math.min((W - gap * (columns - 1)) / columns, (H - gap * (rows - 1)) / rows * wide);
+      if (w > best.w) best = { w, columns, rows };
+    }
+    const h = best.w / wide, Y = top + (H - best.rows * h - gap * (best.rows - 1)) / 2;
+    names.forEach((name, i) => {
+      const row = Math.floor(i / best.columns), inRow = Math.min(best.columns, names.length - row * best.columns);
+      const X = left + (W - inRow * best.w - gap * (inRow - 1)) / 2;
+      put(name, X + (i % best.columns) * (best.w + gap), Y + row * (h + gap), best.w, h);
+    });
+  }
+  play();
+}
+
+// Video only for what can be seen: each camera takes this computer's work too.
+function play() {
+  const seen = !document.hidden && (view === "cameras" || view === "both");
+  for (const tile of tiles.values()) tile.wanted(seen && !past);
+}
+
+// --- One camera ---
+
+class Tile {
+  constructor(name) {
+    this.name = name;
+    this.stage = make("div", { className: "stage" });
+    this.shift = [0, 0];
+    this.scale = 1;
+    this.holder = make("div");
+    this.stage.append(this.holder);
+    this.still = make("img", { alt: "", hidden: true });  // A past picture, or what the follow program sees.
+    this.off = make("div", { className: "off" });
+    this.number = make("span", { className: "number" });
+    this.air = make("span", { className: "on-air", hidden: true }, "On air");
+    this.label = make("span", { className: "name" });
+    this.facts = make("span", { className: "facts" });
+    this.toAir = make("button", { hidden: true, title: "Show this camera in the stream" }, "Put on air");
+    this.more = make("button", { hidden: true }, "Settings");
+    const save = make("button", { title: "Save this picture as a file" }, "Save picture");
+    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air,
+      make("div", { className: "bar" }, this.label, this.facts, this.toAir, save, this.more));
+    this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
+    this.player = new Player(this.holder, name);
+    this.holder.append(this.still);
+    $("cameras").append(this.element);
+    save.onclick = () => this.save();
+    this.more.onclick = () => change(this.camera);
+    this.toAir.onclick = () => send("http://localhost:8792/command", { command: "camera", camera: name })
+      .catch(problem => notice("The stream program did not take it: " + problem.message));
+    this.mouse();
+  }
+
+  wanted(yes) {
+    this.off.hidden = !!past || !!this.camera?.live;
+    if (yes && this.camera?.live && !seesProgram) this.player.start(); else this.player.stop();
+    if (yes && seesProgram) this.watchProgram();
+  }
+
+  // The follow program's own pictures, with what it found drawn on them.
+  async watchProgram() {
+    if (this.watching) return;
+    this.watching = true;
+    while (seesProgram && !past && !document.hidden) {
+      const next = new Image();
+      next.src = `/follow/picture/${encodeURIComponent(this.name)}?${Date.now()}`;
+      const came = await next.decode().then(() => true, () => false);
+      if (!seesProgram || past) break;
+      this.still.hidden = !came;
+      if (came) this.still.src = next.src;
+      await new Promise(done => setTimeout(done, came ? 60 : 1000));
+    }
+    if (!past) this.still.hidden = true;
+    this.watching = false;
+  }
+
+  update(camera, number) {
+    this.camera = camera;
+    this.player.hasVideo = camera.video !== false;
+    const label = camera.label || camera.name;
+    this.label.textContent = label;
+    this.number.textContent = number < 10 ? number : "";
+    this.number.hidden = number > 9;
+    this.more.hidden = !settings;
+    this.toAir.hidden = !stream?.obs?.connected || stream.camera === camera.name || !camera.live;
+    const air = !!stream?.obs?.connected && stream.camera === camera.name;
+    this.air.hidden = !air;
+    this.air.textContent = stream?.obs?.streaming ? "On air" : "In OBS";
+    this.element.classList.toggle("air", air);
+    const facts = [];
+    if (camera.live && !past) {
+      if (this.player.showing === "video") facts.push(`${this.player.video.videoHeight}p, ${this.player.rate} fps`);
+      else if (this.player.showing === "picture") facts.push("1 picture a second, no video");
+      if (this.scale > 1) facts.push(`${this.scale.toFixed(1)}×`);
+    }
+    if (camera.live && camera.problem) facts.unshift(camera.problem);
+    this.facts.textContent = facts.join(" · ");
+    this.facts.title = [camera.device, camera.computer || camera.from].filter(Boolean).join(", ");
+    if (!camera.live) {
+      const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
+      const title = camera.state === "off" ? "Turned off" : camera.state === "starting" ? "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
+      const what = camera.problem || (camera.state ? "" : "Check that its computer is on and its USB cable is in.");
+      this.off.replaceChildren(make("b", {}, title), make("span", {}, what));
+    }
+  }
+
+  get media() { return this.still.hidden ? this.player.media : this.still; }
+
+  save() {
+    const media = this.media;
+    if (!media) return notice("There is no picture to save.");
+    const canvas = make("canvas", { width: media.videoWidth || media.naturalWidth, height: media.videoHeight || media.naturalHeight });
+    canvas.getContext("2d").drawImage(media, 0, 0);
+    const when = new Date(past ? past.at : Date.now());
+    const day = [when.getFullYear(), when.getMonth() + 1, when.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+    canvas.toBlob(blob => {
+      const link = make("a", { href: URL.createObjectURL(blob), download: `${this.name} ${day} ${clock(when).replaceAll(":", ".")}.jpg` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }, "image/jpeg", 0.92);
+  }
+
+  // --- Zooming, and marking corners ---
+
+  zoom(scale, x = 0, y = 0) {
+    const box = this.stage.getBoundingClientRect(), old = this.scale;
+    this.scale = Math.min(Math.max(scale, 1), 8);
+    const ratio = this.scale / old;
+    this.shift = [x - (x - this.shift[0]) * ratio, y - (y - this.shift[1]) * ratio];
+    this.move(0, 0, box);
+  }
+
+  move(dx, dy, box = this.stage.getBoundingClientRect()) {
+    const hold = (value, size) => Math.min(0, Math.max(value, size - size * this.scale));
+    this.shift = [hold(this.shift[0] + dx, box.width), hold(this.shift[1] + dy, box.height)];
+    this.holder.style.transform = this.scale > 1 ? `translate(${this.shift[0]}px, ${this.shift[1]}px) scale(${this.scale})` : "";
+    this.element.classList.toggle("zoomed", this.scale > 1);
+    this.drawCorners();
+  }
+
+  mouse() {
+    let from = null, moved = false;
+    this.stage.onwheel = event => {
+      if (this.name !== big) return;
+      event.preventDefault();
+      const box = this.stage.getBoundingClientRect();
+      this.zoom(this.scale * Math.exp(-event.deltaY / 400), event.clientX - box.left, event.clientY - box.top);
+    };
+    this.stage.onpointerdown = event => {
+      from = [event.clientX, event.clientY];
+      moved = false;
+      this.stage.setPointerCapture(event.pointerId);
+    };
+    this.stage.onpointermove = event => {
+      if (!from) return;
+      const dx = event.clientX - from[0], dy = event.clientY - from[1];
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true;
+      from = [event.clientX, event.clientY];
+      if (this.scale > 1) this.move(dx, dy);
+    };
+    this.stage.onpointerup = () => { from = null; };
+    this.stage.onclick = event => {
+      if (moved) return;
+      if (corners) return this.mark(event);
+      if (this.name !== big) enlarge(this.name); else if (this.scale > 1) this.zoom(1); else enlarge(null);
+    };
+  }
+
+  // Where the picture itself is in the tile: it keeps its shape, so there can be bars beside it.
+  picture() {
+    const media = this.media;
+    if (!media) return null;
+    const box = media.getBoundingClientRect(), w = media.videoWidth || media.naturalWidth, h = media.videoHeight || media.naturalHeight;
+    const k = Math.min(box.width / w, box.height / h);
+    return { left: box.left + (box.width - w * k) / 2, top: box.top + (box.height - h * k) / 2, width: w * k, height: h * k };
+  }
+
+  mark(event) {
+    const place = this.picture();
+    if (!place) return;
+    const x = (event.clientX - place.left) / place.width, y = (event.clientY - place.top) / place.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    corners.push([this.name, x, y]);
+    drawCorners();
+  }
+
+  drawCorners() {
+    for (const old of this.element.querySelectorAll(".corner")) old.remove();
+    const place = corners && this.picture(), box = this.element.getBoundingClientRect();
+    if (!place) return;
+    corners.forEach(([name, x, y], i) => {
+      if (name !== this.name) return;
+      const corner = make("i", { className: "corner" }, String(i + 1));
+      corner.style.left = place.left - box.left + x * place.width + "px";
+      corner.style.top = place.top - box.top + y * place.height + "px";
+      this.element.append(corner);
+    });
+  }
+}
+
+function drawCorners() {
+  for (const tile of tiles.values()) tile.drawCorners();
+  $("mark-undo").disabled = !corners?.length;
+  $("mark-save").disabled = !(corners?.length > 2);
+}
+
+function mark(on) {
+  corners = on ? [] : null;
+  $("marking").hidden = !on;
+  document.body.classList.toggle("marking", on);
+  if (on && (view === "map" || view === "recordings")) show("both");
+  if (on && past) goLive();
+  drawCorners();
+}
+
+// --- The cameras, from the receiver ---
+
+let listAddress = "/cameras.json";
+async function askCameras() {
+  try {
+    return await getJSON(listAddress);
+  } catch (problem) {
+    if (listAddress === "/status.json") throw problem;
+    const list = await getJSON("/status.json");
+    listAddress = "/status.json";  // A receiver from before the longer list.
+    return list;
+  }
+}
+
+repeat(async () => {
+  let list;
+  try {
+    list = await askCameras();
+  } catch {
+    $("empty").querySelector("h2").textContent = "The camera program has stopped";
+    $("empty").querySelector("p").textContent = "Start it again on this computer (start-receiver). This page goes on by itself.";
+    for (const tile of tiles.values()) { tile.player.stop(); tile.element.remove(); }
+    tiles.clear();
+    order = [];
+    document.title = "(stopped) Field cameras";
+    arrange();
+    return 1000;
+  }
+  $("empty").querySelector("h2").textContent = "Waiting for a camera";
+  $("empty").querySelector("p").textContent = "Start the camera program on the computer that has one. It shows up here by itself.";
+  settings = list.cameras.some(camera => "state" in camera || "order" in camera);
+  const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name));
+  const names = cameras.map(camera => camera.name);
+  for (const [name, tile] of tiles) if (!names.includes(name)) { tile.player.stop(); tile.element.remove(); tiles.delete(name); }
+  for (const camera of cameras) {
+    if (!tiles.has(camera.name)) tiles.set(camera.name, new Tile(camera.name));
+    const tile = tiles.get(camera.name);
+    tile.update(camera, names.indexOf(camera.name) + 1);
+    map.live[camera.name] = camera.live;
+    map.labels[camera.name] = camera.label;
+  }
+  const changed = names.join() !== order.join();
+  order = names;
+  if (changed) arrange(); else play();
+  const off = cameras.filter(camera => !camera.live && camera.state !== "off").length;
+  document.title = off ? `(${off} off) Field cameras` : "Field cameras";
+  return 1000;
+});
+
+async function change(camera) {
+  const path = "/api/cameras/" + encodeURIComponent(camera.name);
+  const act = (text, what, method) => make("button", {
+    type: "button", className: method ? "danger" : "", onclick: async () => {
+      try {
+        await send(path, what, method);
+        $("dialog").close();
+      } catch (problem) { $("dialog").querySelector(".problem").textContent = problem.message; }
+    },
+  }, text);
+  const buttons = [camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }), act("Start it again", { restart: true })];
+  if (camera.kind === "network") buttons.push(act("Remove", {}, "DELETE"));
+  const facts = [["Model", camera.device], ["On", camera.computer || camera.from], ["Name for programs", camera.name],
+                 ["Picture", camera.width && `${camera.width} × ${camera.height}`]].filter(([, value]) => value);
+  await ask(camera.label || camera.name, [
+    make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, key), make("dd", {}, value)])),
+    make("label", {}, "What to call it", make("input", { name: "label", value: camera.label || "", placeholder: camera.name, maxLength: 40 })),
+    make("label", {}, "Its place in the order", make("input", { name: "order", type: "number", min: 1, max: 99, value: order.indexOf(camera.name) + 1 })),
+    make("div", { className: "buttons" }, ...buttons),
+  ], {
+    check: async form => {
+      const label = form.get("label").trim(), place = Number(form.get("order"));
+      if (label !== (camera.label || "")) await send(path, { label });
+      if (place !== order.indexOf(camera.name) + 1) {
+        // The others move over, so every camera gets its number.
+        const names = order.filter(name => name !== camera.name);
+        names.splice(Math.max(place - 1, 0), 0, camera.name);
+        for (const [i, name] of names.entries()) await send("/api/cameras/" + encodeURIComponent(name), { order: i + 1 });
+      }
+    },
+  });
+}
+
+// --- Looking back ---
+
+async function lookBack() {
+  if (past) return;
+  let list;
+  try { list = await getJSON("/history.json"); } catch (problem) { return notice("Looking back does not work: " + problem.message); }
+  const all = Object.values(list).flat().map(picture => picture.at);
+  if (!all.length) return notice("There are no kept pictures yet.");
+  past = { list, first: Math.min(...all), last: Math.max(...all), at: Math.max(...all), pictures: new Map(), playing: false, trail: [...trail] };
+  document.body.classList.add("past");
+  $("live").hidden = false;
+  play();
+  goTo(past.at);
+  // The receiver deletes them after two minutes. Taking them in now, the oldest first, lets one look for as long as needed.
+  const mine = past, waiting = Object.entries(list).flatMap(([name, pictures]) => pictures.map(p => ({ name, ...p }))).sort((a, b) => a.at - b.at);
+  await Promise.all([1, 2, 3, 4].map(async () => {
+    while (waiting.length && past === mine) {
+      const { name, file } = waiting.shift();
+      await pictureOf(mine, name, file);
+    }
+  }));
+}
+
+function pictureOf(from, name, file) {
+  const path = `/history/${name}/${file}`;
+  if (!from.pictures.has(path)) {
+    from.pictures.set(path, fetch(path).then(async answer => answer.ok ? URL.createObjectURL(await answer.blob()) : null, () => null));
+  }
+  return from.pictures.get(path);
+}
+
+function goTo(at) {
+  const mine = past;
+  mine.at = Math.min(Math.max(at, mine.first), mine.last);
+  $("when").max = (mine.last - mine.first) / 1000;
+  $("when").value = (mine.at - mine.first) / 1000;
+  $("ago").textContent = `${clock(mine.at)}, ${Math.round((Date.now() - mine.at) / 1000)} s ago`;
+  $("play").textContent = mine.playing ? "Pause" : "Play";
+  for (const tile of tiles.values()) {
+    const picture = mine.list[tile.name]?.findLast(p => p.at <= mine.at + 500);
+    const wanted = tile.wantedPast = picture && mine.at - picture.at < 3000 ? picture.file : null;
+    if (!wanted) { tile.still.hidden = true; continue; }
+    pictureOf(mine, tile.name, wanted).then(address => {
+      if (past !== mine || tile.wantedPast !== wanted) return;
+      tile.still.hidden = !address;
+      if (address) tile.still.src = address;
+    });
+  }
+  const then = mine.trail.findLast(entry => entry.at <= mine.at);
+  map.tell(then && mine.at - then.at < 2000 ? then.status : null, true);
+}
+
+async function goLive() {
+  if (!past) return;
+  const old = past;
+  past = null;
+  document.body.classList.remove("past");
+  $("live").hidden = true;
+  $("play").textContent = "Pause";
+  $("ago").textContent = "Live";
+  $("when").value = $("when").max;
+  for (const tile of tiles.values()) tile.still.hidden = true;
+  play();
+  for (const address of old.pictures.values()) address.then(url => url && URL.revokeObjectURL(url));
+}
+
+setInterval(() => {
+  if (!past) return;
+  if (past.playing) {
+    if (past.at >= past.last) past.playing = false;
+    goTo(past.at + (past.playing ? 250 : 0));
+  } else map.dots.forEach(dot => { dot.seen = performance.now(); });
+}, 250);
+
+function playOrPause() {
+  if (!past) return lookBack();
+  past.playing = !past.playing;
+  goTo(past.playing && past.at >= past.last ? past.first : past.at);
+}
+
+$("play").onclick = playOrPause;
+$("live").onclick = goLive;
+$("when").oninput = async () => {
+  const part = $("when").value / $("when").max;
+  if (!past) await lookBack();
+  if (past) { past.playing = false; goTo(past.first + part * (past.last - past.first)); }
+};
+
+// --- The follow program ---
+
+const robot = (() => {
+  const says = make("p", { className: "says" }), facts = make("dl"), log = make("ul");
+  const area = make("button", { onclick: () => mark(true) }, "Mark the area");
+  const again = make("button", { onclick: () => act({ do: "again" }) }, "Find the robot again");
+  const sees = make("button", { onclick: () => {
+    seesProgram = !seesProgram;
+    sees.setAttribute("aria-pressed", seesProgram);
+    sees.textContent = seesProgram ? "Show plain video" : "Show what it sees";
+    play();
+  } }, "Show what it sees");
+  const aloud = make("input", { type: "checkbox", checked: kept.get("aloud", false), onchange: () => kept.set("aloud", aloud.checked) });
+  const running = make("div", {}, says, facts, make("div", { className: "buttons" }, sees, area, again),
+    make("label", {}, aloud, "Say its messages aloud on this page too"), log);
+  const absent = make("div", {}, make("h2", {}, "The follow program is not running"),
+    make("p", {}, "Start start-looking.bat to see people and the robot on the map. The cameras work without it."));
+  $("robot").replaceChildren(running, absent);
+  let spoken = null;
+  return status => {
+    running.hidden = !status;
+    absent.hidden = !!status;
+    if (!status) { spoken = null; return; }
+    says.textContent = (status.look_only ? "Only looking. " : "") + status.says;
+    const lines = [["Robot", status.connected ? "connected" : "not connected", status.connected],
+                   ["Its place", status.robot ? "found" : "not found yet", !!status.robot],
+                   ["L1 on the controller", status.held ? "held" : "not held", status.held],
+                   ["Area", status.area ? "marked" : "not marked", !!status.area],
+                   ["Speech", status.voice, status.voice.startsWith("on")],
+                   ["Looks at", `${status.speed} pictures a second`, status.speed > 5]];
+    facts.replaceChildren(...lines.flatMap(([key, value, good]) =>
+      [make("dt", {}, key), make("dd", { className: good ? "good" : "bad" }, value)]));
+    const last = status.log.map(line => line.join("  ")).reverse();
+    if (last.join() !== log.dataset.last) {
+      log.dataset.last = last.join();
+      log.replaceChildren(...last.map(line => make("li", {}, line)));
+    }
+    if (spoken !== null && aloud.checked) {
+      for (const [number, text] of status.spoken) if (number > spoken) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+    spoken = status.spoken.at(-1)?.[0] ?? 0;
+  };
+})();
+
+async function act(what) {
+  try {
+    await send("/follow/act", what);
+    return true;
+  } catch (problem) {
+    notice(what.do === "stop" ? "Stop did not arrive. Let go of L1, or disable the robot." : problem.message);
+    return false;
+  }
+}
+
+let missed = 0;
+repeat(async () => {
+  let status = null;
+  try { status = await getJSON("/follow/status.json", 2500); } catch { }
+  // One late answer is no reason to take the Stop button away.
+  if (!status && follow && ++missed < 3) return 200;
+  const began = status && !follow;
+  missed = 0;
+  follow = status;
+  $("stop").hidden = !status;
+  if (began) getJSON("/follow/field-map.json").then(field => map.setField(field), () => {});
+  if (!status && seesProgram) { seesProgram = false; play(); }
+  robot(status);
+  if (status) {
+    const now = Date.now();
+    if (!trail.length || now - trail.at(-1).at > 200) trail.push({ at: now, status });
+    while (trail.length && now - trail[0].at > 125000) trail.shift();
+  }
+  if (!past) map.tell(status);
+  $("map-says").textContent = past ? (map.status ? "" : "The map was not kept for this moment") : map.says(!!status);
+  $("drawing").hidden = !status;
+  $("drawing").textContent = map.field ? "Change the drawing" : "Add the drawing";
+  return status ? 100 : 3000;
+});
+
+$("stop").onclick = () => act({ do: "stop" });
+$("mark-undo").onclick = () => { corners.pop(); drawCorners(); };
+$("mark-cancel").onclick = () => mark(false);
+$("mark-save").onclick = async () => { if (await act({ do: "area", corners })) mark(false); };
+$("drawing").onclick = () => ask("The drawing of the field", [
+  make("p", {}, "In the field camera map, press Copy map as JSON and paste it here."),
+  make("textarea", { name: "map", ariaLabel: "The map as JSON" }),
+], {
+  yes: "Use it",
+  check: async form => {
+    let drawn;
+    try { drawn = JSON.parse(form.get("map")); } catch { throw new Error("That is not a copied map."); }
+    await send("/follow/act", { do: "map", map: drawn });
+    map.setField(await getJSON("/follow/field-map.json"));
+  },
+});
+
+// --- The match, the recordings and the stream: each only when its program answers ---
+
+repeat(async () => {
+  let match = null;
+  try { match = await getJSON("/fms.json"); } catch { }
+  const box = $("match");
+  box.hidden = !match?.connected;
+  if (!match) return 10000;
+  if (match.connected) {
+    box.replaceChildren(make("span", {}, [match.match, match.state].filter(Boolean).join(", ")));
+    if (match.running && match.seconds_left != null) box.append(make("b", {}, `${Math.floor(match.seconds_left / 60)}:${String(Math.floor(match.seconds_left) % 60).padStart(2, "0")}`));
+    for (const alliance of match.alliances || []) {
+      const side = make("span", { className: "side", title: (alliance.teams || []).filter(Boolean).join(", ") }, `${alliance.name} `, make("b", {}, String(alliance.score ?? 0)));
+      side.style.setProperty("--side", alliance.color || "#888");
+      box.append(side);
+    }
+  }
+  return 500;
+});
+
+repeat(async () => {
+  let list = null;
+  try { list = await getJSON("/recordings.json"); } catch { }
+  $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
+  if (!list) { if (view === "recordings") show("both"); return 10000; }
+  recordings.tell(list);
+  const going = list.recordings.find(recording => recording.going_on);
+  $("record").classList.toggle("on", !!going);
+  $("record").textContent = going ? "Stop recording" : "Record";
+  $("record").onclick = async () => {
+    $("record").disabled = true;
+    try {
+      await (going ? send("/recordings/stop") : send("/recordings/start", { name: "" }));
+      notice("");
+    } catch (problem) { notice("Recording: " + problem.message); }
+    setTimeout(() => { $("record").disabled = false; }, 1500);
+  };
+  return 1500;
+});
+
+$("clip").onclick = async () => {
+  $("clip").disabled = true;
+  try {
+    await send("/recordings/clip", { seconds: 30 });
+    $("clip").textContent = "Saved to Recordings";
+  } catch (problem) { notice("The clip was not saved: " + problem.message); }
+  setTimeout(() => { $("clip").textContent = "Save the last 30 seconds"; $("clip").disabled = false; }, 2500);
+};
+
+repeat(async () => {
+  stream = null;
+  try { stream = await getJSON("http://localhost:8792/state.json", 2500); } catch { }
+  const link = $("stream");
+  link.hidden = !stream;
+  if (!stream) return 8000;
+  link.textContent = stream.obs?.streaming ? "Streaming live" : stream.obs?.connected ? "OBS is ready" : "Set up the stream";
+  return 1000;
+});
+
+// --- Keys ---
+
+document.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || $("dialog").open || event.target.matches("input:not([type=range]):not([type=checkbox]), textarea")) return;
+  const digit = /^[1-9]$/.test(event.key) && order[event.key - 1];
+  if (view === "recordings" && recordings.key(event)) return event.preventDefault();
+  if (event.key === "m") show(view === "both" ? "cameras" : "both");
+  else if (event.key === "f") fullScreen();
+  else if (event.key === "Escape" && corners) mark(false);
+  else if (view === "recordings") return;
+  else if (digit) enlarge(digit === big ? null : digit);
+  else if (event.key === "0" || event.key === "Escape") enlarge(null);
+  else if (event.key === " " && !event.target.matches("button, a, input")) playOrPause();
+  else if (event.key === "l") goLive();
+  else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const step = event.key === "ArrowLeft" ? -1000 : 1000;
+    if (past) { past.playing = false; goTo(past.at + step); } else if (step < 0) lookBack(); else return;
+  } else return;
+  event.preventDefault();
+});
+
+function fullScreen() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+$("help").onclick = () => ask("Keys", [make("dl", {}, ...[
+  ["1 to 9", "One camera large; the same key again shows all"], ["0 or Esc", "All cameras"],
+  ["Wheel, drag", "Zoom into the large camera and move around"], ["Space", "Pause and look back, or play"],
+  ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["F", "Full screen"],
+].flatMap(([key, what]) => [make("dt", {}, key), make("dd", {}, what)]))], { yes: "Close", only: true });
+
+for (const button of $("views").children) button.onclick = () => show(button.dataset.view);
+new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
+document.addEventListener("visibilitychange", play);
+show(["cameras", "both", "map"].includes(view) ? view : "both");

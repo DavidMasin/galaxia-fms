@@ -94,7 +94,7 @@ program runs.
 - **Looking back.** *Pause*, or drag the bar at the bottom: every camera shows the same moment of the last two minutes,
   one picture a second, and so does the map if the page was open then. The pictures stay for as long as you look. *Save picture*
   saves what a camera shows.
-- **Recordings**, the match and *Put on air* are there when the receiver records, the FMS is connected, or the stream
+- **Recordings**, the match with its robots and their batteries, and *Put on air* are there when the receiver records, the FMS is connected, or the stream
   program runs.
 
 *Keys* on the page lists the keys. `http://localhost:8791/view/<name>` is one camera and nothing else, for OBS or a second

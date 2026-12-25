@@ -45,6 +45,8 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 #stream { text-decoration: none; }
 #match { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
 #match b { font-size: 20px; }
+#match { flex-wrap: wrap; row-gap: 2px; } #match .robot b { font-size: inherit; }
+#match .robot { font-size: 13px; color: var(--muted); } #match .robot.good { color: #8fe3a4; } #match .robot.bad { color: #ffb4a6; }
 #match .side { border-bottom: 3px solid var(--side); padding: 0 4px; }
 #not-stopped { background: #d42c2c; color: #fff; padding: 14px 16px; font-size: 20px; }
 #not-stopped button { background: #8d1414; font-size: 16px; margin-left: 8px; }

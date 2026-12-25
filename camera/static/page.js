@@ -685,6 +685,15 @@ repeat(async () => {
       side.style.setProperty("--side", alliance.color || "#888");
       box.append(side);
     }
+    for (const robot of match.robots || []) {
+      if (!robot.team) continue;
+      const state = robot.stopped ? "stopped" : robot.bypassed ? "bypassed" : !robot.connected ? "not connected" : robot.enabled ? "enabled" : "ready";
+      const volts = robot.connected && robot.battery ? `${robot.battery.toFixed(1)} V` : "";
+      const word = volts && !robot.stopped ? volts : state;
+      const good = robot.connected && !robot.stopped && !(robot.battery && robot.battery < 11);
+      box.append(make("span", { className: `robot ${robot.bypassed ? "" : good ? "good" : "bad"}`, title: `${robot.station}: ${state}${volts && ", battery " + volts}` },
+        make("b", {}, String(robot.team)), " " + word));
+    }
   }
   return 500;
 });

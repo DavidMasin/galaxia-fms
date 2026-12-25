@@ -294,6 +294,10 @@ class Arm(unittest.TestCase):
             brain.there(10.0, person, np.array([away, 0.0]))
             self.assertEqual(brain.driver.goal.mode == drive.GO, goes, (sure, away))
 
+    def test_slow_means_turning_slowly_too(self):
+        self.assertEqual(drive.Limits().turn_speed, 1.2)
+        self.assertLess(drive.Limits(speed=0.3).turn_speed, 0.5)
+
     def test_a_spot_near_the_edge_is_not_refused(self):
         driver = drive.Driver([[0, 0], [6, 0], [6, 6], [0, 6]], drive.Limits(reach=0.9))
         for spot, goes in ((0.1, 3), True), ((5.8, 5.8), True), ((-0.3, 3), True), ((-1.0, 3), False):

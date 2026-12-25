@@ -29,6 +29,8 @@ class Limits:
         self.person_slow = max(self.person_slow, self.person_stop + 1.25)
         self.follow_distance = max(self.follow_distance, self.person_stop + 0.35)
         self.edge = max(self.edge, self.reach + 0.23)
+        # A slow robot turns slowly too: its arm sweeps around as it turns.
+        self.turn_speed = min(self.turn_speed, 1.5 * self.speed)
 
 
 @dataclass

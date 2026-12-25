@@ -228,13 +228,13 @@ class Lost(unittest.TestCase):
         field.brain.driver.limits = drive.Limits(speed=0.5, reach=0.9)
         field.brain.heard(field.now, "follow")
         errors = []
-        for i in range(30):
+        for i in range(50):  # It learns in steps, each time after 1.5 m.
             body.place = np.array([1.9 * math.cos(i * 0.16) + 0.3, 1.6 * math.sin(i * 0.16) + 0.2])
             field.run(1)
             errors.append(field.error()[0])
         self.assertLess(np.median(errors), 0.1)
         self.assertLess(max(errors), 0.3)
-        self.assertAlmostEqual(field.brain.finder.scale, 1 / 1.17, delta=0.06)
+        self.assertAlmostEqual(field.brain.finder.scale, 1 / 1.17, delta=0.05)
 
     def test_a_button_that_sets_the_gyro(self):
         field = Field((-1.5, -1.0))

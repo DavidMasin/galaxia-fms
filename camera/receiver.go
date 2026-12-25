@@ -29,8 +29,9 @@ const (
 	maxPictureBytes = 4 << 20
 	maxPictureSide  = 4096
 	maxCameras      = 16
-	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now.
-	staleAfter = 15 * time.Second
+	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now. One
+	// that works sends every second.
+	staleAfter = 6 * time.Second
 	// Pictures of the last two minutes are kept, to look back at what just happened.
 	keepHistory = 2 * time.Minute
 	// One picture a second goes to the folder, however many come. A little under a second, so that a camera that
@@ -126,7 +127,7 @@ func (receiver *Receiver) Clear() {
 // Run marks silent cameras as off and deletes old pictures until stop is closed.
 func (receiver *Receiver) Run(stop <-chan struct{}) {
 	go receiver.watchPlaces(stop)
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		select {

@@ -203,64 +203,84 @@ def find_person(picture, empty):
             None if cut else [float(np.median(head)), float(y)])
 
 
+class Watcher:
+    """Learns the empty field from each camera's first pictures, then notes each place where the person stands still."""
+
+    def __init__(self, folder, out):
+        self.folder, self.out = pathlib.Path(folder), pathlib.Path(out)
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.times, self.first, self.empty, self.recent, self.sizes, self.current = {}, {}, {}, {}, {}, {}
+        self.sightings, self.spot = [], 0
+
+    def step(self):
+        """Looks at the new pictures and gives what there is to say about them."""
+        news = []
+        for path in sorted(self.folder.glob("camera-*.jpg")):
+            name = path.stem.removeprefix("camera-")
+            try:
+                changed = path.stat().st_mtime
+                if self.times.get(name) == changed:
+                    continue
+                picture = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+            except OSError:
+                continue  # Being replaced; the next one comes in a second.
+            if picture is None:
+                continue
+            self.times[name] = changed
+            self.sizes[name] = [picture.shape[1], picture.shape[0]]
+            if name not in self.empty:
+                self.first.setdefault(name, []).append(picture)
+                if len(self.first[name]) == 8:
+                    self.empty[name] = np.median(np.array(self.first.pop(name)), axis=0).astype(np.uint8)
+                    cv2.imwrite(str(self.out / f"empty-{name}.jpg"), self.empty[name])
+                    news.append(f"{name} knows the empty field.")
+                continue
+            history = self.recent.setdefault(name, [])
+            history.append((find_person(picture, self.empty[name]), picture))
+            del history[:-STILL]
+        for name in [n for n in self.recent if not (self.folder / f"camera-{n}.jpg").exists()]:
+            self.recent.pop(name)  # A camera that went off does not see the person stand anywhere.
+        return news + self.note()
+
+    def note(self):
+        standing = {}
+        for name, history in self.recent.items():
+            sights = [sight for sight, _ in history]
+            if len(sights) < STILL or any(sight is None for sight in sights):
+                continue
+            whole = all(head is not None for _, head in sights)
+            points = np.array([[foot, head if whole else foot] for foot, head in sights])
+            tall = (points[:, 0, 1] - points[:, 1, 1]).mean() if whole else points[:, 0, 1].mean()
+            if np.abs(points - np.median(points, axis=0)).max() < 0.04 * tall + 2:
+                foot, head = np.median(points, axis=0)
+                standing[name] = foot, head if whole else None, tall
+        moved = [n for n in standing if n in self.current and
+                 np.linalg.norm(standing[n][0] - self.current[n][0]) > 0.15 * standing[n][2] + 4]
+        fresh = [n for n in standing if n not in self.current]
+        if standing and (not self.current or moved):
+            self.spot, self.current, fresh = self.spot + 1, {}, list(standing)
+        for name in fresh:
+            self.current[name] = standing[name]
+            foot, head = (None if point is None else point.tolist() for point in standing[name][:2])
+            self.sightings.append({"camera": name, "spot": self.spot, "foot": foot, "head": head})
+            marked = self.recent[name][-1][1].copy()
+            for point in filter(None, (foot, head)):
+                cv2.circle(marked, tuple(int(v) for v in point), 6, (0, 0, 255), 2)
+            cv2.imwrite(str(self.out / f"spot-{self.spot:02d}-{name}.jpg"), marked)
+        return [f"Place {self.spot}: seen by {', '.join(self.current)}"] if fresh else []
+
+
 def watch(options):
-    folder, out = pathlib.Path(options.folder), pathlib.Path(options.out)
-    out.mkdir(parents=True, exist_ok=True)
-    times, first, empty, recent, sizes, sightings, current, spot = {}, {}, {}, {}, {}, [], {}, 0
+    watcher = Watcher(options.folder, options.out)
     print("Nobody in view for 10 seconds, please.", flush=True)
     end = time.time() + options.minutes * 60
     try:
         while time.time() < end:
-            for path in sorted(folder.glob("camera-*.jpg")):
-                name = path.stem.removeprefix("camera-")
-                try:
-                    changed = path.stat().st_mtime
-                    if times.get(name) == changed:
-                        continue
-                    picture = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
-                except OSError:
-                    continue  # Being replaced; the next one comes in a second.
-                if picture is None:
-                    continue
-                times[name] = changed
-                sizes[name] = [picture.shape[1], picture.shape[0]]
-                if name not in empty:
-                    first.setdefault(name, []).append(picture)
-                    if len(first[name]) == 8:
-                        empty[name] = np.median(np.array(first.pop(name)), axis=0).astype(np.uint8)
-                        cv2.imwrite(str(out / f"empty-{name}.jpg"), empty[name])
-                        print(f"{name} knows the empty field.", flush=True)
-                    continue
-                history = recent.setdefault(name, [])
-                history.append((find_person(picture, empty[name]), picture))
-                del history[:-STILL]
-            standing = {}
-            for name, history in recent.items():
-                sights = [sight for sight, _ in history]
-                if len(sights) < STILL or any(sight is None for sight in sights):
-                    continue
-                whole = all(head is not None for _, head in sights)
-                points = np.array([[foot, head if whole else foot] for foot, head in sights])
-                tall = (points[:, 0, 1] - points[:, 1, 1]).mean() if whole else points[:, 0, 1].mean()
-                if np.abs(points - np.median(points, axis=0)).max() < 0.04 * tall + 2:
-                    foot, head = np.median(points, axis=0)
-                    standing[name] = foot, head if whole else None, tall
-            moved = [n for n in standing if n in current and
-                     np.linalg.norm(standing[n][0] - current[n][0]) > 0.15 * standing[n][2] + 4]
-            fresh = [n for n in standing if n not in current]
-            if standing and (not current or moved):
-                spot, current, fresh = spot + 1, {}, list(standing)
-            for name in fresh:
-                current[name] = standing[name]
-                foot, head = (None if point is None else point.tolist() for point in standing[name][:2])
-                sightings.append({"camera": name, "spot": spot, "foot": foot, "head": head})
-                marked = recent[name][-1][1].copy()
-                for point in filter(None, (foot, head)):
-                    cv2.circle(marked, tuple(int(v) for v in point), 6, (0, 0, 255), 2)
-                cv2.imwrite(str(out / f"spot-{spot:02d}-{name}.jpg"), marked)
-            if fresh:
-                (out / "person.json").write_text(json.dumps({"sizes": sizes, "sightings": sightings}, indent=1))
-                print(f"Place {spot}: seen by {', '.join(current)}", flush=True)
+            for text in watcher.step():
+                print(text, flush=True)
+                if watcher.sightings:
+                    (watcher.out / "person.json").write_text(
+                        json.dumps({"sizes": watcher.sizes, "sightings": watcher.sightings}, indent=1))
             time.sleep(0.1)
     except KeyboardInterrupt:
         pass

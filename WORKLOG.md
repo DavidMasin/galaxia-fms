@@ -3206,3 +3206,15 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-26: Cameras that are easy to add, start by themselves and recover
+
+David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one program
+(`galaxia-camera`) that is set up once in a page (localhost:8793): it starts at sign-in from its own folder, finds the
+receiver by a UDP question (only on 10.0.100.x without asking, and then always the same one by its ID), uses what is
+plugged in, and restarts what fails. A hung camera is back in about 6 seconds, before 23. New kinds: network cameras, the
+Raspberry Pi's own camera, simulated ones (`galaxia-camera demo`). A Pi's card is made in one step (`card`), and the Pi
+watches its network, power and itself, as one had dropped off that day with no trace. The receiver remembers the cameras,
+with labels, and says why one is missing; a camera whose picture shifts, or that turns up on another port, is to be
+checked, as the measured places hang on it. The positions are measured in a page (`positions/measure.py`). Tests:
+camera/*_test.go, positions/test_measure.py. Nothing of this has met the real cameras, the real Pi or the field PC yet.

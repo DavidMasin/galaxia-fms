@@ -136,7 +136,7 @@ func (sender *Sender) Run(ctx context.Context) {
 // retryAfter is quick at first and slower for a camera that has been away for long.
 func retryAfter(failures, tries int) time.Duration {
 	rounds := failures / max(tries, 1)
-	return min(time.Duration(2+3*rounds)*time.Second, 20*time.Second)
+	return min(time.Duration(1+3*rounds)*time.Second, 20*time.Second)
 }
 
 // explain turns what ffmpeg says into a state and a sentence for people.
@@ -194,6 +194,13 @@ func (watch *watch) frozen(picture []byte) bool {
 	return true
 }
 
+const (
+	// Some cameras take long to open.
+	firstPictureWithin = 20 * time.Second
+	// Once they come, there is one every second, and a match is too short to wait long for one that hangs.
+	nextPictureWithin = 5 * time.Second
+)
+
 func (sender *Sender) capture(ctx context.Context, way input, queues []chan []byte, watch *watch) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -237,12 +244,12 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 		waitForProducer()
 		return 0, err
 	}
-	// A camera pulled out can leave ffmpeg waiting for ever.
-	watchdog := time.AfterFunc(20*time.Second, cancel)
+	// A camera that hangs or is pulled out can leave ffmpeg waiting for ever.
+	watchdog := time.AfterFunc(firstPictureWithin, cancel)
 	defer watchdog.Stop()
 	count, frozen := 0, false
 	readErr := splitPictures(output, func(picture []byte) {
-		watchdog.Reset(20 * time.Second)
+		watchdog.Reset(nextPictureWithin)
 		if count == 0 {
 			sender.setState(StateLive, "")
 		}

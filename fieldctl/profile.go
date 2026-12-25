@@ -47,6 +47,8 @@ type Profile struct {
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// A network folder on this computer, set on the Network tab. See share.go.
 	Share ShareSettings `yaml:"share,omitempty" json:"share"`
+	// How the app signs in to the robot, to choose which devices can reach it. See robotaccess.go.
+	RobotLogin RobotLogin `yaml:"robot_login,omitempty" json:"-"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.

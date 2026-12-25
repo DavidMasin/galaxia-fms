@@ -1,0 +1,13 @@
+[Unit]
+Description=The list of devices that can reach the robot
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/galaxia-sc-access --start
+ExecStop=/usr/local/sbin/galaxia-sc-access --stop
+
+[Install]
+WantedBy=multi-user.target

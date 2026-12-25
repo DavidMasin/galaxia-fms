@@ -21,6 +21,12 @@ func FirstBoot() []byte {
 	return unixLines(script)
 }
 
+// File is one file of the kit, such as sbin/galaxia-sc-access, for the field app to put on a robot.
+func File(name string) ([]byte, error) {
+	content, err := files.ReadFile(name)
+	return unixLines(content), err
+}
+
 // Archive packs the kit as a .tar.gz laid out the way install.sh expects, with agent, the voltage program built
 // for the Pi, as bin/galaxia-sc-agent.
 func Archive(agent []byte) ([]byte, error) {

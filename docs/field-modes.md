@@ -590,6 +590,27 @@ delete. The app makes both accounts (hidden from the sign-in screen, passwords m
 the write account's password. **Stop sharing** takes the share and the firewall rule away and turns the accounts
 off; the folder and its files stay. It needs the field app running as administrator.
 
+### Who can reach the robot
+
+In normal mode every device on the field network can reach the robot: drive it, deploy code to it, open its pages.
+**Who can reach the robot** at the top of the Network tab limits that to devices you choose. It shows the ones on the
+list and the ones nearby; **Allow** and **Remove** move a device between them, and **Switch the list on** puts it in
+force. The robot itself holds the list, by MAC address, in its firewall, so it also holds after a restart and while
+this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#who-can-reach-the-robot)).
+
+- It needs the robot on, the field in normal mode, and your team number on the Radio tab. The robot is a SystemCore
+  image; the first time, **Set the robot up** puts the program that keeps the list on it, over SSH.
+- This computer goes on the list by itself as `Field-PC` and stays there, since the app changes the list through it.
+- Switching on is a trial: the app makes a new connection to the robot through the list, and only when that works does
+  the robot keep the list on. Otherwise it is off again within a minute.
+- The robot has to see each device's own MAC address. The app compares the address the robot sees for this computer with
+  its real one, and does not switch the list on when the radios hide it. In FMS mode they always do.
+- A removed device is cut off at once, also one that is driving. A USB cable to the robot always works.
+
+The app signs in as `systemcore` with the image's own password, and asks for the password if that was changed. The
+login and the robot's host key are kept under `robot_login` in `galaxia-field.yaml`. Only this computer's own window
+can open the panel.
+
 ## A mock SystemCore as the robot
 
 A Raspberry Pi 5 with the FIRST SystemCore image stands in for a SystemCore in every mode once it has the kit in

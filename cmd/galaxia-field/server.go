@@ -96,6 +96,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("GET /api/robot-access", s.local(s.robotAccessHandler))
+	mux.HandleFunc("POST /api/robot-access", s.local(s.robotAccessHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -382,6 +384,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 	delete(plain, "key")
 	// The shared folder, with its passwords, is the Network tab's.
 	delete(plain, "share")
+	delete(plain, "robot_login")
 	for _, section := range []string{"radio", "switch", "fms"} {
 		if values, ok := plain[section].(map[string]any); ok {
 			for _, secret := range []string{"password", "enable", "token"} {
@@ -454,6 +457,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.RobotLogin = s.profile.RobotLoginSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":
@@ -915,6 +919,39 @@ func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("The internet was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
 	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
+}
+
+// robotAccessHandler reads which devices can reach the robot, and with a POST changes it first:
+// {"action": "add", "name": "Davids-laptop", "mac": "..."}; see fieldctl.RobotAccessRequest.
+func (s *server) robotAccessHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotAccessRequest
+	if r.Method == http.MethodPost {
+		if err := readJson(r, &request); err != nil || request.Action == "" {
+			writeError(w, http.StatusBadRequest, "the request does not read")
+			return
+		}
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	before := s.profile.RobotLoginSettings()
+	view, err := s.controller.RobotAccess(ctx, request)
+	if s.profile.RobotLoginSettings() != before {
+		s.mutex.Lock()
+		saveErr := s.profile.Save()
+		s.mutex.Unlock()
+		if saveErr != nil {
+			log.Printf("Could not save the robot's login: %v", saveErr)
+		}
+	}
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if request.Action != "" {
+		log.Printf("Who can reach the robot: %s %s %s", request.Action, request.Name, request.Mac)
+	}
+	writeJson(w, http.StatusOK, view)
 }
 
 // shareGetHandler is the shared folder's settings with its accounts' passwords, for this computer's own window.

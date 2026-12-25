@@ -147,6 +147,8 @@ type Controller struct {
 	// The network map; see networkmap.go.
 	network networkState
 	share   shareState
+	// One look at or change to who can reach the robot at a time; see robotaccess.go.
+	robotMutex sync.Mutex
 	// What the field is trying to reach; see links.go.
 	links links
 	// How that went over the whole event; see health.go.

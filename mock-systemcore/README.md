@@ -227,6 +227,89 @@ Pi's default route goes through it and names are looked up at the field PC, 10.0
 a network of its own, the router does not answer, and both come off again within about fifteen seconds. The
 robot's own address, 10.TE.AM.2, is never touched.
 
+## Driving the robot from home
+
+Someone at home can drive the robot with their own Driver Station, over a private connection made by
+[Tailscale](https://tailscale.com). Their computer reaches the robot at 10.TE.AM.2 as if it were in the room: the
+Driver Station, dashboards and code deploy. It works with the field in **normal mode** and the
+[robot's internet](#internet-on-the-robot) on.
+
+**Somebody must be beside the robot the whole time**, with a hand near its main breaker. The person at home cannot
+see everything around the robot, and the stop panel of the driver station app at the field does not reach a Driver
+Station at home. The connection is off until somebody beside the robot switches it on, it goes off by itself (after
+two hours, or at a restart of the robot), and while it is off nobody can get in. Ask whoever runs the network the
+robot's internet comes from before the first time: this is a way in from outside, though only to the robot.
+
+**Once, beside the robot:**
+
+1. Make a free account at https://tailscale.com.
+2. On a computer on the robot's network, double-click `drive-from-home.cmd` in this folder and choose **1**.
+3. Choose **2**. It shows a link: open it and sign in with that account.
+4. On https://login.tailscale.com/admin/machines open the robot, choose **Edit route settings** and tick
+   10.TE.AM.2/32. In the same menu choose **Disable key expiry**.
+5. For another person, use **Invite external users** on the Users page. Whoever is in the account can reach the robot
+   while it is on, so take people out again there. (Tailscale's "share" of one machine leaves the route out.)
+
+**Once, at home:** install Tailscale from https://tailscale.com/download, sign in, and install the same Driver Station
+version as at the field.
+
+**Each time:**
+
+1. Beside the robot: close the Driver Station there, start a video call that shows the robot, double-click
+   `drive-from-home.cmd` and choose **2**.
+2. At home: check that Tailscale says Connected, open the Driver Station and set the team number. If it does not
+   find the robot, try `ping 10.TE.AM.2` first, then give the Driver Station that address in place of the team number.
+3. Try it with the robot on blocks first, and drive slowly: the video is behind the robot by up to a second.
+4. To stop: disable at home, or choose **3** beside the robot. When in doubt, the main breaker.
+
+Do not run Tailscale on the driver station computer at the field: it would send the robot's packets out over the
+internet and back.
+
+**If the connection drops,** no Driver Station packets arrive, and the image's Driver Station link has its own timeout
+that disables the robot. Check it on blocks the first time: enable, switch the home computer's Wi-Fi off, and see
+the motors stop.
+
+**If the robot cannot reach Tailscale,** the network behind the field's router may block it, as wired school networks
+can. Open https://controlplane.tailscale.com/key?v=100 on a computer behind that router: a line of text means it is
+let through, a page that never loads means it is blocked. Whoever runs the network can allow it
+([what it needs](https://tailscale.com/kb/1082/firewall-ports)), which gives the least delay. If the field computer is
+also on a Wi-Fi that does let Tailscale through, **and the people who run that Wi-Fi agree**, start `galaxia-relay.exe`
+on the field computer, wait for READY, and switch the robot on as usual: it finds the relay by itself. Only the robot
+can use the relay, only for Tailscale's servers. Everything then goes by way of those servers, so the robot reacts
+later. Closing the relay's window cuts the driver off too.
+
+On the robot itself the commands are `sudo galaxia-sc remote on [minutes]`, `off` and `status`. The Tailscale program
+runs on the robot, not on a computer beside it, because the robot answers a Driver Station at the address its
+packets come from, and a relay would replace that address with its own.
+
+## Who can reach the robot
+
+| From | Without the list | With the list on |
+|---|---|---|
+| A device on the field network or its Wi-Fi, normal mode | Yes, with a 10.TE.AM.x address | Only if it is on the list |
+| The team's driver station in FMS mode | Yes | Only if it is on the list |
+| Another team's station, or the field devices, in FMS mode | No: another VLAN | No |
+| Somebody at home | Only while `galaxia-sc remote` is on, with your Tailscale account | The same: the list does not cover it |
+| A USB cable to the robot | Yes | Yes: the way back in after a mistake |
+| Galaxia FMS (10.0.100.5) | Yes | Only the battery voltage and ping |
+
+"Reach" means everything on the robot: driving, code deploy, SSH, dashboards and web pages. The devices are known by
+their MAC address. One can be faked by somebody who knows it, so keep the field Wi-Fi's password to your team too.
+
+**In the field app:** Network tab, **Who can reach the robot** (see
+[field-modes.md](../docs/field-modes.md#who-can-reach-the-robot)). It sets the robot up too.
+
+**Without the field app:** double-click `robot-access.cmd` on a computer on the robot's network. Its menu shows the list and the
+devices nearby, adds and removes one, and switches the list on and off. Add the computer you are on first, and every
+driver station you use, with the adapter it uses for the field: a laptop's Wi-Fi and its Ethernet have a MAC address each.
+
+**On the robot:** `galaxia-sc access` shows the list, and `sudo galaxia-sc access nearby`, `add NAME DEVICE`,
+`remove NAME`, `on` and `off` change it. A removed device is cut off at once: do not remove the one that is driving.
+Switching it on is a trial until you type KEEP: if you locked yourself out, it goes off again after a minute.
+
+A phone or tablet may use another MAC address on each Wi-Fi ("Private Wi-Fi Address"). Set it to Fixed for the
+field's Wi-Fi.
+
 ## Battery voltage
 
 The FMS takes each robot's voltage from its Driver Station, and the Driver Station takes it from the controller. A
@@ -301,6 +384,8 @@ five buses are virtual.
     galaxia-sc-setup.exe        prepares an image or a card (in the release zip; source in cmd/galaxia-sc-setup)
     firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
+    robot-access.cmd, .ps1      chooses which devices can reach the robot, from Windows
+    drive-from-home.cmd, .ps1   lets someone drive the robot from home, from Windows
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc
     sbin/galaxia-sc             check, status, team, apply, voltage, logs

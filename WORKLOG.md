@@ -3174,3 +3174,16 @@ David's first walk in the tent: his place was right within about 11 cm, but a ra
 Pi's camera saw him from behind, cut off, and guessed his arms wrong with fair scores, and all cameras were averaged. Now
 the largest group of cameras that agree counts, and arms at a picture's edge are left out. Gestures are also read at
 about 3 pictures a second, and on Windows the graphics card is used. Test: test_a_camera_that_guesses_the_arms_wrong.
+
+Later the same day: his raised hand was above the top of both field PC pictures, so there the upper arm alone tells that
+it is up (test_a_raised_hand_above_the_picture). The search for objects uses OpenCV instead of numpy (3 times faster,
+same result) and runs beside the person finder, as does drawing the page's pictures.
+
+And in the first test with the real robot: whatever stood still for 20 s became a part of the floor, so a waiting robot
+was lost and a box that was put down was no longer in the way. Now only bare floor that the robot or a person
+hid at the start is taken into the floor. Tests: class Standing.
+
+Later the same evening the robot was drawn 2 m and 28 degrees away from where it stood: the spot it had left was taken
+for the robot and pulled the place and the direction along. Now what stays put while the robot drives is never used, a
+direction that no longer fits starts the search again, so does a lost robot that is driven on, and a small jump of the
+gyro is noticed. The page takes up to 100 corners of the area and says what is wrong with them.

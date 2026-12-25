@@ -37,7 +37,8 @@ stops when it loses the person, the robot, a camera or the connection. It stays 
    the drawing once: *Copy map as JSON* in the drawing app, then *Change the drawing* here. The cameras tie the two
    together, so at least two of them have to be on the drawing under the same names.
 4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
-   the program started is **not** seen as being in the way, so leave it out.
+   the program started is **not** seen as being in the way, so leave it out. What is put down later is in the way for as
+   long as it is there. After you clear something off the floor, start the program again, so that it learns the floor.
 5. **The robot's program.** Put [robot/CameraDrive.kt](robot/CameraDrive.kt) in `src/main/kotlin/frc/robot/lib/`, and
    call it in `RobotContainer`:
 

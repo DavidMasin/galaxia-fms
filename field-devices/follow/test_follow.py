@@ -7,11 +7,12 @@ import unittest
 import numpy as np
 
 import drive
+import follow
 import people as p
 import pretend
 import voice
 from brain import Brain
-from robot import Things, turned
+from robot import Finder, Things, turned
 
 
 class Field:
@@ -139,6 +140,96 @@ class Robot(unittest.TestCase):
         field.own = field.own + 3
         field.run(0.1)
         self.assertFalse(field.brain.finder.found)
+
+
+class Standing(unittest.TestCase):
+    def test_waits_a_minute_and_goes_on(self):
+        body = pretend.Body((2.6, 1.5), looks=math.pi)
+        field = Field((-2.5, -1.5), bodies=[body])
+        field.find_robot()
+        field.brain.heard(field.now, "follow")
+        field.run(70)
+        self.assertLess(field.brain.finder.unseen(field.now)[0], 1)
+        before = field.place
+        field.script = walk(body, (-0.3, -0.5))
+        field.run(8)
+        self.assertGreater(np.linalg.norm(field.place - before), 0.4, field.brain.says)
+        self.assertLess(field.error()[0], 0.25)
+
+    def test_a_box_stays_in_the_way(self):
+        camera = pretend.CAMERAS["one"]
+        things, empty = Things(camera), pretend.floor_picture(camera)
+        for i in range(600):
+            picture = empty.copy()
+            if i > 20:
+                pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
+            seen = things(i * 0.1, picture, [], 0.42)
+        self.assertEqual(len(seen), 1)
+
+    def test_floor_under_a_person_at_the_start(self):
+        camera = pretend.CAMERAS["one"]
+        for box in False, True:
+            body, random = pretend.Body((-1.0, -1.0)), np.random.default_rng(0)
+            things, empty = Things(camera), pretend.floor_picture(camera)
+            for i in range(120):
+                picture, bodies = empty.copy(), []
+                if i < 40:
+                    pretend.draw_body(picture, body, camera)
+                    bodies = [body.seen_by(camera, 1, random)]
+                    self.assertIsNotNone(bodies[0])
+                elif box:
+                    pretend.draw_box(picture, camera, np.array([-1.0, -1.0]), 0.3, 0.3, 0.5, (40, 90, 140))
+                if i == 45:
+                    self.assertTrue(seen)
+                seen = things(i * 0.1, picture, bodies, 0.42)
+            self.assertEqual(bool(seen), box)
+
+
+class Lost(unittest.TestCase):
+    def test_moved_while_it_could_not_tell(self):
+        """Lifted and turned by hand, or its gyro set to zero: its own idea of the field is wrong from then on."""
+        field = Field((-1.5, -1.0))
+        field.find_robot()
+        field.run(3)
+        field.place, field.turn = field.place + (1.8, 0.4), field.turn + 0.42
+        field.run(1)
+        field.find_robot()
+        field.hand = None
+        field.run(1)
+        self.assertLess(field.error()[0], 0.25)
+        self.assertLess(field.error()[1], 0.15)
+
+    def test_a_button_that_sets_the_gyro(self):
+        field = Field((-1.5, -1.0))
+        field.find_robot()
+        field.hand = (0, 0, 2.0)
+        field.run(2)
+        self.assertTrue(field.brain.finder.found)
+        field.own_turn += 0.25
+        field.run(0.1)
+        self.assertFalse(field.brain.finder.found)
+
+    def test_an_empty_spot_does_not_pull_it(self):
+        finder = Finder()
+        finder.turn, finder.shift = 0.0, np.zeros(2)
+        for i in range(400):
+            now, x = i * 0.05, max(0, i - 100) * 0.002
+            finder.odometry(now, x, 0.0, 0.0)
+            if i > 10:
+                finder.things(now, "one", [(np.zeros(2), 0.8, False)])
+        self.assertLess(abs(finder.pose()[0][0] - x), 0.35)
+        self.assertGreater(finder.unseen(now)[1], 0.1)
+
+
+class Area(unittest.TestCase):
+    def test_corners(self):
+        ring = [[math.cos(a) * 2, math.sin(a) * 2] for a in np.linspace(0, math.tau, 40, endpoint=False)]
+        follow.check_area(ring)
+        follow.check_area([[0, 0], [4, 0], [4, 4], [2, 1], [0, 4]])
+        for wrong, why in ((ring[:2], "at least three"), (ring * 3, "100 is the most"),
+                           ([[0, 0], [4, 4], [4, 0], [0, 4]], "crosses itself")):
+            with self.assertRaisesRegex(ValueError, why):
+                follow.check_area(wrong)
 
 
 class Whole(unittest.TestCase):
@@ -333,6 +424,47 @@ class Pointing(unittest.TestCase):
             self.assertGreater(tries, 20)
             self.assertGreater(ups, 0.9 * tries, (pace, tries))
             self.assertGreater(aims, 0.7 * tries, (pace, tries))
+
+
+    def test_a_raised_hand_above_the_picture(self):
+        """As in the tent, near a camera: the model then puts the hand at the upper edge."""
+        body = pretend.Body((0, 0))
+        body.right = "up"
+        views = []
+        for side in (-1.7, 1.7):
+            camera = pretend.camera("near", (-4, side, 3.5), (0, side / 4, 0.45), 1400)
+            points, _ = body.seen_by(camera)
+            self.assertLess(points[p.WRIST[1]][1], 0)
+            self.assertGreater(points[p.ELBOW[1]][1], 0)
+            points[:, 1] = np.maximum(points[:, 1], 0)
+            views.append((camera, points, np.full(26, 0.9)))
+        sight = p.Sight(np.zeros(2), views)
+        p.read_arms(sight, 1.75)
+        self.assertTrue(sight.arms[1].up)
+
+
+    def test_a_raised_hand_from_the_tent(self):
+        """Shoulder, elbow and wrist as the two cameras saw them, each second of a raised hand."""
+        def tent(name, x, y, heading, down, focal):
+            a, b = math.radians(heading), math.radians(down)
+            ahead = np.array([math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), -math.sin(b)])
+            return pretend.camera(name, (x, y, 3.54), np.array([x, y, 3.54]) + ahead, focal)
+        first, second = tent("one", -0.38, -3.54, -6.6, 26.7, 1485), tent("two", 0, 0, 0, 27.2, 1512)
+        joints = [p.SHOULDER[1], p.ELBOW[1], p.WRIST[1]]
+        for one, two in (([(196, 87), (156, 57), (129, 11)], [(1166, 66), (1144, 20), (1149, -13)]),
+                         ([(208, 86), (177, 42), (161, -6)], [(1169, 65), (1149, 21), (1154, -13)]),
+                         ([(206, 85), (175, 40), (163, -8)], [(1168, 66), (1150, 19), (1157, -44)]),
+                         ([(204, 86), (173, 39), (161, -8)], [(1166, 67), (1146, 21), (1152, -13)]),
+                         ([(204, 86), (173, 41), (160, -7)], [(1166, 67), (1147, 21), (1153, -13)])):
+            views = []
+            for camera, arm in ((first, one), (second, two)):
+                points, scores = np.zeros((26, 2)), np.zeros(26)
+                points[joints], scores[joints] = arm, 0.7
+                views.append((camera, points, scores))
+            for seen in (views, views[1:]):
+                sight = p.Sight(np.zeros(2), seen)
+                p.read_arms(sight, 1.83)
+                self.assertTrue(sight.arms[1].up, one)
 
 
 class Words(unittest.TestCase):

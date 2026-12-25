@@ -5,6 +5,7 @@
 """
 
 import argparse
+import concurrent.futures
 import http.server
 import json
 import math
@@ -73,15 +74,16 @@ class Program:
 
     def look(self):
         """Pictures in, people and things out, as fast as this computer can."""
-        last, bodies = {}, {}
+        last, bodies, began = {}, {}, time.monotonic()
+        workers = concurrent.futures.ThreadPoolExecutor(6)  # numpy and OpenCV let threads work at the same time.
+        drawing = {}
         while True:
             fresh = {name: news for name, video in self.videos.items()
                      if (news := video.latest()) and news[0] != last.get(name)}
             if not fresh:
-                time.sleep(0.005)
+                time.sleep(0.002)
                 continue
-            began = time.monotonic()
-            found, things = [], {}
+            found, searches = [], {}
             for name, (came, picture) in fresh.items():
                 last[name] = came
                 size = (picture.shape[1], picture.shape[0])
@@ -90,12 +92,20 @@ class Program:
                 found += [(camera, points, scores) for points, scores in bodies[name]]
                 if name not in self.things or self.things[name].whole.size != size:
                     self.things[name] = Things(camera, self.brain.finder.left_behind)
-                things[name] = self.things[name](came, picture, bodies[name], self.brain.driver.limits.radius)
+                searches[name] = workers.submit(self.things[name], came, picture, bodies[name],
+                                                self.brain.driver.limits.radius)
+            things = {name: search.result() for name, search in searches.items()}
             with self.lock:
                 self.brain.saw(max(came for came, _ in fresh.values()), found, things)
             for name, (_, picture) in fresh.items():
-                self.drawn[name] = self.draw(name, picture, bodies[name], things[name])
-            self.speed += 0.1 * (1 / max(time.monotonic() - began, 1e-3) - self.speed)
+                if name in drawing and not drawing[name].done():
+                    continue  # The page can miss a picture; the robot cannot wait for it.
+                if name in drawing:
+                    drawing[name].result()  # So that a fault in it is not hidden.
+                drawing[name] = workers.submit(self.show, name, picture, bodies[name], things[name])
+            now = time.monotonic()
+            self.speed += 0.1 * (1 / max(now - began, 1e-3) - self.speed)
+            began = now
 
     def steer(self, link):
         """Fifty times a second, whatever the cameras do."""
@@ -132,6 +142,9 @@ class Program:
             self.voice = f"off: {problem}"
 
     # --- The page ---
+
+    def show(self, name, picture, bodies, things):
+        self.drawn[name] = self.draw(name, picture, bodies, things)
 
     def draw(self, name, picture, bodies, things):
         picture = picture.copy()
@@ -211,8 +224,7 @@ class Program:
                 if np.isnan(spot).any():
                     raise ValueError("One of the corners is not on the floor.")
                 corners.append(spot[:2].round(3).tolist())
-            if not 3 <= len(corners) <= 20:
-                raise ValueError("Mark at least three corners.")
+            check_area(corners)
             with self.lock:
                 self.brain.driver.wait()
                 self.brain.driver.area = np.array(corners)
@@ -222,6 +234,21 @@ class Program:
             self.map_path.write_text(json.dumps(checked_map(what["map"]), indent=2))
         else:
             raise ValueError("Unknown.")
+
+
+def check_area(corners):
+    if len(corners) < 3:
+        raise ValueError("Mark at least three corners.")
+    if len(corners) > 100:
+        raise ValueError(f"These are {len(corners)} corners, and 100 is the most. Press Cancel and mark only the turns.")
+    sides = list(zip(corners, corners[1:] + corners[:1]))
+
+    def left(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0
+    for i, (a, b) in enumerate(sides):
+        for c, d in sides[i + 2:len(sides) - (i == 0)]:
+            if left(a, b, c) != left(a, b, d) and left(c, d, a) != left(c, d, b):
+                raise ValueError("The outline crosses itself. Press Cancel and click the corners in order around the edge.")
 
 
 def checked_map(drawn):

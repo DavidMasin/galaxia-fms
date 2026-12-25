@@ -168,14 +168,44 @@ def read_arms(sight, height):
     sight.arms = tuple(read_arm(sight.views, side, height) for side in (0, 1))
 
 
+def agreeing(views, joints, height):
+    """(the views that see these points in the same places, those places in the world or None)
+
+    A camera that sees somebody from behind, or only partly, can guess an arm wrong with good scores. So the largest
+    group of cameras that agree counts, and where no two agree, the one that is surest."""
+    joints = list(joints)
+    seeing = [view for view in views if min(view[2][joints]) >= SURE and in_picture(view[0], view[1][joints])]
+    best = None
+    for size in range(len(seeing), 1, -1):
+        for group in itertools.combinations(seeing, size):
+            places = [meet([(camera.position, camera.rays(points[joint])[0]) for camera, points, _ in group])
+                      for joint in joints]
+            if any(place is None for place in places):
+                continue
+            wrong = 0
+            for camera, points, _ in group:
+                pixels, depth = camera.project(places)
+                away = np.linalg.norm(pixels - points[joints], axis=1) * depth / camera.focal  # In metres.
+                wrong = max(wrong, away.max()) if (depth > 0.3).all() else math.inf
+            if wrong < 0.06 * height and (best is None or wrong < best[0]):
+                best = wrong, list(group), places
+        if best:
+            return best[1], best[2]
+    return sorted(seeing, key=lambda view: -min(view[2][joints]))[:1], None
+
+
+def in_picture(camera, points, margin=0.01):
+    """Whether the points are inside, as the model puts what is cut off at the picture's edge."""
+    edge = margin * camera.size[0]
+    return bool((points > edge).all() and (points < np.array(camera.size) - edge).all())
+
+
 def read_arm(views, side, height):
     joints = (SHOULDER[side], ELBOW[side], WRIST[side])
-    seeing = [(camera, points) for camera, points, scores in views if min(scores[list(joints)]) >= SURE]
+    seeing, together = agreeing(views, joints, height)
     if not seeing:
         return Arm()
-    together = [meet([(camera.position, camera.rays(points[joint])[0]) for camera, points in seeing])
-                for joint in joints]
-    if all(joint is not None for joint in together):
+    if together:
         shoulder, elbow, wrist = together
         reach = np.linalg.norm(wrist - shoulder)
         bones = np.linalg.norm(elbow - shoulder) + np.linalg.norm(wrist - elbow)
@@ -183,16 +213,16 @@ def read_arm(views, side, height):
             return Arm()
         choices = [(shoulder, (wrist - shoulder) / reach)]
     else:
-        choices = straight_arms(*seeing[0], joints, height)
+        choices = straight_arms(*seeing[0][:2], joints, height)
     if any(direction[2] > math.cos(math.radians(38)) for _, direction in choices):
         return Arm(up=True)
     # To one camera, a hanging arm and one that points towards the camera can look the same. Hanging is far more common.
     if any(direction[2] < -math.cos(math.radians(28)) for _, direction in choices):
         return Arm()
-    arm = reach if all(joint is not None for joint in together) else ARM * height  # Measured, where it can be.
+    arm = reach if together else ARM * height  # Measured, where it can be.
     spots = []
     for shoulder, direction in choices:
-        spot = pointed_spot(views, shoulder, shoulder + direction * (arm + HAND * height), height)
+        spot = pointed_spot(seeing, views, shoulder, shoulder + direction * (arm + HAND * height), height)
         if spot is not None:
             spots.append(spot)
     if not spots:
@@ -225,12 +255,13 @@ def straight_arms(camera, points, joints, height):
     return result
 
 
-def pointed_spot(views, shoulder, finger, height):
+def pointed_spot(seeing, views, shoulder, finger, height):
     """(how much ahead of the body it is, the spot on the floor) on the line from the eyes over the fingertip."""
-    eyes = [(camera.position, camera.rays(points[NOSE])[0]) for camera, points, scores in views if scores[NOSE] >= SURE]
-    eye = meet(eyes)
-    if eye is None:
-        camera, points, scores = views[0]
+    _, eyes = agreeing(views, [NOSE], height)
+    if eyes:
+        eye = eyes[0]
+    else:
+        camera, points, scores = seeing[0]
         eye = shoulder + [0, 0, (EYE_HEIGHT - SHOULDER_HEIGHT) * height]
         neck = camera.at_height(points[NECK], SHOULDER_HEIGHT * height)[0] if scores[NECK] >= SURE else None
         if neck is not None and not np.isnan(neck).any():
@@ -277,11 +308,11 @@ class Person:
         if heights:
             self.height += 0.1 * (float(np.mean(heights)) - self.height)
         read_arms(sight, self.height)
-        self.ups = [up for up in self.ups if now - up[0] < 1.5] + [(now, sum(arm.up for arm in sight.arms))]
+        self.ups = [up for up in self.ups if now - up[0] < 2] + [(now, sum(arm.up for arm in sight.arms))]
         spots = [arm.points_at for arm in sight.arms if arm.points_at is not None]
         if len(spots) == 1:  # Both arms at once say nothing.
             self.aims.append((now, spots[0]))
-        self.aims = [aim for aim in self.aims if now - aim[0] < 1.5]
+        self.aims = [aim for aim in self.aims if now - aim[0] < 2]
         if not self.aims:
             self.used = False
 
@@ -292,8 +323,10 @@ class Person:
     def hand_up(self, now, hold=0.8):
         """One hand held up. A picture now and then in which it is missed does not matter."""
         recent = [count for when, count in self.ups if now - when <= hold]
+        if len(recent) < 4:  # A slow computer: the last four pictures, however long they took.
+            recent = [count for _, count in self.ups[-4:]]
         # Two hands of which one is missed must not look like one.
-        return (any(now - when >= hold for when, _ in self.ups) and len(recent) >= 4 and recent[-1] == 1 and
+        return (any(now - when >= hold for when, _ in self.ups) and len(recent) >= 3 and recent[-1] == 1 and
                 all(count < 2 for _, count in self.ups) and sum(recent) >= 0.7 * len(recent))
 
     def both_up(self, now):
@@ -303,7 +336,9 @@ class Person:
     def pointing(self, now, hold=0.9):
         """The spot they point at steadily, or None."""
         recent = [aim for aim in self.aims if now - aim[0] <= hold + 0.2]
-        if len(recent) < 4 or now - recent[-1][0] > 0.4 or recent[-1][0] - recent[0][0] < 0.75 * hold:
+        if len(recent) < 4:
+            recent = self.aims[-4:]
+        if len(recent) < 3 or now - recent[-1][0] > 0.4 or recent[-1][0] - recent[0][0] < 0.75 * hold:
             return None
         spots = np.array([spot for _, spot in recent])
         middle = np.median(spots, axis=0)

@@ -112,7 +112,7 @@
       const age = now - dot.seen;
       if (age > 1500) { dots.delete(number); continue; }
       // Glides to the newest place: pictures come a few times a second, the screen draws 60.
-      const step = 1 - Math.exp(-(now - dot.drawn) / 120);
+      const step = 1 - Math.exp(-(now - dot.drawn) / 60);
       dot.drawn = now;
       dot.at = dot.at.map((v, i) => v + (dot.to[i] - v) * step);
       if (!dot.way.length || Math.hypot(dot.at[0] - dot.way.at(-1).x, dot.at[1] - dot.way.at(-1).y) > .08) {

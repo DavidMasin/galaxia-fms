@@ -304,6 +304,37 @@ class Pointing(unittest.TestCase):
         self.assertEqual(hung, 0)
 
 
+    def test_a_camera_that_guesses_the_arms_wrong(self):
+        """Beside two cameras that are right, as the one behind somebody in the tent."""
+        cameras = [*pretend.CAMERAS.values(), pretend.camera("back", (4.5, 3.5, 2.5), (0, 0, 0), 900)]
+        for pace in (0.12, 0.35):  # Between two pictures: a fast computer, and a slow one.
+            random, ups, aims, tries = np.random.default_rng(5), 0, 0, 0
+            for _ in range(60):
+                place = random.uniform([-1.5, -0.8], [1.5, 0.8])
+                turn = random.uniform(-math.pi, math.pi)
+                spot = place + 1.8 * np.array([math.cos(turn), math.sin(turn)])
+                body = pretend.Body(place, turn, 1.8)
+                results = []
+                for arm in ("up", spot):
+                    person = p.People()
+                    for i in range(round(2 / pace)):
+                        body.right = arm
+                        seen = [(c, *s) for c in cameras[:2] if (s := body.seen_by(c, 1.5, random))]
+                        body.right = "hang"
+                        seen += [(c, *s) for c in cameras[2:] if (s := body.seen_by(c, 1.5, random))]
+                        person.update(i * pace, seen)
+                    results.append((person.all[0], i * pace, len(seen)))
+                if min(count for *_, count in results) < 3:
+                    continue
+                tries += 1
+                ups += results[0][0].hand_up(results[0][1])
+                aim = results[1][0].pointing(results[1][1])
+                aims += aim is not None and np.linalg.norm(aim - spot) < 0.6
+            self.assertGreater(tries, 20)
+            self.assertGreater(ups, 0.9 * tries, (pace, tries))
+            self.assertGreater(aims, 0.7 * tries, (pace, tries))
+
+
 class Words(unittest.TestCase):
     def test_understand(self):
         say = lambda text, sure=0.95: voice.understand([(word, sure) for word in text.split()])

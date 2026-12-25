@@ -43,7 +43,8 @@ the receiver. A RealSense works as a colour camera, in a USB 3 port.
 ## When something is wrong
 
 The camera page and the setup page say it in a sentence: not plugged in, used by another program, its computer is not
-heard from, too little power for the Pi. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
+heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
+from its cameras to the firewall, and says what to do. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
 `sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
 `galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
 

@@ -123,6 +123,35 @@ func checkVideo(t *testing.T, path string) (seconds float64) {
 	return float64(count) / 30
 }
 
+func TestAFilmBeginsWhenItsFirstPictureWasTaken(t *testing.T) {
+	video, start := &fragments{}, time.Now()
+	head, err := video.start(1280, 720, testConfiguration)
+	require.NoError(t, err)
+	tape := &tape{}
+	tape.times.newest(head)
+	var began time.Time
+	for i := range 200 {
+		taken := time.Duration(i) * time.Second / 20
+		piece := video.add([]frame{{at: uint64(taken.Microseconds()), data: []byte("picture")}})
+		if piece == nil {
+			continue
+		}
+		// The network holds up the second half by 0.8 seconds.
+		late := leastLate
+		if i >= 100 {
+			late += 800 * time.Millisecond
+		}
+		came := start.Add(taken + late)
+		newest, ok := tape.times.newest(piece)
+		require.True(t, ok)
+		tape.clock.came(came, newest)
+		began = tape.taken(came, piece)
+	}
+	// The newest picture is held back, so the last piece has the one before it.
+	assert.WithinDuration(t, start.Add(198*time.Second/20), began, 60*time.Millisecond)
+	assert.Equal(t, start, tape.taken(start, []byte("not a piece")))
+}
+
 func TestFinishAPhonesVideo(t *testing.T) {
 	folder := t.TempDir()
 	const minute = 60 * ticksPerSecond

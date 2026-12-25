@@ -3244,4 +3244,7 @@ In normal mode, where the FMS runs no matches, the field app's practice timer st
 A phone's video is saved the same way; when the phone is turned, a second file goes on (tried in Chromium with its test
 camera).
 
+A film's beginning is when its first picture was taken (`taken` in `recorder.go`, by `late.go`), so the cameras are in step
+and the marks are right also when a video comes late.
+
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

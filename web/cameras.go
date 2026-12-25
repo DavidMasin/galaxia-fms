@@ -47,7 +47,8 @@ type reportedCamera struct {
 	Video    bool      `json:"video"`
 	State    string    `json:"state,omitempty"`
 	Problem  string    `json:"problem,omitempty"`
-	Check    string    `json:"check,omitempty"` // Why somebody should look whether it still sees what it should.
+	Warning  string    `json:"warning,omitempty"` // What does not go well though it is live, such as a late video.
+	Check    string    `json:"check,omitempty"`   // Why somebody should look whether it still sees what it should.
 }
 
 func (camera *reportedCamera) missing() bool {
@@ -142,7 +143,8 @@ func (report *cameraReport) check() error {
 		if net.ParseIP(camera.From) == nil {
 			camera.From = ""
 		}
-		for _, text := range []*string{&camera.Label, &camera.Computer, &camera.State, &camera.Problem, &camera.Check} {
+		for _, text := range []*string{&camera.Label, &camera.Computer, &camera.State, &camera.Problem, &camera.Warning,
+			&camera.Check} {
 			shorten(text)
 		}
 	}

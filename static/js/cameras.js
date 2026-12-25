@@ -53,6 +53,9 @@ const Cameras = (function () {
       details.push("last picture at " + new Date(camera.last_seen).toLocaleTimeString());
     }
     $("<div class='small text-secondary text-break'></div>").text(details.join(" · ")).appendTo(body);
+    if (camera.live && camera.warning) {
+      $("<div class='small text-warning-emphasis text-break'></div>").text(camera.warning).appendTo(body);
+    }
     if (camera.live && camera.check) {
       $("<div class='small text-warning-emphasis text-break'></div>").text("Check what it sees: " + camera.check)
         .appendTo(body);

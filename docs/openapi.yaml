@@ -1114,6 +1114,7 @@ components:
               video: {type: boolean, description: "It sends live video, and not only pictures"}
               state: {type: string, description: "live, off when somebody turned it off, or what is wrong"}
               problem: {type: string}
+              warning: {type: string, description: "What does not go well though it is live, such as a late video"}
               check: {type: string, description: Why somebody should look whether it still sees what it should}
         recordings:
           type: array

@@ -326,12 +326,14 @@ func (controller *Controller) trackCameras(clients *FmsClients) {
 						computer+" waits for its pictures")
 					switch {
 					case !receiver.Live:
-						link.off("Not known while the computer that collects the pictures does not report", now)
+						link.off("Not known while the camera program does not report", now)
 					case camera.Live:
 						link.report(nil, false, now)
 						link.Detail = fmt.Sprintf("%d × %d", camera.Width, camera.Height)
 						if camera.Check != "" {
 							link.Detail = "Check what it sees. " + camera.Check
+						} else if camera.Warning != "" {
+							link.Detail = camera.Warning
 						}
 					case camera.State == "off":
 						link.off("Turned off", now)

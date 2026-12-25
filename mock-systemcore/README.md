@@ -296,7 +296,10 @@ packets come from, and a relay would replace that address with its own.
 "Reach" means everything on the robot: driving, code deploy, SSH, dashboards and web pages. The devices are known by
 their MAC address. One can be faked by somebody who knows it, so keep the field Wi-Fi's password to your team too.
 
-**From Windows:** double-click `robot-access.cmd` on a computer on the robot's network. Its menu shows the list and the
+**In the field app:** Network tab, **Who can reach the robot** (see
+[field-modes.md](../docs/field-modes.md#who-can-reach-the-robot)). It sets the robot up too.
+
+**Without the field app:** double-click `robot-access.cmd` on a computer on the robot's network. Its menu shows the list and the
 devices nearby, adds and removes one, and switches the list on and off. Add the computer you are on first, and every
 driver station you use, with the adapter it uses for the field: a laptop's Wi-Fi and its Ethernet have a MAC address each.
 

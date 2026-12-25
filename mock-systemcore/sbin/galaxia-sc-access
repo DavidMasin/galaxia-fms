@@ -118,6 +118,16 @@ case "${1:-status}" in
       echo "  $mac  $address${name:+  on the list: $name}"
     done
     ;;
+  report)
+    # The same for the field app (fieldctl/robotaccess.go), one fact a line. ADDRESS is the app's own, as the robot
+    # sees it: the MAC address it comes from tells the app whether the radios pass those on.
+    need_root "$@"
+    echo "access $ACCESS"
+    if is_applied; then echo "applied yes"; else echo "applied no"; fi
+    heard | awk -v address="${2:-}" '$2 == address {print "you " $1; exit}'
+    devices | sed 's/^/device /'
+    heard | sort -u | sed 's/^/near /'
+    ;;
   add)
     need_root "$@"
     name="${2:-}"

@@ -43,6 +43,8 @@ type SimulatedHardware struct {
 	// The shared folder: whether it is shared, how, and the addresses the firewall lets reach it.
 	share         *ShareSetup
 	shareFirewall []string
+	// The pretend robot's list of who can reach it.
+	robot simulatedRobot
 	// The internet through the Wi-Fi router: its routes, as set.
 	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.

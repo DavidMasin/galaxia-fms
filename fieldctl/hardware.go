@@ -58,6 +58,9 @@ type Hardware interface {
 	SetupShare(ctx context.Context, setup ShareSetup) error
 	RemoveShare(ctx context.Context, setup ShareSetup) error
 	SetShareFirewall(ctx context.Context, addresses []string) error
+	// Robot signs in to the robot at the first of the addresses that answers (robotaccess.go), and returns the login
+	// with the host key it found, when that was not known before.
+	Robot(ctx context.Context, addresses []string, login RobotLogin) (RobotShell, RobotLogin, error)
 	// The internet through the field devices' Wi-Fi router (see internet.go): turning it on or off, where this
 	// computer sends a packet for an address ("" for its own network), a name lookup on a DNS server (the number of
 	// answers), the start of a web page (a *PortalError when the network sends the browser to a login page first),

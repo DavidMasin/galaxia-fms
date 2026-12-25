@@ -174,3 +174,25 @@ func TestRadioTab(t *testing.T) {
 	// Galaxia is not running in normal mode.
 	assert.Equal(t, http.StatusBadGateway, send("POST", "/api/radio/galaxia", "").Code)
 }
+
+func TestRobotAccess(t *testing.T) {
+	s := testServer(t)
+	s.profile.RobotRadio.TeamNumber = 5987
+	s.profile.RobotLogin.Password = "robotSecret"
+	handler := s.routes()
+	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/robot-access", "10.0.100.20:5000", "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/robot-access", "127.0.0.1:5000", "localhost:8770", nil))
+	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/robot-access", "127.0.0.1:5000", "localhost:8770", nil))
+
+	// The robot's login is not sent to the setup page, and saving the setup keeps it.
+	r := httptest.NewRequest("GET", "/api/profile", nil)
+	w := httptest.NewRecorder()
+	s.profileGetHandler(w, r)
+	assert.NotContains(t, w.Body.String(), "robotSecret")
+	plain, err := json.Marshal(map[string]any{"profile": s.profile})
+	assert.Nil(t, err)
+	w = httptest.NewRecorder()
+	s.profilePostHandler(w, httptest.NewRequest("POST", "/api/profile", bytes.NewReader(plain)))
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "robotSecret", s.profile.RobotLogin.Password)
+}

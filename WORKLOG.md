@@ -3137,3 +3137,12 @@ between network namespaces: listed devices get through, others do not, and a rem
 on the robot: whether the robot radio passes each device's own MAC address on has to be checked there first.
 
 The school's Wi-Fi turned out to block Tailscale too, so the relay only works over another network (David's phone).
+
+## 2026-12-25: Choosing who can reach the robot in the field app
+
+David wants to choose on the field app rather than in `robot-access.cmd`. The Network tab has a panel, **Who can reach
+the robot**: devices nearby with their names from the map, Allow, Remove, and the list on and off. The app signs in to
+the robot over SSH, installs `galaxia-sc-access` itself, keeps the field PC on the list, and switches on only when a new
+connection gets back in through it. It also settles the open question by itself: if the robot sees the field PC under
+another MAC address, the radios hide them and the list stays off. Tested against the simulated field, and the real
+script over real SSH with a stand-in firewall. Not tried on the robot.

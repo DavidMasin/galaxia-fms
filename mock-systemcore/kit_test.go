@@ -523,6 +523,14 @@ esac`
 		assert.Contains(t, read(t, root, "log"), tool+" -w -I INPUT 1 -i eth0 -j GALAXIA_ACCESS\n")
 	}
 
+	output, err = access("APPLIED=1", "", "report", "10.59.87.20")
+	require.NoError(t, err, output)
+	assert.Equal(t, "access on\napplied yes\nyou 02:00:00:00:00:20\ndevice 02:00:00:00:00:20 laptop\n"+
+		"device 0a:11:22:33:44:55 tablet\nnear 02:00:00:00:00:20 10.59.87.20\n", output)
+	output, err = access("", "", "report")
+	require.NoError(t, err, output)
+	assert.Contains(t, output, "applied no\ndevice ", "no address, or one from behind a router: no \"you\"")
+
 	output, err = access("APPLIED=1", "", "remove", "tablet")
 	require.NoError(t, err, output)
 	assert.NotContains(t, read(t, root, "log"), "0a:11:22:33:44:55")

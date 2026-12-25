@@ -524,6 +524,8 @@ see what let the field down and when:
   lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
   Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
   logged.
+- **Cameras** (only while Galaxia runs, as the app reads them from it): the computer that collects the field cameras'
+  pictures, and each camera, with the reason when one is off. The network map shows the cameras' computers too.
 - **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
 
 The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the

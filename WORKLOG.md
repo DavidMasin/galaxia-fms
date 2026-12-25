@@ -3206,3 +3206,18 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-26: the field cameras follow the match
+
+The camera program now follows the match in the FMS (`camera/fms.go`) and records every match from every camera
+(`recorder.go`, `mp4.go`, `recordings.go`), with a mark for every phase, score and foul. It asks the FMS twice a second and
+reports its cameras every 2 seconds, so the FMS needs no address of it, a restart of either heals by itself, and no
+picture leaves that computer. A video is the camera's own H.264 with a new table of contents, not encoded again. The
+recorder is one more watcher of the live video, dropped when it falls behind, so a stuck disk cannot slow the
+video that the follow program uses (tested).
+
+In the FMS: `GET` and `POST /api/v1/cameras`, the page Run, Cameras, a warning under Start Match when a camera is off,
+"Video" on Match Review, the events `camera.offline` and `camera.online`, and `robots` in `/api/v1/match`. In the field app: the
+cameras in Health and on the network map.
+
+Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

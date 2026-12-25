@@ -154,6 +154,15 @@ const Cameras = (function () {
       .attr("title", good ? "All cameras send pictures" : view.problems.join("\n"));
   };
 
+  // Under the Start Match button, where the scorekeeper looks before a match. It only tells: a match needs no camera.
+  const drawWarning = function (warning) {
+    const text = view.problems.join(" ");
+    warning.toggleClass("d-none", text === "");
+    if (warning.text() !== text) {
+      warning.text(text);
+    }
+  };
+
   const drawLinks = function (links) {
     const recorded = new Set(view.receivers.flatMap((receiver) =>
       receiver.recordings.map((recording) => recording.matchId)));
@@ -169,6 +178,10 @@ const Cameras = (function () {
     const badge = $("[data-cameras-badge]");
     if (badge.length) {
       drawBadge(badge);
+    }
+    const warning = $("[data-cameras-warning]");
+    if (warning.length) {
+      drawWarning(warning);
     }
     const links = $("[data-cameras-match]");
     if (links.length) {

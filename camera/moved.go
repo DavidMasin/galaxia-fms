@@ -321,7 +321,7 @@ func (receiver *Receiver) comparePlaces() {
 	receiver.mutex.Lock()
 	pictures := map[string][]byte{}
 	for name, one := range receiver.feeds {
-		if one.Live && one.picture != nil {
+		if one.Live && one.picture != nil && one.Kind != KindPhone { // A phone is moved all the time.
 			pictures[name] = one.picture
 		}
 	}

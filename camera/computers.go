@@ -131,6 +131,9 @@ func (receiver *Receiver) judge(one *feed) {
 	if one.Computer != "" {
 		problem = "The computer " + one.Computer + " is not heard from. Is it on, and on this network?"
 	}
+	if one.Kind == KindPhone {
+		problem = "The phone's page is closed, or the phone is asleep. Open the page on it again."
+	}
 	computer := receiver.computers[one.computerID]
 	if computer != nil && receiver.isLive(computer) {
 		state, problem = one.reported.State, one.reported.Problem

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image/jpeg"
 	"io"
@@ -89,6 +90,7 @@ type feed struct {
 //	right-place/<name>/*.png      small grey pictures of what the camera should see, in several lights, to notice when it moves
 type Receiver struct {
 	Viewers []netip.Prefix // Who may look besides this computer.
+	phones  *Phones        // Nil where no phone can be a camera.
 
 	folder    string
 	id        string
@@ -223,6 +225,15 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(page)
+	case r.URL.Path == "/phone" && ip.IsLoopback():
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(phoneCodePage)
+	case r.URL.Path == "/qrcode.js":
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(qrCode)
+	case r.URL.Path == "/phone.json" && ip.IsLoopback():
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(receiver.phoneAddresses())
 	case r.URL.Path == "/status.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(receiver.status())
@@ -267,13 +278,26 @@ func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from
 		http.Error(w, "not a video", http.StatusUnsupportedMediaType)
 		return
 	}
+	err := receiver.passVideo(r.URL.Query().Get("name"), from, deadlineReader{r.Body, http.NewResponseController(w)})
+	switch {
+	case errors.Is(err, errPicturesFirst):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case err != nil:
+		http.Error(w, "the video stopped", http.StatusBadRequest)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+var errPicturesFirst = errors.New("this camera's pictures come first")
+
+func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 	stream := newVideoStream()
 	receiver.mutex.Lock()
-	current := receiver.feeds[r.URL.Query().Get("name")]
+	current := receiver.feeds[name]
 	if current == nil || !current.Live || current.From != from {
 		receiver.mutex.Unlock()
-		http.Error(w, "this camera's pictures come first", http.StatusConflict)
-		return
+		return errPicturesFirst
 	}
 	if current.video != nil {
 		current.video.end()
@@ -281,18 +305,14 @@ func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from
 	current.video, current.Video = stream, true
 	receiver.mutex.Unlock()
 
-	err := stream.readFrom(deadlineReader{r.Body, http.NewResponseController(w)})
+	err := stream.readFrom(source)
 	stream.end()
 	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
 	if current.video == stream {
 		current.video, current.Video = nil, false
 	}
-	receiver.mutex.Unlock()
-	if err != nil {
-		http.Error(w, "the video stopped", http.StatusBadRequest)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return err
 }
 
 func (receiver *Receiver) showVideo(w http.ResponseWriter, name string) {

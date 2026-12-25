@@ -26,7 +26,7 @@
   .starting { color: var(--wait); }
   button, input, select { font: inherit; }
   .button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px;
-    cursor: pointer; }
+    cursor: pointer; display: inline-block; text-decoration: none; }
   .button:hover { border-color: var(--quiet); }
   .main { background: var(--go); color: var(--ground); border-color: var(--go); }
   button:disabled { opacity: .5; cursor: default; }
@@ -61,7 +61,8 @@
       placeholder="rtsp://10.0.100.60/stream">
     <button class="button">Add a network camera</button>
   </form>
-  <p class="quiet">A network camera, or a phone with a camera app that gives an rtsp:// or http:// address.</p>
+  <p class="quiet">Its address begins with rtsp:// or http://.</p>
+  <p id="phone" hidden><a class="button" href="http://localhost:8791/phone">Use a phone as a camera</a></p>
 
   <details id="pi" hidden><summary>Add a Raspberry Pi with a camera</summary>
     <ol class="quiet">
@@ -211,6 +212,7 @@ function show() {
   $("plugged").hidden = !state.set_up;
   $("add-plugged").checked = state.add_plugged;
   $("receive").checked = state.receive;
+  $("phone").hidden = !state.receive;
   $("pi").hidden = !state.can_make_cards;
   $("start").hidden = !state.can_autostart;
   $("autostart").checked = state.autostart;

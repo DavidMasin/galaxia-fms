@@ -98,6 +98,7 @@ func receive(ctx context.Context, arguments []string) error {
 	address := flags.String("address", "", "listen only on this address of this computer, such as 127.0.0.1")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
+	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
 	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
 	_ = flags.Parse(arguments)
 	mayLook, err := camera.ParseViewers(*viewers)
@@ -126,6 +127,17 @@ func receive(ctx context.Context, arguments []string) error {
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go receiver.Run(ctx.Done())
+	if *phonePort != 0 {
+		go func() {
+			listener, err := net.Listen("tcp", net.JoinHostPort(*address, strconv.Itoa(*phonePort)))
+			if err == nil {
+				err = receiver.ServePhones(ctx, listener)
+			}
+			if err != nil {
+				log.Printf("Phones cannot be used as cameras: %v", err)
+			}
+		}()
+	}
 	go func() {
 		<-ctx.Done()
 		_ = server.Close()

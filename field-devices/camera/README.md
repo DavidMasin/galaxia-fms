@@ -57,7 +57,8 @@ three minutes takes about 90 MB a camera. A start that is called off leaves noth
 - **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
   recorded. `-record-matches=false` turns it off.
 - Above 50 GB the oldest matches are deleted; `-keep-gb 200` changes that, and `0` keeps all. What somebody recorded by
-  hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded.
+  hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded,
+  and the pages warn from 10 GB.
 - After a power cut, a recording that was cut off is finished at the next start.
 
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. While the FMS

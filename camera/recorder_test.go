@@ -241,6 +241,7 @@ func TestRecordingIsFinishedAfterACrash(t *testing.T) {
 	recorder.mutex.Lock()
 	recorder.tick(clock.now())
 	recorder.mutex.Unlock()
+	recorder.disk.flush()
 
 	// The program was killed: another one starts in the same folder.
 	other, err := NewRecorder(folder, 0)
@@ -283,6 +284,10 @@ func TestOldMatchesMakeRoom(t *testing.T) {
 	assert.Equal(t, []string{"Q3", "Q2", "Mine"}, matches())
 	assert.LessOrEqual(t, recorder.List().UsedBytes, recorder.keepBytes)
 
+	recorder.freeSpace = func(string) (uint64, error) { return 8 << 30, nil }
+	recorder.checkDisk()
+	assert.Contains(t, recorder.List().Problem, "nearly full: 8.0 GB free")
+
 	// A full disk ends a recording cleanly, and none begins.
 	camera := plugIn(t, recorder, clock, "pi")
 	_, err := recorder.StartByHand("Long")
@@ -290,7 +295,9 @@ func TestOldMatchesMakeRoom(t *testing.T) {
 	camera.send(20)
 	recorder.mutex.Lock()
 	recorder.freeSpace = func(string) (uint64, error) { return 1 << 30, nil }
+	recorder.mutex.Unlock()
 	recorder.checkDisk()
+	recorder.mutex.Lock()
 	recorder.tick(clock.now())
 	recorder.mutex.Unlock()
 	recorder.finishing.Wait()
@@ -342,6 +349,54 @@ func TestAStuckDiskDoesNotStopTheLiveVideo(t *testing.T) {
 	}, 2*time.Second, 5*time.Millisecond)
 	stream.end()
 	<-followed
+}
+
+// The page still answers while the disk does not, and says so; the recording goes on afterwards, with a gap at most.
+func TestAStuckDiskIsTold(t *testing.T) {
+	folder := t.TempDir()
+	recorder, clock := newTestRecorder(t, folder, 0)
+	slow, fine := plugIn(t, recorder, clock, "slow"), plugIn(t, recorder, clock, "fine")
+	_, err := recorder.StartByHand("Stuck")
+	require.NoError(t, err)
+	slow.send(10)
+	began, stuck := make(chan struct{}), make(chan struct{})
+	recorder.disk.add(func() {
+		close(began)
+		<-stuck
+	})
+	<-began
+	recorder.disk.mutex.Lock()
+	recorder.disk.since = time.Now().Add(-time.Minute)
+	recorder.disk.waiting += mostWaiting // As if a minute of video waited.
+	recorder.disk.mutex.Unlock()
+	slow.send(5)
+	list := recorder.List()
+	assert.Equal(t, diskStuck, list.Problem)
+	assert.True(t, list.Recording)
+	_, err = recorder.Clip(5*time.Second, "")
+	assert.EqualError(t, err, diskStuck)
+
+	recorder.disk.mutex.Lock()
+	recorder.disk.waiting -= mostWaiting
+	recorder.disk.mutex.Unlock()
+	close(stuck)
+	recorder.disk.flush()
+	recorder.mutex.Lock()
+	recorder.tick(clock.now())
+	recorder.mutex.Unlock()
+	slow.send(20)
+	fine.send(20)
+	require.NoError(t, recorder.StopByHand())
+	recorder.finishing.Wait()
+	recording := recorder.List().Recordings[0]
+	assert.Empty(t, recorder.List().Problem)
+	require.Len(t, recording.Cameras, 3)
+	for _, camera := range recording.Cameras {
+		assert.Empty(t, camera.Problem)
+		assert.Positive(t, camera.Seconds)
+		checkVideo(t, filepath.Join(folder, recording.Id, filepath.Base(camera.File)))
+	}
+	assert.Contains(t, recording.Cameras[2].File, "slow_2.mp4")
 }
 
 func TestRecordingsOverHttp(t *testing.T) {

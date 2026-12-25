@@ -29,6 +29,9 @@ const (
 	cameraOff               = "off" // The state of a camera that somebody turned off, which is not missed.
 )
 
+// What the cameras' computer reads all the time to follow the match, and where it reports.
+var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match", "/api/v1/time"}
+
 var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
 // reportedCamera is one camera as its receiver knows it.

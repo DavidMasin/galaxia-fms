@@ -176,8 +176,15 @@ class Tile {
       if (this.scale > 1) facts.push(`${this.scale.toFixed(1)}×`);
     }
     if (camera.live && !past && camera.kbps) facts.push(`${(camera.kbps / 1000).toFixed(1)} Mbit/s`);
-    if (camera.live && camera.problem) facts.unshift(camera.problem);
+    if (camera.live && !past && camera.video_zero && this.player.showing === "video") {
+      // From the moment it was taken to the screen, with what this page adds. The camera's own share is not in it.
+      const late = Date.now() - Date.parse(camera.video_zero) - this.player.video.currentTime * 1000;
+      if (late > 0 && late < 60000) facts.push(`${(late / 1000).toFixed(1)} s late`);
+    }
+    const trouble = camera.live && (camera.problem || camera.warning);
+    if (trouble) facts.unshift(trouble);
     this.facts.textContent = facts.join(" · ");
+    this.facts.classList.toggle("trouble", !!trouble);
     if (!camera.live) {
       const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
       const title = camera.state === "off" ? "Turned off" : camera.state === "starting" ? "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
@@ -342,6 +349,9 @@ repeat(async () => {
     if (here) line.append(make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page"), " ");
     return line;
   });
+  for (const camera of list.cameras) {
+    if (camera.live && camera.warning) problems.push(make("span", {}, `${camera.label || camera.name}: ${camera.warning} `));
+  }
   if (recordings.problem) problems.push(make("span", {}, `Recordings: ${recordings.problem}`));
   $("problems").hidden = !problems.length;
   // Only when it changed: a link that is replaced every second loses its click and the keyboard's place.

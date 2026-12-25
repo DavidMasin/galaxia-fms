@@ -49,6 +49,7 @@ Later, turning the computers on and signing in is enough for the cameras. Start 
 |---------|---------------|------------|
 | **Off since 14:05** | No picture has come since then. The sentence below it says why, if the program knows | Its computer, its cable, then *Settings* → *Start it again* |
 | **Has it moved?** | The camera sees something else than when its place was measured, or it is in another port. The map and the follow program may be wrong | *Compare*, below |
+| **Its video comes late** | The network, or that camera's computer, is too slow. The camera still works | A cable in place of Wi-Fi, fewer cameras on that computer |
 | **Windows' firewall keeps out the cameras** | The cameras of the other computers cannot come in | *Open the setup page*, then *Let them in* |
 | **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
 | **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |

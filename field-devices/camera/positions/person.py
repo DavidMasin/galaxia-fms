@@ -159,7 +159,7 @@ def solve(sizes, sightings, height, fov=None, up=None, apart=None, between=None)
     misses = ratios * scales
     points = len(known) + sum(s["head"] is not None for s in known)
     pixels = float(np.sqrt((misses ** 2).sum() / points))
-    covariance = np.linalg.pinv(found.jac.T @ found.jac) * max(math.sqrt((ratios ** 2).sum() / points), 0.5) ** 2
+    covariance = np.linalg.pinv(found.jac.T @ found.jac) * max(math.sqrt((ratios ** 2).sum() / points), 1.0) ** 2
     result = {"pixels": pixels, "spots": len(spots), "level": True, "cameras": {},
               "boards": {str(s): [*map(float, p), 0.0] for s, p in at.items()},
               "misses": [{"camera": s["camera"], "spot": s["spot"], "pixels": round(float(misses[2 * i:2 * i + 2].max()), 1)}

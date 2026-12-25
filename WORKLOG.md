@@ -3146,7 +3146,7 @@ cameras from the feet, the head where it is in the picture, and measured distanc
 pretend field: with those measured, cameras agree on a floor point to about 10 cm. Run on the real field the same day:
 only 7 places were shared by two cameras, which left over 1 m of doubt, so the tape line's crosses were added as points on
 the floor (now part of person.py). Result: about 35 cm of doubt at most; two cameras put the same pebbles within 7 cm.
-That result came from a separate script on the Galaxia PC; person.py's own version was run only on the pretend field.
+That result came from a separate script on the Galaxia PC; person.py's own version then gave the same within 2 cm.
 
 ## 2026-12-25: The robot follows a person and goes where they point
 

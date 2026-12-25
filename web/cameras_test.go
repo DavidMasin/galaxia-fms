@@ -53,6 +53,13 @@ func TestCameras(t *testing.T) {
 	assert.Equal(t, cameraEvent{Camera: "pi", Label: "Bench", Problem: "It was unplugged."}, events[0].Data)
 	assert.Equal(t, "camera.online", events[1].Type)
 
+	// One that was moved is live, but somebody has to look.
+	moved := strings.Replace(both, `"label":"Bench"`, `"label":"Bench","check":"It has moved."`, 1)
+	assert.Equal(t, 204, reportCameras(t, web, moved))
+	view = seeCameras(t, web)
+	assert.Equal(t, 2, view.Live)
+	assert.Equal(t, []string{"Check what the camera Bench sees: It has moved."}, view.Problems)
+
 	// The computer that collects the pictures stops.
 	now = now.Add(cameraReceiverSilent + time.Second)
 	view = seeCameras(t, web)

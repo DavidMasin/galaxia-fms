@@ -330,6 +330,7 @@ type CameraReceiver struct {
 		Live    bool   `json:"live"`
 		State   string `json:"state"`
 		Problem string `json:"problem"`
+		Check   string `json:"check"` // Why somebody should look whether it still sees what it should.
 		Width   int    `json:"width"`
 		Height  int    `json:"height"`
 	} `json:"cameras"`

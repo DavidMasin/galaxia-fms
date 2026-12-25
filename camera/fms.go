@@ -669,6 +669,7 @@ type cameraReport struct {
 	Problem    string            `json:"problem"`
 	UsedBytes  int64             `json:"usedBytes"`
 	FreeBytes  uint64            `json:"freeBytes"`
+	ClockAhead float64           `json:"clockAhead"` // Seconds that the FMS's clock is ahead of this one.
 	Recordings []recordingReport `json:"recordings"`
 }
 
@@ -686,7 +687,8 @@ type recordingReport struct {
 
 func (follower *FmsFollower) report(ctx context.Context) error {
 	computer, _ := os.Hostname()
-	report := cameraReport{Computer: computer, Recorder: follower.records, Recordings: []recordingReport{}}
+	report := cameraReport{Computer: computer, Recorder: follower.records, Recordings: []recordingReport{},
+		ClockAhead: math.Round(follower.clockAhead.Seconds()*10) / 10}
 	// As the receiver's own status has them, so that what is new there is told too.
 	cameras, err := json.Marshal(follower.receiver.status().Cameras)
 	if err != nil {

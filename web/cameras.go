@@ -47,6 +47,7 @@ type reportedCamera struct {
 	Video    bool      `json:"video"`
 	State    string    `json:"state,omitempty"`
 	Problem  string    `json:"problem,omitempty"`
+	Check    string    `json:"check,omitempty"` // Why somebody should look whether it still sees what it should.
 }
 
 func (camera *reportedCamera) missing() bool {
@@ -82,6 +83,7 @@ type cameraReport struct {
 	Problem    string              `json:"problem"`
 	UsedBytes  int64               `json:"usedBytes"`
 	FreeBytes  int64               `json:"freeBytes"`
+	ClockAhead float64             `json:"clockAhead"` // Seconds that this FMS's clock is ahead of the receiver's.
 	Cameras    []reportedCamera    `json:"cameras"`
 	Recordings []reportedRecording `json:"recordings"`
 }
@@ -139,7 +141,7 @@ func (report *cameraReport) check() error {
 		if net.ParseIP(camera.From) == nil {
 			camera.From = ""
 		}
-		for _, text := range []*string{&camera.Label, &camera.Computer, &camera.State, &camera.Problem} {
+		for _, text := range []*string{&camera.Label, &camera.Computer, &camera.State, &camera.Problem, &camera.Check} {
 			shorten(text)
 		}
 	}
@@ -246,6 +248,10 @@ func (reports *cameraReports) view(viewer string) camerasView {
 			view.Total++
 			if camera.Live {
 				view.Live++
+				if camera.Check != "" {
+					view.Problems = append(view.Problems,
+						fmt.Sprintf("Check what the camera %s sees: %s", camera.title(), camera.Check))
+				}
 			} else if receiver.Live {
 				problem := fmt.Sprintf("The camera %s is off.", camera.title())
 				if camera.Problem != "" {

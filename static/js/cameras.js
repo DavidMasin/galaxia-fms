@@ -53,6 +53,10 @@ const Cameras = (function () {
       details.push("last picture at " + new Date(camera.last_seen).toLocaleTimeString());
     }
     $("<div class='small text-secondary text-break'></div>").text(details.join(" · ")).appendTo(body);
+    if (camera.live && camera.check) {
+      $("<div class='small text-warning-emphasis text-break'></div>").text("Check what it sees: " + camera.check)
+        .appendTo(body);
+    }
     if (camera.problem) {
       $("<div class='small text-danger-emphasis text-break'></div>").text(camera.problem).appendTo(body);
     }
@@ -70,6 +74,11 @@ const Cameras = (function () {
       } else {
         words.push(receiver.recorder ? "records every match" : "does not record matches");
         words.push(gigabytes(receiver.usedBytes) + " of recordings, " + gigabytes(receiver.freeBytes) + " free");
+        // The marks in the recordings take it into account, so it is only good to know.
+        if (Math.abs(receiver.clockAhead) >= 1) {
+          words.push("its clock is " + Math.abs(receiver.clockAhead).toFixed(0) + " s " +
+            (receiver.clockAhead > 0 ? "behind" : "ahead of") + " this FMS's");
+        }
       }
       $("<span class='text-secondary me-auto'></span>").text(words.join(" · ")).appendTo(head);
       if (receiver.here && receiver.live) {

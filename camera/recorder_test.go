@@ -645,6 +645,7 @@ func TestMatchesAreRecorded(t *testing.T) {
 	ask()
 	assert.Equal(t, "pi", decodeCameras(t, fms.report.Cameras)[0].Name)
 	assert.Equal(t, []string{"pi"}, fms.report.Recordings[0].Cameras)
+	assert.InDelta(t, 42, fms.report.ClockAhead, 0.2)
 	assert.Equal(t, 1, fms.report.Recordings[0].Fouls)
 }
 

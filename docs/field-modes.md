@@ -620,6 +620,13 @@ Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (
 field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080, so its robots and driver
 stations are pretend too: whether your Driver Station linked shows on Match Play at http://localhost:8080.
 
+With `galaxia-camera.exe` and `ffmpeg.exe` in the same folder, it also starts three simulated field cameras, with their
+page at http://localhost:8791, and with `galaxia-stream.exe` the live stream's program. To see the whole chain: on Match
+Play press **Load Test Match**, bypass the stations (Byp), press **Start Match**, call a foul on the referee panel, and
+after the match open **Run, Cameras** for its recording. Start in the simulated field app's practice timer records
+too. The recordings are in `simulation-cameras\recordings`. Do not start it on a computer that collects the real
+cameras' pictures while it does so: both need the same port.
+
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,
 which adds 10.0.100.5 to the adapter the computer reaches the internet through (Windows asks for administrator

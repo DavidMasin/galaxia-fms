@@ -310,7 +310,7 @@ func (controller *Controller) trackCameras(clients *FmsClients) {
 				computer := nonEmpty(receiver.Computer, receiver.Address)
 				link := all.get(id, "camera", "Camera computer "+computer, receiver.Address, "It reports to Galaxia")
 				if !receiver.Live {
-					link.report(fmt.Errorf("Its camera program does not report. Is start-receiver.bat running there?"),
+					link.report(fmt.Errorf("Its camera program does not report. Is galaxia-camera running there?"),
 						false, now)
 				} else {
 					link.report(nil, false, now)
@@ -330,6 +330,9 @@ func (controller *Controller) trackCameras(clients *FmsClients) {
 					case camera.Live:
 						link.report(nil, false, now)
 						link.Detail = fmt.Sprintf("%d × %d", camera.Width, camera.Height)
+						if camera.Check != "" {
+							link.Detail = "Check what it sees. " + camera.Check
+						}
 					case camera.State == "off":
 						link.off("Turned off", now)
 					default:

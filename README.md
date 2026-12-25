@@ -51,7 +51,8 @@ they are set up on Setup → Webhooks and explained in [docs/webhooks.md](docs/w
 Matches can be recorded and streamed with OBS Studio: Galaxia switches OBS's scenes as the match goes, records each
 match to a file named after it, puts the score bar over the camera as a transparent browser source, and starts and
 stops a YouTube stream. It is set up on Setup → OBS and Streaming and explained in
-[docs/obs-and-streaming.md](docs/obs-and-streaming.md).
+[docs/obs-and-streaming.md](docs/obs-and-streaming.md). With the field cameras, `galaxia-stream` sets OBS up, chooses
+cameras and draws the match and the robot's values: [docs/live-stream.md](docs/live-stream.md).
 
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
 - They turn on with an admin password (Setup → Settings) or with the first user (Setup → Users and API Tokens).

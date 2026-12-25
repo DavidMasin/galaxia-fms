@@ -1,5 +1,5 @@
 # A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
-# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe), the driver station app (galaxia-ds.exe) and start-simulation.bat, which tries all three on one computer.
+# Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe), the driver station app (galaxia-ds.exe), the live stream of the field cameras (galaxia-stream.exe) and start-simulation.bat, which tries all three on one computer.
 # A separate zip holds the mock SystemCore kit (mock-systemcore/) with its voltage program built for a Raspberry Pi 5.
 on:
   push:
@@ -55,6 +55,7 @@ jobs:
           bundle windows amd64
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
+          GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-stream.exe ./cmd/galaxia-stream
           cp tools/start-simulation.bat tools/simulation-address.ps1 galaxia-fms/
           mkdir galaxia-fms/firmware
           printf 'Put the VH-109 firmware images (.img.enc) from Vivid-Hosting here: the practice access point one and the\nordinary radio one. See docs/field-modes.md.\n' > galaxia-fms/firmware/README.txt

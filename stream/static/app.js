@@ -174,7 +174,8 @@ function draw(latest) {
   for (const row of byId("tiles").children) {
     const tile = state.robot.tiles.find((one) => one.topic === row.dataset.topic);
     row.querySelector(".now").textContent = !tile || !tile.kind ? "no value" :
-      tile.kind === "number" ? tile.value.toFixed(tile.decimals) + " " + tile.unit : String(tile.value);
+      tile.kind === "number" ? tile.value.toFixed(tile.decimals) + " " + tile.unit :
+      tile.value === true ? "Yes" : tile.value === false ? "No" : String(tile.value);
   }
 }
 

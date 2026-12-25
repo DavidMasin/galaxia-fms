@@ -604,6 +604,9 @@ func (director *Director) startMatchRecording(match string) {
 		time.Sleep(500 * time.Millisecond)
 		err = director.request("StartRecord", nil, nil)
 	}
+	if err == nil {
+		director.waitForRecording()
+	}
 	if original.ParameterValue != nil {
 		director.request("SetProfileParameter", map[string]any{
 			"parameterCategory": category, "parameterName": parameter, "parameterValue": *original.ParameterValue,
@@ -616,6 +619,20 @@ func (director *Director) startMatchRecording(match string) {
 	director.recordOwned = true
 	director.update(func(status *Status) { status.Recording, status.RecordingMatch = true, match })
 	director.logf(false, "Recording %s.", MatchLabel(match))
+}
+
+// waitForRecording waits until OBS is really recording. OBS answers StartRecord before it has read the file name format,
+// so putting the person's own format back at once would name the match's file with that one.
+func (director *Director) waitForRecording() {
+	for range 30 {
+		var record struct {
+			OutputActive bool `json:"outputActive"`
+		}
+		if director.request("GetRecordStatus", nil, &record) != nil || record.OutputActive {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func isOutputRunning(err error) bool {

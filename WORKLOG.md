@@ -3206,3 +3206,23 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-26 (night): livestreaming the field cameras
+
+David asked for OBS integration and an easy livestream of the cameras with things from the FMS and DogLog.
+
+**New: `galaxia-stream`** (`stream/`, `cmd/galaxia-stream/`, guide in [docs/live-stream.md](docs/live-stream.md)). Beside
+OBS on the computer with the camera receiver, page on port 8792. It opens OBS and reads its password from OBS's own settings,
+makes a scene collection and profile of its own, switches cameras by hand or by movement, plays the last seconds again,
+draws the match and values from the robot's NetworkTables, and goes live only after a second question.
+
+**Fixed in `obs/`, also for the FMS:** a match's recording kept OBS's ordinary file name. OBS answers `StartRecord`
+before it reads the name, and the person's own name format was already back by then. Seen with OBS 32.2.0; now the
+Director waits until OBS records.
+
+**Found:** `SetVideoSettings` over the WebSocket can hang OBS 32.2.0, so the size goes through the profile. Movement
+is measured in colour too: a red robot can be exactly as bright as the carpet. DogLog stops publishing while an FMS is
+connected unless `withNtPublish(true)` is set.
+
+**Checked** with a real OBS on Linux, simulated cameras and robot, a real FMS, and a stream to the same computer.
+**Not checked:** Windows, the real cameras and robot, YouTube, a hardware encoder.

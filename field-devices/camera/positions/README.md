@@ -19,3 +19,14 @@ Every camera needs a few spots that it shares with another one. A tag under abou
 the board nearer to the cameras. A lens whose view across is known, such as `--fov pi=60`, makes the result better.
 
 `python test_positions.py` tests it on a pretend field. It needs `pip install opencv-contrib-python-headless numpy scipy`.
+
+## Without tags
+
+`person.py` does it with one person instead: less exact, but a person is seen from much further away. Measure the
+distances from lens to lens and each camera's height first; they make it much better.
+
+1. `python person.py watch`, with nobody in view for 10 seconds.
+2. One person alone stands upright and still for about 6 seconds in 10 to 12 places that two or more cameras see, spread
+   over the floor. Each place's picture, with the feet and the head marked, goes to the folder `person`; look them over.
+3. `python person.py solve --height 1.80 --up pi=2.10 --apart field-pc,pi=6.40`, with the height with shoes in metres,
+   and `--up` and `--apart` for every camera and pair that was measured. `--without 7` leaves out a bad place.

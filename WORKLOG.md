@@ -3137,3 +3137,10 @@ Python tool. Boards with a tag on each side, so that cameras facing each other s
 spots; from those it solves the cameras' places, headings, heights and lenses together. Tests: test_positions.py, a
 pretend field with three cameras. FRC tags are read there at 9 m, about 10 cm off with lenses that are not known. Not
 yet run with the real cameras.
+
+## 2026-12-25: Field cameras: placed from a person instead of tags
+
+An FRC tag flat on the floor could not be read from David's cameras, and he asked to be recognized himself. New:
+person.py beside positions.py. It finds a person who stands still by the difference from the empty field, and solves the
+cameras from the feet, the head where it is in the picture, and measured distances and heights. Tests: test_person.py, a
+pretend field: with those measured, cameras agree on a floor point to about 10 cm. Not yet run with the real cameras.

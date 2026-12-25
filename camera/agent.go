@@ -67,6 +67,7 @@ type Agent struct {
 	older    string    // Where a receiver from before there was finding is, as long as no other is found.
 	reached  time.Time // When a receiver last answered.
 	health   Health
+	unlocked map[string]failedLock // By name.
 	quit     context.CancelFunc
 	wake     chan struct{}
 	listing  func() []Device
@@ -82,7 +83,7 @@ type runningCamera struct {
 
 // NewAgent reads the settings.
 func NewAgent(ffmpeg, folder string) (*Agent, error) {
-	agent := &Agent{FFmpeg: ffmpeg, Folder: folder, running: map[string]*runningCamera{}, wake: make(chan struct{}, 1),
+	agent := &Agent{FFmpeg: ffmpeg, Folder: folder, running: map[string]*runningCamera{}, unlocked: map[string]failedLock{}, wake: make(chan struct{}, 1),
 		relist: 1}
 	agent.listing = func() []Device { return Devices(ffmpeg) }
 	settings, err := LoadSettings(agent.settingsPath())
@@ -531,26 +532,35 @@ func (agent *Agent) lockCamera(name string, on bool) error {
 	if !lockable(camera.Kind) {
 		return errNoControls
 	}
-	var locked Controls
+	task := controlsTask{Do: unlock, Camera: camera.ID}
 	if on {
+		task.Do = lockNow
 		// Without pictures it has chosen nothing yet.
 		if running == nil || running.sender.State().State != StateLive {
 			return errors.New("the camera gives no picture now, so there is nothing to keep")
 		}
-		var err error
-		if locked, err = lockNow(camera.ID); err != nil {
-			return err
-		}
-	} else if err := unlock(camera.ID); err != nil {
-		return err
 	}
-	log.Printf("%s: locked %v", name, locked)
-	return agent.Change(func(settings *Settings) error {
+	locked, problem := task.do(agent.Program)
+	log.Printf("%s: %s: %v %v", name, task.Do, locked, problem)
+	if on && problem != nil {
+		return problem
+	}
+	agent.mutex.Lock()
+	delete(agent.unlocked, name)
+	agent.mutex.Unlock()
+	// One that does not answer is not locked again either, so it chooses by itself after it was unplugged.
+	return errors.Join(problem, agent.Change(func(settings *Settings) error {
 		if one := settings.camera(name); one != nil {
 			one.Locked = locked
 		}
 		return nil
-	})
+	}))
+}
+
+// failedLock is a camera that would not be locked again.
+type failedLock struct {
+	times   int
+	problem string
 }
 
 // began locks a camera again that has begun to give pictures: it may have been without power.
@@ -560,13 +570,20 @@ func (agent *Agent) began(name string) {
 	if one := agent.settings.camera(name); one != nil {
 		camera = *one
 	}
+	failed := agent.unlocked[name]
 	agent.mutex.Unlock()
-	if len(camera.Locked) == 0 || !lockable(camera.Kind) {
+	if len(camera.Locked) == 0 || !lockable(camera.Kind) || failed.times >= 2 {
+		return // A driver that fails twice may be what stops the pictures.
+	}
+	_, err := controlsTask{Do: lockAgain, Camera: camera.ID, Controls: camera.Locked}.do(agent.Program)
+	agent.mutex.Lock()
+	defer agent.mutex.Unlock()
+	if err == nil {
+		delete(agent.unlocked, name)
 		return
 	}
-	if err := lockAgain(camera.ID, camera.Locked); err != nil {
-		log.Printf("%s: %v", name, err)
-	}
+	log.Printf("%s: %v", name, err)
+	agent.unlocked[name] = failedLock{failed.times + 1, err.Error()}
 }
 
 // AddNetworkCamera adds a camera that is reached by an address. The name is optional.

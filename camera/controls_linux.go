@@ -1,7 +1,6 @@
 package camera
 
 import (
-	"errors"
 	"golang.org/x/sys/unix"
 	"unsafe"
 )
@@ -59,8 +58,8 @@ func (camera linuxCamera) read() Controls {
 	return controls
 }
 
-func (camera linuxCamera) lock(controls Controls) error {
-	var problems []error
+func (camera linuxCamera) lock(controls Controls) Controls {
+	kept := Controls{}
 	for _, one := range linuxControls {
 		value, wanted := controls[one.name]
 		if !wanted {
@@ -70,11 +69,11 @@ func (camera linuxCamera) lock(controls Controls) error {
 			// One without the switch has nothing to turn off.
 			_, _ = camera.call(setControl, one.automatic, one.manual)
 		}
-		if _, err := camera.call(setControl, one.value, int32(value)); err != nil {
-			problems = append(problems, errors.New("the camera did not keep its "+one.name+": "+err.Error()))
+		if _, err := camera.call(setControl, one.value, int32(value)); err == nil {
+			kept[one.name] = value
 		}
 	}
-	return errors.Join(problems...)
+	return kept
 }
 
 func (camera linuxCamera) unlock() error {

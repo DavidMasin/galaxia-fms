@@ -25,6 +25,8 @@ type agentCamera struct {
 	SenderState
 	Picture bool `json:"picture"`
 	CanLock bool `json:"can_lock"`
+	// LockProblem is why its exposure and focus are not locked, though they should be.
+	LockProblem string `json:"lock_problem,omitempty"`
 }
 
 type agentState struct {
@@ -63,7 +65,8 @@ func (agent *Agent) pageState() agentState {
 		state.Found = append(state.Found, foundOnPage{one, one.Address})
 	}
 	for _, camera := range settings.Cameras {
-		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera), CanLock: lockable(camera.Kind)}
+		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera), CanLock: lockable(camera.Kind),
+			LockProblem: agent.unlocked[camera.Name].problem}
 		if !camera.On && !agent.pluggedIn(camera) {
 			shown.State = StateUnplugged
 		}

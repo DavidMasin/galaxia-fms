@@ -1,7 +1,9 @@
 package camera
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -9,34 +11,57 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// fakeCamera chooses its exposure by itself until it is locked.
-type fakeCamera struct {
-	now       Controls
-	locked    Controls
-	automatic bool
+// fakeCamera is a camera whose settings are in a file, as each task runs in a program of its own.
+type fakeCamera string
+
+type fakeControls struct {
+	Now, Locked Controls
+	Broken      bool
 }
 
-func (camera *fakeCamera) read() Controls { return camera.now }
-func (camera *fakeCamera) lock(controls Controls) error {
-	camera.locked, camera.automatic = controls, false
+func (camera fakeCamera) load() fakeControls {
+	var controls fakeControls
+	data, _ := os.ReadFile(string(camera))
+	_ = json.Unmarshal(data, &controls)
+	return controls
+}
+
+func (camera fakeCamera) save(controls fakeControls) {
+	data, _ := json.Marshal(controls)
+	_ = os.WriteFile(string(camera), data, 0o600)
+}
+
+func (camera fakeCamera) read() Controls {
+	controls := camera.load()
+	if controls.Broken {
+		os.Exit(3) // As a driver would do to the program.
+	}
+	return controls.Now
+}
+
+func (camera fakeCamera) lock(controls Controls) Controls {
+	camera.save(fakeControls{Now: controls, Locked: controls})
+	return controls
+}
+
+func (camera fakeCamera) unlock() error {
+	camera.save(fakeControls{Now: camera.load().Now})
 	return nil
 }
-func (camera *fakeCamera) unlock() error {
-	camera.automatic = true
-	return nil
-}
-func (camera *fakeCamera) close() {}
+
+func (camera fakeCamera) close() {}
 
 func TestLock(t *testing.T) {
-	webcam := &fakeCamera{now: Controls{controlExposure: -6, controlFocus: 30}, automatic: true}
-	openControls = func(string) (cameraControls, error) { return webcam, nil }
-	defer func() { openControls = openCameraControls }()
-
+	t.Setenv("GALAXIA_FAKE_CONTROLS", "1")
 	folder := t.TempDir()
+	webcam := fakeCamera(filepath.Join(folder, "webcam"))
+	chosen := Controls{controlExposure: -6, controlFocus: 30}
+	webcam.save(fakeControls{Now: chosen})
 	agent, err := NewAgent("ffmpeg", folder)
 	assert.Nil(t, err)
+	agent.Program = os.Args[0]
 	assert.Nil(t, agent.Change(func(settings *Settings) error {
-		settings.Cameras = []CameraSettings{{Name: "a", Kind: KindUSB, ID: "x", On: true, Allowed: true},
+		settings.Cameras = []CameraSettings{{Name: "a", Kind: KindUSB, ID: string(webcam), On: true, Allowed: true},
 			{Name: "net", Kind: KindNetwork, ID: "rtsp://10.0.100.60/", On: true, Allowed: true}}
 		return nil
 	}))
@@ -49,22 +74,33 @@ func TestLock(t *testing.T) {
 	sender.setState(StateLive, "")
 	agent.running["a"] = &runningCamera{sender: sender}
 	agent.began("a")
-	assert.True(t, webcam.automatic, "nothing is locked before somebody asks for it")
+	assert.Empty(t, webcam.load().Locked, "nothing is locked before somebody asks for it")
 	assert.Nil(t, agent.Do(Command{Camera: "a", Lock: &on}))
-	assert.Equal(t, webcam.now, webcam.locked)
-	assert.False(t, webcam.automatic)
+	assert.Equal(t, chosen, webcam.load().Locked)
 	assert.True(t, agent.report().Cameras[0].Locked)
 
-	// The computer was off, and so was the camera.
-	*webcam = fakeCamera{now: Controls{controlExposure: -3, controlFocus: 99}, automatic: true}
-	settings, err := LoadSettings(filepath.Join(folder, "settings.json"))
-	assert.Nil(t, err)
-	agent.settings = settings
+	// The camera was without power.
+	webcam.save(fakeControls{Now: Controls{controlExposure: -3, controlFocus: 99}})
 	agent.began("a")
-	assert.Equal(t, Controls{controlExposure: -6, controlFocus: 30}, webcam.locked, "as it was, not as it is now")
+	assert.Equal(t, chosen, webcam.load().Locked, "as it was, not as it is now")
 
-	assert.Nil(t, agent.Do(Command{Camera: "a", Lock: &off}))
-	assert.True(t, webcam.automatic)
+	// Its driver breaks down: that is tried twice, and only the settings are lost.
+	webcam.save(fakeControls{Now: chosen, Broken: true})
+	agent.began("a")
+	agent.began("a")
+	assert.Equal(t, failedLock{2, "the camera's driver broke down"}, agent.unlocked["a"])
+	webcam.save(fakeControls{Now: chosen})
+	agent.began("a")
+	assert.Empty(t, webcam.load().Locked, "not tried a third time")
+
+	assert.Nil(t, agent.Do(Command{Camera: "a", Lock: &on}))
+	assert.Empty(t, agent.unlocked)
+	webcam.save(fakeControls{Now: chosen, Broken: true})
+	assert.ErrorContains(t, agent.Do(Command{Camera: "a", Lock: &off}), "broke down")
+	assert.False(t, agent.report().Cameras[0].Locked, "it is not locked again")
+
+	webcam.save(fakeControls{})
+	assert.ErrorContains(t, agent.Do(Command{Camera: "a", Lock: &on}), errNoControls.Error())
 	assert.False(t, agent.report().Cameras[0].Locked)
 }
 

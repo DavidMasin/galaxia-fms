@@ -203,7 +203,8 @@ function show() {
     card.state.textContent = words[camera.state] || camera.state;
     card.state.className = "state " + camera.state;
     card.state.hidden = !state.set_up;
-    card.problem.textContent = camera.on ? camera.problem || "" : "";
+    card.problem.textContent = !camera.on ? "" : camera.problem || (camera.lock_problem ?
+      "Its exposure and focus are not locked: " + camera.lock_problem + ". Unlock and lock them to try again." : "");
     card.ticked.hidden = state.set_up;
     if (!chosen.has(camera.name)) chosen.set(camera.name, false);
     card.tick.checked = chosen.get(camera.name);

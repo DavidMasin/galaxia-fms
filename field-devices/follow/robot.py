@@ -144,6 +144,7 @@ class Finder:
     def __init__(self):
         self.driven = collections.deque(maxlen=6000)  # (time, x, y, turn) as the robot says.
         self.lag = {}  # How old a camera's picture is when it comes.
+        self.start = None  # The robot's own x, y when the program began: the floor there was never seen.
         self.spots = []  # Where something was seen: [place, last seen, {the robot's own places then: how often}]
         self.radius = self.reach = 0.42  # From the robot's middle to its side, and to the tip of its arm in front.
         self.cameras = {}  # Name -> where it hangs, (x, y, z).
@@ -173,8 +174,11 @@ class Finder:
             if math.hypot(x - before[1], y - before[2]) > 0.3 + 6 * step or \
                     abs(turn_between(turn, before[3])) > 0.1 + (rate + 40 * step) * max(step, 0.04):
                 self.driven.clear()
+                self.start = (math.inf, math.inf)  # Nobody knows any more.
                 self.forget("The robot's own position jumped. Drive it around by hand until I find it again.")
         self.driven.append((now, x, y, turn))
+        if self.start is None:
+            self.start = (x, y)
 
     def own_place(self, when):
         """Where the robot says it was."""
@@ -206,6 +210,8 @@ class Finder:
         under it had never been seen."""
         if not self.found or np.linalg.norm(self.pose()[0] - place) < 1.0:
             return False
+        if math.isfinite(self.start[0]) and np.linalg.norm(turned(self.start, self.turn) + self.shift - place) < 0.7:
+            return True
         return any(abs(when - since) < 1.5 and np.linalg.norm(turned((x, y), self.turn) + self.shift - place) < 0.7
                    for when, x, y, _ in list(self.driven)[::10])
 

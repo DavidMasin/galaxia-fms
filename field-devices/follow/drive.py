@@ -1,5 +1,6 @@
 """Decides how the robot drives: where it should go, and everything that holds it back."""
 
+import functools
 import math
 from dataclasses import dataclass, field
 
@@ -29,6 +30,8 @@ class Limits:
         self.person_slow = max(self.person_slow, self.person_stop + 1.25)
         self.follow_distance = max(self.follow_distance, self.person_stop + 0.35)
         self.edge = max(self.edge, self.reach + 0.23)
+        # A slow robot turns slowly too: its arm sweeps around as it turns.
+        self.turn_speed = min(self.turn_speed, 1.5 * self.speed)
 
 
 @dataclass
@@ -68,20 +71,32 @@ def nearest_edges(point, area):
     return a + along[:, None] * (b - a)
 
 
+def has_room(points, area, edge):
+    """For each point, whether the robot can stand there."""
+    points, a = np.atleast_2d(points).astype(float), np.asarray(area, float)
+    b = np.roll(a, -1, axis=0)
+    along = ((points[:, None] - a) * (b - a)).sum(axis=2) / np.maximum(((b - a) ** 2).sum(axis=1), 1e-9)
+    near = a + np.clip(along, 0, 1)[..., None] * (b - a)
+    free = np.linalg.norm(points[:, None] - near, axis=2).min(axis=1) >= edge
+    return free & np.array([inside(point, a) for point in points])
+
+
+@functools.lru_cache(maxsize=8)
+def standing_room(area, edge):
+    """Every 5 cm, where the robot can stand. area: a tuple of tuples."""
+    low, high = np.min(area, axis=0), np.max(area, axis=0)
+    x, y = np.meshgrid(np.arange(low[0], high[0], 0.05), np.arange(low[1], high[1], 0.05))
+    spots = np.column_stack([x.ravel(), y.ravel()])
+    return spots[has_room(spots, area, edge)]
+
+
 def pull_inside(point, area, edge):
-    """The point, or the nearest one to it that the robot can stand on."""
+    """The point, or the nearest one to it that the robot can stand on, or None where there is no room at all."""
     point = np.array(point, float)
-    if not inside(point, area):
-        corners = nearest_edges(point, area)
-        point = corners[np.argmin(np.linalg.norm(corners - point, axis=1))]
-        point = point + (np.mean(area, axis=0) - point) * 1e-3
-    for _ in range(20):
-        for near in nearest_edges(point, area):
-            away = point - near
-            distance = np.linalg.norm(away)
-            if 1e-9 < distance < edge:
-                point = point + away / distance * (edge - distance)
-    return point
+    if has_room(point, area, edge)[0]:
+        return point
+    spots = standing_room(tuple(map(tuple, np.asarray(area, float).tolist())), edge)
+    return spots[np.argmin(np.linalg.norm(spots - point, axis=1))] if len(spots) else None
 
 
 class Driver:
@@ -105,7 +120,7 @@ class Driver:
         if self.area is None:
             return False
         reachable = pull_inside(spot, self.area, self.limits.edge)
-        if not inside(spot, self.area) and np.linalg.norm(reachable - spot) > self.limits.edge + 0.35:
+        if reachable is None or not inside(spot, self.area) and np.linalg.norm(reachable - spot) > self.limits.edge + 0.35:
             return False
         self.goal = Goal(GO, spot=reachable, distance=distance)
         return True
@@ -122,6 +137,8 @@ class Driver:
             return "No video from " + ", ".join(world.silent) + "."
         if world.unseen_time > 2.5 or world.unseen_way > 1.0:
             return "No camera sees the robot."
+        if pull_inside(world.pose[0], self.area, self.limits.edge) is None:
+            return "The area is too small for the robot. Mark a larger one."
         if not inside(world.pose[0], self.area):
             return "The robot is outside its area. Drive it back by hand."
         if not world.held:

@@ -13,13 +13,13 @@ again does not continue the drive: give the command again. Moving a stick takes 
 
 | Do this | Or say | The robot |
 |---------|--------|-----------|
-| One hand up for a second | "Robot, follow me" | follows you, about 2 m away |
+| One hand up for a second, while it stands | "Robot, follow me" | follows you, about 2 m away |
 | Point at the floor for a second, once it follows you | "Robot, drive here" while you point | goes there and waits |
 | | "Robot, come here" | comes to you once |
-| Both hands up (anyone) | "Stop" | stops |
+| Any raised hand while it drives, one or both (anyone) | "Stop" | stops |
 | | "Robot, open elevator" / "close elevator" / "elevator middle" | moves the elevator |
 
-One pointing counts once: lower the arm before you point again. Pointing goes along the line from your eye to your
+One gesture counts once: lower the arm before the next one. A hand can be missed, so **the button is the real stop.** Pointing goes along the line from your eye to your
 fingertip.
 
 It drives at up to 0.8 m/s, slows down for people, and never drives towards anyone nearer than about 0.7 m from the tip

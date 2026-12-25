@@ -78,12 +78,14 @@ class Brain:
 
     def gestures(self, now):
         fresh = [person for person in self.people.all if person.seen == now]
-        if any(person.both_up(now) for person in fresh):  # Anyone may stop it.
+        # Anyone may stop it. Of two raised hands sometimes only one is seen, so while it drives, one is enough.
+        drives = self.driver.goal.mode != drive.WAIT
+        if any(person.both_up(now) or drives and person.any_up(now) for person in fresh):
             if self.driver.goal.mode != drive.WAIT:
                 self.stop(now)
             return
         for person in fresh:
-            if person.hand_up(now) and not (self.driver.goal.mode == drive.FOLLOW and self.leader == person.number):
+            if person.hand_up(now):
                 self.follow(now, person)
                 return
         leader = self.people.get(self.leader)
@@ -95,7 +97,7 @@ class Brain:
             self.there(now, leader, spot)
 
     def follow(self, now, person):
-        person.ups, person.used = [], True  # One gesture counts once.
+        person.ups, person.answered, person.used = [], True, True  # One gesture counts once.
         self.leader = person.number
         if self.ready(now):
             self.driver.follow(person.number)
@@ -114,7 +116,7 @@ class Brain:
 
     def stop(self, now):
         for person in self.people.all:
-            person.used = True  # An arm that is still stretched out must not start it again.
+            person.answered = person.used = True  # An arm that is still stretched out must not start it again.
         self.driver.wait()
         self.tell(now, "Stopped.")
 

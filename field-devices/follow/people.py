@@ -314,6 +314,7 @@ class Person:
         self.number, self.seen, self.place, self.speed = number, now, np.asarray(place, float), np.zeros(2)
         self.height, self.sight = 1.72, None
         self.ups = []  # [(time, how many hands are up)]
+        self.answered = False  # What the raised hand says is done with. It counts again after it has come down.
         self.aims = []  # [(time, spot)] of the arm that points now.
         self.sure = True  # Whether the arm was measured by two cameras.
         self.used = False  # What the arm says now is done with. It counts again after it has come down.
@@ -329,6 +330,8 @@ class Person:
             self.height += 0.1 * (float(np.mean(heights)) - self.height)
         read_arms(sight, self.height)
         self.ups = [up for up in self.ups if now - up[0] < 2] + [(now, sum(arm.up for arm in sight.arms))]
+        if len(self.ups) >= 4 and not any(count for _, count in self.ups[-4:]):
+            self.answered = False
         arms = [arm for arm in sight.arms if arm.points_at is not None]
         if len(arms) == 1:  # Both arms at once say nothing.
             self.aims.append((now, arms[0].points_at))
@@ -347,8 +350,13 @@ class Person:
         if len(recent) < 4:  # A slow computer: the last four pictures, however long they took.
             recent = [count for _, count in self.ups[-4:]]
         # Two hands of which one is missed must not look like one.
-        return (any(now - when >= hold for when, _ in self.ups) and len(recent) >= 3 and recent[-1] == 1 and
+        return (not self.answered and any(now - when >= hold for when, _ in self.ups) and len(recent) >= 3 and recent[-1] == 1 and
                 all(count < 2 for _, count in self.ups) and sum(recent) >= 0.7 * len(recent))
+
+    def any_up(self, now):
+        """A hand that has just gone up, or two of which maybe only one was seen."""
+        recent = [count for when, count in self.ups if now - when <= 0.6]
+        return not self.answered and len(recent) >= 3 and min(recent[-3:]) > 0
 
     def both_up(self, now):
         recent = [count for when, count in self.ups if now - when <= 0.5]

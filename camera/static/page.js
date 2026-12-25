@@ -599,9 +599,10 @@ repeat(async () => {
   let match = null;
   try { match = await getJSON("/fms.json"); } catch { }
   const box = $("match");
-  box.hidden = !match?.connected;
+  const shown = !!(match?.connected || match?.practice);  // The practice timer runs without the FMS.
+  box.hidden = !shown;
   if (!match) return 10000;
-  if (match.connected) {
+  if (shown) {
     box.replaceChildren(make("span", {}, [match.match, match.state].filter(Boolean).join(", ")));
     if (match.running && match.seconds_left != null) box.append(make("b", {}, `${Math.floor(match.seconds_left / 60)}:${String(Math.floor(match.seconds_left) % 60).padStart(2, "0")}`));
     for (const alliance of match.alliances || []) {

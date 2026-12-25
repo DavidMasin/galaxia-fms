@@ -46,6 +46,7 @@ if (location.hash.length > 1) kept.set("key", location.hash.slice(1));
 const key = location.hash.slice(1) || kept.get("key");
 const view = $("view"), canvas = document.createElement("canvas");
 const pictureEvery = 1000, pictureEveryAlone = 200; // Without an encoder the pictures are all there is.
+let bitrate = 3e6; // Less after the network could not keep up.
 let name = kept.get("name"), running = false, stream = null, lock = null, video = null, lens = kept.get("lens");
 $("name").value = name;
 
@@ -94,9 +95,9 @@ const cameraWorks = () => stream && stream.getVideoTracks().some((track) => trac
 // next one begins.
 class Video {
   constructor(width, height) {
-    Object.assign(this, {width, height, id: Math.random().toString(36).slice(2), queue: [], ended: false, count: 0, first: null});
+    Object.assign(this, {width, height, id: Math.random().toString(36).slice(2), queue: [], ended: false, first: null});
     this.encoder = new VideoEncoder({output: (chunk, about) => this.take(chunk, about), error: () => this.end()});
-    this.encoder.configure({codec: "avc1.42E01F", width, height, bitrate: 3e6, framerate: 30, latencyMode: "realtime",
+    this.encoder.configure({codec: "avc1.42E01F", width, height, bitrate, framerate: 30, latencyMode: "realtime",
       avc: {format: "avc"}});
   }
 
@@ -132,7 +133,8 @@ class Video {
     if (!this.sending) this.sendAll();
   }
 
-  // One request after the other, each with what came meanwhile.
+  // One request after the other, each with what came meanwhile. Three seconds behind, it begins again with a smaller
+  // video rather than be ever later.
   async sendAll() {
     this.sending = true;
     try {
@@ -142,19 +144,15 @@ class Video {
           await send("/start", {video: this.id, width: this.width, height: this.height}, this.first);
           this.started = true;
         }
-        if (this.queue.length > 90) this.skip();
+        if (this.queue.length > 90) throw new DOMException("the network is too slow", "TimeoutError");
         const frames = this.queue.splice(0);
         await send("/frames", {video: this.id}, new Blob(frames));
-        this.count += frames.length;
       }
-    } catch { this.end(); }
+    } catch (error) {
+      if (error.name === "TimeoutError") bitrate = Math.max(bitrate / 2, 4e5);
+      this.end();
+    }
     this.sending = false;
-  }
-
-  // Three seconds behind: go on from the newest whole picture, rather than be ever later.
-  skip() {
-    const whole = this.queue.findLastIndex((frame) => frame[8] === 1);
-    if (whole > 0) this.queue.splice(0, whole);
   }
 
   end() {

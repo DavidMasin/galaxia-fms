@@ -455,3 +455,33 @@ func TestFirewallPermissionRefused(t *testing.T) {
 	assert.Nil(t, agent.do(asked{Receive: &on}))
 	assert.False(t, agent.health.FirewallClosed)
 }
+
+func TestNetworkUse(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	picture := testPicture(t, 320)
+	for range 20 {
+		request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", picture)
+		receiver.tidy()
+	}
+	assert.InDelta(t, len(picture)*8/1000, receiver.status().Cameras[0].Kbps, 4)
+	for range 20 {
+		receiver.tidy()
+	}
+	assert.Zero(t, receiver.status().Cameras[0].Kbps)
+}
+
+func TestOlderProgramIsSaid(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	problem := func(version string) string {
+		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: "pc", Name: "FIELD", Version: version})
+		return receiver.status().Computers[0].Problem
+	}
+	receiver.version = "2026-12-26T10:00:00Z"
+	assert.Contains(t, problem("2026-12-25T10:00:00Z"), "older")
+	assert.Contains(t, problem(""), "older", "from before there were versions")
+	assert.Empty(t, problem("2026-12-26T10:00:00Z"))
+	receiver.version = ""
+	assert.Empty(t, problem("2026-12-25T10:00:00Z"), "nobody can tell")
+}

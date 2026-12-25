@@ -32,7 +32,7 @@ func prepareAgent(agent *camera.Agent) {
 	}
 	agent.SetAutostart = func(on bool) error { return setAutostart(self, on) }
 	agent.OpenFirewall = func() error { return openFirewall(self) }
-	agent.FirewallIsOpen = func() bool { return firewallIsOpen(self) }
+	agent.FirewallIsOpen = func() bool { return firewallIsOpen(self, false) }
 }
 
 // setAutostart lets the program start when this user signs in. That is the way that needs no administrator, and a
@@ -64,7 +64,7 @@ func startDetached(program string, arguments ...string) error {
 	return command.Process.Release()
 }
 
-func firewallIsOpen(program string) bool {
+func firewallIsOpen(program string, everywhere bool) bool {
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE,
 		`SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`, registry.QUERY_VALUE)
 	if err != nil {
@@ -78,14 +78,14 @@ func firewallIsOpen(program string) bool {
 			rules = append(rules, rule)
 		}
 	}
-	return lets(rules, program)
+	return lets(rules, program, everywhere)
 }
 
 // openFirewall lets the cameras in from the networks this computer is on, whatever kind Windows takes them for. Windows
 // asks an administrator once. What Windows itself set up for this program goes first: it blocks a program whose first
 // question was closed.
 func openFirewall(program string) error {
-	if firewallIsOpen(program) {
+	if firewallIsOpen(program, true) {
 		return nil
 	}
 	commands := []string{`netsh advfirewall firewall delete rule name=all program="` + program + `"`}
@@ -104,7 +104,7 @@ func openFirewall(program string) error {
 		return errors.New("the permission was not given")
 	}
 	for range 40 {
-		if firewallIsOpen(program) {
+		if firewallIsOpen(program, true) {
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)

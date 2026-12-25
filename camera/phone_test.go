@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -127,10 +128,14 @@ func TestPhonePagesAreOnlyForThisComputer(t *testing.T) {
 }
 
 func TestCertificateIsKept(t *testing.T) {
-	folder := t.TempDir()
-	first, err := keptFile(folder+"/a.pem", makeCertificate)
+	path := filepath.Join(t.TempDir(), "a.pem")
+	first, err := keptCertificate(path)
 	assert.Nil(t, err)
-	second, err := keptFile(folder+"/a.pem", func() ([]byte, error) { return nil, os.ErrInvalid })
+	second, err := keptCertificate(path)
 	assert.Nil(t, err)
-	assert.Equal(t, first, second, "a phone would have to accept a new one")
+	assert.Equal(t, first.Certificate, second.Certificate, "a phone would have to accept a new one")
+	assert.Nil(t, os.WriteFile(path, []byte("cut off by a power cut"), 0o600))
+	third, err := keptCertificate(path)
+	assert.Nil(t, err)
+	assert.NotEqual(t, first.Certificate, third.Certificate)
 }

@@ -386,3 +386,24 @@ func (receiver *Receiver) judgePlace(name string, result comparison) bool {
 	}
 	return verdict == verdictStill
 }
+
+// CompareFiles says what the receiver would think of a camera that saw the first picture and then the second.
+func CompareFiles(before, now string) (string, error) {
+	scenes := []scene{}
+	for _, path := range []string{before, now} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		picture, err := jpeg.Decode(bytes.NewReader(data))
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		scenes = append(scenes, newScene(picture))
+	}
+	result := compare(scenes[0], scenes[1])
+	words := map[verdict]string{verdictUnknown: "cannot tell", verdictStill: "still", verdictMoved: "moved",
+		verdictDifferent: "another view"}
+	return fmt.Sprintf("%-12s %d of %d squares found, %d in place, shifted by %.1f %% of the width", words[result.verdict()],
+		result.found, result.squares, result.still, result.shift*100), nil
+}

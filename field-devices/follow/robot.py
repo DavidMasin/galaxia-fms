@@ -1,0 +1,292 @@
+"""Finds the robot without any mark on it: it is the thing that moves the way the robot's own wheels and gyro say."""
+
+import bisect
+import collections
+import math
+
+import cv2
+import numpy as np
+
+import people
+
+
+def turned(vector, angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return np.array([c * vector[0] - s * vector[1], s * vector[0] + c * vector[1]])
+
+
+def turn_between(a, b):
+    """From angle b to angle a, the short way round."""
+    return math.remainder(a - b, math.tau)
+
+
+class Things:
+    """What stands on the floor in one camera's pictures that was not there before: the robot, but also boxes and
+    people. The camera does not move, so everything that differs from the picture of the empty floor is a thing."""
+
+    WIDTH = 480
+    SETTLED = 20  # Seconds after which something that stands still belongs to the floor.
+
+    def __init__(self, camera, left_behind=lambda place, since: False):
+        self.left_behind = left_behind
+        self.whole = camera
+        self.camera = camera.scaled((self.WIDTH, round(camera.size[1] * self.WIDTH / camera.size[0])))
+        self.first, self.floor, self.last = [], None, None
+        self.still = []  # [(middle, since, last seen)]
+
+    def __call__(self, now, picture, bodies, radius):
+        """[(place of the middle, how wide)] in metres, for things about as big as a robot or a person. bodies: this
+        picture's people, [(points, scores)], who are left out."""
+        small = cv2.GaussianBlur(cv2.resize(picture, self.camera.size, interpolation=cv2.INTER_AREA), (5, 5), 0)
+        if self.floor is None:
+            self.first.append(small)
+            if len(self.first) >= 12:
+                self.floor = np.median(np.array(self.first), axis=0).astype(np.float32)
+                self.first = []
+            return []
+        # The camera brightens and darkens its whole picture by itself, so compare after evening that out.
+        gain = np.median(small.reshape(-1, 3)[::7], axis=0) / np.maximum(
+            np.median(self.floor.reshape(-1, 3)[::7], axis=0), 1)
+        gain = np.clip(gain, 0.5, 2).astype(np.float32)
+        level = small.astype(np.float32) / gain
+        off = np.abs(level - self.floor).max(axis=2)
+        mask = (off > 22).astype(np.uint8)
+        # A cable that swings or a door that opens lights up everything: such a picture says nothing.
+        if mask.mean() > 0.6:
+            self.floor += 0.05 * (level - self.floor)
+            return []
+        without = mask.copy()
+        scale = self.camera.size[0] / self.whole.size[0]
+        for points, scores in bodies:
+            seen = (points[scores >= people.SURE] * scale).astype(np.int32)
+            if len(seen) >= 3:
+                tall = np.ptp(seen[:, 1]) + np.ptp(seen[:, 0])
+                hull = cv2.convexHull(seen)
+                cv2.fillConvexPoly(without, hull, 0)
+                cv2.polylines(without, [hull], True, 0, max(int(tall * 0.16), 5))
+        without = cv2.morphologyEx(without, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        without = cv2.morphologyEx(without, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        result, settled = [], np.zeros_like(mask)
+        count, labels, boxes, _ = cv2.connectedComponentsWithStats(without)
+        for label in range(1, count):
+            left, top, width, height, area = boxes[label]
+            right, bottom = left + width, top + height
+            if area < 60:
+                continue
+            spot = self.on_floor(left, right, bottom, radius)
+            if spot is None or spot[1] < 0.25:
+                continue
+            if self.settles(now, spot[0]):
+                settled[labels == label] = 1
+                continue
+            # Cut off by the picture's edge, or as wide as nothing here is: its middle cannot be told.
+            cut = left <= 1 or right >= self.camera.size[0] - 1 or bottom >= self.camera.size[1] - 1
+            result.append((spot[0], spot[1], cut or spot[1] > 2.2))
+        self.still = [item for item in self.still if now - item[2] < 2]
+        # The floor itself changes slowly, with the light. What stands on it must not become a part of it.
+        slow = cv2.dilate(mask, np.ones((9, 9), np.uint8)) == 0
+        self.floor[slow] += 0.02 * (level[slow] - self.floor[slow])
+        self.floor[settled > 0] = level[settled > 0]
+        return result
+
+    def on_floor(self, left, right, bottom, radius):
+        """Where the middle of a thing is that stands on the floor: a robot's radius behind its lowest edge."""
+        middle, a, b = self.camera.at_height([[(left + right) / 2, bottom], [left, bottom], [right, bottom]])
+        if np.isnan([middle, a, b]).any():
+            return None
+        away = middle[:2] - self.camera.position[:2]
+        distance = np.linalg.norm(away)
+        # The sides stand out where the thing is widest, a radius further away than its lowest edge.
+        width = np.linalg.norm(a - b) * (distance + radius) / max(distance, 0.1)
+        return middle[:2] + away / max(distance, 1e-6) * radius, width
+
+    def settles(self, now, place):
+        for i, (middle, since, _) in enumerate(self.still):
+            if np.linalg.norm(middle - place) < 0.12:
+                self.still[i] = (middle, since, now)
+                return now - since > self.SETTLED or now - since > 1 and self.left_behind(middle, since)
+        self.still.append((place, now, now))
+        return False
+
+
+class Finder:
+    """Joins the robot's own idea of where it has driven (odometry) with what the cameras see. The odometry is exact and
+    comes at once, but does not know where on the field it began; the cameras know that."""
+
+    NEEDED = 1.2  # Metres the robot has to have driven.
+    MEMORY = 45  # Seconds of sightings kept.
+
+    def __init__(self):
+        self.driven = collections.deque(maxlen=6000)  # (time, x, y, turn) as the robot says.
+        self.lag = {}  # How old a camera's picture is when it comes.
+        self.forget("Drive the robot around by hand where a camera sees it, until I find it.")
+
+    def forget(self, why):
+        self.sightings = []  # (time, camera, place, the robot's own x, y then)
+        self.turn, self.shift = None, None  # Field from odometry.
+        self.last_seen, self.last_seen_at, self.last_try = -math.inf, None, -math.inf
+        self.why = why
+
+    @property
+    def found(self):
+        return self.turn is not None
+
+    def odometry(self, now, x, y, turn):
+        if self.driven:
+            before = self.driven[-1]
+            if now <= before[0]:
+                return
+            # Somebody reset the robot's position, or its program began again.
+            allowed = 0.3 + 6 * min(now - before[0], 1)
+            if math.hypot(x - before[1], y - before[2]) > allowed or abs(turn_between(turn, before[3])) > allowed:
+                self.driven.clear()
+                self.forget("The robot's own position jumped. Drive it around by hand until I find it again.")
+        self.driven.append((now, x, y, turn))
+
+    def own_place(self, when):
+        """Where the robot says it was."""
+        times = self.driven
+        if not times or when < times[0][0] or when > times[-1][0] + 0.1:
+            return None
+        i = bisect.bisect_left(times, when, key=lambda item: item[0])
+        if i == 0 or i == len(times):
+            return np.array(times[min(i, len(times) - 1)][1:3])
+        a, b = times[i - 1], times[i]
+        part = (when - a[0]) / (b[0] - a[0])
+        return np.array(a[1:3]) * (1 - part) + np.array(b[1:3]) * part
+
+    def pose(self):
+        """(place, turn) on the field now, or None."""
+        if not self.found or not self.driven:
+            return None
+        _, x, y, turn = self.driven[-1]
+        return turned((x, y), self.turn) + self.shift, turn + self.turn
+
+    def unseen(self, now):
+        """How long, and how far driven, since a camera last confirmed the place."""
+        if self.last_seen_at is None or not self.driven:
+            return math.inf, math.inf
+        return now - self.last_seen, float(np.linalg.norm(np.subtract(self.driven[-1][1:3], self.last_seen_at)))
+
+    def left_behind(self, place, since):
+        """Whether a thing that stands still is only the hole where the robot stood when the program began: the floor
+        under it had never been seen."""
+        if not self.found or np.linalg.norm(self.pose()[0] - place) < 1.0:
+            return False
+        return any(abs(when - since) < 1.5 and np.linalg.norm(turned((x, y), self.turn) + self.shift - place) < 0.7
+                   for when, x, y, _ in list(self.driven)[::10])
+
+    def things(self, now, camera, things):
+        """Takes a camera's things in. Returns those that are not the robot."""
+        when = now - self.lag.get(camera, 0.2)
+        own = self.own_place(when)
+        if own is None:
+            return [thing for thing in things if thing[1] > 0.25]
+        others, best = [], None
+        expected = turned(own, self.turn) + self.shift if self.found else None
+        for place, width, unsure in things:
+            if self.found:
+                off = float(np.linalg.norm(place - expected))
+                if off < 0.45 + width / 2:
+                    if not unsure and off < 0.5 and (best is None or off < best[0]):
+                        best = (off, place)
+                    continue
+            elif not unsure and 0.4 < width < 1.8:
+                self.sightings.append((now, camera, place, own))
+            others.append((place, width))
+        self.sightings = [s for s in self.sightings if now - s[0] < self.MEMORY]
+        if best:
+            self.sightings.append((now, camera, best[1], own))
+            self.last_seen, self.last_seen_at = now, own
+            self.shift = self.shift + 0.12 * (best[1] - expected)
+        if now - self.last_try > (1.0 if self.found else 0.5):
+            self.last_try = now
+            self.refine() if self.found else self.search(now)
+        return others
+
+    def search(self, now):
+        """Among everything the cameras saw, what moved the way the robot did?"""
+        if len(self.sightings) < 15:
+            return
+        times = np.array([s[0] for s in self.sightings])
+        seen = np.array([s[2] for s in self.sightings])
+        own = np.array([s[3] for s in self.sightings])
+        # What was in this same spot while the robot was somewhere else is not the robot.
+        near = np.linalg.norm(seen[:, None] - seen[None], axis=2) < 0.1
+        other = np.linalg.norm(own[:, None] - own[None], axis=2) > 0.35
+        moved = (near & other).sum(axis=1) < 3
+        times, seen, own = times[moved], seen[moved], own[moved]
+        if len(times) < 12:
+            return
+        if np.linalg.norm(np.ptp(own, axis=0)) < self.NEEDED:
+            return
+        random = np.random.default_rng(len(times))
+        picks = random.integers(0, len(times), (1500, 2))
+        a, b = picks.T
+        step_own, step_seen = own[b] - own[a], seen[b] - seen[a]
+        long_own, long_seen = np.linalg.norm(step_own, axis=1), np.linalg.norm(step_seen, axis=1)
+        good = (long_own > 0.6 * self.NEEDED) & (np.abs(long_seen - long_own) < 0.12 * long_own + 0.05)
+        best = (0, None)
+        for i in np.flatnonzero(good)[:250]:
+            turn = math.atan2(step_seen[i][1], step_seen[i][0]) - math.atan2(step_own[i][1], step_own[i][0])
+            matrix = np.array([[math.cos(turn), -math.sin(turn)], [math.sin(turn), math.cos(turn)]])
+            shift = (seen[a[i]] + seen[b[i]] - (own[a[i]] + own[b[i]]) @ matrix.T) / 2
+            fits = np.linalg.norm(own @ matrix.T + shift - seen, axis=1) < 0.22
+            # A thing that stands still fits for as long as the robot stands still too, so count the way, not the time.
+            score = len({(round(x / 0.1), round(y / 0.1)) for x, y in own[fits]})
+            if score > best[0]:
+                best = (score, fits)
+        ways = {(round(x / 0.1), round(y / 0.1)) for x, y in own}
+        if best[1] is None or best[0] < max(9, 0.5 * len(ways)):
+            return
+        fits = best[1]
+        if np.linalg.norm(np.ptp(own[fits], axis=0)) < self.NEEDED or now - times[fits].max() > 1.5:
+            return
+        kept = [s for s, keep in zip(self.sightings, moved) if keep]
+        self.sightings = [s for s, fit in zip(kept, fits) if fit]
+        self.turn, self.shift = fit_turn(own[fits], seen[fits])
+        self.last_seen, self.last_seen_at = self.sightings[-1][0], self.sightings[-1][3]
+        self.why = ""
+
+    def refine(self):
+        """Better the direction, and how old each camera's pictures are, from what was seen since."""
+        if len(self.sightings) < 15:
+            return
+        seen = np.array([s[2] for s in self.sightings])
+        own = np.array([s[3] for s in self.sightings])
+        if np.linalg.norm(np.ptp(own, axis=0)) > self.NEEDED:
+            turn, _ = fit_turn(own, seen)
+            pivot = np.array(self.sightings[-1][3])
+            step = float(np.clip(turn_between(turn, self.turn), -0.05, 0.05)) * 0.5
+            # Turn about where the robot is, so that its place stays.
+            self.shift = self.shift + turned(pivot, self.turn) - turned(pivot, self.turn + step)
+            self.turn += step
+        for camera in {s[1] for s in self.sightings}:
+            self.time_camera(camera)
+
+    def time_camera(self, camera):
+        lag = self.lag.get(camera, 0.2)
+        mine = [s for s in self.sightings if s[1] == camera]
+        # Where the robot stands still, every lag fits.
+        moving = []
+        for now, _, place, own in mine:
+            before = self.own_place(now - lag - 0.2)
+            if before is not None and np.linalg.norm(own - before) > 0.05:
+                moving.append((now, place))
+        if len(moving) < 25:
+            return
+        best = (math.inf, lag)
+        for guess in np.arange(0.0, 0.81, 0.05):
+            own = [self.own_place(now - guess) for now, _ in moving]
+            if any(o is None for o in own):
+                continue
+            errors = np.array([turned(o, self.turn) for o in own]) - np.array([place for _, place in moving])
+            best = min(best, (float(np.linalg.norm(errors - np.median(errors, axis=0), axis=1).mean()), guess))
+        self.lag[camera] = lag + 0.2 * (best[1] - lag)
+
+
+def fit_turn(own, seen):
+    """The turn and shift that lay the robot's own way over the one that was seen."""
+    a, b = own - own.mean(axis=0), seen - seen.mean(axis=0)
+    turn = math.atan2((a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum(), (a * b).sum())
+    return turn, seen.mean(axis=0) - turned(own.mean(axis=0), turn)

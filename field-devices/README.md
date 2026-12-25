@@ -8,6 +8,7 @@ Approve it there once, bind its channels to your game, and it is part of the fie
 | [arduino/](arduino/) | An ESP32 (any ESP32 DevKit, programmed like an Arduino) | Flash it with PlatformIO or the Arduino IDE |
 | [raspberry-pi/](raspberry-pi/) | A Raspberry Pi 3, 4, 5 or Zero 2 W | Copy the folder and run `install.sh` |
 | [camera/](camera/) | A USB camera on a Windows PC or a Raspberry Pi | Pictures of the field, collected on one computer; it does not show up on the Devices page |
+| [follow/](follow/) | The driver station PC, with the cameras above | The robot follows a person and goes where they point or say; it does not show up on the Devices page |
 
 A plain Arduino Uno or Nano has no Wi-Fi. Use an ESP32 instead (they cost a few dollars), or plug the Uno into the
 FMS computer's USB (see [USB serial](../docs/devices.md#usb-serial)).

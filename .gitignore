@@ -41,3 +41,9 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 /field-devices/camera/galaxia-camera.exe
 /field-devices/camera/ffmpeg.exe
 /field-devices/camera/pi/galaxia-camera-arm*
+
+# What field-devices/follow downloads, and its settings.
+/field-devices/follow/__pycache__/
+/field-devices/follow/.venv/
+/field-devices/follow/models/
+/field-devices/follow/follow.json

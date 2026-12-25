@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Galaxia follow</title>
+<style>
+  body { margin: 0; padding: 20px 24px; background: #11131a; color: #e8eaf0; font: 16px system-ui, sans-serif; }
+  header { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+  h1 { font-size: 26px; margin: 0; flex: 1; }
+  button { font: inherit; color: inherit; background: #2a2f3e; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #363c4f; }
+  #stop { background: #c62f2f; font-weight: 700; padding: 14px 34px; }
+  #lights { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  #lights span { background: #1b1e28; border-radius: 99px; padding: 5px 13px; color: #ff9b8a; }
+  #lights .good { color: #8fe3a4; }
+  main { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+  #cameras { display: grid; gap: 12px; }
+  figure { margin: 0; background: #1b1e28; border-radius: 8px; overflow: hidden; position: relative; }
+  figure img { display: block; width: 100%; min-height: 60px; }
+  figure i { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #ffd54a; }
+  figcaption { padding: 7px 12px; color: #aab0c0; font-size: 14px; }
+  .marking img { cursor: crosshair; outline: 3px solid #ffd54a; outline-offset: -3px; }
+  canvas { width: 100%; background: #1b1e28; border-radius: 8px; }
+  #log { list-style: none; padding: 0; color: #aab0c0; font-size: 14px; line-height: 1.7; }
+  #marking { background: #3a3213; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<header><h1 id="says">Starting</h1><button id="stop">Stop</button></header>
+<div id="lights"></div>
+<div id="marking" hidden>
+  Click the corners of the floor where the robot may drive, one after the other around it, in any of the pictures. Leave
+  out everything that is in the way. <button id="save">Save</button> <button id="cancel">Cancel</button>
+</div>
+<main>
+  <div id="cameras"></div>
+  <div>
+    <canvas id="map" width="900" height="700"></canvas>
+    <p><button id="mark">Mark the area</button> <button id="again">Find the robot again</button>
+      <label><input type="checkbox" id="aloud" checked> Speak</label></p>
+    <ul id="log"></ul>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let corners = null, spoken = null;
+
+  async function act(what) {
+    const response = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify(what) });
+    if (!response.ok) alert(await response.text());
+    return response.ok;
+  }
+
+  function mark(on) {
+    corners = on ? [] : null;
+    $("marking").hidden = !on;
+    document.body.classList.toggle("marking", on);
+    document.querySelectorAll("figure i").forEach(dot => dot.remove());
+  }
+
+  function cameras(list) {
+    for (const { name, live } of list) {
+      let figure = $("camera-" + name);
+      if (!figure) {
+        figure = document.createElement("figure");
+        figure.id = "camera-" + name;
+        const image = new Image(), caption = document.createElement("figcaption");
+        figure.append(image, caption);
+        $("cameras").append(figure);
+        // The next one is asked for when this one has come, so that a slow computer is not flooded.
+        const next = () => setTimeout(() => image.src = "/picture/" + encodeURIComponent(name) + "?" + Date.now(), 100);
+        image.onload = next;
+        image.onerror = () => setTimeout(next, 1000);
+        next();
+        image.onclick = event => {
+          if (!corners) return;
+          const x = event.offsetX / image.clientWidth, y = event.offsetY / image.clientHeight;
+          corners.push([name, x, y]);
+          const dot = document.createElement("i");
+          dot.style.left = event.offsetX + "px";
+          dot.style.top = event.offsetY + "px";
+          figure.append(dot);
+        };
+      }
+      figure.querySelector("figcaption").textContent = name + (live ? "" : ": no video");
+    }
+  }
+
+  function map(s) {
+    const canvas = $("map"), c = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+    const spots = [...(s.area || []), ...s.cameras.map(x => x.place), ...s.people.map(x => x.place)];
+    if (s.robot) spots.push(s.robot);
+    c.clearRect(0, 0, W, H);
+    if (!spots.length) return;
+    const xs = spots.map(p => p[0]), ys = spots.map(p => p[1]);
+    const left = Math.min(...xs) - 1, right = Math.max(...xs) + 1, low = Math.min(...ys) - 1, high = Math.max(...ys) + 1;
+    const k = Math.min(W / (right - left), H / (high - low));
+    const at = p => [(p[0] - left) * k, (high - p[1]) * k];
+    const ring = (p, r, colour, fill) => {
+      c.beginPath(); c.arc(...at(p), r * k, 0, 7); c.lineWidth = 4;
+      if (fill) { c.fillStyle = colour; c.fill(); } else { c.strokeStyle = colour; c.stroke(); }
+    };
+    c.strokeStyle = "#262b38"; c.lineWidth = 1;
+    for (let x = Math.ceil(left); x <= right; x++) { c.beginPath(); c.moveTo(...at([x, low])); c.lineTo(...at([x, high])); c.stroke(); }
+    for (let y = Math.ceil(low); y <= high; y++) { c.beginPath(); c.moveTo(...at([left, y])); c.lineTo(...at([right, y])); c.stroke(); }
+    if (s.area) {
+      c.beginPath(); s.area.forEach(p => c.lineTo(...at(p))); c.closePath();
+      c.strokeStyle = "#4aa3d8"; c.lineWidth = 4; c.stroke();
+    }
+    for (const x of s.cameras) ring(x.place, 0.1, x.live ? "#aab0c0" : "#ff9b8a", true);
+    for (const [x, y, width] of s.things) ring([x, y], width / 2, "#777");
+    for (const x of s.people) ring(x.place, 0.25, x.leader ? "#8fe3a4" : "#d8c48f", true);
+    if (s.goal) ring(s.goal, 0.2, "#ffd54a");
+    if (s.robot) {
+      const [x, y, turn] = s.robot;
+      ring([x, y], 0.42, "#ff7a3c");
+      c.beginPath(); c.moveTo(...at([x, y])); c.lineTo(...at([x + 0.7 * Math.cos(turn), y + 0.7 * Math.sin(turn)]));
+      c.strokeStyle = "#ff7a3c"; c.stroke();
+    }
+  }
+
+  async function show() {
+    try {
+      const s = await (await fetch("/status.json")).json();
+      $("says").textContent = (s.look_only ? "Only looking. " : "") + s.says;
+      const lights = [["Robot connected", s.connected], ["Robot found", !!s.robot], ["Button held", s.held],
+                      ["Area marked", !!s.area], ["Speech " + s.voice, s.voice.startsWith("on")],
+                      [s.speed + " pictures a second", s.speed > 5]];
+      $("lights").replaceChildren(...lights.map(([text, good]) => {
+        const light = document.createElement("span");
+        light.textContent = text;
+        light.className = good ? "good" : "";
+        return light;
+      }));
+      cameras(s.cameras);
+      map(s);
+      $("log").replaceChildren(...s.log.reverse().map(([time, text]) => {
+        const line = document.createElement("li");
+        line.textContent = time + "  " + text;
+        return line;
+      }));
+      const last = s.spoken.length ? s.spoken.at(-1)[0] : 0;
+      if (spoken !== null && $("aloud").checked) {
+        for (const [number, text] of s.spoken) {
+          if (number > spoken) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        }
+      }
+      spoken = last;
+    } catch {
+      $("says").textContent = "The program does not answer.";
+    }
+    setTimeout(show, 150);
+  }
+
+  $("stop").onclick = () => act({ do: "stop" });
+  $("again").onclick = () => act({ do: "again" });
+  $("mark").onclick = () => mark(true);
+  $("cancel").onclick = () => mark(false);
+  $("save").onclick = async () => { if (await act({ do: "area", corners })) mark(false); };
+  show();
+</script>
+</body>
+</html>

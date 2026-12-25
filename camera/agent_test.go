@@ -337,7 +337,7 @@ func TestReportsAndChanges(t *testing.T) {
 	assert.Empty(t, report("left", "right"))
 	assert.Equal(t, http.StatusNoContent, change("POST", "/api/cameras/right", map[string]any{"label": "Right side"}))
 
-	now = now.Add(staleAfter + time.Second)
+	now = now.Add(computerSilentAfter + time.Second)
 	receiver.tidy()
 	assert.Equal(t, StateSilent, state("left"))
 	assert.Equal(t, http.StatusConflict, change("POST", "/api/cameras/left", map[string]any{"on": true}))

@@ -12,9 +12,9 @@ import (
 )
 
 // room is a pretend room with boxes of different greys, seen by a camera that is shifted by dx, dy pixels and turned by
-// roll radians, in another light, with people who stand somewhere else each time.
+// roll radians (in pixels of 1280 x 720, drawn at half that), in another light, with people who stand somewhere else each time.
 func room(dx, dy, roll, light float64, people uint64) image.Image {
-	picture := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	picture := image.NewRGBA(image.Rect(0, 0, 640, 360))
 	boxes := rand.New(rand.NewPCG(7, 7))
 	type box struct{ x, y, w, h, grey float64 }
 	things := []box{}
@@ -29,8 +29,9 @@ func room(dx, dy, roll, light float64, people uint64) image.Image {
 	}
 	noise := rand.New(rand.NewPCG(people, 5))
 	sin, cos := math.Sincos(roll)
-	for y := range 720 {
-		for x := range 1280 {
+	for row := range 360 {
+		for column := range 640 {
+			x, y := 2*column, 2*row
 			cx, cy := float64(x)-640, float64(y)-360
 			rx, ry := cos*cx-sin*cy+640+dx, sin*cx+cos*cy+360+dy
 			grey := 120.0
@@ -45,7 +46,7 @@ func room(dx, dy, roll, light float64, people uint64) image.Image {
 				}
 			}
 			value := uint8(min(max(grey*light+noise.NormFloat64()*4, 0), 255))
-			picture.SetRGBA(x, y, color.RGBA{value, value, value, 255})
+			picture.SetRGBA(column, row, color.RGBA{value, value, value, 255})
 		}
 	}
 	return picture

@@ -1,50 +1,74 @@
 # Field cameras
 
-Pictures of the field from USB cameras, collected on one computer: live video at 30 pictures a second, and one picture
-a second saved in a folder. Claude, or anything else that can read files there, looks at the field through that folder.
+Live video of the field from any number of cameras, collected on one computer, and one picture a second saved in a folder
+there. Claude, or anything else that can read files, looks at the field through that folder.
 
-| Computer | Runs | Needs |
-|----------|------|-------|
-| The one that collects (the driver station PC, `10.0.100.20`) | `start-receiver.bat` | `galaxia-camera.exe` |
-| A Windows PC with a USB camera (the field PC) | `start-camera.bat` | `galaxia-camera.exe` and `ffmpeg.exe` in the same folder |
-| A Raspberry Pi with a USB camera | `pi/install.sh` | the `pi` folder, and the internet once for ffmpeg |
+Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the one that collects by
+itself, uses every camera that is plugged in, and starts again whatever stops.
 
-All of them have to be on the field's network (`10.0.100.x`). Start the collecting one first.
+## Set up
 
-**The collecting computer.** Run `start-receiver.bat`. Windows asks once about the network: allow it on private and
-public networks, as Windows often takes the field's network for a public one. The cameras show at
-<http://localhost:8791>, on this computer only.
+All computers have to be on the field's network (`10.0.100.x`).
 
-**The Windows PC with a camera.** Run `start-camera.bat`. With several cameras it asks for the one that looks at the
-field; answer `a` for all of them, and the second one is called `field-pc-2`. A RealSense works as a colour camera on Windows, in a USB 3
-port; its depth is not used. Only one program can use a USB camera at a time, so not this and OBS together.
+**The computer that collects** (the driver station PC): run `start-receiver.bat` once. Windows asks once for permission
+to let the cameras in. The cameras show at <http://localhost:8791>, on this computer only.
 
-**The Raspberry Pi** (3, 4, 5 or Zero 2 W, with Raspberry Pi OS). Do not use the robot's Pi. Copy the `pi` folder to it
-from the collecting computer and install, with the Pi's own user name and host name:
+**A Windows computer with cameras** (the field PC): run `start-camera.bat` once. It uses all its cameras and calls them
+`field-pc`, `field-pc-2` and so on. On another computer, change `NAME` in the file first, or double-click
+`galaxia-camera.exe` instead and choose the cameras in the page.
 
-```sh
-scp -r pi pi@raspberrypi.local:galaxia-camera
-ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
-```
+Both copy the program to `%LOCALAPPDATA%\Galaxia cameras`, so the thumb drive can go, and let it start when somebody
+signs in to Windows. Running a newer one once replaces it and keeps the settings.
 
-It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
+**A Raspberry Pi with a camera** (3, 4, 5 or Zero 2 W; not the robot's Pi): write *Raspberry Pi OS Lite (64-bit)*, Trixie
+or newer, on a card with Raspberry Pi Imager, and put the card in the computer again. Open **Add a Raspberry Pi with a
+camera** in the setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
+the network, and turn it on. The camera is there after about ten minutes. Only that first time needs the internet.
+On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on it
+`sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on.
 
-Several computers can receive at once: put their addresses with commas between, such as `10.0.100.20,10.0.100.109`.
-Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
-(`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
-4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not
-found, run `galaxia-camera list`.
+## More cameras
+
+- **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
+- **Network cameras and phones:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set
+  up. Phone apps that make an "IP camera" give such an address.
+- **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
+
+The setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
+4 Mbit/s of the field's network. Only one program can use a USB camera at a time, so OBS has to take a camera's video from
+the receiver. A RealSense works as a colour camera, in a USB 3 port.
+
+## When something is wrong
+
+The camera page and the setup page say it in a sentence: not plugged in, used by another program, its computer is not
+heard from, too little power for the Pi. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
+`sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
+`galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
+
+**A camera's name is what its measured place hangs on.** It stays when the camera is moved to another port, as long as only
+one camera of that model is missing. Then, or when the picture shifts for a minute, the page asks for the camera to be
+checked: look whether it still sees what it should, and measure again if not. Two cameras of one model that swap their
+ports also swap their names, and only the pictures show it, so label the cables.
+
+## Who may look
+
+Only the computer that collects. To let others see the live pictures, for a stream on another computer for example, stop
+the cameras in the setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
+`%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
+They cannot change anything, and see no recordings.
 
 ## The folder
 
 `Documents\field-cameras`:
 
-- `camera-<name>.jpg`: the newest picture. It is deleted when the camera has been silent for 15 seconds, so what is
+- `camera-<name>.jpg`: the newest picture. It is deleted when the camera has been silent for 6 seconds, so what is
   there is always the field now.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
-- `status.json`: each camera, and when its last picture came.
+- `status.json`: every camera there ever was, also those that are off (`live` says which are on), and what is wrong.
+- `known-cameras.json` and `right-place`: what the receiver remembers, with a small grey picture of what each camera
+  should see.
 
-Closing the receiver deletes these pictures. Recordings stay.
+Closing the receiver deletes the pictures, but not the small grey ones. Recordings stay.
 
 ## Recordings, and the FMS
 
@@ -92,6 +116,16 @@ A POST needs `Content-Type: application/json`.
 - Not a safety device. Nothing stops or starts because of a picture; a person stays at the stops.
 - Not private on the field's network: pictures travel unencrypted, and anyone on that network can send pictures too.
   Aim the cameras at the field, and tell the people there.
+
+## The parts by themselves
+
+`galaxia-camera demo -cameras 3` is a receiver with simulated cameras, for working on whatever uses them (`-videos a.mp4`
+plays files). `receive`, `send` and `list` are the parts without any setup; `-h` behind each shows its options. Senders
+from before the setup page keep working.
+
+For other programs: `/cameras.json` has every camera with its state and the paths of its picture and video. Changes are
+JSON to `/api/cameras/<name>`: `label`, `order`, `on`, `restart`, `checked`; `POST /api/cameras` with a `url` adds a network
+camera and `DELETE` removes one.
 
 ## Building it
 

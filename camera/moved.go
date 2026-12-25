@@ -152,27 +152,40 @@ func compare(before, now scene) comparison {
 	return result
 }
 
-// search looks for a square of before in this picture. The fit does not depend on how light the picture is.
+// search looks for a square of before in this picture: at every second place first, and then around the best of them. The
+// fit does not depend on how light the picture is.
 func (small scene) search(before scene, x, y int) (bestX, bestY int, best float64) {
 	mean, spread := before.statistics(x, y)
 	best = -1
-	for dy := -searchRange; dy <= searchRange; dy++ {
-		for dx := -searchRange; dx <= searchRange; dx++ {
-			_, otherSpread := small.statistics(x+dx, y+dy)
-			if otherSpread < 1 {
-				continue
+	try := func(dx, dy int) {
+		if max(dx, -dx, dy, -dy) > searchRange {
+			return
+		}
+		_, otherSpread := small.statistics(x+dx, y+dy)
+		if otherSpread < 1 {
+			return
+		}
+		product := 0.0
+		for row := range patchSide {
+			a := before.pixels[(y+row)*before.width+x:][:patchSide]
+			b := small.pixels[(y+dy+row)*small.width+x+dx:][:patchSide]
+			for i, value := range a {
+				product += (float64(value) - mean) * float64(b[i])
 			}
-			product := 0.0
-			for row := range patchSide {
-				a := before.pixels[(y+row)*before.width+x:][:patchSide]
-				b := small.pixels[(y+dy+row)*small.width+x+dx:][:patchSide]
-				for i, value := range a {
-					product += (float64(value) - mean) * float64(b[i])
-				}
-			}
-			if fit := product / (spread * otherSpread); fit > best {
-				bestX, bestY, best = dx, dy, fit
-			}
+		}
+		if fit := product / (spread * otherSpread); fit > best {
+			bestX, bestY, best = dx, dy, fit
+		}
+	}
+	for dy := -searchRange; dy <= searchRange; dy += 2 {
+		for dx := -searchRange; dx <= searchRange; dx += 2 {
+			try(dx, dy)
+		}
+	}
+	roughX, roughY := bestX, bestY
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			try(roughX+dx, roughY+dy)
 		}
 	}
 	return bestX, bestY, best

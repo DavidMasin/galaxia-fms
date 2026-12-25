@@ -3,14 +3,14 @@
 Live video of the field from any number of cameras, collected on one computer, and one picture a second saved in a folder
 there. Claude, or anything else that can read files, looks at the field through that folder.
 
-Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the one that collects by
+Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the driver station PC by
 itself, uses every camera that is plugged in, and starts again whatever stops.
 
 ## Set up
 
 All computers have to be on the field's network (`10.0.100.x`).
 
-**The computer that collects** (the driver station PC): run `start-receiver.bat` once. Windows asks once for permission
+**The driver station PC**, which gets all pictures: run `start-receiver.bat` once. Windows asks once for permission
 to let the cameras in; without it the setup page says so and offers it again. The cameras show at
 <http://localhost:8791>, on this computer only.
 
@@ -26,12 +26,13 @@ or newer, on a card with Raspberry Pi Imager, and put the card in the computer a
 camera** in the setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
 the network, and turn it on. The camera is there after about ten minutes. Only that first time needs the internet.
 On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on it
-`sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on.
+`sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on, and
+`sudo sh galaxia-camera/install.sh --back` brings the one before it back.
 
 ## More cameras
 
 - **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
-- **A phone:** on the computer that collects the pictures, press "Use a phone as a camera" in the setup page (or open
+- **A phone:** on the driver station PC, press "Use a phone as a camera" in the setup page (or open
   http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
   computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
 - **Network cameras:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set up.
@@ -56,7 +57,7 @@ ports also swap their names, and only the pictures show it, so label the cables.
 
 ## Who may look
 
-Only the computer that collects. To let others see the live pictures, for a stream on another computer for example, stop
+Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, stop
 the cameras in the setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.

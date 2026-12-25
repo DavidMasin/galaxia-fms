@@ -5,7 +5,7 @@ not move afterwards; when one does, do it again. The camera page tells when one 
 
 ## The easy way
 
-Run `measure.bat` on the computer that collects the pictures. Its page, <http://localhost:8795>, says all the time what to
+Run `measure.bat` on the driver station PC. Its page, <http://localhost:8795>, says all the time what to
 do next: one person walks and stands still in a few places, and the same points of the floor are clicked in the pictures.
 It says out loud when a place is noted, shows how sure each camera's place is, and saves `person\positions.json`, which the
 follow program reads. What is collected is kept, so it can be closed and gone on with. Measure the cameras' heights and

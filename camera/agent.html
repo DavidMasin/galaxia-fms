@@ -86,7 +86,7 @@
   <p id="target"></p>
   <div id="found" class="row"></div>
   <label class="check"><input type="checkbox" id="receive">
-    <span>This computer collects the pictures of all cameras. One computer on the field does that. Windows asks for
+    <span>This is the driver station PC, which gets the pictures of all cameras. Windows asks for
       permission once; if nothing seems to happen, look at the taskbar.</span></label>
   <p id="closed" hidden>Windows' firewall keeps out the cameras of other computers.
     <button class="button main" id="open">Let them in</button></p>
@@ -238,7 +238,7 @@ function show() {
   } else if (state.receiver_at) {
     target.textContent = "To " + state.receiver.computer + " (" + state.receiver_at.replace(/:8791$/, "") + ")." + there;
   } else {
-    target.textContent = "Looking for the computer that collects the pictures. Start this program there and tick the box below.";
+    target.textContent = "Looking for the driver station PC. Start this program there and tick the box below.";
   }
   if (!state.receive && !(state.to || []).length) for (const one of state.found) {
     if (one.galaxia_camera_receiver === state.receiver.galaxia_camera_receiver && state.receiver_at) continue;
@@ -302,5 +302,6 @@ $("quit").onclick = async () => {
   }
 })();
 </script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
 </body>
 </html>

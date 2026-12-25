@@ -393,13 +393,17 @@ async function change(camera) {
   const canTell = camera.kind && camera.kind !== "phone";
   if (canTell) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
   if (canTell && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
+  if (camera.can_lock && camera.live) {
+    buttons.push(camera.locked ? act("Unlock exposure and focus", { lock: false }) : act("Lock exposure and focus", { lock: true }));
+  }
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
   if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {
     $("dialog").close();
     setTimeout(() => compare(camera));  // After the first dialog's own end.
   } }, "Has it moved?"));
   const facts = [["Model", camera.device], ["Connected to", camera.computer || camera.from], ["Name for programs", camera.name],
-                 ["Picture", camera.width && `${camera.width} × ${camera.height}`]].filter(([, value]) => value);
+                 ["Picture", camera.width && `${camera.width} × ${camera.height}`],
+                 ["Exposure and focus", camera.locked && "Locked, they stay as they are"]].filter(([, value]) => value);
   const was = order.indexOf(camera.name) + 1;
   await ask(camera.label || camera.name, [
     make("dl", {}, ...facts.flatMap(([key, value]) => [make("dt", {}, key), make("dd", {}, value)])),

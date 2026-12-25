@@ -282,6 +282,31 @@ On the robot itself the commands are `sudo galaxia-sc remote on [minutes]`, `off
 runs on the robot, not on a computer beside it, because the robot answers a Driver Station at the address its
 packets come from, and a relay would replace that address with its own.
 
+## Who can reach the robot
+
+| From | Without the list | With the list on |
+|---|---|---|
+| A device on the field network or its Wi-Fi, normal mode | Yes, with a 10.TE.AM.x address | Only if it is on the list |
+| The team's driver station in FMS mode | Yes | Only if it is on the list |
+| Another team's station, or the field devices, in FMS mode | No: another VLAN | No |
+| Somebody at home | Only while `galaxia-sc remote` is on, with your Tailscale account | The same: the list does not cover it |
+| A USB cable to the robot | Yes | Yes: the way back in after a mistake |
+| Galaxia FMS (10.0.100.5) | Yes | Only the battery voltage and ping |
+
+"Reach" means everything on the robot: driving, code deploy, SSH, dashboards and web pages. The devices are known by
+their MAC address. One can be faked by somebody who knows it, so keep the field Wi-Fi's password to your team too.
+
+**From Windows:** double-click `robot-access.cmd` on a computer on the robot's network. Its menu shows the list and the
+devices nearby, adds and removes one, and switches the list on and off. Add the computer you are on first, and every
+driver station you use, with the adapter it uses for the field: a laptop's Wi-Fi and its Ethernet have a MAC address each.
+
+**On the robot:** `galaxia-sc access` shows the list, and `sudo galaxia-sc access nearby`, `add NAME DEVICE`,
+`remove NAME`, `on` and `off` change it. A removed device is cut off at once: do not remove the one that is driving.
+Switching it on is a trial until you type KEEP: if you locked yourself out, it goes off again after a minute.
+
+A phone or tablet may use another MAC address on each Wi-Fi ("Private Wi-Fi Address"). Set it to Fixed for the
+field's Wi-Fi.
+
 ## Battery voltage
 
 The FMS takes each robot's voltage from its Driver Station, and the Driver Station takes it from the controller. A
@@ -356,6 +381,7 @@ five buses are virtual.
     galaxia-sc-setup.exe        prepares an image or a card (in the release zip; source in cmd/galaxia-sc-setup)
     firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
+    robot-access.cmd, .ps1      chooses which devices can reach the robot, from Windows
     drive-from-home.cmd, .ps1   lets someone drive the robot from home, from Windows
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc

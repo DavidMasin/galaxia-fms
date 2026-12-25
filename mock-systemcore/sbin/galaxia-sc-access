@@ -1,0 +1,188 @@
+#!/bin/bash
+# Which devices can reach this robot over the field network. While it is on, only the devices on the list get
+# through, to anything on the robot: the Driver Station link, code deploy, SSH, dashboards and web pages.
+#
+#   galaxia-sc access                        is it on, and who is on the list
+#   sudo galaxia-sc access nearby            the devices the robot hears now, to add one of them
+#   sudo galaxia-sc access add NAME DEVICE   DEVICE is a MAC address, or the address of one that is nearby
+#   sudo galaxia-sc access remove NAME       takes effect at once, also for a device that is connected
+#   sudo galaxia-sc access on                asks to confirm; without an answer within a minute it goes off again
+#   sudo galaxia-sc access off               everybody on the network can reach the robot again
+#
+# It is a list of hardware (MAC) addresses, because a device's 10.TE.AM.x address changes between networks. A MAC
+# address can be faked by somebody who knows one, so it goes with the Wi-Fi password and not in its place.
+#
+# Not covered, on purpose: a USB cable to the robot (the way back in after a mistake), and driving from home, where
+# the Tailscale account and "galaxia-sc remote" decide.
+#
+# The list: /etc/galaxia-access.list, a line "MAC NAME" for each device. ACCESS in /etc/galaxia-systemcore.conf
+# is on or off, and holds after a restart.
+
+CONF="${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}"
+LIST="${GALAXIA_SC_ACCESS_LIST:-/etc/galaxia-access.list}"
+CHAIN=GALAXIA_ACCESS
+FIELD_PC=10.0.100.5
+ROBOT_IFACE=auto ACCESS=off
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+port="$ROBOT_IFACE"
+{ [ -n "$port" ] && [ "$port" != auto ]; } || port=eth0
+
+fail() { echo "$*" >&2; exit 1; }
+
+need_root() { [ "$(id -u)" = 0 ] || fail "This needs root:  sudo galaxia-sc access $*"; }
+
+# Prints a MAC address as aa:bb:cc:dd:ee:ff, however it was written (Windows uses dashes).
+as_mac() {
+  local mac
+  mac="$(printf '%s' "$1" | tr 'A-F' 'a-f' | tr -d ':.-')"
+  case "$mac" in
+    *[!0-9a-f]* | 000000000000) return 1 ;;
+  esac
+  [ "${#mac}" = 12 ] || return 1
+  printf '%s\n' "$mac" | sed 's/../&:/g; s/:$//'
+}
+
+devices() { grep -E '^([0-9a-f]{2}:){5}[0-9a-f]{2} ' "$LIST" 2>/dev/null; }
+
+name_of() { devices | awk -v mac="$1" '$1 == mac {sub(/^[^ ]+ /, ""); print; exit}'; }
+
+heard() { ip neigh show dev "$port" 2>/dev/null | awk '{for (i = 2; i < NF; i++) if ($i == "lladdr") print $(i + 1), $1}'; }
+
+both() { iptables -w "$@" && ip6tables -w "$@"; }
+
+is_applied() { iptables -w -S "$CHAIN" >/dev/null 2>&1; }
+
+take_off() {
+  local tool interface
+  for tool in iptables ip6tables; do
+    for interface in "$port" wlan+; do
+      while "$tool" -w -D INPUT -i "$interface" -j "$CHAIN" 2>/dev/null; do :; done
+    done
+    "$tool" -w -F "$CHAIN" 2>/dev/null
+    "$tool" -w -X "$CHAIN" 2>/dev/null
+  done
+  return 0
+}
+
+put_on() {
+  local mac interface
+  take_off
+  both -N "$CHAIN" || return 1
+  while read -r mac _; do
+    both -A "$CHAIN" -m mac --mac-source "$mac" -j ACCEPT || return 1
+  done < <(devices)
+  # Answers to what the robot itself asked for, such as its internet. Only those: a device taken off the list is cut
+  # off in the middle of its connection.
+  both -A "$CHAIN" -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j ACCEPT || return 1
+  # So the field app and the FMS still see that the robot is there, and the robot can get and be found by an address.
+  iptables -w -A "$CHAIN" -p icmp -j ACCEPT || return 1
+  ip6tables -w -A "$CHAIN" -p icmpv6 -j ACCEPT || return 1
+  both -A "$CHAIN" -p udp --dport 5353 -j ACCEPT || return 1
+  iptables -w -A "$CHAIN" -p udp --dport 68 -j ACCEPT || return 1
+  # Galaxia reads the battery voltage. In FMS mode that comes through the field radio, with the radio's MAC address.
+  iptables -w -A "$CHAIN" -s "$FIELD_PC" -p tcp --dport 6810 -j ACCEPT || return 1
+  both -A "$CHAIN" -j DROP || return 1
+  for interface in "$port" wlan+; do
+    both -I INPUT 1 -i "$interface" -j "$CHAIN" || return 1
+  done
+}
+
+apply() {
+  put_on && return 0
+  take_off
+  fail "The robot's firewall refused the list, so everybody can reach the robot. Nothing is blocked."
+}
+
+remember() { # on or off
+  if grep -q '^ACCESS=' "$CONF" 2>/dev/null; then
+    sed -i "s/^ACCESS=.*/ACCESS=$1/" "$CONF"
+  else
+    echo "ACCESS=$1" >>"$CONF"
+  fi
+}
+
+case "${1:-status}" in
+  status | list)
+    if [ "$ACCESS" = on ]; then
+      echo "ON: only these devices can reach the robot over the field network."
+    else
+      echo "OFF: every device on the field network can reach the robot. The list, for when it is switched on:"
+    fi
+    if [ -n "$(devices)" ]; then devices | sed 's/^/  /'; else echo "  (nobody yet)"; fi
+    ;;
+  nearby)
+    need_root "$@"
+    heard | sort -u | while read -r mac address; do
+      name="$(name_of "$mac")"
+      echo "  $mac  $address${name:+  on the list: $name}"
+    done
+    ;;
+  add)
+    need_root "$@"
+    name="${2:-}"
+    [ -n "$name" ] && [ -n "${3:-}" ] || fail "usage: sudo galaxia-sc access add NAME DEVICE"
+    case "$name" in
+      *[!A-Za-z0-9._-]*) fail "A name is letters, digits, dots and dashes, such as Davids-laptop." ;;
+    esac
+    if ! mac="$(as_mac "$3")"; then
+      mac="$(heard | awk -v address="$3" '$2 == address {print $1; exit}')"
+      [ -n "$mac" ] || fail "$3 is not a MAC address, nor the address of a device the robot hears now."
+    fi
+    [ $((0x${mac%%:*} & 1)) = 0 ] || fail "$mac does not belong to one device."
+    known="$(name_of "$mac")"
+    [ -z "$known" ] || fail "$mac is already on the list, as $known."
+    devices | awk '{print $2}' | grep -qxF "$name" && fail "There is already a device called $name."
+    echo "$mac $name" >>"$LIST"
+    echo "Added $name ($mac)."
+    ! is_applied || apply
+    ;;
+  remove)
+    need_root "$@"
+    devices | awk '{print $2}' | grep -qxF "${2:-}" || fail "There is no device called ${2:-(no name given)} on the list."
+    if is_applied && [ "$(devices | wc -l)" = 1 ]; then
+      fail "That is the last device: nobody could reach the robot. Switch the list off first."
+    fi
+    rest="$(awk -v name="$2" '$2 != name' "$LIST")"
+    printf '%s\n' "$rest" >"$LIST"
+    echo "Removed $2."
+    ! is_applied || apply
+    ;;
+  on)
+    need_root "$@"
+    [ -n "$(devices)" ] || fail "The list is empty: add this computer first, or nobody could reach the robot."
+    if [ "$ACCESS" = on ] && is_applied; then
+      echo "It is already on."
+      exit 0
+    fi
+    # Whoever typed this may just have locked themselves out, and then cannot answer. The answer has to come in
+    # through the list, so it proves that the way in works.
+    trap 'take_off; exit 1' INT TERM HUP
+    apply
+    answer=""
+    echo "It is on for one minute, to try it. Type KEEP to leave it on."
+    read -r -t "${GALAXIA_SC_TRIAL:-60}" answer
+    if [ "$answer" != KEEP ]; then
+      take_off
+      fail "It is off again: no KEEP came."
+    fi
+    trap - INT TERM HUP
+    remember on
+    echo "ON. Only the devices on the list can reach the robot."
+    ;;
+  off)
+    need_root "$@"
+    take_off
+    remember off
+    echo "OFF. Every device on the field network can reach the robot."
+    ;;
+  --start)
+    # What the service runs. With an empty list it would only lock everybody out.
+    if [ "$ACCESS" = on ] && [ -n "$(devices)" ]; then apply; fi
+    ;;
+  --stop) take_off ;;
+  *)
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

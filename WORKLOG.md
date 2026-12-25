@@ -3127,3 +3127,13 @@ lets it through, and David says the school agrees to using that. `galaxia-relay.
 field PC and passes the robot's Tailscale traffic, and nothing else, out through its Wi-Fi; the robot finds it by itself.
 Tried in network namespaces with the straight way blocked: 200 of 200 packets answered, none after the relay closed.
 Its Windows parts (the adapter choice, the firewall rule) are only compiled, not tried.
+
+## 2026-12-25: Choosing which devices can reach the robot
+
+David wants only the devices he picks to reach the robot, and to see clearly who can. Until now anything on the field
+network could, in normal mode. `galaxia-sc access` keeps a list of MAC addresses in the robot's own firewall, off until
+switched on, with a one-minute trial so nobody locks themselves out; `robot-access.cmd` is the menu for Windows. Tried
+between network namespaces: listed devices get through, others do not, and a removed one is cut off at once. Not tried
+on the robot: whether the robot radio passes each device's own MAC address on has to be checked there first.
+
+The school's Wi-Fi turned out to block Tailscale too, so the relay only works over another network (David's phone).

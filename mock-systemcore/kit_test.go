@@ -56,7 +56,8 @@ func TestInstallWritesSettingsProgramsAndTheHatOverlays(t *testing.T) {
 		assert.NotZero(t, info.Mode()&0o100, "%s must be executable", program)
 	}
 	for _, unit := range []string{"can-bringup.service", "galaxia-sc-net.service", "galaxia-sc-internet.service",
-		"galaxia-sc-voltage.service"} {
+		"galaxia-sc-voltage.service",
+		"galaxia-sc-access.service"} {
 		assert.FileExists(t, filepath.Join(root, "etc/systemd/system", unit))
 	}
 	command, err := os.Readlink(filepath.Join(root, "usr/bin/galaxia-sc"))
@@ -455,4 +456,81 @@ esac`)
 	require.NoError(t, err, output)
 	assert.Contains(t, read(t, root, "log"), "systemctl stop galaxia-sc-remote.service\n")
 	assert.NoFileExists(t, filepath.Join(root, "run/galaxia-remote-until"))
+}
+
+// The list of allowed devices, with stand-ins for the firewall and the network that write down what they are asked.
+func TestWhoCanReachTheRobot(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("the list is only changed by root")
+	}
+	root := newRoot(t)
+	stand := func(name, script string) {
+		require.NoError(t, os.WriteFile(filepath.Join(root, name), []byte("#!/bin/bash\n"+script), 0o755))
+	}
+	// Taking a rule off that is not there fails, which ends the clean-up. REFUSE makes one kind of rule fail.
+	firewall := `echo "$(basename "$0") $*" >>"$LOG"
+case "$*" in
+  *" -D "*) exit 1 ;;
+  *" -S "*) [ -n "$APPLIED" ] ;;
+  *) [ -z "$REFUSE" ] || [[ "$*" != *"$REFUSE"* ]] ;;
+esac`
+	stand("iptables", firewall)
+	stand("ip6tables", firewall)
+	stand("ip", `echo "10.59.87.20 lladdr 02:00:00:00:00:20 REACHABLE"`)
+	conf := filepath.Join(root, "conf")
+	require.NoError(t, os.WriteFile(conf, []byte("ACCESS=off\n"), 0o644))
+	access := func(environment, input string, arguments ...string) (string, error) {
+		require.NoError(t, os.WriteFile(filepath.Join(root, "log"), nil, 0o644))
+		command := exec.Command("bash", append([]string{"sbin/galaxia-sc-access"}, arguments...)...)
+		command.Env = append(os.Environ(), "PATH="+root+":"+os.Getenv("PATH"), "LOG="+filepath.Join(root, "log"),
+			"GALAXIA_SC_CONF="+conf, "GALAXIA_SC_ACCESS_LIST="+filepath.Join(root, "list"), "GALAXIA_SC_TRIAL=1", environment)
+		command.Stdin = strings.NewReader(input)
+		output, err := command.CombinedOutput()
+		return string(output), err
+	}
+
+	output, err := access("", "KEEP\n", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "The list is empty")
+	for _, device := range []string{"00-11-22-33-44", "10.59.87.99", "zz:11:22:33:44:55", "ff:ff:ff:ff:ff:ff"} {
+		output, err = access("", "", "add", "laptop", device)
+		assert.Error(t, err, "%s: %s", device, output)
+	}
+	_, err = access("", "", "add", "lap top", "10.59.87.20")
+	assert.Error(t, err)
+	output, err = access("", "", "add", "laptop", "10.59.87.20")
+	require.NoError(t, err, output)
+	output, err = access("", "", "add", "tablet", "0A-11-22-33-44-55")
+	require.NoError(t, err, output)
+	assert.Equal(t, "02:00:00:00:00:20 laptop\n0a:11:22:33:44:55 tablet\n", read(t, root, "list"))
+	assert.NotContains(t, read(t, root, "log"), "ACCEPT", "it is off, so nothing changes yet")
+
+	output, err = access("", "", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "off again")
+	assert.Equal(t, "ACCESS=off\n", read(t, root, "conf"))
+
+	output, err = access("REFUSE=conntrack", "KEEP\n", "on")
+	assert.Error(t, err)
+	assert.Contains(t, output, "Nothing is blocked")
+	assert.Equal(t, "ACCESS=off\n", read(t, root, "conf"))
+
+	output, err = access("", "KEEP\n", "on")
+	require.NoError(t, err, output)
+	assert.Equal(t, "ACCESS=on\n", read(t, root, "conf"))
+	for _, tool := range []string{"iptables", "ip6tables"} {
+		assert.Contains(t, read(t, root, "log"), tool+" -w -A GALAXIA_ACCESS -m mac --mac-source 0a:11:22:33:44:55 -j ACCEPT\n")
+		assert.Contains(t, read(t, root, "log"), tool+" -w -I INPUT 1 -i eth0 -j GALAXIA_ACCESS\n")
+	}
+
+	output, err = access("APPLIED=1", "", "remove", "tablet")
+	require.NoError(t, err, output)
+	assert.NotContains(t, read(t, root, "log"), "0a:11:22:33:44:55")
+	output, err = access("APPLIED=1", "", "remove", "laptop")
+	assert.Error(t, err)
+	assert.Contains(t, output, "last device")
+
+	_, err = access("", "", "--start")
+	require.NoError(t, err)
+	assert.Contains(t, read(t, root, "log"), "--mac-source 02:00:00:00:00:20", "it holds after a restart")
 }

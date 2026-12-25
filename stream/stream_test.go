@@ -85,6 +85,44 @@ func TestBuildTwiceAddsNothingAndANewCameraGetsItsScene(t *testing.T) {
 	assert.Len(t, made.scenes[allScene], 4)
 }
 
+func TestCamerasThatAreNoLongerListedAreHidden(t *testing.T) {
+	fake := newFakeObs()
+	cameras := testCameras(true, true, true)
+	shown := func(scene string) []string {
+		names := []string{}
+		for _, item := range fake.collections["Mine"].scenes[scene] {
+			if item.enabled && item.source != overlayInput {
+				names = append(names, item.source)
+			}
+		}
+		return names
+	}
+	require.NoError(t, newTestBuilder(fake).build(cameras, "a"))
+	require.NoError(t, newTestBuilder(fake).build(cameras[2:], "a"))
+	assert.Equal(t, []string{"Picture c"}, shown(allScene))
+	assert.Equal(t, []string{"Picture c"}, shown(insetScene))
+	require.NoError(t, newTestBuilder(fake).build(cameras, "a"))
+	assert.Len(t, shown(allScene), 3)
+	assert.Len(t, shown(insetScene), 3)
+}
+
+func TestOverlayIsAsLateAsTheCameras(t *testing.T) {
+	fake := newFakeObs()
+	for _, delayMs := range []int{400, 250} {
+		builder := newTestBuilder(fake)
+		builder.delayMs = delayMs
+		require.NoError(t, builder.build(testCameras(true), ""))
+		assert.Equal(t, object{"delay_ms": float64(delayMs)}, fake.collections["Mine"].filters[overlayInput])
+	}
+}
+
+func TestSetUpWaitsForSomebodysOwnStream(t *testing.T) {
+	fake := newFakeObs()
+	fake.streaming = true
+	assert.ErrorIs(t, openCollection(context.Background(), fake.call, qualities["720p"]), errBusy)
+	assert.Equal(t, []string{"GetStreamStatus"}, fake.requests, "nothing was changed")
+}
+
 func TestInsetsShowTheLargeCameraAndOnlyLiveOnesBesideIt(t *testing.T) {
 	fake := newFakeObs()
 	require.NoError(t, newTestBuilder(fake).build(testCameras(true, true, false), "b"))
@@ -227,6 +265,9 @@ func TestObsServerSettings(t *testing.T) {
 	_, _, err = obsServer(folder)
 	assert.ErrorIs(t, err, errServerOff)
 	require.NoError(t, enableObsServer(folder))
+	before, err := os.ReadFile(path + ".before-galaxia")
+	require.NoError(t, err)
+	assert.Contains(t, string(before), `"server_enabled": false`)
 	address, password, err = obsServer(folder)
 	require.NoError(t, err)
 	assert.Equal(t, "localhost:4460", address)

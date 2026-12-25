@@ -28,6 +28,7 @@ const (
 
 const (
 	maxTiles      = 8
+	maxDelayMs    = 500 // OBS's own limit for delaying a picture.
 	maxTextLength = 120
 )
 
@@ -41,6 +42,9 @@ type Config struct {
 	Replay  ReplayConfig  `json:"replay"`
 	Title   TitleConfig   `json:"title"`
 	Quality string        `json:"quality"`
+	// How much later the overlay is shown, so that the clock and the score fit the picture, which takes this long to
+	// come from the camera.
+	OverlayDelayMs int `json:"overlay_delay_ms"`
 }
 
 // ObsConfig says where OBS is. With no password, the one in OBS's own settings on this computer is used.
@@ -123,6 +127,8 @@ func DefaultConfig() Config {
 		Replay:  ReplayConfig{Seconds: 8, Speed: 50},
 		Title:   TitleConfig{Heading: "Starting soon"},
 		Quality: "720p",
+
+		OverlayDelayMs: 400,
 	}
 }
 
@@ -214,6 +220,7 @@ func (config *Config) check() error {
 	config.Auto.LongSec = max(config.Auto.HoldSec, min(600, config.Auto.LongSec))
 	config.Replay.Seconds = max(3, min(replayBufferSec, config.Replay.Seconds))
 	config.Replay.Speed = max(20, min(100, config.Replay.Speed))
+	config.OverlayDelayMs = max(0, min(maxDelayMs, config.OverlayDelayMs))
 	config.Title.Heading = short(config.Title.Heading, maxTextLength)
 	config.Title.Text = short(config.Title.Text, maxTextLength)
 	return nil

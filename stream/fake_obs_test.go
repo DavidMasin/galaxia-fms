@@ -16,10 +16,15 @@ type fakeItem struct {
 	transform object
 }
 
+func (item *fakeItem) MarshalJSON() ([]byte, error) {
+	return json.Marshal(object{"sceneItemId": item.id, "sourceName": item.source, "sceneItemEnabled": item.enabled})
+}
+
 type fakeCollection struct {
-	scenes map[string][]*fakeItem
-	inputs map[string]object
-	muted  map[string]bool
+	scenes  map[string][]*fakeItem
+	inputs  map[string]object
+	filters map[string]object
+	muted   map[string]bool
 }
 
 type fakeObs struct {
@@ -31,12 +36,14 @@ type fakeObs struct {
 	program     string
 	nextID      int
 	requests    []string
+	streaming   bool
 	loaded      map[string]string // The settings that each profile was last opened with.
 }
 
 func newFakeCollection() *fakeCollection {
 	return &fakeCollection{scenes: map[string][]*fakeItem{"Scene": {}}, inputs: map[string]object{},
-		muted: map[string]bool{"Desktop Audio": false, "Mic/Aux": false}}
+		filters: map[string]object{},
+		muted:   map[string]bool{"Desktop Audio": false, "Mic/Aux": false}}
 }
 
 func newFakeObs() *fakeObs {
@@ -90,6 +97,18 @@ func (fake *fakeObs) handle(request string, asked object) (any, int) {
 		return object{"sceneItemId": fake.nextID}
 	}
 	switch request {
+	case "GetStreamStatus":
+		return object{"outputActive": fake.streaming}, 0
+	case "GetRecordStatus", "StopReplayBuffer":
+		return object{"outputActive": false}, 0
+	case "SetSourceFilterSettings":
+		if now.filters[text("sourceName")] == nil {
+			return nil, 600
+		}
+		now.filters[text("sourceName")] = asked["filterSettings"].(object)
+	case "CreateSourceFilter":
+		now.filters[text("sourceName")] = asked["filterSettings"].(object)
+	case "SetInputAudioSyncOffset":
 	case "GetSceneCollectionList":
 		names := []string{}
 		for name := range fake.collections {

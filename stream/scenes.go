@@ -26,6 +26,7 @@ const (
 	replayScene  = "Replay"
 	cameraSource = "Picture "
 	overlayInput = "Overlay"
+	delayFilter  = "As late as the cameras"
 	replayInput  = "Last replay"
 )
 
@@ -115,6 +116,7 @@ type builder struct {
 	inputs  map[string]bool
 	overlay string // The addresses of this program and of the camera receiver.
 	cameras string
+	delayMs int
 }
 
 func (builder *builder) look() error {
@@ -257,10 +259,19 @@ func (builder *builder) build(cameras []camera, large string) error {
 			return err
 		}
 	}
+	if err := builder.onlyListed(allScene, cameras, true); err != nil {
+		return err
+	}
+	if err := builder.onlyListed(insetScene, cameras, false); err != nil {
+		return err
+	}
 	for _, scene := range []string{titleScene, replayScene, allScene} {
 		if err := builder.top(scene); err != nil {
 			return err
 		}
+	}
+	if err := builder.delay(); err != nil {
+		return err
 	}
 	if len(cameras) > 0 {
 		known := false
@@ -273,6 +284,53 @@ func (builder *builder) build(cameras []camera, large string) error {
 		return builder.insets(cameras, large)
 	}
 	return nil
+}
+
+// onlyListed hides the cameras in a scene that the receiver no longer lists, and with show brings the listed ones back.
+// They are hidden and not removed: a camera that comes back finds its place.
+func (builder *builder) onlyListed(scene string, cameras []camera, show bool) error {
+	listed := map[string]bool{}
+	for _, camera := range cameras {
+		listed[cameraSource+camera.Name] = true
+	}
+	var items struct {
+		SceneItems []struct {
+			ID      int    `json:"sceneItemId"`
+			Source  string `json:"sourceName"`
+			Enabled bool   `json:"sceneItemEnabled"`
+		} `json:"sceneItems"`
+	}
+	if err := builder.call(builder.ctx, "GetSceneItemList", object{"sceneName": scene}, &items); err != nil {
+		return err
+	}
+	for _, item := range items.SceneItems {
+		if !strings.HasPrefix(item.Source, cameraSource) || item.Enabled == listed[item.Source] ||
+			(!item.Enabled && !show) {
+			continue
+		}
+		err := builder.call(builder.ctx, "SetSceneItemEnabled", object{"sceneName": scene, "sceneItemId": item.ID,
+			"sceneItemEnabled": listed[item.Source]}, nil)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// delay holds the overlay's picture and sound back by the time that a camera's picture needs.
+func (builder *builder) delay() error {
+	settings := object{"delay_ms": builder.delayMs}
+	err := builder.call(builder.ctx, "SetSourceFilterSettings", object{
+		"sourceName": overlayInput, "filterName": delayFilter, "filterSettings": settings}, nil)
+	if isCode(err, 600) {
+		err = builder.call(builder.ctx, "CreateSourceFilter", object{"sourceName": overlayInput,
+			"filterName": delayFilter, "filterKind": "gpu_delay", "filterSettings": settings}, nil)
+	}
+	if err != nil {
+		return fmt.Errorf("could not delay the overlay: %w", err)
+	}
+	return builder.call(builder.ctx, "SetInputAudioSyncOffset",
+		object{"inputName": overlayInput, "inputAudioSyncOffset": builder.delayMs}, nil)
 }
 
 // insets arranges the scene with one large camera and the others small.
@@ -332,8 +390,24 @@ func settle(ctx context.Context, call caller) error {
 	}
 }
 
+var errBusy = errors.New("OBS is streaming or recording; stop that first")
+
 // openCollection changes to this program's own scene collection and profile, making them the first time.
 func openCollection(ctx context.Context, call caller, quality quality) error {
+	// It may be somebody's own stream, with scenes of their own.
+	for _, request := range []string{"GetStreamStatus", "GetRecordStatus"} {
+		var output struct {
+			Active bool `json:"outputActive"`
+		}
+		if err := call(ctx, request, nil, &output); err != nil {
+			return err
+		}
+		if output.Active {
+			return errBusy
+		}
+	}
+	// OBS cannot change profiles while the buffer for replays runs.
+	_ = call(ctx, "StopReplayBuffer", nil, nil)
 	var collections struct {
 		Current     string   `json:"currentSceneCollectionName"`
 		Collections []string `json:"sceneCollections"`

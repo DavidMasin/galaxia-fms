@@ -8,6 +8,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/obs"
 	"log"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -233,9 +234,16 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 		}
 	}
 	fetching.Wait()
+	problem := ""
+	if len(cameras) > 0 {
+		// Without this page OBS shows nothing, and nobody would know why.
+		if _, err := receiver.get(ctx, cameras[0].View, 1<<20); err == statusError(http.StatusNotFound) {
+			problem = "The camera receiver has no pages for OBS, so the cameras stay black there. It needs a newer version."
+		}
+	}
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
-	studio.cameraProblem = ""
+	studio.cameraProblem = problem
 	studio.pictures = map[string][]byte{}
 	for i := range cameras {
 		name := cameras[i].Name
@@ -316,7 +324,7 @@ func (studio *Studio) act(do func(ctx context.Context) error) error {
 func (studio *Studio) idle() error {
 	status := studio.director.Status()
 	if status.Streaming || status.Recording {
-		return errors.New("OBS is streaming or recording; stop that first")
+		return errBusy
 	}
 	return nil
 }
@@ -330,8 +338,6 @@ func (studio *Studio) SetUp() error {
 		studio.lock.Lock()
 		quality := qualities[studio.config.Quality]
 		studio.lock.Unlock()
-		// OBS cannot change profiles while the buffer for replays runs.
-		_ = studio.director.Call(ctx, "StopReplayBuffer", nil, nil)
 		if err := openCollection(ctx, studio.director.Call, quality); err != nil {
 			return err
 		}
@@ -361,22 +367,22 @@ func (studio *Studio) build(ctx context.Context) error {
 	studio.lock.Lock()
 	cameras := append([]camera{}, studio.cameras...)
 	address := studio.receiver.address
-	large := studio.large
+	large, delayMs := studio.large, studio.config.OverlayDelayMs
 	studio.lock.Unlock()
-	builder := &builder{call: studio.director.Call, ctx: ctx, cameras: address,
+	builder := &builder{call: studio.director.Call, ctx: ctx, cameras: address, delayMs: delayMs,
 		overlay: fmt.Sprintf("http://localhost:%d", DefaultPort)}
 	if err := builder.build(cameras, large); err != nil {
 		return err
 	}
 	studio.lock.Lock()
-	studio.built, studio.arranged = buildKey(address, cameras), ""
+	studio.built, studio.arranged = buildKey(address, delayMs, cameras), ""
 	studio.lock.Unlock()
 	return nil
 }
 
 // buildKey changes when the scenes have to be made again.
-func buildKey(address string, cameras []camera) string {
-	key := address
+func buildKey(address string, delayMs int, cameras []camera) string {
+	key := fmt.Sprint(address, " ", delayMs)
 	for _, camera := range cameras {
 		key += " " + camera.Name + camera.View
 	}
@@ -730,7 +736,8 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 
 	studio.lock.Lock()
 	ready := studio.ready
-	rebuild := ready && len(studio.cameras) > 0 && studio.built != buildKey(studio.receiver.address, studio.cameras)
+	rebuild := ready && len(studio.cameras) > 0 && studio.built !=
+		buildKey(studio.receiver.address, studio.config.OverlayDelayMs, studio.cameras)
 	studio.lock.Unlock()
 	if !ready {
 		return

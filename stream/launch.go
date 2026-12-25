@@ -80,6 +80,15 @@ func enableObsServer(folder string) error {
 	if settings["server_enabled"] == true {
 		return nil
 	}
+	if data != nil {
+		// As it was before this program touched it, once.
+		backup := path + ".before-galaxia"
+		if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
+			if err := os.WriteFile(backup, data, 0o600); err != nil {
+				return err
+			}
+		}
+	}
 	settings["server_enabled"] = true
 	if password, _ := settings["server_password"].(string); password == "" {
 		random := make([]byte, 12)

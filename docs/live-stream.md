@@ -16,7 +16,8 @@ only.
 2. Start `galaxia-stream.exe` (the camera receiver starts it by itself when the two are in the same folder), and open
    `http://localhost:8792`.
 3. **Open OBS**. This turns on OBS's WebSocket server, which is off after an installation, and opens OBS. The password
-   is read from OBS's own settings on this computer, so there is nothing to copy. If OBS was already open with the
+   is read from OBS's own settings on this computer, so there is nothing to copy; if there is none yet, one is made. The
+   settings as they were stay beside them, in `config.json.before-galaxia`. If OBS was already open with the
    server off, close it first, or turn the server on in OBS under Tools → WebSocket Server Settings.
 4. **Set up OBS**. This makes a scene collection and a profile called `Galaxia`. Your own scenes and settings stay as
    they are, under Scene Collection and Profile in OBS's menus. It can be pressed again at any time: it adds what is
@@ -48,6 +49,8 @@ to do about them.
 clearly more movement elsewhere to switch, and looks at another camera after 25 seconds if something moves there. A
 camera that goes off is left at once. Choosing a camera by hand turns it off.
 
+**Set up OBS** refuses while OBS streams or records, so it cannot interrupt a stream of your own.
+
 ## What is on the picture
 
 ![One camera, one with small ones, all cameras, and the title card](images/live-stream-layouts.jpg)
@@ -61,6 +64,9 @@ camera that goes off is left at once. Choosing a camera by hand turns it off.
   **DogLog stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
   vanish as soon as a match is run from the FMS. In the robot's code:
   `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already).
+- **Everything drawn over the cameras is shown 0.4 s late**, because the cameras' pictures are too; otherwise the score
+  would change before the shot. Under **Picture, sound and timing** it can be 0 to 500 ms. To set it: start a match with
+  a camera on the field's timer, or on a screen that shows it, and change it until both change together.
 - **Replays** come from OBS's replay buffer, up to 30 seconds back. They show what was on air, not another camera.
 
 ## Who drives OBS
@@ -90,7 +96,8 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 ## When something is wrong
 
 - **OBS not connected**: it is closed, or its WebSocket server is off. **Open OBS** does both, when OBS is closed.
-- **A camera is black in OBS**: look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
+- **A camera is black in OBS**: if the page says that the receiver has no pages for OBS, the camera program is an older
+  version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
   OBS again**.
 - **Pictures are lost**: the internet is too slow for the quality. Choose a lower one before the next stream; it cannot
   change while OBS is sending. The upload should be about one and a half times the bitrate.

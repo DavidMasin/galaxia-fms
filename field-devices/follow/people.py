@@ -189,9 +189,10 @@ def read_arm(views, side, height):
     # To one camera, a hanging arm and one that points towards the camera can look the same. Hanging is far more common.
     if any(direction[2] < -math.cos(math.radians(28)) for _, direction in choices):
         return Arm()
+    arm = reach if all(joint is not None for joint in together) else ARM * height  # Measured, where it can be.
     spots = []
     for shoulder, direction in choices:
-        spot = pointed_spot(views, shoulder, direction, height)
+        spot = pointed_spot(views, shoulder, shoulder + direction * (arm + HAND * height), height)
         if spot is not None:
             spots.append(spot)
     if not spots:
@@ -224,7 +225,7 @@ def straight_arms(camera, points, joints, height):
     return result
 
 
-def pointed_spot(views, shoulder, direction, height):
+def pointed_spot(views, shoulder, finger, height):
     """(how much ahead of the body it is, the spot on the floor) on the line from the eyes over the fingertip."""
     eyes = [(camera.position, camera.rays(points[NOSE])[0]) for camera, points, scores in views if scores[NOSE] >= SURE]
     eye = meet(eyes)
@@ -234,7 +235,6 @@ def pointed_spot(views, shoulder, direction, height):
         neck = camera.at_height(points[NECK], SHOULDER_HEIGHT * height)[0] if scores[NECK] >= SURE else None
         if neck is not None and not np.isnan(neck).any():
             eye[:2] = neck[:2]
-    finger = shoulder + direction * (ARM + HAND) * height
     line = finger - eye
     if line[2] > -0.08 * np.linalg.norm(line):  # Further away than anyone can aim.
         return None

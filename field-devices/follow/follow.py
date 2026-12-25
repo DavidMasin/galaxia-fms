@@ -28,7 +28,8 @@ HERE = pathlib.Path(__file__).parent
 PORT = 8794
 SETTINGS = {
     "receiver": "127.0.0.1:8791",  # galaxia-camera's receiver.
-    "positions": str(pathlib.Path("..") / "galaxia-cameras" / "positions" / "positions.json"),
+    # What galaxia-cameras/positions/person.py makes.
+    "positions": str(pathlib.Path("..") / "galaxia-cameras" / "positions" / "person" / "positions.json"),
     "robot": "10.59.87.2",
     "area": None,  # The corners of the floor where the robot may drive. The page sets it.
     "speed": 0.8,

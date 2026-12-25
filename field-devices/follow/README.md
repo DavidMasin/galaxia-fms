@@ -68,8 +68,9 @@ Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `
 
 ## Known limits
 
-- Pointing **towards** the only camera that sees you is mostly missed, as the arm then looks like one that hangs. A
-  camera on the opposite side solves it.
+- Pointing is not always read, least of all **towards** the only camera that sees you, as the arm then looks like one
+  that hangs. In a simulation with this tent's three cameras about half of all pointings were taken right and a fifth
+  gave a spot too far off. Watch the ring on the page, say "stop" and point again. It works best away from the cameras.
 - With a processor only, expect about 5 pictures a second. `pip install onnxruntime-directml` instead of `onnxruntime`
   should use the graphics card (not tried yet).
 - The robot's place is right to about 10 cm in simulation, and it forgets the place when the robot's own position is

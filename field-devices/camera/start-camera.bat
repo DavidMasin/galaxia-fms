@@ -1,7 +1,6 @@
 @echo off
-rem On the Windows computer that has the USB camera. TO is the address of the computer with start-receiver.bat.
-set TO=10.0.100.20
+rem Once, on a Windows computer with cameras: uses all of them. From then on it starts by itself.
+rem NAME is what the first camera is called; the next ones are NAME-2, NAME-3 and so on.
 set NAME=field-pc
-title Galaxia field camera: %NAME%
-"%~dp0galaxia-camera.exe" send -to %TO% -name %NAME%
-pause
+title Galaxia field cameras
+"%~dp0galaxia-camera.exe" start -name %NAME% -cameras all

@@ -326,13 +326,13 @@ func pieceSeconds(tape *tape, data []byte) float64 {
 	var scale float64
 	for _, box := range boxes {
 		if box.kind == "moov" {
-			scale = float64(timescale(find(box.data, "trak", "mdia", "mdhd")))
-			extends := fields{data: find(box.data, "mvex", "trex")}
+			scale = float64(timescale(boxAt(box.data, "trak", "mdia", "mdhd")))
+			extends := fields{data: boxAt(box.data, "mvex", "trex")}
 			extends.skip(12)
 			defaults = sampleDefaults{extends.uint32(), extends.uint32(), extends.uint32()}
 		}
 	}
-	samples, err := readMoof(find(data, "moof"), 0, defaults)
+	samples, err := readMoof(boxAt(data, "moof"), 0, defaults)
 	if err != nil || scale == 0 {
 		return 0
 	}

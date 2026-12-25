@@ -1,5 +1,11 @@
-// galaxia-camera sends still pictures of the field from a USB camera to one computer, which keeps the newest ones in
-// a folder. See field-devices/camera/README.md.
+// galaxia-camera sends pictures of the field from the cameras of one or more computers to one computer, which shows them
+// and keeps the newest ones in a folder. See field-devices/camera/README.md.
+//
+//	galaxia-camera                 on Windows: sets this computer up, from then on it starts by itself
+//	galaxia-camera run             the same in this window; what a Raspberry Pi runs
+//	galaxia-camera demo            a receiver with simulated cameras, for trying things out
+//
+// And the parts by themselves:
 //
 //	galaxia-camera receive -folder C:\Users\Field\Documents\field-cameras
 //	galaxia-camera send -to 10.0.100.20 -name field-pc
@@ -13,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/camera"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -31,12 +38,28 @@ import (
 func main() {
 	log.SetFlags(log.Ltime)
 	if len(os.Args) < 2 {
-		usage()
+		if runtime.GOOS != "windows" {
+			usage()
+		}
+		os.Args = append(os.Args, "start") // A double click.
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var err error
 	switch os.Args[1] {
+	case "start":
+		if err = start(ctx, os.Args[2:]); err != nil {
+			// The window would be gone before anyone could read it.
+			fmt.Printf("\n%v\n\nPress Enter to close this window.", err)
+			_, _ = fmt.Scanln()
+			os.Exit(1)
+		}
+	case "keep":
+		err = keep(ctx, os.Args[2:])
+	case "run":
+		err = run(ctx, os.Args[2:])
+	case "demo":
+		err = demo(ctx, os.Args[2:])
 	case "receive":
 		err = receive(ctx, os.Args[2:])
 	case "send":
@@ -51,13 +74,17 @@ func main() {
 	default:
 		usage()
 	}
+	if errors.Is(err, errAlreadyRunning) {
+		log.Print(err)
+		os.Exit(exitAlreadyRunning)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera receive|send|list [options]   (-h after a command shows its options)")
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|demo|receive|send|list [options]   (-h after a command shows its options)")
 	os.Exit(2)
 }
 
@@ -70,7 +97,22 @@ func receive(ctx context.Context, arguments []string) error {
 	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
 	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all")
 	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS")
+	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
+		"between; without this only this computer may")
+	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
 	_ = flags.Parse(arguments)
+	mayLook, err := camera.ParseViewers(*viewers)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if *untilInputEnds {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			cancel()
+		}()
+	}
 
 	// The port first: a second copy must not empty the folder that the first one is filling.
 	listener, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
@@ -99,6 +141,8 @@ func receive(ctx context.Context, arguments []string) error {
 		receiver.Recorder.Run(ctx.Done())
 		close(recorded)
 	}()
+	receiver.Viewers = mayLook
+	go camera.AnswerFinders(ctx, receiver.ID(), *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go receiver.Run(ctx.Done())
 	go func() {
@@ -131,10 +175,7 @@ func send(ctx context.Context, arguments []string) error {
 	}
 	servers := strings.Split(*to, ",")
 	for i, address := range servers {
-		servers[i] = strings.TrimSpace(address)
-		if _, _, err := net.SplitHostPort(servers[i]); err != nil {
-			servers[i] = net.JoinHostPort(servers[i], strconv.Itoa(camera.DefaultPort))
-		}
+		servers[i] = camera.WithPort(address)
 	}
 	ffmpeg, err := findFFmpeg()
 	if err != nil {
@@ -146,7 +187,8 @@ func send(ctx context.Context, arguments []string) error {
 	}
 	var running sync.WaitGroup
 	for i, device := range chosen {
-		sender := camera.Sender{Name: *name, Servers: servers, FFmpeg: ffmpeg, Device: device.ID, Rate: *rate}
+		sender := camera.Sender{Name: *name, Servers: servers, FFmpeg: ffmpeg, Rate: *rate,
+			Source: camera.Source{Kind: device.Kind, ID: device.ID}}
 		if i > 0 {
 			sender.Name += "-" + strconv.Itoa(i+1)
 		}

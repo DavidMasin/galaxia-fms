@@ -65,8 +65,8 @@ func makeBox(kind string, parts ...[]byte) []byte {
 	return result
 }
 
-// find goes down through boxes by their kinds.
-func find(data []byte, kinds ...string) []byte {
+// boxAt goes down through boxes by their kinds.
+func boxAt(data []byte, kinds ...string) []byte {
 	for _, kind := range kinds {
 		boxes, err := splitBoxes(data)
 		if err != nil {
@@ -115,8 +115,8 @@ type sampleDefaults struct{ duration, size, flags uint32 }
 
 // readMoof lists a fragment's pictures. at is where the moof box begins in the file.
 func readMoof(moof []byte, at int64, defaults sampleDefaults) ([]sample, error) {
-	traf := find(moof, "traf")
-	head := fields{data: find(traf, "tfhd")}
+	traf := boxAt(moof, "traf")
+	head := fields{data: boxAt(traf, "tfhd")}
 	flags := head.uint32()
 	head.skip(4) // The track.
 	base := at
@@ -221,7 +221,7 @@ func readFragments(file *os.File) (moov []byte, samples []sample, err error) {
 			}
 			if kind == "moov" {
 				moov = data
-				extends := fields{data: find(moov, "mvex", "trex")}
+				extends := fields{data: boxAt(moov, "mvex", "trex")}
 				extends.skip(12)
 				defaults = sampleDefaults{extends.uint32(), extends.uint32(), extends.uint32()}
 			} else if moov != nil {
@@ -327,7 +327,7 @@ func timescale(data []byte) uint64 {
 
 // ordinaryMoov is the start of the finished file. It keeps what the camera's own start says about the video.
 func ordinaryMoov(moov []byte, samples []sample, dataAt int64) ([]byte, error) {
-	movieScale, mediaScale := timescale(find(moov, "mvhd")), timescale(find(moov, "trak", "mdia", "mdhd"))
+	movieScale, mediaScale := timescale(boxAt(moov, "mvhd")), timescale(boxAt(moov, "trak", "mdia", "mdhd"))
 	if movieScale == 0 || mediaScale == 0 {
 		return nil, errNotVideo
 	}
@@ -348,7 +348,7 @@ func ordinaryMoov(moov []byte, samples []sample, dataAt int64) ([]byte, error) {
 		case "mdhd":
 			data, err = withDuration(data, length, 16, 24)
 		case "stbl":
-			descriptions := find(data, "stsd")
+			descriptions := boxAt(data, "stsd")
 			if descriptions == nil {
 				return nil, errNotVideo
 			}
@@ -401,7 +401,7 @@ func finishVideo(from, to string) (saved savedVideo, err error) {
 	if err != nil {
 		return saved, err
 	}
-	scale := float64(timescale(find(moov, "trak", "mdia", "mdhd")))
+	scale := float64(timescale(boxAt(moov, "trak", "mdia", "mdhd")))
 	// Whatever comes before the first whole picture cannot be drawn.
 	for len(samples) > 0 && !samples[0].sync {
 		saved.skipped += float64(samples[0].duration) / scale

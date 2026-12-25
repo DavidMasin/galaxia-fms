@@ -13,19 +13,72 @@ import (
 	"net/url"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
-// Sender takes one USB camera's pictures and live video with ffmpeg and sends them to one or more
-// Receivers.
+// Sender takes one camera's pictures and live video with ffmpeg and sends them to one or more Receivers.
 type Sender struct {
 	Name    string
 	Servers []string // host:port of each receiver.
 	FFmpeg  string   // The ffmpeg program.
-	Device  string   // As Devices gives it.
-	Rate    float64  // Of the live video, in pictures a second.
+	Source  Source
+	Rate    float64 // Of the live video, in pictures a second.
+
+	mutex sync.Mutex
+	state SenderState
+	// newest is the newest picture, for this computer's own page.
+	newest []byte
+}
+
+// The states a camera can be in. The receiver adds StateSilent, for a camera whose computer is not heard from.
+const (
+	StateLive      = "live"
+	StateStarting  = "starting"
+	StateUnplugged = "unplugged"
+	StateBusy      = "busy" // Another program has it open.
+	StateError     = "error"
+	StateOff       = "off" // A person turned it off.
+	StateSilent    = "silent"
+)
+
+// SenderState is how a camera is doing.
+type SenderState struct {
+	State     string    `json:"state"`
+	Problem   string    `json:"problem,omitempty"` // One sentence that a person can act on.
+	Since     time.Time `json:"since"`
+	Restarts  int       `json:"restarts"`
+	Delivered time.Time `json:"-"` // When a receiver last took a picture.
+	Refused   string    `json:"-"` // Why the receiver last did not take one.
+}
+
+// State says how the camera is doing now.
+func (sender *Sender) State() SenderState {
+	sender.mutex.Lock()
+	defer sender.mutex.Unlock()
+	return sender.state
+}
+
+// Newest is the newest picture, or nil when the camera gives none now.
+func (sender *Sender) Newest() []byte {
+	sender.mutex.Lock()
+	defer sender.mutex.Unlock()
+	if sender.state.State != StateLive {
+		return nil
+	}
+	return sender.newest
+}
+
+func (sender *Sender) setState(state, problem string) {
+	sender.mutex.Lock()
+	defer sender.mutex.Unlock()
+	if sender.state.State != state {
+		sender.state.State, sender.state.Since = state, time.Now()
+	}
+	sender.state.Problem = problem
 }
 
 // ValidName says whether the receiver takes a camera of this name.
@@ -42,39 +95,119 @@ func (sender *Sender) Run(ctx context.Context) {
 		queues = append(queues, queue)
 		go sender.send(ctx, server, queue)
 	}
-	// ffmpeg gives the video to this program and not straight to the receiver, as it would stop altogether whenever
-	// the receiver is away.
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Printf("%s: no live video, only pictures: %v", sender.Name, err)
-		return
-	}
-	defer listener.Close()
-	go sender.takeVideo(ctx, listener)
-	try := 0
+	sender.setState(StateStarting, "")
+	var watch watch
+	try, failures, said := 0, 0, ""
 	for ctx.Err() == nil {
-		count, err := sender.capture(ctx, inputTries[try], listener.Addr().String(), queues)
+		tries := sender.Source.inputs(runtime.GOOS, sender.Rate)
+		count, err := sender.capture(ctx, tries[try%len(tries)], queues, &watch)
 		if ctx.Err() != nil {
 			return
 		}
 		if count == 0 {
-			try = (try + 1) % len(inputTries)
+			try++
+			failures++
+		} else {
+			failures = 0
 		}
-		log.Printf("%s: the camera stopped: %v. Trying again.", sender.Name, err)
+		state, problem := explain(sender.Source, err)
+		// The first ways to open a camera may fail before one works, which is no problem yet.
+		if count > 0 || failures >= len(tries) || state == StateBusy {
+			sender.setState(state, problem)
+			// Not again and again for a camera that is away for days.
+			if problem != said || count > 0 {
+				text := strings.ReplaceAll(err.Error(), sender.Source.ID, withoutPassword(sender.Source.ID))
+				log.Printf("%s: the camera stopped: %s. Trying again.", sender.Name, text)
+			}
+			said = problem
+		}
+		sender.mutex.Lock()
+		if count > 0 {
+			sender.state.Restarts++
+		}
+		sender.mutex.Unlock()
 		select {
 		case <-ctx.Done():
-		case <-time.After(3 * time.Second):
+		case <-time.After(retryAfter(failures, len(tries))):
 		}
 	}
 }
 
-func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress string,
-	queues []chan []byte) (int, error) {
+// retryAfter is quick at first and slower for a camera that has been away for long.
+func retryAfter(failures, tries int) time.Duration {
+	rounds := failures / max(tries, 1)
+	return min(time.Duration(2+3*rounds)*time.Second, 20*time.Second)
+}
+
+// explain turns what ffmpeg says into a state and a sentence for people.
+func explain(source Source, err error) (string, string) {
+	text := strings.ToLower(err.Error())
+	has := func(parts ...string) bool {
+		return slices.ContainsFunc(parts, func(part string) bool { return strings.Contains(text, part) })
+	}
+	switch {
+	case errors.Is(err, errFrozen):
+		return StateStarting, "Its picture stood still, so it is being started again."
+	case source.Kind == KindNetwork && has("401", "unauthorized"):
+		return StateError, "The camera wants a name and password: use rtsp://name:password@address/..."
+	case source.Kind == KindNetwork && has("404", "not found"):
+		return StateError, "The camera answers, but not at this address. Look up its video address again."
+	case source.Kind == KindNetwork && has("refused", "timed out", "no route", "unreachable", "failed to resolve", "i/o error",
+		"error number -138", "error number -10060"):
+		return StateError, "The camera does not answer. Is it on, and on this network?"
+	case has("resource busy", "already in use", "could not run graph", "failed to acquire camera", "pipeline handler in use"):
+		return StateBusy, "Another program is using this camera. Close it there, OBS or a browser for example."
+	case has("no such file", "no such device", "could not find video device", "no cameras available"):
+		return StateUnplugged, "The camera is not plugged in."
+	case has("permission denied", "access is denied"):
+		return StateError, "This computer does not let programs use the camera. Look at its camera privacy settings."
+	case errors.Is(err, exec.ErrNotFound):
+		return StateError, "A program is missing on this computer: " + err.Error()
+	}
+	return StateError, "The camera stopped. It is being started again."
+}
+
+var errFrozen = errors.New("the picture stood still")
+
+// frozenAfter pictures, one a second, that are the same to the last byte mean that the camera or its driver hangs: a
+// working one always has a little noise. A covered lens can give such pictures too, so the same picture does not
+// start the camera again twice.
+const frozenAfter = 30
+
+// watch notices a picture that stands still, over the camera's restarts.
+type watch struct {
+	last      []byte
+	same      int
+	restarted []byte
+}
+
+func (watch *watch) frozen(picture []byte) bool {
+	if !bytes.Equal(picture, watch.last) {
+		watch.last, watch.same = picture, 0
+		return false
+	}
+	watch.same++
+	if watch.same < frozenAfter || bytes.Equal(picture, watch.restarted) {
+		return false
+	}
+	watch.restarted, watch.same = picture, 0
+	return true
+}
+
+func (sender *Sender) capture(ctx context.Context, way input, queues []chan []byte, watch *watch) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"},
-		inputArguments(runtime.GOOS, sender.Device, try[0], try[1])...)
-	arguments = append(arguments, outputArguments(sender.Rate, videoAddress)...)
+	// ffmpeg gives the video to this program and not straight to the receiver, as it would stop altogether whenever
+	// the receiver is away.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer listener.Close()
+	go sender.takeVideo(ctx, listener)
+
+	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, way.arguments...)
+	arguments = append(arguments, outputArguments(sender.Rate, listener.Addr().String())...)
 	command := exec.CommandContext(ctx, sender.FFmpeg, arguments...)
 	var problem tail
 	command.Stderr = &problem
@@ -83,16 +216,45 @@ func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress str
 	if err != nil {
 		return 0, err
 	}
-	if err := command.Start(); err != nil {
+	var said tail
+	waitForProducer := func() {}
+	if len(way.producer) > 0 {
+		producer := exec.CommandContext(ctx, way.producer[0], way.producer[1:]...)
+		producer.WaitDelay = 2 * time.Second
+		producer.Stderr = &said
+		pictures, err := producer.StdoutPipe()
+		if err != nil {
+			return 0, err
+		}
+		command.Stdin = pictures
+		if err := startChild(producer); err != nil {
+			return 0, err
+		}
+		waitForProducer = func() { _ = producer.Wait() }
+	}
+	if err := startChild(command); err != nil {
+		cancel()
+		waitForProducer()
 		return 0, err
 	}
 	// A camera pulled out can leave ffmpeg waiting for ever.
 	watchdog := time.AfterFunc(20*time.Second, cancel)
 	defer watchdog.Stop()
-	count := 0
+	count, frozen := 0, false
 	readErr := splitPictures(output, func(picture []byte) {
 		watchdog.Reset(20 * time.Second)
+		if count == 0 {
+			sender.setState(StateLive, "")
+		}
 		count++
+		sender.mutex.Lock()
+		sender.newest = picture
+		sender.mutex.Unlock()
+		if watch.frozen(picture) {
+			frozen = true
+			cancel()
+			return
+		}
 		// Only the newest picture matters: drop one that the network has not taken yet.
 		for _, queue := range queues {
 			select {
@@ -104,6 +266,12 @@ func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress str
 	})
 	cancel()
 	_ = command.Wait()
+	waitForProducer()
+	// ffmpeg only says that nothing came; the reason is in what the camera's own program says.
+	problem = append(problem, said...)
+	if frozen {
+		return count, errFrozen
+	}
 	if text := strings.TrimSpace(string(problem)); text != "" {
 		return count, errors.New(text)
 	}
@@ -227,6 +395,11 @@ func (sender *Sender) send(ctx context.Context, server string, pictures <-chan [
 			if err := post(ctx, client, address, picture); err != nil {
 				result = err.Error()
 			}
+			sender.mutex.Lock()
+			if sender.state.Refused = result; result == "" {
+				sender.state.Delivered = time.Now()
+			}
+			sender.mutex.Unlock()
 			// Say it once when it changes, not for every picture.
 			if result != last && ctx.Err() == nil {
 				if result == "" {

@@ -44,7 +44,40 @@ found, run `galaxia-camera list`.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
 - `status.json`: each camera, and when its last picture came.
 
-Closing the receiver deletes the pictures.
+Closing the receiver deletes these pictures. Recordings stay.
+
+## Recordings, and the FMS
+
+The collecting computer follows the match in Galaxia FMS, and records every match from every camera: from 3 seconds
+before the countdown until 10 seconds after the end. They go to `Documents\field-cameras\recordings`, a folder for each
+match with an ordinary `.mp4` for each camera and `recording.json`: the teams, the score, and at which second each phase,
+score and foul came. A video is saved as the camera sent it, so recording costs the computer very little; a match of
+three minutes takes about 90 MB a camera. A start that is called off leaves nothing.
+
+- **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
+  recorded. `-record-matches=false` turns it off.
+- Above 50 GB the oldest matches are deleted; `-keep-gb 200` changes that, and `0` keeps all. What somebody recorded by
+  hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded.
+- After a power cut, a recording that was cut off is finished at the next start.
+
+The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. While the FMS
+wants logins, make an API token of the read-only role in it (Setup, Users and API Tokens) and give it with
+`-fms-token`. These options go after `receive`.
+
+The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
+recorded. It is told names and times only. The videos can be seen only where the live pictures can.
+
+For programs on the collecting computer, at `http://localhost:8791`:
+
+| Address | What |
+|---------|------|
+| `GET /fms.json` | the match on the field: state, time left, teams, score, robots |
+| `GET /recordings.json` | all recordings, the newest first, each with its videos and marks |
+| `POST /recordings/start` `{"name": "Drive practice"}`, `POST /recordings/stop` | record by hand, 3 hours at most |
+| `POST /recordings/clip` `{"seconds": 30}` | save the last seconds of every camera, 60 at most |
+| `POST /recordings/<id>/delete` | delete one |
+
+A POST needs `Content-Type: application/json`.
 
 ## What it is not
 

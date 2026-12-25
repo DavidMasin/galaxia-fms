@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,9 +97,9 @@ func checkVideo(t *testing.T, path string) (seconds float64) {
 	// The big mdat box has a size of 64 bits, which splitBoxes does not read; only what is before it matters here.
 	at := bytes.Index(data, []byte("\x00\x00\x00\x01mdat"))
 	require.Positive(t, at)
-	table := find(data[:at], "moov", "trak", "mdia", "minf", "stbl")
+	table := boxAt(data[:at], "moov", "trak", "mdia", "minf", "stbl")
 	require.NotNil(t, table)
-	sizes, offsets := fields{data: find(table, "stsz")}, fields{data: find(table, "co64")}
+	sizes, offsets := fields{data: boxAt(table, "stsz")}, fields{data: boxAt(table, "co64")}
 	sizes.skip(8)
 	offsets.skip(8)
 	offset := int64(offsets.uint32())<<32 | int64(offsets.uint32())
@@ -115,7 +116,7 @@ func checkVideo(t *testing.T, path string) (seconds float64) {
 		offset += size
 	}
 	assert.Equal(t, int64(len(data)), offset)
-	whole := fields{data: find(table, "stss")}
+	whole := fields{data: boxAt(table, "stss")}
 	whole.skip(8)
 	assert.Equal(t, uint32(1), whole.uint32(), "it begins with a whole picture")
 	return float64(count) / 30
@@ -351,6 +352,9 @@ func TestRecordingsOverHttp(t *testing.T) {
 	ask := func(method, target, from, kind, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
 		r.RemoteAddr, r.Host = from+":5000", "localhost:8791"
+		if from != "127.0.0.1" {
+			r.Host = "10.0.100.20:8791"
+		}
 		r.Header.Set("Content-Type", kind)
 		if method == "GET" {
 			r.Header.Set("Range", "bytes=0-99")
@@ -363,6 +367,9 @@ func TestRecordingsOverHttp(t *testing.T) {
 	camera := plugIn(t, recorder, clock, "pi")
 	camera.send(20)
 	assert.Equal(t, 403, ask("POST", "/recordings/start", "10.0.100.9", asJson, `{}`).Code)
+	receiver.Viewers = []netip.Prefix{netip.MustParsePrefix("10.0.100.8/32")}
+	assert.Equal(t, 200, ask("GET", "/recordings.json", "10.0.100.8", "", "").Code)
+	assert.Equal(t, 403, ask("POST", "/recordings/start", "10.0.100.8", asJson, `{}`).Code)
 	assert.Equal(t, 415, ask("POST", "/recordings/start", here, "text/plain", `{}`).Code)
 	assert.Equal(t, 409, ask("POST", "/recordings/stop", here, asJson, ``).Code)
 	assert.Equal(t, 200, ask("POST", "/recordings/start", here, asJson, `{"name":"Driver practice"}`).Code)

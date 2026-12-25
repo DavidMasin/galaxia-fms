@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,6 +31,11 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/recordings/")
 	if r.Method == http.MethodPost {
+		// Others may be let in to look, and only that.
+		if host, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(host).IsLoopback() {
+			http.Error(w, "recordings can only be changed on the computer that has them", http.StatusForbidden)
+			return
+		}
 		// A browser asks this server first before another site's page may send this type, and it does not agree.
 		if r.Header.Get("Content-Type") != "application/json" {
 			http.Error(w, "send application/json", http.StatusUnsupportedMediaType)

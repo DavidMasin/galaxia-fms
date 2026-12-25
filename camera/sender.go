@@ -100,14 +100,17 @@ func (sender *Sender) Run(ctx context.Context) {
 	try, failures, said := 0, 0, ""
 	for ctx.Err() == nil {
 		tries := sender.Source.inputs(runtime.GOOS, sender.Rate)
+		started := time.Now()
 		count, err := sender.capture(ctx, tries[try%len(tries)], queues, &watch)
 		if ctx.Err() != nil {
 			return
 		}
 		if count == 0 {
 			try++
-			failures++
-		} else {
+		}
+		// One that comes and goes all the time is no better than one that does not come.
+		worked := time.Since(started) > time.Minute
+		if failures++; worked {
 			failures = 0
 		}
 		state, problem := explain(sender.Source, err)
@@ -115,7 +118,7 @@ func (sender *Sender) Run(ctx context.Context) {
 		if count > 0 || failures >= len(tries) || state == StateBusy {
 			sender.setState(state, problem)
 			// Not again and again for a camera that is away for days.
-			if problem != said || count > 0 {
+			if problem != said || worked {
 				text := strings.ReplaceAll(err.Error(), sender.Source.ID, withoutPassword(sender.Source.ID))
 				log.Printf("%s: the camera stopped: %s. Trying again.", sender.Name, text)
 			}

@@ -177,17 +177,22 @@ func (small scene) search(before scene, x, y int) (bestX, bestY int, best float6
 			bestX, bestY, best = dx, dy, fit
 		}
 	}
+	around := func(x, y int) {
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				try(x+dx, y+dy)
+			}
+		}
+	}
+	if around(0, 0); best > 0.9 {
+		return bestX, bestY, best // Still there, as nearly always: no need to look further.
+	}
 	for dy := -searchRange; dy <= searchRange; dy += 2 {
 		for dx := -searchRange; dx <= searchRange; dx += 2 {
 			try(dx, dy)
 		}
 	}
-	roughX, roughY := bestX, bestY
-	for dy := -1; dy <= 1; dy++ {
-		for dx := -1; dx <= 1; dx++ {
-			try(roughX+dx, roughY+dy)
-		}
-	}
+	around(bestX, bestY)
 	return bestX, bestY, best
 }
 
@@ -214,36 +219,88 @@ func (result comparison) verdict() verdict {
 	return verdictUnknown
 }
 
-func (receiver *Receiver) scenePath(name string) string {
-	return filepath.Join(receiver.folder, "right-place", name+".png")
+// maxScenes is how many small pictures are kept for a camera. The same place looks different at noon, in the evening and
+// under lamps, so a new one is added while the camera is seen to stand still and the light changes.
+const maxScenes = 8
+
+func (receiver *Receiver) scenePaths(name string) []string {
+	paths, _ := filepath.Glob(filepath.Join(receiver.folder, "right-place", name, "*.png"))
+	slices.Sort(paths)
+	return paths
 }
 
-// remember keeps a small grey copy of what the camera sees now as what it should see.
-func (receiver *Receiver) remember(name string, picture []byte) error {
+// remember keeps a small grey copy of what the camera sees now as what it should see. With anew, the camera has another
+// place now and the copies from before are thrown away.
+func (receiver *Receiver) remember(name string, picture []byte, anew bool) error {
 	decoded, err := jpeg.Decode(bytes.NewReader(picture))
 	if err != nil {
 		return err
 	}
-	data, err := newScene(decoded).png()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(receiver.scenePath(name)), 0o755); err != nil {
-		return err
-	}
-	return replaceFile(receiver.scenePath(name), data)
+	return receiver.rememberScene(name, newScene(decoded), anew)
 }
 
-func (receiver *Receiver) remembered(name string) (scene, error) {
-	data, err := os.ReadFile(receiver.scenePath(name))
+func (receiver *Receiver) rememberScene(name string, now scene, anew bool) error {
+	data, err := now.png()
 	if err != nil {
-		return scene{}, err
+		return err
 	}
-	picture, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return scene{}, err
+	paths := receiver.scenePaths(name)
+	keep := maxScenes - 1
+	if anew {
+		keep = 0
 	}
-	return newScene(picture), nil
+	for len(paths) > keep {
+		_ = os.Remove(paths[0])
+		paths = paths[1:]
+	}
+	folder := filepath.Join(receiver.folder, "right-place", name)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return err
+	}
+	return replaceFile(filepath.Join(folder, receiver.now().Format("20060102-150405.000")+".png"), data)
+}
+
+// compareScenes gives the comparison that says most for the camera standing still.
+func (receiver *Receiver) compareScenes(name string, now scene) (comparison, error) {
+	var best comparison
+	paths := receiver.scenePaths(name)
+	if len(paths) == 0 {
+		return best, os.ErrNotExist
+	}
+	slices.Reverse(paths) // The newest light is the likeliest.
+	for i, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return best, err
+		}
+		picture, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			_ = os.Remove(path) // Cut off by a power cut.
+			return best, err
+		}
+		if result := compare(newScene(picture), now); i == 0 || result.better(best) {
+			best = result
+		}
+		if best.verdict() == verdictStill && !best.looksOther() {
+			break
+		}
+	}
+	return best, nil
+}
+
+func (result comparison) better(other comparison) bool {
+	a, b := result.verdict(), other.verdict()
+	if a != b {
+		rank := []verdict{verdictUnknown, verdictDifferent, verdictMoved, verdictStill}
+		return slices.Index(rank, a) > slices.Index(rank, b)
+	}
+	return result.still > other.still
+}
+
+// looksOther says that the camera stands still for sure, but that the light has made the picture another one: soon it may
+// not be known any more.
+func (result comparison) looksOther() bool {
+	return result.verdict() == verdictStill && result.shift == 0 && result.still*10 < result.squares*6
 }
 
 // watchPlaces compares every live camera with what it should see, until stop is closed.
@@ -270,14 +327,17 @@ func (receiver *Receiver) comparePlaces() {
 	}
 	receiver.mutex.Unlock()
 	for name, picture := range pictures {
-		before, err := receiver.remembered(name)
-		if errors.Is(err, os.ErrNotExist) {
-			// The first time that a camera is seen, wherever it is then is right.
-			err = receiver.remember(name, picture)
-		} else if err == nil {
-			var decoded image.Image
-			if decoded, err = jpeg.Decode(bytes.NewReader(picture)); err == nil {
-				receiver.judgePlace(name, compare(before, newScene(decoded)))
+		decoded, err := jpeg.Decode(bytes.NewReader(picture))
+		if err == nil {
+			now := newScene(decoded)
+			var result comparison
+			if result, err = receiver.compareScenes(name, now); errors.Is(err, os.ErrNotExist) {
+				// The first time that a camera is seen, wherever it is then is right.
+				err = receiver.rememberScene(name, now, true)
+			} else if err == nil {
+				if receiver.judgePlace(name, result) && result.looksOther() {
+					err = receiver.rememberScene(name, now, false)
+				}
 			}
 		}
 		if err != nil {
@@ -286,12 +346,13 @@ func (receiver *Receiver) comparePlaces() {
 	}
 }
 
-func (receiver *Receiver) judgePlace(name string, result comparison) {
+// judgePlace says whether the camera has stood still for a while.
+func (receiver *Receiver) judgePlace(name string, result comparison) bool {
 	receiver.mutex.Lock()
 	defer receiver.mutex.Unlock()
 	one := receiver.feeds[name]
 	if one == nil {
-		return
+		return false
 	}
 	verdict := result.verdict()
 	if verdict != one.verdict {
@@ -299,7 +360,7 @@ func (receiver *Receiver) judgePlace(name string, result comparison) {
 	}
 	one.verdicts++
 	if one.verdicts != movedAfter {
-		return
+		return verdict == verdictStill && one.verdicts > movedAfter
 	}
 	check := one.Check
 	switch verdict {
@@ -323,4 +384,5 @@ func (receiver *Receiver) judgePlace(name string, result comparison) {
 		}
 		receiver.saveKnown()
 	}
+	return verdict == verdictStill
 }

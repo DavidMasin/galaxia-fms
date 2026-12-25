@@ -3233,4 +3233,6 @@ Raspberry Pi's own camera, simulated ones (`galaxia-camera demo`). A Pi's card i
 watches its network, power and itself, as one had dropped off that day with no trace. The receiver remembers the cameras,
 with labels, and says why one is missing; a camera whose picture shifts, or that turns up on another port, is to be
 checked, as the measured places hang on it. The positions are measured in a page (`positions/measure.py`). Tests:
-camera/*_test.go, positions/test_measure.py. Nothing of this has met the real cameras, the real Pi or the field PC yet.
+camera/*_test.go, positions/test_measure.py. The start, the restarts and the stop were tried on a Windows PC with a
+simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry Pi OS (ffmpeg's installing was not).
+Nothing of this has met the real cameras, the real Pi or the field PC yet.

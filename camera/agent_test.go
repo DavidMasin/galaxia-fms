@@ -112,6 +112,26 @@ func TestMovedCameraIsToBeChecked(t *testing.T) {
 	assert.NotEmpty(t, report("pc", moved.Add(time.Minute)))
 }
 
+// The first start of this program on a computer whose older one only sent pictures moves no camera.
+func TestFirstReportOfAKnownCamera(t *testing.T) {
+	folder := t.TempDir()
+	receiver, err := NewReceiver(folder)
+	assert.Nil(t, err)
+	request(receiver, "POST", "/picture?name=field-pc", "10.0.100.5", "x", testPicture(t, 320))
+	receiver.status()
+	receiver, err = NewReceiver(folder)
+	assert.Nil(t, err)
+	for _, id := range []string{"new", "new", "other"} {
+		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: id, Name: "FIELD",
+			Cameras: []ReportCamera{{Name: "field-pc", SenderState: SenderState{State: StateLive}}}})
+		if id == "new" {
+			assert.Empty(t, receiver.status().Cameras[0].Check)
+		}
+		receiver.computers[id].lastSeen = time.Time{}
+	}
+	assert.Contains(t, receiver.status().Cameras[0].Check, "another computer")
+}
+
 func TestCard(t *testing.T) {
 	from, drive := t.TempDir(), t.TempDir()
 	card := Card{Drive: drive, Name: "pi-2", WiFi: `Tent: "5"`, WiFiPassword: "a'b: #c d", Country: "IL"}

@@ -135,6 +135,15 @@ func TestParseDirectShow(t *testing.T) {
 	}, parseDirectShow(output))
 }
 
+func TestOnlyColour(t *testing.T) {
+	webcam := Device{Name: "HD Webcam C270"}
+	colour := Device{Name: "Intel(R) RealSense(TM) Depth Camera 435i with RGB Module RGB"}
+	depth := Device{Name: "Intel(R) RealSense(TM) Depth Camera 435i with RGB Module Depth"}
+	assert.Equal(t, []Device{webcam, colour}, onlyColour([]Device{depth, webcam, colour}))
+	assert.Equal(t, []Device{webcam, depth}, onlyColour([]Device{webcam, depth}))
+	assert.Empty(t, onlyColour(nil))
+}
+
 func TestInputArguments(t *testing.T) {
 	assert.Equal(t, []string{"-f", "dshow", "-rtbufsize", "64M", "-vcodec", "mjpeg", "-video_size", "1280x720", "-i", "video=cam"},
 		inputArguments("windows", "cam", true, true))

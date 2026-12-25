@@ -93,7 +93,7 @@ func receive(ctx context.Context, arguments []string) error {
 
 func send(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("send", flag.ExitOnError)
-	to := flags.String("to", "", "address of the computer that receives, such as 10.0.100.20")
+	to := flags.String("to", "", "address of the computer that receives, such as 10.0.100.20; several with commas between")
 	name := flags.String("name", "", "what to call this camera: small letters, digits and dashes")
 	device := flags.String("camera", "", "which camera, by a part of its name (see list), or \"all\"; asks when there are several")
 	rate := flags.Float64("rate", 30, "pictures a second in the live view, 1 to 30")
@@ -104,9 +104,12 @@ func send(ctx context.Context, arguments []string) error {
 	if *rate < 1 || *rate > 30 {
 		return errors.New("-rate is 1 to 30")
 	}
-	address := *to
-	if _, _, err := net.SplitHostPort(address); err != nil {
-		address = net.JoinHostPort(address, strconv.Itoa(camera.DefaultPort))
+	servers := strings.Split(*to, ",")
+	for i, address := range servers {
+		servers[i] = strings.TrimSpace(address)
+		if _, _, err := net.SplitHostPort(servers[i]); err != nil {
+			servers[i] = net.JoinHostPort(servers[i], strconv.Itoa(camera.DefaultPort))
+		}
 	}
 	ffmpeg, err := findFFmpeg()
 	if err != nil {
@@ -118,7 +121,7 @@ func send(ctx context.Context, arguments []string) error {
 	}
 	var running sync.WaitGroup
 	for i, device := range chosen {
-		sender := camera.Sender{Name: *name, Server: address, FFmpeg: ffmpeg, Device: device.ID, Rate: *rate}
+		sender := camera.Sender{Name: *name, Servers: servers, FFmpeg: ffmpeg, Device: device.ID, Rate: *rate}
 		if i > 0 {
 			sender.Name += "-" + strconv.Itoa(i+1)
 		}

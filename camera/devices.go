@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -60,7 +61,19 @@ func parseDirectShow(output string) []Device {
 			}
 		}
 	}
-	return devices
+	return onlyColour(devices)
+}
+
+// onlyColour leaves out a RealSense's depth and infrared sensors, which Windows lists as cameras of their own beside
+// the colour one ("... with RGB Module Depth" and "... with RGB Module RGB"). They stay when no colour one is listed,
+// so that a model with other names can still be chosen.
+func onlyColour(devices []Device) []Device {
+	isRealSense := func(device Device) bool { return strings.Contains(strings.ToLower(device.Name), "realsense") }
+	isColour := func(device Device) bool { return strings.HasSuffix(strings.ToLower(device.Name), "rgb") }
+	if !slices.ContainsFunc(devices, func(device Device) bool { return isRealSense(device) && isColour(device) }) {
+		return devices
+	}
+	return slices.DeleteFunc(devices, func(device Device) bool { return isRealSense(device) && !isColour(device) })
 }
 
 // inputTries are the ways to open a camera, best first. Uncompressed pictures of 1280x720 are more than USB 2 carries at

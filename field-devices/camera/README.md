@@ -16,7 +16,8 @@ public networks, as Windows often takes the field's network for a public one. Th
 <http://localhost:8791>, on this computer only.
 
 **The Windows PC with a camera.** Run `start-camera.bat`. With several cameras it asks for the one that looks at the
-field; answer `a` for all of them, and the second one is called `field-pc-2`. Only one program can use a USB camera at a time, so not this and OBS together.
+field; answer `a` for all of them, and the second one is called `field-pc-2`. A RealSense works as a colour camera on Windows, in a USB 3
+port; its depth is not used. Only one program can use a USB camera at a time, so not this and OBS together.
 
 **The Raspberry Pi** (3, 4, 5 or Zero 2 W, with Raspberry Pi OS). Do not use the robot's Pi. Copy the `pi` folder to it
 from the collecting computer and install, with the Pi's own user name and host name:
@@ -28,6 +29,7 @@ ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
 
 It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
 
+Several computers can receive at once: put their addresses with commas between, such as `10.0.100.20,10.0.100.109`.
 Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
 (`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
 4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not

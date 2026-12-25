@@ -18,13 +18,14 @@ import (
 	"time"
 )
 
-// Sender takes one USB camera's pictures and live video with ffmpeg and sends them to a Receiver.
+// Sender takes one USB camera's pictures and live video with ffmpeg and sends them to one or more
+// Receivers.
 type Sender struct {
-	Name   string
-	Server string  // host:port of the receiver.
-	FFmpeg string  // The ffmpeg program.
-	Device string  // As Devices gives it.
-	Rate   float64 // Of the live video, in pictures a second.
+	Name    string
+	Servers []string // host:port of each receiver.
+	FFmpeg  string   // The ffmpeg program.
+	Device  string   // As Devices gives it.
+	Rate    float64  // Of the live video, in pictures a second.
 }
 
 // ValidName says whether the receiver takes a camera of this name.
@@ -34,8 +35,13 @@ func ValidName(name string) bool {
 
 // Run sends pictures until the context ends, starting the camera again whenever it stops.
 func (sender *Sender) Run(ctx context.Context) {
-	pictures := make(chan []byte, 1)
-	go sender.send(ctx, pictures)
+	// Each receiver has its own queue, so that one that is away does not hold up the others.
+	queues := []chan []byte{}
+	for _, server := range sender.Servers {
+		queue := make(chan []byte, 1)
+		queues = append(queues, queue)
+		go sender.send(ctx, server, queue)
+	}
 	// ffmpeg gives the video to this program and not straight to the receiver, as it would stop altogether whenever
 	// the receiver is away.
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -47,7 +53,7 @@ func (sender *Sender) Run(ctx context.Context) {
 	go sender.takeVideo(ctx, listener)
 	try := 0
 	for ctx.Err() == nil {
-		count, err := sender.capture(ctx, inputTries[try], listener.Addr().String(), pictures)
+		count, err := sender.capture(ctx, inputTries[try], listener.Addr().String(), queues)
 		if ctx.Err() != nil {
 			return
 		}
@@ -63,7 +69,7 @@ func (sender *Sender) Run(ctx context.Context) {
 }
 
 func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress string,
-	pictures chan []byte) (int, error) {
+	queues []chan []byte) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"},
@@ -88,11 +94,13 @@ func (sender *Sender) capture(ctx context.Context, try [2]bool, videoAddress str
 		watchdog.Reset(20 * time.Second)
 		count++
 		// Only the newest picture matters: drop one that the network has not taken yet.
-		select {
-		case <-pictures:
-		default:
+		for _, queue := range queues {
+			select {
+			case <-queue:
+			default:
+			}
+			queue <- picture
 		}
-		pictures <- picture
 	})
 	cancel()
 	_ = command.Wait()
@@ -133,7 +141,9 @@ func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
 			stream := newVideoStream()
 			videoContext, cancel := context.WithCancel(ctx)
 			defer cancel()
-			go sender.sendVideo(videoContext, stream)
+			for _, server := range sender.Servers {
+				go sender.sendVideo(videoContext, server, stream)
+			}
 			_ = stream.readFrom(connection)
 			stream.end()
 		}()
@@ -141,9 +151,9 @@ func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
 }
 
 // sendVideo keeps one long request open to the receiver, and opens another when it breaks.
-func (sender *Sender) sendVideo(ctx context.Context, stream *videoStream) {
+func (sender *Sender) sendVideo(ctx context.Context, server string, stream *videoStream) {
 	client := &http.Client{Transport: &http.Transport{}}
-	address := "http://" + sender.Server + "/video?name=" + url.QueryEscape(sender.Name)
+	address := "http://" + server + "/video?name=" + url.QueryEscape(sender.Name)
 	for ctx.Err() == nil {
 		pieces := stream.watch()
 		reader, writer := io.Pipe()
@@ -203,10 +213,10 @@ func splitPictures(stream io.Reader, each func([]byte)) error {
 	}
 }
 
-func (sender *Sender) send(ctx context.Context, pictures <-chan []byte) {
+func (sender *Sender) send(ctx context.Context, server string, pictures <-chan []byte) {
 	// Never through a proxy: the receiver is on the field's network.
 	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{}}
-	address := "http://" + sender.Server + "/picture?name=" + url.QueryEscape(sender.Name)
+	address := "http://" + server + "/picture?name=" + url.QueryEscape(sender.Name)
 	last := "none yet"
 	for {
 		select {
@@ -220,9 +230,9 @@ func (sender *Sender) send(ctx context.Context, pictures <-chan []byte) {
 			// Say it once when it changes, not for every picture.
 			if result != last && ctx.Err() == nil {
 				if result == "" {
-					log.Printf("Sending pictures to %s as %q", sender.Server, sender.Name)
+					log.Printf("Sending pictures to %s as %q", server, sender.Name)
 				} else {
-					log.Printf("%s: the receiving computer did not take the picture: %s", sender.Name, result)
+					log.Printf("%s: %s did not take the picture: %s", sender.Name, server, result)
 				}
 				last = result
 			}

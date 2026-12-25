@@ -3124,6 +3124,30 @@ camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
 view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
 driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.
 
+## 2026-12-25: Field cameras: a RealSense as a colour camera
+
+David wants a RealSense as one of the field cameras, without its depth for now. galaxia-camera leaves out the depth and
+infrared sensors that Windows lists beside its colour one. Windows only: on a Pi the first of its entries is the depth.
+Test: TestOnlyColour, with names as written from memory of a D435i; not yet run with the real camera.
+
+## 2026-12-25: Field cameras: where they are relative to each other
+
+David wants the cameras' places worked out from AprilTags, and has the FRC tags. New: field-devices/camera/positions, a
+Python tool. Boards with a tag on each side, so that cameras facing each other share them, stand on the floor at 8 to 12
+spots; from those it solves the cameras' places, headings, heights and lenses together. Tests: test_positions.py, a
+pretend field with three cameras. FRC tags are read there at 9 m, about 10 cm off with lenses that are not known. Not
+yet run with the real cameras.
+
+## 2026-12-25: Field cameras: placed from a person instead of tags
+
+An FRC tag flat on the floor could not be read from David's cameras, and he asked to be recognized himself. New:
+person.py beside positions.py. It finds a person who stands still by the difference from the empty field, and solves the
+cameras from the feet, the head where it is in the picture, and measured distances and heights. Tests: test_person.py, a
+pretend field: with those measured, cameras agree on a floor point to about 10 cm. Run on the real field the same day:
+only 7 places were shared by two cameras, which left over 1 m of doubt, so the tape line's crosses were added as points on
+the floor (now part of person.py). Result: about 35 cm of doubt at most; two cameras put the same pebbles within 7 cm.
+That result came from a separate script on the Galaxia PC; person.py's own version then gave the same within 2 cm.
+
 ## 2026-12-25: The robot follows a person and goes where they point
 
 David wants the cameras to know where he and the robot are, and the robot to follow him, go where he points and listen.

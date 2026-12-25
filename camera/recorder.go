@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -89,6 +90,7 @@ func (recording *Recording) clone() Recording {
 	result := *recording
 	result.Alliances = append([]RecordedAlliance{}, recording.Alliances...)
 	result.Marks = append([]Mark{}, recording.Marks...)
+	slices.SortStableFunc(result.Marks, func(a, b Mark) int { return cmp.Compare(a.At, b.At) })
 	result.Cameras = make([]*RecordedCamera, len(recording.Cameras))
 	for i, camera := range recording.Cameras {
 		copied := *camera

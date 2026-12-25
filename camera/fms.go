@@ -150,6 +150,7 @@ type FmsFollower struct {
 	began      bool // The recorded match got past its countdown.
 	ended      bool
 	lastCount  countedMark
+	robots     []FmsRobot // As they were the last time, during the match.
 }
 
 // countedMark is the last mark of something that is counted, which more of the same can still join.
@@ -428,6 +429,7 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		}
 		session.MatchId = id
 		follower.session, follower.began, follower.ended, follower.lastCount = session, false, false, countedMark{}
+		follower.robots = nil
 		current = session
 	}
 	if current == nil {
@@ -448,6 +450,10 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		follower.ended = true
 		current.stopAt = now.Add(recordAfterEnd)
 	}
+	if match.State == "in_match" {
+		follower.markRobots(current, now, match.Robots)
+		follower.robots = match.Robots
+	}
 	// While the next match is not loaded, the score is still this one's, and can still change.
 	if match.Match != nil && match.Match.Id == current.MatchId && match.State != "pre_match" {
 		alliances := alliancesOf(match, game)
@@ -456,6 +462,34 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		}) {
 			current.Alliances, current.changed = alliances, true
 		}
+	}
+}
+
+// markRobots notes when a robot lost its connection, came back or was stopped: what a team looks for afterwards.
+func (follower *FmsFollower) markRobots(session *session, now time.Time, robots []FmsRobot) {
+	for _, robot := range robots {
+		index := slices.IndexFunc(follower.robots, func(before FmsRobot) bool {
+			return before.Station == robot.Station && before.Team == robot.Team
+		})
+		if index < 0 || robot.Team == 0 || len(session.Marks) >= maxMarks {
+			continue
+		}
+		before, text := follower.robots[index], ""
+		switch {
+		case robot.Stopped && !before.Stopped:
+			text = "stopped"
+		case !robot.Connected && before.Connected:
+			text = "lost its connection"
+		case robot.Connected && !before.Connected:
+			text = "is connected again"
+		default:
+			continue
+		}
+		session.Marks = append(session.Marks, Mark{
+			At: math.Round(now.Sub(session.Started).Seconds()*100) / 100, Kind: "robot",
+			Text: fmt.Sprintf("%d %s", robot.Team, text),
+		})
+		session.changed = true
 	}
 }
 

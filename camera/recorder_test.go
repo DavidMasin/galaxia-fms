@@ -494,6 +494,7 @@ type pretendFms struct {
 	events []map[string]any
 	report cameraReport
 	token  string
+	lost   bool // The robot's connection.
 }
 
 func (fms *pretendFms) happen(state, phase string, events ...map[string]any) {
@@ -532,7 +533,7 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"match": map[string]any{"id": fms.match, "longName": "Practice 3", "teams": map[string]any{"north": []int{5951, 0}}},
 			"score": map[string]any{"gameHash": "abc",
 				"alliances": map[string]any{"north": map[string]any{"score": fms.score}}},
-			"robots": []any{map[string]any{"station": "R1", "team": 5951, "connected": true, "battery": 12.5}},
+			"robots": []any{map[string]any{"station": "R1", "team": 5951, "connected": !fms.lost, "battery": 12.5}},
 		})
 	case "/api/v1/events":
 		var since struct{ Since uint64 }
@@ -604,7 +605,12 @@ func TestMatchesAreRecorded(t *testing.T) {
 		scoreChange("bypassed", "set", true))
 	fms.score = 9
 	ask()
-	camera.send(10)
+	fms.lost = true
+	camera.send(5)
+	ask()
+	fms.lost = false
+	camera.send(5)
+	ask()
 	fms.happen("post_match", "", map[string]any{"type": "match.ended"})
 	ask()
 	camera.send(5)
@@ -630,7 +636,8 @@ func TestMatchesAreRecorded(t *testing.T) {
 	assert.Equal(t, []Mark{
 		{At: 0.33, Kind: "phase", Text: "First part"}, {At: 0.99, Kind: "score", Text: "North: Things +3"},
 		{At: 0.99, Kind: "score", Text: "North: Level: High"}, {At: 0.99, Kind: "foul", Text: "North: Bad foul"},
-		{At: 1.65, Kind: "end", Text: "End"},
+		{At: 1.32, Kind: "robot", Text: "5951 lost its connection"},
+		{At: 1.65, Kind: "robot", Text: "5951 is connected again"}, {At: 1.65, Kind: "end", Text: "End"},
 	}, recording.Marks)
 	assert.Empty(t, recording.Cameras[0].Problem)
 

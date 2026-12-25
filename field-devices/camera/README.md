@@ -49,10 +49,11 @@ Closing the receiver deletes these pictures. Recordings stay.
 ## Recordings, and the FMS
 
 The collecting computer follows the match in Galaxia FMS, and records every match from every camera: from 3 seconds
-before the countdown until 10 seconds after the end. They go to `Documents\field-cameras\recordings`, a folder for each
-match with an ordinary `.mp4` for each camera and `recording.json`: the teams, the score, and at which second each phase,
-score and foul came. A video is saved as the camera sent it, so recording costs the computer very little; a match of
-three minutes takes about 90 MB a camera. A start that is called off leaves nothing.
+before the countdown until 10 seconds after the end. They go to `Documents\field-cameras\recordings`, a folder for
+each match with an ordinary `.mp4` for each camera and `recording.json`: the teams, the score, and at which second
+each phase, score and foul came, and a robot was stopped or lost its connection. A video is saved as the camera sent
+it, so recording costs the computer very little; a match of three minutes takes about 90 MB a camera. A start that is
+called off leaves nothing.
 
 - **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
   recorded. `-record-matches=false` turns it off.

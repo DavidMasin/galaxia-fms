@@ -84,6 +84,10 @@ func run(ctx context.Context, arguments []string) error {
 	if agent.Program, err = os.Executable(); err != nil {
 		return err
 	}
+	if folder := filepath.Join(filepath.Dir(agent.Program), "pi"); isThere(filepath.Join(folder, "install.sh")) {
+		agent.PiFolder = folder
+	}
+	agent.Keys = publicKeys
 	prepareAgent(agent)
 	if err := agent.Change(first.apply); err != nil {
 		return err
@@ -121,7 +125,7 @@ func keep(ctx context.Context, arguments []string) error {
 	defer cancel()
 	var others sync.WaitGroup
 	stream := filepath.Join(filepath.Dir(self), streamProgram)
-	if _, err := os.Stat(stream); err == nil {
+	if isThere(stream) {
 		others.Go(func() { camera.KeepRunning(ctx, func() bool { return true }, stream) })
 	}
 	for ctx.Err() == nil {
@@ -222,10 +226,84 @@ func install(self, folder string) error {
 	if err := copyFile(ffmpeg, filepath.Join(folder, "ffmpeg.exe")); err != nil {
 		return err
 	}
-	stream := filepath.Join(filepath.Dir(self), streamProgram)
-	if _, err := os.Stat(stream); err == nil {
-		return copyFile(stream, filepath.Join(folder, streamProgram))
+	if err := os.MkdirAll(filepath.Join(folder, "pi"), 0o755); err != nil {
+		return err
 	}
+	others := []string{streamProgram}
+	pi, _ := os.ReadDir(filepath.Join(filepath.Dir(self), "pi"))
+	for _, file := range pi {
+		if file.Type().IsRegular() {
+			others = append(others, filepath.Join("pi", file.Name()))
+		}
+	}
+	for _, name := range others {
+		if from := filepath.Join(filepath.Dir(self), name); isThere(from) {
+			if err := copyFile(from, filepath.Join(folder, name)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func isThere(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// publicKeys gives this user's public SSH keys, and makes the first one when there is none.
+func publicKeys() []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	folder := filepath.Join(home, ".ssh")
+	found, _ := filepath.Glob(filepath.Join(folder, "*.pub"))
+	if len(found) == 0 && os.MkdirAll(folder, 0o700) == nil {
+		path := filepath.Join(folder, "id_ed25519")
+		command := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", path)
+		camera.HideWindow(command)
+		if err := command.Run(); err != nil {
+			log.Printf("Nobody will be able to sign in on the Raspberry Pi: %v", err)
+			return nil
+		}
+		found = []string{path + ".pub"}
+	}
+	keys := []string{}
+	for _, path := range found {
+		if data, err := os.ReadFile(path); err == nil {
+			keys = append(keys, strings.TrimSpace(string(data)))
+		}
+	}
+	return keys
+}
+
+// card makes a Raspberry Pi's SD card from the command line; the setup page does the same.
+func card(arguments []string) error {
+	flags := flag.NewFlagSet("card", flag.ExitOnError)
+	made := camera.Card{Country: "IL", Timezone: "Asia/Jerusalem"}
+	flags.StringVar(&made.Drive, "drive", "", "the card's drive, such as E:\\; found when there is only one")
+	flags.StringVar(&made.Name, "name", "pi", "what to call the camera")
+	flags.StringVar(&made.WiFi, "wifi", "", "the Wi-Fi's name, without a cable")
+	flags.StringVar(&made.WiFiPassword, "wifi-password", "", "the Wi-Fi's password")
+	_ = flags.Parse(arguments)
+	if made.Drive == "" {
+		cards := camera.FindCards()
+		if len(cards) != 1 {
+			return fmt.Errorf("found %d cards with Raspberry Pi OS; choose one with -drive", len(cards))
+		}
+		made.Drive = cards[0]
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	made.Keys = publicKeys()
+	if err := made.Write(filepath.Join(filepath.Dir(self), "pi")); err != nil {
+		return err
+	}
+	fmt.Println("The card is ready. Put it in the Raspberry Pi, plug the camera and the network in, and turn it on.")
+	fmt.Println("The first start takes about ten minutes and needs the internet.")
 	return nil
 }
 

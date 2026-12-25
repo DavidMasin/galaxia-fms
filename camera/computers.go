@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -88,11 +89,24 @@ func (receiver *Receiver) takeReport(w http.ResponseWriter, r *http.Request, fro
 			receiver.isLive(other) {
 			continue
 		}
+		if one.computerID != "" && one.computerID != report.ID {
+			one.Check = "It is on another computer now, " + report.Name + "."
+			one.movedAt = time.Time{}
+		}
+		if camera.MovedAt.After(one.movedAt) {
+			one.movedAt = camera.MovedAt
+			one.Check = "It was plugged in at another place on " + report.Name + "."
+			changed = true
+		}
 		changed = changed || one.computerID != report.ID || one.Kind != camera.Kind || one.Device != camera.Device ||
 			(one.reported.State == StateOff) != (camera.State == StateOff)
 		one.computerID, one.Computer = report.ID, report.Name
 		one.Kind, one.Device = camera.Kind, camera.Device
 		one.reported = camera.SenderState
+		// What was still on its way when it was turned off can take a moment.
+		if camera.State == StateOff && one.Live && known.lastSeen.Sub(one.LastSeen) > 2*time.Second {
+			receiver.dark(one)
+		}
 	}
 	// What the computer no longer has, such as a camera under its old name, is not missing but gone.
 	for name, one := range receiver.feeds {
@@ -176,6 +190,9 @@ type knownCamera struct {
 	// ComputerID tells whose camera it is after a restart, before anything reported.
 	ComputerID string `json:"computer_id,omitempty"`
 	Off        bool   `json:"off,omitempty"`
+
+	Check   string    `json:"check,omitempty"`
+	MovedAt time.Time `json:"moved_at,omitzero"`
 }
 
 func (receiver *Receiver) knownPath() string {
@@ -193,7 +210,8 @@ func (receiver *Receiver) loadKnown() {
 	for _, one := range known.Cameras {
 		if ValidName(one.Name) && len(receiver.feeds) < maxCameras {
 			feed := &feed{Name: one.Name, Label: one.Label, Order: one.Order, Kind: one.Kind,
-				Device: one.Device, Computer: one.Computer, computerID: one.ComputerID}
+				Device: one.Device, Computer: one.Computer, computerID: one.ComputerID,
+				Check: one.Check, movedAt: one.MovedAt}
 			if one.Off {
 				feed.reported.State = StateOff
 			}
@@ -209,7 +227,7 @@ func (receiver *Receiver) saveKnown() {
 	for _, one := range receiver.sortedFeeds() {
 		known.Cameras = append(known.Cameras, knownCamera{Name: one.Name, Label: one.Label, Order: one.Order,
 			Kind: one.Kind, Device: one.Device, Computer: one.Computer, ComputerID: one.computerID,
-			Off: one.reported.State == StateOff})
+			Off: one.reported.State == StateOff, Check: one.Check, MovedAt: one.movedAt})
 	}
 	data, err := json.MarshalIndent(known, "", "  ")
 	if err == nil {
@@ -258,6 +276,7 @@ type change struct {
 	Order    *int    `json:"order"`
 	On       *bool   `json:"on"`
 	Restart  bool    `json:"restart"`
+	Checked  bool    `json:"checked"` // A person looked: the camera sees what it should.
 	URL      string  `json:"url"`
 	Name     string  `json:"name"`
 	Computer string  `json:"computer"` // The ID of the computer that should fetch a network camera.
@@ -327,6 +346,9 @@ func (receiver *Receiver) change(one *feed, asked change) error {
 	if asked.Order != nil {
 		one.Order = *asked.Order
 	}
+	if asked.Checked {
+		one.Check = ""
+	}
 	receiver.saveKnown()
 	return nil
 }
@@ -374,10 +396,17 @@ func (receiver *Receiver) addNetworkCamera(asked change) error {
 	return receiver.tell(id, Command{AddURL: asked.URL, Camera: asked.Name})
 }
 
+// viewerPaths are what other computers get when a person lets them look: what the cameras see now, and nothing that
+// changes anything or shows what was before.
+var viewerPaths = []string{"/cameras.json", "/status.json", "/picture/", "/video/", "/view/", "/live/", "/watch", "/static/"}
+
 // mayLook says whether a reader gets the pictures: this computer, and the computers that a person listed.
-func (receiver *Receiver) mayLook(ip netip.Addr, host string) bool {
+func (receiver *Receiver) mayLook(ip netip.Addr, host, path string) bool {
 	if ip.IsLoopback() {
 		return host == "localhost" || host == "127.0.0.1"
+	}
+	if !slices.ContainsFunc(viewerPaths, func(start string) bool { return strings.HasPrefix(path, start) }) {
+		return false
 	}
 	// By its address and not by a name, which a page on the internet could point here.
 	if _, err := netip.ParseAddr(host); err != nil {

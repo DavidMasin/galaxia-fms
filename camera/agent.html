@@ -24,14 +24,15 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .state { font-weight: 600; } .live { color: var(--go); } .error, .busy, .unplugged { color: var(--bad); }
   .starting { color: var(--wait); }
-  button, input { font: inherit; }
+  button, input, select { font: inherit; }
   .button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px;
     cursor: pointer; }
   .button:hover { border-color: var(--quiet); }
   .main { background: var(--go); color: var(--ground); border-color: var(--go); }
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
-  input[type=text] { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  details { margin: 0 0 12px; } summary { cursor: pointer; }
+  input[type=text], select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
     padding: 6px 10px; min-width: 0; }
   .wide { flex: 1 1 260px; }
   label.check { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; }
@@ -61,6 +62,24 @@
     <button class="button">Add a network camera</button>
   </form>
   <p class="quiet">A network camera, or a phone with a camera app that gives an rtsp:// or http:// address.</p>
+
+  <details id="pi" hidden><summary>Add a Raspberry Pi with a camera</summary>
+    <ol class="quiet">
+      <li>Write <b>Raspberry Pi OS Lite (64-bit)</b> on an SD card with Raspberry Pi Imager, and skip its settings.</li>
+      <li>Pull the card out and put it in again. It shows up here.</li>
+      <li>Choose a name, and the Wi-Fi unless the Pi gets a cable. Then make the card.</li>
+      <li>Put the card in the Pi, plug in the camera and the network, and turn it on. About ten minutes later the camera
+        is there. Only this first time it needs the internet.</li>
+    </ol>
+    <form id="card" class="row">
+      <select id="drive" aria-label="The card"></select>
+      <input type="text" id="card-name" aria-label="The camera's name" placeholder="Name, such as pi-2" required>
+      <input type="text" id="wifi" aria-label="Wi-Fi name" placeholder="Wi-Fi name (not with a cable)">
+      <input type="text" id="wifi-password" aria-label="Wi-Fi password" placeholder="Wi-Fi password" autocomplete="off">
+      <button class="button">Make the card</button>
+    </form>
+    <p id="card-said" role="status"></p>
+  </details>
 
   <h2>Where the pictures go</h2>
   <p id="target"></p>
@@ -192,6 +211,7 @@ function show() {
   $("plugged").hidden = !state.set_up;
   $("add-plugged").checked = state.add_plugged;
   $("receive").checked = state.receive;
+  $("pi").hidden = !state.can_make_cards;
   $("start").hidden = !state.can_autostart;
   $("autostart").checked = state.autostart;
   if (document.activeElement !== $("to")) $("to").value = (state.to || []).join(", ");
@@ -243,6 +263,23 @@ $("network").onsubmit = async (event) => {
   if (await tell({add_url: $("address").value.trim()})) $("address").value = "";
 };
 $("fixed").onsubmit = (event) => { event.preventDefault(); tell({to: $("to").value}); };
+async function findCards() {
+  const found = $("pi").open ? await (await fetch("/cards.json")).json() : [];
+  if (JSON.stringify(found) === $("drive").dataset.found) return;
+  $("drive").dataset.found = JSON.stringify(found);
+  $("drive").replaceChildren(...found.map((drive) => element("option", {textContent: drive})));
+  if (!found.length) $("drive").append(element("option", {textContent: "No card found", value: ""}));
+}
+$("card").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = $("card").querySelector("button");
+  button.disabled = true;
+  $("card-said").textContent = "Writing. Leave the card in.";
+  const made = await tell({card: {drive: $("drive").value, name: $("card-name").value.trim(), wifi: $("wifi").value,
+    wifi_password: $("wifi-password").value}});
+  $("card-said").textContent = made ? "The card is ready. Take it out and put it in the Raspberry Pi." : "";
+  button.disabled = false;
+};
 $("quit").onclick = async () => {
   if (!await tell({quit: true})) return;
   stopped = true;
@@ -250,7 +287,7 @@ $("quit").onclick = async () => {
 };
 (async function loop() {
   while (!stopped) {
-    try { await refresh(); } catch { $("summary").textContent = "The camera program does not answer. It may be starting."; }
+    try { await refresh(); await findCards(); } catch { $("summary").textContent = "The camera program does not answer. It may be starting."; }
     await new Promise((done) => setTimeout(done, 2000));
   }
 })();

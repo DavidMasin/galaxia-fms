@@ -152,15 +152,15 @@ func TestInputArguments(t *testing.T) {
 		inputArguments("linux", "/dev/video0", true, true))
 }
 
-func box(kind, content string) []byte {
+func testBox(kind, content string) []byte {
 	return append(binary.BigEndian.AppendUint32(nil, uint32(8+len(content))), kind+content...)
 }
 
 func TestVideoStream(t *testing.T) {
 	stream := newVideoStream()
 	early := stream.watch()
-	start := append(box("ftyp", "a"), box("moov", "b")...)
-	first, second := append(box("moof", "1"), box("mdat", "one")...), append(box("moof", "2"), box("mdat", "two")...)
+	start := append(testBox("ftyp", "a"), testBox("moov", "b")...)
+	first, second := append(testBox("moof", "1"), testBox("mdat", "one")...), append(testBox("moof", "2"), testBox("mdat", "two")...)
 	assert.Nil(t, stream.readFrom(iotest.OneByteReader(bytes.NewReader(append(append([]byte{}, start...), first...)))))
 	late := stream.watch()
 	assert.Nil(t, stream.readFrom(bytes.NewReader(append(append([]byte{}, start...), second...))))
@@ -196,14 +196,14 @@ func TestReceiverPassesVideoOn(t *testing.T) {
 	reader, writer := io.Pipe()
 	ended := make(chan int)
 	go func() { ended <- post("/video?name=pi", "video/mp4", reader) }()
-	start := append(box("ftyp", "a"), box("moov", "b")...)
+	start := append(testBox("ftyp", "a"), testBox("moov", "b")...)
 	_, _ = writer.Write(start)
 	assert.Eventually(t, func() bool { return receiver.status().Cameras[0].Video }, time.Second, 5*time.Millisecond)
 	address, _ := url.Parse(server.URL)
 	response, err := http.Get("http://127.0.0.1:" + address.Port() + "/video/pi")
 	assert.Nil(t, err)
 	defer response.Body.Close()
-	piece := append(box("moof", "1"), box("mdat", "one")...)
+	piece := append(testBox("moof", "1"), testBox("mdat", "one")...)
 	_, _ = writer.Write(piece)
 	got := make([]byte, len(start)+len(piece))
 	_, err = io.ReadFull(response.Body, got)

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phone camera</title>
+<style>
+  :root { color-scheme: dark; --ink: #f1f4f2; --quiet: #a9b3ad; --go: #6cc79a; --bad: #f08d78; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0c0e0d; color: var(--ink); font: 17px/1.45 system-ui, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  main { position: fixed; inset: auto 0 0; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px;
+    background: rgb(12 14 13 / .82); max-width: 640px; margin: 0 auto; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  h1 { font-size: 20px; margin: 0; } p { margin: 0; } .quiet { color: var(--quiet); font-size: 15px; }
+  #state { font-weight: 600; } .live { color: var(--go); } .bad { color: var(--bad); }
+  button, input, select { font: inherit; color: inherit; background: #232a26; border: 1px solid #465049; border-radius: 8px;
+    padding: 11px 16px; min-width: 0; }
+  .row > * { flex: 1; } .main { background: var(--go); color: #0c0e0d; border-color: var(--go); font-weight: 600; }
+  #dark { position: fixed; inset: 0; background: #000; color: #3c443f; display: grid; place-items: center; border: 0; border-radius: 0;
+    width: 100%; height: 100%; }
+  :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<video id="view" muted playsinline autoplay></video>
+<main>
+  <h1>Use this phone as a camera</h1>
+  <p id="state" role="status">Not sending.</p>
+  <label class="row" id="naming"><span>Name</span>
+    <input id="name" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="phone-1"></label>
+  <select id="lens" aria-label="Which of the phone's cameras" hidden></select>
+  <button class="main" id="start">Start</button>
+  <div class="row" id="running" hidden><button id="darken">Dim the screen</button><button id="stop">Stop</button></div>
+  <p class="quiet">Lay the phone on its side, on a charger. Keep this page open: it stops sending when you leave it or lock
+    the phone. No sound is sent.</p>
+</main>
+<button id="dark" hidden>Sending. Tap to light the screen.</button>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const kept = {get: (key) => { try { return localStorage.getItem(key) || ""; } catch { return ""; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* Only for the next time. */ } }};
+if (location.hash.length > 1) kept.set("key", location.hash.slice(1));
+const key = location.hash.slice(1) || kept.get("key");
+const view = $("view"), canvas = document.createElement("canvas");
+const pictureEvery = 1000, pictureEveryAlone = 200; // Without an encoder the pictures are all there is.
+let name = kept.get("name"), running = false, stream = null, lock = null, video = null, lens = kept.get("lens");
+$("name").value = name;
+
+const pause = (time) => new Promise((done) => setTimeout(done, time));
+
+function say(text, kind) {
+  $("state").textContent = text;
+  $("state").className = kind || "";
+}
+
+async function send(path, query, body, type) {
+  const answer = await fetch(path + "?" + new URLSearchParams({name, ...query}), {method: "POST", body,
+    headers: {"X-Galaxia-Key": key, "Content-Type": type || "application/octet-stream"}, signal: AbortSignal.timeout(8000)});
+  if (!answer.ok) throw Object.assign(new Error(await answer.text()), {status: answer.status});
+  return answer.text();
+}
+
+async function openCamera() {
+  closeCamera();
+  const wanted = {width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30, max: 30}};
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false,
+      video: lens ? {...wanted, deviceId: {exact: lens}} : {...wanted, facingMode: "environment"}});
+  } catch (error) {
+    if (!lens || error.name === "NotAllowedError") throw error;
+    lens = ""; // Another phone's, or a browser that gives new names.
+    return openCamera();
+  }
+  view.srcObject = stream;
+  await view.play();
+  const devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === "videoinput");
+  const used = stream.getVideoTracks()[0].getSettings().deviceId;
+  $("lens").replaceChildren(...devices.map((device, i) => Object.assign(document.createElement("option"),
+    {value: device.deviceId, textContent: device.label || "Camera " + (i + 1), selected: device.deviceId === used})));
+  $("lens").hidden = devices.length < 2;
+}
+
+function closeCamera() {
+  if (stream) for (const track of stream.getTracks()) track.stop();
+  stream = null;
+}
+
+const cameraWorks = () => stream && stream.getVideoTracks().some((track) => track.readyState === "live" && !track.muted);
+
+// A video is one run of the encoder. It ends when the phone is turned, the network fails or the camera changes, and the
+// next one begins.
+class Video {
+  constructor(width, height) {
+    Object.assign(this, {width, height, id: Math.random().toString(36).slice(2), queue: [], ended: false, count: 0, first: null});
+    this.encoder = new VideoEncoder({output: (chunk, about) => this.take(chunk, about), error: () => this.end()});
+    this.encoder.configure({codec: "avc1.42E01F", width, height, bitrate: 3e6, framerate: 30, latencyMode: "realtime",
+      avc: {format: "avc"}});
+  }
+
+  static async possible(width, height) {
+    if (!("VideoEncoder" in window)) return false;
+    try {
+      return (await VideoEncoder.isConfigSupported({codec: "avc1.42E01F", width, height, avc: {format: "avc"}})).supported;
+    } catch { return false; }
+  }
+
+  add(time) {
+    if (this.ended || this.encoder.encodeQueueSize > 4) return;
+    const picture = new VideoFrame(view, {timestamp: Math.round(time * 1000)});
+    // A whole picture every second, so that somebody who begins to watch soon sees something.
+    const whole = this.lastWhole === undefined || time - this.lastWhole >= 1000;
+    if (whole) this.lastWhole = time;
+    try { this.encoder.encode(picture, {keyFrame: whole}); } catch { this.end(); }
+    picture.close();
+  }
+
+  take(chunk, about) {
+    if (this.ended) return;
+    if (about && about.decoderConfig && about.decoderConfig.description && !this.first) {
+      this.first = new Uint8Array(ArrayBuffer.isView(about.decoderConfig.description) ?
+        about.decoderConfig.description.buffer : about.decoderConfig.description).slice();
+    }
+    const data = new Uint8Array(13 + chunk.byteLength), numbers = new DataView(data.buffer);
+    numbers.setBigUint64(0, BigInt(chunk.timestamp));
+    data[8] = chunk.type === "key" ? 1 : 0;
+    numbers.setUint32(9, chunk.byteLength);
+    chunk.copyTo(data.subarray(13));
+    this.queue.push(data);
+    if (!this.sending) this.sendAll();
+  }
+
+  // One request after the other, each with what came meanwhile.
+  async sendAll() {
+    this.sending = true;
+    try {
+      while (this.queue.length && !this.ended) {
+        if (!this.started) {
+          if (!this.first) throw new Error("no decoder configuration");
+          await send("/start", {video: this.id, width: this.width, height: this.height}, this.first);
+          this.started = true;
+        }
+        if (this.queue.length > 90) this.skip();
+        const frames = this.queue.splice(0);
+        await send("/frames", {video: this.id}, new Blob(frames));
+        this.count += frames.length;
+      }
+    } catch { this.end(); }
+    this.sending = false;
+  }
+
+  // Three seconds behind: go on from the newest whole picture, rather than be ever later.
+  skip() {
+    const whole = this.queue.findLastIndex((frame) => frame[8] === 1);
+    if (whole > 0) this.queue.splice(0, whole);
+  }
+
+  end() {
+    if (this.ended) return;
+    this.ended = true;
+    try { this.encoder.close(); } catch { /* It closed itself. */ }
+  }
+}
+
+let picturesArrive = false;
+
+async function sendPictures() {
+  let problems = 0;
+  while (running) {
+    const began = performance.now();
+    try {
+      if (!cameraWorks()) {
+        say("Opening the camera.");
+        await openCamera();
+      }
+      if (view.videoWidth) {
+        canvas.width = view.videoWidth;
+        canvas.height = view.videoHeight;
+        canvas.getContext("2d").drawImage(view, 0, 0);
+        const picture = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+        await send("/picture", {}, picture, "image/jpeg");
+        picturesArrive = true;
+        problems = 0;
+        say("Sending as " + name + ".", "live");
+      }
+    } catch (error) {
+      picturesArrive = false;
+      problems++;
+      if (error.status === 403 || error.name === "NotAllowedError") {
+        await stop(error.status ? error.message : "The browser may not use the camera. Allow it in the page's settings.");
+        return;
+      }
+      say(error.status ? error.message : error.name === "NotReadableError" ? "Another app uses the camera. Close it." :
+        "The camera computer does not answer. Is this phone on the field's Wi-Fi? Trying again.", "bad");
+    }
+    const every = problems ? Math.min(1000 * problems, 5000) : videoPossible ? pictureEvery : pictureEveryAlone;
+    await pause(Math.max(every - (performance.now() - began), 0));
+  }
+}
+
+let videoPossible = false, checkedSize = "";
+
+async function sendVideo() {
+  let retry = 0;
+  while (running) {
+    await new Promise((done) => {
+      // The second is for a browser without the first, and for a page that shows no new picture.
+      if (view.requestVideoFrameCallback) view.requestVideoFrameCallback(done);
+      setTimeout(done, view.requestVideoFrameCallback ? 500 : 33);
+    });
+    if (!running) break;
+    // H.264 has even sizes only.
+    const width = view.videoWidth & ~1, height = view.videoHeight & ~1, now = performance.now();
+    if (!width || !height || !cameraWorks()) continue;
+    if (checkedSize !== width + "x" + height) {
+      checkedSize = width + "x" + height;
+      videoPossible = await Video.possible(width, height);
+    }
+    if (video && (video.ended || video.width !== width || video.height !== height)) {
+      video.end();
+      video = null;
+      retry = now + 1000;
+    }
+    if (!videoPossible || !picturesArrive || !video && now < retry) continue;
+    try {
+      video = video || new Video(width, height);
+      video.add(now);
+    } catch { videoPossible = false; }
+  }
+  if (video) video.end();
+  video = null;
+}
+
+async function stayAwake() {
+  try { if (running && document.visibilityState === "visible") lock = await navigator.wakeLock.request("screen"); } catch { lock = null; }
+}
+
+async function start() {
+  if (running) return;
+  if (!key) return say("Scan the QR code on the camera computer again.", "bad");
+  if (!navigator.mediaDevices) return say("This browser gives no camera here. Open the page in Chrome or Safari.", "bad");
+  $("start").disabled = true;
+  try {
+    name = $("name").value.trim().toLowerCase();
+    name = await send("/name", {}, "");
+    await openCamera();
+  } catch (error) {
+    say(error.status ? error.message : error.name === "NotAllowedError" ?
+      "The browser may not use the camera. Allow it in the page's settings." : error.name === "NotFoundError" ?
+      "No camera was found." : "It did not start: " + error.message, "bad");
+    $("start").disabled = false;
+    return;
+  }
+  $("name").value = name;
+  kept.set("name", name);
+  kept.set("running", "yes");
+  running = true;
+  $("start").disabled = false;
+  $("start").hidden = $("naming").hidden = true;
+  $("running").hidden = false;
+  stayAwake();
+  sendPictures();
+  sendVideo();
+}
+
+async function stop(why) {
+  running = picturesArrive = false;
+  kept.set("running", "");
+  closeCamera();
+  if (lock) lock.release().catch(() => {});
+  $("start").hidden = $("naming").hidden = false;
+  $("running").hidden = $("dark").hidden = $("lens").hidden = true;
+  say(why || "Not sending.", why ? "bad" : "");
+}
+
+$("start").onclick = start;
+$("stop").onclick = async () => {
+  await stop();
+  await pause(300);
+  send("/stop", {}, "").catch(() => {});
+};
+$("darken").onclick = () => { $("dark").hidden = false; };
+$("dark").onclick = () => { $("dark").hidden = true; };
+$("lens").onchange = async () => {
+  lens = $("lens").value;
+  kept.set("lens", lens);
+  closeCamera(); // sendPictures opens it again.
+};
+document.addEventListener("visibilitychange", stayAwake);
+// After the phone's browser loaded the page again by itself. It asks for a tap where it has to.
+if (kept.get("running") && key) start();
+</script>
+</body>
+</html>

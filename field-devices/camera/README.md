@@ -30,8 +30,10 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 ## More cameras
 
 - **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
-- **Network cameras and phones:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set
-  up. Phone apps that make an "IP camera" give such an address.
+- **A phone:** on the computer that collects the pictures, press "Use a phone as a camera" in the setup page (or open
+  http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
+  computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
+- **Network cameras:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set up.
 - **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
 
 The setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use a phone as a camera</title>
+<style>
+  :root { color-scheme: light dark; --ground: #f3f4f2; --ink: #1b1e1c; --quiet: #5f6762; --go: #1d6b45; }
+  @media (prefers-color-scheme: dark) { :root { --ground: #161918; --ink: #e9ecea; --quiet: #a0a9a4; --go: #6cc79a; } }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; display: grid; grid-template-columns: 300px 1fr; gap: 32px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0; grid-column: 1 / -1; }
+  #code { background: #fff; border-radius: 8px; padding: 8px; } #code svg { display: block; width: 100%; height: auto; }
+  ol { margin: 0; padding-left: 24px; } li { margin-bottom: 12px; }
+  .quiet { color: var(--quiet); font-size: 15px; } a { color: var(--go); } select { font: inherit; width: 100%; margin-top: 12px; }
+  code { overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  @media (max-width: 680px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Use a phone as a camera</h1>
+  <div>
+    <div id="code" role="img" aria-label="QR code with the page's address"></div>
+    <select id="address" aria-label="This computer's address" hidden></select>
+  </div>
+  <div>
+    <p id="none" hidden>Phones cannot connect now: this computer is on no network, or another program uses the port.</p>
+    <ol id="steps">
+      <li>Connect the phone to the field's Wi-Fi.</li>
+      <li>Scan the code with the phone's camera and open the link.</li>
+      <li>The phone warns that the connection is not private, as this computer made its own certificate. Go on: in Chrome
+        press <b>Advanced</b> and then <b>Proceed</b>, on an iPhone <b>Show Details</b> and then <b>visit this website</b>.
+        This is needed once.</li>
+      <li>Press <b>Start</b> and allow the camera.</li>
+      <li>Put the phone on its side in its place, on a charger, and leave the page open.</li>
+    </ol>
+    <p class="quiet" id="typed">Or type it: <code id="text"></code></p>
+    <p class="quiet">Only somebody with this code can add a phone. <a href="/">Back to the cameras</a></p>
+  </div>
+</main>
+<script src="/qrcode.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function show(address) {
+  const code = qrcode(0, "M");
+  code.addData(address);
+  code.make();
+  $("code").innerHTML = code.createSvgTag({cellSize: 4, margin: 2, scalable: true});
+  $("text").textContent = address;
+}
+(async () => {
+  const {addresses} = await (await fetch("/phone.json")).json();
+  $("none").hidden = addresses.length > 0;
+  $("code").hidden = $("steps").hidden = $("typed").hidden = !addresses.length;
+  if (!addresses.length) return;
+  show(addresses[0]);
+  $("address").hidden = addresses.length < 2;
+  $("address").append(...addresses.map((address) => new Option(new URL(address).hostname, address)));
+  $("address").onchange = () => show($("address").value);
+})();
+</script>
+</body>
+</html>

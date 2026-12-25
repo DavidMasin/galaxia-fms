@@ -267,6 +267,22 @@ func (reports *cameraReports) view(viewer string) camerasView {
 	return view
 }
 
+// recordingOf finds the recording of the match that ran at a time.
+func (reports *cameraReports) recordingOf(started time.Time) (reportedRecording, bool) {
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	for _, receiver := range reports.receivers {
+		for _, recording := range receiver.Recordings {
+			// The time in a log's name has no parts of a second.
+			end := recording.Started.Add(time.Duration(recording.Seconds * float64(time.Second)))
+			if recording.Kind == "match" && !started.Before(recording.Started.Add(-time.Second)) && started.Before(end) {
+				return recording, true
+			}
+		}
+	}
+	return reportedRecording{}, false
+}
+
 func (receiver *cameraReceiver) name() string {
 	if receiver.Computer != "" {
 		return receiver.Computer

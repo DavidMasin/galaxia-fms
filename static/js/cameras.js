@@ -98,12 +98,15 @@ const Cameras = (function () {
 
   const drawRecordings = function () {
     const wanted = String($("#camerasFilter").val()).trim().toLowerCase();
-    const matchId = parseInt(new URLSearchParams(window.location.search).get("match"), 10);
+    const asked = new URLSearchParams(window.location.search);
+    const matchId = parseInt(asked.get("match"), 10);
+    const recordingId = asked.get("recording");
     const recordings = view.receivers.flatMap((receiver) =>
       receiver.recordings.map((recording) => ({recording: recording, receiver: receiver})));
     recordings.sort((a, b) => new Date(b.recording.started) - new Date(a.recording.started));
     const shown = recordings.filter((entry) =>
-      (!matchId || entry.recording.matchId === matchId) && entry.recording.match.toLowerCase().includes(wanted));
+      (!matchId || entry.recording.matchId === matchId) && (!recordingId || entry.recording.id === recordingId) &&
+      entry.recording.match.toLowerCase().includes(wanted));
 
     const rows = shown.map(function (entry) {
       const recording = entry.recording;

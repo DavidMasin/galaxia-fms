@@ -3239,4 +3239,7 @@ cameras in Health and on the network map.
 In normal mode, where the FMS runs no matches, the field app's practice timer starts and ends the recordings
 (`practice.go`).
 
+A phone's video is saved the same way; when the phone is turned, a second file goes on (tried in Chromium with its test
+camera).
+
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

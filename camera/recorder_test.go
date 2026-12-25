@@ -2,6 +2,7 @@ package camera
 
 import (
 	"bytes"
+	"encoding/binary"
 	"context"
 	"encoding/json"
 	"github.com/stretchr/testify/assert"
@@ -120,6 +121,34 @@ func checkVideo(t *testing.T, path string) (seconds float64) {
 	whole.skip(8)
 	assert.Equal(t, uint32(1), whole.uint32(), "it begins with a whole picture")
 	return float64(count) / 30
+}
+
+func TestFinishAPhonesVideo(t *testing.T) {
+	folder := t.TempDir()
+	const minute = 60 * ticksPerSecond
+	video := &fragments{}
+	data, err := video.start(1280, 720, testConfiguration)
+	require.NoError(t, err)
+	picture := []byte{0, 0, 0, 1, 0x65}
+	for i := range 91 {
+		data = append(data, video.add([]frame{{at: 5 + uint64(i)*minute, key: i%2 == 0, data: picture}})...)
+	}
+	from, to := filepath.Join(folder, "a.part"), filepath.Join(folder, "a.mp4")
+	require.NoError(t, os.WriteFile(from, data, 0o644))
+	saved, err := finishVideo(from, to)
+	require.NoError(t, err)
+	assert.InDelta(t, 90*60, saved.seconds, 0.001)
+	assert.InDelta(t, 90, checkVideo(t, to)*30, 0.001)
+
+	// Its length in microseconds does not fit in 32 bits.
+	written, err := os.ReadFile(to)
+	require.NoError(t, err)
+	moov := boxAt(written[:bytes.Index(written, []byte("\x00\x00\x00\x01mdat"))], "moov")
+	head := boxAt(moov, "trak", "mdia", "mdhd")
+	require.Len(t, head, 36)
+	assert.Equal(t, uint64(ticksPerSecond), timescale(head))
+	assert.Equal(t, uint64(90*minute), binary.BigEndian.Uint64(head[24:]))
+	assert.Equal(t, []byte{0x55, 0xc4, 0, 0}, head[32:])
 }
 
 func TestFinishVideoAfterAPowerCut(t *testing.T) {

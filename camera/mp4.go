@@ -313,6 +313,20 @@ func withDuration(data []byte, duration uint64, at0, at1 int) ([]byte, error) {
 	return data, nil
 }
 
+// longMdhd gives a mdhd box room for a length that does not fit in 32 bits: a phone's video counts microseconds, which
+// is too much after 71 minutes.
+func longMdhd(data []byte, duration uint64) []byte {
+	if duration < 1<<32 || len(data) < 20 || data[0] != 0 {
+		return data
+	}
+	created, changed := binary.BigEndian.Uint32(data[4:]), binary.BigEndian.Uint32(data[8:])
+	long := []byte{1, data[1], data[2], data[3]}
+	long = binary.BigEndian.AppendUint64(long, uint64(created))
+	long = binary.BigEndian.AppendUint64(long, uint64(changed))
+	long = append(long, data[12:16]...)
+	return append(append(long, make([]byte, 8)...), data[20:]...)
+}
+
 // timescale reads how many units a second a mvhd or mdhd box counts in.
 func timescale(data []byte) uint64 {
 	at := 12
@@ -346,7 +360,7 @@ func ordinaryMoov(moov []byte, samples []sample, dataAt int64) ([]byte, error) {
 		case "tkhd":
 			data, err = withDuration(data, movieLength, 20, 28)
 		case "mdhd":
-			data, err = withDuration(data, length, 16, 24)
+			data, err = withDuration(longMdhd(data, length), length, 16, 24)
 		case "stbl":
 			descriptions := boxAt(data, "stsd")
 			if descriptions == nil {

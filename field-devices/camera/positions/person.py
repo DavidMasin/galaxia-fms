@@ -23,6 +23,7 @@ from scipy.optimize import least_squares
 import positions
 
 STILL = 4  # Pictures, one a second.
+PERSON, MARK = 5, 1.2  # How far off a foot or a head, and a point on the floor, usually is in the picture, in pixels.
 
 
 # --- Solving --------------------------------------------------------------------------------------------------------
@@ -91,11 +92,13 @@ def join(guess, by, sizes):
     return cameras, places, float(np.mean(misses))
 
 
-def solve(sizes, sightings, height, fov=None, up=None, apart=None):
+def solve(sizes, sightings, height, fov=None, up=None, apart=None, between=None):
     """sizes: camera -> [w, h]; sightings: camera, spot, foot and head in pixels, head None where the picture cuts it
-    off. What was measured helps much: up: camera -> its height, apart: (camera, camera) -> metres from lens to lens.
+    off. What was measured helps much: up: camera -> its height, apart: (camera, camera) -> metres from lens to lens,
+    between: (spot, spot) -> metres on the floor. A sighting with "mark" true is not the person but a point on the floor,
+    such as a cross of tape, that was found in several pictures; those are much finer than feet.
     The same result as positions.solve."""
-    fov, up, apart = fov or {}, up or {}, apart or {}
+    fov, up, apart, between = fov or {}, up or {}, apart or {}, between or {}
     sightings = [dict(s, tall=height) for s in sightings]
     names = [name for name in sizes if sum(s["camera"] == name for s in sightings) >= 3]
     if len(names) < 2:
@@ -119,36 +122,44 @@ def solve(sizes, sightings, height, fov=None, up=None, apart=None):
         cameras = {names[0]: np.array([0, 0, x[0], 0, x[1], x[2], x[3]])}
         for i, name in enumerate(names[1:]):
             cameras[name] = x[4 + 7 * i:11 + 7 * i]
-        return cameras, dict(zip(spots, x[4 + 7 * (count - 1):].reshape(-1, 2)))
+        return cameras, dict(zip(spots, x[4 + 7 * (count - 1):-1].reshape(-1, 2))), x[-1]
 
     def errors(x):
-        cameras, at = unpack(x)
-        result = []
+        cameras, at, shoe = unpack(x)
+        result = [[(shoe - 0.1) / 0.05]]
         for s in known:
-            body = np.array([[*at[s["spot"]], 0], [*at[s["spot"]], height]])
+            camera, foot = cameras[s["camera"]], at[s["spot"]]
+            if not s.get("mark"):  # The picture shows the shoes' near edge, a little nearer to the camera than the body.
+                towards = camera[:2] - foot
+                foot = foot + shoe * towards / max(np.linalg.norm(towards), 0.01)
+            body = np.array([[*foot, 0], [*at[s["spot"]], height]])
             seen = [s["foot"], s["foot"] if s["head"] is None else s["head"]]
-            miss = (project(body, cameras[s["camera"]], sizes[s["camera"]]) - seen) / 4
+            miss = (project(body, camera, sizes[s["camera"]]) - seen) / (MARK if s.get("mark") else PERSON)
             result.append((miss * [[1], [s["head"] is not None]]).ravel())
         for name in names:
             result.append([cameras[name][5] / 0.1, (cameras[name][2] - ups[name][0]) / ups[name][1],
                            (cameras[name][6] - math.log(focals[name])) / (0.02 if name in fov else 0.2)])
         for (a, b), metres in apart.items():
             result.append([(np.linalg.norm(cameras[a][:3] - cameras[b][:3]) - metres) / 0.03])
+        for (a, b), metres in between.items():
+            result.append([(np.linalg.norm(at[a] - at[b]) - metres) / 0.01])
         return np.concatenate(result)
 
     best = None
     for _, cameras, places in starts[:5]:
         start = np.concatenate([cameras[names[0]][[2, 4, 5, 6]]] + [cameras[n] for n in names[1:]] +
-                               [places[s] for s in spots])
+                               [places[s] for s in spots] + [[0.1]])
         found = least_squares(errors, start, loss="soft_l1", x_scale="jac", max_nfev=200)
         if best is None or found.cost < best.cost:
             best = found
     found = best
-    cameras, at = unpack(found.x)
-    misses = np.linalg.norm(errors(found.x)[:4 * len(known)].reshape(-1, 2) * 4, axis=1)
+    cameras, at, _ = unpack(found.x)
+    scales = np.repeat([MARK if s.get("mark") else PERSON for s in known], 2)
+    ratios = np.linalg.norm(errors(found.x)[1:1 + 4 * len(known)].reshape(-1, 2), axis=1)
+    misses = ratios * scales
     points = len(known) + sum(s["head"] is not None for s in known)
     pixels = float(np.sqrt((misses ** 2).sum() / points))
-    covariance = np.linalg.pinv(found.jac.T @ found.jac) * max(pixels / 4, 0.5) ** 2
+    covariance = np.linalg.pinv(found.jac.T @ found.jac) * max(math.sqrt((ratios ** 2).sum() / points), 0.5) ** 2
     result = {"pixels": pixels, "spots": len(spots), "level": True, "cameras": {},
               "boards": {str(s): [*map(float, p), 0.0] for s, p in at.items()},
               "misses": [{"camera": s["camera"], "spot": s["spot"], "pixels": round(float(misses[2 * i:2 * i + 2].max()), 1)}
@@ -264,9 +275,13 @@ def run_solve(options):
                  str(s["spot"]) not in left_out]
     up = {item.partition("=")[0]: float(item.partition("=")[2]) for item in options.up or []}
     apart = {tuple(item.partition("=")[0].split(",")): float(item.partition("=")[2]) for item in options.apart or []}
+    between = {tuple(int(spot) for spot in item.partition("=")[0].split(",")): float(item.partition("=")[2])
+               for item in options.between or []}
+    for spot in {spot for pair in between for spot in pair} - {s["spot"] for s in sightings}:
+        raise SystemExit(f"There is no place {spot}")
     for name in {*fov, *up, *(name for pair in apart for name in pair)} - set(data["sizes"]):
         raise SystemExit(f"There is no camera {name}: {', '.join(data['sizes'])}")
-    result = solve(data["sizes"], sightings, options.height, fov, up, apart)
+    result = solve(data["sizes"], sightings, options.height, fov, up, apart, between)
     (folder / "positions.json").write_text(json.dumps(result, indent=2))
     positions.draw(result, str(folder / "positions.png"))
     print(f"{result['spots']} places, typical error {result['pixels']:.1f} pixels")
@@ -290,6 +305,7 @@ def main():
     solving.add_argument("--fov", action="append", metavar="CAMERA=DEGREES", help="a lens that is known, across")
     solving.add_argument("--up", action="append", metavar="CAMERA=METRES", help="a camera's measured height")
     solving.add_argument("--apart", action="append", metavar="CAMERA,CAMERA=METRES", help="measured from lens to lens")
+    solving.add_argument("--between", action="append", metavar="PLACE,PLACE=METRES", help="measured along the floor")
     solving.add_argument("--without", action="append", metavar="PLACE[:CAMERA]", help="leave out a bad one")
     for command in (watching, solving):
         command.add_argument("--out", default="person", help="the folder for the places and the result")

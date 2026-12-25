@@ -30,3 +30,8 @@ distances from lens to lens and each camera's height first; they make it much be
    over the floor. Each place's picture, with the feet and the head marked, goes to the folder `person`; look them over.
 3. `python person.py solve --height 1.80 --up pi=2.10 --apart field-pc,pi=6.40`, with the height with shoes in metres,
    and `--up` and `--apart` for every camera and pair that was measured. `--without 7` leaves out a bad place.
+
+Few places are enough when the floor has clear points, such as crosses of tape, that several cameras see. Add them to
+`person/person.json` by hand: `{"camera": "pi", "spot": 100, "mark": true, "foot": [564.3, 552.8], "head": null}`, with
+the same spot number in every camera, the pixel counted from the top left. `--between 99,100=1.195` gives a measured
+distance between two of them. On David's field, 7 places alone left more than 1 m of doubt; 19 crosses made it 35 cm.

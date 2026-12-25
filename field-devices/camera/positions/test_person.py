@@ -47,6 +47,24 @@ class Test(unittest.TestCase):
         self.check(range(2), 0.15, up={n: TRUE[n][2] + 0.02 for n in TRUE},
                    apart={(a, b): np.linalg.norm(TRUE[a][:3] - TRUE[b][:3]) - 0.02 for a, b in ("ab", "ac", "bc")})
 
+    def test_marks(self):
+        """Few places, but crosses of tape on the floor that several cameras see."""
+        random = np.random.default_rng(3)
+        crosses = {100 + i: np.array([[3.2 + 0.4 * i, 0.3 + 0.05 * i, 0]]) for i in range(8)}
+        sights = [s for s in sightings(5, 1) if s["spot"] < 7]
+        for spot, place in crosses.items():
+            for name, camera in TRUE.items():
+                pixel = person.project(place, camera, SIZE)[0]
+                if (pixel > 5).all() and (pixel < np.array(SIZE) - 5).all():
+                    sights.append({"camera": name, "spot": spot, "mark": True, "head": None,
+                                   "foot": pixel + random.normal(0, 0.7, 2)})
+        result = person.solve({n: SIZE for n in TRUE}, sights, HEIGHT, up={n: TRUE[n][2] for n in TRUE},
+                              between={(100, 107): float(np.linalg.norm(crosses[107] - crosses[100]))})["cameras"]
+        for a in TRUE:
+            for b in TRUE:
+                got = np.linalg.norm(np.subtract(result[a]["position"], result[b]["position"]))
+                self.assertAlmostEqual(got, np.linalg.norm(TRUE[a][:3] - TRUE[b][:3]), delta=0.3)
+
     def test_not_measured(self):
         self.check(range(1), 1.0)
 

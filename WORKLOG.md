@@ -3143,4 +3143,7 @@ yet run with the real cameras.
 An FRC tag flat on the floor could not be read from David's cameras, and he asked to be recognized himself. New:
 person.py beside positions.py. It finds a person who stands still by the difference from the empty field, and solves the
 cameras from the feet, the head where it is in the picture, and measured distances and heights. Tests: test_person.py, a
-pretend field: with those measured, cameras agree on a floor point to about 10 cm. Not yet run with the real cameras.
+pretend field: with those measured, cameras agree on a floor point to about 10 cm. Run on the real field the same day:
+only 7 places were shared by two cameras, which left over 1 m of doubt, so the tape line's crosses were added as points on
+the floor (now part of person.py). Result: about 35 cm of doubt at most; two cameras put the same pebbles within 7 cm.
+That result came from a separate script on the Galaxia PC; person.py's own version was run only on the pretend field.

@@ -1,0 +1,280 @@
+// Package camera carries still pictures from USB cameras around the field to one computer, which keeps the newest
+// ones in a folder. Each camera's computer sends (Sender), so only the receiving computer needs an address the others
+// know and a port let through its firewall.
+package camera
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"image/jpeg"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// DefaultPort is the receiver's port.
+	DefaultPort = 8791
+
+	maxPictureBytes = 4 << 20
+	maxPictureSide  = 4096
+	maxCameras      = 4
+	// A camera silent for this long is off: its newest picture is deleted so nobody takes it for the field now.
+	staleAfter = 15 * time.Second
+	// Pictures of the last two minutes are kept, to look back at what just happened.
+	keepHistory = 2 * time.Minute
+)
+
+//go:embed page.html
+var page []byte
+
+var validName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
+
+type feed struct {
+	Name     string    `json:"name"`
+	From     string    `json:"from"`
+	LastSeen time.Time `json:"last_seen"`
+	Width    int       `json:"width"`
+	Height   int       `json:"height"`
+	Live     bool      `json:"live"`
+	picture  []byte
+}
+
+// Receiver takes in the cameras' pictures over HTTP and keeps them in a folder:
+//
+//	<name>.jpg                    the newest picture, only while the camera is live
+//	history/<name>/<time>.jpg     the last two minutes
+//	status.json                   each camera, and when its last picture came
+type Receiver struct {
+	folder string
+	now    func() time.Time
+	mutex  sync.Mutex
+	feeds  map[string]*feed
+}
+
+// NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
+func NewReceiver(folder string) (*Receiver, error) {
+	receiver := &Receiver{folder: folder, now: time.Now, feeds: map[string]*feed{}}
+	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
+		return nil, err
+	}
+	receiver.Clear()
+	return receiver, receiver.writeStatus()
+}
+
+// Clear deletes the pictures in the folder. It touches only files named as the receiver names them.
+func (receiver *Receiver) Clear() {
+	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
+	pictures, _ := filepath.Glob(filepath.Join(receiver.folder, "camera-*.jpg"))
+	history, _ := filepath.Glob(filepath.Join(receiver.folder, "history", "camera-*", "*.jpg"))
+	for _, path := range append(pictures, history...) {
+		_ = os.Remove(path)
+	}
+}
+
+// Run marks silent cameras as off and deletes old pictures until stop is closed.
+func (receiver *Receiver) Run(stop <-chan struct{}) {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			receiver.tidy()
+		}
+	}
+}
+
+func (receiver *Receiver) tidy() {
+	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
+	now := receiver.now()
+	for _, feed := range receiver.feeds {
+		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
+			feed.Live = false
+			feed.picture = nil
+			_ = os.Remove(receiver.picturePath(feed.Name))
+			log.Printf("%s: no pictures any more", feed.Name)
+		}
+	}
+	history, _ := filepath.Glob(filepath.Join(receiver.folder, "history", "camera-*", "*.jpg"))
+	for _, path := range history {
+		if info, err := os.Stat(path); err == nil && now.Sub(info.ModTime()) > keepHistory {
+			_ = os.Remove(path)
+		}
+	}
+	if err := receiver.writeStatus(); err != nil {
+		log.Printf("Could not write the status: %v", err)
+	}
+}
+
+func (receiver *Receiver) picturePath(name string) string {
+	return filepath.Join(receiver.folder, "camera-"+name+".jpg")
+}
+
+// ServeHTTP takes pictures from the field's computers. Only this computer can look at them.
+func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	address, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		http.Error(w, "unknown sender", http.StatusForbidden)
+		return
+	}
+	ip := address.Addr().Unmap()
+	if r.Method == http.MethodPost && r.URL.Path == "/picture" {
+		if !ip.IsLoopback() && !ip.IsPrivate() {
+			http.Error(w, "only from the field's own network", http.StatusForbidden)
+			return
+		}
+		receiver.takePicture(w, r, ip.String())
+		return
+	}
+	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
+	host, _, err := net.SplitHostPort(r.Host)
+	if !ip.IsLoopback() || err != nil || (host != "localhost" && host != "127.0.0.1") {
+		http.Error(w, "the pictures can only be seen on the computer that receives them", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case r.URL.Path == "/":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(page)
+	case r.URL.Path == "/status.json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(receiver.status())
+	case strings.HasPrefix(r.URL.Path, "/picture/"):
+		receiver.mutex.Lock()
+		var picture []byte
+		if feed := receiver.feeds[strings.TrimPrefix(r.URL.Path, "/picture/")]; feed != nil {
+			picture = feed.picture
+		}
+		receiver.mutex.Unlock()
+		if picture == nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write(picture)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, from string) {
+	name := r.URL.Query().Get("name")
+	if !validName.MatchString(name) {
+		http.Error(w, "a camera's name is 1-30 small letters, digits and dashes", http.StatusBadRequest)
+		return
+	}
+	// Browsers cannot send this type to another site without asking first, so a web page cannot post pictures.
+	if r.Header.Get("Content-Type") != "image/jpeg" {
+		http.Error(w, "not a JPEG", http.StatusUnsupportedMediaType)
+		return
+	}
+	picture, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPictureBytes))
+	if err != nil {
+		http.Error(w, "the picture did not arrive whole", http.StatusBadRequest)
+		return
+	}
+	size, err := jpeg.DecodeConfig(bytes.NewReader(picture))
+	if err != nil || size.Width > maxPictureSide || size.Height > maxPictureSide {
+		http.Error(w, "not a picture this can use", http.StatusBadRequest)
+		return
+	}
+
+	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
+	now := receiver.now()
+	current := receiver.feeds[name]
+	if current == nil {
+		if len(receiver.feeds) >= maxCameras {
+			http.Error(w, "too many cameras", http.StatusConflict)
+			return
+		}
+		current = &feed{Name: name}
+		receiver.feeds[name] = current
+	}
+	if current.Live && current.From != from {
+		http.Error(w, "another camera already has this name", http.StatusConflict)
+		return
+	}
+	if err := receiver.save(name, now, picture); err != nil {
+		log.Printf("%s: could not save the picture: %v", name, err)
+		http.Error(w, "could not save the picture", http.StatusInternalServerError)
+		return
+	}
+	if !current.Live {
+		log.Printf("%s: pictures are coming in from %s (%d x %d)", name, from, size.Width, size.Height)
+	}
+	current.From, current.LastSeen, current.Live = from, now, true
+	current.Width, current.Height, current.picture = size.Width, size.Height, picture
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (receiver *Receiver) save(name string, now time.Time, picture []byte) error {
+	history := filepath.Join(receiver.folder, "history", "camera-"+name)
+	if err := os.MkdirAll(history, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(history, now.Format("150405.000")+".jpg"), picture, 0o644); err != nil {
+		return err
+	}
+	return replaceFile(receiver.picturePath(name), picture)
+}
+
+// replaceFile swaps the file in one step, so a reader never gets half a picture.
+func replaceFile(path string, data []byte) error {
+	if err := os.WriteFile(path+".new", data, 0o644); err != nil {
+		return err
+	}
+	var err error
+	// Windows refuses while someone is reading the old one.
+	for range 5 {
+		if err = os.Rename(path+".new", path); err == nil {
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return fmt.Errorf("replacing %s: %w", filepath.Base(path), err)
+}
+
+type status struct {
+	Time    time.Time `json:"time"`
+	Cameras []feed    `json:"cameras"`
+}
+
+func (receiver *Receiver) status() status {
+	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
+	return receiver.statusLocked()
+}
+
+func (receiver *Receiver) statusLocked() status {
+	result := status{Time: receiver.now(), Cameras: []feed{}}
+	for _, feed := range receiver.feeds {
+		result.Cameras = append(result.Cameras, *feed)
+	}
+	sort.Slice(result.Cameras, func(i, j int) bool { return result.Cameras[i].Name < result.Cameras[j].Name })
+	return result
+}
+
+func (receiver *Receiver) writeStatus() error {
+	data, err := json.MarshalIndent(receiver.statusLocked(), "", "  ")
+	if err != nil {
+		return err
+	}
+	return replaceFile(filepath.Join(receiver.folder, "status.json"), data)
+}

@@ -42,6 +42,13 @@ var followClient = &http.Client{Timeout: 5 * time.Second, Transport: &http.Trans
 // serveView answers the page's requests, and says whether this was one.
 func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool {
 	path := r.URL.Path
+	// Viewers get the live pictures, but not where people are, what was, or the robot.
+	if strings.HasPrefix(path, "/follow/") || strings.HasPrefix(path, "/history") {
+		if address, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !address.Addr().Unmap().IsLoopback() {
+			http.Error(w, "only on the computer that receives the cameras", http.StatusForbidden)
+			return true
+		}
+	}
 	if strings.HasPrefix(path, "/follow/") {
 		receiver.askFollow(w, r, strings.TrimPrefix(path, "/follow"))
 		return true
@@ -170,9 +177,9 @@ func (receiver *Receiver) askFollow(w http.ResponseWriter, r *http.Request, path
 		http.NotFound(w, r)
 		return
 	}
-	// Others may be let in to look, but not to steer.
-	if address, err := netip.ParseAddrPort(r.RemoteAddr); !get && (err != nil || !address.Addr().Unmap().IsLoopback()) {
-		http.Error(w, "the robot can only be steered on the computer that receives the cameras", http.StatusForbidden)
+	// A browser says which page an order comes from. Only this one's may steer a robot.
+	if !get && r.Header.Get("Origin") != "http://"+r.Host {
+		http.Error(w, "only from the receiver's own page", http.StatusForbidden)
 		return
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, "http://"+receiver.followAddress+path,

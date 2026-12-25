@@ -162,7 +162,6 @@ class Tile {
     }
     if (camera.live && camera.problem) facts.unshift(camera.problem);
     this.facts.textContent = facts.join(" · ");
-    this.facts.title = [camera.device, camera.computer || camera.from].filter(Boolean).join(", ");
     if (!camera.live) {
       const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
       const title = camera.state === "off" ? "Turned off" : camera.state === "starting" ? "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
@@ -491,7 +490,8 @@ const robot = (() => {
   } }, "Show what it sees");
   const aloud = make("input", { type: "checkbox", checked: kept.get("aloud", false), onchange: () => kept.set("aloud", aloud.checked) });
   const running = make("div", {}, says, facts, make("div", { className: "buttons" }, sees, area, again),
-    make("label", {}, aloud, "Say its messages aloud on this page too"), log);
+    make("label", {}, aloud, "Say its messages aloud on this page too"),
+    make("p", { className: "hint" }, "Stop the robot ends the driving by the cameras. The real stop is letting go of L1."), log);
   const absent = make("div", {}, make("h2", {}, "The follow program is not running"),
     make("p", {}, "Start start-looking.bat to see people and the robot on the map. The cameras work without it."));
   $("robot").replaceChildren(running, absent);
@@ -526,13 +526,26 @@ async function act(what) {
     await send("/follow/act", what);
     return true;
   } catch (problem) {
-    notice(what.do === "stop" ? "Stop did not arrive. Let go of L1, or disable the robot." : problem.message);
+    notice(problem.message);
     return false;
   }
 }
 
+// A Stop that did not arrive is said in red, and stays there until one does or a person has closed it.
+async function stop() {
+  $("stop").textContent = "Stopping";
+  try {
+    await send("/follow/act", { do: "stop" });
+    $("not-stopped").hidden = true;
+  } catch {
+    $("not-stopped").hidden = false;
+  }
+  $("stop").textContent = "Stop the robot";
+}
+
 let missed = 0;
 repeat(async () => {
+  if (guest) return 60000;
   let status = null;
   try { status = await getJSON("/follow/status.json", 2500); } catch { }
   // One late answer is no reason to take the Stop button away.
@@ -557,7 +570,8 @@ repeat(async () => {
   return status ? 100 : 3000;
 });
 
-$("stop").onclick = () => act({ do: "stop" });
+$("stop").onclick = $("stop-again").onclick = stop;
+$("stop-seen").onclick = () => { $("not-stopped").hidden = true; };
 $("mark-undo").onclick = () => { corners.pop(); drawCorners(); };
 $("mark-cancel").onclick = () => mark(false);
 $("mark-save").onclick = async () => { if (await act({ do: "area", corners })) mark(false); };
@@ -596,7 +610,7 @@ repeat(async () => {
 
 repeat(async () => {
   let list = null;
-  try { list = await getJSON("/recordings.json"); } catch { }
+  try { if (!guest) list = await getJSON("/recordings.json"); } catch { }
   $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
   if (!list) { if (view === "recordings") show("both"); return 10000; }
   recordings.tell(list);
@@ -668,4 +682,4 @@ for (const button of $("views").children) button.onclick = () => show(button.dat
 new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
 document.addEventListener("visibilitychange", play);
 document.body.classList.toggle("guest", guest);
-show(["cameras", "both", "map"].includes(view) ? view : "both");
+show(guest ? "cameras" : ["cameras", "both", "map"].includes(view) ? view : "both");

@@ -314,10 +314,12 @@ func TestReceiverAsksTheFollowProgram(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
 	receiver.followAddress = strings.TrimPrefix(follow.URL, "http://")
+	origin := "http://localhost:8791"
 	ask := func(method, path, from, kind, body string) int {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.RemoteAddr, r.Host = from+":5000", "localhost:8791"
 		r.Header.Set("Content-Type", kind)
+		r.Header.Set("Origin", origin)
 		recorder := httptest.NewRecorder()
 		receiver.ServeHTTP(recorder, r)
 		return recorder.Code
@@ -331,21 +333,26 @@ func TestReceiverAsksTheFollowProgram(t *testing.T) {
 	assert.Equal(t, "POST /act application/json "+stop, asked[0])
 
 	assert.Equal(t, http.StatusForbidden, ask("POST", "/follow/act", "10.0.100.5", "application/json", stop))
-	// A computer that may look may not steer the robot.
+	// Nor is any other page's order taken, whatever its type.
+	for _, other := range []string{"", "http://evil.example", "http://localhost:8080", "null"} {
+		origin = other
+		assert.Equal(t, http.StatusForbidden, ask("POST", "/follow/act", here, "application/json", stop), other)
+	}
+	origin = "http://localhost:8791"
+	// A computer that may look at the cameras gets nothing of this.
 	receiver.Viewers, _ = ParseViewers("10.0.100.5")
-	r := httptest.NewRequest("GET", "/follow/status.json", nil)
-	r.RemoteAddr, r.Host = "10.0.100.5:5000", "10.0.100.20:8791"
-	recorder := httptest.NewRecorder()
-	receiver.ServeHTTP(recorder, r)
-	assert.Equal(t, http.StatusOK, recorder.Code)
-	r = httptest.NewRequest("POST", "/follow/act", strings.NewReader(stop))
-	r.RemoteAddr, r.Host = "10.0.100.5:5000", "10.0.100.20:8791"
-	r.Header.Set("Content-Type", "application/json")
-	recorder = httptest.NewRecorder()
-	receiver.ServeHTTP(recorder, r)
-	assert.Equal(t, http.StatusForbidden, recorder.Code)
-	assert.Len(t, asked, 4)
-	asked = asked[:3]
+	for _, target := range []string{"GET /", "GET /view/pi", "GET /follow/status.json", "POST /follow/act", "GET /history.json",
+		"GET /history/pi/120000.000.jpg"} {
+		method, path, _ := strings.Cut(target, " ")
+		r := httptest.NewRequest(method, path, strings.NewReader(stop))
+		r.RemoteAddr, r.Host = "10.0.100.5:5000", "10.0.100.20:8791"
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://10.0.100.20:8791")
+		recorder := httptest.NewRecorder()
+		receiver.ServeHTTP(recorder, r)
+		assert.Equal(t, path != "/" && path != "/view/pi", recorder.Code == http.StatusForbidden, target)
+	}
+	assert.Len(t, asked, 3)
 	assert.Equal(t, http.StatusNotFound, ask("GET", "/follow/", here, "", ""))
 	assert.Equal(t, http.StatusNotFound, ask("POST", "/follow/status.json", here, "application/json", "{}"))
 	assert.Len(t, asked, 3)

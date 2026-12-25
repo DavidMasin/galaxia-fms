@@ -312,9 +312,11 @@ repeat(async () => {
   $("empty").querySelector("p").textContent = "Start the camera program on the computer that has one. It shows up here by itself.";
   settings = !guest && "computers" in list;
   $("add").hidden = !settings;
-  const problems = (list.computers || []).filter(computer => computer.live && computer.problem);
+  const problems = (list.computers || []).filter(computer => computer.live && computer.problem)
+    .map(computer => `${computer.name}: ${computer.problem}`);
+  if (recordings.problem) problems.push(`Recordings: ${recordings.problem}`);
   $("problems").hidden = !problems.length;
-  $("problems").textContent = problems.map(computer => `${computer.name}: ${computer.problem}`).join(" ");
+  $("problems").textContent = problems.join(" ");
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
   const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name));
@@ -608,22 +610,38 @@ repeat(async () => {
   return 500;
 });
 
+let recordBusy = false;
+
+// The FMS's page links to a recording as #recording=<id>.
+function openLinked() {
+  const id = new URLSearchParams(location.hash.slice(1)).get("recording");
+  if (!id) return;
+  history.replaceState(null, "", location.pathname);
+  show("recordings");
+  if (!recordings.openById(id)) notice("That recording is not on this computer any more.");
+}
+addEventListener("hashchange", () => { if (!$("record").hidden) openLinked(); });
+
 repeat(async () => {
   let list = null;
   try { if (!guest) list = await getJSON("/recordings.json"); } catch { }
   $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
   if (!list) { if (view === "recordings") show("both"); return 10000; }
   recordings.tell(list);
-  const going = list.recordings.find(recording => recording.going_on);
-  $("record").classList.toggle("on", !!going);
-  $("record").textContent = going ? "Stop recording" : "Record";
+  openLinked();
+  // A match is recorded by itself. The button is for a recording by hand.
+  const going = list.by_hand ?? list.recordings.some(recording => recording.going_on);
+  const match = !!list.recording && !going;
+  $("record").classList.toggle("on", going || match);
+  $("record").disabled = match || recordBusy;
+  $("record").textContent = match ? "Recording the match" : going ? "Stop recording" : "Record";
   $("record").onclick = async () => {
-    $("record").disabled = true;
+    $("record").disabled = recordBusy = true;
     try {
       await (going ? send("/recordings/stop") : send("/recordings/start", { name: "" }));
       notice("");
     } catch (problem) { notice("Recording: " + problem.message); }
-    setTimeout(() => { $("record").disabled = false; }, 1500);
+    setTimeout(() => { $("record").disabled = recordBusy = false; }, 1500);
   };
   return 1500;
 });

@@ -31,8 +31,10 @@ export async function send(address, what, method = "POST") {
     method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(what ?? {}), signal: AbortSignal.timeout(8000),
   });
   const text = await response.text();
-  if (!response.ok) throw new Error(text.trim() || `It was refused (${response.status}).`);
-  try { return JSON.parse(text); } catch { return null; }
+  let answer = null;
+  try { answer = JSON.parse(text); } catch { }
+  if (!response.ok) throw new Error(answer?.error || text.trim() || `It was refused (${response.status}).`);
+  return answer;
 }
 
 // Asks for something again and again, never twice at a time. work gives the milliseconds until the next time.

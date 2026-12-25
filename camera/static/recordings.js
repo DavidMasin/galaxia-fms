@@ -24,6 +24,7 @@ export class Recordings {
 
   tell({ recordings, problem }) {
     this.all = recordings;
+    this.problem = problem;
     // Built again only when it changed, so that a click on it is not lost.
     const now = JSON.stringify([problem, this.chosen?.id, recordings.map(r => [r.id, r.match, r.going_on, r.going_on ? 0 : r.seconds])]);
     if (now === this.told) return;
@@ -37,6 +38,12 @@ export class Recordings {
     }));
     if (!recordings.length && !problem) this.list.append(make("p", {}, "No recordings yet. Matches are recorded by themselves; Record starts one by hand."));
     if (this.chosen && !recordings.some(r => r.id === this.chosen.id)) this.close();
+  }
+
+  openById(id) {
+    const recording = this.all.find(r => r.id === id);
+    if (recording) this.open(recording);
+    return !!recording;
   }
 
   close() {

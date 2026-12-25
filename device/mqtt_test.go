@@ -456,6 +456,35 @@ func TestTheBrokerRefusesAHugePacket(t *testing.T) {
 	}
 }
 
+// A broker that closes just as connections come and go does not race with its own count of them.
+func TestTheBrokerClosesWhileConnectionsComeAndGo(t *testing.T) {
+	for range 50 {
+		b, err := startMochiBroker(MqttConfig{TCPAddress: "127.0.0.1:0"}, nil)
+		require.Nil(t, err)
+		address := strings.TrimPrefix(b.Addresses()[0], "tcp://")
+		refused := make(chan struct{}, 4)
+		for range cap(refused) {
+			go func() {
+				defer func() { refused <- struct{}{} }()
+				conn, err := net.Dial("tcp", address)
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				// Not a CONNECT, so that the broker hangs up at once.
+				_, _ = conn.Write([]byte{0xf0, 0})
+				_ = conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+				_, _ = conn.Read(make([]byte, 1))
+			}()
+		}
+		<-refused
+		b.Close()
+		for range cap(refused) - 1 {
+			<-refused
+		}
+	}
+}
+
 // An approved device that comes back with another token (flashed again, say) is refused, and its row on the Devices
 // page says why until it connects with the right one.
 func TestADeviceWithTheWrongTokenSaysWhyOnItsRow(t *testing.T) {

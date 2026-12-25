@@ -3206,3 +3206,11 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-26: The device MQTT broker closes without a race
+
+The race detector failed once in CI, in a test that had nothing to do with it. The MQTT library counts a connection only
+when its own goroutine runs, which can be while Close already waits for the count to reach zero: a data race, and at
+worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
+are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
+TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.

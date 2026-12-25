@@ -330,7 +330,7 @@ func (agent *Agent) state(camera CameraSettings) SenderState {
 	case !agent.pluggedIn(camera):
 		return SenderState{State: StateUnplugged, Problem: "The camera is not plugged in."}
 	case len(agent.servers()) == 0:
-		return SenderState{State: StateStarting, Problem: "Looking for the computer that collects the pictures."}
+		return SenderState{State: StateStarting, Problem: "Looking for the driver station PC."}
 	case one == nil:
 		return SenderState{State: StateStarting}
 	default:
@@ -342,7 +342,7 @@ func (agent *Agent) state(camera CameraSettings) SenderState {
 			state.State = StateError
 			state.Problem = "A camera on another computer is also called " + camera.Name + ". Give one of them another name."
 		} else if state.Refused != "" {
-			state.State, state.Problem = StateError, "The computer that collects the pictures does not answer."
+			state.State, state.Problem = StateError, "The driver station PC does not answer."
 		}
 		return state
 	}

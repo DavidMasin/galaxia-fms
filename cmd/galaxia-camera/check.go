@@ -70,7 +70,7 @@ func check(ctx context.Context) error {
 		report.good("%s collects pictures at %s", one.Computer, one.Address)
 	}
 	if len(found) == 0 {
-		report.bad("No computer that collects pictures answers. Is it on, on this network, and past its firewall?")
+		report.bad("The camera program on the driver station PC does not answer. Is it on, on this network, and past its firewall?")
 	}
 	for _, line := range report.lines {
 		fmt.Println(line)
@@ -120,7 +120,7 @@ func (report *report) program(page, ffmpeg string) (receives bool) {
 		}
 	}
 	if sending && !state.Reached {
-		report.bad("The pictures do not reach the computer that collects them.")
+		report.bad("The pictures do not reach the driver station PC.")
 	}
 	return state.Receive
 }

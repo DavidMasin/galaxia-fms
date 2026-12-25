@@ -191,7 +191,7 @@ async function sendPictures() {
         return;
       }
       say(error.status ? error.message : error.name === "NotReadableError" ? "Another app uses the camera. Close it." :
-        "The camera computer does not answer. Is this phone on the field's Wi-Fi? Trying again.", "bad");
+        "The driver station PC does not answer. Is this phone on the field's Wi-Fi? Trying again.", "bad");
     }
     const every = problems ? Math.min(1000 * problems, 5000) : videoPossible ? pictureEvery : pictureEveryAlone;
     await pause(Math.max(every - (performance.now() - began), 0));
@@ -237,7 +237,7 @@ async function stayAwake() {
 
 async function start() {
   if (running) return;
-  if (!key) return say("Scan the QR code on the camera computer again.", "bad");
+  if (!key) return say("Scan the QR code on the driver station PC again.", "bad");
   if (!navigator.mediaDevices) return say("This browser gives no camera here. Open the page in Chrome or Safari.", "bad");
   $("start").disabled = true;
   try {

@@ -2,66 +2,24 @@ package main
 
 import (
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/autostart"
 	"github.com/DavidMasin/galaxia-fms/camera"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 )
 
-const (
-	runKey       = `Software\Microsoft\Windows\CurrentVersion\Run`
-	runValue     = "Galaxia cameras"
-	firewallRule = "Galaxia cameras"
-)
+const firewallRule = "Galaxia cameras"
 
 func prepareAgent(agent *camera.Agent) {
 	self := agent.Program
-	agent.Autostart = func() bool {
-		key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
-		if err != nil {
-			return false
-		}
-		defer key.Close()
-		_, _, err = key.GetStringValue(runValue)
-		return err == nil
-	}
+	agent.Autostart = func() bool { return autostart.IsSet(runValue) }
 	agent.SetAutostart = func(on bool) error { return setAutostart(self, on) }
 	agent.OpenFirewall = func() error { return openFirewall(self) }
 	agent.FirewallIsOpen = func() bool { return firewallIsOpen(self, false) }
-}
-
-// setAutostart lets the program start when this user signs in. That is the way that needs no administrator, and a
-// program that runs before anyone signs in could not open the cameras on every computer.
-func setAutostart(program string, on bool) error {
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
-	if err != nil {
-		return err
-	}
-	defer key.Close()
-	if on {
-		return key.SetStringValue(runValue, `"`+program+`" start -hidden`)
-	}
-	if err := key.DeleteValue(runValue); !errors.Is(err, registry.ErrNotExist) {
-		return err
-	}
-	return nil
-}
-
-// startDetached starts a program that goes on without a window when this one ends.
-func startDetached(program string, arguments ...string) error {
-	command := exec.Command(program, arguments...)
-	command.Dir = filepath.Dir(program)
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
-		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP}
-	if err := command.Start(); err != nil {
-		return err
-	}
-	return command.Process.Release()
 }
 
 func firewallIsOpen(program string, everywhere bool) bool {

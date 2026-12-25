@@ -12,7 +12,7 @@ other. A green dot means that the program runs; click one without a dot to see h
 | **Cameras** [:8791](http://localhost:8791) | Look at the field: live, two minutes back, the map, recordings | Driver station PC | By itself |
 | **Camera setup** [:8793](http://localhost:8793) | Choose that computer's cameras, add a Pi or a phone | Each computer with cameras, and the driver station PC | By itself |
 | **Robot follow** [:8794](http://localhost:8794) | Find people and the robot, let it follow | Driver station PC | `start-looking.bat`, or `start-follow.bat` to drive |
-| **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | `galaxia-stream.exe` |
+| **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | By itself, if `galaxia-stream.exe` is in the `galaxia-cameras` folder during the setup below. It never goes live by itself |
 | **Measure places** [:8795](http://localhost:8795) | Work out where the cameras hang | Driver station PC | `positions\measure.bat`, only after one was moved |
 | **FMS**, Run → Cameras | Which cameras are live, during a match | Field PC, in FMS mode | With the FMS |
 
@@ -41,8 +41,7 @@ The same thing has the same name everywhere:
    [follow guide](../field-devices/follow/README.md).
 8. If you want to stream: the [live stream guide](live-stream.md).
 
-Later, turning the computers on and signing in is enough for the cameras. Start the follow and stream programs when
-you need them.
+Later, turning the computers on and signing in is enough for the cameras. Start the follow program when you need it.
 
 ## What the warnings mean
 

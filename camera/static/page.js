@@ -161,7 +161,8 @@ class Tile {
     // The stream can also show all cameras, or a title or a replay and none.
     const alone = stream?.camera === camera.name && !["all", "title", "replay"].includes(stream.layout);
     const air = ready && (alone || stream.layout === "all");
-    this.toAir.hidden = !ready || alone || !camera.live;
+    const keptOff = stream?.cameras?.some(one => one.name === camera.name && one.off);  // Off the stream, by its page.
+    this.toAir.hidden = !ready || alone || keptOff || !camera.live;
     this.air.hidden = !air;
     this.air.textContent = stream?.obs?.streaming ? "On air" : "In OBS";
     this.element.classList.toggle("air", air);

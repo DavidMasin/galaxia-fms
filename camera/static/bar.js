@@ -6,7 +6,7 @@
 
   const pages = [
     { name: "Cameras", address: "http://localhost:8791/", start: "Run start-receiver.bat in galaxia-cameras." },
-    { name: "Live stream", address: "http://localhost:8792/", start: "Run galaxia-stream.exe in galaxia-cameras. Only needed to stream." },
+    { name: "Live stream", address: "http://localhost:8792/", start: "Run galaxia-stream.exe in galaxia-cameras. Only needed to stream, and it does not go live by itself." },
     { name: "Robot follow", address: "http://localhost:8794/", start: "Run start-looking.bat in galaxia-follow. It shows people and the robot on the map, and does not drive." },
     { name: "Measure places", address: "http://localhost:8795/", start: "Run measure.bat in galaxia-cameras\\positions. Only needed after a camera was moved." },
     { name: "Camera setup", address: "http://localhost:8793/", start: "Run start-receiver.bat in galaxia-cameras." },

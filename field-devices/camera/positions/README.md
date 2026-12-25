@@ -1,7 +1,7 @@
 # Where the cameras are
 
 Works out where the field cameras are relative to each other, which way each looks and how high it hangs. The cameras must
-not move afterwards; when one does, do it again. The camera page tells when one has moved.
+not move afterwards; when one does, do it again. The cameras page tells when one has moved.
 
 ## The easy way
 

@@ -35,7 +35,7 @@ func addFirstSettings(flags *flag.FlagSet) firstSettings {
 		to:      flags.String("to", "", "the first time: address of the computer that receives, instead of finding it"),
 		cameras: flags.String("cameras", "", "the first time: \"all\" to use every camera without asking"),
 		receive: flags.Bool("receive", false, "the first time: this computer receives the pictures"),
-		port:    flags.Int("page-port", camera.AgentPort, "port of the setup page"),
+		port:    flags.Int("page-port", camera.AgentPort, "port of the camera setup page"),
 	}
 }
 

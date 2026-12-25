@@ -13,7 +13,7 @@ Which page is for what, the first time in order, and what the warnings mean: [do
 All computers have to be on the field's network (`10.0.100.x`).
 
 **The driver station PC**, which gets all pictures: run `start-receiver.bat` once. Windows asks once for permission
-to let the cameras in; without it the setup page says so and offers it again. The cameras show at
+to let the cameras in; without it the camera setup page says so and offers it again. The cameras show at
 <http://localhost:8791>, on this computer only.
 
 **A Windows computer with cameras** (the field PC): run `start-camera.bat` once. It uses all its cameras and calls them
@@ -25,7 +25,7 @@ signs in to Windows. Running a newer one once replaces it and keeps the settings
 
 **A Raspberry Pi with a camera** (3, 4, 5 or Zero 2 W; not the robot's Pi): write *Raspberry Pi OS Lite (64-bit)*, Trixie
 or newer, on a card with Raspberry Pi Imager, and put the card in the computer again. Open **Add a Raspberry Pi with a
-camera** in the setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
+camera** in the camera setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
 the network, and turn it on. The camera is there after about ten minutes. Only that first time needs the internet.
 On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on it
 `sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on, and
@@ -34,33 +34,33 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 ## More cameras
 
 - **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
-- **A phone:** on the driver station PC, press "Use a phone as a camera" in the setup page (or open
+- **A phone:** on the driver station PC, press "Use a phone as a camera" in the camera setup page (or open
   http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
   computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
-- **Network cameras:** add the `rtsp://` or `http://` address in the setup page, on any computer that is set up.
+- **Network cameras:** add the `rtsp://` or `http://` address in the camera setup page, on any computer that is set up.
 - **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
 
-The setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
+The camera setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
 4 Mbit/s of the field's network. Only one program can use a USB camera at a time, so OBS has to take a camera's video from
-the receiver. A RealSense works as a colour camera, in a USB 3 port.
+the cameras page. A RealSense works as a colour camera, in a USB 3 port.
 
 ## When something is wrong
 
-The camera page and the setup page say it in a sentence: not plugged in, used by another program, its computer is not
-heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
+The cameras page and the camera setup page say it in a sentence: not plugged in, used by another program, its computer
+is not heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
 from its cameras to the firewall, and says what to do. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
 `sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
 `galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
 
 **A camera's name is what its measured place hangs on.** It stays when the camera is moved to another port, as long as only
-one camera of that model is missing. Then, or when the picture shifts for a minute, the page asks for the camera to be
+one camera of that model is missing. Then, or when the picture shifts for a minute, the cameras page asks for the camera to be
 checked: look whether it still sees what it should, and measure again if not. Two cameras of one model that swap their
 ports also swap their names, and only the pictures show it, so label the cables.
 
 ## Who may look
 
 Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, stop
-the cameras in the setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
+the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.
 
@@ -94,10 +94,10 @@ screen, and `/view/all` all of them. `?fit=contain` shows the whole picture inst
   there is always the field now.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
 - `status.json`: every camera there ever was, also those that are off (`live` says which are on), and what is wrong.
-- `known-cameras.json` and `right-place`: what the receiver remembers, with a few small grey pictures of what each
+- `known-cameras.json` and `right-place`: what the camera program remembers, with a few small grey pictures of what each
   camera should see, by day and by lamplight.
 
-Closing the receiver deletes the pictures, but not the small grey ones.
+Stopping the camera program deletes the pictures, but not the small grey ones.
 
 ## What it is not
 
@@ -107,9 +107,9 @@ Closing the receiver deletes the pictures, but not the small grey ones.
 
 ## The parts by themselves
 
-`galaxia-camera demo -cameras 3` is a receiver with simulated cameras, for working on whatever uses them (`-videos a.mp4`
-plays files). `receive`, `send` and `list` are the parts without any setup; `-h` behind each shows its options. Senders
-from before the setup page keep working.
+`galaxia-camera demo -cameras 3` shows simulated cameras on the cameras page, for working on whatever uses them
+(`-videos a.mp4` plays files). `receive`, `send` and `list` are the parts without any setup; `-h` behind each shows its options. The
+camera program from 2026-12-25 and this one work together, whichever computer gets the new one first.
 
 For other programs: `/cameras.json` has every camera with its state and the paths of its picture and video. Changes are
 JSON to `/api/cameras/<name>`: `label`, `order`, `on`, `restart`, `checked`; `POST /api/cameras` with a `url` adds a network

@@ -61,10 +61,18 @@ type feed struct {
 	Problem  string    `json:"problem"` // One sentence that a person can act on.
 	Since    time.Time `json:"since"`   // When State last changed.
 	Restarts int       `json:"restarts"`
-	Kbps     int       `json:"kbps"`     // What it takes of the network, evened out over a few seconds.
-	Kind     Kind      `json:"kind"`     // Empty for a camera that sends without reporting.
-	Device   string    `json:"device"`   // The camera's model.
-	Computer string    `json:"computer"` // The name of the computer it is on.
+	Kbps     int       `json:"kbps"` // What it takes of the network, evened out over a few seconds.
+	// LateMS is how long after it was taken a picture of the video comes here, in milliseconds, without what the camera
+	// itself needs before its computer has the picture; 0 without video. See lateness.
+	LateMS int `json:"late_ms"`
+	// VideoZero is when the picture with the time 0 in the video was taken, by this computer's clock and with the same
+	// exception: for each picture, VideoZero and its time in the video give when it was taken.
+	VideoZero time.Time `json:"video_zero,omitzero"`
+	// Warning is one sentence about a live camera that does not work as well as it should.
+	Warning  string `json:"warning"`
+	Kind     Kind   `json:"kind"`     // Empty for a camera that sends without reporting.
+	Device   string `json:"device"`   // The camera's model.
+	Computer string `json:"computer"` // The name of the computer it is on.
 	// Check is why a person should look whether the camera still sees what it saw when its place was measured. Empty when
 	// there is no reason, or once a person has looked.
 	Check string `json:"check"`
@@ -78,6 +86,8 @@ type feed struct {
 	movedInPicture bool // Check is from a comparison.
 
 	video   *videoStream
+	clock   lateness
+	lateFor int // Seconds that its video has been late, or the other way round while there is a warning.
 	bytes   int // That came since the last tidy.
 	picture []byte
 	saved   time.Time
@@ -154,6 +164,15 @@ func (receiver *Receiver) tidy() {
 	for _, feed := range receiver.feeds {
 		feed.Kbps = (feed.Kbps*3 + feed.bytes*8/1000) / 4
 		feed.bytes = 0
+		feed.LateMS, feed.VideoZero = 0, time.Time{}
+		if feed.Video && !feed.clock.zero.IsZero() {
+			// When nothing comes, what comes next is late by at least that.
+			ago := now.Sub(feed.clock.zero)
+			waiting := ago - feed.clock.newest - time.Second/10
+			feed.LateMS = int((leastLate + max(feed.clock.late, waiting)).Milliseconds())
+			feed.VideoZero = now.Add(-ago - leastLate) // Right also after this computer's clock was set.
+		}
+		feed.warnWhenLate()
 		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
 			receiver.dark(feed)
 			log.Printf("%s: no pictures any more", feed.Name)
@@ -168,6 +187,38 @@ func (receiver *Receiver) tidy() {
 	if err := receiver.writeStatus(); err != nil {
 		log.Printf("Could not write the status: %v", err)
 	}
+}
+
+// warnWhenLate says it when a video is late for some seconds, and stops saying it when it has been well for as long.
+// Nothing gets another quality because of it: the follow program measures in these pictures.
+func (feed *feed) warnWhenLate() {
+	const tooLate, wellAgain, seconds = 700, 400, 5
+	if feed.LateMS == 0 {
+		feed.Warning, feed.lateFor = "", 0
+		return
+	}
+	if (feed.Warning == "") == (feed.LateMS > tooLate) && (feed.Warning == "" || feed.LateMS < wellAgain) {
+		feed.lateFor++
+	} else {
+		feed.lateFor = 0
+	}
+	if feed.lateFor < seconds {
+		if feed.Warning != "" {
+			feed.Warning = lateWarning(feed.LateMS)
+		}
+		return
+	}
+	if feed.lateFor = 0; feed.Warning == "" {
+		feed.Warning = lateWarning(feed.LateMS)
+		log.Printf("%s: %s", feed.Name, feed.Warning)
+	} else {
+		feed.Warning = ""
+	}
+}
+
+func lateWarning(milliseconds int) string {
+	return fmt.Sprintf("Its video comes %.1f seconds late. The network is full, or its computer has too much to do.",
+		float64(milliseconds)/1000)
 }
 
 // dark takes away the newest picture of a camera that gives none now.
@@ -310,6 +361,7 @@ func (reader countingReader) Read(data []byte) (int, error) {
 
 func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 	stream := newVideoStream()
+	times := pictureTimes{}
 	receiver.mutex.Lock()
 	current := receiver.feeds[name]
 	if current == nil || !current.Live || current.From != from {
@@ -321,6 +373,13 @@ func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 	}
 	current.video, current.Video = stream, true
 	receiver.mutex.Unlock()
+	stream.each = func(piece []byte) {
+		if picture, ok := times.newest(piece); ok {
+			receiver.mutex.Lock()
+			current.clock.came(receiver.now(), picture)
+			receiver.mutex.Unlock()
+		}
+	}
 
 	err := stream.readFrom(countingReader{source, func(count int) {
 		receiver.mutex.Lock()

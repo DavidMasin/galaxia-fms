@@ -18,6 +18,7 @@ type videoStream struct {
 	start    []byte
 	watchers map[chan []byte]bool
 	ended    bool
+	each     func(piece []byte) // Sees every piece; may be nil.
 }
 
 func newVideoStream() *videoStream {
@@ -103,6 +104,9 @@ func (stream *videoStream) readFrom(source io.Reader) error {
 		}
 		if kind == "moov" && !started || kind == "mdat" && started {
 			started = true
+			if stream.each != nil {
+				stream.each(piece)
+			}
 			stream.send(piece)
 			piece = nil
 		}

@@ -227,7 +227,7 @@ class Measuring:
                 urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5).close()
             except OSError:
                 unchecked.append(name)
-        self.say(f"Saved in {target}." + (f" The receiver does not watch {', '.join(unchecked)} for moving."
+        self.say(f"Saved in {target}." + (f" The camera program does not watch {', '.join(unchecked)} for moving."
                                           if unchecked else ""))
 
     def size(self, camera):

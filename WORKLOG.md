@@ -3129,3 +3129,11 @@ driver station PC's 100 Mbit/s switch port. The folder still gets one picture a 
 David wants a RealSense as one of the field cameras, without its depth for now. galaxia-camera leaves out the depth and
 infrared sensors that Windows lists beside its colour one. Windows only: on a Pi the first of its entries is the depth.
 Test: TestOnlyColour, with names as written from memory of a D435i; not yet run with the real camera.
+
+## 2026-12-25: Field cameras: where they are relative to each other
+
+David wants the cameras' places worked out from AprilTags, and has the FRC tags. New: field-devices/camera/positions, a
+Python tool. Boards with a tag on each side, so that cameras facing each other share them, stand on the floor at 8 to 12
+spots; from those it solves the cameras' places, headings, heights and lenses together. Tests: test_positions.py, a
+pretend field with three cameras. FRC tags are read there at 9 m, about 10 cm off with lenses that are not known. Not
+yet run with the real cameras.

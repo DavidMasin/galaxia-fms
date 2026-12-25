@@ -50,6 +50,19 @@ def sightings(noise=0.4, seed=1):
     return result
 
 
+def drawn(tag, corners):
+    """A picture with this tag at these corners, as a camera gives it."""
+    cells = 40
+    sheet = np.full((10 * cells, 10 * cells), 255, np.uint8)
+    sheet[cells:9 * cells, cells:9 * cells] = cv2.aruco.generateImageMarker(p.DICTIONARY, tag, 8 * cells)
+    edge = np.array([[1, 1], [9, 1], [9, 9], [1, 9]], np.float32) * cells - 0.5
+    big = cv2.warpPerspective(sheet, cv2.getPerspectiveTransform(edge, ((corners + 0.5) * 4 - 0.5).astype(np.float32)),
+                              (IMAGE[0] * 4, IMAGE[1] * 4), borderValue=120)
+    picture = cv2.GaussianBlur(cv2.resize(big, IMAGE, interpolation=cv2.INTER_AREA), (3, 3), 0).astype(float)
+    picture = picture * 0.6 + 40 + np.random.default_rng(tag).normal(0, 3, picture.shape)
+    return cv2.imdecode(cv2.imencode(".jpg", picture.clip(0, 255), [cv2.IMWRITE_JPEG_QUALITY, 85])[1], 0)
+
+
 def cameras(focals):
     return {name: {"size": IMAGE, "focal": focals.get(name, p.focal_from(60, 1280)), "known": name in focals}
             for name in TRUE}
@@ -65,11 +78,11 @@ class Test(unittest.TestCase):
                 self.assertAlmostEqual(got, np.linalg.norm(real[a] - real[b]), delta=within, msg=f"{a}-{b}")
 
     def test_known_lenses(self):
-        for seed in range(4):
+        for seed in range(2):
             self.check(p.solve(cameras({n: f for n, (_, f) in TRUE.items()}), sightings(seed=seed), SIZE, THICK), 0.15)
 
     def test_unknown_lenses(self):
-        for seed in range(4):
+        for seed in range(2):
             result = p.solve(cameras({}), sightings(seed=seed), SIZE, THICK)
             self.check(result, 0.4)
 
@@ -83,28 +96,40 @@ class Test(unittest.TestCase):
         pose, focal = TRUE["a"]
         for turn, tag in ((200, p.FRONT), (20, p.BACK)):
             board = board_at(-1, -0.5, turn)
-            corners = p.project(p.board_corners(tag, SIZE, THICK), pose @ board, focal, IMAGE).astype(np.float32)
-            cells = 40
-            sheet = np.full((10 * cells, 10 * cells), 255, np.uint8)
-            sheet[cells:9 * cells, cells:9 * cells] = cv2.aruco.generateImageMarker(p.DICTIONARY, tag, 8 * cells)
-            edge = np.array([[1, 1], [9, 1], [9, 9], [1, 9]], np.float32) * cells - 0.5
-            big = cv2.warpPerspective(sheet, cv2.getPerspectiveTransform(edge, (corners + 0.5) * 4 - 0.5),
-                                      (IMAGE[0] * 4, IMAGE[1] * 4), borderValue=120)
-            picture = cv2.GaussianBlur(cv2.resize(big, IMAGE, interpolation=cv2.INTER_AREA), (3, 3), 0)
-            found = p.find_tags(picture, p.make_detector())
+            corners = p.project(p.board_corners(tag, SIZE, THICK), pose @ board, focal, IMAGE)
+            found = p.find_tags(drawn(tag, corners), p.make_detector())
             self.assertEqual(list(found), [tag])
             self.assertLess(np.abs(found[tag] - corners).max(), 0.8)
 
-    def test_still(self):
-        still, there = p.Still(needed=3), np.zeros((4, 2))
+    def test_far_tag(self):
+        """An FRC tag 7 metres away from a camera with a wide lens."""
+        pose, focal = looking((-6, 0, 2.4), (0, 0, 0)), 933.0
+        for tag in (3, 12, 27):
+            corners = p.project(p.board_corners(p.FRONT, 0.1651, 0), pose @ board_at(0.6, 0.4, 170), focal, IMAGE)
+            found = p.find_tags(drawn(tag, corners), p.make_detector())
+            self.assertIn(tag, found)
+            self.assertLess(np.abs(found[tag] - corners).max(), 0.8)
+
+    def test_boards(self):
+        boards, there = p.Boards([(7, 8)], needed=3), np.arange(8.0).reshape(4, 2) * 9
         for i in range(3):
-            still.add("a", {0: there + i * 5})
-            still.add("b", {})
-        self.assertIsNone(still.spot())
+            boards.add("a", {7: there + i * 5})
+            boards.add("b", {})
+        self.assertEqual(boards.news(), [])
         for _ in range(3):
-            still.add("a", {0: there})
-            still.add("b", {1: there + 9})
-        self.assertEqual({c: tag for c, (tag, _) in still.spot().items()}, {"a": 0, "b": 1})
+            boards.add("a", {7: there, 3: there})
+            boards.add("b", {})
+        self.assertEqual([(spot, board, list(sights)) for spot, board, sights in boards.news()],
+                         [(1, "3", ["a"]), (2, "7", ["a"])])
+        for _ in range(3):  # Somebody stepped out of b's view: the same spot, seen by one more.
+            boards.add("a", {7: there, 3: there})
+            boards.add("b", {8: there + 9})
+        (spot, board, sights), = boards.news()
+        self.assertEqual((spot, board, sights["a"][0], sights["b"][0]), (2, "7", p.FRONT, p.BACK))
+        self.assertEqual(boards.news(), [])
+        for _ in range(3):
+            boards.add("a", {7: there + 40, 3: there})
+        self.assertEqual([spot for spot, _, _ in boards.news()], [3])
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
-"""Finds where the field cameras are relative to each other, from a board with an AprilTag on each side.
+"""Finds where the field cameras are relative to each other, from boards with an AprilTag on each side.
 
-    python positions.py collect          watches the cameras while the board is carried from spot to spot
+    python positions.py collect          watches the cameras while the boards are carried from spot to spot
     python positions.py solve            works out the positions and draws positions.png
 
-The sheets to print are in tags.pdf.
+FRC field tags do, and so do the sheets in tags.pdf. A board is given by its two tags, such as --pair 1,2.
 
 Cameras that never see each other's tag can still be placed, as long as each shares a few spots with another one.
 Needs opencv-contrib-python-headless, numpy and scipy. See README.md beside this file.
@@ -21,7 +21,7 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse.csgraph import breadth_first_order
 
-FRONT, BACK = 0, 1  # Tag ids of the board's two sides, from the family tag36h11.
+FRONT, BACK = 0, 1  # A board's sides.
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
 DEFAULT_FOV = 60.0  # Degrees across, for a camera whose lens is not given. It is then worked out with the rest.
 
@@ -238,67 +238,92 @@ def make_detector():
 
 
 def find_tags(picture, detector):
-    """The board's tags in a grey picture, as {id: corners}. Looks at twice the size too, for a board far away."""
-    for scale in (1, 2):
-        grey = picture if scale == 1 else cv2.resize(picture, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    """The tags in a grey picture, as {id: corners}. Looks at larger copies too, for boards far away."""
+    result = {}
+    for scale in (1, 2, 3):
+        grey = picture if scale == 1 else cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         corners, ids, _ = detector.detectMarkers(grey)
-        found = {}
         for tag, four in zip([] if ids is None else ids.ravel(), corners):
-            if tag in (FRONT, BACK):
-                # Pixel centres are at whole numbers, also after making the picture larger.
-                found[int(tag)] = (four.reshape(4, 2) + 0.5) / scale - 0.5
-        if found:
-            return found
-    return {}
+            # Pixel centres are at whole numbers, also after making the picture larger.
+            corners_here = (four.reshape(4, 2) + 0.5) / scale - 0.5
+            # The corners of a small tag are finer in a larger copy, where its cells do not get into each other's way.
+            if int(tag) not in result or np.linalg.norm(corners_here[0] - corners_here[1]) < 60:
+                result[int(tag)] = corners_here
+    return result
 
 
-class Still:
-    """Says when the board has stood still: the pictures of different cameras are up to a second or so apart, so only a
-    board that does not move is in the same place in all of them."""
+class Boards:
+    """Gathers the spots. The pictures of different cameras are up to a second or so apart, so only a board that stands
+    still is in the same place in all of them."""
 
-    def __init__(self, needed=4, pixels=1.5):
-        self.needed, self.pixels = needed, pixels
-        self.recent = {}
+    def __init__(self, pairs, needed=4, pixels=1.5, moved=6):
+        self.needed, self.pixels, self.moved = needed, pixels, moved
+        self.side = {tag: (f"{pair[0]}", side) for pair in pairs for side, tag in enumerate(pair)}
+        self.recent = {}  # camera -> its last pictures' {board: (side, corners)}
+        self.current = {}  # board -> [spot, {camera: (side, corners)}]
+        self.count = 0
 
-    def add(self, camera, found):
+    def add(self, camera, tags):
+        seen, twice = {}, set()
+        for tag, corners in tags.items():
+            board, side = self.side.get(tag, (f"{tag}", FRONT))
+            if board in seen:
+                twice.add(board)  # Both sides at once cannot be: one is a misreading.
+            seen[board] = (side, corners)
         history = self.recent.setdefault(camera, [])
-        history.append(found)
+        history.append({board: sight for board, sight in seen.items() if board not in twice})
         del history[:-self.needed]
 
-    def spot(self):
-        """The board's average corners in each camera, once every camera that sees it sees it standing still."""
-        result = {}
-        for camera, history in self.recent.items():
-            if len(history) < self.needed:
-                return None
-            tags = {tag for found in history for tag in found}
-            if not tags:
+    def forget(self, camera):
+        self.recent.pop(camera, None)
+
+    def _still(self, camera, board):
+        """The board's average corners in this camera; None while it moves, False when it is not in view."""
+        history = self.recent[camera]
+        sights = [pictures[board] for pictures in history if board in pictures]
+        if not sights:
+            return False
+        if len(sights) < self.needed or len({side for side, _ in sights}) > 1:
+            return None
+        corners = np.array([corners for _, corners in sights])
+        middle = corners.mean(axis=0)
+        return None if np.abs(corners - middle).max() > self.pixels else (sights[0][0], middle)
+
+    def news(self):
+        """Boards that stand still somewhere new, or that one more camera sees now: [(spot, board, {camera: sight})]."""
+        result = []
+        for board in sorted({board for history in self.recent.values() for seen in history for board in seen}):
+            sights = {camera: self._still(camera, board) for camera in self.recent}
+            if any(sight is None for sight in sights.values()):
                 continue
-            if len(tags) > 1 or not all(tags <= set(found) for found in history):
-                return None  # Coming, going, or both sides at once, which cannot be.
-            tag = tags.pop()
-            corners = np.array([found[tag] for found in history])
-            if np.abs(corners - corners.mean(axis=0)).max() > self.pixels:
-                return None
-            result[camera] = (tag, corners.mean(axis=0))
-        return result or None
-
-
-def same_spot(a, b):
-    """Whether the board has not been moved since the last spot."""
-    both = set(a) & set(b)
-    return bool(both) and all(a[c][0] == b[c][0] and np.abs(a[c][1] - b[c][1]).max() < 6 for c in both)
+            sights = {camera: sight for camera, sight in sights.items() if sight}
+            spot, before = self.current.get(board, (None, {}))
+            both = set(sights) & set(before)
+            same = bool(both) and all(sights[c][0] == before[c][0] and
+                                      np.abs(sights[c][1] - before[c][1]).max() < self.moved for c in both)
+            if same and set(sights) <= set(before):
+                continue
+            if same:
+                sights = {**sights, **before}
+            else:
+                self.count += 1
+                spot = self.count
+            self.current[board] = [spot, sights]
+            result.append((spot, board, sights))
+        return result
 
 
 def collect(options):
     folder = pathlib.Path(options.folder)
     detector = make_detector()
-    data = {"cameras": {}, "sightings": []}
+    pairs = [tuple(int(tag) for tag in pair.split(",")) for pair in options.pair or []]
+    boards, spots, times, data = Boards(pairs), {}, {}, {"cameras": {}, "sightings": []}
     if options.add and pathlib.Path(options.data).exists():
         data = json.loads(pathlib.Path(options.data).read_text())
-    spots = max([s["spot"] for s in data["sightings"]], default=0)
-    still, times, last = Still(), {}, {}
-    print("Stand the board somewhere and leave it still for about 8 seconds. Ctrl+C when done.")
+        for sight in data["sightings"]:
+            spots.setdefault(sight["spot"], []).append(sight)
+        boards.count = max(spots, default=0)
+    print("Stand the boards on the floor and leave them still for about 8 seconds. Ctrl+C when done.", flush=True)
     end = time.time() + options.minutes * 60
     try:
         while time.time() < end:
@@ -315,25 +340,23 @@ def collect(options):
                     continue
                 times[name] = changed
                 data["cameras"][name] = {"size": [picture.shape[1], picture.shape[0]]}
-                still.add(name, find_tags(picture, detector))
+                boards.add(name, find_tags(picture, detector))
             for name in [n for n in times if not (folder / f"camera-{n}.jpg").exists()]:
                 times.pop(name)
-                still.recent.pop(name, None)  # A camera that went off must not hold up the others.
-            found = still.spot()
-            if found and not same_spot(found, last):
-                last = found
-                spots += 1
-                for camera, (tag, corners) in found.items():
-                    data["sightings"].append(
-                        {"camera": camera, "spot": spots, "tag": tag, "corners": corners.round(3).tolist()})
+                boards.forget(name)  # A camera that went off must not hold up the others.
+            for spot, board, sights in boards.news():
+                spots[spot] = [{"camera": camera, "spot": spot, "tag": side, "corners": corners.round(3).tolist()}
+                               for camera, (side, corners) in sights.items()]
+                data["sightings"] = [sight for group in spots.values() for sight in group]
                 pathlib.Path(options.data).write_text(json.dumps(data))
-                wide = {c: round(float(np.linalg.norm(four[0] - four[1]))) for c, (_, four) in found.items()}
-                print(f"Spot {spots}: seen by " + ", ".join(f"{c} ({w} px)" for c, w in wide.items()) +
-                      ("" if len(found) > 1 else "  <- only one camera, so this spot does not help"), flush=True)
-            time.sleep(0.2)
+                print(f"Spot {spot}, board {board}: seen by " + ", ".join(
+                    f"{camera} ({np.linalg.norm(four[0] - four[1]):.0f} px)" for camera, (_, four) in sights.items()) +
+                      ("" if len(sights) > 1 else "  <- only one camera, so this does not help yet"), flush=True)
+            time.sleep(0.1)
     except KeyboardInterrupt:
         pass
-    print(f"{spots} spots in {options.data}")
+    useful = sum(len(group) > 1 for group in spots.values())
+    print(f"{useful} spots seen by two cameras or more, in {options.data}")
 
 
 # --- Output ---------------------------------------------------------------------------------------------------------
@@ -416,14 +439,16 @@ def main():
     home = pathlib.Path.home() / "Documents" / "field-cameras"
     collecting = commands.add_parser("collect")
     collecting.add_argument("--folder", default=str(home), help="where galaxia-camera keeps the pictures")
+    collecting.add_argument("--pair", action="append", metavar="FRONT,BACK", help="a board's two tags, one per board")
     collecting.add_argument("--data", default="sightings.json")
     collecting.add_argument("--minutes", type=float, default=30)
     collecting.add_argument("--add", action="store_true", help="add to the spots collected before (cameras not moved)")
     solving = commands.add_parser("solve")
     solving.add_argument("--data", default="sightings.json")
-    solving.add_argument("--size", type=float, required=True, help="black square's side, measured on the board, in mm")
+    solving.add_argument("--size", type=float, default=165.1,
+                         help="black square's side in mm: 165.1 for FRC tags, 360 for tags.pdf")
     solving.add_argument("--thickness", type=float, default=5, help="from the front paper to the back paper, in mm")
-    solving.add_argument("--below", type=float, default=58, help="from the black square down to the floor, in mm")
+    solving.add_argument("--below", type=float, default=51, help="from the black square down to the floor, in mm")
     solving.add_argument("--fov", action="append", metavar="CAMERA=DEGREES", help="a lens that is known, across")
     solving.add_argument("--out", default="positions")
     options = parser.parse_args()

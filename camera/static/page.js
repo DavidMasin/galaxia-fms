@@ -371,8 +371,10 @@ async function change(camera) {
   }, text);
   const buttons = [];
   // One that an older program sends says no kind, and cannot be told anything from here.
-  if (camera.kind) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
-  if (camera.kind && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
+  // Neither can a phone: the person who holds it starts and stops it.
+  const canTell = camera.kind && camera.kind !== "phone";
+  if (canTell) buttons.push(camera.state === "off" ? act("Turn on", { on: true }) : act("Turn off", { on: false }));
+  if (canTell && camera.state !== "off") buttons.push(act("Start it again", { restart: true }));
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
   if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {
     $("dialog").close();
@@ -439,6 +441,7 @@ function remove(camera, path) {
 
 $("add").onclick = () => ask("Add a camera", [
   make("p", {}, "A USB camera: plug it into a computer that runs the camera program. It shows up here by itself, or is added at http://localhost:8793 on that computer."),
+  make("p", {}, make("a", { href: "/phone", target: "_blank", rel: "noopener" }, "Use a phone as a camera"), ": it shows a code to scan, and needs no app."),
   make("p", {}, "A network camera, or a phone with a camera app: give its video address."),
   make("label", {}, "Address", make("input", { name: "url", required: true, placeholder: "rtsp://10.0.100.60/stream" })),
   make("label", {}, "Short name, if you want to choose it", make("input", { name: "name", pattern: "[a-z0-9][a-z0-9\\-]{0,29}", placeholder: "gate", title: "Small letters, digits and dashes" })),

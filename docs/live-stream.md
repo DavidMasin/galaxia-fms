@@ -107,8 +107,11 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 
 - **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a whole
   picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing.
+  With Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as
+  the processor manages it.
 - **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go live
   by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
+- **OBS opens with other scenes**, as it can after a crash when it is opened from its own icon: press **Set up OBS**.
 - **OBS asks about Safe Mode** after a crash: choose Normal Mode. In Safe Mode it has neither browser sources nor the
   WebSocket server.
 - **The internet drops**: OBS connects again by itself, and the page says that it is trying.
@@ -118,15 +121,16 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
   OBS again**.
 - **Pictures are lost**: the internet is too slow for the quality. Choose a lower one before the next stream; it cannot
   change while OBS is sending. The upload should be about one and a half times the bitrate.
-- **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings → Output).
+- **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings →
+  Output), with the drawback above.
 - **This program or the camera program stops**: OBS goes on streaming what it shows. Start it again; it finds everything as it was.
 
 ## What was tried and what was not
 
 Tried with simulated cameras and a stream to a server on the same computer: on Linux with OBS 32.2.0, a simulated robot
-and a real FMS, and on Windows with OBS 32.2.2 on a laptop (i7-1185G7, no separate graphics card), where OBS and three
+and a real FMS, and on Windows with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card), where OBS and three
 cameras took about a fifth of the processor and no picture was late. Not tried yet: the real cameras, the real robot,
-YouTube, a hardware encoder, the internet connection of the field, and the computer at the field. Do one private broadcast before the first public one.
+YouTube, the internet connection of the field, and the computer at the field. Do one private broadcast before the first public one.
 
 One thing learned on the way: OBS 32.2.0 can hang when `SetVideoSettings` comes over the WebSocket. The picture size is
 therefore written into the profile, which is then loaded again.

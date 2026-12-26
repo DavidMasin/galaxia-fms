@@ -3440,3 +3440,13 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 **Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26: Adding teams does not wait for the internet
+
+Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
+seconds with slow internet. The numbers are now stored at once and `web/team_info.go` fetches the names afterwards,
+trying again (after 5 seconds, then up to 2 minutes apart) until it works. The page says what it is waiting for and shows
+the names as they come. Teams without a name are looked up again when the FMS starts.
+
+**Decided:** a fetched detail only fills in what is empty, so what somebody typed meanwhile stays. Numbers already in the
+list are skipped instead of stopping the rest. **Refresh Team Data from TBA** still waits and overwrites, as it did.

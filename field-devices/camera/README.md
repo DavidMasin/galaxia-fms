@@ -91,6 +91,8 @@ locked picture gets too dark in the evening. Nothing is locked by itself.
 `late_ms` in `/cameras.json` says how long after it was taken a picture of the live video comes in, without what the camera
 itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
 comes much too late; the quality stays the same, as other programs measure in these pictures.
+While no video comes, `late_ms` is how old the newest single picture is. With more than 3 seconds a camera is not `live` in
+`/cameras.json` and `status.json`, but `starting`, until its pictures are of now again.
 
 A video cannot fall behind for long. When a computer has too much to do and its camera's pictures are more than 3 seconds
 late for 5 seconds, that camera is started again, which brings it back to now. When the network is too slow, what still waits

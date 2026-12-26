@@ -142,6 +142,11 @@ func (receiver *Receiver) judge(one *feed) {
 		state, problem = StateOff, ""
 	}
 	switch {
+	case one.Live && one.tooOld && state != StateOff:
+		if state != StateStarting || problem == "" {
+			problem = "Its newest picture is some seconds old. Its computer or the network has too much to do."
+		}
+		state = StateStarting
 	case one.Live && state != StateOff:
 		state, problem = StateLive, ""
 	case !one.Live && state == StateLive:

@@ -6,6 +6,7 @@ import {
   TextInput, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { messageOf } from '@/api/client';
+import { useSession } from '@/store/session';
 import { t } from '@/strings';
 import { type Colors, radius, readableWidth, space, target, useColors, wideFrom } from '@/theme';
 import { haptics } from './haptics';
@@ -82,6 +83,7 @@ export function Screen({ id, children, onRefresh, scroll = true, wide = false, p
   padded?: boolean;
 }) {
   const colors = useColors();
+  const { live } = useSession();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -102,6 +104,8 @@ export function Screen({ id, children, onRefresh, scroll = true, wide = false, p
     <ScrollView
       testID={`screen.${id}`} style={{ backgroundColor: colors.bg }} contentContainerStyle={content}
       contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+      // With the stop bar shown, the bar and the screen above it make room for the keyboard themselves.
+      automaticallyAdjustKeyboardInsets={live === null}
       refreshControl={onRefresh && (
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.muted} />
       )}
@@ -410,7 +414,7 @@ export function Choices<T extends string>({ choices, selected, onSelect, testID,
               pressed && { opacity: 0.7 }, disabled && { opacity: 0.45 },
             ]}
           >
-            <Text style={[variants.small, { fontWeight: '600', color: on ? '#ffffff' : colors.text }]}>{choice.name}</Text>
+            <Text maxFontSizeMultiplier={1.6} style={[variants.small, { fontWeight: '600', color: on ? '#ffffff' : colors.text }]}>{choice.name}</Text>
           </Pressable>
         );
       })}

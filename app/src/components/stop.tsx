@@ -1,7 +1,7 @@
 // The stop: a bar on every screen, and the sheet it opens. The first tap opens the sheet without asking the field
 // anything; the second one stops. It says "stopped" only when the field's computer has said so.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
@@ -14,7 +14,7 @@ import { t } from '@/strings';
 import { radius, space, target, useColors } from '@/theme';
 import { haptics } from './haptics';
 import { Icon } from './icon';
-import { Button, Choices, Notice, Txt } from './ui';
+import { Button, Choices, Txt } from './ui';
 
 const allStations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 
@@ -55,7 +55,10 @@ export function StopBar() {
   );
 }
 
-type Shown = { target: string; kind: StopKind; result: StopResult | null } | null;
+// again is for a stop that was asked for on the NOT STOPPED screen, which stays until the field confirms one.
+type Shown = { target: string; kind: StopKind; result: StopResult | null; again: boolean } | null;
+
+const isGood = (result: StopResult) => result.outcome === 'stopped' || result.outcome === 'released';
 
 export function StopSheet() {
   const { open } = useStopSheet();
@@ -72,22 +75,34 @@ function OpenSheet() {
   const status = useLive('arenaStatus');
   const { online } = useOnline();
   const { whole, stations, teams } = useStopRights();
-  const [kind, setKind] = useState<'estop' | 'astop'>('estop');
+  const [chosen, setKind] = useState<'estop' | 'astop'>('estop');
   const [shown, setShown] = useState<Shown>(null);
   const turn = useRef(0);
-  const [openedAt] = useState(() => Date.now());
+  // When the buttons came to where they are now: at the opening, and when NOT STOPPED takes their place or gives it back.
+  const settledAt = useRef(Date.now());
+  const settled = () => sheetTakesPresses(settledAt.current, Date.now());
+  // What the field confirmed before the connection was lost must not hide that it is lost.
+  useEffect(() => {
+    if (!online) {
+      setShown((now) => (now !== null && now.result !== null && isGood(now.result) ? null : now));
+    }
+  }, [online]);
 
-  const stop = async (what: string, how: StopKind) => {
-    if (!sheetTakesPresses(openedAt, Date.now())) {
+  const stop = async (what: string, how: StopKind, again = false) => {
+    if (!settled()) {
       return;
     }
     const mine = ++turn.current;
     haptics.heavy();
-    setShown({ target: what, kind: how, result: null });
+    setShown({ target: what, kind: how, result: null, again });
     const result = await sendStop(how, () => client.stop(what, how));
     if (mine === turn.current) {
-      setShown({ target: what, kind: how, result });
-      if (result.outcome === 'stopped' || result.outcome === 'released') {
+      const good = isGood(result);
+      if (good === again) {
+        settledAt.current = Date.now();
+      }
+      setShown({ target: what, kind: how, result, again });
+      if (good) {
         haptics.good();
       } else {
         haptics.bad();
@@ -95,14 +110,18 @@ function OpenSheet() {
     }
   };
 
-  const failed = shown !== null && shown.result !== null && shown.result.outcome !== 'stopped' &&
-    shown.result.outcome !== 'released';
-  if (failed) {
-    return <NotStopped shown={shown!} onAgain={() => stop(shown!.target, shown!.kind)} />;
+  if (shown !== null && (shown.result === null ? shown.again : !isGood(shown.result))) {
+    return (
+      <NotStopped
+        shown={shown} onAgain={() => stop(shown.target, shown.kind, true)} onClose={() => settled() && hide()}
+      />
+    );
   }
 
   const phase = game?.phases[time?.PhaseIndex ?? -1];
   const autoIsOver = matchState(time) === 'running' && phase !== undefined && phase.robots === 'teleop';
+  // The field refuses an A-stop once the autonomous period is over, and the robot has to stop all the same.
+  const kind = autoIsOver ? 'estop' : chosen;
   const ordered = (game?.stations ?? allStations).filter((station) => stations.includes(station));
   return (
     <View
@@ -110,12 +129,10 @@ function OpenSheet() {
       style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: insets.top + space.s, paddingBottom: insets.bottom + space.s }]}
     >
       <View style={styles.head}>
-        <Txt variant="title" accessibilityRole="header" style={{ flex: 1 }}>{t.stop.title}</Txt>
+        <SheetHead shown={shown} />
         <Button title={t.close} onPress={hide} testID="stop.close" small />
       </View>
       <ScrollView contentContainerStyle={styles.sheetContent} bounces={false}>
-        {!online && <Notice text={t.stop.barLost} testID="stop.lost" />}
-        <Outcome shown={shown} />
         {whole && (
           <Pressable
             testID="stop.match" accessibilityRole="button" accessibilityLabel={t.stop.matchLabel}
@@ -128,13 +145,7 @@ function OpenSheet() {
         )}
         {ordered.length > 0 && (
           <View style={{ gap: space.s }}>
-            <Txt variant="heading">{!whole ? t.stop.ownRobot : autoIsOver ? t.stop.oneRobot : t.stop.oneRobotFor}</Txt>
-            {!autoIsOver && (
-              <Choices
-                testID="stop.kind" label={t.stop.kindLabel} selected={kind} onSelect={setKind}
-                choices={[{ id: 'estop', name: t.stop.estop }, { id: 'astop', name: t.stop.astop }]}
-              />
-            )}
+            <Txt variant="heading" maxFontSizeMultiplier={1.3}>{whole ? t.stop.oneRobot : t.stop.ownRobot}</Txt>
             <View style={styles.stations}>
               {ordered.map((station) => {
                 const alliance = allianceOfStation(game, station);
@@ -161,8 +172,17 @@ function OpenSheet() {
                 );
               })}
             </View>
+            {!autoIsOver && (
+              <>
+                <Txt variant="small" tone="muted" maxFontSizeMultiplier={1.3}>{t.stop.kindLabel}</Txt>
+                <Choices
+                  testID="stop.kind" label={t.stop.kindLabel} selected={kind} onSelect={setKind}
+                  choices={[{ id: 'estop', name: t.stop.estop }, { id: 'astop', name: t.stop.astop }]}
+                />
+              </>
+            )}
             <Txt variant="small" tone="muted">
-              {kind === 'astop' && !autoIsOver ? t.stop.astopNote : t.stop.estopNote}
+              {kind === 'astop' ? t.stop.astopNote : t.stop.estopNote}
             </Txt>
           </View>
         )}
@@ -176,37 +196,53 @@ function targetName(what: string): string {
   return what === 'match' ? t.stop.theMatch : t.stop.robotAt(what);
 }
 
-function Outcome({ shown }: { shown: Shown }) {
+// What the sheet has to say stands in the place of its title, which keeps its size: a message that came between the
+// buttons would push them away from under a finger.
+function SheetHead({ shown }: { shown: Shown }) {
   const colors = useColors();
+  const { online } = useOnline();
   if (shown === null) {
-    return null;
+    return online
+      ? <Txt variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{t.stop.title}</Txt>
+      : (
+        <View testID="stop.lost" accessibilityLiveRegion="assertive" accessibilityRole="alert" style={styles.message}>
+          <Icon name="warning" color={colors.red} size={28} />
+          <Text
+            style={[styles.messageText, { color: colors.text }]} numberOfLines={3} adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+          >
+            {t.stop.barLost}
+          </Text>
+        </View>
+      );
   }
   const done = shown.result !== null;
   // A match that was just stopped is over too; a robot is only stopped by itself while a match runs.
   const idle = shown.result?.outcome === 'stopped' && (
     shown.result.state === 'pre_match' || (shown.target !== 'match' && !['countdown', 'in_match'].includes(shown.result.state))
   );
+  const text = !done ? t.stop.sending
+    : shown.result?.outcome === 'released' ? t.stop.released : idle ? t.stop.nothingRuns : t.stop.stopped;
   return (
     <View
       testID={done ? 'stop.result' : 'stop.sending'} accessibilityLiveRegion="assertive" accessibilityRole="alert"
-      style={[styles.outcome, { backgroundColor: colors.panel, borderColor: done ? colors.green : colors.line2 }]}
+      style={styles.message}
     >
       {done ? <Icon name="check" color={colors.green} size={28} /> : <ActivityIndicator color={colors.text} />}
-      <View style={{ flex: 1 }}>
-        <Txt variant="heading">
-          {!done ? t.stop.sending : shown.result?.outcome === 'released' ? t.stop.released : idle ? t.stop.nothingRuns : t.stop.stopped}
-        </Txt>
-        <Txt variant="small" tone="muted">{targetName(shown.target)}</Txt>
-      </View>
+      <Text
+        style={[styles.messageText, { color: colors.text }]} numberOfLines={3} adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.2}
+      >
+        {idle ? text : `${targetName(shown.target)}. ${text}`}
+      </Text>
     </View>
   );
 }
 
-function NotStopped({ shown, onAgain }: { shown: NonNullable<Shown>; onAgain: () => void }) {
+function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; onAgain: () => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  const { hide } = useStopSheet();
-  const result = shown.result!;
-  const why = result.outcome === 'refused' ? result.reason
+  const { result } = shown;
+  const why = result === null ? t.stop.sending : result.outcome === 'refused' ? result.reason
     : result.outcome === 'driver_stations' ? t.stop.whyDriverStations : t.stop.whyNoAnswer;
   return (
     <View
@@ -222,7 +258,7 @@ function NotStopped({ shown, onAgain }: { shown: NonNullable<Shown>; onAgain: ()
       <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
         <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
       </Pressable>
-      <Pressable testID="stop.close" accessibilityRole="button" onPress={hide} style={[styles.again, styles.outline]}>
+      <Pressable testID="stop.close" accessibilityRole="button" onPress={onClose} style={[styles.again, styles.outline]}>
         <Text style={styles.againText}>{t.close}</Text>
       </Pressable>
     </View>
@@ -237,12 +273,13 @@ const styles = StyleSheet.create({
   barTitle: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
   barText: { color: '#ffffff', fontSize: 14, lineHeight: 18 },
   sheet: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 100 },
-  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.l, paddingBottom: space.s },
+  // High enough for three lines at any text size.
+  head: { height: 80, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l },
   sheetContent: {
     padding: space.l, paddingTop: space.s, gap: space.l, width: '100%', maxWidth: 640, alignSelf: 'center',
   },
   match: {
-    minHeight: 132, borderRadius: radius.l, backgroundColor: '#cf2a2a', alignItems: 'center', justifyContent: 'center',
+    minHeight: 120, borderRadius: radius.l, backgroundColor: '#cf2a2a', alignItems: 'center', justifyContent: 'center',
     padding: space.l,
   },
   matchText: { color: '#ffffff', fontSize: 34, fontWeight: '800', textAlign: 'center' },
@@ -254,9 +291,8 @@ const styles = StyleSheet.create({
   },
   side: { position: 'absolute', left: 0, right: 0, top: 0, height: 6 },
   stationTeam: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  outcome: {
-    flexDirection: 'row', alignItems: 'center', gap: space.m, borderWidth: 2, borderRadius: radius.m, padding: space.l,
-  },
+  message: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.m },
+  messageText: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: '600' },
   failed: { backgroundColor: '#cf2a2a', paddingHorizontal: space.xl, gap: space.m },
   failedContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.l },
   failedTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', textAlign: 'center' },

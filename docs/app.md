@@ -29,6 +29,9 @@ the match, or one robot (E-stop, or A-stop for the autonomous period). A team ac
   and then fills the screen with NOT STOPPED.
 - After two seconds without a word from the field, the bar says that the field does not hear the phone.
 - **It is a second stop, never the only one.** It needs Wi-Fi. Somebody has to stand at the stop button of the field.
+- Nothing in the open sheet moves: what it has to say stands in the place of its title, so no button slips away from
+  under a finger. NOT STOPPED stays until the field confirms a stop or somebody closes it.
+- Once the autonomous period is over, a robot is always E-stopped, as the field refuses an A-stop then.
 - With the driver stations in control, Galaxia's stops reach no robot, and the app says that too.
 
 Starting a match takes a hold of one second. Committing, discarding and changing the field's mode ask first or are held.

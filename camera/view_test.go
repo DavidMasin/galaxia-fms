@@ -25,6 +25,7 @@ func TestReceiverServesThePage(t *testing.T) {
 		{"/", "text/html; charset=utf-8", http.StatusOK},
 		{"/static/page.js", "text/javascript; charset=utf-8", http.StatusOK},
 		{"/static/page.css", "text/css; charset=utf-8", http.StatusOK},
+		{"/static/icon.svg", "image/svg+xml", http.StatusOK},
 		{"/view/field-pc", "text/html; charset=utf-8", http.StatusOK},
 		{"/watch/all", "text/html; charset=utf-8", http.StatusOK},
 		{"/static/view.html", "text/plain; charset=utf-8", http.StatusNotFound},

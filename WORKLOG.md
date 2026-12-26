@@ -3441,6 +3441,26 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
 
+## 2026-12-26: New logos and icons, after the team's own logo
+
+David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
+now a planet drawn as one ring, cut by a tilted orbit, in ink, white and the team's blue (#2999BA, the average of the blue in
+the logo on the team's GitHub account). Each program keeps the orbit and has something else in the planet's place: a
+radio mast (field app), a joystick (driver station), a camera and a play sign. Pictures of 40 pixels and less are drawn
+bolder, and only the FMS keeps the orbit there. Its letters start at 64 pixels.
+
+- `tools/brand/shapes.py` holds the shapes and `make_logos.py` draws everything: the `.ico` files, `icon.svg` of each
+  program, the logos in `static/img`, the favicon, the phone app's icons. It needs no Windows font any more: Rubik
+  (free licence) is beside it.
+- `galaxia-camera.exe` and `galaxia-stream.exe` have an icon, name and version too, and their pages a favicon.
+- The favicon, the tablet icon and the picture that closes over the audience display were still Cheesy Arena's.
+- The logo display is black, so it shows `galaxia-logo.svg`, in white; the dark logo could not be seen there.
+
+**Decided:** the letters are on the FMS's icon on the computer as well as on the phone. The team's lettering, number and
+dedication are not used: this is the program's mark, not the team's.
+**Checked:** each icon at 16 to 256 pixels on white, dark and grey; the logo, alliance station and audience displays in Chromium.
+**Not checked:** the icons in Windows' own taskbar and Explorer.
+
 ## 2026-12-26: One look for the field, driver station, camera and stream programs
 
 David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now

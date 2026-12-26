@@ -22,6 +22,11 @@ func (web *Web) fieldClosePostHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusForbidden, "Galaxia FMS is only closed from its own computer")
 		return
 	}
+	// Browsers name the page a request comes from; the field app does not. No page, on any site, may close the FMS.
+	if r.Header.Get("Origin") != "" {
+		writeJsonError(w, http.StatusForbidden, "Galaxia FMS is only closed by the field app")
+		return
+	}
 	if err := web.arena.PrepareToClose(); err != nil {
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return

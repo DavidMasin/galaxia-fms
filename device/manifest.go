@@ -77,8 +77,14 @@ type Channel struct {
 	Unit   string   `json:"unit,omitempty"`
 	Min    *float64 `json:"min,omitempty"`
 	Max    *float64 `json:"max,omitempty"`
-	Job    string   `json:"job,omitempty"`    // The job it is made for; see jobs.go. Only a suggestion.
-	Moving bool     `json:"moving,omitempty"` // An output that moves something: a motor, a servo, a solenoid.
+	Job    string   `json:"job,omitempty"` // The job it is made for; see jobs.go. Only a suggestion.
+	// Moving marks an output that moves something, on a device that turns it off by itself when the FMS goes silent
+	// (Command.TTL). See motion.go.
+	Moving bool `json:"moving,omitempty"`
+	// MaxOnMs and MinOffMs are how long a moving output may be on without a break and how long it then rests, as its
+	// maker says. People can choose otherwise on the Automation page.
+	MaxOnMs  int `json:"max_on_ms,omitempty"`
+	MinOffMs int `json:"min_off_ms,omitempty"`
 }
 
 // ValidDeviceID reports whether id can name a device: lowercase letters, digits and dashes, at most 40 characters.
@@ -146,6 +152,12 @@ func (m *Manifest) Validate() error {
 		default:
 			add("%s: dir must be in or out, not %q", where, channel.Dir)
 		}
+		if channel.Moving && (channel.Dir != DirOut || !movable(channel.Type)) {
+			add("%s: only digital, relay and pwm outputs can be moving", where)
+		}
+		if channel.MaxOnMs < 0 || channel.MinOffMs < 0 {
+			add("%s: max_on_ms and min_off_ms cannot be negative", where)
+		}
 		if channel.Safety && channel.Dir == DirIn && channel.Type != TypeDigital {
 			add("%s: a safety channel is a stop circuit, so it must be digital", where)
 		}
@@ -169,6 +181,11 @@ func (m *Manifest) Validate() error {
 		return errors.New("invalid manifest: " + strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// movable reports whether an output of the given type can move something.
+func movable(channelType string) bool {
+	return channelType == TypeDigital || channelType == TypeRelay || channelType == TypePWM
 }
 
 // Channel returns the channel with the given id, or nil.

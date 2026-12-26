@@ -532,6 +532,9 @@ outputs:
   `estop`, `astop`, `bypass`), `field_reset`, `volunteers`, `fault`, and `start_gate` (`on`: the start button is
   required; `pressed`: it has been pressed for the loaded match), so that a lamp in the button can show
   `start_gate.on && !start_gate.pressed`.
+- `inputs["<device>"].<channel>` is the latest value of any device's input, so that a lamp can follow a sensor directly:
+  `when: "inputs['beam-red-1'].beam == 1"`. An input that has said nothing yet, or whose device is offline, reads 0
+  (`""` for text).
 - `alliance` sets `own`. The colour `"alliance"` means that alliance's colour from the game.
 - `on` fires a pulse on an event instead: `match.start`, `match.end`, `match.abort`, `phase.<id>.start`,
   `phase.<id>.end`, `cue.<id>`, `score.posted`, and from the countdown to a match `countdown.start`,
@@ -681,6 +684,49 @@ Added:
   it, and either's field stop aborts the match. A device's A-stop button counts as a physical button for the team
   E-stop display: while it is pressed the display cannot release the A-stop, and letting go of it releases one
   made from the display too (see [architecture.md](architecture.md#match-state-machine-m3b)).
+
+### Moving parts
+
+An output that moves something (a motor, a gate, a solenoid, a servo) is not a lamp. The manifest marks it with
+`"moving": true`, on a `digital`, `relay` or `pwm` output, and people can mark any such output on the Automation page.
+Every command to a marked output passes one guard in the FMS, whoever sends it: a binding, the Lighting page, an
+automation or a person's button.
+
+A moving part is kept still:
+
+- while an emergency stop, the field stop or a stop device's fault is active, and after an aborted match. **It stays
+  still until a person presses "Allow moving parts"**, and even then a command that was in force has to be given anew;
+- outside a match, unless it is set to move at any time. A person holding its button may move it between matches;
+- while the field is marked safe to enter;
+- after its longest time without a break (`max_on_ms`, 10 seconds if nobody says otherwise), until it is let go of;
+- during its rest between two movements (`min_off_ms`), and while a part it must never move together with is moving;
+- when its device drops out. It does not start by itself when the device comes back.
+
+The stops reach the guard from the arena's loop, in the same pass that handles the stop. They do not depend on the
+automations.
+
+On the wire:
+
+| Where | Field | Meaning |
+|-------|-------|---------|
+| Manifest, output channel | `moving` | It moves something, **and the device obeys `ttl`**. Do not set it otherwise. |
+| Manifest, output channel | `max_on_ms`, `min_off_ms` | Optional: what the maker allows. |
+| Command | `ttl` | Milliseconds after which the device turns the output off by itself unless it hears the command again. |
+
+- While a part moves, the FMS repeats its command every 250 ms with `"ttl":1000`. An FMS that stops, a sleeping PC, a
+  lost Wi-Fi or a pulled cable therefore stops the motor within a second.
+- A command that moves something is never retained, and never sent to a device because it connects. A board must start
+  with its moving outputs off.
+- Turning a part off clears the output (an empty message).
+- A part set to **hold** when it must stop (a servo, whose 0 is a position) stays at its level, gets no `ttl` and no
+  longest time, and is sent a command only when it changes.
+- An output of the type `digital`, `relay` or `pwm` that people marked, on a device that does not say `moving` itself,
+  is guarded by the FMS but has no timeout of its own. The pages say so.
+- A moving part is not tested by hand on the Devices page: it moves while its button is held (`HoldMoving`, repeated by
+  the page; 0.7 seconds of silence stop it).
+
+**All outputs off** (`Manager.SetOutputsOff`) switches every output of every device off until it is lifted. Stops are
+inputs and go on working.
 
 ## Field profiles
 

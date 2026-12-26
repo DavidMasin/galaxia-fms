@@ -90,6 +90,7 @@ type Manager struct {
 	refusalTimes  map[string]time.Time
 	errorsLogged  map[string]bool
 	plc           plcState
+	motion        motion
 	work          deferredWork
 }
 
@@ -103,6 +104,7 @@ type device struct {
 	statusTime time.Time
 	inputs     map[string]*InputValue
 	outputs    map[string]*Command // The command in force on each output channel.
+	base       map[string]*Command // What normally drives each output channel, whatever is shown on top; see motion.go.
 	hbTime     time.Time           // The last heartbeat, or the time the device connected.
 	hbSeq      int64
 	refusal    *Refusal
@@ -208,7 +210,7 @@ func NewManager(options Options) (*Manager, error) {
 		faults:       make(map[string]*Fault), claims: make(map[ChannelRef]string),
 		manualUntil: make(map[ChannelRef]time.Time), showings: make(map[ChannelRef]*showing),
 		refusalTimes: make(map[string]time.Time), errorsLogged: make(map[string]bool),
-		startErrors: make(map[string]string), profile: model.DefaultFieldProfile, source: &BindingSet{},
+		startErrors: make(map[string]string), profile: model.DefaultFieldProfile, source: &BindingSet{}, motion: newMotion(),
 	}
 	if m.now == nil {
 		m.now = time.Now
@@ -227,7 +229,7 @@ func newDevice(record model.Device) *device {
 	}
 	return &device{
 		record: record, presence: make(map[string]*Presence), inputs: make(map[string]*InputValue),
-		outputs: make(map[string]*Command),
+		outputs: make(map[string]*Command), base: make(map[string]*Command),
 	}
 }
 
@@ -673,9 +675,7 @@ func (m *Manager) Delete(id string) error {
 		m.storeMu.Unlock()
 		return err
 	}
-	for channel := range dev.outputs {
-		m.sendOutput(id, channel, nil)
-	}
+	m.clearOutputs(id)
 	for bindingID, fault := range m.faults {
 		if fault.Device == id {
 			delete(m.faults, bindingID)

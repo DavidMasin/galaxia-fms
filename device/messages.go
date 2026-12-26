@@ -47,6 +47,9 @@ type Command struct {
 	Text *string   `json:"text,omitempty"` // display text.
 	Play string    `json:"play,omitempty"` // sound to play.
 	At   int64     `json:"at,omitempty"`   // UTC milliseconds at which to show it.
+	// TTL, for a moving part, is how many milliseconds the device goes on without hearing the command again before it
+	// turns the output off by itself.
+	TTL int `json:"ttl,omitempty"`
 	// Transient marks a command that must not be replayed to a device that connects later, such as a sound. It is
 	// not part of the message.
 	Transient bool `json:"-"`

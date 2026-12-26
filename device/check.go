@@ -42,6 +42,7 @@ type showing struct {
 	until   time.Time
 	toggled time.Time
 	on      bool
+	command *Command // What it borrowed the output with, so that it only ever gives back its own.
 }
 
 // StartCheck begins checking the given devices. It is refused while a match runs.
@@ -198,7 +199,12 @@ func (m *Manager) ShowOutput(ref ChannelRef) error {
 		return fmt.Errorf("device %q has no output channel %q", ref.Device, ref.Channel)
 	case !dev.approved() || !dev.online():
 		return fmt.Errorf("device %q is not connected", ref.Device)
-	case channel.Moving:
+	case m.motion.outputsOff:
+		return fmt.Errorf("all outputs are switched off")
+	case m.motion.borrowed[ref] != nil && m.showings[ref] == nil:
+		return fmt.Errorf("%s is showing something else right now", channel.DisplayName())
+	}
+	if _, moving := m.movingPart(ref); moving {
 		return fmt.Errorf("%s moves something, so it only moves while its own button is held", channel.DisplayName())
 	}
 	if dev.check != nil {
@@ -210,8 +216,15 @@ func (m *Manager) ShowOutput(ref ChannelRef) error {
 	}
 	now := m.now()
 	m.showings[ref] = &showing{until: now.Add(showOutputTime), toggled: now, on: true}
-	m.transmit(ref, showCommand(channel, true))
+	m.show(ref, showCommand(channel, true))
 	return nil
+}
+
+// show puts a command on an output on top of whatever drives it. The caller holds mu.
+func (m *Manager) show(ref ChannelRef, command *Command) {
+	m.showings[ref].command = command
+	m.motion.borrowed[ref] = command
+	m.applyOutput(ref)
 }
 
 // showCommand is how an output shows itself.
@@ -239,17 +252,13 @@ func showCommand(channel *Channel, on bool) *Command {
 	return &Command{V: number(0)}
 }
 
-// transmit sends a command to a channel without recording it as the one in force. The caller holds mu.
-func (m *Manager) transmit(ref ChannelRef, command *Command) {
-	sent := command.Clone()
-	m.broadcast(func(transport Transport) { transport.SendOutput(ref.Device, ref.Channel, sent.Clone()) })
-}
-
 // endShowing gives an output back to whatever drives it. The caller holds mu.
 func (m *Manager) endShowing(ref ChannelRef) {
+	show := m.showings[ref]
 	delete(m.showings, ref)
-	if dev := m.devices[ref.Device]; dev != nil {
-		m.transmit(ref, dev.outputs[ref.Channel])
+	if m.motion.borrowed[ref] == show.command {
+		delete(m.motion.borrowed, ref)
+		m.applyOutput(ref)
 	}
 }
 
@@ -258,7 +267,7 @@ func (m *Manager) endShowing(ref ChannelRef) {
 func (m *Manager) tickChecks(now time.Time) {
 	for ref, show := range m.showings {
 		dev := m.devices[ref.Device]
-		if dev == nil || now.After(show.until) || m.match.Running {
+		if dev == nil || now.After(show.until) || m.match.Running || m.motion.borrowed[ref] != show.command {
 			m.endShowing(ref)
 			continue
 		}
@@ -266,7 +275,7 @@ func (m *Manager) tickChecks(now time.Time) {
 		blinks := channel != nil && (channel.Type == TypeDigital || channel.Type == TypeRelay || channel.Type == TypePWM)
 		if blinks && now.Sub(show.toggled) >= showOutputBlink {
 			show.on, show.toggled = !show.on, now
-			m.transmit(ref, showCommand(channel, show.on))
+			m.show(ref, showCommand(channel, show.on))
 		}
 	}
 	for _, dev := range m.devices {

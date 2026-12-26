@@ -26,6 +26,9 @@ const (
 	askLogsEvery  = 3 * time.Second
 	askLogsLater  = time.Minute
 	logsMayBeLate = time.Second
+	// A recording without logs is asked for again after 10, 20, 40 and 80 seconds, and then at the next start.
+	askEmptyAgain    = 10 * time.Second
+	mostEmptyAnswers = 5
 )
 
 var (
@@ -55,14 +58,22 @@ type robotLog struct {
 }
 
 type robotLogs struct {
-	BrownoutRiskVolts float64    `json:"brownout_risk_volts"`
-	Robots            []robotLog `json:"robots"`
+	BrownoutRiskVolts float64 `json:"brownout_risk_volts"`
+	// ClockUnknown: the clocks were compared only after the recording, and one can have been set in between.
+	ClockUnknown bool       `json:"clock_unknown"`
+	Robots       []robotLog `json:"robots"`
+}
+
+// emptyLog is a recording that the FMS had no logs of: practice by the timer never has any, but a match's can come late.
+type emptyLog struct {
+	times int
+	again time.Time // Not to be asked for before.
 }
 
 // collectRobotLogs asks for the logs of one recording after another until the context ends. It has a goroutine of its
 // own, as following the match must not wait for the FMS's disk.
 func (follower *FmsFollower) collectRobotLogs(ctx context.Context) {
-	empty := map[string]bool{} // Recordings that the FMS has no logs of, such as practice by the timer.
+	empty := map[string]*emptyLog{}
 	for {
 		wait := askLogsEvery
 		if err := follower.askRobotLog(ctx, empty); err != nil && ctx.Err() == nil {
@@ -78,7 +89,7 @@ func (follower *FmsFollower) collectRobotLogs(ctx context.Context) {
 
 // askRobotLog gets the logs of the newest recording that has none. Never during a match: the FMS has better things to
 // do then, and the match's own log is not whole.
-func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]bool) error {
+func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]*emptyLog) error {
 	follower.mutex.Lock()
 	ready := follower.match != nil && !follower.match.running()
 	ahead := follower.clockAhead.Seconds()
@@ -86,11 +97,13 @@ func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]b
 	if !ready {
 		return nil
 	}
-	recorder := follower.recorder
+	recorder, now := follower.recorder, follower.now()
 	recorder.mutex.Lock()
 	var recording Recording
 	for _, known := range slices.Backward(recorder.list) {
-		if !known.GoingOn && !known.RobotLog && !empty[known.Id] {
+		tried := empty[known.Id]
+		waits := tried != nil && (tried.times >= mostEmptyAnswers || now.Before(tried.again))
+		if !known.GoingOn && !known.RobotLog && !waits {
 			recording = known.clone()
 			break
 		}
@@ -118,10 +131,16 @@ func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]b
 		return err
 	}
 	if len(answer.Logs) == 0 {
-		empty[recording.Id] = true
+		tried := empty[recording.Id]
+		if tried == nil {
+			tried = &emptyLog{}
+			empty[recording.Id] = tried
+		}
+		tried.times++
+		tried.again = now.Add(askEmptyAgain << (tried.times - 1))
 		return nil
 	}
-	logs := robotLogs{BrownoutRiskVolts: answer.BrownoutRiskVolts}
+	logs := robotLogs{BrownoutRiskVolts: answer.BrownoutRiskVolts, ClockUnknown: recording.ClockAhead == nil}
 	for _, one := range answer.Logs {
 		one.StartsAt = math.Round(one.Start.Sub(started).Seconds()*1000) / 1000
 		logs.Robots = append(logs.Robots, one.robotLog)

@@ -124,6 +124,7 @@ async function readRobots(mine) {
   if (mine !== opening) return; // Another recording was chosen in the meantime.
   say(data ? "" : recording.robot_log ? "The robots' data of this recording could not be read." :
     "There is no robot data for this recording. The FMS gives it some seconds after a match. Practice by the field app's timer has none, as the FMS does not run then.");
+  if (data?.clock_unknown) say("The clocks of the FMS's computer and this one were compared only after this was recorded. If one was set in between, the graphs are off by as much against the film.");
   risk = data?.brownout_risk_volts || 0;
   // A long recording can have several matches, and a robot can be in more than one.
   const byTeam = new Map();

@@ -187,6 +187,8 @@ Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** f
 - The camera program asks the FMS for the logs some seconds after each match and keeps them as `robots.json` beside the
   films, so they can be looked at without the FMS. Recordings from before are filled in too, while the FMS still has their logs.
   Films do not leave the PC for it.
+- The page says so when the clocks of the FMS's computer and this one had not been compared before the recording: the graphs
+  can then be off against the film.
 - Practice by the field app's timer has films only: the FMS does not run then, and nothing logs the robots.
 - The FMS logs twice a second, so a graph can show something up to half a second after the film does. What a camera itself needs for a
   picture comes on top.

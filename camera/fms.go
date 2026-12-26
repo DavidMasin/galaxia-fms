@@ -407,7 +407,11 @@ func (follower *FmsFollower) askClock(ctx context.Context) error {
 	trip := follower.now().Sub(sent)
 	follower.mutex.Lock()
 	follower.clockAhead = time.UnixMicro(clock.Us).Sub(sent.Add(trip / 2))
+	ahead := follower.clockAhead.Seconds()
 	follower.mutex.Unlock()
+	follower.recorder.mutex.Lock()
+	follower.recorder.clockAhead = &ahead
+	follower.recorder.mutex.Unlock()
 	return nil
 }
 
@@ -437,8 +441,7 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		if err != nil {
 			return
 		}
-		ahead := follower.clockAhead.Seconds()
-		session.MatchId, session.ClockAhead, session.changed = id, &ahead, true
+		session.MatchId = id
 		follower.session, follower.began, follower.ended, follower.lastCount = session, false, false, countedMark{}
 		follower.robots = nil
 		current = session

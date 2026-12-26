@@ -3276,7 +3276,8 @@ what it was during the match is kept with the recording.
 
 Found on the way: the connection report counted a driver station's whole count of lost packets as lost in the match's
 first half second when that count had begun before, as the FMS begins at 0. `LostPackets` in `diag/connection.go` now
-leaves out more than can have been sent. It is not known whether David's Driver Station counts on between matches.
+leaves out the first count after a break and more than can have been sent. The report also called the radio signal weak (0 dB)
+where no access point tells; now that is no data. It is not known whether David's Driver Station counts on between matches.
 
 Tried with three simulated cameras, a real FMS and a program that acts as six driver stations. A battery that fell, a
 connection that broke and an emergency stop were on the time line up to 0.4 s after they happened, as a log with a sample

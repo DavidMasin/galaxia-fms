@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func TestRobotLogsAreKeptWithTheFilm(t *testing.T) {
 		recorder.tick(clock.now())
 		recorder.mutex.Unlock()
 	}
-	empty := map[string]bool{}
+	empty := map[string]*emptyLog{}
 	ask := func() error { return follower.askRobotLog(context.Background(), empty) }
 
 	require.NoError(t, ask(), "the FMS has not answered yet")
@@ -107,9 +108,53 @@ func TestRobotLogsAreKeptWithTheFilm(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, recorder.StopByHand())
 	recorder.finishing.Wait()
-	require.NoError(t, ask())
 	count = len(fms.asked)
-	require.NoError(t, ask())
-	assert.Len(t, fms.asked, count)
+	for range 200 {
+		require.NoError(t, ask())
+		clock.add(askLogsEvery)
+	}
+	assert.Len(t, fms.asked, count+mostEmptyAnswers)
 	assert.False(t, recorder.List().Recordings[0].RobotLog)
+}
+
+func TestARobotLogThatComesLate(t *testing.T) {
+	folder := t.TempDir()
+	recorder, clock := newTestRecorder(t, folder, 0)
+	receiver, err := NewReceiver(t.TempDir())
+	require.NoError(t, err)
+	fms := &pretendFms{clock: clock, state: "post_match", logs: []any{}}
+	server := httptest.NewServer(fms)
+	defer server.Close()
+	follower, err := NewFmsFollower(server.URL, "", receiver, recorder, true)
+	require.NoError(t, err)
+	follower.now = clock.now
+	record := func() {
+		plugIn(t, recorder, clock, "pi").send(20)
+		_, err := recorder.StartByHand("Match")
+		require.NoError(t, err)
+		require.NoError(t, recorder.StopByHand())
+		recorder.finishing.Wait()
+		clock.add(time.Second)
+	}
+	record() // Before the FMS's clock was ever asked.
+	require.NoError(t, follower.ask(context.Background()))
+	record()
+	empty := map[string]*emptyLog{}
+	for range 100 {
+		require.NoError(t, follower.askRobotLog(context.Background(), empty))
+		clock.add(askLogsEvery)
+		if len(fms.asked) == 4 { // Both were asked for twice.
+			fms.logs = []any{map[string]any{"team": 5951, "start": clock.now()}}
+		}
+	}
+	assert.Len(t, fms.asked, 6, "the third answer has it")
+	for i, unknown := range []bool{false, true} { // The newest first.
+		recording := recorder.List().Recordings[i]
+		require.True(t, recording.RobotLog)
+		data, err := os.ReadFile(filepath.Join(folder, recording.Id, robotLogFile))
+		require.NoError(t, err)
+		var logs robotLogs
+		require.NoError(t, json.Unmarshal(data, &logs))
+		assert.Equal(t, unknown, logs.ClockUnknown)
+	}
 }

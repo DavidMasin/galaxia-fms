@@ -95,22 +95,30 @@ type ConnectionReport struct {
 
 // LostPackets gives for each sample how many packets were lost since the one before. The driver station's count only goes
 // up, except when it begins again. It can also have begun long before the match, while the FMS begins at 0 at the match's
-// start and whenever the driver station is away: the first count after that is no loss. It shows by being more than was
-// sent since the count last changed.
+// start and whenever the driver station is away: the first count after that says nothing. Neither does one that went up
+// by more than was sent since it last changed.
 func LostPackets(samples []Sample) []int {
 	const slack = 10 // The samples do not come exactly on time.
 	lost := make([]int, len(samples))
 	changed := 0
+	unknown := true // The 0 is the FMS's own, and not yet the driver station's.
 	for i := 1; i < len(samples); i++ {
-		more := samples[i].MissedPacketCount - samples[i-1].MissedPacketCount
-		if more == 0 {
+		before, now := samples[i-1], samples[i]
+		more := now.MissedPacketCount - before.MissedPacketCount
+		if more < 0 {
+			unknown, changed = true, i
 			continue
 		}
-		sent := (samples[i].MatchTimeSec-samples[changed].MatchTimeSec)*packetsPerSecond + slack
-		if more > 0 && float64(more) <= sent {
-			lost[i] = more
+		sent := max(0, now.MatchTimeSec-samples[changed].MatchTimeSec)*packetsPerSecond + slack
+		if more > 0 {
+			if float64(more) <= sent && !(unknown && before.MissedPacketCount == 0) {
+				lost[i] = more
+			}
+			changed = i
 		}
-		changed = i
+		if now.DsLinked {
+			unknown = false // By the next sample its own count is there.
+		}
 	}
 	return lost
 }
@@ -143,6 +151,10 @@ func AnalyzeConnection(samples []Sample) *ConnectionReport {
 					report.LowestBatterySec = sample.MatchTimeSec
 				}
 			}
+		}
+		// All three are 0 without an access point that tells, and while the radio is not linked.
+		if sample.RxRate <= 0 && sample.TxRate <= 0 && sample.SignalNoiseRatio <= 0 {
+			continue
 		}
 		if sample.RxRate >= 0 {
 			rx = append(rx, sample.RxRate)

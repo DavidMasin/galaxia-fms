@@ -101,17 +101,59 @@ func TestARobotWithNoVoltageReadingStillConnected(t *testing.T) {
 	assert.Equal(t, 0, report.BatteryVolts.Count)
 }
 
-func TestLostPacketsOfACountFromBeforeTheMatch(t *testing.T) {
-	counts := func(counts ...int) []Sample {
-		samples := []Sample{}
-		for i, count := range counts {
-			samples = append(samples, Sample{MatchTimeSec: float64(i) / 2, RobotLinked: true, MissedPacketCount: count})
-		}
-		return samples
+func TestLostPackets(t *testing.T) {
+	type at struct {
+		time  float64
+		count int
+		away  bool // The driver station.
 	}
-	// The FMS sets it to 0 at the start, and has 0 while the driver station is away.
-	assert.Equal(t, []int{0, 0, 2, 0, 0, 0, 1}, LostPackets(counts(0, 480, 482, 482, 0, 490, 491)))
-	assert.Equal(t, []int{0, 25, 0, 0, 80}, LostPackets(counts(0, 25, 25, 25, 105)), "the packets of a break come at once")
-	assert.Equal(t, 2, AnalyzeConnection(counts(0, 480, 482)).LostPackets)
-	assert.Empty(t, LostPackets(nil))
+	for name, test := range map[string]struct {
+		samples []at
+		lost    []int
+	}{
+		"a count from before the match": {
+			[]at{{0, 0, false}, {.5, 480, false}, {1, 482, false}}, []int{0, 0, 2}},
+		"a small one from before the match": {
+			[]at{{0, 0, false}, {.5, 8, false}, {1, 9, false}}, []int{0, 0, 1}},
+		"the first loss late in the match": {
+			[]at{{0, 0, false}, {.5, 0, false}, {1, 0, false}, {1.5, 3, false}}, []int{0, 0, 0, 3}},
+		"back with a small count": {
+			[]at{{0, 5, false}, {.5, 6, false}, {1, 0, true}, {1.5, 0, true}, {2, 8, false}, {2.5, 9, false}},
+			[]int{0, 1, 0, 0, 0, 1}},
+		"back with a large count": {
+			[]at{{0, 5, false}, {.5, 0, true}, {30, 0, true}, {30.5, 900, false}, {31, 903, false}}, []int{0, 0, 0, 0, 3}},
+		"started again": {
+			[]at{{0, 60, false}, {.5, 2, false}, {1, 4, false}}, []int{0, 0, 2}},
+		"the packets of a break come at once": {
+			[]at{{0, 1, false}, {.5, 26, false}, {1, 26, false}, {1.5, 26, false}, {2, 106, false}}, []int{0, 25, 0, 0, 80}},
+		"the time stands still": {
+			[]at{{0, 1, false}, {1, 1, false}, {1, 4, false}, {1, 500, false}}, []int{0, 0, 3, 0}},
+		"the time goes back": {
+			[]at{{9, 1, false}, {9.5, 2, false}, {3, 4, false}, {3.5, 900, false}, {4, 901, false}}, []int{0, 1, 2, 0, 1}},
+		"nothing": {nil, []int{}},
+	} {
+		samples, sum := []Sample{}, 0
+		for _, one := range test.samples {
+			samples = append(samples, Sample{MatchTimeSec: one.time, MissedPacketCount: one.count, DsLinked: !one.away})
+		}
+		assert.Equal(t, test.lost, LostPackets(samples), name)
+		for _, lost := range test.lost {
+			sum += lost
+		}
+		assert.Equal(t, sum, AnalyzeConnection(samples).LostPackets, name)
+	}
+}
+
+func TestNoRadioData(t *testing.T) {
+	samples := steadyMatch(20)
+	for i := range samples {
+		samples[i].RxRate, samples[i].TxRate, samples[i].SignalNoiseRatio = 0, 0, 0
+	}
+	report := AnalyzeConnection(samples)
+	assert.Equal(t, "good", report.Verdict)
+	assert.Zero(t, report.SignalNoiseDb.Count)
+	assert.Zero(t, report.RxRateMbps.Count)
+
+	samples[4].RxRate, samples[4].SignalNoiseRatio = 30, 12
+	assert.Contains(t, AnalyzeConnection(samples).Findings[0], "lowest 12 dB")
 }

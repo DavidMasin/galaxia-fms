@@ -167,7 +167,9 @@ type Recorder struct {
 	usedBytes int64
 	freeBytes uint64
 	problem   string
-	finishing sync.WaitGroup
+	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
+	clockAhead *float64
+	finishing  sync.WaitGroup
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -419,7 +421,7 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 		return nil, err
 	}
 	session := &session{
-		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true,
+		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true, ClockAhead: recorder.clockAhead,
 			Alliances: []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
 		files: map[string]*writing{}, folder: folder, stopAt: now.Add(longestRecording),
 	}

@@ -76,7 +76,8 @@ html {
   justify-content: space-evenly;
   align-items: center;
   background-color: #fff;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 20px;
   line-height: 25px;
 }
@@ -143,7 +144,8 @@ html {
   display: flex;
   justify-content: center;
   align-items: center;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 55px;
   color: #fff;
   opacity: 0;
@@ -187,7 +189,8 @@ html {
 }
 
 .score-live-value {
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 27px;
   line-height: 36px;
 }
@@ -197,7 +200,8 @@ html {
 }
 
 .score-live-name {
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 12px;
   line-height: 16px;
   text-transform: uppercase;
@@ -224,7 +228,8 @@ html {
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 12px;
   color: rgba(255, 255, 255, 0.45);
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 12px;
   line-height: 22px;
   text-align: center;
@@ -260,7 +265,8 @@ html {
   align-items: center;
   overflow: hidden;
   color: #222;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 15px;
   line-height: 18px;
   text-transform: uppercase;
@@ -271,7 +277,8 @@ html {
   top: 47px;
   height: 60px;
   color: #222;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 32px;
   opacity: 0;
 }
@@ -284,7 +291,8 @@ html {
   align-items: flex-end;
   padding: 0 5px;
   background-color: #444;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 15px;
   line-height: 30px;
   color: #fff;

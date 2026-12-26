@@ -30,7 +30,7 @@ UI for configuring the team list for an event.
         </div>
         {{if .EventSettings.TbaDownloadEnabled}}
         <div class="row mb-3">
-          <a href="/setup/teams/refresh" class="btn btn-primary" onclick="$('#loadingFromTba').modal('show');">
+          <a href="/setup/teams/refresh" class="btn btn-secondary" onclick="$('#loadingFromTba').modal('show');">
             Refresh Team Data from TBA
           </a>
         </div>
@@ -82,7 +82,7 @@ UI for configuring the team list for an event.
           <td class="text-center nowrap">
             <form action="/setup/teams/{{$team.Id}}/delete" method="POST">
               <a href="/setup/teams/{{$team.Id}}/edit">
-                <button type="button" class="btn btn-primary btn-sm">
+                <button type="button" class="btn btn-secondary btn-sm">
                   <i class="bi-pencil-square"></i>
                 </button>
               </a>
@@ -110,7 +110,7 @@ UI for configuring the team list for an event.
       </div>
       <div class="modal-footer">
         <form class="form-horizontal" action="/setup/teams/clear" method="POST">
-          <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-danger">Clear Team List</button>
         </form>
       </div>

@@ -17,7 +17,8 @@ body {
   justify-content: center;
   align-items: center;
   background-color: #000;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
 }
 #logo #logoImg {

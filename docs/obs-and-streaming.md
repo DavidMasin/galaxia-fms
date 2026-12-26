@@ -60,7 +60,7 @@ The OBS page lists the address as the FMS computer's own browser sees it. If OBS
 scenes between matches.
 
 Each source has a fixed display id (`obs-audience` and so on), so OBS reloading it does not add new displays to
-Setup → Display Configuration.
+Setup → Displays.
 
 ## 3. Connect Galaxia to OBS
 

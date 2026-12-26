@@ -10,6 +10,13 @@
 .queue-alliance {
   white-space: nowrap;
 }
+/* The game's colours, lightened to be read on the dark page. */
+.queue-alliance[data-side="0"] {
+  color: color-mix(in srgb, var(--alliance-0-color, currentColor) 62%, #fff);
+}
+.queue-alliance[data-side="1"] {
+  color: color-mix(in srgb, var(--alliance-1-color, currentColor) 62%, #fff);
+}
 .queue-vs {
   font-weight: normal;
   opacity: 0.6;

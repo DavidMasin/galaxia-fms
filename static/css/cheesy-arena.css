@@ -3,6 +3,8 @@
   Author: pat@patfairbank.com (Patrick Fairbank)
 */
 
+@import url("/static/css/tokens.css");
+
 /* Bootstrap overrides. */
 .form-control[disabled] {
   cursor: default;
@@ -13,14 +15,6 @@
 }
 
 /* New styles. */
-@font-face {
-  font-family: "FuturaLTBold";
-  src: url("fonts/futura-lt-bold.otf") format("opentype");
-}
-@font-face {
-  font-family: "FuturaLT";
-  src: url("fonts/futura-lt.otf") format("opentype");
-}
 /*
   The "red" and "blue" classes below name the two sides of a page and of a match record. Which colour a side has is
   up to the game: its first alliance's colour is --alliance-0-color and its second's --alliance-1-color, set by the

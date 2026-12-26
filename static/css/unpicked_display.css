@@ -41,7 +41,8 @@ html, body {
 #eventName {
   max-width: 80vw;
   color: #222;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 6vw;
   line-height: 1.2;
   text-align: center;
@@ -54,7 +55,8 @@ html, body {
   column-fill: balance;
   column-gap: 40px;
   font-size: 3.2em;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   padding: 40px;
   box-sizing: border-box;
 }

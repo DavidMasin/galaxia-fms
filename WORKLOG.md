@@ -3440,3 +3440,19 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 **Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26, evening: A new look for the FMS pages
+
+David asked for a better UI, with team 5987's look as inspiration. `static/css/tokens.css` holds the colours, type and
+sizes (`--gx-*`), `static/css/galaxia.css` turns them into Bootstrap's buttons, tables and forms, and every page and
+display uses them. A page written with plain Bootstrap classes gets the look by itself.
+
+**Decided:** blue is what can be pressed or is open; solid red is only for stopping robots or a match; a state always has a
+word, never colour alone. One main button on a page. The menus are grouped and their names shorter; no page was dropped.
+On Match Play the clock and the scores are on top with Start, Commit and Abort under them, always in the same place, and
+one line says why a match can't start. The font is Rubik (SIL Open Font License) in place of Futura, also in the bracket.
+The chroma-key green, the audience overlay's layout and the referee panel's button places are as they were.
+
+**Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
+simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
+**Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.

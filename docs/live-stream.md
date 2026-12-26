@@ -42,14 +42,16 @@ switch, under **Match**.
 Cloudflare's public speed test and not to the channel, so nobody sees anything. Do it at the field, on the network that
 the stream will use, before the first stream of the day.
 
+**Check everything** tries each part without going live: that every camera moves in OBS and is not black, the overlay,
+the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
+and says in words what to do about what it finds. Do it before each event.
+
 The list under **Stream** goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
-sentence. **Go live** asks once more, then OBS starts sending; the first
-picture is on YouTube some 10 to 30 seconds later. While live, the same place shows the bitrate, lost pictures and what
-to do about them.
+sentence. **Go live** asks once more, then OBS starts sending; the first picture is on YouTube some 10 to 30 seconds
+later. While live, the same place shows the bitrate, lost pictures and what to do about them.
 
 After three matches the same place has a list of **chapters**, one per match. Copy it into the video's description on
-YouTube after the stream, and people can jump to a match. The list stays until the next stream starts or the program is
-closed.
+YouTube after the stream, and people can jump to a match. The list stays until the next stream starts.
 
 | Key | What it does |
 |-----|--------------|
@@ -63,8 +65,8 @@ closed.
 clearly more movement elsewhere to switch, and looks at another camera after 25 seconds if something moves there. A
 camera that goes off is left at once. Choosing a camera by hand turns it off.
 
-**Keep off the stream**, under each camera, hides one from viewers in every layout and from the choice by itself. If it is
-on air, another camera takes its place at once. A camera that nobody has seen before and that joins during a stream,
+**Keep off the stream**, under each camera, hides one from viewers in every layout and from the choice by itself. If it
+is on air, another camera takes its place at once. A camera that nobody has seen before and that joins during a stream,
 such as somebody's phone, starts out kept off, until a person lets it on. The recordings and short films of the match
 still have every camera.
 
@@ -97,14 +99,15 @@ robot. This only reads the follow program's status, and never sends it anything.
 ## A short film of each match
 
 With **Make a short film of each match** (under **Match**, off at first) every match leaves a film of up to 90 seconds
-in
-`Videos\Galaxia films`. It shows the seconds around each score, foul, stop and marked moment, taken from the cameras' own recordings,
-each from the camera with the most movement at that moment. A practice run without a score shows its liveliest moments.
-The camera program has to record the matches for this, which its page shows. There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
+in `Videos\Galaxia films`. It shows the seconds around each score, foul, stop and marked moment, taken from the cameras'
+own recordings, each from the camera with the most movement at that moment. A practice run without a score shows its
+liveliest moments. The camera program has to record the matches for this, which its page shows. There is no sound, and
+nothing is uploaded: the films stay on that computer until somebody moves them.
 
 Making one takes the computer some work, so it happens at the lowest priority, and stops for a match, a stream, a
-recording or a replay to be made again afterwards. It also waits while the follow program can drive a robot. Matches of the last 24 hours are taken when it is turned on. It needs
-the `ffmpeg.exe` that the camera program brings, in the same folder.
+recording or a replay to be made again afterwards. It also waits while the follow program can drive a robot. Matches of
+the last 24 hours are taken when it is turned on. It needs the `ffmpeg.exe` that the camera program brings, in the same
+folder.
 
 ## Who drives OBS
 
@@ -131,10 +134,6 @@ programme with everything drawn on it. The receiver records each camera as it is
 The camera page can put cameras on air through `GET /state.json` and `POST /command`
 (`{"command": "camera", "camera": "pi"}`). Only pages of this computer may do that. Going live needs `"confirm": true`.
 
-**Check everything** tries each part without going live: that every camera moves in OBS and is not black, the overlay,
-the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
-and says in words what to do about what it finds. Do it before each event.
-
 ## The first time on the real setup
 
 None of this has been tried with the real cameras yet. In this order, as each step needs the one before:
@@ -153,7 +152,7 @@ None of this has been tried with the real cameras yet. In this order, as each st
 
 ## When something is wrong
 
-- **This program stops or is closed during a stream**: the stream goes on in OBS as it is. Start the program again; it
+- **This program or the camera program stops during a stream**: OBS goes on streaming what it shows. Start it again; it
   finds the stream, and the list of chapters is still there.
 - **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a
   whole picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing. With
@@ -173,16 +172,29 @@ None of this has been tried with the real cameras yet. In this order, as each st
   change while OBS is sending. The upload should be about one and a half times the bitrate.
 - **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings →
   Output), with the drawback above.
-- **This program or the camera program stops**: OBS goes on streaming what it shows. Start it again; it finds everything
-  as it was.
 
 ## What was tried and what was not
 
-Tried with simulated cameras and a stream to a server on the same computer: on Linux with OBS 32.2.0, a simulated robot
-and a real FMS, and on Windows with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card), where OBS
-and three cameras took about a fifth of the processor and no picture was late. Not tried yet: the real cameras, the real
-robot, YouTube, the internet connection of the field, and the computer at the field. Do one private broadcast before the
-first public one.
+Only with stand-ins: simulated cameras, a simulated robot, and a stream to a server on the same computer.
+
+- **On Linux**, with OBS 32.2.0 and a real FMS running test matches: everything in this guide, and a stream of 26
+  minutes with five matches.
+- **On Windows**, with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card): setting up, all
+  layouts, 30 changes of camera, recordings, replays, **Check everything**, and being started and ended by the camera
+  program's keeper. OBS and three cameras took about a tenth of the processor while recording. No robot, no FMS there.
+
+Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
+internet connection of the field, and the computer at the field.
 
 One thing learned on the way: OBS 32.2.0 can hang when `SetVideoSettings` comes over the WebSocket. The picture size is
 therefore written into the profile, which is then loaded again.
+
+## Not built, to be chosen
+
+- **Sound of a commentator or of a camera.** The computer's own microphone can be turned on, but nothing delays it to
+  fit the picture, and the cameras send no sound.
+- **Uploading recordings or films by itself.** It would need a sign-in to the channel, and somebody to say who may be
+  seen.
+- **Going live or ending the stream by itself**, for example with the first match. A person does both.
+- **Replays from another camera** than the one that was on air.
+- **Streaming to two places at once.** OBS does one.

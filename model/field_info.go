@@ -24,6 +24,15 @@ type FieldInfo struct {
 	// While signing in is needed, what only shows the event is open without it.
 	OpenReading bool
 	CreatedAt   time.Time
+	Guide       SetupGuide
+}
+
+// SetupGuide is what the guide for a new field cannot see from the field itself.
+type SetupGuide struct {
+	Named     bool // Somebody confirmed the field's name, which may be the usual one.
+	Rehearsed bool // A match without robots was played to its end.
+	Skipped   []string
+	Hidden    bool // The home page no longer offers the guide.
 }
 
 // GetFieldInfo returns the field's record, making it the first time.
@@ -53,4 +62,14 @@ func (database *Database) UpdateFieldInfo(info *FieldInfo) error {
 		return fmt.Errorf("a field's name is 1 to 40 characters")
 	}
 	return database.fieldInfoTable.update(info)
+}
+
+// ChangeSetupGuide stores a change to what the guide for a new field remembers.
+func (database *Database) ChangeSetupGuide(change func(guide *SetupGuide)) error {
+	info, err := database.GetFieldInfo()
+	if err != nil {
+		return err
+	}
+	change(&info.Guide)
+	return database.UpdateFieldInfo(info)
 }

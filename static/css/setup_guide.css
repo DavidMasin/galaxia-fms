@@ -1,0 +1,31 @@
+/* The guide for a new field, a list of steps of which the next one is open. */
+
+.guide { max-width: 52rem; margin: 0 auto; }
+.guide-step { margin-bottom: var(--gx-s3); }
+.guide-step > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s2) var(--gx-s3);
+  min-height: 44px; padding: var(--gx-s3) var(--gx-s4); cursor: pointer; list-style: none; }
+.guide-step > summary::-webkit-details-marker { display: none; }
+.guide-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+  border: 1px solid var(--gx-line-2); border-radius: 50%; }
+.guide-step[data-state="done"] .guide-mark { border-color: var(--gx-green); color: var(--gx-green); }
+.guide-step[open] .guide-mark { border-color: var(--gx-brand); }
+.guide-title { font-size: var(--gx-t-lead); font-weight: var(--gx-w-strong); }
+.guide-note { flex: 1 1 8rem; min-width: 0; overflow: hidden; color: var(--gx-muted); text-overflow: ellipsis;
+  white-space: nowrap; }
+.guide-step .badge { margin-left: auto; }
+.guide-body { padding: 0 var(--gx-s4) var(--gx-s4) calc(var(--gx-s4) + 2rem + var(--gx-s3)); }
+.guide-actions { display: flex; flex-wrap: wrap; gap: var(--gx-s2); }
+.guide-input { flex: 1 1 14rem; width: auto; max-width: 24rem; }
+.guide-phone { display: flex; flex-wrap: wrap; gap: var(--gx-s5); }
+.guide-phone > div:last-child { flex: 1 1 18rem; }
+.guide-phone ol { padding-left: 1.2rem; }
+.guide-qr { flex: none; width: 12rem; height: 12rem; overflow: hidden; border-radius: var(--gx-radius); background: #fff; }
+.guide-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--gx-s2);
+  margin-bottom: var(--gx-s4); }
+.guide-choices a { display: flex; flex-direction: column; padding: var(--gx-s3); border: 1px solid var(--gx-line);
+  border-radius: var(--gx-radius); color: var(--gx-text); text-decoration: none; }
+.guide-choices a:hover { border-color: var(--gx-brand); }
+.guide-choices span { color: var(--gx-muted); }
+@media (max-width: 575px) {
+  .guide-body { padding-left: var(--gx-s4); }
+}

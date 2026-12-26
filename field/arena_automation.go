@@ -152,3 +152,19 @@ func (arena *Arena) StartRehearsal() error {
 	arena.rehearsing = true
 	return nil
 }
+
+// Rehearsing reports whether a match without robots is being played or counted down to.
+func (arena *Arena) Rehearsing() bool {
+	return arena.rehearsing && (arena.MatchState == Countdown || arena.MatchState == InMatch)
+}
+
+// noteRehearsal remembers for the guide for a new field that a rehearsal was played to its end.
+func (arena *Arena) noteRehearsal() {
+	info, err := arena.Database.GetFieldInfo()
+	if err == nil && !info.Guide.Rehearsed {
+		err = arena.Database.ChangeSetupGuide(func(guide *model.SetupGuide) { guide.Rehearsed = true })
+	}
+	if err != nil {
+		log.Printf("Failed to remember the rehearsal: %v", err)
+	}
+}

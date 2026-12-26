@@ -20,6 +20,9 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
+without robots. See [docs/new-field.md](docs/new-field.md).
+
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.

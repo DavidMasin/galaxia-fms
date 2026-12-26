@@ -1590,7 +1590,7 @@ func (arena *Arena) ToggleBypass(station string) error {
 	if _, ok := arena.AllianceStations[station]; !ok {
 		return fmt.Errorf("Invalid alliance station '%s'.", station)
 	}
-	if arena.rehearsing && (arena.MatchState == Countdown || arena.MatchState == InMatch) {
+	if arena.Rehearsing() {
 		return fmt.Errorf("this is a rehearsal without robots: abort it to use a robot")
 	}
 	arena.AllianceStations[station].Bypass = !arena.AllianceStations[station].Bypass

@@ -11,7 +11,14 @@ The home page: what the field is doing now, what comes next, and the pages used 
 {{if .NoAccounts}}
 <div class="alert alert-danger">
   Nobody has an account on this field yet, so everybody on its network can control it and change its settings.
-  <a href="/setup/users" class="alert-link">Make the first account</a>
+  <a href="/setup/users" class="alert-link">Make the first account</a>{{if .Guide}}, or
+  <a href="/setup/guide" class="alert-link">set up the whole field step by step</a>{{end}}.
+</div>
+{{else if .Guide}}
+<div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" id="homeGuide">
+  <span class="me-auto">Setting up this field: {{.Guide.Done}} of {{len .Guide.Steps}} steps done. Next:
+    {{.Guide.Next.Title}}.</span>
+  <a class="btn btn-secondary btn-sm" href="/setup/guide">Go on</a>
 </div>
 {{end}}
 <div class="home-columns">

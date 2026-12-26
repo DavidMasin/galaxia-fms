@@ -156,7 +156,8 @@ func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		*model.EventSettings
 		NoAccounts bool
-	}{web.arena.EventSettings, !web.hasLogin()}
+		Guide      *setupGuide // What is left to set up, for those who can do it; nil if there is nothing.
+	}{web.arena.EventSettings, !web.hasLogin(), web.setupGuideForHome(r)}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -335,6 +336,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	web.addAuthRoutes(mux)
+	web.addSetupGuideRoutes(mux)
 	return mux
 }
 

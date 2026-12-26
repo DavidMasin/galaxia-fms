@@ -3569,3 +3569,20 @@ The chroma-key green, the audience overlay's layout and the referee panel's butt
 **Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
 simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
 **Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+
+## 2026-12-26, night: Setting up a new field step by step
+
+Accounts, devices, automations and the rehearsal each had a page of their own, and nothing said where a new field starts.
+Setup → Set up step by step (`web/setup_guide.go`) is the path through them; [docs/new-field.md](docs/new-field.md)
+explains it. It adds no other feature: each step ends on the page that was there already.
+
+**Decided:**
+- The guide reads from the field what is done, and keeps only what it cannot see: that the name was confirmed, that a
+  rehearsal ran to its end, which steps were left out, and whether the home page still offers it.
+- A step can be left out, so that a missing phone or board does not hold up the rest.
+- Suggested automations never use an output that moves something or a safety channel.
+- HTTPS is a pull request of its own (181). The guide shows the check code of its certificate once that is in, and says
+  until then that sign-ins can be read on the Wi-Fi.
+
+**Checked** in Chromium, from an empty database to the end of a rehearsal, with a simulated stack light; and with 181 merged
+in, a sign-in over HTTPS as the app does it. **Not checked:** a real phone, a real board, a real field.

@@ -110,6 +110,12 @@ export const t = {
     sent: 'Sent. You can sign in as soon as an admin has approved it.',
   },
 
+  alerts: {
+    robotLost: (team: number, station: string) => `${team} (${station}) lost the link to its robot.`,
+    deviceFault: (device: string, reason: string) => `${device}: ${reason}`,
+    next: (team: number) => `Team ${team} plays the next practice match.`,
+    close: 'Close the alert',
+  },
   connection: {
     on: (field: string) => `This is ${field}`,
     lost: (field: string) => `No connection to ${field}`,

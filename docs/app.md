@@ -40,6 +40,7 @@ Starting a match takes a hold of one second. Committing, discarding and changing
 | E-stop, A-stop, release of an A-stop before a match | yes |
 | Commit or discard, let volunteers or teams enter | yes |
 | Timeout | yes |
+| Alerts while the app is open: a robot lost its link in a match, a device failed, your team is next in the queue | yes; none while the phone is locked |
 | Audience and station displays | yes, choosing what they show |
 | Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
 | Head referee and line referee: fouls, rules, cards | yes |

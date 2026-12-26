@@ -64,7 +64,7 @@ export default function Queue() {
           <List>
             {entries.map((entry, index) => (
               <Row
-                key={entry.Id} testID={`queue.${entry.TeamId}`} title={`${entry.Position}.  ${entry.TeamId}`}
+                key={entry.Id} testID={`queue.${entry.TeamId}`} title={`${index + 1}.  ${entry.TeamId}`}
                 detail={[entry.Note, ago(entry.JoinedAt)].filter(Boolean).join(', ')}
                 right={mayQueue && (
                   <View style={{ flexDirection: 'row', gap: 6 }}>

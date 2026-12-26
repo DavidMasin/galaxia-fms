@@ -2,7 +2,7 @@
 // field's value: a press asks the field for a change, and what is on the screen changes when the field says so.
 
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Clock, GameElement, GameView, RawValue, RealtimeScore } from '@/api/types';
 import {
   counterTotal, editable, formatNumber, inGrid, needsPhase, type PanelSection, rawValue, selectedOption, timerSeconds,
@@ -93,14 +93,12 @@ function Control({ element, allianceId, robot, label, ...shared }: Shared & {
       {label !== '' && <Figure size={18}>{label}</Figure>}
       <Widget {...{ element, raw, enabled, clock, send, id, bucket: askPhase ? bucket : null, name: `${label} ${element.name}`.trim() }} />
       {askPhase && element.phases.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <Choices
-            label={t.score.phase} selected={bucket} onSelect={setPhase} disabled={!enabled}
-            choices={element.phases.map((phaseId) => (
-              { id: phaseId, name: game.phases.find((candidate) => candidate.id === phaseId)?.name ?? phaseId }
-            ))}
-          />
-        </ScrollView>
+        <Choices
+          label={t.score.phase} selected={bucket} onSelect={setPhase} disabled={!enabled}
+          choices={element.phases.map((phaseId) => (
+            { id: phaseId, name: game.phases.find((candidate) => candidate.id === phaseId)?.name ?? phaseId }
+          ))}
+        />
       )}
     </View>
   );
@@ -128,7 +126,7 @@ function Widget({ element, raw, enabled, clock, send, id, bucket, name }: {
             icon="minus" testID={`${id}.minus`} label={t.score.less(name)} onPress={() => send('decrement')}
             disabled={!enabled || here <= 0}
           />
-          <Figure size={40} testID={`${id}.value`} style={{ flex: 1, textAlign: 'center' }}>
+          <Figure size={bucket === null ? 40 : 26} testID={`${id}.value`} style={{ flex: 1, textAlign: 'center' }}>
             {bucket === null ? total : t.score.of(here, total)}
           </Figure>
           <Step
@@ -199,7 +197,7 @@ function Step({ icon, onPress, disabled, wide, testID, label }: {
   return (
     <Pressable
       testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
-      disabled={disabled} onPressIn={onPress}
+      disabled={disabled} onPress={onPress}
       style={({ pressed }) => [
         styles.step, { borderColor: wide ? colors.brandFill : colors.line2, flex: wide ? 1.6 : 1 },
         wide && { backgroundColor: colors.brandFill }, pressed && { opacity: 0.6 }, disabled && { opacity: 0.35 },

@@ -3244,3 +3244,29 @@ holds a lock and returns its own list; the search for screens had the same fault
 before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
 app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
 does not run it.
+
+## 2026-12-26: The device MQTT broker closes without a race
+
+The race detector failed once in CI, in a test that had nothing to do with it. The MQTT library counts a connection only
+when its own goroutine runs, which can be while Close already waits for the count to reach zero: a data race, and at
+worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
+are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
+TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.
+
+Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 minutes). The library lists a listener's
+clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
+wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
+TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.
+
+## 2026-12-26: The FMS goes ahead of other programs on Windows
+
+With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal
+priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
+same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
+Windows PC with simulated cameras, with the priority set from outside; not on the field PC.
+
+## 2026-12-26: A page that had just connected could miss a message
+
+`HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
+score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
+The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.

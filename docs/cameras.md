@@ -10,9 +10,9 @@ other. A green dot means that the program runs; click one without a dot to see h
 | Page | What for | On which computer | Starts |
 |------|----------|-------------------|--------|
 | **Cameras** [:8791](http://localhost:8791) | Look at the field: live, two minutes back, the map, recordings | Driver station PC | By itself |
-| **Camera setup** [:8793](http://localhost:8793) | Choose that computer's cameras, add a Pi or a phone | Each computer with cameras, and the driver station PC | By itself |
+| **Camera setup** [:8793](http://localhost:8793) | Choose that computer's cameras; add a phone, a network camera or a Raspberry Pi | Each computer with cameras, and the driver station PC | By itself |
 | **Robot follow** [:8794](http://localhost:8794) | Find people and the robot, let it follow | Driver station PC | `start-looking.bat`, or `start-follow.bat` to drive |
-| **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | By itself, if `galaxia-stream.exe` is in the `galaxia-cameras` folder during the setup below. It never goes live by itself |
+| **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | By itself, if `galaxia-stream.exe` is beside `galaxia-camera.exe` when `start-receiver.bat` runs. It never goes live by itself |
 | **Measure places** [:8795](http://localhost:8795) | Work out where the cameras hang | Driver station PC | `positions\measure.bat`, only after one was moved |
 | **FMS**, Run → Cameras | Which cameras are live, during a match | Field PC, in FMS mode | With the FMS |
 
@@ -27,6 +27,9 @@ The same thing has the same name everywhere:
 
 ## The first time, in this order
 
+Do this with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
+it is for one PC at home, with pretend cameras, and must not run on the driver station PC while the real ones do.
+
 1. Turn on the field's network and the computers. An older `galaxia-cameras` folder stays as it is, for the way back: put
    the new one beside it, and close the windows of the old camera program.
 2. **Driver station PC:** run `start-receiver.bat` in the `galaxia-cameras` folder. Windows asks once whether the other
@@ -39,9 +42,29 @@ The same thing has the same name everywhere:
 6. Restart one computer and sign in. Its cameras have to come back without a click.
 7. If you want the map: run `start-looking.bat`. Walk around: your dot has to be where you are. Then the rest of the
    [follow guide](../field-devices/follow/README.md).
-8. If you want to stream: the [live stream guide](live-stream.md).
+8. If you want to stream: the [live stream guide](live-stream.md). *Check everything* on its page tries each part without
+   going live.
 
 Later, turning the computers on and signing in is enough for the cameras. Start the follow program when you need it.
+
+## More cameras
+
+- **USB:** plug it into a computer that is set up. It shows up by itself.
+- **Phone:** press *Add a camera* on the cameras page, then *Use a phone as a camera*, and scan the code. No app is needed.
+  Its page has to stay open, so give the phone a charger.
+- **Network camera:** on the camera setup page, *Look for network cameras*, then its name and password.
+- **Raspberry Pi:** *Add a Raspberry Pi with a camera* on the camera setup page makes its card.
+
+Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](../field-devices/camera/README.md#more-cameras).
+
+## What stays off until you turn it on
+
+| What | Where |
+|------|-------|
+| **Lock exposure and focus**, so that the picture does not change when somebody walks by. USB cameras only | *Settings* on a camera, or the camera setup page |
+| **Protect the card** of a Raspberry Pi, so that a pulled plug cannot damage it | In the form that makes its card, or [on the Pi](../field-devices/camera/README.md#set-up) |
+| **A short film of each match**, up to 90 seconds | The live stream page, under *Match* |
+| **Going live** | The live stream page. It asks a second time |
 
 ## What the warnings mean
 

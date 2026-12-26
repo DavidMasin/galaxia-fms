@@ -314,22 +314,10 @@ function nothing(title, text, computers) {
     make("li", {}, `${computer.name} is here${computer.problem ? ": " + computer.problem : ", but it has no camera that works."}`)));
 }
 
-let listAddress = "/cameras.json";
-async function askCameras() {
-  try {
-    return await getJSON(listAddress);
-  } catch (problem) {
-    if (listAddress === "/status.json") throw problem;
-    const list = await getJSON("/status.json");
-    listAddress = "/status.json";  // A receiver from before the longer list.
-    return list;
-  }
-}
-
 repeat(async () => {
   let list;
   try {
-    list = await askCameras();
+    list = await getJSON("/cameras.json");
   } catch {
     nothing("The camera program on this computer has stopped", "It starts again by itself within half a minute, and so does this page. If not, run start-receiver.bat in galaxia-cameras.");
     for (const tile of tiles.values()) { tile.player.stop(); tile.element.remove(); }

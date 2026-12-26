@@ -208,7 +208,7 @@ func (receiver *Receiver) askFollow(w http.ResponseWriter, r *http.Request, path
 	}
 	// A browser says which page an order comes from. Only this one's may steer a robot.
 	if !get && r.Header.Get("Origin") != "http://"+r.Host {
-		http.Error(w, "only from the receiver's own page", http.StatusForbidden)
+		http.Error(w, "only from the cameras page", http.StatusForbidden)
 		return
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, "http://"+receiver.followAddress+path,

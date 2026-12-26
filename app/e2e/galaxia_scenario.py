@@ -142,8 +142,9 @@ WALK = {
               ("event.teams", "Teams"), ("event.queue", "Practice queue"), ("event.logs", "Match logs"),
               ("event.review", "Match review")],
     "more": [("more.account", "My account"), ("more.fields", "Fields"), ("more.devices", "Devices, from More"),
-             ("more.automations", "Automations"), ("more.timer", "Practice timer"), ("more.accounts", "Accounts"),
-             ("more.invites", "Invite people"), ("more.audit", "Who did what"), ("page.settings", "Settings page"),
+             ("more.automations", "Automations"), ("more.health", "Field health"), ("more.timer", "Practice timer"),
+             ("more.accounts", "Accounts"), ("more.invites", "Invite people"), ("more.signedIn", "Who is signed in"),
+             ("more.audit", "Who did what"), ("page.settings", "Settings page"),
              ("more.about", "About")],
 }
 

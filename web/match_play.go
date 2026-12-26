@@ -6,6 +6,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
@@ -161,245 +162,201 @@ func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request
 		}
 
 		web.withArena(ws, func() {
-			switch messageType {
-			case "loadMatch":
-				args := struct {
-					MatchId int
-				}{}
-				err = mapstructure.Decode(data, &args)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				err = web.arena.ResetMatch()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				web.applyPendingGameChange()
-				if args.MatchId == 0 {
-					err = web.arena.LoadTestMatch()
-				} else {
-					// err is assigned here, not declared, so that a match that fails to load is reported below.
-					var match *model.Match
-					match, err = web.arena.Database.GetMatchById(args.MatchId)
-					if err != nil {
-						writeWebsocketError(ws, err.Error())
-						return
-					}
-					if match == nil {
-						writeWebsocketError(ws, fmt.Sprintf("invalid match ID %d", args.MatchId))
-						return
-					}
-					err = web.arena.LoadMatch(match)
-				}
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "showResult":
-				args := struct {
-					MatchId int
-				}{}
-				err = mapstructure.Decode(data, &args)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				if args.MatchId == 0 {
-					// Load an empty match to effectively clear the buffer. Like any result, an empty one needs the game it
-					// belongs to stored in order to be computed.
-					if err = web.arena.Database.SaveGameSnapshot(web.arena.Game); err != nil {
-						writeWebsocketError(ws, err.Error())
-						return
-					}
-					web.arena.SavedMatch = &model.Match{}
-					web.arena.SavedMatchResult = model.NewMatchResult(web.arena.Game)
-					web.arena.SavedRankings = []model.Ranking{}
-					web.arena.ScorePostedNotifier.Notify()
-					return
-				}
-				match, err := web.arena.Database.GetMatchById(args.MatchId)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				if match == nil {
-					writeWebsocketError(ws, fmt.Sprintf("invalid match ID %d", args.MatchId))
-					return
-				}
-				matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				if matchResult == nil {
-					writeWebsocketError(ws, fmt.Sprintf("No result found for match ID %d.", args.MatchId))
-					return
-				}
-				if match.ShouldUpdateRankings() {
-					web.arena.SavedRankings, err = web.arena.Database.GetAllRankings()
-					if err != nil {
-						writeWebsocketError(ws, err.Error())
-						return
-					}
-				} else {
-					web.arena.SavedRankings = []model.Ranking{}
-				}
-				web.arena.SavedMatch = match
-				web.arena.SavedMatchResult = matchResult
-				web.arena.ScorePostedNotifier.Notify()
-			case "substituteTeams":
-				args := struct {
-					Red1  int
-					Red2  int
-					Red3  int
-					Blue1 int
-					Blue2 int
-					Blue3 int
-				}{}
-				err = mapstructure.Decode(data, &args)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				err = web.arena.SubstituteTeams(args.Red1, args.Red2, args.Red3, args.Blue1, args.Blue2, args.Blue3)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "toggleBypass":
-				station, ok := data.(string)
-				if !ok {
-					writeWebsocketError(ws, fmt.Sprintf("Failed to parse '%s' message.", messageType))
-					return
-				}
-				err = web.arena.ToggleBypass(station)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "startMatch":
-				args := struct {
-					MuteMatchSounds bool
-				}{}
-				err = mapstructure.Decode(data, &args)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-				web.arena.MuteMatchSounds = args.MuteMatchSounds
-				err = web.arena.StartMatch()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "abortMatch":
-				err = web.arena.AbortMatch()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "signalVolunteers":
-				web.arena.SignalVolunteers()
-			case "signalReset":
-				web.arena.SignalReset()
-			case "commitAndPost":
-				err = web.commitPostAndLoadNextMatch()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "discardResults":
-				err = web.resetAndLoadNextMatch()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "clearDeviceFaults":
-				err = web.arena.Devices.ClearAllFaults()
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "setAudienceDisplay":
-				mode, ok := data.(string)
-				if !ok {
-					writeWebsocketError(ws, fmt.Sprintf("Failed to parse '%s' message.", messageType))
-					return
-				}
-				web.arena.SetAudienceDisplayMode(mode)
-			case "setAllianceStationDisplay":
-				mode, ok := data.(string)
-				if !ok {
-					writeWebsocketError(ws, fmt.Sprintf("Failed to parse '%s' message.", messageType))
-					return
-				}
-				web.arena.SetAllianceStationDisplayMode(mode)
-			case "startTimeout":
-				var timeoutSettings struct {
-					Description   string
-					NextMatchName string
-					DurationSec   float64
-				}
-				durationSec, ok := data.(float64)
-				if ok {
-					timeoutSettings.Description = defaultTimeoutDescription
-					timeoutSettings.DurationSec = durationSec
-				} else {
-					err = mapstructure.Decode(data, &timeoutSettings)
-					if err != nil || timeoutSettings.DurationSec == 0 {
-						writeWebsocketError(ws, fmt.Sprintf("Failed to parse '%s' message.", messageType))
-						return
-					}
-					if timeoutSettings.Description == "" {
-						timeoutSettings.Description = defaultTimeoutDescription
-					}
-				}
-				// A whole number of seconds, at least one and at most a day: anything else is a typing slip that would
-				// end the break at once or never.
-				if timeoutSettings.DurationSec < 1 || timeoutSettings.DurationSec > 24*60*60 {
-					writeWebsocketError(ws, "A timeout lasts from 1 second to 24 hours.")
-					return
-				}
-				err = web.arena.StartAdHocTimeout(
-					timeoutSettings.Description, timeoutSettings.NextMatchName, int(timeoutSettings.DurationSec),
-				)
-				if err != nil {
-					writeWebsocketError(ws, err.Error())
-					return
-				}
-			case "setTimeoutDisplay":
-				var timeoutSettings struct {
-					Description   string
-					NextMatchName string
-				}
-				err = mapstructure.Decode(data, &timeoutSettings)
-				if err != nil {
-					ws.WriteError(fmt.Sprintf("Failed to parse '%s' message.", messageType))
-					return
-				}
-				if timeoutSettings.Description == "" {
-					timeoutSettings.Description = defaultTimeoutDescription
-				}
-				web.arena.SetTimeoutDisplay(timeoutSettings.Description, timeoutSettings.NextMatchName)
-			case "setTestMatchName":
-				if web.arena.CurrentMatch.Type != model.Test {
-					// Don't allow changing the name of a non-test match.
-					return
-				}
-				name, ok := data.(string)
-				if !ok {
-					writeWebsocketError(ws, fmt.Sprintf("Failed to parse '%s' message.", messageType))
-					return
-				}
-				web.arena.CurrentMatch.LongName = name
-				web.arena.MatchLoadNotifier.Notify()
-			default:
-				writeWebsocketError(ws, fmt.Sprintf("Invalid message type '%s'.", messageType))
+			if err := web.matchPlayCommand(messageType, data); err != nil {
+				writeWebsocketError(ws, err.Error())
 			}
 		})
 	}
+}
+
+// matchPlayCommand carries out one command of Match Play, from the page's websocket or from the API. The arena's lock
+// is held.
+func (web *Web) matchPlayCommand(messageType string, data any) error {
+	switch messageType {
+	case "loadMatch":
+		args := struct {
+			MatchId int
+		}{}
+		err := mapstructure.Decode(data, &args)
+		if err != nil {
+			return err
+		}
+		err = web.arena.ResetMatch()
+		if err != nil {
+			return err
+		}
+		web.applyPendingGameChange()
+		if args.MatchId == 0 {
+			err = web.arena.LoadTestMatch()
+		} else {
+			// err is assigned here, not declared, so that a match that fails to load is reported below.
+			var match *model.Match
+			match, err = web.arena.Database.GetMatchById(args.MatchId)
+			if err != nil {
+				return err
+			}
+			if match == nil {
+				return fmt.Errorf("invalid match ID %d", args.MatchId)
+			}
+			err = web.arena.LoadMatch(match)
+		}
+		if err != nil {
+			return err
+		}
+	case "showResult":
+		args := struct {
+			MatchId int
+		}{}
+		err := mapstructure.Decode(data, &args)
+		if err != nil {
+			return err
+		}
+		if args.MatchId == 0 {
+			// Load an empty match to effectively clear the buffer. Like any result, an empty one needs the game it
+			// belongs to stored in order to be computed.
+			if err = web.arena.Database.SaveGameSnapshot(web.arena.Game); err != nil {
+				return err
+			}
+			web.arena.SavedMatch = &model.Match{}
+			web.arena.SavedMatchResult = model.NewMatchResult(web.arena.Game)
+			web.arena.SavedRankings = []model.Ranking{}
+			web.arena.ScorePostedNotifier.Notify()
+			return nil
+		}
+		match, err := web.arena.Database.GetMatchById(args.MatchId)
+		if err != nil {
+			return err
+		}
+		if match == nil {
+			return fmt.Errorf("invalid match ID %d", args.MatchId)
+		}
+		matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
+		if err != nil {
+			return err
+		}
+		if matchResult == nil {
+			return fmt.Errorf("No result found for match ID %d.", args.MatchId)
+		}
+		if match.ShouldUpdateRankings() {
+			web.arena.SavedRankings, err = web.arena.Database.GetAllRankings()
+			if err != nil {
+				return err
+			}
+		} else {
+			web.arena.SavedRankings = []model.Ranking{}
+		}
+		web.arena.SavedMatch = match
+		web.arena.SavedMatchResult = matchResult
+		web.arena.ScorePostedNotifier.Notify()
+	case "substituteTeams":
+		args := struct {
+			Red1  int
+			Red2  int
+			Red3  int
+			Blue1 int
+			Blue2 int
+			Blue3 int
+		}{}
+		err := mapstructure.Decode(data, &args)
+		if err != nil {
+			return err
+		}
+		return web.arena.SubstituteTeams(args.Red1, args.Red2, args.Red3, args.Blue1, args.Blue2, args.Blue3)
+	case "toggleBypass":
+		station, ok := data.(string)
+		if !ok {
+			return fmt.Errorf("Failed to parse '%s' message.", messageType)
+		}
+		return web.arena.ToggleBypass(station)
+	case "startMatch":
+		args := struct {
+			MuteMatchSounds bool
+		}{}
+		err := mapstructure.Decode(data, &args)
+		if err != nil {
+			return err
+		}
+		web.arena.MuteMatchSounds = args.MuteMatchSounds
+		return web.arena.StartMatch()
+	case "abortMatch":
+		return web.arena.AbortMatch()
+	case "signalVolunteers":
+		web.arena.SignalVolunteers()
+	case "signalReset":
+		web.arena.SignalReset()
+	case "commitAndPost":
+		return web.commitPostAndLoadNextMatch()
+	case "discardResults":
+		return web.resetAndLoadNextMatch()
+	case "clearDeviceFaults":
+		return web.arena.Devices.ClearAllFaults()
+	case "setAudienceDisplay":
+		mode, ok := data.(string)
+		if !ok {
+			return fmt.Errorf("Failed to parse '%s' message.", messageType)
+		}
+		web.arena.SetAudienceDisplayMode(mode)
+	case "setAllianceStationDisplay":
+		mode, ok := data.(string)
+		if !ok {
+			return fmt.Errorf("Failed to parse '%s' message.", messageType)
+		}
+		web.arena.SetAllianceStationDisplayMode(mode)
+	case "startTimeout":
+		var timeoutSettings struct {
+			Description   string
+			NextMatchName string
+			DurationSec   float64
+		}
+		durationSec, ok := data.(float64)
+		if ok {
+			timeoutSettings.Description = defaultTimeoutDescription
+			timeoutSettings.DurationSec = durationSec
+		} else {
+			err := mapstructure.Decode(data, &timeoutSettings)
+			if err != nil || timeoutSettings.DurationSec == 0 {
+				return fmt.Errorf("Failed to parse '%s' message.", messageType)
+			}
+			if timeoutSettings.Description == "" {
+				timeoutSettings.Description = defaultTimeoutDescription
+			}
+		}
+		// A whole number of seconds, at least one and at most a day: anything else is a typing slip that would
+		// end the break at once or never.
+		if timeoutSettings.DurationSec < 1 || timeoutSettings.DurationSec > 24*60*60 {
+			return errors.New("A timeout lasts from 1 second to 24 hours.")
+		}
+		return web.arena.StartAdHocTimeout(
+			timeoutSettings.Description, timeoutSettings.NextMatchName, int(timeoutSettings.DurationSec),
+		)
+	case "setTimeoutDisplay":
+		var timeoutSettings struct {
+			Description   string
+			NextMatchName string
+		}
+		err := mapstructure.Decode(data, &timeoutSettings)
+		if err != nil {
+			return fmt.Errorf("Failed to parse '%s' message.", messageType)
+		}
+		if timeoutSettings.Description == "" {
+			timeoutSettings.Description = defaultTimeoutDescription
+		}
+		web.arena.SetTimeoutDisplay(timeoutSettings.Description, timeoutSettings.NextMatchName)
+	case "setTestMatchName":
+		if web.arena.CurrentMatch.Type != model.Test {
+			// Don't allow changing the name of a non-test match.
+			return nil
+		}
+		name, ok := data.(string)
+		if !ok {
+			return fmt.Errorf("Failed to parse '%s' message.", messageType)
+		}
+		web.arena.CurrentMatch.LongName = name
+		web.arena.MatchLoadNotifier.Notify()
+	default:
+		return fmt.Errorf("Invalid message type '%s'.", messageType)
+	}
+	return nil
 }
 
 // beginMatchFlow is called before committing a match or loading the next one, and refuses if either is under way:

@@ -56,18 +56,18 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
 	mux.HandleFunc("GET /api/state", s.stateHandler)
 	mux.HandleFunc("GET /api/events", s.eventsHandler)
-	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))
-	mux.HandleFunc("POST /api/cancel", s.guard(s.cancelHandler))
-	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
-	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
+	mux.HandleFunc("POST /api/mode", s.control(s.modeHandler))
+	mux.HandleFunc("POST /api/cancel", s.control(s.cancelHandler))
+	mux.HandleFunc("POST /api/confirm", s.control(s.confirmHandler))
+	mux.HandleFunc("POST /api/dismiss", s.control(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
 	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
-	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
-	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("POST /api/timer", s.control(s.timerPostHandler))
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
@@ -152,6 +152,23 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 		}
 		handler(w, r)
 	}
+}
+
+// control is guard for what changes the field. Without a field key it takes a sign-in: with an account that may change
+// the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
+func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
+	return s.guard(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
+		// With a key, guard has asked for it.
+		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
+			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote) {
+			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
+				"account that may, or allow this computer on the field computer: field app, Access")
+			return
+		}
+		handler(w, r)
+	})
 }
 
 // local keeps the setup, which holds passwords, to this computer.

@@ -1,9 +1,9 @@
 // Access by login: what a person's device may reach on the field network, decided by the account they sign in with.
 //
-// A device that joins the field devices' Wi-Fi is sent to a sign-in page this app serves (cmd/galaxia-field/welcome.go):
-// its name lookups are answered with this computer's address until it chooses. It signs in with an account of this
-// field, which Galaxia keeps and checks, or takes "Just use Wi-Fi", which is the internet and nothing of the field.
-// Somebody signed in to Galaxia from a device, in a browser or the phone app, has that device let in as well.
+// A device that joins the field devices' Wi-Fi is sent to a sign-in page this app serves (welcome.go in
+// cmd/galaxia-field): its name lookups are answered with this computer's address until it chooses. It signs in with an account of
+// this field, which Galaxia keeps and checks, or takes "Just use Wi-Fi", which is the internet and nothing of the
+// field. Somebody signed in to Galaxia from a device, in a browser or the phone app, has that device let in as well.
 //
 // What a sign-in opens is the robot, through the relay in robotrelay.go. What it never does:
 //   - It gives no role in Galaxia. An address can be taken over by another device on the same network, so Galaxia's
@@ -198,6 +198,8 @@ type LoginAccess struct {
 	taken map[string]time.Time
 	// Whom the panel signed out of a device Galaxia reported, by address: Galaxia's word does not bring them back.
 	refused map[string]string
+	// Computers that asked to change the field and may not: when each last did.
+	wanting map[string]time.Time
 	lastId  uint64
 	// Failed sign-ins by address.
 	failures map[string][]time.Time
@@ -219,7 +221,7 @@ type LoginAccess struct {
 
 func newAccess(controller *Controller) *LoginAccess {
 	access := &LoginAccess{controller: controller, passes: map[string]*accessPass{}, waiting: map[string]time.Time{},
-		taken: map[string]time.Time{}, refused: map[string]string{},
+		taken: map[string]time.Time{}, refused: map[string]string{}, wanting: map[string]time.Time{},
 		asked: map[string]time.Time{}, failures: map[string][]time.Time{}, pagePort: 80, securePort: 443,
 		signIns: make(chan struct{}, 4)}
 	access.relay = newRobotRelay(access)
@@ -301,8 +303,9 @@ func (access *LoginAccess) onFieldNetwork(ip string) bool {
 	return network != nil && parsed != nil && network.Contains(parsed)
 }
 
-// pass returns a copy of the sign-in of an address, or nil. Strict wants the device seen at the address now; otherwise a device
-// that has been quiet is given the benefit of the doubt. An address found on another device loses its sign-in.
+// pass returns a copy of the sign-in of an address, or nil. Strict wants the device seen at the address now; otherwise
+// a device that has been quiet is given the benefit of the doubt. An address found on another device loses its sign-
+// in.
 func (access *LoginAccess) pass(ip string, strict bool) *accessPass {
 	access.mutex.Lock()
 	current := access.passes[ip]
@@ -669,7 +672,7 @@ func (access *LoginAccess) GalaxiaLink(ctx context.Context, ip, cookie string) (
 // request come from this computer, so it is told which device it is for; it believes that because of the app's token.
 func (access *LoginAccess) fms(ctx context.Context, method, path, token, address string, body any) (int, []byte,
 	error) {
-	settings := access.controller.Profile.Fms
+	settings := access.controller.Profile.FmsAccess()
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -790,11 +793,13 @@ type galaxiaDevice struct {
 	LastSeenAt time.Time `json:"lastSeenAt"`
 }
 
-func (access *LoginAccess) takeGalaxiaDevices(ctx context.Context, passes []*accessPass) {
+// galaxiaDevices asks Galaxia for them, and says in plain words why it could not.
+func (access *LoginAccess) galaxiaDevices(ctx context.Context) (devices []galaxiaDevice, problem string) {
 	status, data, err := access.fms(ctx, http.MethodGet, "/api/v1/auth/devices",
-		access.controller.Profile.Fms.Token, "", nil)
-	problem := ""
-	var devices []galaxiaDevice
+		access.controller.Profile.FmsAccess().Token, "", nil)
+	var answer struct {
+		Devices []galaxiaDevice `json:"devices"`
+	}
 	switch {
 	case err != nil:
 		problem = "Galaxia FMS is not running, so nobody can sign in. Wi-Fi only still works."
@@ -802,9 +807,14 @@ func (access *LoginAccess) takeGalaxiaDevices(ctx context.Context, passes []*acc
 		problem = "This Galaxia FMS has no accounts yet: it needs the version that has them."
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		problem = "Galaxia FMS did not take the field app's token: make a new admin API token and put it on Setup."
-	case status != http.StatusOK || json.Unmarshal(data, &devices) != nil:
+	case status != http.StatusOK || json.Unmarshal(data, &answer) != nil:
 		problem = "Galaxia FMS did not say who is signed in."
 	}
+	return answer.Devices, problem
+}
+
+func (access *LoginAccess) takeGalaxiaDevices(ctx context.Context, passes []*accessPass) {
+	devices, problem := access.galaxiaDevices(ctx)
 	access.mutex.Lock()
 	access.fmsError = problem
 	access.mutex.Unlock()
@@ -933,8 +943,8 @@ func (access *LoginAccess) setPage(open bool, problem string) {
 
 // AccessRequest is one change from the panel.
 type AccessRequest struct {
-	// settings (On, Welcome, Robot, Hours), signout (Address), signoutall, exempt (Mac, Name), unexempt (Mac) or
-	// removekey (Key). Empty only reads.
+	// settings (On, Welcome, Robot, Hours), signout (Address), signoutall, exempt (Mac, Name), unexempt (Mac),
+	// removekey (Key) or control (Mac: that computer may change the field from now on). Empty only reads.
 	Action  string `json:"action"`
 	On      bool   `json:"on"`
 	Welcome bool   `json:"welcome"`
@@ -960,8 +970,10 @@ type AccessView struct {
 	RobotTeam int            `json:"robotTeam"`
 	Devices   []AccessDevice `json:"devices"`
 	Waiting   []AccessDevice `json:"waiting"`
-	Keys      []RobotKeyView `json:"keys"`
-	Log       []AccessEvent  `json:"log"`
+	// Computers that asked to change the field and may not.
+	Wanting []AccessDevice `json:"wanting"`
+	Keys    []RobotKeyView `json:"keys"`
+	Log     []AccessEvent  `json:"log"`
 }
 
 // AccessDevice is a device on the panel.
@@ -1033,6 +1045,10 @@ func (access *LoginAccess) Change(ctx context.Context, request AccessRequest) (*
 		if err := access.relay.removeKey(request.Key); err != nil {
 			return nil, err
 		}
+	case "control":
+		if err := access.letControl(ctx, request.Mac); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, fmt.Errorf("unknown action %q", request.Action)
 	}
@@ -1065,7 +1081,8 @@ func (access *LoginAccess) view() *AccessView {
 	own, _, _ := profile.fieldAddressing()
 	view := &AccessView{Settings: settings, Hours: int(settings.duration() / time.Hour), Address: own,
 		Names: []string{FieldLocalName, FieldName}, RobotTeam: profile.RobotRadio.TeamNumber, Problems: []string{},
-		Devices: []AccessDevice{}, Waiting: []AccessDevice{}, Log: []AccessEvent{}, Keys: access.relay.keyViews()}
+		Devices: []AccessDevice{}, Waiting: []AccessDevice{},
+		Wanting: []AccessDevice{}, Log: []AccessEvent{}, Keys: access.relay.keyViews()}
 	_, err := access.relay.gate()
 	view.RobotOpen = err == nil
 	if err != nil {
@@ -1084,20 +1101,28 @@ func (access *LoginAccess) view() *AccessView {
 			view.Waiting = append(view.Waiting, AccessDevice{Address: address})
 		}
 	}
+	for address, at := range access.wanting {
+		if time.Since(at) < 10*time.Minute {
+			view.Wanting = append(view.Wanting, AccessDevice{Address: address})
+		}
+	}
 	for i := len(access.log) - 1; i >= 0 && len(view.Log) < 50; i-- {
 		view.Log = append(view.Log, access.log[i])
 	}
 	pageError, fmsError := access.pageError, access.fmsError
 	access.mutex.Unlock()
-	for i := range view.Waiting {
-		view.Waiting[i].Mac = access.macOf(view.Waiting[i].Address)
-		view.Waiting[i].Device = Vendor(view.Waiting[i].Mac)
+	for _, devices := range [][]AccessDevice{view.Waiting, view.Wanting} {
+		for i := range devices {
+			devices[i].Mac = access.macOf(devices[i].Address)
+			devices[i].Device = Vendor(devices[i].Mac)
+		}
 	}
 	byAddress := func(a, b AccessDevice) int {
 		return bytes.Compare(net.ParseIP(a.Address).To16(), net.ParseIP(b.Address).To16())
 	}
 	slices.SortFunc(view.Devices, byAddress)
 	slices.SortFunc(view.Waiting, byAddress)
+	slices.SortFunc(view.Wanting, byAddress)
 	if settings.On {
 		for _, problem := range append([]string{pageError, fmsError}, access.relay.problems()...) {
 			if problem != "" {

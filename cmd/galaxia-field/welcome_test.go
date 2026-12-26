@@ -158,6 +158,8 @@ func TestOtherPagesCannotSignADeviceIn(t *testing.T) {
 	assert.Empty(t, response.Cookies())
 	assert.Equal(t, http.StatusSeeOther,
 		visit{method: "POST", path: "/signin", origin: "http://galaxiafms.local", form: form}.do(handler).StatusCode)
+	assert.Equal(t, "same-origin", visit{path: "/"}.do(handler).Header.Get("Referrer-Policy"),
+		"with no-referrer the page's own forms come without their origin, and are refused")
 	assert.Equal(t, "DENY", visit{path: "/"}.do(handler).Header.Get("X-Frame-Options"))
 }
 

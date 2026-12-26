@@ -81,7 +81,7 @@ func (field *accessField) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeTestJson(w, http.StatusOK, map[string]any{"account": account})
 	case "GET /api/v1/auth/devices":
-		writeTestJson(w, http.StatusOK, field.devices)
+		writeTestJson(w, http.StatusOK, map[string]any{"devices": field.devices})
 	default:
 		http.NotFound(w, r)
 	}
@@ -576,5 +576,40 @@ func TestRobotKeysAreKeptAndCounted(t *testing.T) {
 		assert.False(t, loaded.owned(key.Public, "noa"))
 		assert.False(t, hosts[key.Host])
 		hosts[key.Host] = true
+	}
+}
+
+func TestWhoMayChangeTheField(t *testing.T) {
+	field, controller, access := newAccessField(t)
+	ctx := context.Background()
+	field.accounts["tech"] = accessAccount{Username: "tech", Permissions: []string{permFieldMode}}
+	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	require.Len(t, access.view().Wanting, 1)
+	signIn(t, access, accessLaptop, "dana")
+	assert.False(t, access.MayChangeField(ctx, accessLaptop), "the account may not")
+	signIn(t, access, accessLaptop, "tech")
+	assert.True(t, access.MayChangeField(ctx, accessLaptop))
+	assert.False(t, access.MayChangeField(ctx, accessPhone))
+	assert.False(t, access.MayChangeField(ctx, "8.8.8.8"))
+
+	// Signed in to Galaxia itself, with access by login off.
+	controller.Profile.Access.On = false
+	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	field.devices = []galaxiaDevice{{accessAccount: field.accounts["tech"], Address: accessLaptop, LastSeenAt: time.Now()}}
+	assert.True(t, access.MayChangeField(ctx, accessLaptop))
+	field.devices[0].LastSeenAt = time.Now().Add(-time.Hour)
+	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	controller.Profile.Fms.Url = "http://127.0.0.1:1"
+	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+
+	// Allowed on the panel, which keeps what the map says of the computer otherwise.
+	mac := field.macs[accessLaptop]
+	require.NoError(t, controller.Profile.SetDeviceAccess(mac, &Access{Name: "Pit laptop", Galaxia: "read-only"}))
+	view, err := access.Change(ctx, AccessRequest{Action: "control", Mac: mac})
+	require.NoError(t, err)
+	assert.Equal(t, Access{Name: "Pit laptop", Galaxia: "read-only", FieldApp: "control"},
+		*controller.Profile.NetworkRules().Devices[mac])
+	for _, device := range view.Wanting {
+		assert.NotEqual(t, accessLaptop, device.Address)
 	}
 }

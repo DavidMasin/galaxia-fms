@@ -71,6 +71,11 @@
       device.device || "A device", [device.address, device.mac].filter(Boolean).join(" · "), "",
       device.mac ? el("button", { class: "btn small", onclick: () => exempt(device) }, "Never ask this one") : null)),
       "No device is waiting.");
+    $("#access-wanting-part").classList.toggle("hidden", !view.wanting.length);
+    list("#access-wanting", view.wanting.map((device) => row(device.device || "A computer",
+      [device.address, device.mac].filter(Boolean).join(" · "), "",
+      device.mac ? el("button", { class: "btn small", onclick: () => change({ action: "control", mac: device.mac },
+        "It may change the field from now on") }, "Let it, from now on") : null)), "");
     const exempted = Object.entries(view.settings.noSignIn || {}).sort((a, b) => a[1].localeCompare(b[1]));
     list("#access-exempt", exempted.map(([mac, name]) => row(name, mac, "",
       el("button", { class: "btn small", onclick: () => change({ action: "unexempt", mac }) }, "Ask it to sign in"))),
@@ -102,7 +107,7 @@
     const settings = view.settings;
     const [on, onRow] = check("Sign-in page on", settings.on);
     const [welcome, welcomeRow] = check("Open it by itself on a device that joins the Wi-Fi", settings.welcome);
-    const [robot, robotRow] = check("Accounts that may, reach the robot from the field network", settings.robot);
+    const [robot, robotRow] = check("Let accounts that may reach the robot do so from the field network", settings.robot);
     const hours = el("input", { type: "number", min: 1, max: 168, value: view.hours, oninput: () => { dirty = true; } });
     $("#access-settings").replaceChildren(
       el("div", { class: "setup-card" },

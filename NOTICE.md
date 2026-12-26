@@ -9,6 +9,12 @@ system written by Team 254 (Patrick Fairbank and contributors).
   restricts redistribution of modifications. Read it before reusing this code.
 - Galaxia FMS is not affiliated with or endorsed by Team 254 or by FIRST.
 
+## Libraries of note
+
+The field app contains [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT licence) and the network stack of
+[gVisor](https://gvisor.dev) (Apache License 2.0), for robot keys. WireGuard is a registered trademark of Jason A.
+Donenfeld.
+
 ## What Galaxia changes
 
 Galaxia keeps Cheesy Arena's match control, driver station communication, network configuration, scheduling,

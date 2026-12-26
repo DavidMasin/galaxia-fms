@@ -70,7 +70,8 @@ func (page *welcome) routes() http.Handler {
 		header.Set("Cache-Control", "no-store")
 		header.Set("X-Frame-Options", "DENY")
 		header.Set("X-Content-Type-Options", "nosniff")
-		header.Set("Referrer-Policy", "no-referrer")
+		// Not no-referrer: a browser then sends "Origin: null" with the page's own forms, which are refused below.
+		header.Set("Referrer-Policy", "same-origin")
 		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; "+
 			"img-src 'self' data:; form-action http:; frame-ancestors 'none'; base-uri 'none'")
 		if !page.isOurs(r) {

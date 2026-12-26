@@ -201,9 +201,10 @@ func TestApiTokens(t *testing.T) {
 	assert.NotContains(t, []int{401, 403}, recorder.Code)
 
 	response := decodeJson(t, web.request("GET", whoAmIRoute, "", bearer(readToken)))
-	assert.Equal(
-		t, map[string]any{"name": "Stream overlay", "role": "read-only", "token": true}, response["identity"],
-	)
+	assert.Equal(t, map[string]any{
+		"name": "Stream overlay", "role": "read-only", "token": true, "permissions": []any{"view", "internet"},
+	}, response["identity"])
+	assert.Nil(t, response["account"])
 
 	// A token that is wrong, cut short or revoked is nobody. A session cookie beside it does not rescue it.
 	for _, wrong := range []string{"", "gfms_", readToken[:len(readToken)-2], readToken + "A", "not-a-token"} {
@@ -256,7 +257,10 @@ func TestLoginAndLogout(t *testing.T) {
 	session := map[string]string{"Cookie": strings.SplitN(cookie, ";", 2)[0]}
 	assert.Equal(t, 200, web.request("GET", adminPage, "", session).Code)
 	response := decodeJson(t, web.request("GET", whoAmIRoute, "", session))
-	assert.Equal(t, map[string]any{"name": "Anna", "role": "admin", "token": false}, response["identity"])
+	who := response["identity"].(map[string]any)
+	assert.Equal(t, []any{"Anna", "admin", false}, []any{who["name"], who["role"], who["token"]})
+	assert.Len(t, who["permissions"], len(model.Permissions))
+	assert.Equal(t, "Anna", response["account"].(map[string]any)["username"])
 
 	// The login page only sends people on to this server.
 	for _, redirect := range []string{"https://example.com/", "//example.com/", "example.com", "javascript:alert(1)"} {
@@ -311,19 +315,38 @@ func TestLoginThrottle(t *testing.T) {
 	start := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	for i := 0; i < loginFailureLimit; i++ {
 		assert.False(t, throttle.blocked("a", start))
-		throttle.failed("a", start.Add(time.Duration(i)*time.Second))
+		throttle.failed("a", "", start.Add(time.Duration(i)*time.Second))
 	}
 	assert.True(t, throttle.blocked("a", start.Add(30*time.Second)))
 	assert.False(t, throttle.blocked("b", start.Add(30*time.Second)))
 	assert.True(t, throttle.blocked("a", start.Add(59*time.Second)))
 	// The first failure has aged out, so one more try is allowed.
 	assert.False(t, throttle.blocked("a", start.Add(60*time.Second)))
-	throttle.failed("a", start.Add(60*time.Second))
+	throttle.failed("a", "", start.Add(60*time.Second))
 	assert.True(t, throttle.blocked("a", start.Add(60*time.Second)))
-	throttle.succeeded("a")
+	throttle.succeeded("a", "")
 	assert.False(t, throttle.blocked("a", start.Add(60*time.Second)))
+	// Many addresses guessing at one account wait too, a little longer each time but never for good; an address the
+	// account has logged in from does not wait, and nor does another account.
+	throttle = loginThrottle{}
+	throttle.succeeded("home", "Anna")
+	for i := range accountFailureLimit {
+		assert.False(t, throttle.accountBlocked("anna", "x", start))
+		throttle.failed(fmt.Sprint("guess", i), "anna", start)
+	}
+	assert.True(t, throttle.accountBlocked("ANNA", "x", start))
+	assert.False(t, throttle.accountBlocked("anna", "x", start.Add(time.Second)))
+	assert.False(t, throttle.accountBlocked("anna", "home", start))
+	assert.False(t, throttle.accountBlocked("anna", "127.0.0.1", start))
+	assert.False(t, throttle.accountBlocked("sam", "x", start))
+	for i := range 40 {
+		throttle.failed(fmt.Sprint("more", i), "anna", start)
+	}
+	assert.True(t, throttle.accountBlocked("anna", "x", start.Add(accountMaxWait-time.Second)))
+	assert.False(t, throttle.accountBlocked("anna", "x", start.Add(accountMaxWait)))
 	// Addresses that stopped trying are forgotten.
-	throttle.failed("c", start)
+	throttle = loginThrottle{}
+	throttle.failed("c", "", start)
 	assert.False(t, throttle.blocked("c", start.Add(2*time.Minute)))
 	assert.Empty(t, throttle.failures)
 }

@@ -53,7 +53,7 @@ the same code, and each one shows up on its own.
    Monitor and the Pi's log say so too). Press **Approve**. The device reconnects by itself, now approved.
 2. Bind it. In the field app, **Automation** turns a channel into game logic in a couple of clicks ("count game
    pieces" for `count`, "start button" for `button`, and so on). Or bind by hand on the FMS at **Setup → Bindings**.
-3. **Identify** on the Devices page blinks the ESP32's own LED (a Pi writes it in its log), so you know which
+3. **Setup → Field electronics** adds it step by step and gives each part its job. **Identify** on the Devices page blinks the ESP32's own LED (a Pi writes it in its log), so you know which
    board is which.
 
 ## ESP32

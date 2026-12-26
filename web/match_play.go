@@ -40,7 +40,7 @@ type MatchPlayList []MatchPlayListItem
 
 // Shows the match play control interface.
 func (web *Web) matchPlayHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermRunMatches) {
 		return
 	}
 
@@ -69,7 +69,7 @@ func (web *Web) matchPlayHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template containing the list of matches.
 func (web *Web) matchPlayMatchLoadHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermRunMatches) {
 		return
 	}
 
@@ -120,7 +120,7 @@ func (web *Web) matchPlayMatchLoadHandler(w http.ResponseWriter, r *http.Request
 
 // The websocket endpoint for the match play client to send control commands and receive status updates.
 func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermRunMatches) {
 		return
 	}
 
@@ -161,6 +161,7 @@ func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request
 		}
 
 		web.withArena(ws, func() {
+			web.auditCommand(r, "match", messageType, data)
 			switch messageType {
 			case "loadMatch":
 				args := struct {

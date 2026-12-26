@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/websocket"
@@ -59,11 +60,16 @@ type devicesPageState struct {
 	Drivers    []device.OutputDriver  `json:"drivers"`
 	Virtual    []virtualDeviceView    `json:"virtual"`
 	Mqtt       devicesPageMqtt        `json:"mqtt"`
+	// What each channel is used for, by device.
+	Jobs       map[string][]device.InstalledJob `json:"jobs"`
+	MatchBusy  bool                             `json:"matchBusy"` // A match is about to start or running.
+	OutputsOff bool                             `json:"outputsOff"`
+	Motion     deviceMotion                     `json:"motion"`
 }
 
 // Shows the Devices page.
 func (web *Web) devicesPageGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	web.renderDevicesPage(w, "templates/setup_devices.html")
@@ -87,7 +93,7 @@ func (web *Web) renderDevicesPage(w http.ResponseWriter, page string) {
 
 // Returns everything the device pages show.
 func (web *Web) devicesPageStateHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	writeJson(w, http.StatusOK, web.devicesPageState(r.Host))
@@ -100,6 +106,13 @@ func (web *Web) devicesPageState(requestHost string) devicesPageState {
 		Devices: manager.Devices(), Faults: manager.Faults(), Drivers: manager.OutputDrivers(),
 		Mqtt: web.devicesPageMqtt(requestHost),
 	}
+	var err error
+	if state.Jobs, err = web.arena.DeviceJobs(); err != nil {
+		log.Printf("Devices page: the lighting could not be read: %v", err)
+	}
+	state.MatchBusy = web.arena.MatchState == field.Countdown || web.arena.MatchState == field.InMatch
+	state.OutputsOff = manager.OutputsOff()
+	state.Motion = web.motionState()
 	clients := make(map[string]int)
 	for _, info := range state.Devices {
 		for transport := range info.Presence {
@@ -200,7 +213,7 @@ func localIpv4Addresses() []string {
 // The feed of the device pages: the full state on connecting, every device event as it happens, and the full state
 // again soon after anything but an input or output changed, and every few seconds regardless.
 func (web *Web) devicesPageWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	ws, err := websocket.NewWebsocket(w, r)
@@ -294,7 +307,7 @@ func (web *Web) writeDevicesPageResult(w http.ResponseWriter, id string, err err
 // Creates a device on an operator's behalf. The token is in this response and nowhere else, ever: only its hash is
 // stored.
 func (web *Web) deviceCreateHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	var request struct {
@@ -316,7 +329,7 @@ func (web *Web) deviceCreateHandler(w http.ResponseWriter, r *http.Request) {
 
 // Gives an approved device a new token, shown once like a new device's.
 func (web *Web) deviceTokenHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	id := r.PathValue("id")
@@ -332,7 +345,7 @@ func (web *Web) deviceTokenHandler(w http.ResponseWriter, r *http.Request) {
 // deviceActionHandler returns the handler of one action on one device that needs nothing but the device's id.
 func (web *Web) deviceActionHandler(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !web.userIsAdmin(w, r) {
+		if !web.userMay(w, r, model.PermDevices) {
 			return
 		}
 		id := r.PathValue("id")
@@ -366,7 +379,7 @@ func (web *Web) deviceActionHandler(action string) http.HandlerFunc {
 
 // Changes what the operator says about a device: its name, notes, and whether a match needs it.
 func (web *Web) deviceSettingsHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	var request struct {
@@ -394,7 +407,7 @@ func (web *Web) deviceSettingsHandler(w http.ResponseWriter, r *http.Request) {
 
 // Clears every fault that can be cleared, and says why the others cannot.
 func (web *Web) devicesClearFaultsHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	if err := web.arena.Devices.ClearAllFaults(); err != nil {
@@ -406,7 +419,7 @@ func (web *Web) devicesClearFaultsHandler(w http.ResponseWriter, r *http.Request
 
 // Sends a command to an output by hand. The body is the command, as docs/devices.md writes it.
 func (web *Web) deviceOutputTestHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	var command device.Command
@@ -419,7 +432,7 @@ func (web *Web) deviceOutputTestHandler(w http.ResponseWriter, r *http.Request) 
 
 // Ends a test of an output and clears it.
 func (web *Web) deviceOutputEndTestHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	ref := device.ChannelRef{Device: r.PathValue("id"), Channel: r.PathValue("channel")}

@@ -52,3 +52,7 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 # The cameras page test in a browser.
 node_modules/
 /camera/browser/test-results/
+/firmware/
+
+# The API token Galaxia leaves for the field app, beside the database.
+field-app.token

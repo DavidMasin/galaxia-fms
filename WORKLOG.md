@@ -3456,3 +3456,44 @@ FMS; nothing loud or moving at the start.
 in a browser.
 **Not checked:** any real board, Wi-Fi, network cable, LEDs, displays, sensors, motors, the cases. The list is in
 `field-devices/kits/README.md`. The firmware image in `firmware/images` adds 0.9 MB each time it is built again.
+
+## 2026-12-26, night: field electronics are easy to add
+
+David asked for this, thinking of every feature he might need. The new page **Setup → Field electronics** adds a device
+step by step (find it, see it blink, name and place it, choose its jobs, try it), says in plain words what is wrong
+with one and what to do, checks the whole field before an event, replaces a broken board by a new one, copies a
+device's jobs to the next station, shows a map, prints labels and updates firmware over the network. The iPhone app
+gets the same through `/api/v1/devices`. The technical Devices, Bindings and Lighting pages stay, and show the same
+settings.
+
+**Decided:** nothing is let in by itself. Testing an output by hand ends after 30 seconds and is refused in a match;
+jobs cannot be changed in a match. During the field check the start and other field buttons do nothing, but stops and
+aborts always work. Moving parts are kept still after a stop and after each start of the FMS until a person lets them
+move, and a relay never "holds" through a stop. Phones cannot start or stop anything. A replaced device is forgotten. Firmware files are served
+without a login, as boards have none. A device's history is kept in memory only.
+
+**Checked** in Chromium at desktop and phone size with simulated devices, and with a stand-in for a board over real
+MQTT: found, blinked, given its job, checked, a moving part held and let go, a new key accepted, replaced by another.
+**Not checked:** real boards, a real firmware update, a real phone.
+
+## 2026-12-26: Accounts of each field, and the API the app signs in with
+
+David asked for accounts that the field manages, different on each field, for the iPhone app to do everything with.
+Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) explains them.
+
+**Decided:**
+- The first account is made on the field's own computer, or with a code shown there. Anybody on the Wi-Fi could otherwise
+  take the field.
+- It turns logins on for control and leaves watching open, with a switch to leave everything open as before. Fields that
+  have users or an admin password already keep working as they did.
+- Seven roles made of permissions. Every role that works on the field may stop robots; a scorer could not before.
+- What is open closes when an account loses its access. Nobody is signed out by time during a match.
+- The app reaches the field app through the FMS, from a written list of routes, so there is one sign-in.
+- Restoring a backup keeps the accounts of the field.
+- The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
+
+**Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
+have to be told to trust each field.
+
+**Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
+from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.

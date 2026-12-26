@@ -212,9 +212,7 @@ func (m *Manager) adoptDevices(stored map[string]*device) *adoption {
 				changes.unapproved[id] = "the restored database does not have it, so it has to be approved again"
 			}
 		default:
-			for _, channel := range sortedKeys(dev.outputs) {
-				m.sendOutput(id, channel, nil)
-			}
+			m.clearOutputs(id)
 			changes.forgotten = append(changes.forgotten, id)
 			if wasApproved {
 				changes.unapproved[id] = "the restored database does not have it"

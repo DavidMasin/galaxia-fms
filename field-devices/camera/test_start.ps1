@@ -39,8 +39,10 @@ Write-Output 'ok: it starts with Windows'
 $before = Worker
 Stop-Process -Id $before -Force
 Within 20 'it comes back after it was ended by force' { (Answers) -and (Worker) -ne $before }
-Stop-Process -Name galaxia-stream -Force
-Within 20 'so does the livestream program' { (Streams) -eq 1 }
+# One that ended is still listed for a moment.
+$before = (Get-Process galaxia-stream).Id
+Stop-Process -Id $before -Force
+Within 25 'so does the livestream program' { (Streams) -eq 1 -and (Get-Process galaxia-stream).Id -ne $before }
 
 # As at the next sign-in, while it runs already.
 Start-It "$installed\galaxia-camera.exe"

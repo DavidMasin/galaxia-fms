@@ -158,6 +158,7 @@ function drawStream() {
   });
   byId("test-results").hidden = state.obs.streaming;
   byId("test-everything").hidden = state.obs.streaming;
+  byId("test-running").hidden = state.obs.streaming;
   byId("test-everything").disabled = !state.ready || !!test.running;
   byId("test-running").textContent = test.running ? "Trying: " + test.running + ". This takes about a minute, and nobody sees it." :
     test.results.length ? "What the last check found:" : "";

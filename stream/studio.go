@@ -68,6 +68,7 @@ type Studio struct {
 	chapters      streamChapters // Of the stream that runs, or of the last one.
 	test          selfTest
 	replayFile    string       // The last one that OBS saved.
+	removedFile   string       // The recording of the last test, which is gone.
 	overlays      atomic.Int32 // The overlay pages that OBS has open.
 	activity      activityLog
 	follow        *receiver

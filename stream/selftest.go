@@ -274,6 +274,9 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 	if err := removeSoon(longestHeld, file, replay); err != nil {
 		return append(results, check{"note", "A recording was made, but it could not be removed: " + err.Error() + "."})
 	}
+	studio.lock.Lock()
+	studio.removedFile = file
+	studio.lock.Unlock()
 	return append(results, check{"good", "A recording was made, and removed again."})
 }
 

@@ -294,6 +294,9 @@ func (studio *Studio) State() State {
 		Fms:   fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
 		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
+	if status.LastFile == studio.removedFile {
+		state.Obs.LastFile = ""
+	}
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs
 	}

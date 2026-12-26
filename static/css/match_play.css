@@ -20,6 +20,9 @@
 .match-main > .alert {
   margin: 0;
 }
+#fieldNotes:empty {
+  display: none;
+}
 [data-side="0"] {
   --side: var(--alliance-0-color, #777);
 }

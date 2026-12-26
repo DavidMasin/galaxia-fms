@@ -65,6 +65,12 @@ they are. A field without any takes those in the backup.
 Passwords and tokens travel over plain HTTP inside the field's network. The Wi-Fi's own password is what keeps others
 from reading them, so do not use a password here that you use elsewhere.
 
+A program on the field's own computer that passes requests on from elsewhere, such as a tunnel, must add
+`X-Forwarded-For` to them. One that hides it and asks for `localhost:8080` looks like somebody sitting at the field.
+
+While watching is open, a camera program may also report its cameras without a login, so that recordings keep working:
+somebody on the network could make the cameras page list a camera that is not there.
+
 ## For programs
 
 [openapi.yaml](openapi.yaml) describes the routes under `/api/v1/auth`, `/api/v1/accounts`, `/api/v1/invites`,

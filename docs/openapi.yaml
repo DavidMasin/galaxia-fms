@@ -2416,6 +2416,257 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "502": {$ref: "#/components/responses/Error"}
+  /api/v1/automations:
+    get:
+      summary: What the field does by itself, and how it stands
+      description: >
+        Every automation in words, whether it runs, when it last started; the moving parts and what keeps them still; the
+        field checks before a match; and the messages for the people running the field. The events automation.*, motion.*,
+        outputs.off and field.* say when to ask again.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/log:
+    get:
+      summary: What the automations did lately, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200":
+          description: The log
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [seq, time, kind, text]
+                      properties:
+                        seq: {type: integer}
+                        time: {type: string, format: date-time}
+                        kind: {type: string, enum: [started, step, done, ended, failed, skipped, person]}
+                        automation: {type: string}
+                        name: {type: string}
+                        text: {type: string}
+                        phase: {type: string}
+                        matchTime: {type: number}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/pause:
+    post:
+      summary: Pause every automation
+      description: >
+        Ends the ones that run and starts no more until resumed. Needs the stop, run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/resume:
+    post:
+      summary: Let the automations go on
+      description: >
+        Needs the run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/run:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Start an automation
+      description: >
+        As if its button was pressed. Needs the run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/end:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: End an automation that is running
+      description: >
+        What it moved stops. Needs the stop, run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/on:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Switch an automation on
+      description: >
+        Needs the devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/off:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Switch an automation off
+      description: >
+        Needs the devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/outputs:
+    post:
+      summary: Switch every output off, or let them work again
+      description: >
+        Every lamp, sound and motor of the field devices goes off and stays off. Stops go on working. Switching off needs
+        the stop, run_matches or devices permission; back on, run_matches or devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ["off"]
+              properties:
+                "off": {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/signal:
+    post:
+      summary: Tell the people around the field
+      description: >
+        volunteers may enter, field_reset (it is safe for everyone), or field_closed again. Not while a match is in
+        progress. Needs the run_matches, referee or devices permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signal]
+              properties:
+                signal: {type: string, enum: [volunteers, field_reset, field_closed]}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/dismiss:
+    post:
+      summary: Put a message away
+      description: >
+        On every page and app. seq 0 puts all of them away. Needs the stop, run_matches or devices permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seq]
+              properties:
+                seq: {type: integer}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/checks/{id}/ignore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Ignore a field check for this match
+      description: >
+        It counts again with the next match. Needs the run_matches or devices permission.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ignore: {type: boolean, default: true}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -2962,3 +3213,94 @@ components:
         added: {type: string, format: date-time}
         version: {type: string}
         project: {type: string}
+    FieldControl:
+      type: object
+      required: [game, profile, revision, paused, lock, outputsOff, movingParts, automations, checks, notices,
+        matchState, match, volunteers, safeToEnter]
+      properties:
+        game: {type: string}
+        profile: {type: string, description: The field profile in force}
+        revision: {type: integer, description: Changes when what is set up does}
+        paused: {type: boolean}
+        broken: {type: string, description: Why the automations stopped working; matches go on without them}
+        loadError: {type: string}
+        stop: {type: string, description: The stop that is pressed now}
+        lock:
+          description: Why moving parts are kept still until somebody allows them to move (/device-motion/allow)
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [reason, since, active]
+              properties:
+                reason: {type: string}
+                since: {type: string, format: date-time}
+                active: {type: boolean, description: "Its cause is still there, so it cannot be lifted yet"}
+        outputsOff: {type: boolean}
+        movingParts:
+          type: array
+          description: Hold one with /devices/{device}/channels/{channel}/move
+          items:
+            type: object
+            required: [device, channel, name, type, during, onStop, maxOnMs, online, moving, level, held, noTimeout]
+            properties:
+              device: {type: string}
+              channel: {type: string}
+              name: {type: string}
+              type: {type: string}
+              during: {type: string, enum: [match, any]}
+              onStop: {type: string, enum: ["off", hold]}
+              maxOnMs: {type: integer}
+              online: {type: boolean}
+              moving: {type: boolean}
+              level: {type: number}
+              held: {type: boolean}
+              blocked: {type: string, description: Why it is kept still although something asks it to move}
+              noTimeout: {type: boolean, description: "Its board does not turn it off by itself, so only a person moves it"}
+        automations:
+          type: array
+          items:
+            type: object
+            required: [id, name, "off", button, broken, running, steps, count, failed, when, conditions, does, moves]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              "off": {type: boolean}
+              button: {type: boolean, description: Offer a button for it}
+              broken: {type: boolean, description: It has mistakes and does not run}
+              running: {type: boolean}
+              step: {type: integer}
+              steps: {type: integer}
+              count: {type: integer}
+              lastTime: {type: string, format: date-time}
+              lastText: {type: string}
+              failed: {type: boolean}
+              when: {type: string, description: In words}
+              conditions: {type: array, items: {type: string}}
+              does: {type: array, items: {type: string}, description: Its steps in words}
+              moves: {type: boolean, description: It moves something}
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, name, ok, onlyWarn, ignored]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              ok: {type: boolean}
+              problem: {type: string}
+              onlyWarn: {type: boolean, description: It does not keep a match from starting}
+              ignored: {type: boolean}
+        notices:
+          type: array
+          items:
+            type: object
+            required: [seq, time, text, warning]
+            properties:
+              seq: {type: integer}
+              time: {type: string, format: date-time}
+              text: {type: string}
+              warning: {type: boolean}
+        matchState: {type: string}
+        match: {type: string}
+        volunteers: {type: boolean, description: Volunteers may enter}
+        safeToEnter: {type: boolean}

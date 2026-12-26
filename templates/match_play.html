@@ -46,6 +46,8 @@ UI for controlling match play and viewing team connection and field status.
       <ul id="deviceFaultList" class="mb-0 mt-1 small"></ul>
     </div>
     <div class="alert alert-warning py-2 d-none" data-cameras-warning></div>
+    {{/* Under the match controls, so that a note never moves them. */}}
+    <div id="fieldNotes"></div>
     <div class="station-panels">
       <div class="station-panel" data-side="1">
         {{template "matchPlayHeadings" 1}}
@@ -222,6 +224,7 @@ UI for controlling match play and viewing team connection and field status.
   const accessPointKeepsTeams = {{.EventSettings.ApKeepTeams}};
 </script>
 <script src="/static/js/match_play.js"></script>
+<script src="/static/js/field_notes.js"></script>
 <script src="/static/js/cameras.js"></script>
 {{end}}
 {{define "matchPlayHeadings"}}

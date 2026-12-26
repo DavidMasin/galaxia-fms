@@ -569,6 +569,15 @@ func (c *compiler) fieldAction(binding *inputBinding, known bool) {
 	switch action.Field {
 	case ActionEStop, ActionAStop, ActionFieldStop:
 		binding.kind = actionStop
+		if manifest := c.env.Manifests[def.Device]; manifest != nil {
+			if channel := manifest.Channel(def.Channel); manifest.SDK == PhoneSDK {
+				c.add(def.ID, true, "%q is a phone or tablet: it sleeps and loses the Wi-Fi, so never let it be the only stop",
+					def.Device)
+			} else if channel != nil && !channel.Safety {
+				c.add(def.ID, true, "%q is not a safety channel: a broken wire looks like a button nobody presses. Use a "+
+					"normally closed button on a safety channel, which stops when its wire breaks", def.Channel)
+			}
+		}
 		if action.Field == ActionFieldStop {
 			if action.Station != "" {
 				fail("field_stop stops the whole field; it takes no station")

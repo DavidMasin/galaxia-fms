@@ -727,12 +727,13 @@ function openRecipe(recipe) {
     let input;
     switch (need.kind) {
       case "device_channel": {
-        const channels = (options.channels || []).filter((channel) => !need.types || need.types.includes(channel.type));
+        const channels = (options.channels || []).filter((channel) =>
+          (!need.types || need.types.includes(channel.type)) && (!need.safety || channel.safety));
         input = select(channels.map((channel) => ({
-          id: JSON.stringify({ device: channel.device, channel: channel.channel, type: channel.type }),
+          id: JSON.stringify({ device: channel.device, channel: channel.channel, type: channel.type, safety: channel.safety }),
           name: `${channel.deviceName} · ${channel.name} (${channel.type})${channel.online ? "" : ", offline"}`,
         })), (value) => { answers[need.id] = value ? JSON.parse(value) : null; refresh(); },
-        channels.length ? null : "No approved device has such an input yet");
+        channels.length ? null : need.safety ? "No approved device has a safety channel yet" : "No approved device has such an input yet");
         break;
       }
       case "score_element": {

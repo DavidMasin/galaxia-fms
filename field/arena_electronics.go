@@ -254,7 +254,7 @@ func (arena *Arena) CopyDeviceJobs(from, to string, mirror bool) ([]string, erro
 // PlanDeviceReplacement says which channel of a new device would take over from each one of the old device that has
 // something to do.
 func (arena *Arena) PlanDeviceReplacement(oldID, newID string) ([]device.ChannelSwap, error) {
-	used, err := arena.Lighting.ChannelsOf(oldID)
+	used, err := arena.channelsInUse(oldID)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +268,22 @@ func (arena *Arena) PlanDeviceReplacement(oldID, newID string) ([]device.Channel
 	return arena.Devices.PlanReplacement(oldID, newID, used)
 }
 
+// channelsInUse returns the channels of a device that the lighting and the automations use; the bindings are the device
+// manager's own.
+func (arena *Arena) channelsInUse(deviceID string) ([]string, error) {
+	used, err := arena.Lighting.ChannelsOf(deviceID)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := arena.Automation.ChannelsOf(deviceID)
+	for _, channel := range moved {
+		if !slices.Contains(used, channel) {
+			used = append(used, channel)
+		}
+	}
+	return used, err
+}
+
 // ReplaceDevice lets a new device take over from an old one, with its name, its place and its jobs in every game and
 // field profile, and forgets the old one. If the old one is repaired and connects again, it is a new device.
 func (arena *Arena) ReplaceDevice(oldID, newID string, channels map[string]string) error {
@@ -278,7 +294,7 @@ func (arena *Arena) ReplaceDevice(oldID, newID string, channels map[string]strin
 	if err != nil {
 		return err
 	}
-	used, err := arena.Lighting.ChannelsOf(oldID)
+	used, err := arena.channelsInUse(oldID)
 	if err != nil {
 		return err
 	}
@@ -293,6 +309,9 @@ func (arena *Arena) ReplaceDevice(oldID, newID string, channels map[string]strin
 		return err
 	}
 	if err = arena.Lighting.MoveDevice(arena.Game, oldID, newID, to); err != nil {
+		return err
+	}
+	if err = arena.Automation.MoveDevice(arena.Game, oldID, newID, to); err != nil {
 		return err
 	}
 	if virtual := arena.DeviceVirtual.Device(oldID); virtual != nil {

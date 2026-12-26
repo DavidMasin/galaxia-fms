@@ -1,0 +1,14 @@
+title: Tell me when a sensor is stuck
+group: Watching over it
+description: Tells the scorekeeper when a sensor stays on far longer than it should, such as a beam with a ball stuck in it.
+fields:
+  - { id: input, kind: input, label: Sensor, types: [digital] }
+  - { id: seconds, kind: number, label: Seconds it may stay on, default: 15, min: 1, max: 600 }
+config:
+automations:
+  - id: stuck
+    name: "Stuck: {{name .input}}"
+    every_game: true
+    when: { input: "{{.input}}", is: pressed, for: {{.seconds}} }
+    steps:
+      - { say: "{{name .input}} has been on for {{.seconds}} seconds: is something stuck in it?" }

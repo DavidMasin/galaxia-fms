@@ -1,0 +1,13 @@
+title: Sound when something is pressed or passes
+group: Lights and sounds
+description: Plays a sound on the audience display when a button is pressed or a beam is broken.
+fields:
+  - { id: input, kind: input, label: Button or sensor, types: [digital] }
+  - { id: sound, kind: sound, label: Sound }
+config:
+automations:
+  - id: sound
+    name: "Sound: {{name .input}}"
+    when: { input: "{{.input}}", is: pressed }
+    cooldown: 1
+    steps: [{ sound: "{{.sound}}" }]

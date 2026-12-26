@@ -207,6 +207,8 @@ result.
 | `device.online`, `device.offline`, `device.pending`, `device.manifest` | A field device came, went, or described itself | |
 | `device.fault`, `device.fault_cleared`, `device.refused` | Safety faults and refused inputs | |
 | `device.checking`, `device.checked` | Somebody is trying a device's parts on the Field electronics page; `ok` says whether it worked | |
+| `automation.started`, `automation.failed` and the like | What the automations did ([automation.md](automation.md)); the kinds are `started`, `step`, `done`, `ended`, `failed`, `skipped` and `person` | |
+| `motion.stopped`, `motion.allowed`, `motion.limit`, `outputs.off` | Moving parts or outputs were stopped or let go again | |
 | `device.input`, `device.output` | A device input or output changed. Many a second. | |
 | `system.started` | The FMS started; `seq` begins again from here | |
 | `system.game_changed`, `system.game_reloaded` | The game was changed or its file reloaded | |

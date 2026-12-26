@@ -1,0 +1,13 @@
+title: Safe to enter light
+group: After the match
+description: Lit while the field is marked safe to enter, and never during a match. Someone marks it on Match Play or the Field control page.
+fields:
+  - { id: output, kind: output, label: Green lamp, types: [digital, relay, pwm, led_strip] }
+config:
+automations:
+  - id: safe-light
+    name: "{{name .output}}: safe to enter"
+    every_game: true
+    when: { becomes: "field_reset && match_state != 'running' && match_state != 'countdown'" }
+    while: "field_reset && match_state != 'running' && match_state != 'countdown'"
+    steps: [{ output: "{{.output}}", {{lit .output "#00ff00" 0}}, stay: true }]

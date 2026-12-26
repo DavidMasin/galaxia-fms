@@ -7,7 +7,9 @@
   "build": {
     "simulator": {
       "distribution": "internal",
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     },
     "production": {
       "distribution": "store",
@@ -16,7 +18,10 @@
   },
   "submit": {
     "production": {
-      "ios": { "appName": "Galaxia FMS" }
+      "ios": {
+        "appName": "Galaxia FMS",
+        "ascAppId": "6852523547"
+      }
     }
   }
 }

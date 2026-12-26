@@ -301,10 +301,10 @@ export function HoldButton({ title, holdTitle, onDone, disabled, busy, tone = 'b
         ? <ActivityIndicator color={colors.text} />
         : (
           <>
-            <Text style={[variants.heading, { color: holding ? '#ffffff' : tone === 'bad' ? colors.red : colors.brandText }]}>
+            <Text style={[variants.heading, { textAlign: 'center', color: holding ? '#ffffff' : tone === 'bad' ? colors.red : colors.brandText }]}>
               {title}
             </Text>
-            <Text style={[variants.tiny, { color: holding ? '#ffffff' : colors.muted }]}>{holdTitle}</Text>
+            <Text style={[variants.tiny, { textAlign: 'center', color: holding ? '#ffffff' : colors.muted }]}>{holdTitle}</Text>
           </>
         )}
     </Pressable>

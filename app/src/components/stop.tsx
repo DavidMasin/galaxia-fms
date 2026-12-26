@@ -14,7 +14,7 @@ import { t } from '@/strings';
 import { radius, space, target, useColors } from '@/theme';
 import { haptics } from './haptics';
 import { Icon } from './icon';
-import { Button, Choices, Txt } from './ui';
+import { Button, Choices, Notice, Txt } from './ui';
 
 const allStations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 
@@ -70,6 +70,7 @@ function OpenSheet() {
   const game = useLive('game');
   const time = useLive('matchTime');
   const status = useLive('arenaStatus');
+  const { online } = useOnline();
   const { whole, stations, teams } = useStopRights();
   const [kind, setKind] = useState<'estop' | 'astop'>('estop');
   const [shown, setShown] = useState<Shown>(null);
@@ -109,6 +110,7 @@ function OpenSheet() {
         <Button title={t.close} onPress={hide} testID="stop.close" small />
       </View>
       <ScrollView contentContainerStyle={styles.sheetContent} bounces={false}>
+        {!online && <Notice text={t.stop.barLost} testID="stop.lost" />}
         <Outcome shown={shown} />
         {whole && (
           <Pressable

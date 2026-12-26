@@ -1,6 +1,6 @@
 // The match on the field: its clock and score, and its six stations.
 
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { GameView, Station, StationCheck } from '@/api/types';
 import { clockText, countdownSeconds, currentPhase, matchState } from '@/lib/clock';
 import { allianceOfStation } from '@/lib/scoring';
@@ -25,6 +25,7 @@ export function ClockPanel({ compact = false }: { compact?: boolean }) {
   const time = useLive('matchTime');
   const load = useLive('matchLoad');
   const score = useLive('realtimeScore');
+  const narrow = useWindowDimensions().width < 360;
   const state = matchState(time);
   const phase = currentPhase(game, time);
   const seconds = countdownSeconds(game, time);
@@ -41,8 +42,8 @@ export function ClockPanel({ compact = false }: { compact?: boolean }) {
       </View>
       <View style={styles.scores}>
         <Score game={game} index={0} points={score?.alliances} size={compact ? 30 : 38} />
-        <View style={{ flex: 1.7, alignItems: 'center' }}>
-          <Figure size={compact ? 40 : 52} testID="match.time" label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}>
+        <View style={{ flex: narrow ? 2.2 : 1.7, alignItems: 'center' }}>
+          <Figure size={compact || narrow ? 40 : 52} testID="match.time" label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}>
             {clockText(seconds)}
           </Figure>
           {phase !== null && phase.name !== robots && <Txt variant="tiny" tone="muted">{phase.name}</Txt>}
@@ -113,7 +114,7 @@ export function StationLine({ id }: { id: string }) {
       <View style={[styles.stripe, { backgroundColor: alliance?.color ?? colors.line2 }]} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.stationHead}>
-          <Figure size={20}>{station?.Team?.Id ?? '–'}</Figure>
+          <Figure size={20} style={{ flexShrink: 0 }}>{station?.Team?.Id ?? '–'}</Figure>
           <Txt variant="tiny" tone="muted">{t.stop.position(alliance?.name ?? '', id.slice(1))}</Txt>
         </View>
         <Txt variant="small" tone={summary.tone}>{summary.text}</Txt>
@@ -123,12 +124,14 @@ export function StationLine({ id }: { id: string }) {
         <Link icon="radio" on={conn?.RadioLinked || station?.WifiStatus.RadioLinked} />
         <Link icon="robot" on={conn?.RobotLinked} />
       </View>
-      <Txt
-        variant="small" tone={volts !== '' && conn!.BatteryVoltage < 11.5 ? 'warn' : 'muted'}
-        style={{ width: 52, textAlign: 'right', fontVariant: ['tabular-nums'] }}
-      >
-        {volts}
-      </Txt>
+      {volts !== '' && (
+        <Txt
+          variant="small" tone={conn!.BatteryVoltage < 11.5 ? 'warn' : 'muted'}
+          style={{ width: 52, textAlign: 'right', fontVariant: ['tabular-nums'] }}
+        >
+          {volts}
+        </Txt>
+      )}
       {check !== undefined && <View style={[styles.lamp, { backgroundColor: toneOf(colors, lights[check.Light]) }]} />}
     </View>
   );

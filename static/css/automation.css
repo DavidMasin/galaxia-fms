@@ -52,3 +52,8 @@
 .btn-hold.holding { outline: 3px solid var(--bs-warning); }
 .field-control .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
 .automation .script-time { width: 6rem; }
+/* Apart from the others, so that nobody takes it for one of them. */
+.touch-grid .outputs-off { grid-column-end: -1; }
+#fieldState { font-size: 1rem; padding: 0.5rem 0.75rem; }
+/* An automation that is running: its button ends it. */
+.btn-touch.btn-warning { --bs-btn-border-color: var(--gx-amber); border-width: 2px; }

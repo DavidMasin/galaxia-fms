@@ -203,6 +203,8 @@ const (
 	firstPictureWithin = 20 * time.Second
 	// Once they come, there is one every second, and a match is too short to wait long for one that hangs.
 	nextPictureWithin = 5 * time.Second
+	// The network takes a piece of the video, a small part of a second, or the connection is no good any more.
+	videoTakenWithin = 5 * time.Second
 )
 
 func (sender *Sender) capture(ctx context.Context, way input, queues []chan []byte, watch *watch) (int, error) {
@@ -339,22 +341,28 @@ func (sender *Sender) sendVideo(ctx context.Context, server string, stream *vide
 	for ctx.Err() == nil {
 		pieces := stream.watch()
 		reader, writer := io.Pipe()
+		try, giveUp := context.WithCancel(ctx)
 		go func() {
 			for piece := range pieces {
-				if _, err := writer.Write(piece); err != nil {
+				// After a pulled cable the system tries less and less often, so the video would come back long after the cable.
+				late := time.AfterFunc(videoTakenWithin, giveUp)
+				_, err := writer.Write(piece)
+				late.Stop()
+				if err != nil {
 					break
 				}
 			}
 			stream.leave(pieces)
 			_ = writer.Close()
 		}()
-		if request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, reader); err == nil {
+		if request, err := http.NewRequestWithContext(try, http.MethodPost, address, reader); err == nil {
 			request.Header.Set("Content-Type", "video/mp4")
 			if response, err := client.Do(request); err == nil {
 				_ = response.Body.Close()
 			}
 		}
 		_ = reader.Close()
+		giveUp()
 		select {
 		case <-ctx.Done():
 		case <-time.After(2 * time.Second):

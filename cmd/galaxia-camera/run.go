@@ -297,6 +297,7 @@ func card(arguments []string) error {
 	flags.StringVar(&made.Name, "name", "pi", "what to call the camera")
 	flags.StringVar(&made.WiFi, "wifi", "", "the Wi-Fi's name, without a cable")
 	flags.StringVar(&made.WiFiPassword, "wifi-password", "", "the Wi-Fi's password")
+	flags.BoolVar(&made.Protect, "protect", false, "write nothing but settings later, so that a pulled plug does no harm")
 	_ = flags.Parse(arguments)
 	if made.Drive == "" {
 		cards := camera.FindCards()

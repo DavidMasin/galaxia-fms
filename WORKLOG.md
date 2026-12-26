@@ -3224,5 +3224,9 @@ camera/*_test.go, positions/test_measure.py. The start, the restarts and the sto
 simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry Pi OS (ffmpeg's installing was not).
 Network cameras are found by ONVIF (`onvif.go`, tried with a stand-in only). The phone's page was tried in Chromium with its test camera. CI now has a Windows
 job for the packages with files of their own for Windows, which also opens the firewall for real, and an arm64 job that installs
-the Pi's program with systemd, kills it and goes back to the version from before (`pi/test_install.sh`). Nothing of this has met the real cameras, a real phone, the
+the Pi's program with systemd, kills it and goes back to the version from before (`pi/test_install.sh`). A Windows job starts, breaks, renews and ends the
+whole program there (`test_start.ps1`). A Pi's card can be protected (`pi/check.sh protect`, Raspberry Pi OS' own overlayroot), so that a
+pulled plug finds nothing half written; the settings are kept on its first partition. `TestBadDay` breaks the network and the receiver
+in every way at once. It showed that the video waited for a connection that was dead after a pulled cable, for as long as
+the system went on trying; now it is given up after 5 seconds. Nothing of this has met the real cameras, a real phone, the
 real Pi or the field PC yet.

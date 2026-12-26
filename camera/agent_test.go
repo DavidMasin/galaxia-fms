@@ -42,6 +42,9 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "%v\nError opening input: Server returned 401 Unauthorized", os.Args)
 		os.Exit(1)
 	}
+	if os.Getenv("GALAXIA_FAKE_FFMPEG") == "video" {
+		fakeVideo(strings.TrimPrefix(os.Args[len(os.Args)-1], "tcp://"))
+	}
 	for i := range 25 {
 		picture := image.NewGray(image.Rect(0, 0, 32, 32))
 		picture.SetGray(i, i, color.Gray{Y: 255})
@@ -165,6 +168,16 @@ func TestCard(t *testing.T) {
 	user, _ := os.ReadFile(filepath.Join(drive, "user-data"))
 	assert.True(t, strings.HasPrefix(string(user), "#cloud-config\n"))
 	assert.Contains(t, string(user), "install.sh pi-2\n")
+	// The card comes back from a Pi that protected it.
+	assert.Nil(t, os.WriteFile(filepath.Join(drive, "cmdline.txt"), []byte("overlayroot=tmpfs console=tty1 quiet\n"), 0o644))
+	assert.Nil(t, os.WriteFile(filepath.Join(drive, "galaxia-settings.json"), []byte("{}"), 0o644))
+	card.Protect = true
+	assert.Nil(t, card.Write(from))
+	line, _ := os.ReadFile(filepath.Join(drive, "cmdline.txt"))
+	assert.Equal(t, "console=tty1 quiet\n", string(line))
+	assert.NoFileExists(t, filepath.Join(drive, "galaxia-settings.json"))
+	user, _ = os.ReadFile(filepath.Join(drive, "user-data"))
+	assert.Contains(t, string(user), "install.sh --protect pi-2\n")
 	network, _ := os.ReadFile(filepath.Join(drive, "network-config"))
 	var read map[string]any
 	assert.Nil(t, yaml.Unmarshal(network, &read))

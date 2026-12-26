@@ -3216,3 +3216,16 @@ holds a lock and returns its own list; the search for screens had the same fault
 before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
 app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
 does not run it.
+
+## 2026-12-26: The device MQTT broker closes without a race
+
+The race detector failed once in CI, in a test that had nothing to do with it. The MQTT library counts a connection only
+when its own goroutine runs, which can be while Close already waits for the count to reach zero: a data race, and at
+worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
+are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
+TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.
+
+Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 minutes). The library lists a listener's
+clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
+wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
+TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.

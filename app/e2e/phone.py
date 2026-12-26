@@ -313,6 +313,9 @@ class Phone:
         self.shots.append({"file": path.name, "device": self.kind, "look": self.look, "screen": screen})
         if check:
             self.check(screen)
+        size = self.navigator.list_elements()[0].frame
+        if size["width"] > size["height"]:  # The picture is of the glass, whose top is now at the side.
+            subprocess.run(["sips", "--rotate", "90", path], check=True, capture_output=True)
         return path
 
     def check(self, screen):
@@ -339,6 +342,14 @@ class Phone:
         return simctl("spawn", self.udid, "log", "show", "--last", f"{minutes}m", "--style", "compact", "--predicate",
                       f'subsystem == "com.facebook.react.log" OR (process == "{self.executable()}" AND messageType >= 16)',
                       check=False)
+
+    def crashes(self):
+        """The reports of the app closing by itself, which the Mac writes for its simulators. Copied to the output."""
+        name = self.executable()
+        reports = sorted((Path.home() / "Library/Logs/DiagnosticReports").glob(f"{name}*.ips"))
+        for report in reports:
+            (self.output / report.name).write_bytes(report.read_bytes())
+        return [report.name for report in reports]
 
     def executable(self):
         container = simctl("get_app_container", self.udid, self.bundle, "app").strip()

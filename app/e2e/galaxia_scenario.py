@@ -363,24 +363,17 @@ def keyboard_and_landscape(phone, simulated):
         phone.script("gesture.py", "--rotate", "portrait")
 
 
-def make_account(simulated, username, role):
+def make_account(simulated, username, role, team=0):
     make_owner(simulated)
     accounts = {each["username"]: each for each in ask(simulated, "GET", "/api/v1/accounts")["accounts"]}
     return accounts.get(username) or ask(simulated, "POST", "/api/v1/accounts", {
-        "username": username, "password": PASSWORD, "name": f"A {username}", "role": role, "team": 0})["account"]
+        "username": username, "password": PASSWORD, "name": f"A {username}", "role": role, "team": team})["account"]
 
 
-def viewer(phone, simulated):
-    """A viewer sees no control, and is refused one."""
+def turned_off(phone, simulated):
+    """An account that is turned off while its phone is signed in."""
     account = make_account(simulated, "viewer", "read-only")
     enter(phone, simulated, "viewer")
-    for tab in WALK:
-        phone.touch(f"tab.{tab}")
-        phone.shot(f"{tab.capitalize()}, as a viewer")
-        for control in ("stop.bar", "match.start", "match.load", "more.accounts", "more.invites", "referee.head"):
-            if phone.by_id(control):
-                phone.note("broken", f"{tab.capitalize()}, as a viewer", f"A viewer is shown {control}.")
-    # Turned off while signed in.
     path = f"/api/v1/accounts/{account['id']}"
     ask(simulated, "PATCH", path, {"disabled": True})
     try:
@@ -475,31 +468,69 @@ def result_of(simulated, name):
     return next(each for each in matches if each["shortName"] == name)["result"]
 
 
-def referee(phone, simulated):
-    """A referee gets the referee's panel and the stop, and nothing that belongs to others."""
-    make_account(simulated, "referee", "referee")
-    enter(phone, simulated, "referee")
+CONTROLS = ("match.start", "match.load", "referee.head", "more.accounts", "more.invites", "more.audit",
+            "more.automations", "page.settings", "more.backup")
+
+# The account, its role, whether it may stop something, and which of the controls belong to it.
+ROLES = [("scorer", "scorer", True, []), ("referee", "referee", True, ["referee.head"]), ("team5987", "team", True, []),
+         ("viewer", "read-only", False, [])]
+
+
+def roles(phone, simulated):
+    """Each kind of account sees its own controls and no others, and the field refuses the rest too."""
+    fresh_match_with_owner(simulated)
+    for username, role, may_stop, own in ROLES:
+        make_account(simulated, username, role, 5987 if role == "team" else 0)
+        enter(phone, simulated, username)
+        seen = set()
+        for tab in WALK:
+            screen = f"{tab.capitalize()}, as a {role}"
+            phone.touch(f"tab.{tab}")
+            phone.sleep(1)
+            phone.shot(screen)
+            seen.update(control for control in CONTROLS if phone.by_id(control))
+            if bool(phone.by_id("stop.bar")) != may_stop:
+                phone.note("broken", screen, f"The stop bar is {'missing' if may_stop else 'shown'}.")
+        if seen != set(own):
+            phone.note("broken", f"As a {role}", f"The controls shown are {sorted(seen)}, and should be {own}.")
+        for method, path, body in (("GET", "/api/v1/accounts", None), ("POST", "/api/v1/invites", {"role": "admin"}),
+                                   ("POST", "/api/v1/match/start", {}), ("POST", "/api/v1/field-app/mode", {}),
+                                   ("GET", "/api/v1/audit", None)):
+            status, _ = simulated.api(method, path, body, token(simulated, username))
+            if status != 403:
+                phone.note("broken", f"As a {role}", f"The field answers {status} to {method} {path}, not 403.")
+
+
+def fresh_match_with_owner(simulated):
+    make_owner(simulated)
     fresh_match(simulated)
-    for tab in ("match", "score", "more"):
-        phone.touch(f"tab.{tab}")
-        phone.wait("stop.bar")
-        phone.shot(f"{tab.capitalize()}, as a referee")
-        for control in ("match.start", "match.load", "more.accounts", "more.invites", "more.audit", "page.settings"):
-            if phone.by_id(control):
-                phone.note("broken", f"{tab.capitalize()}, as a referee", f"A referee is shown {control}.")
-    phone.touch("tab.score")
-    phone.wait("referee.head")
-    # Hiding is only for the eye: the field has to refuse too.
-    for method, path, body in (("GET", "/api/v1/accounts", None), ("POST", "/api/v1/invites", {"role": "admin"}),
-                               ("POST", "/api/v1/match/start", {}), ("POST", "/api/v1/field-app/mode", {}),
-                               ("GET", "/api/v1/audit", None)):
-        status, _ = simulated.api(method, path, body, token(simulated, "referee"))
-        if status != 403:
-            phone.note("broken", "Referee", f"The field answers {status} to a referee's {method} {path}, not 403.")
+
+
+def steady_then_silent(phone, simulated):
+    """After a long steady connection the Wi-Fi goes: the stop is sent at once, without asking the field who it is."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    phone.touch("tab.match")
+    phone.sleep(20)
+    phone.touch("stop.bar")
+    phone.wait("stop.match")
+    simulated.link(field.SILENT)
+    simulated.fms.requests.clear()
+    phone.touch("stop.match")
+    phone.wait("stop.failed", "stop.result", seconds=16)
+    asked = [line for line, _ in simulated.fms.requests]
+    print(f"  after the silence the app asked: {asked}", flush=True)
+    phone.shot("Stop, Wi-Fi gone after a steady time")
+    if not phone.by_id("stop.failed"):
+        phone.note("broken", "Stop", "The app does not say NOT STOPPED, though nothing answered.")
+    stop = next((n for n, line in enumerate(asked) if line.startswith("POST /api/v1/stop")), None)
+    if stop is None or any(line.startswith("GET /api/v1/field ") for line in asked[:stop]):
+        phone.note("broken", "Stop", f"The stop was not the first thing sent: {asked}.")
 
 
 def other_field(phone, simulated):
-    """Another field gets this one's address. The app says so, and gives it nothing."""
+    """Another field gets this one's address. The app says so, and gives it nothing, also after one more break."""
     enter(phone, simulated)
     phone.touch("tab.field")
     stranger = field.OtherField()
@@ -512,6 +543,12 @@ def other_field(phone, simulated):
         phone.wait("connection.lost", seconds=10)
         phone.sleep(5)
         phone.shot("Another field at this address")
+        simulated.link(field.DOWN)
+        phone.sleep(3)
+        simulated.link(field.UP)
+        for tab in ("more", "match", "field"):  # Screens load when they come to the front.
+            phone.touch(f"tab.{tab}")
+        phone.sleep(3)
         if not phone.sees("Another field"):
             phone.note("poor", "Another field at this address", "The app does not name the field that answers.")
         for line, headers in simulated.fms.requests:
@@ -583,12 +620,12 @@ def secrets(phone, simulated):
     files = subprocess.run(["grep", "-rlE", "gapp_[A-Za-z0-9]", "."], cwd=folder, capture_output=True,
                            text=True).stdout.splitlines()
     if files:
-        phone.note("broken", "Token", f"The sign-in token is in a file of the app, outside the Keychain: {', '.join(files)}")
+        phone.note("broken", "Token", f"The sign-in token is in a file outside the Keychain: {', '.join(files)}")
     if re.search(r"gapp_\w", phone.log()):
         phone.note("broken", "Token", "The sign-in token is in the log.")
     if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):
         phone.note("note", "Token", "No request with a token was seen, so this check proves little.")
 
 
-SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, failed_stops, connection, scoring,
-             keyboard_and_landscape, large_text, other_field, links, referee, viewer, secrets, wrong_passwords]
+SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, failed_stops, steady_then_silent, connection, scoring,
+             keyboard_and_landscape, large_text, other_field, links, roles, turned_off, secrets, wrong_passwords]

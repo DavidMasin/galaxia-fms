@@ -51,12 +51,13 @@ def main():
                 finally:
                     simulated.well()
                     phone.save()
-        (output / "app.log").write_text(phone.log())
     finally:
         if phone:
+            (output / "app.log").write_text(phone.log(minutes=60))
+            print(f"The app closed by itself {len(phone.crashes())} times. Its reports are with the pictures.", flush=True)
             phone.finish()
         simulated.stop()
-    return 1 if failed else 0
+    return 1 if failed or any(each.severity == "broken" for each in phone.findings) else 0
 
 
 if __name__ == "__main__":

@@ -3306,6 +3306,11 @@ cameras now stand beside the canvas in every scene.
 those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
 **Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.
 
+**2026-12-26, midday: the robot's values no longer lie over a camera.** With all cameras shown they covered part of the
+first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
+of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
+as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.
+
 ## 2026-12-26: The livestream is tried with each new OBS
 
 `galaxia-stream` hangs on details of OBS's versions, so `.github/workflows/obs.yml` runs the newest release on Windows
@@ -3316,8 +3321,3 @@ Nothing goes live. The runner has no graphics card: OBS draws with Windows' soft
 nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
 processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.
 Web tests now wait up to 20 seconds for a websocket message, as a slow race run gave up after 2.
-
-**2026-12-26, midday: the robot's values no longer lie over a camera.** With all cameras shown they covered part of the
-first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
-of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
-as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.

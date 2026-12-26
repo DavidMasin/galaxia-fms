@@ -329,6 +329,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
+	web.addAutomationRoutes(mux)
 	web.addWebhookRoutes(mux)
 	web.addObsRoutes(mux)
 	web.addCameraRoutes(mux)

@@ -1,0 +1,54 @@
+/* The Automation and Field control pages. */
+
+.automation .rule { padding: 0.75rem 1rem; }
+.automation .rule-off { opacity: 0.65; }
+.automation .rule-name { font-size: 1.05rem; font-weight: 600; }
+.automation .rule-steps { margin: 0.25rem 0 0; padding-left: 1.3rem; }
+.automation .rule-steps .step-now { font-weight: 600; }
+.automation .rule-condition { color: var(--bs-secondary-color); font-size: 0.9rem; }
+.automation .btn, .automation .form-select, .automation .form-control,
+#editModal .btn:not(.btn-close), #editModal .form-select, #editModal .form-control { min-height: 44px; }
+.automation a.btn { display: inline-flex; align-items: center; }
+.automation .dropdown-item { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.automation .form-switch .form-check-input { width: 3rem; height: 1.6rem; margin-top: 0; }
+
+.template-card { cursor: pointer; text-align: left; height: 100%; }
+.template-card:hover, .template-card:focus-visible { border-color: var(--bs-body-color); }
+
+#editModal .step { border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.75rem;
+  margin-bottom: 0.5rem; }
+#editModal .form-control-color { width: 4rem; }
+#editModal .in-words { background: var(--bs-tertiary-bg); border-radius: 0.5rem; padding: 0.75rem; }
+
+.automation-log { max-height: 26rem; overflow-y: auto; font-size: 0.92rem; }
+.automation-log .entry { display: flex; gap: 0.75rem; padding: 0.25rem 0;
+  border-bottom: 1px solid var(--bs-border-color); }
+.automation-log .entry:last-child { border-bottom: 0; }
+.automation-log .when { flex: 0 0 5.5rem; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; }
+
+/* The timeline of a dry run: names on the left, time to the right. */
+.timeline { display: grid; grid-template-columns: minmax(7rem, 14rem) 1fr; row-gap: 4px; column-gap: 0.75rem; }
+.timeline .track-name { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 24px; }
+.timeline .track { position: relative; height: 24px; background: var(--bs-tertiary-bg); border-radius: 3px;
+  overflow: hidden; }
+.timeline .phases .span { background: var(--bs-secondary-bg); border-left: 1px solid var(--bs-border-color);
+  font-size: 0.78rem; line-height: 24px; padding: 0 4px; white-space: nowrap; overflow: hidden; }
+.timeline .span { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.timeline .span.lit { background: var(--bs-body-color); opacity: 0.85; }
+.timeline .span.moves { background: var(--bs-warning); }
+.timeline .span.dim { opacity: 0.3; }
+.timeline .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bs-info); }
+.timeline .cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bs-body-color); }
+.timeline .axis { position: relative; height: 1.3rem; font-size: 0.78rem; color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums; }
+.timeline .axis span { position: absolute; transform: translateX(-50%); }
+
+.touch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.6rem; }
+.btn-touch { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.touch-grid .btn-touch { width: 100%; }
+.touch-grid .cell small { display: block; min-height: 1.4em; color: var(--bs-secondary-color); }
+.btn-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn-hold.holding { outline: 3px solid var(--bs-warning); }
+.field-control .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
+.automation .script-time { width: 6rem; }

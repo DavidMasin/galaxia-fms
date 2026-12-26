@@ -221,6 +221,20 @@ func TestMotionLockNamesTheStopThatHolds(t *testing.T) {
 	assert.Nil(t, h.m.MotionLock())
 }
 
+// A board that does not turn a part off by itself when it loses the FMS moves it only in a person's hand.
+func TestMovingPartWithoutTimeout(t *testing.T) {
+	h := newHarness(t)
+	gate := h.connect("gate", output("open", TypeRelay))
+	ref := ChannelRef{Device: "gate", Channel: "open"}
+	h.m.SetMovingParts([]MovingPart{{ChannelRef: ref, Name: "Gate"}})
+	h.bind(alwaysOpen)
+	h.tick(50*time.Millisecond, "teleop")
+	assert.Equal(t, 0.0, level(gate, "open"))
+	assert.Contains(t, h.m.MotionBlocked(ref), "only while a person holds")
+	require.Nil(t, h.m.HoldMoving(ref, 1))
+	assert.Equal(t, 1.0, level(gate, "open"))
+}
+
 func TestBorrowedOutputsAndAllOff(t *testing.T) {
 	h := newHarness(t)
 	lamp := h.connect("lamp", output("strip", TypeLEDStrip), output("horn", TypeSound), digital("button"))

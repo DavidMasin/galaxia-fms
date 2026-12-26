@@ -370,6 +370,16 @@ func (m *Manager) HoldMoving(ref ChannelRef, level float64) error {
 	return nil
 }
 
+// MotionBlocked says why a moving part that is asked to move is kept still, or "" if it is not or moves nothing.
+func (m *Manager) MotionBlocked(ref ChannelRef) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if state := m.motion.state[ref]; state != nil {
+		return state.blocked
+	}
+	return ""
+}
+
 // MovingParts returns every moving part, ordered by device and channel.
 func (m *Manager) MovingParts() []MovingPartStatus {
 	m.mu.Lock()
@@ -589,7 +599,8 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 	case m.motion.stop != "":
 		return m.motion.stop
 	case m.motion.lock != nil:
-		return "moving parts are kept still until somebody allows them to move (" + m.motion.lock.Reason + ")"
+		return "moving parts are kept still until somebody allows them to move on the Field control page (" +
+			m.motion.lock.Reason + ")"
 	case m.motion.outputsOff:
 		return "all outputs are switched off"
 	case !dev.approved() || !dev.online():
@@ -598,6 +609,10 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 		return "the field is marked safe to enter"
 	case part.During == MoveDuringMatch && !held && !m.match.Running:
 		return "it only moves during a match"
+	}
+	if channel := dev.manifest.Channel(part.ChannelRef.Channel); !held && (channel == nil || !channel.Moving) {
+		return "its device does not turn it off by itself when it loses the FMS, so it moves only while a person holds " +
+			"its button"
 	}
 	return ""
 }

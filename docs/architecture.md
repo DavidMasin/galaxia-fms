@@ -22,6 +22,7 @@ upstream's hard-coded 2026 game (packages `game` and `led`) is gone.
 | `partner` | The Blue Alliance, Nexus, Blackmagic, Companion |
 | `plc` | The field PLC: stops, stack lights, field reset. No game-specific inputs or outputs. |
 | `device` | Field devices: registry, transports (MQTT, virtual), bindings, safety. Does not import `field`. |
+| `automation` | What the field does by itself: triggers, steps, field checks, the dry run. Asks the arena through an interface; does not import `field`. |
 | `camera` | The field cameras' own program (`cmd/galaxia-camera`). It follows the FMS over its API; the FMS never calls it. |
 | `web` | HTTP handlers, templates, WebSockets |
 
@@ -881,6 +882,19 @@ opens a port; `LoadSettings` configures the manager and restarts the broker if i
   a per-port lock keeps what the manager hears about a device in order, whether it comes from the port or from an
   access change.
 - The PLC is read on the arena goroutine (`UpdatePlc`), where the arena reads it anyway.
+
+### Automations
+
+`automation` ([automation.md](automation.md)) runs on the arena's loop, after the outputs of the bindings and the Lighting
+page (`Manager.OnOutputTick`). A run borrows the outputs it uses and returns them, so what drove them before shows
+again. What it asks of the arena (load the next match, signal the volunteers) is done after the engine's lock is
+released, in the same pass. A panic in it is caught: the automations stop, their outputs go back, and the match goes on.
+
+`Compile` turns the YAML into a program and lists what is wrong; an automation with a mistake is left out, not the whole
+set. `DryRun` plays the compiled program against a manager of its own with virtual devices and a clock that it moves, so
+that it takes the same code as a real match. `field/arena_automation.go` is what the arena gives it.
+
+Lock order: the arena's, `storeMu`, the engine's `mu`, `Manager.mu`, `scoreMutex`.
 
 ### Moving parts and borrowed outputs
 

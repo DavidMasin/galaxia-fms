@@ -3482,6 +3482,30 @@ have to be told to trust each field.
 **Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
 from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
 
+## 2026-12-26: The field works by itself
+
+David asked to get "everything sorted out about the field automation". Setup → Automation sets up what lights, sounds,
+sensors and moving parts do; Run → Field Control is for the person beside the field.
+[docs/automation.md](docs/automation.md) explains both. The new package is `automation`.
+
+**Decided:**
+- An automation cannot start a match, press the start button, commit a score or let locked parts move. Only a person can.
+- A failing field check keeps a match from starting and can be ignored for that match. If the automations themselves
+  break, no check holds a match back.
+- Moving parts and checks belong to the field and count in every game; automations belong to their game.
+- A part on a board that does not turn itself off without the FMS moves only while a person holds its button.
+- The dry run takes the engine's own code with virtual devices, so that what it shows is what will happen.
+- Binding a stop to a plain input or a phone now gives a warning, and the field app's stop recipe takes safety channels
+  only.
+
+**Found on the way:** two connections on one page shared their handlers (the jQuery WebSocket plugin), so a second feed
+on Match Play took the first one's place. Each has its own now, with a test. This jQuery does not copy the fields of
+pointer events: use `originalEvent`.
+
+**Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
+gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
+real tablet, and the start conditions with real robots.
+
 ## 2026-12-26: The iPhone app
 
 David asked for an iOS app that can do everything, looks official, is clean and practical, uses the accounts of the field,

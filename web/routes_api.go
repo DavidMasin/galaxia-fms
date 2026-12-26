@@ -76,6 +76,7 @@ var alreadyRegisteredApiRoutes = [][2]string{
 // report that changes nothing but what is shown, so while logins are needed each
 // needs a login or an API token of any role, unless it is public.
 func (web *Web) addApiRoutes(mux *routeMux) {
+	web.addAutomationApiRoutes(mux)
 	for _, route := range apiRoutes {
 		handler := route.handler(web)
 		if identifiedApiPaths[route.path] {

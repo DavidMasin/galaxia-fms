@@ -46,6 +46,8 @@ type FieldAction struct {
 	Device  string    `json:"device"`
 	Binding string    `json:"binding"`
 	Time    time.Time `json:"time"`
+	// Report, if given, is called with how it went: for an action that no device asked for.
+	Report func(error) `json:"-"`
 }
 
 // stopBound reports whether any stop is bound to a channel of the device. The caller holds mu.
@@ -301,6 +303,10 @@ func (m *Manager) TakeFieldActions() []FieldAction {
 
 // ReportFieldAction tells the manager how a field action went. One that failed is a refusal on the device.
 func (m *Manager) ReportFieldAction(action FieldAction, err error) {
+	if action.Report != nil {
+		action.Report(err)
+		return
+	}
 	if err == nil {
 		return
 	}

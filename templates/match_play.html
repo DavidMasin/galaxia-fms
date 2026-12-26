@@ -60,6 +60,7 @@ UI for controlling match play and viewing team connection and field status.
       </div>
       <ul id="deviceFaultList" class="mb-0 mt-1 small"></ul>
     </div>
+    <div id="fieldNotes"></div>
     <div class="row justify-content-center mt-1">
       <button type="button" id="showOverlay" class="btn btn-info btn-match-play ms-1"
         onclick="showOverlay();" disabled>
@@ -281,6 +282,7 @@ UI for controlling match play and viewing team connection and field status.
   const accessPointKeepsTeams = {{.EventSettings.ApKeepTeams}};
 </script>
 <script src="/static/js/match_play.js"></script>
+<script src="/static/js/field_notes.js"></script>
 <script src="/static/js/cameras.js"></script>
 {{end}}
 {{define "matchPlayTeam"}}

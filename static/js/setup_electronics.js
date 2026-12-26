@@ -260,7 +260,8 @@ const Electronics = {
       "<a class='btn btn-secondary' href='#check'><i class='bi bi-clipboard-check'></i> Check the field</a>" +
       "<a class='btn btn-secondary' href='#map'><i class='bi bi-map'></i> Map</a>" +
       "<a class='btn btn-secondary' href='#labels'><i class='bi bi-qr-code'></i> Labels</a>" +
-      "<a class='btn btn-primary' href='#add'><i class='bi bi-plus-lg'></i> Add a device</a>"), force);
+      "<a class='btn btn-" + (devices.length === 0 ? "secondary" : "primary") + "' href='#add'>" +
+      "<i class='bi bi-plus-lg'></i> Add a device</a>"), force);
 
     const online = devices.filter(function (info) { return info.online; }).length;
     const attention = devices.filter(function (info) {
@@ -379,7 +380,8 @@ const Electronics = {
     const placed = devices.filter(function (info) { return info.mapX !== null; });
     const rest = devices.filter(function (info) { return info.mapX === null; });
     this.section("title", this.title("Field map", "") + "<p class='text-body-secondary'>Drag each device to where it " +
-      "is on the field. Its colour says how it is doing.</p>", force);
+      "is on the field. Its colour says how it is doing. Each end of the field has its alliance's colour; Match Play " +
+      "shows the alliances the other way round.</p>", force);
     const dot = function (info) {
       const look = HEALTH[info.health.level];
       return "<a class='map-device text-bg-" + look.badge + "' href='#device/" + encodeURIComponent(info.id) +

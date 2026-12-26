@@ -1,0 +1,63 @@
+"""Drives an iPhone app through its screens on a simulator, against a simulated field. See README.md."""
+
+import argparse
+import importlib
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import field
+from phone import Phone, Problem
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", required=True, help="The .app folder, built for the simulator")
+    parser.add_argument("--programs", required=True, help="The folder with galaxia-fms and galaxia-field")
+    parser.add_argument("--scenario", default="probe_scenario", help="The module with BUNDLE and SCENARIOS")
+    parser.add_argument("--device", default="iPhone 17")
+    parser.add_argument("--ios", help="The version of iOS (the newest one on this Mac)")
+    parser.add_argument("--looks", nargs="+", default=["light", "dark"], choices=["light", "dark"])
+    parser.add_argument("--output", default="iphone-test-results")
+    arguments = parser.parse_args()
+
+    scenario = importlib.import_module(arguments.scenario)
+    output = Path(arguments.output)
+    simulated = field.Field(arguments.programs, output / "field")
+    phone = None
+    failed = False
+    try:
+        simulated.start()
+        phone = Phone(arguments.device, scenario.BUNDLE, output, arguments.ios)
+        phone.install(arguments.app)
+        for look in arguments.looks:
+            phone.appearance(look)
+            for part in scenario.SCENARIOS:
+                name = part.__name__.replace("_", " ")
+                print(f"{arguments.device}, {look}: {name}", flush=True)
+                start = time.monotonic()
+                try:
+                    part(phone, simulated)
+                    if not phone.is_running():
+                        raise Problem("The app closed by itself.")
+                    print(f"  done in {time.monotonic() - start:.0f} s", flush=True)
+                except Exception as problem:  # One broken screen must not hide the ones after it.
+                    failed = True
+                    if not isinstance(problem, Problem):
+                        traceback.print_exc()
+                    phone.note("broken", name, str(problem))
+                    phone.shot(f"{name} went wrong", check=False)
+                finally:
+                    simulated.fms.delay = simulated.field_app.delay = 0
+                    simulated.link(field.UP)
+        (output / "app.log").write_text(phone.log())
+    finally:
+        if phone:
+            phone.finish()
+        simulated.stop()
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

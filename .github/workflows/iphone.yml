@@ -1,0 +1,110 @@
+name: iPhone app on simulators
+
+# Drives the iPhone app on simulators of several sizes, in light and dark, against a simulated field (app/e2e/). The
+# pictures and the report are in the run's artifacts.
+on:
+  pull_request:
+    paths: [app/**, .github/workflows/iphone.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Third-party code, read before it was used. Read it again before moving to another commit.
+  SKILL_COMMIT: 56b48ba2dd44d06b35b717033dfabc1aa91b1ad3
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the simulated field's programs
+        run: mkdir -p build && go build -o build/ . ./cmd/galaxia-field
+      - name: Check the simulated field
+        run: python3 app/e2e/field_test.py "$PWD/build"
+      - name: Build the probe app
+        run: app/e2e/probe/build.sh build
+      - name: Pack
+        # An artifact does not keep which files can be run, a tar does.
+        run: tar -czf build.tar.gz build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: build.tar.gz
+          retention-days: 7
+
+  drive:
+    name: ${{ matrix.device }}
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone SE (3rd generation), iPhone 17e, iPhone 17, iPhone 17 Pro Max, iPad (A16)]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Check out the simulator skill
+        uses: actions/checkout@v7
+        with:
+          repository: conorluddy/ios-simulator-skill
+          ref: ${{ env.SKILL_COMMIT }}
+          path: skill
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: build
+      - name: Unpack
+        run: tar -xzf build.tar.gz
+      - name: Install idb, which the skill taps and reads the screen with
+        run: brew install facebook/fb/idb
+      - name: Drive the app
+        env:
+          IOS_SIMULATOR_SKILL: ${{ github.workspace }}/skill
+          IOS_SIM_BOOT_TIMEOUT: 600
+          IOS_SIM_BOOT_SUBPROCESS_TIMEOUT: 300
+        run: python3 -u app/e2e/run.py --app build/Probe.app --programs build --device "${{ matrix.device }}" --output results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures ${{ matrix.device }}
+          path: results
+          retention-days: 14
+
+  report:
+    name: Report
+    needs: drive
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: pictures *
+          path: results
+      - name: Put it together
+        run: |
+          pip install --quiet pillow
+          python3 app/e2e/report.py results results/report.md results/sheet.jpg
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: |
+            results/report.md
+            results/sheet.jpg
+          retention-days: 14

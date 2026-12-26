@@ -81,6 +81,7 @@ func main() {
 		hardware = simulated
 	}
 	controller := fieldctl.NewController(profile, hardware, *simulate)
+	controller.Access.Page = (&welcome{access: controller.Access, profile: profile}).routes()
 	ctx := context.Background()
 	go controller.Run(ctx)
 	go fieldctl.Broadcast(ctx, func() fieldctl.Beacon {
@@ -103,6 +104,7 @@ func main() {
 			<-window.Done()
 			log.Printf("The window was closed; closing")
 			controller.SaveHealth()
+			controller.Access.Close()
 			quit(0)
 		}()
 	}

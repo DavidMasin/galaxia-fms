@@ -83,6 +83,9 @@ func (web *Web) teamEStopDisplayWebsocketHandler(w http.ResponseWriter, r *http.
 		return
 	}
 	defer closeWebsocket(ws)
+	// This page checks the login of each command itself, and tells the display when it changes: a stop that is refused
+	// must be answered and logged, and not dropped with the connection.
+	web.forgetConnection(ws.NetConn())
 
 	// The display is told whether it may stop robots before anything else, and again whenever that changes (the
 	// session expires, the password changes), so that it shows a banner before anyone presses a button.

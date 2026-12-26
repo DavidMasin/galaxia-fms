@@ -167,6 +167,8 @@ type Controller struct {
 	internetError string
 	dns           *DnsRelay
 	ipMacs        ipMacCache
+	// Who has signed in on the field network; see access.go.
+	Access *LoginAccess
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -184,6 +186,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.state.FieldName = profile.FieldName
 	controller.state.Simulated = simulated
 	controller.health = NewHealth(profile.healthPath(), time.Now())
+	controller.Access = newAccess(controller)
 	return controller
 }
 
@@ -263,6 +266,7 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchSwitch(ctx)
 	go controller.health.KeepSaved(ctx)
 	go controller.startInternet(ctx)
+	go controller.Access.Run(ctx)
 	go func() {
 		for {
 			select {
@@ -709,6 +713,8 @@ func (controller *Controller) DismissChange() {
 }
 
 func (controller *Controller) run(ctx context.Context, change *Change) {
+	// The way to the robot closes before anything is touched: it is for normal mode only.
+	controller.Access.relay.shut(ctx, "the field is changing mode")
 	failed, cancelled := false, false
 	for _, step := range change.Steps {
 		if ctx.Err() != nil {

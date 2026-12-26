@@ -3503,3 +3503,28 @@ from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Wind
 **Setup → Field electronics → Add a device → A new, empty board** lists the devices of `field-devices/kits` with what each
 needs, and opens `galaxia-device-setup` at the chosen one. `GET /api/v1/device-kits` gives the same to the iPhone app.
 **Checked** in Chromium at desktop and phone size. **Not checked:** a real board loaded this way.
+
+## 2026-12-26: Signing in on the field's Wi-Fi, and a way to the robot
+
+David asked that every device can technically reach every device, that people log in with their account to get
+permissions, for a way to reach the robot (10.59.87.x) while on 10.0.100.x, and that joining the Wi-Fi leads to a login
+page with a "Just use Wifi" button. [docs/access.md](docs/access.md) explains it, with what cannot be enforced.
+
+**Decided:**
+- All of it is in the field app and off until switched on. Nothing on the switch, the router or the robot changes.
+- The robot is reached through a relay inside the app, never by routing in Windows, and only in normal mode with no
+  match running. Driving does not pass.
+- Programs that insist on 10.59.87.2 use a WireGuard key made on the page. WireGuard and gVisor's TCP stack are new
+  dependencies; the field app grows by a few megabytes.
+- SSH to the robot is a permission of its own, which only admins have at first.
+- Changing the field from another computer now takes a sign-in, a computer allowed by name, or the field key. Without a
+  key, any computer could do it before. A driver station computer that does so today has to be allowed once.
+- After the security review: a browser proves who may change the field with its own sign-in and not its address, the
+  Network and Health tabs take a sign-in from another computer, and field devices that come later are not sent to the page.
+- A device's sign-in never gives it a role on Galaxia's pages; the browser that signed in gets that.
+
+**Checked:** all tests, the race detector on the field app, and the app with the real FMS between Linux network
+namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in in Chromium, Wi-Fi only, the robot both
+ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
+and everything switched off again.
+**Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.

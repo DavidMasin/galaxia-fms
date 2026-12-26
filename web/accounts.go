@@ -177,16 +177,24 @@ func (web *Web) requestAddress(r *http.Request) string {
 }
 
 // isFieldComputer reports whether the request was made on this computer itself, by its own browser or a program on
-// it, and to an address only this computer has: a tunnel's requests arrive from here too, but not to localhost, and a
-// page of some other site says so.
+// it, and to an address only this computer has: a page of some other site says so. A tunnel or proxy on this computer also
+// asks from here, but for another name or port, or says that it passes something on; one that hides all of that cannot be
+// told apart, which docs/accounts.md warns about.
 func isFieldComputer(r *http.Request) bool {
 	if !isLoopback(clientAddress(r)) || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" ||
 		r.Header.Get("X-Real-Ip") != "" || r.Header.Get(deviceAddressHeader) != "" {
 		return false
 	}
-	host := r.Host
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		host = name
+	host, port, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		host, port = r.Host, "80"
+	}
+	listening, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return false
+	}
+	if _, ownPort, err := net.SplitHostPort(listening.String()); err != nil || port != ownPort {
+		return false
 	}
 	return (host == "localhost" || isLoopback(strings.Trim(host, "[]"))) && isSameOrigin(r)
 }
@@ -471,6 +479,27 @@ func (web *Web) connectionEnded(key any) bool {
 	return connection != nil && connection.ended
 }
 
+// connectionStands reports whether a connection's sender may still do what they could when it was opened, and closes it
+// if not. The arena's lock is held.
+func (web *Web) connectionStands(key any) bool {
+	web.connections.mutex.Lock()
+	connection := web.connections.byKey[key]
+	web.connections.mutex.Unlock()
+	if connection == nil || web.accessOf(connection.r) == connection.access {
+		return true
+	}
+	web.endConnection(connection)
+	return false
+}
+
+func (web *Web) endConnection(connection *openConnection) {
+	web.connections.mutex.Lock()
+	connection.ended = true
+	web.connections.mutex.Unlock()
+	// Closing may wait for a message being sent to a slow client; the arena does not wait with it.
+	go connection.close()
+}
+
 // recheckConnections closes every open connection whose sender may now do something else than when it was opened. The
 // page or app connects again and is told what it may do. It is called with the arena's lock held, after every change
 // to accounts, sign-ins and the settings about them.
@@ -485,11 +514,7 @@ func (web *Web) recheckConnections() {
 		if web.accessOf(connection.r) == connection.access {
 			continue
 		}
-		web.connections.mutex.Lock()
-		connection.ended = true
-		web.connections.mutex.Unlock()
-		// Closing may wait for a message being sent to a slow client; the arena does not wait with it.
-		go connection.close()
+		web.endConnection(connection)
 	}
 }
 

@@ -626,8 +626,8 @@ func TestMatchPlayWebsocketLoadMatch(t *testing.T) {
 
 	matchIdMessage := struct{ MatchId int }{match.Id}
 	ws.Write("loadMatch", matchIdMessage)
-	readWebsocketType(t, ws, "matchLoad")
-	readWebsocketMultiple(t, ws, 3)
+	// Each kind of message has a queue of its own, so those sent together arrive in any order.
+	assert.Contains(t, readWebsocketMultiple(t, ws, 4), "matchLoad")
 	assert.Equal(t, 101, web.arena.CurrentMatch.Red1)
 	assert.Equal(t, 102, web.arena.CurrentMatch.Red2)
 	assert.Equal(t, 103, web.arena.CurrentMatch.Red3)
@@ -638,8 +638,7 @@ func TestMatchPlayWebsocketLoadMatch(t *testing.T) {
 	// Load a test match.
 	matchIdMessage.MatchId = 0
 	ws.Write("loadMatch", matchIdMessage)
-	readWebsocketType(t, ws, "matchLoad")
-	readWebsocketMultiple(t, ws, 3)
+	assert.Contains(t, readWebsocketMultiple(t, ws, 4), "matchLoad")
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red1)
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red2)
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red3)

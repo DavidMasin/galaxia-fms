@@ -89,7 +89,9 @@
 .recipe-icon { font-size: 26px; }
 .recipe-title { font-weight: 700; margin: 10px 0 4px; font-size: 15px; }
 .recipe-desc { color: var(--muted); line-height: 1.45; font-size: 13px; }
+.check-box input { width: auto; flex: none; }
 .subhead { margin-bottom: 12px; }
+#page-access .subhead { margin-top: 24px; }
 .existing { display: flex; flex-direction: column; gap: 6px; }
 .binding { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .binding-id { font-family: var(--mono); font-size: 12px; }

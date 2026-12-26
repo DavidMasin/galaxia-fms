@@ -4,6 +4,7 @@
 package web
 
 import (
+	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
 )
 
@@ -26,6 +27,10 @@ var publicApiPaths = map[string]bool{
 	"/api/v1/time": true, "/api/v1/health": true, "/api/v1/openapi.yaml": true, "/api/v1/openapi.json": true,
 	"/api/v1/auth": true,
 }
+
+// identifiedApiPaths need somebody known while logins are needed, also when watching is open: they say who did what,
+// and from where.
+var identifiedApiPaths = map[string]bool{"/api/v1/journal": true, "/api/v1/journal/{day}": true}
 
 // apiRoutes lists the operations of the version 1 API that this file registers. The game routes are registered in
 // newHandler, before this table existed; they are listed here too so the description test covers them.
@@ -73,7 +78,9 @@ var alreadyRegisteredApiRoutes = [][2]string{
 func (web *Web) addApiRoutes(mux *routeMux) {
 	for _, route := range apiRoutes {
 		handler := route.handler(web)
-		if !publicApiPaths[route.path] {
+		if identifiedApiPaths[route.path] {
+			handler = web.identifiedReaderOnly(handler)
+		} else if !publicApiPaths[route.path] {
 			handler = web.readerOnly(handler)
 		}
 		if unlockedApiPaths[route.path] {
@@ -82,6 +89,24 @@ func (web *Web) addApiRoutes(mux *routeMux) {
 			mux.HandleFunc(route.method+" "+route.path, handler)
 		}
 	}
+}
+
+// identifiedReaderOnly is readerOnly without what is open to everybody who watches.
+func (web *Web) identifiedReaderOnly(handler http.HandlerFunc) http.HandlerFunc {
+	return web.readerOnly(func(w http.ResponseWriter, r *http.Request) {
+		if web.isIdentified(w, r) {
+			handler(w, r)
+		}
+	})
+}
+
+// isIdentified lets a request through if it comes from somebody known, or if logins are off, and otherwise answers it.
+func (web *Web) isIdentified(w http.ResponseWriter, r *http.Request) bool {
+	if web.authEnabled() && web.requestIdentity(r) == nil {
+		web.refuse(w, r, nil, model.PermView)
+		return false
+	}
+	return true
 }
 
 // readerOnly lets a request through to the handler if it may read.

@@ -90,6 +90,10 @@ locked picture gets too dark in the evening. Nothing is locked by itself.
 itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
 comes much too late; the quality stays the same, as other programs measure in these pictures.
 
+A video cannot fall behind for long. When a computer has too much to do and its camera's pictures are more than 3 seconds
+late for 5 seconds, that camera is started again, which brings it back to now. When the network is too slow, what still waits
+is thrown away. While the computer or the network stays overloaded, this repeats, so close what takes the time.
+
 ## How many cameras
 
 Each sends about 4.4 Mbit/s to the driver station PC. On a 100 Mbit/s port, as most of a ProCurve 1700-24's are, 20 cameras

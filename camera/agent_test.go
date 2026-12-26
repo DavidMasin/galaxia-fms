@@ -42,8 +42,8 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "%v\nError opening input: Server returned 401 Unauthorized", os.Args)
 		os.Exit(1)
 	}
-	if os.Getenv("GALAXIA_FAKE_FFMPEG") == "video" {
-		fakeVideo(strings.TrimPrefix(os.Args[len(os.Args)-1], "tcp://"))
+	if mode := os.Getenv("GALAXIA_FAKE_FFMPEG"); mode == "video" || mode == "slow" {
+		fakeVideo(strings.TrimPrefix(os.Args[len(os.Args)-1], "tcp://"), mode == "slow")
 	}
 	for i := range 25 {
 		picture := image.NewGray(image.Rect(0, 0, 32, 32))

@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -152,6 +153,8 @@ func explain(source Source, err error) (string, string) {
 	switch {
 	case errors.Is(err, errFrozen):
 		return StateStarting, "Its picture stood still, so it is being started again."
+	case errors.Is(err, errBehind):
+		return StateStarting, "Its pictures came too late, as its computer has too much to do. It is being started again."
 	case source.Kind == KindNetwork && has("401", "unauthorized"):
 		return StateError, "The camera wants a name and password: use rtsp://name:password@address/..."
 	case source.Kind == KindNetwork && has("404", "not found"):
@@ -171,7 +174,10 @@ func explain(source Source, err error) (string, string) {
 	return StateError, "The camera stopped. It is being started again."
 }
 
-var errFrozen = errors.New("the picture stood still")
+var (
+	errFrozen = errors.New("the picture stood still")
+	errBehind = errors.New("the pictures came too late")
+)
 
 // frozenAfter pictures, one a second, that are the same to the last byte mean that the camera or its driver hangs: a
 // working one always has a little noise. A covered lens can give such pictures too, so the same picture does not
@@ -217,7 +223,11 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 		return 0, err
 	}
 	defer listener.Close()
-	go sender.takeVideo(ctx, listener)
+	var late atomic.Bool
+	go sender.takeVideo(ctx, listener, func() {
+		late.Store(true)
+		cancel()
+	})
 
 	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, way.arguments...)
 	arguments = append(arguments, outputArguments(sender.Rate, listener.Addr().String())...)
@@ -288,6 +298,9 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 	if frozen {
 		return count, errFrozen
 	}
+	if late.Load() {
+		return count, errBehind
+	}
 	if text := strings.TrimSpace(string(problem)); text != "" {
 		return count, errors.New(text)
 	}
@@ -313,8 +326,8 @@ func outputArguments(rate float64, videoAddress string) []string {
 	}
 }
 
-// takeVideo reads each run of ffmpeg's video and sends it to the receiver.
-func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
+// takeVideo reads each run of ffmpeg's video and sends it to the receiver. It calls tooLate when the video falls behind.
+func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener, tooLate func()) {
 	for {
 		connection, err := listener.Accept()
 		if err != nil {
@@ -323,6 +336,12 @@ func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
 		go func() {
 			defer connection.Close()
 			stream := newVideoStream()
+			var behind behind
+			stream.each = func(piece []byte) {
+				if behind.tooLong(time.Now(), piece) {
+					tooLate()
+				}
+			}
 			videoContext, cancel := context.WithCancel(ctx)
 			defer cancel()
 			for _, server := range sender.Servers {
@@ -334,9 +353,19 @@ func (sender *Sender) takeVideo(ctx context.Context, listener net.Listener) {
 	}
 }
 
+// dialForVideo keeps little of the video waiting in the system. On a slow network it would otherwise gather many seconds
+// of it, and all that comes after would be as late. When a watcher of videoStream falls behind, it begins again at now.
+func dialForVideo(ctx context.Context, network, address string) (net.Conn, error) {
+	connection, err := (&net.Dialer{}).DialContext(ctx, network, address)
+	if tcp, ok := connection.(*net.TCPConn); ok && err == nil {
+		_ = tcp.SetWriteBuffer(256 << 10)
+	}
+	return connection, err
+}
+
 // sendVideo keeps one long request open to the receiver, and opens another when it breaks.
 func (sender *Sender) sendVideo(ctx context.Context, server string, stream *videoStream) {
-	client := &http.Client{Transport: &http.Transport{}}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialForVideo}}
 	address := "http://" + server + "/video?name=" + url.QueryEscape(sender.Name)
 	for ctx.Err() == nil {
 		pieces := stream.watch()
@@ -354,6 +383,8 @@ func (sender *Sender) sendVideo(ctx context.Context, server string, stream *vide
 			}
 			stream.leave(pieces)
 			_ = writer.Close()
+			// The end has to arrive as well, or a dead connection would be waited for after all.
+			time.AfterFunc(videoTakenWithin, giveUp)
 		}()
 		if request, err := http.NewRequestWithContext(try, http.MethodPost, address, reader); err == nil {
 			request.Header.Set("Content-Type", "video/mp4")

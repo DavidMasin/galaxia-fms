@@ -63,18 +63,32 @@ foreach ($name in 'global.ini', 'user.ini') { # Older versions keep it in the fi
     Set-Content "$settings\$name" "[General]`r`nFirstRun=true`r`nEnableAutoUpdates=false"
 }
 
+# This computer has few processors and no graphics card, so OBS draws with the processors and could leave the cameras
+# none. So their pictures are small, made beforehand, and OBS comes after them.
+$videos = 1..3 | ForEach-Object {
+    $video = "$Programs\camera-$_.mp4"
+    & "$Programs\ffmpeg.exe" -y -loglevel error -f lavfi -i "testsrc2=size=640x360:rate=30,hue=h=$($_ * 75)" -t 20 `
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p $video
+    if ($LASTEXITCODE) { throw 'ffmpeg makes no video.' }
+    $video
+}
+
 $started = @()
 try {
-    $started += Start-Program 'galaxia-camera' 'demo'
+    $started += Start-Program 'galaxia-camera' 'demo', '-videos', ($videos -join ',')
     $started += Start-Program 'galaxia-stream'
     Within 60 'three simulated cameras are live' { @((State).cameras | Where-Object live).Count -eq 3 }
     Order @{ command = 'open-obs' }
     Within 90 'OBS is open and connected' { (State).obs.connected }
+    # Its browser's processes, which come later, take this over.
+    Get-Process obs64 | ForEach-Object { $_.PriorityClass = 'BelowNormal' }
     $running = (State).obs.version
     if ($running -ne $Version) { throw "OBS says that it is $running and not $Version" }
     Order @{ command = 'set-up' }
     Within 15 'the scenes are in OBS' { (State).ready }
 
+    Start-Sleep 10 # Its pages load, and the cameras are steady again.
+    Within 30 'three cameras are live beside OBS' { @((State).cameras | Where-Object live).Count -eq 3 }
     Order @{ command = 'test-everything' }
     Within 180 'the test has ended' { -not (State).test.running }
     $found = @((State).test.results)

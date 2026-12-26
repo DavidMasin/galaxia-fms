@@ -8,7 +8,7 @@ LOST = "No connection to the field"
 
 def tour(phone, simulated):
     phone.launch()
-    phone.find("Connected", 30)
+    phone.find("Connected", 90)  # The first look after a start of the simulator is slow.
     phone.shot("Status")
     phone.tap("Matches")
     phone.find("Q1")

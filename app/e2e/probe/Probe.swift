@@ -9,12 +9,10 @@ struct ProbeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                StatusScreen().tabItem { Label("Status", systemImage: "antenna.radiowaves.left.and.right") }
-                MatchesScreen().tabItem { Label("Matches", systemImage: "list.bullet") }
-            }
-            .environmentObject(field)
-            .task { await field.follow() }
+            // No tabs: iOS shows its own tab bar to accessibility tools as one empty box. The Galaxia app draws its own.
+            StatusScreen()
+                .environmentObject(field)
+                .task { await field.follow() }
         }
     }
 }
@@ -59,11 +57,15 @@ struct StatusScreen: View {
                     Text(field.connected ? "Connected" : "No connection to the field")
                         .foregroundStyle(field.connected ? .green : .red)
                 }
+                Section("Event") {
+                    NavigationLink("Matches") { MatchesScreen() }
+                }
                 Section("Address") {
                     TextField("Field address", text: $typed)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("address")
+                        .frame(minHeight: 44)
                     Button("Use this address") { field.address = typed }
                 }
             }
@@ -76,13 +78,11 @@ struct MatchesScreen: View {
     @EnvironmentObject private var field: Field
 
     var body: some View {
-        NavigationStack {
-            List(field.matches) { match in
-                NavigationLink(match.ShortName) {
-                    Text("\(match.ShortName): \(match.Red1) against \(match.Blue1)").navigationTitle(match.ShortName)
-                }
+        List(field.matches) { match in
+            NavigationLink(match.ShortName) {
+                Text("\(match.ShortName): \(match.Red1) against \(match.Blue1)").navigationTitle(match.ShortName)
             }
-            .navigationTitle("Matches")
         }
+        .navigationTitle("Matches")
     }
 }

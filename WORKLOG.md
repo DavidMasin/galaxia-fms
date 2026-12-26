@@ -3426,3 +3426,17 @@ lets `galaxia-stream` open OBS, sets it up, and wants every line of **Check ever
 Nothing goes live. The runner has no graphics card: OBS draws with Windows' software renderer there, so this says
 nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
 processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.
+
+## 2026-12-26: The cameras page says which way to tilt a camera
+
+David asked for the program to tell him whether to tilt the cameras up or down, to see the most of the field. **Aim the
+cameras** does: `camera/static/aim.js` works out from the measured places and the drawn field which tilt sees the most floor, and
+`camera/aim.go` reads from the picture how far a camera has been turned since it was measured, so it follows while somebody
+turns it. `measure.py` hands its result over when it is saved.
+
+**Decided:** the most floor counts, as asked. Whole people is a choice beside it, as it can want the opposite: with the places
+of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole people want them 4 to 6 degrees up.
+
+**Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
+within 0.3 degrees in the tests, up to 14 degrees.
+**Not checked:** the real cameras, a real field's picture, other light.

@@ -11,6 +11,9 @@ It says out loud when a place is noted, shows how sure each camera's place is, a
 follow program reads. What is collected is kept, so it can be closed and gone on with. Measure the cameras' heights and
 the distances between the lenses with a tape first; they make the result much better.
 
+With these places the cameras page also says which way to tilt each camera to see more of the field (*Aim the cameras*, in
+[the guide](../../../docs/cameras.md#tilt-the-cameras-to-see-the-most-of-the-field)). It gets them when they are saved.
+
 The map on the internet gets new positions from Claude: say that they are there.
 
 ## With tags

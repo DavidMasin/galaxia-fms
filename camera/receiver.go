@@ -104,6 +104,7 @@ type feed struct {
 //	status.json                   each camera, and when its last picture came
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
 //	right-place/<name>/*.png      small grey pictures of what the camera should see, in several lights, to notice when it moves
+//	aim/                          where the cameras are, and how they were turned (see aim.go)
 type Receiver struct {
 	Recorder *Recorder         // nil: nothing is recorded.
 	Fms      *FmsFollower      // nil: no FMS is followed.
@@ -121,6 +122,11 @@ type Receiver struct {
 	computers map[string]*computer
 
 	followAddress string
+
+	aimMutex sync.Mutex       // Around what follows, and never held while waiting for mutex.
+	places   map[string]place // Nil until it is read.
+	aims     map[string]*aimed
+	aimAsked time.Time // When a page last asked.
 }
 
 // ID tells this receiver apart from others, whatever its address is.
@@ -129,7 +135,7 @@ func (receiver *Receiver) ID() string { return receiver.id }
 // NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
 func NewReceiver(folder string) (*Receiver, error) {
 	receiver := &Receiver{folder: folder, version: Version(), now: time.Now, feeds: map[string]*feed{},
-		computers: map[string]*computer{}, followAddress: DefaultFollowAddress}
+		computers: map[string]*computer{}, aims: map[string]*aimed{}, followAddress: DefaultFollowAddress}
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err
 	}
@@ -152,6 +158,7 @@ func (receiver *Receiver) Clear() {
 // Run marks silent cameras as off and deletes old pictures until stop is closed.
 func (receiver *Receiver) Run(stop <-chan struct{}) {
 	go receiver.watchPlaces(stop)
+	go receiver.watchAims(stop)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -289,6 +296,10 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "the cameras can only be changed on the computer that receives them", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == "/api/aim" {
+			receiver.takePlaces(w, r)
+			return
+		}
 		receiver.serveChanges(w, r)
 		return
 	}
@@ -317,6 +328,8 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/phone.json" && ip.IsLoopback():
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(receiver.phoneAddresses())
+	case r.URL.Path == "/aim.json" && ip.IsLoopback():
+		receiver.showAims(w)
 	case r.URL.Path == "/status.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(receiver.status())

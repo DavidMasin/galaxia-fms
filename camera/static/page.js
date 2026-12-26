@@ -1,5 +1,6 @@
 // The cameras' page: the wall of cameras, looking back, the map, the follow program and what the FMS and the stream say.
 import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/static/common.js";
+import { advise } from "/static/aim.js";
 import { FieldMap } from "/static/map.js";
 import { Player } from "/static/player.js";
 import { Recordings } from "/static/recordings.js";
@@ -109,12 +110,13 @@ class Tile {
     this.moved = make("div", { className: "moved", hidden: true }, make("b", {}, "Has it moved?"), make("span"),
       make("button", { onclick: () => compare(this.camera) }, "Compare"));
     this.late = make("span", { className: "late", hidden: true });
+    this.aim = make("div", { className: "aim", hidden: true });
     this.label = make("span", { className: "name" });
     this.facts = make("span", { className: "facts" });
     this.toAir = make("button", { hidden: true, title: "Show this camera in the stream" }, "Put on air");
     this.more = make("button", { hidden: true }, "Settings");
     const save = make("button", { title: "Save this picture as a file" }, "Save picture");
-    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air, this.late, this.moved,
+    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air, this.late, this.moved, this.aim,
       make("div", { className: "bar" }, this.label, this.facts, this.toAir, save, this.more));
     this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
     this.player = new Player(this.holder, name);
@@ -352,6 +354,7 @@ repeat(async () => {
   nothing("Waiting for the first camera", "", list.computers || []);
   settings = "computers" in list;
   $("add").hidden = !settings;
+  $("aim").hidden = !list.cameras.length;
   const problems = (list.computers || []).filter(computer => computer.live && computer.problem).map(computer => {
     const line = make("span", {}, `${computer.name}: ${computer.problem} `);
     // The setup page answers only on its own computer. The firewall is always this one's.
@@ -571,6 +574,75 @@ $("when").oninput = async () => {
   if (past) { past.playing = false; goTo(past.first + part * (past.last - past.first)); }
 };
 
+// --- Which way to tilt the cameras ---
+
+let aiming = false, advice = {}, said = "";
+
+function aim(yes) {
+  aiming = yes;
+  said = "";
+  $("aiming").hidden = !yes;
+  document.body.classList.toggle("aiming", yes);
+  if (yes) { goLive(); if (corners) mark(false); if (view === "map" || view === "recordings") show("cameras"); }
+  if (!yes) for (const tile of tiles.values()) tile.aim.hidden = true;
+}
+
+const percent = part => `${Math.round(part * 100)}%`;
+
+function showAdvice(tile, one) {
+  // A picture that is blurred while the camera is turned says nothing. What was said before it stays for a moment.
+  const now = Date.now(), before = advice[tile.name];
+  if (one.problem && before && !before.problem && now - before.at < 3000) one = before;
+  else one.at = now;
+  advice[tile.name] = one;
+  const degrees = Math.max(Math.round(Math.abs(one.turn)), 1), way = one.turn > 0 ? "down" : "up";
+  const title = one.problem || (one.turn ? `${way === "down" ? "↓" : "↑"} Tilt ${way} ${degrees}°` : "✓ Leave it like this");
+  const sees = one.problem ? "" : one.turn ? `Sees ${percent(one.now)} of the field, could see ${percent(one.best)}` : `Sees ${percent(one.now)} of the field, about the most it can`;
+  tile.aim.hidden = !!past || !tile.camera?.live;
+  tile.aim.className = "aim" + (one.problem ? " unknown" : one.turn ? "" : " good");
+  tile.aim.replaceChildren(make("b", {}, title), make("span", {}, sees));
+  if (tile.name !== big || !$("aim-aloud").checked) return;
+  // Without the degrees, which change all the time while somebody turns it.
+  const words = one.problem ? "I cannot tell" : !one.turn ? "Good, leave it like this" : `${degrees > 5 ? "" : "A little "}${way}`;
+  if (words !== said) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(words)); }
+  said = words;
+}
+
+repeat(async () => {
+  if (!aiming) return 300;
+  let state;
+  try { state = await getJSON("/aim.json"); } catch { return 1000; }
+  if (!aiming) return 300;
+  const field = state.drawing || map.field, measured = Object.keys(state.cameras).length;
+  $("aim-says").textContent = !measured ? "First give the file with the measured places, positions.json, while the cameras still hang as they were measured."
+    : !field ? "The drawing of the field is missing too: give the file field-map.json."
+    : "Turn one slowly and wait a second after each move. Afterwards measure the places again, for the map and the follow program.";
+  const all = measured && field ? advise(state, field, $("aim-people").checked) : {};
+  for (const tile of tiles.values()) {
+    if (measured && field) showAdvice(tile, all[tile.name] || { problem: "Its place is not measured" });
+    else tile.aim.hidden = true;
+  }
+  return 800;
+});
+
+$("aim").onclick = () => aim(!aiming);
+$("aim-done").onclick = () => aim(false);
+$("aim-people").checked = kept.get("aim-people", false);
+$("aim-people").onchange = () => kept.set("aim-people", $("aim-people").checked);
+$("aim-files").onclick = () => ask("The measured places", [
+  make("p", {}, "positions.json, from measuring the cameras' places, and field-map.json, the drawing of the field. The cameras must still hang as they were measured: how they are turned is counted from now."),
+  make("label", {}, "Files", make("input", { name: "files", type: "file", accept: ".json", multiple: true, required: true })),
+], {
+  yes: "Use them",
+  check: async form => {
+    for (const file of form.getAll("files")) {
+      let what;
+      try { what = JSON.parse(await file.text()); } catch { throw new Error(`${file.name} cannot be read.`); }
+      try { await send("/api/aim", what); } catch (problem) { throw new Error(`${file.name}: ${problem.message}`); }
+    }
+  },
+});
+
 // --- The follow program ---
 
 const robot = (() => {
@@ -776,6 +848,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "m") show(view === "both" ? "cameras" : "both");
   else if (event.key === "f") fullScreen();
   else if (event.key === "Escape" && corners) mark(false);
+  else if (event.key === "Escape" && aiming) aim(false);
   else if (view === "recordings") return;
   else if (digit) enlarge(digit === big ? null : digit);
   else if (event.key === "0" || event.key === "Escape") enlarge(null);

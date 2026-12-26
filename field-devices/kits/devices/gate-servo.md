@@ -4,6 +4,7 @@ A servo that opens a small gate, drops a piece or turns a flag.
 
 ## Look out for
 
+- After each start of the FMS nothing moves until a person presses "Let them move" on its Field electronics page.
 - Keep fingers out of its way. It moves as soon as the FMS says so.
 - Set how far it turns with the shortest and longest pulse. Start with 1300 and 1700 and widen from there.
 - It stays without power until the first command, so it does not jump when the board starts.

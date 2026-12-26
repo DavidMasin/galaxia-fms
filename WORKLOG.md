@@ -3497,3 +3497,9 @@ have to be told to trust each field.
 
 **Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
 from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
+
+## 2026-12-26, night: the guide shows the ready-made devices
+
+**Setup → Field electronics → Add a device → A new, empty board** lists the devices of `field-devices/kits` with what each
+needs, and opens `galaxia-device-setup` at the chosen one. `GET /api/v1/device-kits` gives the same to the iPhone app.
+**Checked** in Chromium at desktop and phone size. **Not checked:** a real board loaded this way.

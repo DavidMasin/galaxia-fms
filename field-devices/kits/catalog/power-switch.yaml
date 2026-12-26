@@ -9,6 +9,7 @@ parts:
   - { t: relay, id: two, name: Output 2, job: pulse, via: mosfet, load: Motor or solenoid for 12 V, moving: true, max: 10000, optional: true, pins: { devkit: [17], eth: [32] } }
 case: node_base
 build:
+  - After each start of the FMS nothing moves until a person presses "Let them move" on its Field electronics page.
   - Set the longest time on to what the part can stand. A small solenoid burns out in seconds.
   - Never switch mains voltage with these modules. Use a finished, closed switch box for that.
   - Put a cover where a hand could be squeezed.

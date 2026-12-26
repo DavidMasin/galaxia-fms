@@ -4,6 +4,7 @@ Two switched outputs for a fan, a conveyor, a solenoid or a valve.
 
 ## Look out for
 
+- After each start of the FMS nothing moves until a person presses "Let them move" on its Field electronics page.
 - Set the longest time on to what the part can stand. A small solenoid burns out in seconds.
 - Never switch mains voltage with these modules. Use a finished, closed switch box for that.
 - Put a cover where a hand could be squeezed.

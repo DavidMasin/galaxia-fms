@@ -4,6 +4,7 @@ A gate or lift on a linear actuator that opens, closes and stops by itself at bo
 
 ## Look out for
 
+- After each start of the FMS nothing moves until a person presses "Let them move" on its Field electronics page.
 - Put a fence or a cover where a hand could be squeezed. Software is not a guard.
 - Wire the end switches to their closed (NC) contact, as drawn. Then a broken wire stops the motor.
 - Do not use these two switches to let a match start. A broken wire reads as "reached". Use the gate switch kit.

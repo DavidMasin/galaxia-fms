@@ -109,7 +109,14 @@ func (f *fixture) input(channel string) any {
 
 func (f *fixture) command(channel string, value float64) {
 	f.t.Helper()
-	require.Nil(f.t, f.manager.TestOutput(device.ChannelRef{Device: f.id, Channel: channel}, &device.Command{V: &value}))
+	ref := device.ChannelRef{Device: f.id, Channel: channel}
+	if channel == "motor" {
+		// The FMS moves nothing for a hand test; an automation borrows the output of a part that may move.
+		f.manager.SetMovingParts([]device.MovingPart{{ChannelRef: ref, During: device.MoveAnyTime}})
+		require.Nil(f.t, f.manager.BorrowOutput(ref, &device.Command{V: &value}))
+		return
+	}
+	require.Nil(f.t, f.manager.TestOutput(ref, &device.Command{V: &value}))
 }
 
 func (f *fixture) approve() {

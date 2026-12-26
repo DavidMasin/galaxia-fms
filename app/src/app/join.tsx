@@ -8,6 +8,7 @@ import type { Account, FieldInfo } from '@/api/types';
 import { Button, Empty, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { normalizeCode, parseAddress, usualAddress } from '@/lib/address';
 import { askField, deviceName, useSession } from '@/store/session';
+import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
 interface Invite { role: string; roleName: string; team: number; name: string }
@@ -68,7 +69,11 @@ export default function Join() {
       router.replace({ pathname: '/setup', params: { code: normalizeCode(params.setup) } });
       return;
     }
-    router.replace(signedInAlready ? '/field' : '/login');
+    if (signedInAlready) {
+      enterField();
+    } else {
+      router.replace('/login');
+    }
   };
   const join = async () => {
     setBusy(true);
@@ -79,7 +84,7 @@ export default function Join() {
       );
       const field = await addField(found!.host, found!.info);
       await signedIn(field, answer.token, answer.account);
-      router.replace('/field');
+      enterField();
     } catch (failure) {
       setError(messageOf(failure));
     } finally {

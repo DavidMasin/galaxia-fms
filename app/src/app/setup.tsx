@@ -7,6 +7,7 @@ import type { Account, FieldInfo } from '@/api/types';
 import { Button, Field, Notice, Screen, Section, Txt, useAction } from '@/components/ui';
 import { normalizeCode } from '@/lib/address';
 import { deviceName, useSession } from '@/store/session';
+import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
 export default function SetUp() {
@@ -29,7 +30,7 @@ export default function SetUp() {
     });
     const named = await addField(field.host, { ...answer.field } as FieldInfo);
     await signedIn(named, answer.token, answer.account);
-    router.replace('/field');
+    enterField();
   });
   return (
     <Screen id="setup">

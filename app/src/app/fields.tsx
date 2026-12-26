@@ -10,11 +10,14 @@ import { Button, Field, Figure, List, Notice, Row, Screen, Section, Txt } from '
 import { parseAddress, usualAddress } from '@/lib/address';
 import { ago } from '@/lib/words';
 import { askField, useSession } from '@/store/session';
+import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
 
 // Where a field's computer is when nobody changed anything. The name works where the phone may ask for names.
 const likelyAddresses = [usualAddress, 'galaxiafms.local:8080'];
+
+const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login'));
 
 export default function Fields() {
   const { fields, addField, chooseField, forgetField, live, field } = useSession();
@@ -48,7 +51,7 @@ export default function Fields() {
   const open = async (host: string, info: FieldInfo) => {
     const added = await addField(host, info);
     const inside = await chooseField(added);
-    router.replace(inside ? '/field' : '/login');
+    go(inside);
   };
   const connect = async () => {
     const host = parseAddress(address);
@@ -86,7 +89,7 @@ export default function Fields() {
               <Row
                 key={known.id} testID={`field.${known.id}`} title={known.name} icon="field"
                 detail={`${known.host}, ${known.id === field?.id && live !== null ? t.connect.now : ago(new Date(known.usedAt).toISOString())}`}
-                onPress={async () => router.replace((await chooseField(known)) ? '/field' : '/login')}
+                onPress={async () => go(await chooseField(known))}
                 right={<Button small title={t.remove} label={t.connect.removeLabel(known.name)} onPress={() => forgetField(known)} />}
               />
             ))}

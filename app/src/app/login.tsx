@@ -4,6 +4,7 @@ import { FieldClient, messageOf } from '@/api/client';
 import type { Account, FieldInfo } from '@/api/types';
 import { Button, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { askField, deviceName, useSession } from '@/store/session';
+import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
 export default function Login() {
@@ -40,7 +41,7 @@ export default function Login() {
       );
       setPassword('');
       await signedIn(field, answer.token, answer.account);
-      router.replace('/field');
+      enterField();
     } catch (failure) {
       setError(messageOf(failure));
     } finally {

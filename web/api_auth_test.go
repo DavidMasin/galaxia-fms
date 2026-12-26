@@ -127,6 +127,13 @@ func TestAppIsHeldToItsPermissionsWithOpenPages(t *testing.T) {
 	assert.Equal(t, 403, web.request("GET", "/match_play", "", cookie).Code)
 	assert.Equal(t, 410, web.getHttpResponse(answer["url"].(string)).Code)
 
+	// Opening one is no change, so the log is without it.
+	entries, err := web.arena.Database.GetAuditEntries(0, 100)
+	require.Nil(t, err)
+	for _, entry := range entries {
+		assert.NotContains(t, entry.Detail, "web-session")
+	}
+
 	// It ends with the app's own sign-in.
 	code, _ = web.callApi(t, "POST", "/api/v1/auth/logout", viewer, nil)
 	assert.Equal(t, 204, code)

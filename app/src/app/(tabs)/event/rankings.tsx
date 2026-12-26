@@ -40,7 +40,8 @@ export default function RankingsScreen() {
             key={row.team} testID={`rank.${row.team}`} accessibilityRole="button"
             onPress={() => router.push({ pathname: '/event/team/[id]', params: { id: row.team } })}
             style={{
-              flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 56, paddingHorizontal: space.l,
+              flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 56, paddingVertical: space.s,
+              paddingHorizontal: space.l,
               ...(row.team === account?.team && { backgroundColor: colors.brandSoft }),
             }}
           >

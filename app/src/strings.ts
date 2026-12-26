@@ -10,6 +10,7 @@ export const t = {
   no: 'No',
   remove: 'Remove',
   save: 'Save',
+  tryAgain: 'Try again',
   yes: 'Yes',
 
   errors: {
@@ -25,6 +26,11 @@ export const t = {
     signInAgain: 'Sign in again.',
     status: (status: number) => `The field’s computer had a problem (${status}).`,
     tooMany: 'Too many tries. Wait a minute.',
+  },
+
+  broken: {
+    title: 'This screen does not work',
+    text: (error: string) => `The app made a mistake here. The stop button and the other screens still work. (${error})`,
   },
 
   tabs: { field: 'Field', match: 'Match', score: 'Score', event: 'Event', more: 'More' },

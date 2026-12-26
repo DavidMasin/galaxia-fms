@@ -1,4 +1,5 @@
 import { FieldClient } from '@/api/client';
+import { sendStop, stopTries } from '../stop';
 import { SameField, stopTrustsForMs } from '../same-field';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
@@ -48,11 +49,25 @@ test('another field gets nothing, not even a stop', async () => {
 test('a stop right after a break is sent without asking, a later one is not', async () => {
   const { ask, field, later } = setUp([true, null]);
   await field.confirm();
+  // The connection held for long: the time counts from its break and not from when the field was asked.
+  later(10 * 60 * 1000);
   field.unsure();
+  later(stopTrustsForMs - 1);
+  field.unsure(); // A request that fails after the break does not start the time again.
   expect(await field.mayTell(true)).toBe(true);
   expect(ask).toHaveBeenCalledTimes(1);
-  later(stopTrustsForMs);
+  later(1);
   await expect(field.mayTell(true)).rejects.toThrow('nobody');
+});
+
+test('a stop that cannot find out who answers is tried again and ends as not stopped', async () => {
+  const { ask, field } = setUp([]);
+  const send = async () => {
+    await field.mayTell(true);
+    return { stopped: true, state: '', driverStationsInControl: false };
+  };
+  expect(await sendStop('estop', send)).toEqual({ outcome: 'no_answer' });
+  expect(ask).toHaveBeenCalledTimes(stopTries);
 });
 
 beforeEach(() => link.mockReset().mockResolvedValue({ status: 200, type: 'application/json', text: '{}' }));

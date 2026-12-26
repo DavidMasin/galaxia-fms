@@ -54,10 +54,12 @@ func (m *Manager) authenticate(deviceID, token string, hasToken bool) (Access, e
 			if dev.refusal != nil && dev.refusal.Reason == badTokenRefusal {
 				dev.refusal = nil // what was wrong has been put right
 			}
+			dev.refusedToken = ""
 			return AccessApproved, nil
 		}
 		// Shown on the device's row: a device flashed again, say, makes a new token and is refused from then on.
 		m.refuse(deviceID, "", badTokenRefusal)
+		dev.refusedToken = HashToken(token)
 		return AccessNone, ErrBadToken
 	case model.DevicePending:
 		if hasToken {
@@ -128,6 +130,7 @@ func (m *Manager) Offline(transport, deviceID string) {
 	m.persist(deviceID)
 	m.releaseInputs(deviceID, now)
 	if dev.approved() && !dev.reconnectingAfterApproval(now) {
+		dev.drops = append(unsteady(dev.drops, now), now)
 		m.latchDeviceFaults(deviceID, "it disconnected")
 	}
 }
@@ -171,8 +174,9 @@ func (m *Manager) Status(transport, deviceID string, status Status) {
 	if dev == nil || dev.record.State == model.DeviceBlocked {
 		return
 	}
-	dev.status = status
-	dev.statusTime = m.now()
+	now := m.now()
+	m.noteStatus(dev, status, now)
+	dev.status, dev.statusTime = status, now
 	dev.record.LastSeen = dev.statusTime.UTC()
 }
 
@@ -329,7 +333,12 @@ func channelValue(channel *Channel, value any) (any, error) {
 func (m *Manager) recordInput(
 	dev *device, channel *Channel, value any, conf *float64, seq *int64, now time.Time, publish bool,
 ) {
-	dev.inputs[channel.ID] = &InputValue{Value: value, Conf: conf, Seq: seq, Time: now}
+	since := now
+	if last := dev.inputs[channel.ID]; last != nil && last.Value == value {
+		since = last.Since
+	}
+	dev.inputs[channel.ID] = &InputValue{Value: value, Conf: conf, Seq: seq, Time: now, Since: since}
+	m.observeCheck(dev, channel, value)
 	dev.record.LastSeen = now.UTC()
 	if publish {
 		data := map[string]any{"id": dev.record.DeviceId, "channel": channel.ID, "value": value}

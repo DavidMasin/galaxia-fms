@@ -58,7 +58,8 @@ func (m *Manager) OutputDrivers() []OutputDriver {
 	return drivers
 }
 
-// TestOutput sends a command to an output channel on an operator's behalf and keeps the channel until EndOutputTest.
+// TestOutput sends a command to an output channel on an operator's behalf and keeps the channel until EndOutputTest,
+// for half a minute after the last command, or until a match is about to start. It is refused while a match runs.
 // It is refused, saying what drives the channel, if a binding or another component drives it; while the test lasts,
 // they are refused the channel in turn. A sound is played but not kept: it holds nothing.
 func (m *Manager) TestOutput(ref ChannelRef, command *Command) error {
@@ -68,6 +69,9 @@ func (m *Manager) TestOutput(ref ChannelRef, command *Command) error {
 	command = command.Clone()
 	m.mu.Lock()
 	defer m.unlock()
+	if m.match.Running {
+		return errMatchRunning
+	}
 	channel, err := m.testableOutput(ref)
 	if err != nil {
 		return err
@@ -79,6 +83,7 @@ func (m *Manager) TestOutput(ref ChannelRef, command *Command) error {
 		command.Transient = true
 	} else {
 		m.claims[ref] = ManualOutputOwner
+		m.manualUntil[ref] = m.now().Add(manualTestTime)
 	}
 	if command.Transient || !command.Equal(m.devices[ref.Device].outputs[ref.Channel]) {
 		m.sendOutput(ref.Device, ref.Channel, command)
@@ -93,13 +98,19 @@ func (m *Manager) EndOutputTest(ref ChannelRef) error {
 	if m.claims[ref] != ManualOutputOwner {
 		return fmt.Errorf("output %s is not being tested", ref)
 	}
-	delete(m.claims, ref)
-	if dev := m.devices[ref.Device]; dev != nil && dev.outputs[ref.Channel] != nil {
-		m.sendOutput(ref.Device, ref.Channel, nil)
-	}
+	m.endManualTest(ref)
 	// A binding set loaded while the channel was under test could not drive it; now it can.
 	m.recompile()
 	return nil
+}
+
+// endManualTest lets go of a channel under test and clears it. The caller holds mu, and recompiles the bindings.
+func (m *Manager) endManualTest(ref ChannelRef) {
+	delete(m.claims, ref)
+	delete(m.manualUntil, ref)
+	if dev := m.devices[ref.Device]; dev != nil && dev.outputs[ref.Channel] != nil {
+		m.sendOutput(ref.Device, ref.Channel, nil)
+	}
 }
 
 // testableOutput returns the output channel an operator may test, or why not. The caller holds mu.

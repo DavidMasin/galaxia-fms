@@ -24,6 +24,9 @@ type Status struct {
 	RSSI   *float64 `json:"rssi,omitempty"`
 	IP     string   `json:"ip,omitempty"`
 	Heap   *float64 `json:"heap,omitempty"`
+	Batt   *float64 `json:"batt,omitempty"`   // Battery left, 0 to 100.
+	Reset  string   `json:"reset,omitempty"`  // Why the board last started: power, brownout, crash, ...
+	Update string   `json:"update,omitempty"` // How a firmware update is going, in words.
 }
 
 // Heartbeat is sent every 200 ms by a device with safety channels, with the state of each.
@@ -110,11 +113,17 @@ func number(value float64) *float64 {
 const (
 	CommandIdentify = "identify"
 	CommandReboot   = "reboot"
+	CommandUpdate   = "update"
 )
 
 // DeviceCommand is sent to a device as a whole rather than to one of its outputs.
 type DeviceCommand struct {
 	Do string `json:"do"`
+	// For update: where the firmware is, how to tell that it arrived whole, and the version it holds.
+	URL     string `json:"url,omitempty"`
+	Size    int64  `json:"size,omitempty"`
+	SHA256  string `json:"sha256,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 // FieldState is the state of the match every device may follow, published as field/state. While the state is

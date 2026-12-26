@@ -337,6 +337,9 @@ func (m *Manager) sendOutput(deviceID, channel string, command *Command) {
 	}
 	sent := command.Clone()
 	m.emit("device.output", map[string]any{"id": deviceID, "channel": channel, "command": sent})
+	if m.showings[ChannelRef{Device: deviceID, Channel: channel}] != nil && !command.isTransient() {
+		return // The channel is shown for a check, and gets the command afterwards.
+	}
 	m.broadcast(func(transport Transport) { transport.SendOutput(deviceID, channel, sent.Clone()) })
 }
 

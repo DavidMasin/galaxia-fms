@@ -112,6 +112,9 @@ func (arena *Arena) deviceMatchInfo() device.MatchInfo {
 // here, on the arena goroutine: the score changes of their inputs, which the manager keeps until now so that it never
 // calls back into the arena from another goroutine or from under the arena's lock, and their field actions.
 func (arena *Arena) updateDevices() {
+	if arena.MatchState == Countdown || arena.MatchState == InMatch {
+		arena.Devices.PrepareForMatch()
+	}
 	arena.Devices.SetMatch(arena.deviceMatchInfo())
 	arena.Devices.Tick(time.Now())
 	arena.Devices.ApplyScoreChanges()

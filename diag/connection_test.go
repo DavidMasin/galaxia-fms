@@ -100,3 +100,18 @@ func TestARobotWithNoVoltageReadingStillConnected(t *testing.T) {
 	assert.Empty(t, report.Findings)
 	assert.Equal(t, 0, report.BatteryVolts.Count)
 }
+
+func TestLostPacketsOfACountFromBeforeTheMatch(t *testing.T) {
+	counts := func(counts ...int) []Sample {
+		samples := []Sample{}
+		for i, count := range counts {
+			samples = append(samples, Sample{MatchTimeSec: float64(i) / 2, RobotLinked: true, MissedPacketCount: count})
+		}
+		return samples
+	}
+	// The FMS sets it to 0 at the start, and has 0 while the driver station is away.
+	assert.Equal(t, []int{0, 0, 2, 0, 0, 0, 1}, LostPackets(counts(0, 480, 482, 482, 0, 490, 491)))
+	assert.Equal(t, []int{0, 25, 0, 0, 80}, LostPackets(counts(0, 25, 25, 25, 105)), "the packets of a break come at once")
+	assert.Equal(t, 2, AnalyzeConnection(counts(0, 480, 482)).LostPackets)
+	assert.Empty(t, LostPackets(nil))
+}

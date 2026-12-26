@@ -15,6 +15,10 @@ import (
 
 // connectionReport analyses one log file's rows.
 func connectionReport(log MatchLog) *diag.ConnectionReport {
+	return diag.AnalyzeConnection(diagSamples(log))
+}
+
+func diagSamples(log MatchLog) []diag.Sample {
 	samples := make([]diag.Sample, 0, len(log.Rows))
 	for _, row := range log.Rows {
 		samples = append(samples, diag.Sample{
@@ -25,7 +29,7 @@ func connectionReport(log MatchLog) *diag.ConnectionReport {
 			SignalNoiseRatio: row.SignalNoiseRatio,
 		})
 	}
-	return diag.AnalyzeConnection(samples)
+	return samples
 }
 
 // apiConnectionReportHandler returns the connection report for every logged play of one station in one match.

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Film and robot data</title>
+<style>
+  :root {
+    --bg: #0a0d14; --panel: #161c2a; --panel-2: #1e2637; --line: rgba(255, 255, 255, .1); --text: #e8ecf5; --muted: #9aa4ba;
+    --chosen: #4f8cff; --others: #596580; --green: #22c55e; --amber: #f5a524; --red: #ef4444; --names: 148px; color-scheme: dark;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif; }
+  h1, h2 { font-size: 17px; margin: 0; white-space: nowrap; } p { margin: 0; }
+  button, select { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 6px 13px; }
+  button { cursor: pointer; font-weight: 600; } button:hover { border-color: rgba(255, 255, 255, .32); }
+  button.main { background: #2f6fe8; border-color: transparent; color: #fff; min-width: 82px; }
+  :focus-visible { outline: 3px solid var(--chosen); outline-offset: 2px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  #which { flex: 0 1 420px; }
+  .side { border-bottom: 3px solid var(--side); padding: 0 4px; font-variant-numeric: tabular-nums; }
+  #message { padding: 8px 16px; background: #3b3010; color: #ffe2a8; }
+  #main { flex: 1 0 200px; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 290px; gap: 10px; padding: 10px 16px; }
+  #films { display: grid; gap: 8px; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+  figure { position: relative; margin: 0; background: #05070b; border-radius: 10px; overflow: hidden; cursor: pointer; display: grid; place-items: center; min-height: 0; }
+  figure video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  figcaption { position: absolute; left: 0; bottom: 0; padding: 3px 10px; background: rgba(5, 7, 11, .7); border-radius: 0 8px 0 0; font-size: 13px; font-weight: 600; }
+  .gap { color: var(--muted); }
+  aside { background: var(--panel); border-radius: 10px; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  aside ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+  .moments { display: flex; flex-direction: column; gap: 5px; }
+  .moments button { text-align: left; font-weight: 500; font-size: 14px; padding: 4px 10px; display: flex; gap: 9px; }
+  .moments button span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .moments .foul { border-left: 4px solid var(--red); } .moments .marked { border-left: 4px solid var(--amber); }
+  .moments .phase, .moments .end { background: #303b54; } .moments .own { border-left: 4px solid var(--chosen); }
+  #line { flex: none; padding: 4px 16px 12px; }
+  #controls { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
+  #key { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; }
+  #key i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  #rows { position: relative; background: var(--panel); border-radius: 10px; padding: 6px 0; user-select: none; }
+  .row { display: flex; align-items: center; }
+  .row > :first-child { flex: none; width: var(--names); padding: 0 10px; line-height: 1.25; font-size: 13px; }
+  .row > svg { flex: 1; display: block; }
+  .row small { color: var(--muted); } .row b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  button.robot { border: 0; background: none; border-radius: 0; text-align: left; display: flex; gap: 7px; align-items: center; height: 22px; font-size: 13px; white-space: nowrap; }
+  button.robot i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--side, var(--muted)); }
+  button.robot[aria-pressed=true] { background: #26365c; box-shadow: inset 3px 0 var(--chosen); }
+  button.robot small { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+  svg text { fill: var(--muted); font-size: 11px; } svg .name { fill: var(--text); font-size: 12px; font-weight: 600; }
+  svg .grid { stroke: var(--line); } svg .low { stroke: var(--amber); stroke-dasharray: 5 4; }
+  svg .chosen { stroke: var(--chosen); stroke-width: 2; fill: none; stroke-linejoin: round; } svg .others { stroke: var(--others); stroke-width: 1.2; fill: none; }
+  svg .lost { fill: var(--chosen); }
+  #plot { position: absolute; left: var(--names); right: 0; top: 0; bottom: 0; cursor: crosshair; touch-action: none; border-radius: 0 10px 10px 0; }
+  #now, #there { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; pointer-events: none; }
+  #now { background: #fff; box-shadow: 0 0 0 1px rgba(10, 13, 20, .6); } #there { background: rgba(255, 255, 255, .35); }
+  #tip { position: absolute; bottom: calc(100% + 4px); padding: 6px 10px; background: #05070b; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; z-index: 2; }
+  @media (max-width: 800px) { :root { --names: 104px; } #main { flex-basis: 390px; grid-template: minmax(200px, 1fr) auto / minmax(0, 1fr); } aside { max-height: 170px; } button.robot small { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Film and robot data</h1>
+  <select id="which" aria-label="Recording"></select>
+  <span id="sides"></span>
+</header>
+<p id="message" role="status" hidden></p>
+<div id="main" hidden>
+  <div id="films"></div>
+  <aside id="about"></aside>
+</div>
+<section id="line" hidden>
+  <div id="controls">
+    <button id="play" class="main">Play</button>
+    <span id="time"></span>
+    <select id="speed" aria-label="Speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <div id="key"></div>
+  </div>
+  <div id="rows"></div>
+</section>
+<script src="/static/bar.js" defer></script>
+<script src="/recordings/review.js" type="module"></script>
+</body>
+</html>

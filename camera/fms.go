@@ -134,6 +134,7 @@ type FmsFollower struct {
 	recorder *Recorder
 	records  bool // Matches are recorded.
 	client   *http.Client
+	patient  *http.Client // For the match logs, which the FMS first has to read from its disk.
 	now      func() time.Time
 
 	mutex    sync.Mutex
@@ -183,6 +184,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		records: recordMatches, now: time.Now,
 		// Never through a proxy: the FMS is on the field's network.
 		client:  &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}},
+		patient: &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{}},
 		problem: "The FMS has not answered yet",
 	}, nil
 }
@@ -260,6 +262,7 @@ func alliancesOf(match *fmsMatch, game *fmsGame) []RecordedAlliance {
 
 // Run follows the FMS until the context ends.
 func (follower *FmsFollower) Run(ctx context.Context) {
+	go follower.collectRobotLogs(ctx)
 	for {
 		started := time.Now()
 		wait := askFmsEvery
@@ -344,6 +347,11 @@ func (follower *FmsFollower) ask(ctx context.Context) error {
 }
 
 func (follower *FmsFollower) request(ctx context.Context, method, path string, body, answer any) error {
+	return follower.requestWith(ctx, follower.client, method, path, body, answer)
+}
+
+func (follower *FmsFollower) requestWith(ctx context.Context, client *http.Client, method, path string,
+	body, answer any) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -363,7 +371,7 @@ func (follower *FmsFollower) request(ctx context.Context, method, path string, b
 	if follower.token != "" {
 		request.Header.Set("Authorization", "Bearer "+follower.token)
 	}
-	response, err := follower.client.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return err
 	}
@@ -429,7 +437,8 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		if err != nil {
 			return
 		}
-		session.MatchId = id
+		ahead := follower.clockAhead.Seconds()
+		session.MatchId, session.ClockAhead, session.changed = id, &ahead, true
 		follower.session, follower.began, follower.ended, follower.lastCount = session, false, false, countedMark{}
 		follower.robots = nil
 		current = session
@@ -691,6 +700,8 @@ type recordingReport struct {
 	GoingOn bool      `json:"goingOn"`
 	Cameras []string  `json:"cameras"`
 	Fouls   int       `json:"fouls"`
+	// RobotLog: there is a page on this computer with the film and the robots' data.
+	RobotLog bool `json:"robotLog"`
 }
 
 func (follower *FmsFollower) report(ctx context.Context) error {
@@ -710,7 +721,7 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 		entry := recordingReport{
 			Id: recording.Id, Kind: recording.Kind, Match: recording.Match, MatchId: recording.MatchId,
 			Started: recording.Started.Add(follower.clockAhead), Seconds: recording.Seconds,
-			GoingOn: recording.GoingOn, Cameras: []string{},
+			GoingOn: recording.GoingOn, Cameras: []string{}, RobotLog: recording.RobotLog,
 		}
 		for _, camera := range recording.Cameras {
 			if !slices.Contains(entry.Cameras, camera.Name) {

@@ -176,6 +176,21 @@ In normal mode, where the FMS runs no matches, the field app's **practice timer*
 starts a recording, with a mark for each phase, and it ends 5 seconds after the last phase, at Reset, or after a pause
 of a minute. Without the timer, record by hand.
 
+### The film and what the robots did, together
+
+`http://localhost:8791/recordings/review` on the driver station PC shows a match's films above what the FMS logged of every
+robot, on one time line: enabled, disabled, stopped or not connected, battery, trip time and lost packets. **Click on
+a graph and all films go to that moment**; drag to go through it. The robot with the most trouble is chosen at first; a click on another
+team shows that one. At the side are the moments to look at, such as the lowest battery. Space plays, the arrows go a second, with
+Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** for it on that PC.
+
+- The camera program asks the FMS for the logs some seconds after each match and keeps them as `robots.json` beside the
+  films, so they can be looked at without the FMS. Recordings from before are filled in too, while the FMS still has their logs.
+  Films do not leave the PC for it.
+- Practice by the field app's timer has films only: the FMS does not run then, and nothing logs the robots.
+- The FMS logs twice a second, so a graph can show something up to half a second after the film does. What a camera itself needs for a
+  picture comes on top.
+
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
 of the read-only role in it (Setup, Users and API Tokens) and give it with `-fms-token`. These options go after
@@ -191,6 +206,7 @@ For programs on the driver station PC, at `http://localhost:8791`:
 |---------|------|
 | `GET /fms.json` | the match on the field: state, time left, teams, score, robots |
 | `GET /recordings.json` | all recordings, the newest first, each with its videos and marks |
+| `GET /recordings/<id>/robots.json` | what the robots did in it, when `robot_log` is true in the list |
 | `POST /recordings/start` `{"name": "Drive practice"}`, `POST /recordings/stop` | record by hand, 3 hours at most |
 | `POST /recordings/clip` `{"seconds": 30}` | save the last seconds of every camera, 60 at most |
 | `POST /recordings/<id>/delete` | delete one |

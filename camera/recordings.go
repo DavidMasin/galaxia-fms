@@ -44,10 +44,19 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		recorder.command(w, r, path)
 		return
 	}
+	if page, ok := reviewPages[path]; ok {
+		w.Header().Set("Content-Type", page.kind)
+		_, _ = w.Write(page.data)
+		return
+	}
 	id, file, _ := strings.Cut(path, "/")
+	kind := "video/mp4"
 	recorder.mutex.Lock()
 	found := false
 	if recording := recorder.find(id); recording != nil {
+		if file == robotLogFile {
+			found, kind = recording.RobotLog, "application/json"
+		}
 		for _, camera := range recording.Cameras {
 			found = found || camera.File != "" && camera.base+".mp4" == file
 		}
@@ -57,7 +66,7 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "video/mp4")
+	w.Header().Set("Content-Type", kind)
 	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
 }
 

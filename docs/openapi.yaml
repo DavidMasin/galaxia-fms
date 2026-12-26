@@ -496,6 +496,65 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/match_logs:
+    get:
+      summary: What the robots did between two moments
+      description: >
+        The match log of every robot in every match that ran in that time, test matches included: a sample every half
+        second. The camera program asks for it after a match, to show it beside the film.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: true
+          description: At most 6 hours after from
+          schema: {type: string, format: date-time}
+      responses:
+        "200":
+          description: The logs, by their start and station
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [brownoutRiskVolts, logs]
+                properties:
+                  brownoutRiskVolts: {type: number, description: A battery below this is a risk}
+                  logs:
+                    type: array
+                    items:
+                      type: object
+                      required: [match, matchType, team, station, start, samples, report]
+                      properties:
+                        match: {type: string}
+                        matchType: {type: string}
+                        team: {type: integer}
+                        station: {type: string}
+                        start:
+                          type: string
+                          format: date-time
+                          description: >
+                            When the match's clock started, by the clock of the FMS's computer. Only to the second when
+                            the journal has no event of it.
+                        samples:
+                          type: object
+                          description: Lists of the same length. What is not known is null.
+                          required: [time, connected, enabled, dsEnabled, eStop, aStop, battery, tripMs, lost]
+                          properties:
+                            time: {type: array, items: {type: number}, description: Seconds since start}
+                            connected: {type: array, items: {type: boolean}}
+                            enabled: {type: array, items: {type: boolean}, description: By the FMS}
+                            dsEnabled: {type: array, items: {type: [boolean, "null"]}, description: By the driver station}
+                            eStop: {type: array, items: {type: boolean}}
+                            aStop: {type: array, items: {type: boolean}}
+                            battery: {type: array, items: {type: [number, "null"]}, description: Volts}
+                            tripMs: {type: array, items: {type: [integer, "null"]}, description: To the robot and back}
+                            lost: {type: array, items: {type: integer}, description: Packets lost since the sample before}
+                        report: {type: object, description: As from /api/v1/diagnostics/connection}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
   /api/v1/diagnostics/connection/{matchId}/{stationId}:
     get:
       summary: How well a robot stayed connected through a match
@@ -1133,6 +1192,7 @@ components:
               goingOn: {type: boolean}
               cameras: {type: array, items: {type: string}}
               fouls: {type: integer}
+              robotLog: {type: boolean, description: The robots' match logs are kept beside the film}
     MatchState:
       type: string
       description: >-

@@ -573,17 +573,15 @@ def other_field(phone, simulated):
         if claims_to_be == own_id and not secure:
             continue
         for attempt in range(2):  # Whether a request falls into the moment of the change is a matter of luck.
-            take_over(phone, simulated, name, claims_to_be, has_certificate, attempt)
+            take_over(phone, simulated, name, claims_to_be, has_certificate, attempt, secure)
 
 
-def take_over(phone, simulated, name, claims_to_be, has_certificate, attempt):
+def take_over(phone, simulated, name, claims_to_be, has_certificate, attempt, secure):
     title = f"Another field {name}"
     phone.touch("tab.field")
     stranger = field.OtherField(claims_to_be)
     try:
-        simulated.fms.requests.clear()
         simulated.give_address_to(stranger, has_certificate)
-        simulated.fms.requests.clear()  # The last ones to this field, which came before its connections were cut.
         for tab in ("more", "match", "field"):  # Screens load when they come to the front.
             phone.touch(f"tab.{tab}")
         phone.wait("connection.lost", seconds=10)
@@ -599,6 +597,8 @@ def take_over(phone, simulated, name, claims_to_be, has_certificate, attempt):
         for line, headers in asked:
             if any("gapp_" in header for header in headers):
                 phone.note("broken", title, f"It was sent the token: {line}")
+            elif secure:
+                phone.note("poor", title, f"It got a request, though it has not this field's certificate: {line}")
         print(f"  a field {name} was asked: {sorted({line for line, _ in asked})}", flush=True)
     finally:
         simulated.give_address_to(None)
@@ -656,7 +656,7 @@ def wrong_passwords(phone, simulated):
 
 
 def secrets(phone, simulated):
-    """The token is in no file of the app and in no log."""
+    """Neither the token nor the sign-in of the FMS's pages is in a file of the app, and the token in no log."""
     enter(phone, simulated)
     phone.sleep(1)
     folder = simctl("get_app_container", phone.udid, BUNDLE, "data").strip()
@@ -668,6 +668,10 @@ def secrets(phone, simulated):
             kept = subprocess.run(["sqlite3", cache, "SELECT time_stamp, request_key FROM cfurl_cache_response"],
                                   capture_output=True, text=True)
             print(f"  iOS kept: {kept.stdout.splitlines() or kept.stderr}", flush=True)
+    pages = subprocess.run(["grep", "-rlE", "session_token", "."], cwd=folder, capture_output=True,
+                           text=True).stdout.splitlines()
+    if pages:
+        phone.note("broken", "Token", f"The sign-in of the FMS's pages is in a file: {', '.join(pages)}")
     if re.search(r"gapp_\w", phone.log()):
         phone.note("broken", "Token", "The sign-in token is in the log.")
     if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):

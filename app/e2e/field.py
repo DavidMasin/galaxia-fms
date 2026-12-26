@@ -285,6 +285,7 @@ class Field:
         only over HTTP; None brings this field back."""
         own = next(iter((*self.folder.rglob("https-*.key"), *self.folder.rglob("field-certificate.pem"), None)))
         self.link(DOWN)
+        self.fms.requests.clear()  # What is noted from here on came to whoever has the address now.
         self.fms.target = stranger.server_port if stranger else FMS_PORT
         self.fms.target_is_secure = not stranger
         if own:  # An FMS from before HTTPS has none.

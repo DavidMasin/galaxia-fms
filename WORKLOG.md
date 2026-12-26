@@ -3236,3 +3236,9 @@ With the field cameras' programs on the same PC, the arena loop had up to 110 sh
 priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
 same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
 Windows PC with simulated cameras, with the priority set from outside; not on the field PC.
+
+## 2026-12-26: A page that had just connected could miss a message
+
+`HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
+score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
+The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.

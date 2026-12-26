@@ -10,6 +10,27 @@ itself, uses every camera that is plugged in, and starts again whatever stops.
 
 All computers have to be on the field's network (`10.0.100.x`).
 
+### The first five minutes
+
+1. Copy the whole folder to the computer: first the driver station PC, then each computer with cameras.
+2. Double-click `start-receiver.bat` on the driver station PC. Say yes when Windows asks. A browser page opens and has
+   no camera yet.
+3. On a computer with cameras, plug them in and double-click `galaxia-camera.exe`. If Windows says that it does not know the
+   program: *More info*, *Run anyway*. This page opens:
+
+   ![The camera setup page with two cameras to choose from](images/choose.jpg)
+
+   Press a black picture to see what that camera sees, tick the cameras to use, and press **Use the chosen cameras**.
+   "To GALAXIA" says that the driver station PC was found.
+4. A few seconds later both say "Sending", and the cameras show on the driver station PC.
+
+   ![Both cameras are sending](images/sending.jpg)
+
+That is all: from now on they start with the computers. On the field PC, `start-camera.bat` does step 3 by itself.
+When something does not work, double-click `check.bat` on that computer; it says what.
+
+### Each computer
+
 **The driver station PC**, which gets all pictures: run `start-receiver.bat` once. Windows asks once for permission
 to let the cameras in; without it the camera setup page says so and offers it again. The cameras show at
 <http://localhost:8791>, on this computer only.

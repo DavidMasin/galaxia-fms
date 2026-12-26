@@ -10,7 +10,7 @@ type Permission string
 const (
 	PermView       Permission = "view"        // Every page and API read that shows the event.
 	PermRunMatches Permission = "run_matches" // Load, start, commit and discard matches; timeouts.
-	PermStop       Permission = "stop"        // Stop any robot, and abort the match.
+	PermStop       Permission = "stop"        // Stop any robot.
 	PermStopOwn    Permission = "stop_own"    // Stop the robot of the account's own team.
 	PermScore      Permission = "score"       // The scoring panels.
 	PermReferee    Permission = "referee"     // The referee panel: fouls and cards.

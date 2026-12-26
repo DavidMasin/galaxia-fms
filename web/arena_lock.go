@@ -215,7 +215,8 @@ func (web *Web) withArena(ws *websocket.Websocket, fn func()) {
 	defer ws.Release()
 	web.arena.LockAs("a websocket command")
 	defer web.arena.Unlock()
-	if web.connectionEnded(ws.NetConn()) {
+	// Looked at again for each command, as a sign-in may also have run out by time, which nobody announces.
+	if web.connectionEnded(ws.NetConn()) || !web.connectionStands(ws.NetConn()) {
 		return
 	}
 	fn()

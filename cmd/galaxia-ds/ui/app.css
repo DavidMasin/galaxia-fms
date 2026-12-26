@@ -36,6 +36,10 @@
 .mini-stop.astop { background: var(--amber); color: var(--ink); }
 .mini-stop:hover { filter: brightness(1.1); }
 .mini-stop:active { filter: brightness(.85); }
+.mini-stop small { display: block; font-size: 13px; font-weight: var(--w-strong); }
+.mini-stop small:empty { display: none; }
+/* As on the stop panel. It can still be pressed: the app tries, and says what is missing. */
+.mini-stop.off { background: var(--panel); color: var(--muted); border: 2px dashed var(--line-2); }
 
 .screen-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s3) var(--s4); margin-bottom: 18px; }
 .screen-head > div:first-child { flex: 1 1 340px; }

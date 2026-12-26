@@ -9,6 +9,14 @@ system written by Team 254 (Patrick Fairbank and contributors).
   restricts redistribution of modifications. Read it before reusing this code.
 - Galaxia FMS is not affiliated with or endorsed by Team 254 or by FIRST.
 
+## Fonts and icons
+
+- The font Rubik (`look/fonts/`) is copyright the Rubik Project Authors, under the SIL Open Font License in
+  [look/fonts/Rubik-OFL.txt](look/fonts/Rubik-OFL.txt).
+- The icons in `cmd/galaxia-field/ui/icons.js` are from [Lucide](https://lucide.dev), under the ISC licence, some of them
+  from Feather, under the MIT licence. Both are in
+  [cmd/galaxia-field/ui/icons-LICENSE.txt](cmd/galaxia-field/ui/icons-LICENSE.txt).
+
 ## What Galaxia changes
 
 Galaxia keeps Cheesy Arena's match control, driver station communication, network configuration, scheduling,

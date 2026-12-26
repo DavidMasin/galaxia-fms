@@ -23,11 +23,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel-2);
   font-weight: 500; cursor: pointer; }
 button:hover { border-color: var(--muted); }
-button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
 button.main:hover { background: var(--brand-fill-hover); }
 button.end { border-color: var(--red); color: var(--red); }
+button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
 button[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); }
 kbd { margin-left: 6px; color: var(--muted); font: inherit; font-size: 13px; }
 #preview { position: relative; aspect-ratio: 16 / 9; max-height: 62vh; background: #000; border-radius: var(--radius); overflow: hidden; display: grid;

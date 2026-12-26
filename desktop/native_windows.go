@@ -32,10 +32,14 @@ const (
 	defaultDpi        = 96
 	windowClassName   = "webview" // The class go-webview2 registers its windows under.
 	consoleProcessMax = 4
+	dwmDarkMode       = 20       // DWMWA_USE_IMMERSIVE_DARK_MODE, Windows 10 2004 and later.
+	dwmCaptionColor   = 35       // DWMWA_CAPTION_COLOR, Windows 11; before that the bar is only dark.
+	captionColor      = 0x1b1710 // --bg-2 of look/tokens.css, as Windows writes colours: blue, green, red.
 )
 
 var (
 	user32                  = windows.NewLazySystemDLL("user32.dll")
+	dwmapi                  = windows.NewLazySystemDLL("dwmapi.dll")
 	kernel32                = windows.NewLazySystemDLL("kernel32.dll")
 	ole32                   = windows.NewLazySystemDLL("ole32.dll")
 	procSetWindowLongPtr    = user32.NewProc("SetWindowLongPtrW")
@@ -51,6 +55,7 @@ var (
 	procSystemParametersInf = user32.NewProc("SystemParametersInfoW")
 	procGetDpiForSystem     = user32.NewProc("GetDpiForSystem")
 	procSetDpiAwarenessCtx  = user32.NewProc("SetProcessDpiAwarenessContext")
+	procDwmSetWindowAttr    = dwmapi.NewProc("DwmSetWindowAttribute")
 	procGetConsoleWindow    = kernel32.NewProc("GetConsoleWindow")
 	procGetConsoleProcesses = kernel32.NewProc("GetConsoleProcessList")
 	procFreeConsole         = kernel32.NewProc("FreeConsole")
@@ -115,6 +120,7 @@ func openNative(options Options) (*Window, error) {
 		}
 		native := &nativeWindow{view: view, hwnd: uintptr(view.Window()), closeQuestion: options.CloseQuestion,
 			title: options.Title}
+		darkTitleBar(native.hwnd)
 		native.place(options)
 		native.subclass()
 		view.Navigate(options.URL)
@@ -203,6 +209,20 @@ func (native *nativeWindow) close() {
 
 func (native *nativeWindow) show() {
 	bringToFront(native.hwnd)
+}
+
+// darkTitleBar makes the title bar go on in the colour of the page's own top bar. An older Windows refuses what it does
+// not know and keeps its ordinary bar.
+func darkTitleBar(hwnd uintptr) {
+	for _, set := range []struct {
+		attribute uintptr
+		value     uint32
+	}{{dwmDarkMode, 1}, {dwmCaptionColor, captionColor}} {
+		if procDwmSetWindowAttr.Find() == nil {
+			_, _, _ = procDwmSetWindowAttr.Call(hwnd, set.attribute, uintptr(unsafe.Pointer(&set.value)),
+				unsafe.Sizeof(set.value))
+		}
+	}
 }
 
 func bringToFront(hwnd uintptr) {

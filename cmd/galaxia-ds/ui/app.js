@@ -185,6 +185,16 @@ function renderStations() {
       ": E-stop presses the Driver Station's space bar",
     none: "Stops are not linked",
   }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));
+  // The same rule as on the stop panel (panel.js).
+  const off = {
+    estop: panel.route === "none" ? "No stop is linked" : "",
+    astop: panel.route === "fms" ? "" : dsInControl() ? "Not while the driver stations are in control"
+      : panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode",
+  };
+  for (const [kind, reason] of Object.entries(off)) {
+    $("#test-" + kind).classList.toggle("off", reason !== "");
+    $("#test-" + kind + " small").textContent = reason;
+  }
 }
 
 function renderMonitors() {

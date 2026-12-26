@@ -86,7 +86,8 @@ function connect() {
 function modeById(id) { return (state.modes || []).find((mode) => mode.id === id); }
 
 function render() {
-  $("#field-name").textContent = state.fieldName;
+  // A field nobody has named would only say the program's name a second time.
+  $("#field-name").textContent = state.fieldName.toLowerCase() === "galaxia field" ? "Field control" : state.fieldName;
   $("#sim-banner").classList.toggle("hidden", !state.simulated);
   const current = modeById(state.mode);
   const hero = $("#hero-mode");

@@ -19,10 +19,10 @@ button, .button, input, select {
 }
 button { cursor: pointer; font-weight: 500; white-space: nowrap; }
 button:hover { border-color: var(--muted); }
-button:disabled { opacity: .45; cursor: default; }
 button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
 button.main:hover { background: var(--brand-fill-hover); }
 button.danger { border-color: var(--red); color: var(--red); }
+button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 a { color: var(--brand-text); }
 
@@ -123,7 +123,14 @@ nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--
 @container (max-width: 240px) { .tile .aim { padding: 3px 8px; } .tile .aim span { display: none; } .tile .aim b { font-size: 14px; } }
 @container (max-width: 120px) { .tile .moved, .tile .number { display: none; } }
 .tile .corner { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--amber); color: var(--ink); font-size: 13px; font-weight: 700; text-align: center; line-height: 22px; font-style: normal; pointer-events: none; }
-@media (hover: none) { .tile:not(:hover, :focus-within) .bar button { position: static; opacity: 1; pointer-events: auto; } }
+@media (hover: none) {
+  .tile:not(:hover, :focus-within) .bar button { position: static; opacity: 1; pointer-events: auto; }
+  /* The buttons always show here, so on a small picture the facts get a line of their own. */
+  @container (max-width: 520px) {
+    .tile .bar { flex-wrap: wrap; } .tile .name { flex: 1; } .tile .facts { order: 1; flex: 1 0 100%; padding: 0 0 4px; }
+    .tile .off { padding-bottom: 64px; }
+  }
+}
 
 #side { display: grid; grid-template-rows: minmax(0, 1fr) fit-content(50%); gap: 10px; }
 [data-view=map] #side { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 340px; }

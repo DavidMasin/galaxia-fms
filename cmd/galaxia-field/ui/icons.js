@@ -1,7 +1,7 @@
 "use strict";
 // The page's icons: lines with round ends, like the logo's, in the colour of the text beside them. The drawings are from
 // Lucide (https://lucide.dev), ISC licence, copyright (c) 2026 Lucide Icons and Contributors; some derive from Feather,
-// MIT licence, copyright (c) 2013-2023 Cole Bemis. See NOTICE.md.
+// MIT licence, copyright (c) 2013-2023 Cole Bemis. See icons-LICENSE.txt.
 const iconDrawings = {
   radio: '<path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/>',
   switch: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',

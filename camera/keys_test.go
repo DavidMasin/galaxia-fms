@@ -330,3 +330,36 @@ func TestAgentIsLetIn(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, answer(t, receiver, receiver.status().Asking[0].ID, true))
 	soon("let in again, all of it comes back", sending)
 }
+
+// Anybody can say another computer's name and cameras. The person who is asked has to hear of it.
+func TestAskingInSomebodyElsesName(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	setUpBefore(receiver, "a")
+	good := testPicture(t, 30)
+	real, stranger, other := testKey(t, "field"), testKey(t, "field"), testKey(t, "other")
+	wish := func(key *ComputerKey) asking {
+		for _, one := range receiver.status().Asking {
+			if one.Code == key.Code() {
+				return one
+			}
+		}
+		return asking{}
+	}
+	report := testReport(t, "field", "a")
+	assert.Equal(t, http.StatusNoContent, keyed(receiver, real, "/picture?name=a", "10.0.100.5", good).Code)
+	keyed(receiver, real, "/computer", "10.0.100.5", report)
+	assert.True(t, wish(real).Sending)
+	assert.Empty(t, wish(real).Elsewhere+wish(real).Replaces)
+	keyed(receiver, stranger, "/computer", "10.0.100.66", report)
+	assert.False(t, wish(stranger).Sending, "the camera is known, but its pictures come from elsewhere")
+	assert.Equal(t, "10.0.100.5", wish(stranger).Elsewhere)
+
+	assert.Equal(t, http.StatusNoContent, answer(t, receiver, wish(real).ID, true))
+	keyed(receiver, real, "/computer", "10.0.100.5", report)
+	keyed(receiver, stranger, "/computer", "10.0.100.66", report)
+	keyed(receiver, other, "/computer", "10.0.100.66", testReport(t, "other", "a"))
+	assert.Equal(t, "FIELD", wish(stranger).Replaces)
+	assert.Empty(t, wish(other).Replaces)
+	assert.Equal(t, "FIELD", wish(other).Elsewhere)
+}

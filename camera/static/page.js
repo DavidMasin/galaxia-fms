@@ -403,16 +403,20 @@ function showAsking(asking) {
   $("asking").replaceChildren(...asking.map(one => {
     const who = one.name ? `${one.name} (${one.from})` : `A computer at ${one.from}`;
     const what = one.cameras.length ? `: ${one.cameras.join(", ")}` : "";
-    const says = !one.code
-      ? "It runs an older camera program, which has no key. If you let it in, anybody on the field's network can send pictures under these names. Better put the new program on it."
-      : one.sending
-        ? "Its cameras work already. Once you let it in with its own key, nobody else can send pictures under their names."
-        : "Let it in only if you have just set it up.";
+    // Anybody on the network can say any name. What only the right computer has is the code.
+    const doubt = one.replaces || one.elsewhere;
+    const says = [];
+    if (one.replaces) says.push(`${one.replaces} is already let in with another key, and this would replace it. Do that only if you have just set ${one.replaces} up again.`);
+    if (one.elsewhere) says.push(`Cameras of the same name come from ${one.elsewhere}, which is another computer.`);
+    if (!one.code) says.push("It runs an older camera program, which has no key. If you let it in, anybody on the field's network can send pictures under these names. Better put the new program on it.");
+    else if (one.sending) says.push("Pictures under these names come from its address already, without a key. Once it is let in, they need its key.");
+    else if (!doubt) says.push("Let it in only if you have just set it up.");
+    if (one.code) says.push("Its own setup page has to show the same code.");
     const answer = letIn => send("/api/computers/" + encodeURIComponent(one.id), { let_in: letIn })
       .catch(problem => notice(problem.message));
-    return make("div", {}, make("p", {}, make("b", {}, `${who} wants to send pictures${what}. `), says,
-      one.code ? ` Its code is ${one.code}; its own setup page shows the same.` : ""),
-    make("button", { className: "main", onclick: () => answer(true) }, "Let it in"),
+    return make("div", {}, one.code ? make("output", { title: "Its code" }, one.code) : "",
+      make("p", {}, make("b", {}, `${who} wants to send pictures${what}. `), says.join(" ")),
+    make("button", { className: doubt || !one.code ? "danger" : "main", onclick: () => answer(true) }, one.replaces ? "Replace the key" : "Let it in"),
     make("button", { onclick: () => answer(false) }, "Not now"));
   }));
 }

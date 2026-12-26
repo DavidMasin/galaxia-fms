@@ -136,6 +136,8 @@ recorded there cannot be sent again.
   put the new program on it.
 - **A new camera on a computer that was let in**, another address or another name for it: nothing to do.
 - **A computer is lost or given away:** *Settings* on one of its cameras, *Take its key back*. Its cameras stop at once.
+- **The page warns** when the computer that asks uses the name of one that was let in with another key, or names of cameras that
+  come from elsewhere. Anybody can say any name; the code is what only the right computer has.
 - **Not now** hides the question until the camera program on the driver station PC starts again.
 - The driver station PC's own cameras need no key, and a phone has the one from its QR code.
 - The keys are in `known-cameras.json` on the driver station PC (the public halves) and in each computer's own `settings.json`.
@@ -155,7 +157,7 @@ internet's, are refused):
 
 | Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
 |------|-------------|-------------------------------------|--------------------|
-| 8791, sending pictures, video and reports | Computers with a key that was let in, and cameras from before there were keys | Ask to be let in, up to 4 times from one address. For a camera that has no key yet: pretend to be it **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Someone who can change what passes on the network, and not only listen, could put another video behind a signed start | `TestReceiverRefuses`, `TestSignatures`, `TestSignatureIsForOneReceiver`, `TestStrangersCannotFillTheList`, `TestCamerasFromBeforeGoOnUntilTheyHaveAKey`, `TestACameraStaysItsComputers`, `FuzzVideo` |
+| 8791, sending pictures, video and reports | Computers with a key that was let in, and cameras from before there were keys | Ask to be let in, up to 4 times from one address. For a camera that has no key yet: pretend to be it **while the real one's computer is off**, or keep it out by reporting its name. Its measured place goes by the name, so the follow program would believe those pictures. Someone who can change what passes on the network, and not only listen, could put another video behind a signed start | `TestReceiverRefuses`, `TestSignatures`, `TestSignatureIsForOneReceiver`, `TestStrangersCannotFillTheList`, `TestCamerasFromBeforeGoOnUntilTheyHaveAKey`, `TestACameraStaysItsComputers`, `FuzzVideo` |
 | 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
 | 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
 | 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |

@@ -53,6 +53,7 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 #notice { background: #5a1a1a; padding: 10px 16px; font-weight: 600; }
 #asking { background: #16294d; } #asking div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; }
 #asking p { flex: 1 1 340px; }
+#asking output { font-size: 26px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 #problems { background: #3b3010; color: #ffe2a8; padding: 8px 16px; }
 #marking, #aiming { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #3b3010; }
 #marking p, #aiming p { flex: 1 1 340px; }

@@ -214,15 +214,19 @@ type trusted struct {
 
 // asking is a computer that wants to send pictures and that nobody has let in.
 type asking struct {
-	ID       string   `json:"id"` // Of this wish: a computer that comes with another key makes another one.
-	Name     string   `json:"name"`
-	From     string   `json:"from"`
-	Code     string   `json:"code"` // Empty for a program from before there were keys.
-	Cameras  []string `json:"cameras"`
-	Sending  bool     `json:"sending"` // Its cameras are taken already, without a key, as they were there before.
-	computer string
-	key      ed25519.PublicKey
-	seen     time.Time
+	ID      string   `json:"id"` // Of this wish: a computer that comes with another key makes another one.
+	Name    string   `json:"name"`
+	From    string   `json:"from"`
+	Code    string   `json:"code"` // Empty for a program from before there were keys.
+	Cameras []string `json:"cameras"`
+	Sending bool     `json:"sending"` // Its cameras' pictures come already, without a key, and from its address.
+	// Replaces is the name of the computer that was let in with this one's ID and another key.
+	Replaces string `json:"replaces"`
+	// Elsewhere is who has cameras of the same names now: a computer that was let in, or an address that sends them.
+	Elsewhere string `json:"elsewhere"`
+	computer  string
+	key       ed25519.PublicKey
+	seen      time.Time
 }
 
 // refusal is why a request is not taken.
@@ -376,11 +380,35 @@ func (receiver *Receiver) askingList() []asking {
 	result := []asking{}
 	for id, one := range receiver.asking {
 		if !receiver.notNow[id] {
-			result = append(result, *one)
+			result = append(result, receiver.compared(*one))
 		}
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name+result[i].ID < result[j].Name+result[j].ID })
 	return result
+}
+
+// compared says how a wish fits what is known here. A stranger can say any name and ID, so a person has to see when they
+// are somebody else's. Call it with the lock.
+func (receiver *Receiver) compared(wish asking) asking {
+	if known, ok := receiver.trusted[wish.computer]; ok {
+		wish.Replaces = cmp.Or(known.Name, known.ID)
+	}
+	wish.Sending = false
+	for _, name := range wish.Cameras {
+		one := receiver.feeds[name]
+		if one == nil {
+			continue
+		}
+		if owner, ok := receiver.trusted[one.computerID]; ok && one.computerID != wish.computer {
+			wish.Elsewhere = cmp.Or(owner.Name, owner.ID)
+		} else if one.Live && one.From != wish.From {
+			wish.Elsewhere = one.From
+		} else if one.Live && one.open {
+			wish.Sending = true
+		}
+	}
+	wish.Sending = wish.Sending && wish.Elsewhere == "" && wish.Replaces == ""
+	return wish
 }
 
 // answerAsking lets a computer in, or does not show its wish any more until this program starts again. Call it with the

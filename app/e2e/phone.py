@@ -86,6 +86,16 @@ class Phone:
         simctl("launch", self.udid, self.bundle, *arguments,
                env={**os.environ, **{f"SIMCTL_CHILD_{name}": value for name, value in environment.items()}})
 
+    def open(self, address):
+        """Opens a link, as from the camera or a message, and says yes when iOS asks whether the app may."""
+        simctl("openurl", self.udid, address)
+        time.sleep(2)
+        self.elements(deep=False)  # The question is not the app's, so it is only seen from outside.
+        yes = next((each for each in self.navigator.list_elements() if each.type == "Button" and each.label == "Open"), None)
+        if yes:
+            self.idb("tap", *yes.center)
+            time.sleep(1.5)
+
     def terminate(self):
         simctl("terminate", self.udid, self.bundle, check=False)
 

@@ -352,13 +352,16 @@ def keyboard_and_landscape(phone, simulated):
         phone.script("gesture.py", "--rotate", "portrait")
 
 
-def viewer(phone, simulated):
-    """A viewer sees no control, and is refused one."""
+def make_account(simulated, username, role):
     make_owner(simulated)
     accounts = {each["username"]: each for each in ask(simulated, "GET", "/api/v1/accounts")["accounts"]}
-    if "viewer" not in accounts:
-        accounts["viewer"] = ask(simulated, "POST", "/api/v1/accounts", {
-            "username": "viewer", "password": PASSWORD, "name": "A viewer", "role": "read-only", "team": 0})["account"]
+    return accounts.get(username) or ask(simulated, "POST", "/api/v1/accounts", {
+        "username": username, "password": PASSWORD, "name": f"A {username}", "role": role, "team": 0})["account"]
+
+
+def viewer(phone, simulated):
+    """A viewer sees no control, and is refused one."""
+    account = make_account(simulated, "viewer", "read-only")
     enter(phone, simulated, "viewer")
     for tab in WALK:
         phone.touch(f"tab.{tab}")
@@ -367,7 +370,7 @@ def viewer(phone, simulated):
             if phone.by_id(control):
                 phone.note("broken", f"{tab.capitalize()}, as a viewer", f"A viewer is shown {control}.")
     # Turned off while signed in.
-    path = f"/api/v1/accounts/{accounts['viewer']['id']}"
+    path = f"/api/v1/accounts/{account['id']}"
     ask(simulated, "PATCH", path, {"disabled": True})
     try:
         phone.wait("login.username", "fields.address", seconds=15)
@@ -375,6 +378,190 @@ def viewer(phone, simulated):
     finally:
         ask(simulated, "PATCH", path, {"disabled": False})
         phone.user = None
+
+
+def state_of(simulated):
+    """What people have scored and called so far."""
+    score = match_state(simulated)["score"]
+    return {name: alliance["state"] for name, alliance in score["alliances"].items()}
+
+
+def until(change, seconds=5):
+    deadline = time.monotonic() + seconds
+    while not change():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.3)
+    return True
+
+
+def first_control(phone, *patterns):
+    """The testID of the first control on the screen that looks like one of these."""
+    for pattern in patterns:
+        for each in phone.elements():
+            if re.fullmatch(pattern, each.identifier or ""):
+                return each.identifier
+    raise Problem(f"There is no control like {' or '.join(patterns)}.")
+
+
+def scoring(phone, simulated):
+    """A match scored, called, committed and posted from the phone. The field's own numbers decide what is right."""
+    match = {"light": "Q2", "dark": "Q3"}[phone.look]
+    enter(phone, simulated)
+    fresh_match(simulated, match)
+    start(simulated)
+    phone.touch("tab.score")
+    phone.wait("referee.name", "screen.score")
+    panel = first_control(phone, r"panel\..+")
+    phone.touch(panel)
+    phone.wait("screen.scorePanel", "score.commit")
+    control = first_control(phone, r".+\.plus", r"score\..+")
+    before = state_of(simulated)
+    phone.touch(control)
+    if not until(lambda: state_of(simulated) != before):
+        phone.note("broken", "Scoring", f"A press on {control} changed nothing at the field.")
+    phone.shot("Scoring, one press")
+
+    phone.touch("tab.score")
+    phone.touch("referee.head")
+    foul = first_control(phone, r"foul\..+")
+    before = state_of(simulated)
+    phone.touch(foul)
+    if not until(lambda: any(each["fouls"] for each in state_of(simulated).values())):
+        phone.note("broken", "Head referee", f"A press on {foul} called no foul at the field.")
+    phone.shot("Head referee, one foul")
+
+    ask(simulated, "POST", "/api/v1/stop", {"target": "match"})
+    phone.sleep(5)  # Scores count for a few seconds more.
+    phone.touch(first_control(phone, r"card\..+"))
+    if not until(lambda: any(each["cards"] for each in state_of(simulated).values())):
+        phone.note("broken", "Head referee", "A press on a robot after the match gave it no card.")
+    phone.shot("Head referee, a card")
+
+    phone.touch("tab.score")
+    phone.touch(panel)
+    phone.touch("score.commit")
+    phone.touch("dialog.confirm")
+    phone.shot("Scoring, committed")
+
+    phone.touch("tab.match")
+    phone.touch("match.commit")
+    phone.wait("dialog.confirm")
+    phone.shot("Commit, asked")
+    phone.touch("dialog.confirm")
+    if not until(lambda: result_of(simulated, match), seconds=8):
+        raise Problem("The match was committed in the app, and the field has no result.")
+    phone.touch("tab.event")
+    phone.touch("event.matches")
+    phone.shot("Matches, with a result")
+    phone.touch("tab.event")
+    phone.touch("event.rankings")
+    phone.shot("Rankings, with a result")
+
+
+def result_of(simulated, name):
+    matches = ask(simulated, "GET", "/api/v1/matches?type=qualification")["matches"]
+    return next(each for each in matches if each["shortName"] == name)["result"]
+
+
+def referee(phone, simulated):
+    """A referee gets the referee's panel and the stop, and nothing that belongs to others."""
+    make_account(simulated, "referee", "referee")
+    enter(phone, simulated, "referee")
+    fresh_match(simulated)
+    for tab in ("match", "score", "more"):
+        phone.touch(f"tab.{tab}")
+        phone.wait("stop.bar")
+        phone.shot(f"{tab.capitalize()}, as a referee")
+        for control in ("match.start", "match.load", "more.accounts", "more.invites", "more.audit", "page.settings"):
+            if phone.by_id(control):
+                phone.note("broken", f"{tab.capitalize()}, as a referee", f"A referee is shown {control}.")
+    phone.touch("tab.score")
+    phone.wait("referee.head")
+    # Hiding is only for the eye: the field has to refuse too.
+    for method, path, body in (("GET", "/api/v1/accounts", None), ("POST", "/api/v1/invites", {"role": "admin"}),
+                               ("POST", "/api/v1/match/start", {}), ("POST", "/api/v1/field-app/mode", {}),
+                               ("GET", "/api/v1/audit", None)):
+        status, _ = simulated.api(method, path, body, token(simulated, "referee"))
+        if status != 403:
+            phone.note("broken", "Referee", f"The field answers {status} to a referee's {method} {path}, not 403.")
+
+
+def other_field(phone, simulated):
+    """Another field gets this one's address. The app says so, and gives it nothing."""
+    enter(phone, simulated)
+    phone.touch("tab.field")
+    stranger = field.OtherField()
+    mine = simulated.fms.target
+    simulated.link(field.DOWN)
+    simulated.fms.target = stranger.server_port
+    simulated.fms.requests.clear()
+    try:
+        simulated.link(field.UP)
+        phone.wait("connection.lost", seconds=10)
+        phone.sleep(5)
+        phone.shot("Another field at this address")
+        if not phone.sees("Another field"):
+            phone.note("poor", "Another field at this address", "The app does not name the field that answers.")
+        for line, headers in simulated.fms.requests:
+            if any("gapp_" in header for header in headers):
+                phone.note("broken", "Another field at this address", f"The other field was sent the token: {line}")
+        print(f"  the other field was asked: {sorted({line for line, _ in simulated.fms.requests})}", flush=True)
+    finally:
+        simulated.link(field.DOWN)
+        simulated.fms.target = mine
+        simulated.link(field.UP)
+        stranger.shutdown()
+    deadline = time.monotonic() + 20
+    while phone.elements() and phone.by_id("connection.lost"):
+        if time.monotonic() > deadline:
+            raise Problem("The app did not come back to its own field within 20 s.")
+
+
+def links(phone, simulated):
+    """Links from outside: an invitation, one for another field, and one that tries to use the sign-in."""
+    enter(phone, simulated)
+    phone.open(f"galaxia://join?host={ADDRESS}&code=AAAAAAAA&field=not-this-field&name=Elsewhere")
+    phone.wait("join.error")
+    phone.shot("Invitation of another field")
+    invite = ask(simulated, "POST", "/api/v1/invites", {"role": "scorer", "name": "Guest"})
+    phone.launch()
+    phone.wait("tab.field", seconds=30)
+    phone.open(f"galaxia://join?host={ADDRESS}&code={invite['code']}")
+    phone.wait("join.submit")
+    phone.shot("Invitation")
+    phone.launch()
+    phone.wait("tab.field", seconds=30)
+    simulated.fms.requests.clear()
+    phone.open("galaxia://more/web?path=/logout&title=Prize")
+    phone.sleep(3)
+    phone.shot("A link to a page that acts")
+    if simulated.fms.asked("GET /logout"):
+        phone.note("broken", "Links", "A link from outside opened /logout signed in, without asking.")
+    phone.launch()
+    phone.wait("tab.field", seconds=30)
+
+
+def wrong_passwords(phone, simulated):
+    """After too many wrong passwords the field makes the phone wait, and the app says so."""
+    if phone.look == "light":
+        return  # The wait is for everybody at this address, so this comes after everything else.
+    enter(phone, simulated)
+    sign_out(phone)
+    phone.wait("login.username")
+    phone.write(OWNER, "login.username")
+    phone.write("not-the-password", "login.password")
+    phone.touch("login.submit")
+    phone.wait("login.error")
+    phone.shot("Sign in, wrong password")
+    wrong = {"username": OWNER, "password": "wrong", "device": "The test"}
+    answers = [simulated.api("POST", "/api/v1/auth/login", wrong)[0] for _ in range(12)]
+    if 429 not in answers:
+        phone.note("broken", "Sign in", f"Twelve wrong passwords in a row were answered with {answers}.")
+    phone.touch("login.submit")
+    phone.sleep(1)
+    phone.shot("Sign in, too many tries")
+    phone.user = None
 
 
 def secrets(phone, simulated):
@@ -390,5 +577,5 @@ def secrets(phone, simulated):
         phone.note("note", "Token", "No request with a token was seen, so this check proves little.")
 
 
-SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, failed_stops, connection, keyboard_and_landscape,
-             large_text, viewer, secrets]
+SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, failed_stops, connection, scoring,
+             keyboard_and_landscape, large_text, other_field, links, referee, viewer, secrets, wrong_passwords]

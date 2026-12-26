@@ -1,6 +1,7 @@
 """A simulated field for the iPhone app: the FMS, the field app, and a link to them that can be made to fail."""
 
 import http.cookiejar
+import http.server
 import json
 import re
 import socket
@@ -130,6 +131,33 @@ class Link:
                 close(connection)
         elif previous == DOWN and state != DOWN:
             self.listen()
+
+
+class OtherField(http.server.ThreadingHTTPServer):
+    """Another field's computer, or somebody who claims to be one. It says who it is and notes who asks what."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Stranger)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class Stranger(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        known = self.path == "/api/v1/field"
+        body = json.dumps({"id": "another-field", "name": "Another field", "hasAccounts": True, "canSetUp": False,
+                           "canRequest": False} if known else {"error": "not here"}).encode()
+        self.send_response(200 if known else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_POST = do_GET
+
+    def log_message(self, *_):
+        pass
 
 
 def close(connection):

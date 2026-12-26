@@ -30,7 +30,9 @@ type SocketConstructor = new (
 export class FieldClient {
   onSignedOut: () => void = () => undefined;
   // Without one, as while signing in, the client is for one request to an address that was just asked.
-  sameField: SameField | null = null;
+  private guard: SameField | null = null;
+  // Breaks off each request with a token that is on its way.
+  private underWay = new Set<() => void>();
 
   constructor(readonly host: string, readonly token: string | null) {}
 
@@ -38,9 +40,74 @@ export class FieldClient {
     return `http://${this.host}`;
   }
 
+  get sameField(): SameField | null {
+    return this.guard;
+  }
+
+  set sameField(guard: SameField | null) {
+    this.guard = guard;
+    if (guard !== null) {
+      guard.onBreak = () => this.underWay.forEach((breakOff) => breakOff());
+    }
+  }
+
   private async mayTell(isStop = false): Promise<void> {
-    if (this.token !== null && this.sameField !== null && !(await this.sameField.mayTell(isStop))) {
+    if (this.token !== null && this.guard !== null && !(await this.guard.mayTell(isStop))) {
       throw new FieldError(0, t.errors.otherField);
+    }
+  }
+
+  // Sends one request and reads its answer. After timeoutMs it fails in any case, also if the phone's network does not
+  // let go of the request: a stop has to end in an answer or in NOT STOPPED.
+  private async send<T>(
+    path: string, init: RequestInit, timeoutMs: number, isStop: boolean, read: (response: Response) => Promise<T>,
+  ): Promise<T> {
+    const abort = new AbortController();
+    let end: () => void = () => undefined;
+    const ended = new Promise<never>((_, reject) => {
+      end = () => {
+        reject(new Error('ended'));
+        abort.abort();
+      };
+    });
+    const timer = setTimeout(end, timeoutMs);
+    let brokenOff = false;
+    const breakOff = () => {
+      brokenOff = true;
+      end();
+    };
+    const exchange = async () => {
+      await this.mayTell(isStop);
+      if (abort.signal.aborted) {
+        throw new Error('ended');
+      }
+      // A stop goes on after a break, as the field may still get it.
+      if (!isStop && this.token !== null) {
+        this.underWay.add(breakOff);
+      }
+      return read(await fetch(this.url + path, { ...init, signal: abort.signal, credentials: 'omit' }));
+    };
+    try {
+      return await Promise.race([exchange(), ended]);
+    } catch (error) {
+      if (error instanceof FieldError) {
+        throw error;
+      }
+      if (!brokenOff) {
+        this.underWay.delete(breakOff);
+        this.guard?.unsure();
+      }
+      throw new FieldError(0, t.errors.noAnswer);
+    } finally {
+      clearTimeout(timer);
+      this.underWay.delete(breakOff);
+    }
+  }
+
+  // Another field that got this address does not know the token either, and its word must not end this sign-in.
+  private async refused(): Promise<void> {
+    if (this.token !== null && (this.guard === null || await this.guard.confirm().catch(() => false))) {
+      this.onSignedOut();
     }
   }
 
@@ -49,7 +116,6 @@ export class FieldClient {
   }
 
   async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
-    await this.mayTell(options.isStop);
     const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
     let body: string | undefined;
     if (options.form) {
@@ -61,22 +127,10 @@ export class FieldClient {
       body = JSON.stringify(options.body);
     }
 
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? 8000);
-    let response: Response;
-    let text: string;
-    try {
-      response = await fetch(this.url + path, {
-        method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body, signal: abort.signal,
-        credentials: 'omit',
-      });
-      text = await response.text();
-    } catch {
-      this.sameField?.unsure();
-      throw new FieldError(0, t.errors.noAnswer);
-    } finally {
-      clearTimeout(timer);
-    }
+    const { response, text } = await this.send(
+      path, { method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body }, options.timeoutMs ?? 8000,
+      options.isStop === true, async (response) => ({ response, text: await response.text() }),
+    );
 
     let answer: unknown;
     try {
@@ -85,8 +139,8 @@ export class FieldClient {
       answer = undefined;
     }
     if (!response.ok) {
-      if (response.status === 401 && this.token !== null) {
-        this.onSignedOut();
+      if (response.status === 401) {
+        this.refused();
       }
       throw new FieldError(response.status, errorText(response.status, answer));
     }
@@ -106,28 +160,16 @@ export class FieldClient {
 
   // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
   // there is none can be shown, and the picture before stays until the next one is there.
-  async picture(path: string): Promise<string> {
-    await this.mayTell();
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 8000);
-    try {
-      const response = await fetch(this.url + path, { headers: this.headers(), signal: abort.signal, credentials: 'omit' });
+  picture(path: string): Promise<string> {
+    return this.send(path, { headers: this.headers() }, 8000, false, async (response) => {
       if (!response.ok) {
-        if (response.status === 401 && this.token !== null) {
-          this.onSignedOut();
+        if (response.status === 401) {
+          this.refused();
         }
         throw new FieldError(response.status, errorText(response.status, await response.json().catch(() => undefined)));
       }
-      return await asDataUrl(await response.blob());
-    } catch (error) {
-      if (error instanceof FieldError) {
-        throw error;
-      }
-      this.sameField?.unsure();
-      throw new FieldError(0, t.errors.noAnswer);
-    } finally {
-      clearTimeout(timer);
-    }
+      return asDataUrl(await response.blob());
+    });
   }
 
   // One of Match Play's commands. onMatch is the match the person was looking at; the field refuses the command if

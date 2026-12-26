@@ -131,12 +131,14 @@ export class LiveField {
         return;
       }
       this.lastHeard = Date.now();
+      this.client.sameField?.heard();
       this.wait = 300;
       this.receive(event.data);
     };
     socket.onclose = () => {
       if (this.socket === socket) {
         this.socket = null;
+        this.client.sameField?.unsure();
         this.later();
       }
     };

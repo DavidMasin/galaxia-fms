@@ -81,6 +81,11 @@ The fields it knows and one token for each, in the keychain, for that phone only
 the token on the phone and on the field. The field's Wi-Fi is not encrypted between app and computer (plain HTTP), so
 use a password that is used nowhere else.
 
+The app keeps no cache of what it loads, as iOS would write the token beside it (`app/plugins/with-no-url-cache.js`).
+Before a request with the token it asks who is at the address, unless the live connection to the field has been heard in
+the last second; at a break it ends the requests that are on their way. Over plain HTTP a moment remains between asking
+and sending. Only HTTPS with the field's own certificate closes it.
+
 ## Working on it
 
 ```

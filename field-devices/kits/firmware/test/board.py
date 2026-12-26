@@ -123,6 +123,14 @@ class Board:
                 except OSError:
                     pass
 
+        def hang_up(connection):
+            # Closing alone would leave the other thread reading, and it would then read the next connection's data.
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            connection.close()
+
         def forward(source):
             while True:
                 try:
@@ -146,9 +154,9 @@ class Board:
             size = struct.unpack("<H", head[1:])[0]
             data = stream.read(size) if size else b""
             if head[:1] == b"O":
-                if tcp:
-                    tcp.close()
-                tcp = None
+                old, tcp = tcp, None
+                if old:
+                    hang_up(old)
                 if not self.cable:
                     continue
                 try:
@@ -161,16 +169,16 @@ class Board:
                 frame(b"O")
                 threading.Thread(target=forward, args=(tcp,), daemon=True).start()
             elif head[:1] == b"C":
-                if tcp:
-                    tcp.close()
-                    tcp = None
+                old, tcp = tcp, None
+                if old:
+                    hang_up(old)
             elif tcp and self.cable:
                 try:
                     tcp.sendall(data)
                 except OSError:
                     pass
         if tcp:
-            tcp.close()
+            hang_up(tcp)
 
     def send(self, message):
         data = json.dumps(message, separators=(",", ":")).encode() + b"\n"
@@ -204,4 +212,4 @@ class Board:
                 return
             time.sleep(0.1)
         raise AssertionError("the board says %r, not %r; its last lines:\n%s"
-                             % (last, state, "\n".join(text for _, text in self.log[-15:])))
+                             % (last, state, "\n".join([text for _, text in self.log if not text.startswith("{")][-15:])))

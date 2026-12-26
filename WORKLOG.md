@@ -3230,6 +3230,11 @@ the others: what runs where, the first morning, what each warning means, and one
 The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
 under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
 
+A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
+program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
+there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
+tile and at the top, and from 3 seconds on the picture is hidden, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one
@@ -3255,6 +3260,7 @@ overlayroot), so that a pulled plug finds nothing half written; the settings are
 that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
 the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
 now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
 Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
 
 ## 2026-12-26: The driver station app vanished, with an empty log

@@ -108,12 +108,13 @@ class Tile {
     this.air = make("span", { className: "on-air", hidden: true }, "On air");
     this.moved = make("div", { className: "moved", hidden: true }, make("b", {}, "Has it moved?"), make("span"),
       make("button", { onclick: () => compare(this.camera) }, "Compare"));
+    this.late = make("span", { className: "late", hidden: true });
     this.label = make("span", { className: "name" });
     this.facts = make("span", { className: "facts" });
     this.toAir = make("button", { hidden: true, title: "Show this camera in the stream" }, "Put on air");
     this.more = make("button", { hidden: true }, "Settings");
     const save = make("button", { title: "Save this picture as a file" }, "Save picture");
-    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air, this.moved,
+    this.element = make("div", { className: "tile" }, this.stage, this.off, this.number, this.air, this.late, this.moved,
       make("div", { className: "bar" }, this.label, this.facts, this.toAir, save, this.more));
     this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
     this.player = new Player(this.holder, name);
@@ -149,6 +150,23 @@ class Tile {
     this.watching = false;
   }
 
+  // How old what the tile shows is, in milliseconds. A camera can go on sending and still be a minute behind.
+  measureLate(camera) {
+    const now = Date.now();
+    if (!camera.live || past) return { ms: 0 };
+    if (camera.video_zero && this.player.showing === "video") {
+      // From the moment it was taken to the screen, with what this page adds. The camera's own share is not in it.
+      this.measured = { ms: now - Date.parse(camera.video_zero) - this.player.video.currentTime * 1000, at: now };
+      return this.measured;
+    }
+    // Pictures say nothing about their age. They come from the same program as the video, so they are as late as it was,
+    // also for the seconds after it broke off and before the camera is started again.
+    // They come once a second, so a second is nothing to warn about.
+    const quiet = now - Date.parse(camera.last_seen) - 1500;
+    const before = this.measured && now - this.measured.at < 10000 ? this.measured.ms : 0;
+    return { ms: Math.max((camera.late_ms || 0) - 1000, quiet || 0, before), least: true };
+  }
+
   update(camera, number) {
     this.camera = camera;
     this.player.hasVideo = camera.video !== false;
@@ -176,18 +194,22 @@ class Tile {
       if (this.scale > 1) facts.push(`${this.scale.toFixed(1)}×`);
     }
     if (camera.live && !past && camera.kbps) facts.push(`${(camera.kbps / 1000).toFixed(1)} Mbit/s`);
-    if (camera.live && !past && camera.video_zero && this.player.showing === "video") {
-      // From the moment it was taken to the screen, with what this page adds. The camera's own share is not in it.
-      const late = Date.now() - Date.parse(camera.video_zero) - this.player.video.currentTime * 1000;
-      if (late > 0 && late < 60000) facts.push(`${(late / 1000).toFixed(1)} s late`);
-    }
+    if (!camera.live) this.measured = null;
+    const late = this.measureLate(camera), seconds = (late.ms / 1000).toFixed(late.ms < 9950 ? 1 : 0);
+    this.isLate = late.ms > 1000;
+    this.late.hidden = !this.isLate;
+    this.late.textContent = `${late.least ? "At least " : ""}${seconds} s late`;
+    this.element.classList.toggle("behind", this.isLate);
+    if (!this.isLate && !late.least && late.ms > 0) facts.push(`${seconds} s late`);
     const trouble = camera.live && (camera.problem || camera.warning);
     if (trouble) facts.unshift(trouble);
     this.facts.textContent = facts.join(" · ");
     this.facts.classList.toggle("trouble", !!trouble);
     if (!camera.live) {
       const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
-      const title = camera.state === "off" ? "Turned off" : camera.state === "starting" ? "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
+      // Also when it goes on sending: a picture this old is hidden, or somebody takes it for the field now.
+      const tooOld = camera.late_ms > 3000 && !/started again/.test(camera.problem);
+      const title = camera.state === "off" ? "Turned off" : tooOld ? `${Math.round(camera.late_ms / 1000)} s late` : camera.state === "starting" ? camera.problem ? "Starting again" : "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
       const what = camera.problem || (camera.state ? "" : "Check that its computer is on and its USB cable is in.");
       this.off.replaceChildren(make("b", {}, title), make("span", {}, what));
     }
@@ -337,13 +359,6 @@ repeat(async () => {
     if (here) line.append(make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page"), " ");
     return line;
   });
-  for (const camera of list.cameras) {
-    if (camera.live && camera.warning) problems.push(make("span", {}, `${camera.label || camera.name}: ${camera.warning} `));
-  }
-  if (recordings.problem) problems.push(make("span", {}, `Recordings: ${recordings.problem}`));
-  $("problems").hidden = !problems.length;
-  // Only when it changed: a link that is replaced every second loses its click and the keyboard's place.
-  if (problems.map(line => line.textContent).join("") !== $("problems").textContent) $("problems").replaceChildren(...problems);
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
   const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name, "en", { numeric: true }));
@@ -357,6 +372,16 @@ repeat(async () => {
     map.labels[camera.name] = camera.label;
     map.doubt[camera.name] = !!camera.check;
   }
+  for (const camera of list.cameras) {
+    // The page itself sees at once that a camera is late; the camera program waits some seconds, to be sure.
+    const says = !camera.live ? camera.state === "starting" && camera.problem : camera.warning ||
+      tiles.get(camera.name)?.isLate && "It is late: what it shows is not the field now.";
+    if (says) problems.push(make("span", {}, `${camera.label || camera.name}: ${says} `));
+  }
+  if (recordings.problem) problems.push(make("span", {}, `Recordings: ${recordings.problem}`));
+  $("problems").hidden = !problems.length;
+  // Only when it changed: a link that is replaced every second loses its click and the keyboard's place.
+  if (problems.map(line => line.textContent).join("") !== $("problems").textContent) $("problems").replaceChildren(...problems);
   const changed = names.join() !== order.join();
   order = names;
   if (changed) arrange(); else play();

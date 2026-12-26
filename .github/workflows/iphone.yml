@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-${{ github.ref }}
+  group: iphone-app-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -65,15 +65,18 @@ jobs:
           fetch-depth: 0
       - name: Take in the branches to test together
         run: app/e2e/branches.sh
-      - name: Remember the app's native libraries
+      - name: Take the app built before, if its native part is the same
+        id: native
         uses: actions/cache@v6
         with:
-          path: |
-            ~/Library/Caches/CocoaPods
-            ~/.npm
-          key: iphone-${{ hashFiles('app/package-lock.json') }}
+          path: build/Galaxia.app
+          key: iphone-app-${{ hashFiles('app/package-lock.json', 'app/app.json', 'app/assets/**', 'app/e2e/build_app.sh') }}
       - name: Build the app
+        if: steps.native.outputs.cache-hit != 'true'
         run: app/e2e/build_app.sh build
+      - name: Put today's JavaScript in
+        if: steps.native.outputs.cache-hit == 'true'
+        run: app/e2e/rebundle.sh build/Galaxia.app
       - name: Pack
         if: always()
         run: tar -czf app.tar.gz build
@@ -84,17 +87,16 @@ jobs:
           path: app.tar.gz
           retention-days: 7
 
-  drive:
-    name: ${{ matrix.device }}
+  probe:
+    name: Try the tests on a small app
     needs: build
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 40
     continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [iPhone 17]  # The rest comes back with the app itself.
-    steps:
+    env:
+      DEVICE: iPhone 17
+      RUN: --app build/Probe.app --scenario probe_scenario
+    steps: &drive
       - name: Check out code
         uses: actions/checkout@v7
         with:
@@ -111,9 +113,10 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: build
+          pattern: "{build,app}"
+          merge-multiple: true
       - name: Unpack
-        run: tar -xzf build.tar.gz
+        run: for each in *.tar.gz; do tar -xzf "$each"; done
       - name: Install idb, which the skill taps and reads the screen with
         # Homebrew asks for a yes to each formula from outside its own collection. These are Meta's, for idb.
         run: |
@@ -125,13 +128,28 @@ jobs:
           IOS_SIMULATOR_SKILL: ${{ github.workspace }}/skill
           IOS_SIM_BOOT_TIMEOUT: 600
           IOS_SIM_BOOT_SUBPROCESS_TIMEOUT: 300
-        run: python3 -u app/e2e/run.py --app build/Probe.app --programs build --device "${{ matrix.device }}" --output results
+        run: python3 -u app/e2e/run.py $RUN --programs build --device "$DEVICE" --output results
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures ${{ matrix.device }}
+          name: pictures ${{ env.DEVICE }}${{ github.job == 'probe' && ', small app' || '' }}
           path: results
           retention-days: 14
+
+  drive:
+    name: ${{ matrix.device }}
+    needs: [build, app]
+    runs-on: macos-26
+    timeout-minutes: 75
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone SE (3rd generation), iPhone 17, iPhone 17 Pro Max, iPad (A16)]
+    env:
+      DEVICE: ${{ matrix.device }}
+      RUN: --app build/Galaxia.app --scenario galaxia_scenario
+    steps: *drive
 
   report:
     name: Report

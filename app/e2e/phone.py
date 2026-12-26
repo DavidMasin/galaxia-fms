@@ -59,11 +59,14 @@ class Phone:
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.findings, self.shots = [], []
+        self.reads = {"plain": [], "deep": []}  # How long each look at the screen took.
+        self.deep = False  # Whether to look inside the app first. React Native's containers are only there.
         self.udid = create(f"Galaxia {kind}", kind, runtime)
         self.script("simctl_boot.py", "--wait-ready")
         self.script("status_bar.py", "--preset", "clean")
         self.navigator = Navigator(self.udid)
         self.auditor = AccessibilityAuditor(self.udid)
+        self.auditor.get_accessibility_tree = lambda: self.navigator._tree_cache  # The one that was just read.
 
     def script(self, name, *arguments):
         """Runs one of the skill's scripts."""
@@ -98,7 +101,7 @@ class Phone:
 
     # What is on the screen.
 
-    def elements(self, deep=False):
+    def elements(self, deep=None):
         """Everything on the screen, as VoiceOver finds it. Deep also finds what is inside the app's tab bar.
 
         The deep read looks from inside the app. It is the way out too when the plain one finds an empty screen, which
@@ -106,11 +109,9 @@ class Phone:
         """
         from navigator import is_stuck_tree
 
+        deep = self.deep if deep is None else deep
         for attempt in range(4):
-            try:
-                tree = self.read_screen(deep or attempt > 0)
-            except SystemExit:  # The skill leaves this way when idb does not answer.
-                tree = {}
+            tree = self.read_screen(deep != (attempt % 2 == 1))
             if tree and not is_stuck_tree(tree):
                 self.navigator._tree_cache = tree
                 return self.navigator.list_elements()
@@ -118,22 +119,34 @@ class Phone:
         raise Problem("The screen could not be read.")
 
     def read_screen(self, deep):
-        from common import get_accessibility_tree
-
-        return get_accessibility_tree(self.udid, api="axbridge" if deep else None)
+        """The same look as the skill's, with a limit: idb can wait for ever for an app that is busy."""
+        command = ["idb", "ui", "describe-all", "--json", "--nested", "--udid", self.udid]
+        start = time.monotonic()
+        try:
+            text = subprocess.run(command + (["--api", "axbridge"] if deep else []), check=True, capture_output=True,
+                                  text=True, timeout=30).stdout
+            tree = json.loads(text)
+            return tree[0] if isinstance(tree, list) and tree else tree
+        except (subprocess.SubprocessError, json.JSONDecodeError) as problem:
+            print(f"  could not look at the screen {'from inside ' if deep else ''}({type(problem).__name__}: "
+                  f"{str(getattr(problem, 'stderr', '') or problem).strip()[-160:]})", flush=True)
+            return {}
+        finally:
+            self.reads["deep" if deep else "plain"].append(time.monotonic() - start)
 
     def words(self):
         return [part for element in self.elements() for part in (element.label, element.value) if part]
 
     def find(self, text=None, seconds=10, **how):
         deadline = time.monotonic() + seconds
-        deep = False
+        deep, looks = self.deep, 0
         while True:
             self.elements(deep)
             element = self.navigator.find_element(text, **how)
             if element:
                 return element
-            if deep and time.monotonic() > deadline:
+            looks += 1
+            if looks > 1 and time.monotonic() > deadline:
                 raise Problem(f"Waited {seconds} s for {text or how}. The screen says: {' | '.join(self.words())[:500]}")
             deep = not deep
 
@@ -150,6 +163,10 @@ class Phone:
                 raise Problem(f"\"{text}\" is still there after {seconds} s.")
             time.sleep(0.4)
 
+    @staticmethod
+    def sleep(seconds):
+        time.sleep(seconds)
+
     # Fingers.
 
     def tap(self, text=None, seconds=10, **how):
@@ -157,6 +174,77 @@ class Phone:
         if not self.navigator.tap(element):
             raise Problem(f"Could not tap {element.description}: {self.navigator.last_error}")
         time.sleep(0.7)  # For the animation to the next screen.
+
+    def by_id(self, identifier):
+        """The element with this testID in the last look at the screen, if it is there."""
+        return next((each for each in self.navigator.list_elements() if each.identifier == identifier), None)
+
+    def wait(self, *identifiers, seconds=10):
+        """Waits for one of these testIDs, and says which one came."""
+        deadline = time.monotonic() + seconds
+        looks = 0
+        while True:
+            self.elements(self.deep if looks % 3 < 2 else not self.deep)
+            for identifier in identifiers:
+                if self.by_id(identifier):
+                    return identifier
+            looks += 1
+            if looks > 2 and time.monotonic() > deadline:
+                raise Problem(f"Waited {seconds} s for {' or '.join(identifiers)}. "
+                              f"The screen says: {' | '.join(self.words())[:400]}")
+
+    def view(self):
+        """The top and bottom of what a finger can reach on this screen, in points."""
+        elements = self.navigator.list_elements()
+        bottom = elements[0].frame["height"] - 8
+        for each in elements:
+            if each.identifier in ("stop.bar", "tab.field") and each.frame["width"] > each.frame["height"]:
+                bottom = min(bottom, each.frame["y"])
+        return 100, min(bottom, keyboard_top(elements))
+
+    def reach(self, identifier, seconds=10):
+        """Scrolls until a finger can touch the element with this testID."""
+        self.wait(identifier, seconds=seconds)
+        for _ in range(12):
+            element = self.by_id(identifier)
+            if element is None:
+                raise Problem(f"{identifier} went away while scrolling to it.")
+            top, bottom = self.view()
+            middle = element.center[1]
+            if element.identifier.startswith(("tab.", "stop.")) or 60 <= middle <= bottom - 4:
+                return element
+            width = self.navigator.list_elements()[0].frame["width"]
+            step = max(-0.7, min(0.7, (middle - (top + bottom) / 2) / (bottom - top))) * (bottom - top)
+            x, start = round(width * 0.6), round((top + bottom) / 2 + step / 2)
+            self.idb("swipe", x, start, x, round(start - step), "--duration", "0.3")
+            time.sleep(0.6)
+            before, _ = middle, self.elements()
+            after = self.by_id(identifier)
+            if after and abs(after.center[1] - before) < 2:
+                raise Problem(f"{identifier} is at {middle} points and cannot be scrolled into reach (view ends at "
+                              f"{bottom:.0f}).")
+        raise Problem(f"{identifier} could not be scrolled into reach.")
+
+    def touch(self, identifier, seconds=10):
+        """A finger on the element with this testID. What lies over it gets the touch, as on a real phone."""
+        x, y = self.reach(identifier, seconds).center
+        self.idb("tap", x, y)
+        time.sleep(0.6)
+
+    def hold(self, identifier, seconds=1.6):
+        x, y = self.reach(identifier).center
+        self.idb("tap", x, y, "--duration", seconds)
+
+    def write(self, value, identifier):
+        self.touch(identifier)
+        self.idb("text", value)
+
+    def idb(self, *arguments):
+        from common import run_idb
+
+        ok, error = run_idb(["idb", "ui", *map(str, arguments), "--udid", self.udid])
+        if not ok:
+            raise Problem(f"idb {' '.join(map(str, arguments))}: {error}")
 
     def type(self, value, text=None, **how):
         element = self.find(text, **how)
@@ -216,10 +304,20 @@ class Phone:
                               capture_output=True, text=True).stdout.strip()
 
     def finish(self):
+        for kind, times in self.reads.items():
+            if times:
+                print(f"{len(times)} {kind} looks at the screen, {sum(times) / len(times):.1f} s each", flush=True)
         (self.output / "result.json").write_text(json.dumps(
             {"findings": [asdict(each) for each in self.findings], "shots": self.shots}, indent=1))
         simctl("shutdown", self.udid, check=False)
         simctl("delete", self.udid, check=False)
+
+
+def keyboard_top(elements):
+    """Where the keyboard begins, or infinity without one."""
+    keys = [each.frame["y"] for each in elements if each.type in ("Button", "Key", "KeyboardKey")
+            and (each.label or "").lower() in ("q", "1")]
+    return min(keys) - 60 if keys else float("inf")
 
 
 def layout_problems(elements):
@@ -229,7 +327,7 @@ def layout_problems(elements):
     screen = elements[0].frame
     problems = []
     # The keyboard is Apple's, and starts a row above its letters.
-    keyboard = next((each.frame["y"] - 60 for each in elements if (each.label or "").lower() == "q"), float("inf"))
+    keyboard = keyboard_top(elements)
     for element in elements[1:]:
         frame = element.frame
         if frame.get("y", 0) >= keyboard:

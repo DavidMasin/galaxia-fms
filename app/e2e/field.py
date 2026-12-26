@@ -1,6 +1,7 @@
 """A simulated field for the iPhone app: the FMS, the field app, and a link to them that can be made to fail."""
 
 import http.cookiejar
+import json
 import re
 import socket
 import subprocess
@@ -191,6 +192,20 @@ class Field:
         data = urllib.parse.urlencode(values).encode()
         with self.opener.open(self.address + path, data, timeout=30) as answer:
             return answer.read().decode()
+
+    def api(self, method, path, body=None, token=None):
+        """Asks the FMS itself, past the link, for the test's own eyes. Returns the status and the answer."""
+        request = urllib.request.Request(f"http://127.0.0.1:{FMS_PORT}{path}", method=method,
+                                         data=None if body is None else json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        try:
+            with self.opener.open(request, timeout=10) as answer:
+                text, status = answer.read(), answer.status
+        except urllib.error.HTTPError as error:
+            text, status = error.read(), error.code
+        return status, json.loads(text) if text else None
 
     def link(self, state):
         self.fms.set(state)

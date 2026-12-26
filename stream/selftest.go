@@ -18,7 +18,9 @@ import (
 const (
 	testRecordSec = 6
 	longestHeld   = 15 * time.Second
-	littleSpace   = 20 << 30 // Some hours of recordings.
+	// OBS's browser needs some seconds for its first pages.
+	longestLoading = 20 * time.Second
+	littleSpace    = 20 << 30 // Some hours of recordings.
 	// A picture whose brightest and darkest parts differ by less than this shows nothing.
 	blank = 8
 )
@@ -105,6 +107,7 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 	cameras := onStream(studio.cameras)
 	studio.lock.Unlock()
 	results, seen := []check{}, 0
+	loaded := time.Now().Add(longestLoading)
 	for _, camera := range cameras {
 		if text := lateText(camera, studio.Config().OverlayDelayMs); text != "" {
 			results = append(results, check{"note", text})
@@ -114,6 +117,10 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 			continue
 		}
 		first, err := studio.shot(ctx, cameraSource+camera.Name)
+		for err == nil && isBlank(first) && time.Now().Before(loaded) {
+			time.Sleep(500 * time.Millisecond)
+			first, err = studio.shot(ctx, cameraSource+camera.Name)
+		}
 		time.Sleep(time.Second)
 		second, again := studio.shot(ctx, cameraSource+camera.Name)
 		if err = errors.Join(err, again); err != nil {
@@ -143,8 +150,8 @@ func lateText(camera camera, overlayMs int) string {
 		return ""
 	}
 	if overlayMs < maxDelayMs {
-		return fmt.Sprintf("%s arrives %.0f ms late, so the clock and the score run ahead of its picture. Raise Overlay "+
-			"later by.", camera.Label, camera.LateMs)
+		return fmt.Sprintf("%s arrives %.0f ms late, so the clock and the score run ahead of its picture. "+
+			"Raise Overlay later by.", camera.Label, camera.LateMs)
 	}
 	return fmt.Sprintf("%s arrives %.0f ms late, more than the overlay can wait. Look at its network.", camera.Label,
 		camera.LateMs)
@@ -175,6 +182,9 @@ func isBlank(picture []byte) bool {
 }
 
 func (studio *Studio) testOverlay(context.Context) []check {
+	for loaded := time.Now().Add(longestLoading); studio.overlays.Load() == 0 && time.Now().Before(loaded); {
+		time.Sleep(500 * time.Millisecond)
+	}
 	if studio.overlays.Load() == 0 {
 		return []check{{"bad", "The overlay is not open in OBS, so there is no match or robot on the picture. Press Load " +
 			"the pages in OBS again."}}

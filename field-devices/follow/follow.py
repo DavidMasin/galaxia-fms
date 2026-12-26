@@ -203,11 +203,12 @@ class Program:
                 "goal": goal.spot.tolist() if goal.spot is not None else None,
                 "area": brain.driver.area.tolist() if brain.driver.area is not None else None,
                 "late": {name: round(late, 3) for name, late in brain.late.items()},
-                "people": [{"number": p.number, "place": p.at(now).tolist(), "speed": p.pace.tolist(), "leader": p.number == brain.leader}
+                "people": [{"number": p.number, "place": p.at(now).tolist(), "speed": p.pace.tolist(),
+                            "leader": p.number == brain.leader}
                            for p in brain.people.all if now - p.seen < 1],
                 "things": [[*map(float, place), float(width)] for those in brain.things.values() for place, width, *_ in those],
                 "cameras": [{"name": name, "place": camera.position[:2].tolist(), "live": name in brain.pictures and
-                             now - brain.pictures[name] < 1} for name, camera in self.cameras.items()],
+                             now - brain.pictures[name] < 1, **looks(camera)} for name, camera in self.cameras.items()],
                 "log": brain.log[-8:], "spoken": self.spoken[-5:],
             }
 
@@ -240,6 +241,13 @@ class Program:
             self.map_path.write_text(json.dumps(checked_map(what["map"]), indent=2))
         else:
             raise ValueError("Unknown.")
+
+
+def looks(camera):
+    """Which way a camera looks over the floor, and how wide, both in radians, for the map."""
+    ahead = camera.rotation[:, 2]
+    return {"heading": round(math.atan2(ahead[1], ahead[0]), 3),
+            "fov": round(2 * math.atan(camera.size[0] / 2 / camera.focal), 3)}
 
 
 def check_area(corners):

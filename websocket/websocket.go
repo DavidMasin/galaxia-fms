@@ -161,13 +161,17 @@ func (ws *Websocket) WriteError(errorMessage string) error {
 // Creates listeners for the given notifiers and loops forever to pass their output directly through to the websocket.
 func (ws *Websocket) HandleNotifiers(notifiers ...*Notifier) {
 	// Use reflection to dynamically build a select/case structure for all the notifiers.
+	// All of them listen before the first message goes out: a client that has heard from one may act at once, and must
+	// not miss what another says about it.
 	listeners := make([]reflect.SelectCase, len(notifiers))
 	for i, notifier := range notifiers {
 		listener := notifier.listen()
 		defer notifier.unlisten(listener)
 		listeners[i] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(listener)}
+	}
 
-		// Send each notifier's respective data immediately upon connection to bootstrap the client state.
+	// Send each notifier's respective data immediately upon connection to bootstrap the client state.
+	for _, notifier := range notifiers {
 		if notifier.messageProducer != nil {
 			err := ws.WriteNotifier(notifier)
 			if err != nil {

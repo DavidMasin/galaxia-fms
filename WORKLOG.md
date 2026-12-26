@@ -3328,3 +3328,22 @@ Windows PC with simulated cameras, with the priority set from outside; not on th
 `HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
 score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
 The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.
+
+## 2026-12-26: The live map without the pictures' delay
+
+David found the live map laggy. The follow program counted a picture from when it came. Now `Times` in view.py takes
+`video_zero` from the camera program's `/cameras.json`, so each picture has the time it was taken. A person's place and
+speed go by that time, also with cameras that are not equally late, and the map draws them on to now (`Person.at`, and
+`map.html` between two answers). The robot's place uses the time too: what it learns for each camera (`Finder.lag`) is
+then only what the camera itself needs. Gestures, the stops and "is this camera still there" go by when pictures come,
+as before. In a browser, with somebody pretended who walks 1.2 m/s and pictures 0.25 s late, the dot was 0.02 m off
+instead of 0.49 m; when they stop at once it runs on by up to 0.6 m for half a second. Tried with simulated cameras
+only. For the robot's distance to people the last measured place counts too (`Brain.step`), as somebody who stops is not
+where the map shows them: tried with people who walk 1.5 m/s towards it or away and stop at once. Pictures taken more than
+a second ago are not used, and a camera that sends only such counts as silent, so the robot stands.
+
+Arms were read from the pictures that came together, and one camera alone guesses. Two computers' pictures never come
+together: half a picture apart, only 60% of pointings were read right in a simulation and 14% gave a wrong spot. Now
+`Person.pointing_arms` pairs pictures by when they were taken and waits for the latest camera, up to half a second: 99%
+or more right and none wrong, at every offset tried up to 0.2 s. Pairing each camera's newest picture instead gave more
+wrong spots while an arm still moved. Raised hands do not wait, as they stop the robot. Without the times all is as before.

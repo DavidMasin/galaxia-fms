@@ -1,8 +1,9 @@
 """python test_follow.py: the whole thing on a pretend field, on a pretend clock, without cameras or a robot."""
 
-import collections
+import datetime
 import math
 import unittest
+import unittest.mock
 
 import cv2
 import numpy as np
@@ -11,6 +12,7 @@ import drive
 import follow
 import people as p
 import pretend
+import view
 import voice
 from brain import Brain
 from robot import Finder, Things, turned
@@ -19,7 +21,9 @@ from robot import Finder, Things, turned
 class Field:
     """A pretend robot and people, with the delays and errors of the real ones."""
 
-    LAG = 0.25  # How old the pictures are.
+    LAG = {"one": 0.25, "two": 0.25}  # How old the pictures are when they come.
+    OWN_LAG = 0.0  # The part of it that the camera itself needs, which nobody can tell.
+    TIMES = False  # Whether it is known when the pictures were taken.
 
     def __init__(self, robot=(-1.0, -1.0), turn=0.7, bodies=(), noise=1.5, seed=0, area=pretend.AREA):
         self.random, self.noise, self.now = np.random.default_rng(seed), noise, 100.0
@@ -33,14 +37,13 @@ class Field:
         self.finders = {name: Things(camera, self.brain.finder.left_behind) for name, camera in self.cameras.items()}
         self.brain.finder.eyes = self.finders
         self.brain.finder.body = np.array([[x, y, z] for x in (-0.38, 0.38) for y in (-0.38, 0.38) for z in (0, 0.25)])
-        self.waiting = collections.deque()  # Pictures on their way.
+        self.waiting = []  # Pictures on their way: (when it comes, when it was taken, camera, picture, people in it).
         self.held, self.hand, self.nearest, self.connected = False, None, math.inf, True
         self.dark, self.script = set(), None
         self.slip = 1.01  # How much too far its wheels say it drives.
         self.steps = 0
 
     def look(self):
-        found, things = [], {}
         for name, camera in self.cameras.items():
             if name in self.dark:
                 continue
@@ -55,9 +58,7 @@ class Field:
                 else:
                     pretend.draw_body(picture, body, camera)
             seen = [s for body in self.bodies if (s := body.seen_by(camera, self.noise, self.random))]
-            found += [(camera, *s) for s in seen]
-            things[name] = (picture, seen)
-        self.waiting.append((self.now + self.LAG, found, things))
+            self.waiting.append((self.now + self.LAG[name], self.now + self.OWN_LAG, name, picture, seen))
 
     def run(self, seconds):
         for _ in range(round(seconds * 50)):
@@ -69,10 +70,12 @@ class Field:
                 self.brain.told(self.now, *self.own, self.own_turn, self.held)
             if self.steps % 5 == 0:
                 self.look()
-            while self.waiting and self.waiting[0][0] <= self.now:
-                _, found, things = self.waiting.popleft()
-                self.brain.saw(self.now, found, {name: self.finders[name](self.now, picture, seen, 0.42)
-                                                 for name, (picture, seen) in things.items()})
+            due = [item for item in self.waiting if item[0] <= self.now]
+            if due:
+                self.waiting = [item for item in self.waiting if item[0] > self.now]
+                self.brain.saw(self.now, [(self.cameras[name], *s) for *_, name, _, seen in due for s in seen],
+                               {name: self.finders[name](self.now, picture, seen, 0.42) for *_, name, picture, seen in due},
+                               {name: taken for _, taken, name, *_ in due} if self.TIMES else None)
             asked = np.array(self.brain.step(self.now))
             if self.hand is not None:
                 asked = np.array(self.hand, float)  # Somebody drives it with the sticks.
@@ -538,6 +541,268 @@ class Whole(unittest.TestCase):
         brain.held = True
         brain.heard(1, "elevator high")
         self.assertEqual((brain.elevator, brain.elevator_count), ("high", 1))
+
+
+class WholeWithTimes(Whole):
+    """The same with the times at which the pictures were taken, and one camera that is later than the other."""
+
+    def setUp(self):
+        for name, value in ("TIMES", True), ("LAG", {"one": 0.25, "two": 0.45}), ("OWN_LAG", 0.05):
+            patch = unittest.mock.patch.object(Field, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_learns_what_the_camera_itself_needs(self):
+        field = Field()
+        field.find_robot()
+        field.script = lambda f: setattr(f, "hand", (0.7 * math.cos(f.now), 0.7 * math.sin(f.now), 0.0))
+        field.run(30)
+        self.assertLess(field.error()[0], 0.12)
+        for name in field.cameras:
+            self.assertLess(field.brain.finder.lag[name, True], 0.12, name)
+
+
+class StopsDead(unittest.TestCase):
+    """Somebody walks 1.5 m/s and stops at once. The map then shows them too far on for a moment, but the robot must not
+    come nearer to them than it does without the times."""
+
+    def nearest(self, times, towards, mode):
+        body = pretend.Body((3.2, 1.6) if towards else (0.9, 0.6))
+        with unittest.mock.patch.multiple(Field, TIMES=times, LAG={"one": 0.3, "two": 0.3}):
+            field = Field((-2.5, -1.5), bodies=[body])
+            field.find_robot()
+            field.hand, field.held = None, True
+            field.brain.leader = field.brain.people.all[0].number
+            if mode == "follow":
+                field.brain.heard(field.now, "follow")
+            else:
+                field.brain.go(field.now, np.array([3.0, 2.0]), "Going there.")
+            field.run(0.6)
+            way = (field.place - body.place) * (1 if towards else -1)
+            field.script = walk(body, 1.5 * way / np.linalg.norm(way))
+            for _ in range(60):
+                if towards and np.linalg.norm(field.place - body.place) < 1.7 or not towards and body.place[0] > 2.7:
+                    break
+                field.run(0.02)
+            field.script, field.nearest = None, math.inf
+            field.run(5)
+            return field.nearest
+
+    def test_keeps_its_distance(self):
+        for towards in True, False:
+            for mode in "follow", "go":
+                with self.subTest(towards=towards, mode=mode):
+                    before, now = self.nearest(False, towards, mode), self.nearest(True, towards, mode)
+                    # While it follows, it may rest anywhere from its following distance on.
+                    self.assertGreater(now, min(before, drive.Limits().follow_distance) - 0.03)
+                    self.assertGreater(now, drive.Limits().person_stop)
+
+    def test_both_places_count(self):
+        brain, person = Brain(pretend.AREA), p.Person(1, 10.0, np.array([1.0, 0.0]), 9.7)
+        person.speed = np.array([1.5, 0.0])
+        brain.people.all = [person]
+        with unittest.mock.patch.object(brain.driver, "step") as step:
+            brain.step(10.0)
+        places = [place[0] for place, _ in step.call_args.args[1].people]
+        self.assertAlmostEqual(min(places), 1.0)
+        self.assertAlmostEqual(max(places), 1.45)
+
+
+class LatePictures(unittest.TestCase):
+    """Where the map shows somebody, when the pictures come late."""
+
+    def walk(self, times, lags, rate=10):
+        """Mean distance from the truth while somebody walks, and while they stand before that."""
+        random, people, body = np.random.default_rng(1), p.People(), pretend.Body((-2.0, 0.0))
+        waiting, errors = [], {"stands": [], "walks": []}
+        for i in range(700):
+            now = i * 0.01
+            if i > 300:
+                body.place = body.place + np.array([0.012 if i < 500 else -0.012, 0.002])
+            for name, camera in pretend.CAMERAS.items():
+                if i % (100 // rate) == 0 and (seen := body.seen_by(camera, 1.5, random)):
+                    waiting.append((now + lags[name], now, camera, seen))
+            due = [item for item in waiting if item[0] <= now]
+            waiting = [item for item in waiting if item[0] > now]
+            if due:
+                people.update(now, [(camera, *seen) for *_, camera, seen in due],
+                              {camera.name: taken for _, taken, camera, _ in due} if times else None)
+            if i > 100:
+                self.assertEqual(len(people.all), 1)
+                errors["walks" if i > 300 else "stands"].append(np.linalg.norm(people.all[0].at(now) - body.place))
+        return np.mean(errors["walks"]), np.mean(errors["stands"])
+
+    def test_the_dot_keeps_up(self):
+        for lags in {"one": 0.25, "two": 0.25}, {"one": 0.2, "two": 0.4}:
+            before, _ = self.walk(False, lags)
+            walks, stands = self.walk(True, lags)
+            self.assertGreater(before, 0.25)
+            self.assertLess(walks, 0.18, lags)
+            self.assertLess(walks, 0.6 * before, lags)
+            self.assertLess(stands, 0.03, lags)
+
+    def test_an_older_picture_does_not_pull_them_back(self):
+        person = p.Person(1, 10.0, np.zeros(2))
+        person.speed = np.array([1.0, 0.0])
+        person.update(10.2, p.Sight(np.array([-0.3, 0.0]), [], 9.7))
+        self.assertLess(np.linalg.norm(person.place), 0.01)
+        self.assertEqual((person.taken, person.seen), (10.0, 10.2))
+        self.assertEqual(person.speed[0], 1.0)
+
+    def test_two_cameras_give_the_track_of_one(self):
+        """Steadily late by different times, and each alone with the same person."""
+        def track(cameras):
+            people, places = p.People(), []
+            for i in range(120):
+                now = i * 0.05
+                due = [name for n, name in enumerate(cameras) if i % 2 == n % 2]
+                taken = {name: now - cameras[name] for name in due}
+                if due:
+                    bodies = {name: pretend.Body((-2 + 1.2 * max(taken[name] - 2, 0), 0.2)) for name in due}
+                    people.update(now, [(pretend.CAMERAS[name], *bodies[name].seen_by(pretend.CAMERAS[name]))
+                                        for name in due], taken)
+                if i > 60:
+                    self.assertEqual(len(people.all), 1)
+                    places.append(people.all[0].at(now))
+            return np.array(places)
+        both = track({"one": 0.2, "two": 0.45})
+        for name, lag in ("one", 0.2), ("two", 0.45):
+            self.assertLess(np.linalg.norm(both - track({name: lag}), axis=1).max(), 0.08, name)
+
+    def test_a_jump_in_the_times(self):
+        """As when a camera begins again: the times go back or forward at once, and one picture is seconds old."""
+        camera = pretend.CAMERAS["one"]
+        for jump in -0.7, 0.2, -5.0:
+            brain, largest, before = Brain(pretend.AREA), 0, None
+            for i in range(80):
+                now, off = i * 0.1, jump if 40 <= i < 48 else 0.0
+                really = now - 0.25 + (off if jump == -5.0 else 0)  # An old picture shows an old place.
+                body = pretend.Body((-2 + 0.6 * max(really, 0), 0.2))
+                brain.saw(now, [(camera, *body.seen_by(camera))], {}, {"one": now - 0.25 + off})
+                self.assertEqual(len(brain.people.all), 1, (jump, i))
+                place = brain.people.all[0].at(now)
+                if i > 20:
+                    largest = max(largest, np.linalg.norm(place - before))
+                    self.assertLess(np.linalg.norm(place - (-2 + 0.6 * now, 0.2)), 0.55, (jump, i))
+                before = place
+            self.assertLess(largest, 0.4, jump)
+
+    def test_a_video_that_is_seconds_late_stops_the_robot(self):
+        brain = Brain(pretend.AREA)
+        for i in range(20):  # Late from the start.
+            brain.saw(i * 0.1, [], {"one": []}, {"one": i * 0.1 - 2})
+        self.assertEqual(brain.things, {})
+        with unittest.mock.patch.object(brain.driver, "step") as step:
+            brain.step(2.0)
+        self.assertEqual(step.call_args.args[1].silent, ["one"])
+
+    def test_never_far_ahead(self):
+        """A video that stops, or is seconds late, must not send the dot over the whole field."""
+        person = p.Person(1, 10.0, np.zeros(2), 6.0)
+        person.speed = np.array([1.5, 0.0])
+        self.assertLess(person.at(10.0)[0], 0.8)
+
+
+class Apart(unittest.TestCase):
+    """People who point, for cameras whose pictures do not come together."""
+
+    def aims(self, times, lag, phase, pace=0.0, tries=60):
+        """(right, wrong, missed) of the first spots that were read. lag, phase: how much later the second camera's
+        pictures come, and are taken."""
+        random, right, wrong, count = np.random.default_rng(3), 0, 0, 0
+        while count < tries:
+            place, spot = random.uniform([-1.5, -0.8], [1.5, 0.8]), random.uniform([-4, -3], [4, 3])
+            way, turn = spot - place, random.uniform(0, math.tau)
+            if not 1.3 < np.linalg.norm(way) < 3.5:
+                continue
+            count += 1
+            looks, pictures = math.atan2(way[1], way[0]) + random.normal(0, 0.3), {}
+            for i in range(25):
+                for k, (name, camera) in enumerate(pretend.CAMERAS.items()):
+                    taken = i * 0.1 + k * phase
+                    body = pretend.Body(place + pace * (taken - 1.5) * np.array([math.cos(turn), math.sin(turn)]), looks)
+                    body.right = spot if taken > 0.8 else "hang"
+                    if seen := body.seen_by(camera, 1.5, random):
+                        pictures.setdefault(round(taken + 0.25 + k * lag, 3), []).append((taken, camera, seen))
+            people, aim = p.People(), None
+            for came, those in sorted(pictures.items()):
+                people.update(came, [(camera, *seen) for _, camera, seen in those],
+                              {camera.name: taken for taken, camera, _ in those} if times else None)
+                if aim is None and people.all:
+                    aim = people.all[0].pointing(came)
+            if aim is not None:
+                good = np.linalg.norm(aim - spot) < 0.6
+                right, wrong = right + good, wrong + (not good)
+        return right / tries, wrong / tries, 1 - (right + wrong) / tries
+
+    def test_pointing_is_read_all_the_same(self):
+        for pace in 0.0, 0.5:
+            for lag, phase in (0, 0), (0.05, 0), (0.1, 0), (0.2, 0), (0, 0.05), (0.12, 0.03):
+                right, wrong, missed = self.aims(True, lag, phase, pace)
+                self.assertGreater(right, 0.93, (pace, lag, phase))
+                self.assertEqual(wrong, 0, (pace, lag, phase))
+
+    def test_without_the_times_nothing_is_paired(self):
+        person = p.Person(1, 0.0, np.zeros(2))
+        for i, camera in enumerate(pretend.CAMERAS.values()):
+            view = camera, *pretend.Body((0, 0)).seen_by(camera)
+            sight = p.Sight(np.zeros(2), [view], i * 0.05)
+            person.update(i * 0.05, sight)
+            self.assertIs(person.pointing_arms(sight), sight.arms)
+        self.assertEqual(person.views, {})
+
+    def test_an_old_picture_of_an_arm_is_dropped(self):
+        person = p.Person(1, 0.0, np.zeros(2))
+        for (name, camera), taken, left in zip(pretend.CAMERAS.items(), (0.0, 0.6), ({"one"}, {"two"})):
+            view = camera, *pretend.Body((0, 0)).seen_by(camera)
+            person.update(taken, p.Sight(np.zeros(2), [view], taken, {name: taken}))
+            self.assertEqual(set(person.views), left)
+
+    def test_a_raised_hand_does_not_wait(self):
+        """The other camera's last picture still shows it hanging."""
+        body, person = pretend.Body((0, 0)), p.Person(1, 0.0, np.zeros(2))
+        for i, (name, camera) in enumerate(pretend.CAMERAS.items()):
+            body.right = "up" if i else "hang"
+            person.update(i * 0.05, p.Sight(np.zeros(2), [(camera, *body.seen_by(camera))], i * 0.05, {name: i * 0.05}))
+        self.assertEqual(person.ups[-1][1], 1)
+
+
+class PictureTimes(unittest.TestCase):
+    ZERO = "2026-12-26T06:00:00.123456789+02:00"  # As Go writes it.
+    CLOCK = datetime.datetime(2026, 12, 26, 4, 0, 0, 123456, datetime.timezone.utc).timestamp()
+
+    def times(self):
+        times = view.Times("nowhere")
+        times.learn({"cameras": [{"name": "one", "video_zero": self.ZERO}, {"name": "dark"}]}, 500.0, self.CLOCK + 60)
+        return times
+
+    def test_from_the_time_in_the_video(self):
+        times = self.times()
+        self.assertAlmostEqual(times.taken("one", 400.0, 500.0, 59.7), 499.7, places=4)
+        self.assertAlmostEqual(times.taken("one", 400.0, 500.0, 50.0), 490.0, places=4)  # Really that late.
+        # A camera without video, one that nobody knows, and a picture without a time count from when they came.
+        for name, at in ("dark", 1.0), ("other", 1.0), ("one", None):
+            self.assertEqual(times.taken(name, 400.0, 500.0, at), 500.0)
+
+    def test_a_clock_that_is_set(self):
+        """The receiver gives the 0 by the clock as it is now, so nothing moves."""
+        times = self.times()
+        zero = datetime.datetime.fromtimestamp(self.CLOCK + 3600, datetime.timezone.utc).isoformat()
+        times.learn({"cameras": [{"name": "one", "video_zero": zero}]}, 501.0, self.CLOCK + 3600 + 61)
+        self.assertAlmostEqual(times.taken("one", 400.0, 501.0, 60.7), 500.7, places=4)
+
+    def test_a_camera_that_began_again(self):
+        times = self.times()
+        # What is known may still be about the video before: by its 0 this one would be a minute old, or not taken yet.
+        self.assertEqual(times.taken("one", 499.0, 500.0, 0.2), 500.0)
+        self.assertEqual(times.taken("one", 400.0, 500.0, 61.0), 500.0)
+        times.learn({"cameras": [{"name": "one", "video_zero": self.ZERO}]}, 501.0, self.CLOCK + 2)
+        self.assertAlmostEqual(times.taken("one", 499.0, 501.0, 1.7), 500.7, places=4)
+
+    def test_an_answer_without_it_keeps_what_is_known(self):
+        times = self.times()
+        times.learn({"cameras": [{"name": "one"}]}, 501.0, self.CLOCK + 61)
+        self.assertAlmostEqual(times.taken("one", 400.0, 501.0, 60.7), 500.7, places=4)
 
 
 class Pointing(unittest.TestCase):

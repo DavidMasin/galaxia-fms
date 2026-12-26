@@ -6,6 +6,10 @@ the robot over NetworkTables. The robot needs no marker, and nothing leaves the 
 **It is not a safety device.** It can be wrong, and it sees only what the cameras see. Somebody must hold the
 controller, watch the robot and be ready to let go or disable it.
 
+**Not tried yet:** counting pictures from when they were taken (see *Field map* below) was only ever tried with simulated
+cameras, never with the real ones or the robot. It also changes the places the robot drives by. Do not install this
+version before the follow test with the version from before it is done.
+
 ## What it does
 
 The robot moves only **while L1 on the driver's controller is held**, in teleop. Letting go stops it, and pressing
@@ -38,6 +42,12 @@ stops when it loses the person, the robot, a camera or the connection. It stays 
    *Field map* on that page (`http://localhost:8794/map`) shows everybody live on your own drawing of the field. Give it
    the drawing once: *Copy map as JSON* in the drawing app, then *Change the drawing* here. The cameras tie the two
    together, so at least two of them have to be on the drawing under the same names.
+   Pictures come late, by a quarter of a second or so. The camera program says when each was taken, and the map shows
+   people where they are by now, at the speed they walk. So a dot runs on for about half a second when somebody stops
+   at once. `late` in `http://localhost:8794/status.json` has how late each camera's pictures are, in seconds, without
+   what the camera itself needs; a camera that is missing there counts from when its pictures came, as it is with an
+   older camera program. Pictures that are more than a second old are not used, and the robot stands while a camera sends
+   only such.
 4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
    the program started is **not** seen as being in the way, so leave it out. What is put down later is in the way for as
    long as it is there. After you clear something off the floor, start the program again, so that it learns the floor.
@@ -74,6 +84,8 @@ Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `
 
 ## Known limits
 
+- With an older camera program, which does not say when pictures were taken, pointing is missed or read wrong much more
+  often, as an arm is then only measured by cameras whose pictures happen to come together.
 - Pointing is not always read, least of all **towards** the only camera that sees you, as the arm then looks like one
   that hangs. In a simulation with this tent's three cameras about half of all pointings were taken right and a fifth
   gave a spot too far off. Watch the ring on the page, say "stop" and point again. It works best away from the cameras.
@@ -86,7 +98,7 @@ Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `
 
 | File | |
 |------|-|
-| `view.py` | The live video, and where a point in a picture is on the floor |
+| `view.py` | The live video, when each picture was taken, and where a point in a picture is on the floor |
 | `people.py` | YOLOX finds people, RTMPose their body points; places, raised hands, pointing |
 | `robot.py` | What moves in front of the empty floor, matched with the robot's odometry |
 | `drive.py` | Where to drive, and everything that holds it back |

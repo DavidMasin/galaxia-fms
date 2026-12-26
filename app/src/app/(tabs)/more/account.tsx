@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { Button, Field, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
-import { ago } from '@/lib/words';
+import { Sessions } from '@/components/sessions';
+import { Button, Field, Notice, Panel, Screen, Section, Txt, useAction } from '@/components/ui';
 import { useAsk } from '@/store/dialog';
 import { useClient, useSession } from '@/store/session';
-import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
-
-interface DeviceSession { id: string | number; device: string; app: string; address: string; lastSeenAt: string; current: boolean }
 
 export default function AccountScreen() {
   const client = useClient();
@@ -17,12 +14,12 @@ export default function AccountScreen() {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [changed, setChanged] = useState(false);
-  const sessions = useRequest<{ sessions: DeviceSession[] }>((c) => c.get('/api/v1/auth/sessions'), 'sessions');
+  const [renewed, setRenewed] = useState(0); // A new password signs the account out elsewhere.
   if (account === null) {
     return <Screen id="account">{null}</Screen>;
   }
   return (
-    <Screen id="account" onRefresh={sessions.reload}>
+    <Screen id="account">
       <Panel>
         <Txt variant="title">{account.name || account.username}</Txt>
         <Txt tone="muted">{[account.username, account.roleName, account.team > 0 ? t.account.team(account.team) : ''].filter(Boolean).join(', ')}</Txt>
@@ -53,31 +50,13 @@ export default function AccountScreen() {
             if (done) {
               setCurrent('');
               setPassword('');
-              sessions.reload();
+              setRenewed(renewed + 1);
             }
           }}
         />
         {changed && <Notice tone="good" text={t.account.passwordChanged} />}
       </Section>
-      <Section title={t.account.sessions} note={t.account.sessionsNote}>
-        <List>
-          {(sessions.data?.sessions ?? []).map((session) => (
-            <Row
-              key={session.id} title={session.device || session.address}
-              detail={[session.address, ago(session.lastSeenAt)].filter(Boolean).join(', ')} value={session.current ? t.account.thisPhone : ''}
-              right={!session.current && (
-                <Button
-                  small title={t.account.signOutThat} label={t.account.signOutLabel(session.device)}
-                  onPress={() => run('session', async () => {
-                    await client.request(`/api/v1/auth/sessions/${session.id}`, { method: 'DELETE' });
-                    await sessions.reload();
-                  })}
-                />
-              )}
-            />
-          ))}
-        </List>
-      </Section>
+      <Sessions key={renewed} path="/api/v1/auth/sessions" title={t.account.sessions} note={t.account.sessionsNote} />
       <Button
         title={t.account.signOut} kind="danger" testID="account.signOut"
         onPress={() => ask({ title: t.account.signOutAsk(field?.name ?? ''), confirm: t.account.signOut, danger: true, onConfirm: signOut })}

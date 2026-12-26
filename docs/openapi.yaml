@@ -524,6 +524,25 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/cameras/{address}/{name}/picture:
+    parameters:
+      - {name: address, in: path, required: true, schema: {type: string}, description: The receiver's address}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    get:
+      summary: The newest picture of a camera
+      description: >
+        Needs the field_mode permission and a sign-in, also while the FMS has no passwords, because people are on the
+        pictures. The FMS passes the picture on and keeps nothing. The computer that collects the pictures has to let
+        the FMS's computer look (its -viewers), unless it is the same computer.
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: {}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/match_logs:
     get:
       summary: What the robots did between two moments
@@ -2522,6 +2541,25 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
+  /api/v1/backup:
+    post:
+      summary: Save a copy of the database
+      description: >
+        Needs the settings permission. The copy holds the accounts and the field's passwords, so it is saved on the
+        field's computer and not sent.
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path]
+                properties:
+                  path: {type: string, description: Where the copy is on the field's computer}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
   /api/v1/teams/{id}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: integer}}

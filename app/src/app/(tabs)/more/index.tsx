@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { List, Row, Screen, Section } from '@/components/ui';
+import { useState } from 'react';
+import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import type { Permission } from '@/lib/permissions';
 import { webPages } from '@/lib/web-pages';
-import { useMay, useSession } from '@/store/session';
+import { useClient, useMay, useSession } from '@/store/session';
 import { t } from '@/strings';
 
 // The FMS's own pages for what is set up once and seldom changed. They open signed in, in the app.
@@ -11,6 +12,11 @@ export default function MoreScreen() {
   const { field, account, open, permissions } = useSession();
   const mayDevices = useMay('devices');
   const mayAccounts = useMay('accounts');
+  const mayMode = useMay('field_mode');
+  const maySettings = useMay('settings');
+  const client = useClient();
+  const { run, busy, error } = useAction();
+  const [backup, setBackup] = useState<string | null>(null);
   const may = (permission: Permission) => permissions?.includes('*') || permissions?.includes(permission);
   const pages = webPages.filter((page) => may(page.needs));
   return (
@@ -32,6 +38,7 @@ export default function MoreScreen() {
           )}
           <Row title={t.titles.more.cameras} icon="camera" testID="more.cameras" onPress={() => router.push('/more/cameras')} />
           <Row title={t.titles.more.mode} icon="mode" testID="more.mode" onPress={() => router.push('/more/mode')} />
+          {mayMode && !open && <Row title={t.titles.more.health} icon="network" testID="more.health" onPress={() => router.push('/more/health')} />}
           <Row title={t.titles.more.timer} icon="timer" testID="more.timer" onPress={() => router.push('/more/timer')} />
         </List>
       </Section>
@@ -40,6 +47,7 @@ export default function MoreScreen() {
           <List>
             <Row title={t.titles.more.accounts} icon="people" testID="more.accounts" onPress={() => router.push('/more/accounts')} />
             <Row title={t.titles.more.invites} icon="invite" testID="more.invites" onPress={() => router.push('/more/invites')} />
+            <Row title={t.titles.more['signed-in']} icon="devices" testID="more.signedIn" onPress={() => router.push('/more/signed-in')} />
             <Row title={t.titles.more.audit} icon="log" testID="more.audit" onPress={() => router.push('/more/audit')} />
           </List>
         </Section>
@@ -54,6 +62,16 @@ export default function MoreScreen() {
               />
             ))}
           </List>
+        </Section>
+      )}
+      {maySettings && (
+        <Section title={t.backup.title} note={t.backup.note}>
+          <Button
+            title={t.backup.save} icon="save" busy={busy === 'backup'} testID="more.backup"
+            onPress={() => run('backup', async () => setBackup((await client.post<{ path: string }>('/api/v1/backup')).path))}
+          />
+          {error !== null && <Notice text={error} testID="more.backup.error" />}
+          {error === null && backup !== null && <Notice tone="good" title={t.backup.saved} text={backup} testID="more.backup.saved" />}
         </Section>
       )}
       <List>

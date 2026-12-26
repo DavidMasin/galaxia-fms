@@ -13,6 +13,7 @@ import { askField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
+import { fieldColor } from '@/theme/field-colors';
 
 // Where a field's computer is when nobody changed anything. The name works where the phone may ask for names.
 const likelyAddresses = [usualAddress, 'galaxiafms.local:8080'];
@@ -84,6 +85,7 @@ export default function Fields() {
             {fields.map((known) => (
               <Row
                 key={known.id} testID={`field.${known.id}`} title={known.name} icon="field"
+                iconColor={fields.length > 1 ? fieldColor(known.color) : undefined}
                 detail={`${known.host}, ${known.id === field?.id && live !== null ? t.connect.now : ago(new Date(known.usedAt).toISOString())}`}
                 onPress={async () => go(await chooseField(known))}
                 right={<Button small title={t.remove} label={t.connect.removeLabel(known.name)} onPress={() => forgetField(known)} />}

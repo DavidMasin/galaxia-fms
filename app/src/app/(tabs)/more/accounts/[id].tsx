@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { Account, Role } from '@/api/types';
+import { Sessions } from '@/components/sessions';
 import { Button, Choices, Empty, Field, Notice, Screen, Section, Txt, useAction } from '@/components/ui';
 import { useAsk } from '@/store/dialog';
 import { useClient, useSession } from '@/store/session';
@@ -95,6 +96,7 @@ export default function AccountEdit() {
           />
         </Section>
       )}
+      {!isNew && !account!.pending && <Sessions path={`${path}/sessions`} title={t.accounts.sessions} note={t.accounts.sessionsNote} />}
       {!isNew && account!.id !== me?.id && (
         <Section>
           <Button

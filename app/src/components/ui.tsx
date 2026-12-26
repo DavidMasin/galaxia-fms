@@ -166,14 +166,14 @@ export function List({ children, testID }: { children: ReactNode; testID?: strin
   );
 }
 
-export function Row({ title, detail, value, valueTone = 'muted', icon, iconTone = 'muted', onPress, right, testID, chevron }: {
-  title: string; detail?: string; value?: string; valueTone?: Tone; icon?: IconName; iconTone?: Tone;
+export function Row({ title, detail, value, valueTone = 'muted', icon, iconTone = 'muted', iconColor, onPress, right, testID, chevron }: {
+  title: string; detail?: string; value?: string; valueTone?: Tone; icon?: IconName; iconTone?: Tone; iconColor?: string;
   onPress?: () => void; right?: ReactNode; testID?: string; chevron?: boolean;
 }) {
   const colors = useColors();
   const content = (
     <>
-      {icon !== undefined && <Icon name={icon} color={toneColor(colors, iconTone)} />}
+      {icon !== undefined && <Icon name={icon} color={iconColor ?? toneColor(colors, iconTone)} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Txt>{title}</Txt>
         {detail !== undefined && detail !== '' && <Txt variant="small" tone="muted">{detail}</Txt>}

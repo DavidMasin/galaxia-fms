@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strconv"
 )
@@ -49,6 +50,18 @@ var appApiRoutes = []appApiRoute{
 	{
 		apiRoute{"DELETE", "/api/v1/teams/{id}", func(web *Web) http.HandlerFunc { return web.appTeamDeleteHandler }},
 		[]model.Permission{model.PermSettings},
+	},
+	{
+		apiRoute{"POST", "/api/v1/backup", func(web *Web) http.HandlerFunc { return web.appBackupHandler }},
+		[]model.Permission{model.PermSettings},
+	},
+	{
+		// People are on the pictures, so they are for the field's crew and not for everybody who may watch.
+		apiRoute{
+			"GET", "/api/v1/cameras/{address}/{name}/picture",
+			func(web *Web) http.HandlerFunc { return web.cameraPictureHandler },
+		},
+		[]model.Permission{model.PermFieldMode},
 	},
 }
 
@@ -361,4 +374,24 @@ func (web *Web) appTeamOf(w http.ResponseWriter, r *http.Request) *model.Team {
 		return nil
 	}
 	return team
+}
+
+// appBackupHandler saves a copy of the database beside it and says where. The copy, which holds the accounts and the
+// field's passwords, is not sent: it stays on the field's computer.
+func (web *Web) appBackupHandler(w http.ResponseWriter, r *http.Request) {
+	database, eventName := web.arena.Database, web.arena.EventSettings.Name
+	var path string
+	var err error
+	web.arena.Unlocked(func() {
+		path, err = database.Backup(eventName, "by_hand")
+	})
+	if err != nil {
+		writeJsonError(w, http.StatusInternalServerError, "the copy could not be saved: "+err.Error())
+		return
+	}
+	if absolute, err := filepath.Abs(path); err == nil {
+		path = absolute
+	}
+	web.audit(r, "database.backup", filepath.Base(path), nil)
+	writeJson(w, http.StatusOK, map[string]string{"path": path})
 }

@@ -11,6 +11,8 @@ export interface SavedField {
   usedAt: number;
   // What the account signed in here could do when the field last said so; the stop is there before it says so again.
   permissions?: string[];
+  // Which of the colours in the theme marks this field on this phone.
+  color?: number;
 }
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };

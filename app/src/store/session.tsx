@@ -8,6 +8,7 @@ import { FieldClient, FieldError } from '@/api/client';
 import type { Account, FieldInfo, LiveMessages } from '@/api/types';
 import { may, type Permission } from '@/lib/permissions';
 import { t } from '@/strings';
+import { freeColor } from '@/theme/field-colors';
 import { LiveField, type LiveKey } from './live';
 import { readFields, readToken, type SavedField, writeFields, writeToken } from './storage';
 
@@ -177,8 +178,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ready, fields, field, client, live, account, open, otherField, signedOut,
     permissions: open ? everything : (account?.permissions ?? keptPermissions ?? null),
     addField: async (host, info) => {
-      const added = { id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now() };
-      await keep([added, ...known.current.filter((other) => other.id !== added.id && other.host !== host)]);
+      const before = known.current.find((other) => other.id === info.id);
+      const others = known.current.filter((other) => other.id !== info.id && other.host !== host);
+      const added = {
+        id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now(),
+        color: before?.color ?? freeColor(others.map((other) => other.color)),
+      };
+      await keep([added, ...others]);
       return added;
     },
     chooseField: enter,

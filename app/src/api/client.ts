@@ -91,6 +91,27 @@ export class FieldClient {
     return this.request<T>(path, { method: 'POST', body });
   }
 
+  // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
+  // there is none can be shown, and the picture before stays until the next one is there.
+  async picture(path: string): Promise<string> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 8000);
+    try {
+      const response = await fetch(this.url + path, { headers: this.headers(), signal: abort.signal, credentials: 'omit' });
+      if (!response.ok) {
+        if (response.status === 401 && this.token !== null) {
+          this.onSignedOut();
+        }
+        throw new FieldError(response.status, errorText(response.status, await response.json().catch(() => undefined)));
+      }
+      return await asDataUrl(await response.blob());
+    } catch (error) {
+      throw error instanceof FieldError ? error : new FieldError(0, t.errors.noAnswer);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // One of Match Play's commands. onMatch is the match the person was looking at; the field refuses the command if
   // another one is on by now.
   match(command: string, data?: unknown, onMatch?: number): Promise<{ state: string; matchId: number }> {
@@ -108,6 +129,15 @@ export class FieldClient {
     const Socket = WebSocket as unknown as SocketConstructor;
     return new Socket(`ws://${this.host}${path}`, undefined, { headers: this.headers() });
   }
+}
+
+function asDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 function errorText(status: number, answer: unknown): string {

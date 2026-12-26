@@ -30,6 +30,8 @@ const names = {
   invite: ['person.badge.plus', 'person_add'],
   key: ['key', 'key'],
   devices: ['cpu', 'memory'],
+  network: ['network', 'lan'],
+  save: ['externaldrive.badge.checkmark', 'save'],
   automation: ['point.3.connected.trianglepath.dotted', 'account_tree'],
   camera: ['video', 'videocam'],
   display: ['display', 'tv'],

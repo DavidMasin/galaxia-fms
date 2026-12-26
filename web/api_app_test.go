@@ -6,8 +6,11 @@ import (
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -220,4 +223,74 @@ func TestAppTeamStopsOnlyItsOwnRobot(t *testing.T) {
 	assert.True(t, web.arena.AllianceStations["R1"].EStop)
 	assert.False(t, web.arena.AllianceStations["B1"].EStop)
 	assert.Equal(t, field.InMatch, web.arena.MatchState)
+}
+
+func TestAppBackup(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	web.arena.EventSettings.AdminPassword = "password"
+	backup := func(role model.Role) *httptest.ResponseRecorder {
+		return appRequest(t, web, description, "POST", "/api/v1/backup", "/api/v1/backup", "", appToken(t, web, role))
+	}
+	assert.Equal(t, 403, backup(model.RoleOperator).Code)
+
+	recorder := backup(model.RoleAdmin)
+	require.Equal(t, 200, recorder.Code, recorder.Body.String())
+	path := decodeJson(t, recorder)["path"].(string)
+	t.Cleanup(func() { _ = os.Remove(path) })
+	assert.True(t, filepath.IsAbs(path))
+	copied, err := model.OpenDatabase(path)
+	require.NoError(t, err)
+	defer copied.Close()
+	settings, err := copied.GetEventSettings()
+	require.NoError(t, err)
+	assert.Equal(t, web.arena.EventSettings.Name, settings.Name)
+}
+
+func TestCameraPicture(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	look := func(name, token string) *httptest.ResponseRecorder {
+		return appRequest(t, web, description, "GET", "/api/v1/cameras/127.0.0.1/"+name+"/picture",
+			"/api/v1/cameras/{address}/{name}/picture", "", token)
+	}
+	jpeg := "\xff\xd8\xff\xe0picture"
+	answer := http.StatusOK
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/picture/pi", r.URL.Path)
+		assert.Empty(t, r.Header.Get("Authorization"), "the sign-in is the FMS's business")
+		w.WriteHeader(answer)
+		_, _ = w.Write([]byte(jpeg))
+	}))
+	defer receiver.Close()
+	_, port, err := net.SplitHostPort(receiver.Listener.Addr().String())
+	require.NoError(t, err)
+	defer func(before string) { cameraPort = before }(cameraPort)
+	cameraPort = port
+	_, err = web.cameras.take("127.0.0.1", cameraReport{Cameras: []reportedCamera{
+		{Name: "pi", Live: true}, {Name: "gone"},
+	}})
+	require.NoError(t, err)
+
+	// While no logins are needed everybody may do everything, but not see people.
+	assert.Equal(t, 401, look("pi", "").Code)
+
+	web.arena.EventSettings.AdminPassword = "password"
+	assert.Equal(t, 401, look("pi", "").Code)
+	for _, role := range []model.Role{model.RoleTeam, model.RoleReadOnly, model.RoleScorer} {
+		assert.Equal(t, 403, look("pi", appToken(t, web, role)).Code, role)
+	}
+	token := appToken(t, web, model.RoleTechnician)
+	recorder := look("pi", token)
+	assert.Equal(t, 200, recorder.Code)
+	assert.Equal(t, jpeg, recorder.Body.String())
+	assert.Equal(t, 404, look("gone", token).Code)
+	assert.Equal(t, 404, look("other", token).Code)
+
+	answer = http.StatusForbidden
+	recorder = look("pi", token)
+	assert.Equal(t, 502, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), "viewers")
+	answer, jpeg = http.StatusOK, "<html>"
+	assert.Equal(t, 502, look("pi", token).Code)
 }

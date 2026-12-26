@@ -2,6 +2,7 @@ import { Stack } from 'expo-router/stack';
 import { View } from 'react-native';
 import { useColors } from '@/theme';
 import { ConnectionBanner } from './connection';
+import { FieldLine } from './field-line';
 
 // The screens of one tab. The first one has a large title; every one says when the field does not answer.
 export function TabStack({ titles }: { titles: Record<string, string> }) {
@@ -20,6 +21,7 @@ export function TabStack({ titles }: { titles: Record<string, string> }) {
         ))}
       </Stack>
       <ConnectionBanner />
+      <FieldLine />
     </View>
   );
 }

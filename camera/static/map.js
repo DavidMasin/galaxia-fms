@@ -1,7 +1,7 @@
 // The live map: the drawn field, the cameras and what they look at, the people and the robot.
 import { $, kept } from "/static/common.js";
 
-const COLOURS = { robot: "#ff7a3c", person: "#ffe45c", leader: "#8fe3a4", water: "#1559a6", doubt: "#ffb020" };
+const COLOURS = { robot: "#ff7a3c", person: "#ffe45c", leader: "#8fe3a4", water: "#0f3d4c", doubt: "#ffb020" };
 
 // The turn and shift from the cameras' measured places to the drawing, by the cameras that are in both.
 export function fitToDrawing(cameras, field) {
@@ -118,7 +118,7 @@ export class FieldMap {
     const k = Math.min((W - Math.min(90, W * .25)) / Math.max(right - left, 3), (H - Math.min(120, H * .35)) / Math.max(high - low, 3));
     const X = x => W / 2 + (x - (left + right) / 2) * k, Y = y => H / 2 + 8 - (y - (low + high) / 2) * k;
     const words = (text, x, y, size = 13) => {
-      c.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;
+      c.font = `500 ${size}px Rubik, "Segoe UI", system-ui, sans-serif`;
       c.textAlign = "center";
       const half = c.measureText(text).width / 2 + 6;
       x = Math.min(Math.max(x, half), W - half);
@@ -139,7 +139,7 @@ export class FieldMap {
     }
     if (status?.area) {
       shape(status.area.map(fit.put));
-      c.setLineDash([8, 6]); c.lineWidth = 2; c.strokeStyle = "#bfe0ff"; c.stroke(); c.setLineDash([]);
+      c.setLineDash([8, 6]); c.lineWidth = 2; c.strokeStyle = "#9fd3e4"; c.stroke(); c.setLineDash([]);
     }
     for (const camera of cameras) {
       const x = X(camera.x), y = Y(camera.y), live = this.live[camera.name], doubt = this.doubt[camera.name];
@@ -152,8 +152,8 @@ export class FieldMap {
         c.fillStyle = glow; c.fill();
       }
       c.beginPath(); c.arc(x, y, 8, 0, 7);
-      c.fillStyle = live ? "#fff" : "#7d8ea6"; c.fill();
-      c.lineWidth = 2; c.strokeStyle = "#0c2f5c"; c.stroke();
+      c.fillStyle = live ? "#fff" : "#80939c"; c.fill();
+      c.lineWidth = 2; c.strokeStyle = "#0b1013"; c.stroke();
       if (doubt) { c.beginPath(); c.arc(x, y, 14, 0, 7); c.lineWidth = 4; c.strokeStyle = COLOURS.doubt; c.stroke(); }
       words((this.labels[camera.name] || camera.name) + (live ? "" : " (off)") + (doubt ? ": moved?" : ""), x, y + (doubt ? 32 : 26));
       this.places.push({ name: camera.name, x, y });
@@ -161,7 +161,7 @@ export class FieldMap {
     for (const [x, y, width] of status?.things || []) {
       const [px, py] = fit.put([x, y]);
       c.beginPath(); c.arc(X(px), Y(py), Math.max(width / 2 * k, 3), 0, 7);
-      c.fillStyle = "rgba(12,47,92,.75)"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#a9c4e4"; c.stroke();
+      c.fillStyle = "rgba(11,16,19,.75)"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#9fd3e4"; c.stroke();
     }
     if (status?.goal) {
       const [px, py] = fit.put(status.goal);

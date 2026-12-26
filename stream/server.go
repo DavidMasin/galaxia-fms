@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"io/fs"
 	"net"
 	"net/http"
@@ -30,6 +31,7 @@ func (studio *Studio) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", page("index.html"))
 	mux.HandleFunc("GET /overlay", page("overlay.html"))
+	look.Handle(mux, "/static/")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(files)))
 	mux.HandleFunc("GET /state.json", func(w http.ResponseWriter, r *http.Request) { answer(w, studio.State()) })
 	mux.HandleFunc("GET /config.json", func(w http.ResponseWriter, r *http.Request) { answer(w, studio.Config()) })

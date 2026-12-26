@@ -35,11 +35,11 @@
     return robot().team_number ? String(robot().team_number) : "your team number";
   }
 
-  function placeRow(icon, title, place, extra) {
+  function placeRow(kind, title, place, extra) {
     const level = (place && place.level) || "off";
     const pill = { ok: "Matches", warn: "Check", bad: "Does not match", off: "Not now" }[level];
     return el("div", { class: "radio-place" },
-      el("div", { class: "radio-place-icon" }, icon),
+      el("div", { class: "radio-place-icon" }, icon(kind)),
       el("div", { class: "radio-place-body" },
         el("div", { class: "radio-place-title" }, title, " ", el("span", { class: "pill " + (level === "off" ? "" : level) }, pill)),
         el("div", { class: "muted" }, (place && place.detail) || "Looking…"),
@@ -60,8 +60,8 @@
       ? el("button", { class: "btn small", style: "margin-top:8px", onclick: giveFieldRadioKey }, "Give the field radio the saved team and key")
       : null;
     box.replaceChildren(
-      placeRow("📡", "Field radio", places.fieldRadio, fieldFix),
-      placeRow("🏁", "Galaxia's key for team " + (places.teamNumber || "?"), places.galaxia, fix));
+      placeRow("radio", "Field radio", places.fieldRadio, fieldFix),
+      placeRow("fms", "Galaxia's key for team " + (places.teamNumber || "?"), places.galaxia, fix));
   }
 
   async function loadPlaces() {
@@ -231,11 +231,11 @@
           field("6 GHz key", input("key", { spellcheck: "false", autocomplete: "off" }, "Galaxia's key for the team")))),
       el("div", { class: "inline", style: "margin-top:10px" },
         el("button", { class: "btn", onclick: checkRobot }, "Check"),
-        el("button", { class: "btn primary", onclick: programRobot }, "Program")),
+        el("button", { class: "btn", onclick: programRobot }, "Program")),
       el("div", { id: "robot-report" })));
 
     cards.push(el("div", { class: "setup-card" },
-      el("h3", { style: `color:${(modes.fms && modes.fms.color) || "inherit"}` }, "How it works in FMS mode"),
+      el("h3", {}, "How it works in FMS mode"),
       steps([
         "The field radio runs Vivid-Hosting's practice access point firmware. Before each match Galaxia gives it a network for each team in the match, named after the team number, with the WPA key Galaxia has for that team.",
         `Your robot (team ${team}): each switch to FMS mode gives Galaxia the key above, and so does the button under "Where it is set now". Nothing else to do.`,
@@ -245,7 +245,7 @@
       ])));
 
     cards.push(el("div", { class: "setup-card" },
-      el("h3", { style: `color:${(modes.normal && modes.normal.color) || "inherit"}` }, "How it works in normal mode"),
+      el("h3", {}, "How it works in normal mode"),
       steps([
         `The field radio runs the ordinary VH-109 firmware in access point mode: one network, named ${team}, with the key above. The field app sets this on each switch to normal mode.`,
         "Your robot radio joins it as it would at home. Only one robot drives in normal mode: the one with this team number.",
@@ -260,7 +260,7 @@
       secret("radioPassword", "Field radio password"),
       el("div", { class: "hint", style: "margin:-4px 0 12px" }, "The VH-109's API password, if one was set on it. Leave it empty if none was set.")];
     for (const [id, mode] of Object.entries(modes).sort((a, b) => (a[1].order || 0) - (b[1].order || 0))) {
-      fieldCard.push(el("h4", { style: `color:${mode.color};margin:14px 0 6px` }, mode.title), ...modeRadioFields(id, mode, modes));
+      fieldCard.push(el("h4", { style: "margin:20px 0 6px;font-weight:500" }, mode.title), ...modeRadioFields(id, mode, modes));
     }
     cards.push(el("div", { class: "setup-card wide" }, ...fieldCard));
 

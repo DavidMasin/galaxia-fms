@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
@@ -54,6 +55,7 @@ func (s *server) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", s.stateHandler)
 	mux.HandleFunc("GET /api/events", s.eventsHandler)
 	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))

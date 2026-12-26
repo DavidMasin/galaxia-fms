@@ -19,6 +19,9 @@ const el = (tag, attributes = {}, ...children) => {
   return node;
 };
 
+// The icons that are in the page itself.
+for (const node of document.querySelectorAll("[data-icon]")) node.append(icon(node.dataset.icon));
+
 async function api(path, options = {}) {
   const init = { method: options.method || "GET", headers: {} };
   if (options.body instanceof FormData) init.body = options.body;
@@ -41,7 +44,7 @@ function toast(message, error = false) {
 }
 
 function modal(title, body, buttons = []) {
-  $("#modal-title").textContent = title;
+  $("#modal-title").replaceChildren(...[title].flat());
   $("#modal-body").replaceChildren(body);
   $("#modal-foot").replaceChildren(...buttons);
   $("#modal").classList.remove("hidden");
@@ -91,15 +94,12 @@ function render() {
   if (changing) {
     const target = modeById(state.change.target);
     hero.textContent = "Switching to " + (target ? target.title : state.change.target);
-    hero.style.color = target ? target.color : "";
     $("#hero-desc").textContent = "Keep everything plugged in. This page shows each step as it happens.";
   } else if (current) {
     hero.textContent = current.title;
-    hero.style.color = current.color;
     $("#hero-desc").textContent = current.description;
   } else {
     hero.textContent = "Unknown";
-    hero.style.color = "var(--muted)";
     $("#hero-desc").textContent = state.radio.reachable
       ? "The radio answers, but not as any mode expects. Pick the mode you want."
       : "The radio does not answer yet. It may be booting, or unplugged.";
@@ -120,19 +120,19 @@ function renderModes(changing) {
     const isCurrent = mode.id === state.mode;
     const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => checkThenChange(mode));
     button.disabled = changing || !!mode.blocker;
-    return el("div", { class: "mode" + (isCurrent ? " current" : ""), style: `--accent:${mode.color}` },
+    return el("div", { class: "mode" + (isCurrent ? " current" : "") },
       el("div", { class: "mode-top" },
         el("div", { class: "mode-name" }, mode.title),
-        isCurrent ? el("div", { class: "mode-badge" }, el("span", { class: "pulse" }), "Active") : null),
+        isCurrent ? el("div", { class: "mode-badge" }, icon("done"), "In use now") : null),
       el("div", { class: "mode-desc" }, mode.description),
       el("div", { class: "mode-foot" }, button,
         el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check"),
         el("button", { class: "btn ghost", onclick: () => previewMode(mode) }, "What changes?")),
-      mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
+      mode.blocker ? el("div", { class: "mode-blocker" }, icon("alert"), el("div", {}, mode.blocker + " ",
         // Only a missing firmware file is Setup's to fix; a match under way just has to end.
         /firmware/i.test(mode.blocker)
           ? el("a", { href: "#radio", onclick: () => showTab("radio"), style: "color:inherit" }, "Fix it on the Radio tab")
-          : null) : null);
+          : null)) : null);
   }));
 }
 
@@ -303,13 +303,13 @@ function wiringTable(wiring) {
     ...(wiring.notes || []).map((note) => el("p", { class: "muted" }, note)));
 }
 
-const stepGlyph = { done: "✓", skipped: "✓", failed: "!", waiting: "✋", pending: "" };
+const stepIcons = { done: "check", skipped: "check", failed: "close", waiting: "hand" };
 
 function renderChange() {
   const change = state.change;
   const box = $("#change");
   if (!change) { box.classList.add("hidden"); return; }
-  box.classList.remove("hidden");
+  box.className = "change " + change.state;
   const target = modeById(change.target);
   const title = target ? target.title : change.target;
   const running = change.state === "running";
@@ -326,8 +326,6 @@ function renderChange() {
   undo.classList.toggle("hidden", running || change.state === "done" || !from);
   if (from) undo.textContent = "Put it back to " + from.title;
   $("#change-dismiss").classList.toggle("hidden", running);
-  box.style.borderColor = change.state === "failed" ? "rgba(239,68,68,.5)"
-    : change.state === "done" ? "rgba(34,197,94,.5)" : "";
 
   const list = $("#steps");
   const openLogs = new Set([...list.querySelectorAll("details[open]")].map((node) => node.dataset.step));
@@ -356,7 +354,7 @@ function renderChange() {
       children.push(details);
     }
     return el("li", { class: "step " + step.state },
-      el("div", { class: "step-icon" }, step.state === "pending" ? String(index + 1) : stepGlyph[step.state] || ""),
+      el("div", { class: "step-icon" }, step.state === "pending" ? String(index + 1) : stepIcons[step.state] ? icon(stepIcons[step.state]) : ""),
       el("div", {}, children));
   }));
   for (const log of list.querySelectorAll(".step-log")) log.scrollTop = log.scrollHeight;
@@ -372,13 +370,15 @@ $("#change-cancel").onclick = () => {
 $("#change-dismiss").onclick = () => api("/api/dismiss", { method: "POST" });
 $("#change-undo").onclick = () => api("/api/undo", { method: "POST" }).catch((error) => toast(error.message, true));
 
+const tileWords = { ok: "OK", warn: "Check", bad: "Problem", trying: "Trying", lost: "Lost", off: "Off" };
+
 function setTile(id, main, sub, level) {
   const tile = $("#tile-" + id);
   $(".tile-main", tile).textContent = main;
   $(".tile-sub", tile).textContent = sub;
   const indicator = $(".tile-state", tile);
   indicator.className = "tile-state " + level;
-  indicator.replaceChildren(el("span", { class: "dot" }));
+  indicator.replaceChildren(el("span", { class: "dot" }), tileWords[level] || "");
 }
 
 function renderTiles() {
@@ -566,7 +566,7 @@ async function refreshInternetGuide() {
 
 // ---------------------------------------------------------------- Connections
 // Shared with the network map, which shows the same links on its things.
-const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", router: "📶", robot: "🤖", device: "🔌", phone: "📱", camera: "🎥" };
+const linkIcon = (kind) => icon(iconDrawings[kind] ? kind : "computer");
 const linkStates = {
   connected: { label: "Connected", level: "ok" },
   trying: { label: "Trying to connect", level: "trying" },
@@ -620,7 +620,7 @@ function linkStages(link) {
   link.stages.forEach((stage, index) => {
     if (index) parts.push(el("span", { class: "link-stage-bar " + (stage.state === "ok" ? "ok" : "") }));
     parts.push(el("span", { class: "link-stage " + stage.state },
-      el("i", {}, stage.state === "ok" ? "✓" : ""), stage.name));
+      el("i", {}, stage.state === "ok" ? icon("check") : null), stage.name));
   });
   return el("div", { class: "link-stages" }, ...parts);
 }
@@ -628,8 +628,7 @@ function linkStages(link) {
 function linkRow(link) {
   const level = linkLevel(link);
   return el("div", { class: "link-row " + level },
-    el("div", { class: "link-icon" + (link.checking || level === "trying" || level === "lost" ? " busy" : "") },
-      linkIcons[link.kind] || "💻"),
+    el("div", { class: "link-icon" }, linkIcon(link.kind)),
     el("div", { class: "link-body" },
       el("div", { class: "link-top" },
         el("span", { class: "link-name" }, link.name),
@@ -672,7 +671,7 @@ async function loadAutomation() {
   notice.replaceChildren(...problems.map((problem) => el("div", {}, problem)));
   $("#recipes").replaceChildren(...automation.recipes.map((recipe) =>
     el("button", { class: "recipe", onclick: () => openRecipe(recipe) },
-      el("div", { class: "recipe-icon" }, recipe.icon || "⚙️"),
+      el("div", { class: "recipe-icon" }, recipeIcon(recipe.icon)),
       el("div", { class: "recipe-title" }, recipe.title),
       el("div", { class: "recipe-desc" }, recipe.description))));
   const options = automation.options || {};
@@ -683,7 +682,7 @@ async function loadAutomation() {
       el("div", {}, el("div", { class: "binding-id" }, binding.id),
         el("div", { class: "binding-what" }, `${binding.device} · ${binding.channel}`)),
       el("div", { class: "pill" }, binding.summary),
-      el("button", { class: "icon-btn", title: "Remove", onclick: () => removeBinding(binding.id) }, "🗑"))) :
+      el("button", { class: "icon-btn", title: "Remove", "aria-label": "Remove " + binding.id, onclick: () => removeBinding(binding.id) }, icon("remove")))) :
     [el("div", { class: "muted" }, "No input bindings yet.")]));
 }
 $("#automation-refresh").onclick = loadAutomation;
@@ -780,7 +779,7 @@ function openRecipe(recipe) {
       error.classList.remove("hidden");
     }
   } }, "Add to Galaxia");
-  modal((recipe.icon || "") + " " + recipe.title, el("div", {},
+  modal([recipeIcon(recipe.icon), recipe.title], el("div", {},
     el("p", { class: "muted", style: "margin-top:0" }, recipe.description), fields, robotField,
     el("div", { class: "muted", style: "font-size:12px;margin:6px 0" }, "The binding Galaxia gets:"), preview, error),
   [el("button", { class: "btn ghost", onclick: closeModal }, "Cancel"), addButton]);
@@ -873,8 +872,8 @@ function modeRadioFields(id, mode, modes) {
     } catch (error) { toast(error.message, true); }
   };
   // The firmware file this mode would flash: the one chosen, or the one found by name in the firmware folder.
-  const firmwareText = radio.firmware ? "📦 " + radio.firmware
-    : found ? "📦 " + found + " (found in the firmware folder)"
+  const firmwareText = radio.firmware ? radio.firmware
+    : found ? found + " (found in the firmware folder)"
       : "None yet: choose the file you downloaded from Vivid-Hosting";
   return [el("div", { class: "row" },
     field("Radio address", bind(["modes", id, "radio", "address"])),
@@ -930,8 +929,8 @@ function renderSetup() {
     wiringTable(setup.wiring)));
 
   for (const [id, mode] of Object.entries(modes)) {
-    cards.push(el("div", { class: "setup-card", style: `border-color:${mode.color}55` },
-      el("h3", { style: `color:${mode.color}` }, mode.title),
+    cards.push(el("div", { class: "setup-card third" },
+      el("h3", {}, mode.title),
       el("p", { class: "muted" }, mode.description),
       el("p", { class: "muted" }, "Its radio, firmware and Wi-Fi are on the ",
         el("a", { href: "#radio", onclick: () => showTab("radio") }, "Radio tab"), "."),
@@ -955,7 +954,7 @@ function renderSetup() {
       field("Router's WAN on port", bind(["internet", "router_port"], { type: "number", placeholder: "22" }))),
     el("label", { class: "check-box" }, wifiBox, "Phones and tablets on the Wi-Fi get the internet too (each can be changed on the Network tab)"),
     el("div", { class: "inline" },
-      el("button", { class: "btn primary", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } internetGuide(); } }, "Connect the internet, step by step"),
+      el("button", { class: "btn", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } internetGuide(); } }, "Connect the internet, step by step"),
       el("button", { class: "btn", onclick: internetSteps }, "Every step, as a list"))));
 
   cards.push(el("div", { class: "setup-card" },

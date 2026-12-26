@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { FieldClient, messageOf } from '@/api/client';
 import type { Account, FieldInfo } from '@/api/types';
+import { Mark } from '@/components/mark';
 import { Button, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { askField, deviceName, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
+import { space } from '@/theme';
 
 export default function Login() {
   const { field, signedIn, signedOut } = useSession();
@@ -51,9 +54,12 @@ export default function Login() {
 
   return (
     <Screen id="login">
-      <Panel>
-        <Txt variant="title">{field.name}</Txt>
-        <Txt tone="muted">{field.host}</Txt>
+      <Panel style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
+        <Mark size={64} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title">{field.name}</Txt>
+          <Txt tone="muted">{field.host}</Txt>
+        </View>
       </Panel>
       {signedOut && error === null && <Notice tone="warn" text={t.login.signedOut} />}
       {info?.canSetUp && (

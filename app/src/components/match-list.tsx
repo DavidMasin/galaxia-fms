@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ApiMatch } from '@/api/types';
+import { leftToRight } from '@/lib/scoring';
 import { count, timeOfDay } from '@/lib/words';
 import { useLive } from '@/store/session';
 import { useRequest } from '@/store/use-request';
@@ -33,7 +34,7 @@ export function MatchList({ onChoose, busyId, onlyOpen = false }: {
   const { data, error, loading, reload } = useRequest(
     (client) => client.get<{ matches: ApiMatch[] }>(`/api/v1/matches?type=${kind}`), `matches-${kind}`, 10000,
   );
-  const order = game?.alliances.map((alliance) => alliance.id) ?? [];
+  const order = game === undefined ? [] : leftToRight(game).map((alliance) => alliance.id);
   const wanted = team.trim();
   const matches = (data?.matches ?? []).filter((match) => (
     (!onlyOpen || match.status === 'scheduled') &&

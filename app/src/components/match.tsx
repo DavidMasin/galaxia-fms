@@ -1,7 +1,7 @@
 // The match on the field: its clock and score, and its six stations.
 
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import type { GameView, Station, StationCheck } from '@/api/types';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { ArenaStatus, GameView, Station, StationCheck } from '@/api/types';
 import { clockText, countdownSeconds, currentPhase, matchState } from '@/lib/clock';
 import { allianceOfStation } from '@/lib/scoring';
 import { sentence } from '@/lib/words';
@@ -41,14 +41,14 @@ export function ClockPanel({ compact = false }: { compact?: boolean }) {
         </Txt>
       </View>
       <View style={styles.scores}>
-        <Score game={game} index={0} points={score?.alliances} size={compact ? 30 : 38} />
+        <Score game={game} index={1} points={score?.alliances} size={compact ? 30 : 38} />
         <View style={{ flex: narrow ? 2.2 : 1.7, alignItems: 'center' }}>
           <Figure size={compact || narrow ? 40 : 52} testID="match.time" label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}>
             {clockText(seconds)}
           </Figure>
           {phase !== null && phase.name !== robots && <Txt variant="tiny" tone="muted">{phase.name}</Txt>}
         </View>
-        <Score game={game} index={1} points={score?.alliances} size={compact ? 30 : 38} />
+        <Score game={game} index={0} points={score?.alliances} size={compact ? 30 : 38} />
       </View>
     </View>
   );
@@ -99,6 +99,20 @@ export function stationSummary(station: Station | undefined, check: StationCheck
   return station.DsConn?.RobotLinked ? { text: t.station.ready, tone: 'good' } : { text: t.station.notConnected, tone: 'bad' };
 }
 
+// What VoiceOver says for a station, whose line is mostly icons.
+export function stationLabel(status: ArenaStatus | undefined, game: GameView | undefined, id: string): string {
+  const station = status?.AllianceStations[id];
+  const conn = station?.DsConn;
+  const place = t.stop.position(allianceOfStation(game, id)?.name ?? '', id.slice(1));
+  return [
+    place, station?.Team ? String(station.Team.Id) : '', stationSummary(station, status?.StationChecks?.[id]).text,
+    ...(station?.Team && !station.Bypass
+      ? [t.station.link(t.station.driverStation, conn?.DsLinked), t.station.link(t.station.radio, conn?.RadioLinked), t.station.link(t.station.robot, conn?.RobotLinked)]
+      : []),
+    conn?.RobotLinked && conn.BatteryVoltage > 0 ? `${conn.BatteryVoltage.toFixed(1)} V` : '',
+  ].filter(Boolean).join(', ');
+}
+
 export function StationLine({ id }: { id: string }) {
   const colors = useColors();
   const game = useLive('game');
@@ -108,6 +122,7 @@ export function StationLine({ id }: { id: string }) {
   const alliance = allianceOfStation(game, id);
   const conn = station?.DsConn;
   const summary = stationSummary(station, check);
+  const wanted = Boolean(station?.Team) && !station?.Bypass;
   const volts = conn?.RobotLinked && conn.BatteryVoltage > 0 ? `${conn.BatteryVoltage.toFixed(1)} V` : '';
   return (
     <View style={styles.station}>
@@ -120,9 +135,9 @@ export function StationLine({ id }: { id: string }) {
         <Txt variant="small" tone={summary.tone}>{summary.text}</Txt>
       </View>
       <View style={styles.links}>
-        <Link icon="computer" on={conn?.DsLinked} />
-        <Link icon="radio" on={conn?.RadioLinked || station?.WifiStatus.RadioLinked} />
-        <Link icon="robot" on={conn?.RobotLinked} />
+        <Link icon="computer" on={conn?.DsLinked} wanted={wanted} />
+        <Link icon="radio" on={conn?.RadioLinked || station?.WifiStatus.RadioLinked} wanted={wanted} />
+        <Link icon="robot" on={conn?.RobotLinked} wanted={wanted} />
       </View>
       {volts !== '' && (
         <Txt
@@ -141,9 +156,16 @@ function toneOf(colors: ReturnType<typeof useColors>, tone: Tone | undefined): s
   return tone === 'good' ? colors.green : tone === 'bad' ? colors.red : colors.line2;
 }
 
-function Link({ icon, on }: { icon: IconName; on: boolean | undefined }) {
+// Linked, not linked, or not needed: said with a tick or a cross under the icon, not with its colour alone.
+function Link({ icon, on, wanted }: { icon: IconName; on: boolean | undefined; wanted: boolean }) {
   const colors = useColors();
-  return <Icon name={icon} size={18} color={on ? colors.green : colors.line2} />;
+  const color = on ? colors.green : wanted ? colors.red : colors.faint;
+  return (
+    <View style={styles.link}>
+      <Icon name={icon} size={18} color={color} />
+      <Text allowFontScaling={false} style={[styles.linkMark, { color }]}>{on ? '✓' : wanted ? '✕' : '–'}</Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -157,6 +179,8 @@ const styles = StyleSheet.create({
   },
   stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
   stationHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  links: { flexDirection: 'row', gap: 6 },
+  links: { flexDirection: 'row', gap: space.s },
+  link: { alignItems: 'center', minWidth: 20 },
+  linkMark: { fontSize: 12, lineHeight: 14, fontWeight: '700' },
   lamp: { width: 10, height: 10, borderRadius: 5 },
 });

@@ -4,6 +4,7 @@ import { ClockPanel } from '@/components/match';
 import { List, Row, Screen, Section } from '@/components/ui';
 import { count } from '@/lib/words';
 import { useLive, useMay } from '@/store/session';
+import { leftToRight } from '@/lib/scoring';
 import { t } from '@/strings';
 import { space } from '@/theme';
 
@@ -24,7 +25,7 @@ export default function EventScreen() {
           <List>
             <Row
               title={last.match.LongName} testID="event.last"
-              value={game.alliances.map(({ id }) => last.alliances[id]?.score ?? 0).join(' : ')} valueTone="normal"
+              value={leftToRight(game).map(({ id }) => last.alliances[id]?.score ?? 0).join(' : ')} valueTone="normal"
               onPress={() => router.push({ pathname: '/event/match/[id]', params: { id: last.match.Id } })}
             />
           </List>

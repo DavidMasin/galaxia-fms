@@ -1,22 +1,18 @@
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
-import { useColorScheme, View } from 'react-native';
+import { View } from 'react-native';
+import { Mark } from '@/components/mark';
 import { Figure, List, Notice, Row, Screen, Txt } from '@/components/ui';
 import { useLive, useSession } from '@/store/session';
 import { t } from '@/strings';
 import { space } from '@/theme';
 
 export default function About() {
-  const dark = useColorScheme() !== 'light';
   const { field } = useSession();
   const game = useLive('game');
   return (
     <Screen id="about">
       <View style={{ alignItems: 'center', gap: space.s }}>
-        <Image
-          source={dark ? require('@assets/icons/mark-on-dark.png') : require('@assets/icons/mark-on-light.png')}
-          style={{ width: 96, height: 96 }} accessibilityLabel="Galaxia FMS"
-        />
+        <Mark size={96} />
         <Figure size={28}>{t.appName}</Figure>
         <Txt tone="muted">{t.about.version(Constants.expoConfig?.version ?? '')}</Txt>
       </View>

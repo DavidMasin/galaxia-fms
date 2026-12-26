@@ -10,6 +10,11 @@ export interface PanelSection {
   elements: GameElement[];
 }
 
+// The alliances as every page of the FMS puts them beside one another: the game's first one, red, on the right.
+export function leftToRight(game: GameView): Alliance[] {
+  return [...game.alliances].reverse();
+}
+
 export function panelsOf(game: GameView): Panel[] {
   if (game.panels.length > 0) {
     return game.panels;

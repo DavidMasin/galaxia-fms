@@ -1,11 +1,11 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { useColorScheme, View } from 'react-native';
+import { View } from 'react-native';
 import { messageOf } from '@/api/client';
 import type { FieldInfo } from '@/api/types';
+import { Mark } from '@/components/mark';
 import { Button, Field, Figure, List, Notice, Row, Screen, Section, Txt } from '@/components/ui';
 import { parseAddress, usualAddress } from '@/lib/address';
 import { ago } from '@/lib/words';
@@ -21,7 +21,6 @@ const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login
 
 export default function Fields() {
   const { fields, addField, chooseField, forgetField, live, field } = useSession();
-  const dark = useColorScheme() !== 'light';
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -74,10 +73,7 @@ export default function Fields() {
   return (
     <Screen id="fields">
       <View style={{ alignItems: 'center', gap: space.s, paddingVertical: space.l }}>
-        <Image
-          source={dark ? require('@assets/icons/mark-on-dark.png') : require('@assets/icons/mark-on-light.png')}
-          style={{ width: 112, height: 112 }} accessibilityLabel="Galaxia FMS"
-        />
+        <Mark size={112} />
         <Figure size={32}>{t.appName}</Figure>
         <Txt tone="muted" style={{ textAlign: 'center' }}>{t.connect.intro}</Txt>
       </View>

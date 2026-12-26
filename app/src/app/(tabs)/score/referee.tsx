@@ -11,7 +11,7 @@ import { haptics } from '@/components/haptics';
 import { ClockPanel } from '@/components/match';
 import { ScoreSections } from '@/components/score-controls';
 import { Button, Choices, Empty, Figure, List, Notice, Panel, Row, Screen, Section, Txt } from '@/components/ui';
-import { nextCard, panelsOf, refereeSections, stationId } from '@/lib/scoring';
+import { leftToRight, nextCard, panelsOf, refereeSections, stationId } from '@/lib/scoring';
 import { useAsk } from '@/store/dialog';
 import { useLive } from '@/store/session';
 import { type PanelConnection, usePanel } from '@/store/use-panel';
@@ -50,7 +50,7 @@ export default function Referee() {
       {panel.message !== null && <Notice text={panel.message} testID="referee.message" />}
       <Section title={t.referee.fouls} note={during ? undefined : t.referee.foulsLater}>
         <View style={styles.columns}>
-          {game.alliances.map((alliance) => (
+          {leftToRight(game).map((alliance) => (
             <View key={alliance.id} style={{ flex: 1, gap: space.s }}>
               {game.foulTypes.map((foul) => (
                 <FoulButton
@@ -104,6 +104,8 @@ export default function Referee() {
 function FoulButton({ alliance, name, points, disabled, onPress, testID }: {
   alliance: Alliance; name: string; points: number; disabled: boolean; onPress: () => void; testID: string;
 }) {
+  const colors = useColors();
+  const color = disabled ? colors.faint : '#ffffff';
   return (
     <Pressable
       testID={testID} accessibilityRole="button" accessibilityLabel={t.referee.foulBy(name, alliance.name)}
@@ -113,11 +115,12 @@ function FoulButton({ alliance, name, points, disabled, onPress, testID }: {
         onPress();
       }}
       style={({ pressed }) => [
-        styles.foul, { backgroundColor: alliance.color }, pressed && { opacity: 0.65 }, disabled && { opacity: 0.4 },
+        styles.foul, { backgroundColor: disabled ? 'transparent' : alliance.color, borderColor: disabled ? colors.line : alliance.color },
+        pressed && { opacity: 0.65 },
       ]}
     >
-      <Text style={styles.foulText}>{name}</Text>
-      <Text style={styles.foulSide}>{points > 0 ? t.referee.byWorth(alliance.name, points) : t.referee.by(alliance.name)}</Text>
+      <Text style={[styles.foulText, { color }]}>{name}</Text>
+      <Text style={[styles.foulSide, { color }]}>{points > 0 ? t.referee.byWorth(alliance.name, points) : t.referee.by(alliance.name)}</Text>
     </Pressable>
   );
 }
@@ -249,9 +252,11 @@ function Cards({ panel, game, after }: { panel: PanelConnection; game: GameView;
 
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: space.m },
-  foul: { minHeight: 76, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', padding: space.s },
-  foulText: { color: '#ffffff', fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  foulSide: { color: '#ffffff', fontSize: 13, textAlign: 'center' },
+  foul: {
+    minHeight: 76, borderWidth: 1, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', padding: space.s,
+  },
+  foulText: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  foulSide: { fontSize: 13, textAlign: 'center' },
   card: {
     flex: 1, minHeight: 64, borderRadius: radius.m, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
     padding: space.xs,

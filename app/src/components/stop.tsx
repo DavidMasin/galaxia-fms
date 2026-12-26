@@ -128,7 +128,13 @@ function OpenSheet() {
         )}
         {ordered.length > 0 && (
           <View style={{ gap: space.s }}>
-            <Txt variant="heading">{whole ? t.stop.oneRobot : t.stop.ownRobot}</Txt>
+            <Txt variant="heading">{!whole ? t.stop.ownRobot : autoIsOver ? t.stop.oneRobot : t.stop.oneRobotFor}</Txt>
+            {!autoIsOver && (
+              <Choices
+                testID="stop.kind" label={t.stop.kindLabel} selected={kind} onSelect={setKind}
+                choices={[{ id: 'estop', name: t.stop.estop }, { id: 'astop', name: t.stop.astop }]}
+              />
+            )}
             <View style={styles.stations}>
               {ordered.map((station) => {
                 const alliance = allianceOfStation(game, station);
@@ -155,12 +161,6 @@ function OpenSheet() {
                 );
               })}
             </View>
-            {!autoIsOver && (
-              <Choices
-                testID="stop.kind" label={t.stop.kindLabel} selected={kind} onSelect={setKind}
-                choices={[{ id: 'estop', name: t.stop.estop }, { id: 'astop', name: t.stop.astop }]}
-              />
-            )}
             <Txt variant="small" tone="muted">
               {kind === 'astop' && !autoIsOver ? t.stop.astopNote : t.stop.estopNote}
             </Txt>

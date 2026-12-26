@@ -4,7 +4,8 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 import type { DeviceList, FieldAppState } from '@/api/types';
-import { ClockPanel, StationLine } from '@/components/match';
+import { Mark } from '@/components/mark';
+import { ClockPanel, stationLabel, StationLine } from '@/components/match';
 import { Motion } from '@/components/motion';
 import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { matchState } from '@/lib/clock';
@@ -38,11 +39,12 @@ export default function FieldScreen() {
   const state = matchState(time);
   const missing = status?.StartMatchConditions ?? [];
   const before = state === 'pre';
+  const allBypassed = Object.values(status?.AllianceStations ?? {}).every((station) => station.Bypass);
   const mode = fieldApp.data?.modes.find((candidate) => candidate.id === fieldApp.data?.mode);
 
   return (
     <Screen id="home">
-      <Stack.Screen options={{ title: field?.name ?? t.tabs.field }} />
+      <Stack.Screen options={{ title: field?.name ?? t.tabs.field, headerLeft: () => <Mark size={32} /> }} />
       {mayStop && !stopRead && (
         <Notice tone="warn" title={t.home.stopTitle} text={t.home.stopText} testID="home.stopNote">
           <Button
@@ -60,7 +62,7 @@ export default function FieldScreen() {
       {status?.DriverStationsInControl && <Notice tone="warn" text={t.home.driverStations} />}
       {everOnline && before && (
         status?.CanStartMatch
-          ? <Notice tone="good" text={t.home.ready} testID="home.ready" />
+          ? <Notice tone={allBypassed ? 'warn' : 'good'} text={allBypassed ? t.home.readyBypassed : t.home.ready} testID="home.ready" />
           : missing.length > 0 && (
             <Notice tone="warn" title={t.home.notReady} text={missing.map(sentence).join('\n')} testID="home.notReady" />
           )
@@ -70,7 +72,7 @@ export default function FieldScreen() {
         <List testID="home.stations">
           {(game?.stations ?? []).map((id) => (
             <Pressable
-              key={id} testID={`station.${id}`} accessibilityRole="button"
+              key={id} testID={`station.${id}`} accessibilityRole="button" accessibilityLabel={stationLabel(status, game, id)}
               onPress={() => router.push({ pathname: '/field/[station]', params: { station: id } })}
             >
               <StationLine id={id} />

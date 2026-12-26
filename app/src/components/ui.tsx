@@ -209,7 +209,7 @@ export function Button({ title, onPress, kind = 'plain', icon, disabled, busy, t
 }) {
   const colors = useColors();
   const off = disabled || busy;
-  const text = kind === 'primary' ? '#ffffff' : kind === 'danger' ? colors.red : colors.text;
+  const text = disabled ? colors.faint : kind === 'primary' ? '#ffffff' : kind === 'danger' ? colors.red : colors.text;
   return (
     <Pressable
       testID={testID} accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off}
@@ -220,10 +220,10 @@ export function Button({ title, onPress, kind = 'plain', icon, disabled, busy, t
       }}
       style={({ pressed }) => [
         styles.button, small && styles.smallButton,
-        kind === 'primary'
+        disabled ? { backgroundColor: 'transparent', borderColor: colors.line } : kind === 'primary'
           ? { backgroundColor: colors.brandFill, borderColor: colors.brandFill }
           : { backgroundColor: colors.panel, borderColor: colors.line2 },
-        pressed && { opacity: 0.7 }, off && { opacity: 0.45 }, style,
+        pressed && { opacity: 0.7 }, busy && { opacity: 0.6 }, style,
       ]}
     >
       {busy ? <ActivityIndicator color={text} size="small" /> : icon !== undefined && <Icon name={icon} color={text} size={18} />}
@@ -289,7 +289,7 @@ export function HoldButton({ title, holdTitle, onDone, disabled, busy, tone = 'b
         }
       }}
       onPressIn={begin} onPressOut={end}
-      style={[styles.hold, { backgroundColor: colors.panel, borderColor: fill }, off && { opacity: 0.45 }]}
+      style={[styles.hold, disabled ? { borderColor: colors.line } : { backgroundColor: colors.panel, borderColor: fill }]}
     >
       <Animated.View
         style={[
@@ -301,10 +301,10 @@ export function HoldButton({ title, holdTitle, onDone, disabled, busy, tone = 'b
         ? <ActivityIndicator color={colors.text} />
         : (
           <>
-            <Text style={[variants.heading, { textAlign: 'center', color: holding ? '#ffffff' : tone === 'bad' ? colors.red : colors.brandText }]}>
+            <Text style={[variants.heading, { textAlign: 'center', color: disabled ? colors.faint : holding ? '#ffffff' : tone === 'bad' ? colors.red : colors.brandText }]}>
               {title}
             </Text>
-            <Text style={[variants.tiny, { textAlign: 'center', color: holding ? '#ffffff' : colors.muted }]}>{holdTitle}</Text>
+            <Text style={[variants.tiny, { textAlign: 'center', color: disabled ? colors.faint : holding ? '#ffffff' : colors.muted }]}>{holdTitle}</Text>
           </>
         )}
     </Pressable>

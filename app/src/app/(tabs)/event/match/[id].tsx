@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { ApiMatch, ScoreChange } from '@/api/types';
 import { Button, Empty, Figure, List, Notice, Panel, Pill, Row, Screen, Section, Txt, useAction } from '@/components/ui';
-import { describeChange, formatNumber, stationId } from '@/lib/scoring';
+import { describeChange, leftToRight, formatNumber, stationId } from '@/lib/scoring';
 import { timeOfDay } from '@/lib/words';
 import { useClient, useLive, useMay } from '@/store/session';
 import { useRequest } from '@/store/use-request';
@@ -34,7 +34,7 @@ export default function MatchDetail() {
       <Stack.Screen options={{ title: match.longName }} />
       {loadError !== null && <Notice text={loadError} />}
       <View style={{ flexDirection: 'row', gap: space.m }}>
-        {game.alliances.map((alliance) => (
+        {leftToRight(game).map((alliance) => (
           <View key={alliance.id} style={[styles.side, { backgroundColor: alliance.color }]}>
             <Txt variant="small" style={styles.white}>{alliance.name}</Txt>
             {match.result !== null && <Figure size={44} color="#ffffff">{match.result.scores[alliance.id] ?? 0}</Figure>}
@@ -61,7 +61,7 @@ export default function MatchDetail() {
             {(computed.alliances[game.alliances[0].id]?.breakdown ?? []).map((part) => (
               <Compared
                 key={part.id} name={part.name}
-                values={game.alliances.map(({ id: one }) => (
+                values={leftToRight(game).map(({ id: one }) => (
                   computed.alliances[one]?.breakdown.find((other) => other.id === part.id)?.value
                 ))}
               />
@@ -70,7 +70,7 @@ export default function MatchDetail() {
             {Object.keys(computed.alliances[game.alliances[0].id]?.rp ?? {}).map((point) => (
               <Compared
                 key={point} name={t.event.rankingPoint(names.get(point) ?? point)}
-                values={game.alliances.map(({ id: one }) => computed.alliances[one]?.rp[point])}
+                values={leftToRight(game).map(({ id: one }) => computed.alliances[one]?.rp[point])}
               />
             ))}
           </Panel>

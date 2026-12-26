@@ -3230,6 +3230,11 @@ the others: what runs where, the first morning, what each warning means, and one
 The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
 under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
 
+A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
+program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
+there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
+tile and at the top, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one

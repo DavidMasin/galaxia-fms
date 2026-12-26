@@ -102,6 +102,12 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 .tile .moved span { flex: 1; min-width: 0; font-size: 13px; }
 .tile .moved button { background: #1a1203; border: 0; color: #fff; padding: 5px 12px; font-size: 14px; }
 .tile.check .on-air { top: 48px; }
+.tile .late { position: absolute; z-index: 1; top: 8px; left: 42px; background: var(--amber); color: #1a1203; font-size: 15px; font-weight: 700; border-radius: 6px; padding: 1px 9px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tile .late[hidden] { display: none; }
+.tile.check .late { top: 48px; left: 8px; }
+.tile.behind:not(.air)::after { border: 3px solid var(--amber); }
+/* An old picture is not to be taken for the field now. */
+.tile.behind .stage { filter: grayscale(.75) brightness(.7); }
 .marking .tile .moved { display: none; }
 @container (max-width: 520px) { .tile .moved span { display: none; } .tile .moved b { flex: 1; } }
 @container (max-width: 240px) {
@@ -110,6 +116,7 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
   /* A click makes it large, and there is the button. */
   .tile .moved { right: auto; padding: 1px 7px; top: 4px; left: 32px; border-radius: 6px; font-size: 12px; pointer-events: none; }
   .tile .moved button { display: none; }
+  .tile .late { top: 4px; left: 32px; font-size: 12px; padding: 1px 6px; } .tile.check .late { top: 28px; left: 4px; }
 }
 @container (max-width: 120px) { .tile .moved, .tile .number { display: none; } }
 .tile .corner { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--amber); color: #1a1203; font-size: 13px; font-weight: 700; text-align: center; line-height: 22px; font-style: normal; pointer-events: none; }

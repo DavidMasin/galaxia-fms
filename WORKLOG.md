@@ -3320,4 +3320,8 @@ lets `galaxia-stream` open OBS, sets it up, and wants every line of **Check ever
 Nothing goes live. The runner has no graphics card: OBS draws with Windows' software renderer there, so this says
 nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
 processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.
-Web tests now wait up to 20 seconds for a websocket message, as a slow race run gave up after 2.
+
+**A page that had just connected could miss a message.** CI failed twice in a scoring panel's test, and once waiting
+longer did not help: the message was never sent. `HandleNotifiers` sent the first notifier's state before it listened to
+the later ones, so a score entered at that moment never reached the panel's list of changes to undo (the score itself
+was right). It now listens to all of them first.

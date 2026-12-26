@@ -74,13 +74,9 @@ func readWebsocketError(t *testing.T, ws *websocket.Websocket) string {
 	return "error"
 }
 
-// messageWait is how long a test waits for a message that has to come. A busy test computer with the race detector can
-// stand still for more than two seconds.
-const messageWait = 20 * time.Second
-
 // Receives the next websocket message and asserts that it is of the given type.
 func readWebsocketType(t *testing.T, ws *websocket.Websocket, expectedMessageType string) any {
-	messageType, message, err := ws.ReadWithTimeout(messageWait)
+	messageType, message, err := ws.ReadWithTimeout(time.Second)
 	if assert.Nil(t, err) {
 		assert.Equal(t, expectedMessageType, messageType)
 	}
@@ -90,7 +86,7 @@ func readWebsocketType(t *testing.T, ws *websocket.Websocket, expectedMessageTyp
 func readWebsocketMultiple(t *testing.T, ws *websocket.Websocket, count int) map[string]any {
 	messages := make(map[string]any)
 	for i := 0; i < count; i++ {
-		messageType, message, err := ws.ReadWithTimeout(messageWait)
+		messageType, message, err := ws.ReadWithTimeout(time.Second)
 		if assert.Nil(t, err) {
 			messages[messageType] = message
 		}
@@ -103,7 +99,7 @@ func readWebsocketMultiple(t *testing.T, ws *websocket.Websocket, count int) map
 // between two things a test does is not always the same.
 func readWebsocketUntil(t *testing.T, ws *websocket.Websocket, expectedMessageType string) any {
 	for i := 0; i < 50; i++ {
-		messageType, message, err := ws.ReadWithTimeout(messageWait)
+		messageType, message, err := ws.ReadWithTimeout(2 * time.Second)
 		if !assert.Nil(t, err) {
 			return nil
 		}

@@ -3229,3 +3229,10 @@ Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 min
 clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
 wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
 TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.
+
+## 2026-12-26: The FMS goes ahead of other programs on Windows
+
+With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal
+priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
+same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
+Windows PC with simulated cameras, with the priority set from outside; not on the field PC.

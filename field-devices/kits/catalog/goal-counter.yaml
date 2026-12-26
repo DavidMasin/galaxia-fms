@@ -1,0 +1,19 @@
+title: Goal counter
+group: Scoring sensors
+summary: Counts every game piece that breaks a light beam. The board does the counting, so a slow network misses none.
+place: alliance
+boards: [devkit, eth]
+parts:
+  - { t: counter, id: count, name: Goal, job: count, us: 5000, pins: { devkit: [27], eth: [4] } }
+  - { t: counter, id: count2, name: Second goal, job: count, us: 5000, optional: true, pins: { devkit: [32], eth: [14] } }
+  - { t: strip, id: light, name: Goal light, job: lights, n: 30, limit: 0.5, optional: true, pins: { devkit: [4], eth: [17] } }
+case: node_base, and two beam_holder and beam_cover for each goal
+build:
+  - Put the beam where one piece at a time passes. Two pieces side by side count as one.
+  - Aim the sender and the receiver at each other until the number stands still, then tighten the screws.
+  - Keep sun and stage lights off the receiver.
+  - Drop 20 pieces before each event day and compare the number.
+without_fms: >-
+  It goes on counting. What it counted while the FMS was gone is added when it comes back, unless the board itself
+  restarted.
+recipes: [count]

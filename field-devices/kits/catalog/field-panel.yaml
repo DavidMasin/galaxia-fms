@@ -1,0 +1,14 @@
+title: Field crew panel
+group: Stops and buttons
+summary: Four buttons for the crew - field is safe, volunteers may enter, post the score, load the next match.
+place: field
+boards: [devkit, eth]
+parts:
+  - { t: button, id: field_reset, name: Field is safe, job: field_reset, load: 22 mm green push button with an open (NO) contact, pins: { devkit: [25], eth: [4] } }
+  - { t: button, id: volunteers, name: Volunteers may enter, job: volunteers, load: 22 mm blue push button with an open (NO) contact, pins: { devkit: [26], eth: [14] } }
+  - { t: button, id: commit, name: Post the score, job: commit, load: 22 mm white push button with an open (NO) contact, pins: { devkit: [27], eth: [32] } }
+  - { t: button, id: next_match, name: Next match, job: next_match, load: 22 mm black push button with an open (NO) contact, pins: { devkit: [14], eth: [33] } }
+case: panel_base with panel_lid_4x22
+build:
+  - Label the buttons. The printed lid has room above each hole.
+without_fms: Pressing does nothing. A press is not kept for later.

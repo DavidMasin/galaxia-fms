@@ -1,0 +1,27 @@
+title: Team stop buttons
+group: Stops and buttons
+summary: An E-stop and an A-stop for one driver station, with a light that shows that the FMS listens.
+place: station
+boards: [eth, devkit]
+parts:
+  - { t: stop, id: estop, name: E-stop, job: estop, pins: { devkit: [25, 26], eth: [4, 14] } }
+  - { t: stop, id: astop, name: A-stop, job: astop, optional: true, pins: { devkit: [27, 14], eth: [32, 33] } }
+  - t: lamp
+    id: lamp
+    name: Listening light
+    job: lamp
+    via: led
+    load: Green LED
+    optional: true
+    pins: { devkit: [33], eth: [17] }
+case: panel_base with panel_lid_2x22, in yellow
+build:
+  - This is never the only stop. The driver station's own stop, and the robot's main breaker, always stay.
+  - Use the board with the network cable. A Wi-Fi stop works, but Wi-Fi can be crowded in a full hall.
+  - Use both contacts of each button. The closed one stops when a wire breaks, the open one when the closed one jams.
+  - Test every button before each event day - press it, look at the match page, twist it back, clear the fault.
+  - A cut wire, a pulled network cable or a dead board also stops the robot. That is meant to be so.
+without_fms: >-
+  The FMS counts a stop button it does not hear for one second as pressed. While the FMS itself is off, this box stops
+  nothing. Use the driver station's own stop.
+recipes: [station-stop]

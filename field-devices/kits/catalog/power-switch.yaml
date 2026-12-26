@@ -1,0 +1,15 @@
+title: Switch for a motor or solenoid
+group: Things that move
+summary: Two switched outputs for a fan, a conveyor, a solenoid or a valve.
+boards: [devkit, eth]
+volts: 12
+amps: 5
+parts:
+  - { t: relay, id: one, name: Output 1, job: pulse, via: mosfet, load: Motor or solenoid for 12 V, moving: true, max: 10000, pins: { devkit: [16], eth: [4] } }
+  - { t: relay, id: two, name: Output 2, job: pulse, via: mosfet, load: Motor or solenoid for 12 V, moving: true, max: 10000, optional: true, pins: { devkit: [17], eth: [32] } }
+case: node_base
+build:
+  - Set the longest time on to what the part can stand. A small solenoid burns out in seconds.
+  - Never switch mains voltage with these modules. Use a finished, closed switch box for that.
+  - Put a cover where a hand could be squeezed.
+without_fms: Both go off at once when the connection is lost, and within one second when the FMS goes silent.

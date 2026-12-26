@@ -1,0 +1,16 @@
+title: Switches and touch sensors
+group: Scoring sensors
+summary: Up to four switches that mark something as done, such as a lever pulled or a door closed.
+place: alliance
+boards: [devkit, eth]
+parts:
+  - { t: button, id: one, name: Switch 1, job: mark, load: Roller limit switch, pins: { devkit: [25], eth: [4] } }
+  - { t: button, id: two, name: Switch 2, job: mark, load: Roller limit switch, optional: true, pins: { devkit: [26], eth: [14] } }
+  - { t: button, id: three, name: Switch 3, job: mark, load: Roller limit switch, optional: true, pins: { devkit: [27], eth: [32] } }
+  - { t: button, id: four, name: Switch 4, job: mark, load: Roller limit switch, optional: true, pins: { devkit: [14], eth: [33] } }
+case: node_base
+build:
+  - Anything that closes a contact works - a limit switch, a magnet contact, a pressure mat.
+  - For climbing or parking time, give a switch the job "Time while held".
+without_fms: Nothing is scored. When the FMS is back it sees how the switches stand then.
+recipes: [toggle, hold-timer]

@@ -1,0 +1,12 @@
+title: Goal and field lights
+group: Lights, clocks and signs
+summary: A long LED strip around a goal or along the field, for patterns, bars and phases of the match.
+boards: [devkit, eth]
+parts:
+  - { t: strip, id: light, name: Field lights, job: lights, n: 150, limit: 0.4, pins: { devkit: [4], eth: [4] } }
+case: node_base
+build:
+  - Feed 5 V and GND to the strip again every 2.5 m, or its far end turns yellow.
+  - Make the wires of the supply 1.5 mm2 or thicker.
+  - Choose what it shows on the FMS's Lighting page.
+without_fms: Two amber LEDs blink slowly and the rest is dark.

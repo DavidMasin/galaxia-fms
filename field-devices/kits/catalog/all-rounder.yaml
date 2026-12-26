@@ -1,0 +1,13 @@
+title: First try
+group: Your own
+summary: One button, one counter and one light. Build it on a breadboard in ten minutes to see how it all works.
+boards: [devkit]
+parts:
+  - { t: button, id: button, name: Button, pins: { devkit: [13] } }
+  - { t: counter, id: count, name: Counter, job: count, optional: true, pins: { devkit: [27] } }
+  - { t: lamp, id: light, name: Light, job: lamp, via: led, load: Any LED, pins: { devkit: [26] } }
+buy:
+  - { name: Breadboard with jumper wires, count: 1, price: 6 }
+build:
+  - Without a button, touch a wire from pin 13 to GND.
+without_fms: The light goes off within about two seconds.

@@ -21,15 +21,17 @@
   const W = 1200;
   const SWITCH = { x0: 40, x1: 1160, top: 318, bottom: 432 };
   const icons = { fms: "🖥️", switch: "🔀", radio: "📡", robot: "🤖", ds: "🎮", device: "📟", phone: "📱",
-    router: "📶", computer: "💻" };
+    router: "📶", computer: "💻", camera: "🎥" };
   const kindNames = { fms: "This computer", radio: "Field radio", robot: "Robot", ds: "Driver station",
-    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer" };
+    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer",
+    camera: "Computer with field cameras" };
   const flowKinds = {
     control: { name: "Driver station ↔ FMS", color: "#f5a524" },
     drive: { name: "Driver station ↔ robot", color: "#22c55e" },
     device: { name: "Field devices", color: "#22d3ee" },
     web: { name: "Galaxia pages", color: "#c084fc" },
     config: { name: "FMS ↔ radio", color: "#4f8cff" },
+    camera: { name: "Field cameras", color: "#f472b6" },
   };
   const networkChoices = [
     ["", "As the mode sets it", "The port stays as the field modes leave it."],
@@ -343,7 +345,8 @@
         class: "node" + (trying ? " " + node.link.state : node.online ? "" : " offline") + (isSelected ? " selected" : ""),
         transform: `translate(${at.x},${at.y})`, onclick: () => select({ type: "node", id: node.id }),
       },
-        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac].filter(Boolean).join("\n")),
+        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac,
+          node.cameras && "Cameras: " + node.cameras.join(", "), node.collectsCameras && "Collects the cameras' pictures"].filter(Boolean).join("\n")),
         trying ? svgEl("circle", { r: big ? 44 : 37, class: "link-ring" }) : null,
         svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring,
           filter: isSelected ? "url(#glow)" : null }),
@@ -559,6 +562,8 @@
     const flows = map.flows.filter((flow) => flow.from === node.id || flow.to === node.id);
     const info = [
       ["Kind", kindNames[node.kind] || node.kind],
+      ["Cameras", (node.cameras || []).join(", ")],
+      ["Collects", node.collectsCameras ? "All cameras' pictures, and records the matches" : ""],
       ["Address", node.ip], ["MAC address", node.mac], ["Made by", node.vendor],
       ["Port", node.port ? `${node.port}${port && port.label ? " · " + port.label : ""}${node.wireless ? " (over Wi-Fi)" : ""}` : node.kind === "robot" ? "Over the air, through the field radio" : "Not known"],
       ["Team", node.team || ""], ["Station", node.station ? stationName(node.station) : ""],

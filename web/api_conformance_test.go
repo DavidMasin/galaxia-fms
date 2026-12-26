@@ -132,6 +132,8 @@ func TestApiAnswersMatchTheDescription(t *testing.T) {
 	defer web.arena.Journal.Stop()
 	today := time.Now().Format("2006-01-02")
 
+	writeTestMatchLog(t, time.Date(2026, 12, 2, 19, 30, 0, 0, time.UTC).Local(), model.Test, "T", 9876)
+
 	asJson := map[string]string{"Content-Type": "application/json"}
 	recorder := web.request(
 		"POST", "/api/v1/webhooks", `{"url":"http://127.0.0.1:9/hook","name":"Overlay"}`, asJson,
@@ -154,6 +156,13 @@ func TestApiAnswersMatchTheDescription(t *testing.T) {
 		{"GET", "/api/v1/auth", "/api/v1/auth", "", 200},
 		{"GET", "/api/v1/game", "/api/v1/game", "", 200},
 		{"GET", "/api/v1/match", "/api/v1/match", "", 200},
+		{"POST", "/api/v1/cameras", "/api/v1/cameras", `{"computer":"pc","recorder":true,"cameras":[{"name":"pi","live":true,
+			"last_seen":"2026-12-25T18:00:00Z"}],"recordings":[{"id":"a","kind":"match","match":"Practice 1","matchId":3,
+			"started":"2026-12-25T18:00:00Z","seconds":150,"goingOn":false,"cameras":["pi"],"fouls":1}]}`, 204},
+		{"POST", "/api/v1/cameras", "/api/v1/cameras", `{"cameras":[{"name":"<b>"}]}`, 400},
+		{"GET", "/api/v1/cameras", "/api/v1/cameras", "", 200},
+		{"GET", "/api/v1/match_logs", "/api/v1/match_logs?from=2026-12-02T19:00:00Z&to=2026-12-02T20:00:00Z", "", 200},
+		{"GET", "/api/v1/match_logs", "/api/v1/match_logs?from=2026-12-02T19:00:00Z&to=2026-12-03T20:00:00Z", "", 400},
 		{"GET", "/api/v1/matches", "/api/v1/matches", "", 200},
 		{"GET", "/api/v1/matches", "/api/v1/matches?type=nonsense", "", 400},
 		{"GET", "/api/v1/matches/{id}", matchPath, "", 200},
@@ -231,6 +240,7 @@ func TestApiAnswersMatchTheDescription(t *testing.T) {
 	for _, test := range []struct{ path, request string }{
 		{"/api/v1/game", "/api/v1/game"},
 		{"/api/v1/match", "/api/v1/match"},
+		{"/api/v1/cameras", "/api/v1/cameras"},
 		{"/api/v1/matches", "/api/v1/matches"},
 		{"/api/v1/matches/{id}", matchPath},
 		{"/api/v1/rankings", "/api/v1/rankings"},

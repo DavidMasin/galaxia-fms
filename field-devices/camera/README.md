@@ -177,7 +177,70 @@ screen, and `/view/all` all of them. `?fit=contain` shows the whole picture inst
 - `known-cameras.json` and `right-place`: what the camera program remembers, with a few small grey pictures of what each
   camera should see, by day and by lamplight.
 
-Stopping the camera program deletes the pictures, but not the small grey ones.
+Stopping the camera program deletes the pictures, but not the small grey ones. Recordings stay.
+
+## Recordings, and the FMS
+
+The camera program on the driver station PC follows the match in Galaxia FMS, and records every match from every
+camera: from 3 seconds before the countdown until 10 seconds after the end. They go to
+`Documents\field-cameras\recordings`, a folder for each match with an ordinary `.mp4` for each camera and
+`recording.json`: the teams, the score, and at which second each phase, score and foul came, and a robot was stopped or
+lost its connection. A video is saved as the camera sent it, so recording costs the computer very little; a match of
+three minutes takes about 90 MB a camera. A start that is called off leaves nothing.
+
+- **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
+  recorded. `-record-matches=false` turns it off.
+- Above 50 GB the oldest matches are deleted; `-keep-gb 200` changes that, and `0` keeps all. What somebody recorded by
+  hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded,
+  and the pages warn from 10 GB.
+- After a power cut, a recording that was cut off is finished at the next start.
+- While a camera program records, the referee panel has **Mark this moment in the film**. The mark is set 3 seconds
+  before the press, as somebody has seen it by then. It changes nothing in the match.
+- The marks are about when something happened, also when a camera's video came late over a full network. What a camera
+  itself needs for a picture is not known, so a mark can be early by a fraction of a second.
+
+In normal mode, where the FMS runs no matches, the field app's **practice timer** does the same: Start in the timer
+starts a recording, with a mark for each phase, and it ends 5 seconds after the last phase, at Reset, or after a pause
+of a minute. Without the timer, record by hand.
+
+### The film and what the robots did, together
+
+`http://localhost:8791/recordings/review` on the driver station PC shows a match's films above what the FMS logged of every
+robot, on one time line: enabled, disabled, stopped or not connected, battery, trip time and lost packets. **Click on
+a graph and all films go to that moment**; drag to go through it. The robot with the most trouble is chosen at first; a click on another
+team shows that one. At the side are the moments to look at, such as the lowest battery. Space plays, the arrows go a second, with
+Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** for it on that PC.
+
+- The camera program asks the FMS for the logs some seconds after each match and keeps them as `robots.json` beside the
+  films, so they can be looked at without the FMS. Recordings from before are filled in too, while the FMS still has their logs.
+  Films do not leave the PC for it.
+- The page says so when the clocks of the FMS's computer and this one had not been compared before the recording: the graphs
+  can then be off against the film.
+- Practice by the field app's timer has films only: the FMS does not run then, and nothing logs the robots.
+- The FMS logs twice a second, so a graph can show something up to half a second after the film does. What a camera itself needs for a
+  picture comes on top.
+
+The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
+is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
+of the read-only role in it (Setup, Users and API Tokens) and give it with `-fms-token`. These options go after
+`receive`.
+
+The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
+recorded. It is told names and times only. The videos can be seen only on the driver station PC, also when others may
+look at the live pictures.
+
+For programs on the driver station PC, at `http://localhost:8791`:
+
+| Address | What |
+|---------|------|
+| `GET /fms.json` | the match on the field: state, time left, teams, score, robots |
+| `GET /recordings.json` | all recordings, the newest first, each with its videos and marks |
+| `GET /recordings/<id>/robots.json` | what the robots did in it, when `robot_log` is true in the list |
+| `POST /recordings/start` `{"name": "Drive practice"}`, `POST /recordings/stop` | record by hand, 3 hours at most |
+| `POST /recordings/clip` `{"seconds": 30}` | save the last seconds of every camera, 60 at most |
+| `POST /recordings/<id>/delete` | delete one |
+
+A POST needs `Content-Type: application/json`.
 
 ## What it is not
 

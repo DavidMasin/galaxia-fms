@@ -158,12 +158,15 @@ class Finder:
 
     NEEDED = 1.2  # Metres the robot has to have driven.
     MEMORY = 45  # Seconds of sightings kept.
+    LAG, OWN_LAG = 0.2, 0.05  # How old a picture is, until that is learned: when it came, and when it was "taken".
     LOST = 0.7  # Metres driven with no camera seeing it where it should be: then it is looked for everywhere again.
 
     def __init__(self):
         self.driven = collections.deque(maxlen=6000)  # (time, x, y, turn) as the robot says, times the scale.
         self.said, self.scale, self.scaled_at = None, 1.0, -math.inf  # Wheels that slip count too much way.
-        self.lag = {}  # How old a camera's picture is when it comes.
+        # How old a camera's picture is: (camera, whether the time is known at which its computer got the picture) ->
+        # seconds before that time, or else before it came here.
+        self.lag = {}
         self.start = None  # The robot's own x, y when the program began: the floor there was never seen.
         self.spots = []  # Where something was seen: [place, last seen, {the robot's own places then: how often}]
         self.radius = self.reach = 0.42  # From the robot's middle to its side, and to the tip of its arm in front.
@@ -172,7 +175,7 @@ class Finder:
         self.forget("Drive the robot around by hand where a camera sees it, until I find it.")
 
     def forget(self, why):
-        self.sightings = []  # (time, camera, place, the robot's own x, y then)
+        self.sightings = []  # (time, camera as in lag, place, the robot's own x, y then)
         self.others = []  # The same for what is not where the robot should be, while it is lost.
         self.turn, self.shift = None, None  # Field from odometry.
         self.bettered = 0  # How often the turn was made better.
@@ -241,9 +244,15 @@ class Finder:
         return any(abs(when - since) < 1.5 and np.linalg.norm(turned((x, y), self.turn) + self.shift - place) < 0.7
                    for when, x, y, _ in list(self.driven)[::10])
 
-    def things(self, now, camera, things):
-        """Takes a camera's things in. Returns those that are not the robot, [(place, how wide, whether cut off)]."""
-        when = now - self.lag.get(camera, 0.2)
+    def usual_lag(self, eye):
+        return self.lag.get(eye, self.OWN_LAG if eye[1] else self.LAG)
+
+    def things(self, now, camera, things, taken=None):
+        """Takes a camera's things in. Returns those that are not the robot, [(place, how wide, whether cut off)].
+        taken: when the picture was taken, if that is known. What the camera itself needs is not in it."""
+        eye = camera, taken is not None
+        at = now if taken is None else taken
+        when = at - self.usual_lag(eye)
         own = self.own_place(when)
         if own is None:
             return [thing for thing in things if thing[1] > 0.25]
@@ -260,7 +269,7 @@ class Finder:
                         best = (off, place, width)
                     continue
             if (lost or not self.found) and not unsure and 0.4 < width < 1.8:
-                (self.others if lost else self.sightings).append((now, camera, place, own, place))
+                (self.others if lost else self.sightings).append((at, eye, place, own, place))
             if self.found and self.is_arm(camera, place, width, expected, own, now):
                 continue
             others.append((place, width, unsure))
@@ -275,7 +284,7 @@ class Finder:
                 whole = usual is not None and 0.78 * usual[1] < best[2] < 1.18 * usual[1]
                 place = best[1] - (usual[0] - expected) if whole else None
             if whole:
-                self.sightings.append((now, camera, place, own, best[1]))
+                self.sightings.append((at, eye, place, own, best[1]))
                 self.shift = self.shift + 0.12 * (place - expected)
         if now - self.last_try > (1.0 if self.found else 0.5):
             self.last_try = now
@@ -392,8 +401,8 @@ class Finder:
             self.shift = self.shift + turned(pivot, self.turn) - turned(pivot, self.turn + step)
             self.turn += step
             self.learn_scale()
-        for camera in {s[1] for s in self.sightings}:
-            self.time_camera(camera)
+        for eye in {s[1] for s in self.sightings}:
+            self.time_camera(eye)
 
     def learn_scale(self):
         """How far the robot really drives when it says a metre. In the tent it was 0.83 to 0.91 m."""
@@ -408,9 +417,9 @@ class Finder:
         self.scale = float(np.clip(self.scale * longer ** 0.6, 0.75, 1.05))
         self.scaled_at = self.sightings[-1][0]  # What was seen until now belongs to the old scale.
 
-    def time_camera(self, camera):
-        lag = self.lag.get(camera, 0.2)
-        mine = [s for s in self.sightings if s[1] == camera]
+    def time_camera(self, eye):
+        lag = self.usual_lag(eye)
+        mine = [s for s in self.sightings if s[1] == eye]
         # Where the robot stands still, every lag fits.
         moving = []
         for now, _, place, own, *_ in mine:
@@ -426,7 +435,7 @@ class Finder:
                 continue
             errors = np.array([turned(o, self.turn) for o in own]) - np.array([place for _, place in moving])
             best = min(best, (float(np.linalg.norm(errors - np.median(errors, axis=0), axis=1).mean()), guess))
-        self.lag[camera] = lag + 0.2 * (best[1] - lag)
+        self.lag[eye] = lag + 0.2 * (best[1] - lag)
 
 
 def fit_turn(own, seen):

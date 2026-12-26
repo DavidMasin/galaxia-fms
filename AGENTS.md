@@ -20,7 +20,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `desktop/`, `tools/winres/` | The apps' own windows on Windows (WebView2), and the icons and names in the .exe files |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
-| `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
+| `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
@@ -67,6 +67,9 @@ Tests are Go `*_test.go` files co-located with packages. Use `go test ./...` for
 package and prefer table-driven tests for coverage. Tests that need a game load one of the examples from `games/`;
 use `ball-count` when a tiny game makes the test clearer. A rule that is easy to get wrong in a game belongs in that
 game's `tests.yaml`.
+
+The cameras page is also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
+`npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 
 ## Commit & Pull Request Guidelines
 Commit messages are short, imperative sentences (for example "Fix driver station TCP reads"), with a body when the

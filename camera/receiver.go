@@ -105,6 +105,10 @@ type feed struct {
 //	known-cameras.json            the cameras there were, so that a missing one is noticed after a restart too
 //	right-place/<name>/*.png      small grey pictures of what the camera should see, in several lights, to notice when it moves
 type Receiver struct {
+	Recorder *Recorder         // nil: nothing is recorded.
+	Fms      *FmsFollower      // nil: no FMS is followed.
+	Practice *PracticeFollower // nil: the practice timer is not followed.
+
 	Viewers []netip.Prefix // Who may look besides this computer.
 	phones  *Phones        // Nil where no phone can be a camera.
 
@@ -293,6 +297,14 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.URL.Path == "/fms.json" && receiver.Fms != nil:
+		state := receiver.Fms.State()
+		if receiver.Practice != nil {
+			receiver.Practice.show(&state)
+		}
+		answerJson(w, http.StatusOK, state)
+	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
+		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(page)
@@ -393,6 +405,9 @@ func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 			current.clock.came(receiver.now(), picture)
 			receiver.mutex.Unlock()
 		}
+	}
+	if receiver.Recorder != nil {
+		go receiver.Recorder.follow(current.Name, stream)
 	}
 
 	err := stream.readFrom(countingReader{source, func(count int) {

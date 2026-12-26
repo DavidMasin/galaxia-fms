@@ -155,9 +155,14 @@ func TestTeamMatchLogsAndExport(t *testing.T) {
 	require.Nil(t, os.WriteFile(journalPath, []byte(journal.String()), 0644))
 	t.Cleanup(func() { os.Remove(journalPath) })
 
+	// The field cameras recorded it, and not the older one.
+	assert.Equal(t, 204, reportCameras(t, web, `{"recordings":[{"id":"evening T","kind":"match","match":"Test Match",
+		"seconds":60,"cameras":["pi"],"started":"`+started.Add(-3*time.Second).Format(time.RFC3339)+`"}]}`))
+
 	recorder := web.getHttpResponse("/match_logs/team/9871")
 	assert.Equal(t, 200, recorder.Code)
 	body := recorder.Body.String()
+	assert.Equal(t, 1, strings.Count(body, `href="/cameras?recording=evening+T"`))
 	assert.Contains(t, body, "Test match")
 	assert.Contains(t, body, "6.50 V", "the lowest battery")
 	assert.Contains(t, body, "0.5 s under\n          7 V")
@@ -190,6 +195,7 @@ func TestTeamMatchLogsAndExport(t *testing.T) {
 	)
 	assert.Contains(t, files["README.txt"], "Team 9871, Test match, station B2")
 	assert.Contains(t, files["README.txt"], "Battery: lowest 6.50 V at 2.0 s")
+	assert.Contains(t, files["README.txt"], `field cameras (pi). It is not in this file; at the field it is called "evening T".`)
 	assert.Equal(t, 4, strings.Count(files["events.jsonl"], "\n"), "the countdown to the end, not the next match")
 	assert.Contains(t, files["telemetry.csv"], "batteryVoltage")
 	var summary map[string]any

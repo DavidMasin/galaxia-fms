@@ -200,7 +200,11 @@ type LoginAccess struct {
 	refused map[string]string
 	// Computers that asked to change the field and may not: when each last did.
 	wanting map[string]time.Time
-	lastId  uint64
+	// Which device had an address when Galaxia last saw somebody signed in there; see fieldcontrol.go.
+	paired map[string]pairedDevice
+	// The switch port each device is on, as last read, for who is sent to the page.
+	portOf map[string]int
+	lastId uint64
 	// Failed sign-ins by address.
 	failures map[string][]time.Time
 	// Why the page is not served, and why Galaxia could not be asked; "" when they are well.
@@ -222,7 +226,8 @@ type LoginAccess struct {
 func newAccess(controller *Controller) *LoginAccess {
 	access := &LoginAccess{controller: controller, passes: map[string]*accessPass{}, waiting: map[string]time.Time{},
 		taken: map[string]time.Time{}, refused: map[string]string{}, wanting: map[string]time.Time{},
-		asked: map[string]time.Time{}, failures: map[string][]time.Time{}, pagePort: 80, securePort: 443,
+		paired: map[string]pairedDevice{},
+		asked:  map[string]time.Time{}, failures: map[string][]time.Time{}, pagePort: 80, securePort: 443,
 		signIns: make(chan struct{}, 4)}
 	access.relay = newRobotRelay(access)
 	return access
@@ -417,7 +422,8 @@ func (access *LoginAccess) mustChoose(ip net.IP) bool {
 	settings := access.settings()
 	address := ip.String()
 	// Without the page there is nowhere to send anybody: the Wi-Fi then works as it does without all this.
-	if !settings.On || !settings.Welcome || !access.serving() || access.isEquipment(address) {
+	if !settings.On || !settings.Welcome || !access.serving() || access.isEquipment(address) ||
+		!access.onFieldNetwork(address) {
 		return false
 	}
 	access.touch(address)
@@ -426,6 +432,9 @@ func (access *LoginAccess) mustChoose(ip net.IP) bool {
 	}
 	mac := access.macOf(address)
 	if _, exempt := settings.NoSignIn[mac]; exempt {
+		return false
+	}
+	if access.isFieldDevice(mac) {
 		return false
 	}
 	// A device with an internet rule of its own on the Network tab has been decided about already.
@@ -439,6 +448,43 @@ func (access *LoginAccess) mustChoose(ip net.IP) bool {
 	access.waiting[address] = time.Now()
 	access.mutex.Unlock()
 	return true
+}
+
+// isFieldDevice says whether a device is one that nobody signs in on: a board that field devices are built with, or
+// something plugged into the switch elsewhere than at the Wi-Fi router. Its clock and updates need real names.
+func (access *LoginAccess) isFieldDevice(mac string) bool {
+	if vendor := Vendor(mac); strings.HasPrefix(vendor, "Raspberry Pi") || strings.HasPrefix(vendor, "Espressif") {
+		return true
+	}
+	wifi := access.controller.Profile.Switch.Ports["devices"]
+	access.mutex.Lock()
+	defer access.mutex.Unlock()
+	port, known := access.portOf[mac]
+	return known && wifi > 0 && port != wifi
+}
+
+// readPorts asks the switch which port each device is on. One set up by hand cannot say, and then only what is on the
+// lists is spared.
+func (access *LoginAccess) readPorts(ctx context.Context) {
+	inspector, ok := access.controller.Hardware.Switch().(SwitchInspector)
+	if !ok || access.controller.Busy() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	snapshot, err := inspector.Inspect(ctx)
+	if err != nil || snapshot == nil {
+		return
+	}
+	ports := map[string]int{}
+	for _, port := range snapshot.Ports {
+		for _, entry := range port.Macs {
+			ports[NormalizeMac(entry.Mac)] = port.Port
+		}
+	}
+	access.mutex.Lock()
+	access.portOf = ports
+	access.mutex.Unlock()
 }
 
 func (access *LoginAccess) serving() bool {
@@ -716,17 +762,38 @@ func (access *LoginAccess) Run(ctx context.Context) {
 	}
 	defer access.Close()
 	go access.servePage(ctx)
+	go access.keepPorts(ctx)
 	var checked time.Time
 	for {
 		access.relay.keep(ctx)
-		if access.settings().On && time.Since(checked) >= accessCheckInterval {
-			access.checkGalaxia(ctx)
+		if time.Since(checked) >= accessCheckInterval {
+			if access.settings().On {
+				access.checkGalaxia(ctx)
+			} else if access.controller.Profile.Key == "" {
+				_, _ = access.galaxiaDevices(ctx) // For who may change the field.
+			}
 			checked = time.Now()
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// keepPorts reads the switch once a minute while devices are sent to the sign-in page.
+func (access *LoginAccess) keepPorts(ctx context.Context) {
+	for {
+		wait := 2 * time.Second
+		if settings := access.settings(); settings.On && settings.Welcome {
+			access.readPorts(ctx)
+			wait = time.Minute
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
 		}
 	}
 }
@@ -810,6 +877,7 @@ func (access *LoginAccess) galaxiaDevices(ctx context.Context) (devices []galaxi
 	case status != http.StatusOK || json.Unmarshal(data, &answer) != nil:
 		problem = "Galaxia FMS did not say who is signed in."
 	}
+	access.pair(answer.Devices)
 	return answer.Devices, problem
 }
 

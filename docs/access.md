@@ -15,7 +15,8 @@ Galaxia ([accounts.md](accounts.md)). Driver stations, field devices, stop panel
    Wi-Fi router has to give out this computer, `10.0.100.5`, as the only DNS server, as that guide says.
 3. Field app, **Access**: tick what you want and press **Save**. Everything connected at that moment, except phones,
    is put on the "never asked" list, so a Raspberry Pi or an ESP32 goes on working. A new one that has no browser is
-   added there from "Waiting on the sign-in page".
+   added there from "Waiting on the sign-in page". A Raspberry Pi, an ESP32, and anything the switch hears on another
+   port than the Wi-Fi router's, is never asked, also when it comes later. That needs a switch the app can read.
 
 To undo it, untick "Sign-in page on" and save. The page, the extra addresses and every sign-in go. The firewall rules
 are removed too, and nothing on the switch, router or robot was ever changed.
@@ -58,19 +59,24 @@ device. Both can be changed in `galaxia-field.yaml` (`access:`, `robot_door` and
 Changing the mode, undoing, confirming, cancelling and the practice timer from another computer (the driver station
 app's Field page) needs one of these:
 
-- somebody signed in to Galaxia on that computer, with an account that may change the field's mode;
+- somebody signed in to Galaxia on that computer, with an account that may change the field's mode. A browser proves
+  that with its own sign-in. The driver station app has none, so the field app looks whether somebody used Galaxia on
+  that computer in the last five minutes, by its address and MAC address. That does not work from a station's port in FMS mode,
+  where a router stands between; use the key there;
 - the computer allowed by name: it then shows under "Asked to change the field, and may not" on the Access tab, with a
   button, which sets the same rule as the Network tab's "control the field";
 - the field key, when the field has one.
 
-This holds with the sign-in page off as well. Watching, and a stop panel joining, need nothing.
+This holds with the sign-in page off as well. Watching the mode, and a stop panel joining, need nothing. The
+Network and Health tabs take the same as changing the field, since they list every device.
 
 ## What it enforces, and what it cannot
 
 | | How sure |
 |---|---|
 | Galaxia's pages and controls | Enforced by Galaxia, by account. A sign-in on the Wi-Fi page never gives a device a role there |
-| Changing the field from another computer | Enforced by the field app |
+| Changing the field from another computer, in a browser | Enforced by the field app, by the browser's own sign-in |
+| The same from the driver station app | Enforced by address and MAC address |
 | The way to the robot through the field computer | Enforced for each connection, by device address and MAC address |
 | The robot, for a device that gives itself a `10.TE.AM.x` address | **Not enforced.** In normal mode the whole field is one network, and a ProCurve 1700-24 cannot filter one device from another. The robot's own list of allowed devices is what stops it |
 | The internet, for a device that has not chosen | **A courtesy.** The router is the way out, and a device with another DNS server typed in does not meet the page |

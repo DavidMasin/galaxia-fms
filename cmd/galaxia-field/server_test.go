@@ -185,6 +185,9 @@ func TestChangingTheFieldFromAnotherComputerTakesASignIn(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, request(handler, "POST", path, other, "localhost:8770", nil), path)
 	}
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/mode", "127.0.0.1:5000", "localhost:8770", nil))
+	for _, path := range []string{"/api/network", "/api/health", "/api/preflight/fms"} {
+		assert.Equal(t, http.StatusForbidden, request(handler, "GET", path, other, "10.0.100.5:8770", nil), path)
+	}
 	// A stop panel joins, and every computer watches, without one.
 	assert.NotEqual(t, http.StatusForbidden, request(handler, "POST", "/api/ds/join", other, "10.0.100.5:8770", nil))
 	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/state", other, "10.0.100.5:8770", nil))

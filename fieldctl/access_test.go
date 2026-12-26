@@ -56,6 +56,9 @@ func (field *accessField) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	field.mutex.Lock()
 	defer field.mutex.Unlock()
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if cookie, err := r.Cookie("session_token"); err == nil {
+		token = cookie.Value
+	}
 	switch r.Method + " " + r.URL.Path {
 	case "POST /api/v1/auth/login":
 		field.logins++
@@ -404,6 +407,21 @@ func TestWhoIsSentToTheSignInPage(t *testing.T) {
 	assert.Empty(t, access.localName(FieldName))
 }
 
+func TestFieldDevicesAreNotSentToTheSignInPage(t *testing.T) {
+	field, _, access := newAccessField(t)
+	access.readPorts(context.Background())
+	for ip, mac := range map[string]string{
+		"10.0.100.42": "dc:a6:32:00:00:01", // A Raspberry Pi and an ESP32 on the Wi-Fi, switched on later.
+		"10.0.100.41": "24:0a:c4:00:00:01",
+		"10.0.100.20": "b8:af:67:00:00:12", // A driver station computer, on a cable.
+	} {
+		field.moveAddress(access, ip, mac)
+		assert.False(t, access.mustChoose(net.ParseIP(ip)), mac)
+	}
+	assert.True(t, access.mustChoose(net.ParseIP(accessPhone)))
+	assert.False(t, access.mustChoose(net.ParseIP("10.59.87.20")), "not on the field network")
+}
+
 func TestSwitchingTheSignInPageOnSparesWhatIsConnected(t *testing.T) {
 	profile := DefaultProfile()
 	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
@@ -583,24 +601,41 @@ func TestWhoMayChangeTheField(t *testing.T) {
 	field, controller, access := newAccessField(t)
 	ctx := context.Background()
 	field.accounts["tech"] = accessAccount{Username: "tech", Permissions: []string{permFieldMode}}
-	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	require.Len(t, access.view().Wanting, 1)
 	signIn(t, access, accessLaptop, "dana")
-	assert.False(t, access.MayChangeField(ctx, accessLaptop), "the account may not")
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""), "the account may not")
 	signIn(t, access, accessLaptop, "tech")
-	assert.True(t, access.MayChangeField(ctx, accessLaptop))
-	assert.False(t, access.MayChangeField(ctx, accessPhone))
-	assert.False(t, access.MayChangeField(ctx, "8.8.8.8"))
+	assert.True(t, access.MayChangeField(ctx, accessLaptop, "", ""))
+	assert.False(t, access.MayChangeField(ctx, accessPhone, "", ""))
+	assert.False(t, access.MayChangeField(ctx, "8.8.8.8", "", ""))
 
 	// Signed in to Galaxia itself, with access by login off.
 	controller.Profile.Access.On = false
-	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	field.devices = []galaxiaDevice{{accessAccount: field.accounts["tech"], Address: accessLaptop, LastSeenAt: time.Now()}}
-	assert.True(t, access.MayChangeField(ctx, accessLaptop))
+	assert.True(t, access.MayChangeField(ctx, accessLaptop, "", ""))
+	// The request's own proof: the cookie or token of an account that may, from any address.
+	field.tokens["browser"], field.tokens["other"] = "tech", "dana"
+	assert.True(t, access.MayChangeField(ctx, accessPhone, "session_token=browser", ""))
+	assert.True(t, access.MayChangeField(ctx, accessPhone, "", "Bearer browser"))
+	assert.False(t, access.MayChangeField(ctx, accessPhone, "session_token=other", ""))
+	assert.False(t, access.MayChangeField(ctx, accessPhone, "session_token=made-up", "Bearer made-up"))
+
+	// Another device takes the address: what Galaxia saw before does not count for it.
+	own := field.macs[accessLaptop]
+	field.moveAddress(access, accessLaptop, "8c:16:45:99:99:99")
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
+	field.moveAddress(access, accessLaptop, own)
+	assert.True(t, access.MayChangeField(ctx, accessLaptop, "", ""))
+	// Nor does an old sighting that this app did not see the device for itself.
+	access.paired = map[string]pairedDevice{}
+	field.devices[0].LastSeenAt = time.Now().Add(-time.Minute)
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	field.devices[0].LastSeenAt = time.Now().Add(-time.Hour)
-	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	controller.Profile.Fms.Url = "http://127.0.0.1:1"
-	assert.False(t, access.MayChangeField(ctx, accessLaptop))
+	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 
 	// Allowed on the panel, which keeps what the map says of the computer otherwise.
 	mac := field.macs[accessLaptop]

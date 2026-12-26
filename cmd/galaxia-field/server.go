@@ -61,7 +61,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/confirm", s.control(s.confirmHandler))
 	mux.HandleFunc("POST /api/dismiss", s.control(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
-	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
@@ -83,8 +83,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
-	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
-	mux.HandleFunc("GET /api/health", s.guard(s.healthHandler))
+	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
@@ -154,7 +154,7 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// control is guard for what changes the field. Without a field key it takes a sign-in: with an account that may change
+// control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
 // the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
 func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
 	return s.guard(func(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +162,8 @@ func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		// With a key, guard has asked for it.
 		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
-			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote) {
+			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote,
+			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
 			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
 				"account that may, or allow this computer on the field computer: field app, Access")
 			return

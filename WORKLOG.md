@@ -3478,6 +3478,8 @@ page with a "Just use Wifi" button. [docs/access.md](docs/access.md) explains it
 - SSH to the robot is a permission of its own, which only admins have at first.
 - Changing the field from another computer now takes a sign-in, a computer allowed by name, or the field key. Without a
   key, any computer could do it before. A driver station computer that does so today has to be allowed once.
+- After the security review: a browser proves who may change the field with its own sign-in and not its address, the
+  Network and Health tabs take a sign-in from another computer, and field devices that come later are not sent to the page.
 - A device's sign-in never gives it a role on Galaxia's pages; the browser that signed in gets that.
 
 **Checked:** all tests, the race detector on the field app, and the app with the real FMS between Linux network

@@ -52,12 +52,17 @@ const PhoneSDK = "galaxia-phone"
 
 // Manifest is what a device says about itself when it connects.
 type Manifest struct {
-	Proto    int        `json:"proto"`
-	ID       string     `json:"id"`
-	Name     string     `json:"name,omitempty"`
-	Firmware string     `json:"fw,omitempty"`
-	SDK      string     `json:"sdk,omitempty"`
-	Board    string     `json:"board,omitempty"`
+	Proto    int    `json:"proto"`
+	ID       string `json:"id"`
+	Name     string `json:"name,omitempty"`
+	Firmware string `json:"fw,omitempty"`
+	SDK      string `json:"sdk,omitempty"`
+	Board    string `json:"board,omitempty"`
+	// What follows is optional and only a help to the person who sets the device up. A value that makes no sense is
+	// ignored rather than refused.
+	Kind     string     `json:"kind,omitempty"`  // The ready-made design it is built from, such as goal-counter.
+	Place    string     `json:"place,omitempty"` // Where it is meant for: a station, an alliance or "field".
+	OTA      bool       `json:"ota,omitempty"`   // It takes the update command.
 	Channels []*Channel `json:"channels"`
 }
 
@@ -72,6 +77,7 @@ type Channel struct {
 	Unit   string   `json:"unit,omitempty"`
 	Min    *float64 `json:"min,omitempty"`
 	Max    *float64 `json:"max,omitempty"`
+	Job    string   `json:"job,omitempty"` // The job it is made for; see jobs.go. Only a suggestion.
 	// Moving marks an output that moves something, on a device that turns it off by itself when the FMS goes silent
 	// (Command.TTL). See motion.go.
 	Moving bool `json:"moving,omitempty"`

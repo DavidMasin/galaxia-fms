@@ -311,6 +311,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
 	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
+	web.addDeviceApiRoutes(mux)
 	web.addDeviceRoutes(mux)
 	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)

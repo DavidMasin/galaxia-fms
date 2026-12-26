@@ -82,6 +82,8 @@ type Manager struct {
 	faults        map[string]*Fault // By binding id.
 	fieldActions  []FieldAction
 	claims        map[ChannelRef]string
+	manualUntil   map[ChannelRef]time.Time // When the hand test of an output ends.
+	showings      map[ChannelRef]*showing  // Outputs shown for a check.
 	tickHooks     []func(*Snapshot)
 	lastField     *FieldState
 	lastFieldTime time.Time
@@ -108,6 +110,12 @@ type device struct {
 	hbSeq      int64
 	refusal    *Refusal
 	approvedAt time.Time // When it was last approved: its transport may drop it then, to reconnect it.
+	// The hash of the token it was last refused with, while it is approved with another one.
+	refusedToken string
+	history      []HistoryEntry
+	drops        []time.Time // When it lost its connection lately.
+	restarts     []time.Time // When it restarted lately.
+	check        *deviceCheck
 }
 
 // A transport drops a device it has just approved so that it reconnects with its new rights (see
@@ -131,6 +139,7 @@ type InputValue struct {
 	Conf  *float64  `json:"conf,omitempty"`
 	Seq   *int64    `json:"seq,omitempty"`
 	Time  time.Time `json:"time"`
+	Since time.Time `json:"since"` // When it last became this value.
 }
 
 // Refusal is the last thing the FMS would not do for a device: an input it would not apply, a message it could not
@@ -164,6 +173,13 @@ type Info struct {
 	Refusal    *Refusal              `json:"refusal"`
 	StopBound  bool                  `json:"stopBound"` // A stop is bound to one of its channels.
 	CreatedAt  time.Time             `json:"createdAt"`
+	Place      string                `json:"place"` // Where on the field it is, in words.
+	MapX       *float64              `json:"mapX"`  // Where it is on the field map, 0 to 1; null if it is not on it.
+	MapY       *float64              `json:"mapY"`
+	Health     Health                `json:"health"`
+	// How the last check of each channel went, and the state of each channel in the check going on, if one is.
+	Checks   map[string]model.DeviceCheck `json:"checks"`
+	Checking map[string]string            `json:"checking,omitempty"`
 }
 
 // Event payloads go on the bus once mu is released.
@@ -193,6 +209,7 @@ func NewManager(options Options) (*Manager, error) {
 		db: options.Database, bus: options.Bus, scorer: options.Scorer, now: options.Now,
 		deferScoring: options.DeferScoring,
 		faults:       make(map[string]*Fault), claims: make(map[ChannelRef]string),
+		manualUntil: make(map[ChannelRef]time.Time), showings: make(map[ChannelRef]*showing),
 		refusalTimes: make(map[string]time.Time), errorsLogged: make(map[string]bool),
 		startErrors: make(map[string]string), profile: model.DefaultFieldProfile, source: &BindingSet{}, motion: newMotion(),
 	}
@@ -281,6 +298,7 @@ func (m *Manager) run(work deferredWork) {
 
 func (m *Manager) emit(kind string, data any) {
 	m.work.events = append(m.work.events, busEvent{kind: kind, data: data})
+	m.noteEvent(kind, data)
 }
 
 func (m *Manager) persist(id string) {
@@ -376,6 +394,7 @@ func (m *Manager) save(id string) error {
 	}
 	record := dev.record
 	record.CounterTotals = maps.Clone(dev.record.CounterTotals)
+	record.Checks = maps.Clone(dev.record.Checks)
 	m.mu.Unlock()
 
 	if record.Id != 0 {
@@ -502,7 +521,10 @@ func (m *Manager) Profile() string {
 func (m *Manager) SetMatch(match MatchInfo) {
 	m.mu.Lock()
 	m.match = match
-	m.mu.Unlock()
+	if match.Running {
+		m.endChecks()
+	}
+	m.unlock()
 }
 
 // Devices returns every device, ordered by id.
@@ -536,7 +558,13 @@ func (m *Manager) info(dev *device) Info {
 		Presence: make(map[string]Presence, len(dev.presence)), LastSeen: dev.record.LastSeen, Status: dev.status,
 		StatusTime: dev.statusTime, Inputs: make(map[string]InputValue, len(dev.inputs)),
 		Outputs: make(map[string]*Command, len(dev.outputs)), Heartbeat: dev.hbTime, Faults: []Fault{},
-		StopBound: m.stopBound(id), CreatedAt: dev.record.CreatedAt,
+		StopBound: m.stopBound(id), CreatedAt: dev.record.CreatedAt, Place: dev.record.Place,
+		MapX: clonePointer(dev.record.MapX), MapY: clonePointer(dev.record.MapY), Health: m.health(dev),
+		Checks: make(map[string]model.DeviceCheck, len(dev.record.Checks)),
+	}
+	maps.Copy(info.Checks, dev.record.Checks)
+	if dev.check != nil {
+		info.Checking = maps.Clone(dev.check.channels)
 	}
 	if dev.manifest != nil {
 		manifest := *dev.manifest
@@ -625,7 +653,10 @@ func (m *Manager) changeState(id, state string) error {
 	if state == model.DeviceApproved && dev.record.State == model.DevicePending && dev.online() {
 		dev.approvedAt = m.now()
 	}
-	dev.record.State = state
+	dev.record.State, dev.refusedToken = state, ""
+	m.note(id, state, map[string]string{
+		model.DeviceApproved: "Let in", model.DeviceBlocked: "Blocked", model.DevicePending: "Has to be let in again",
+	}[state])
 	if state == model.DeviceBlocked {
 		m.latchDeviceFaults(id, "it was blocked")
 	}
@@ -683,7 +714,7 @@ func (m *Manager) RegenerateToken(id string) (string, error) {
 		m.mu.Unlock()
 		return "", err
 	}
-	dev.record.TokenHash = HashToken(token)
+	dev.record.TokenHash, dev.refusedToken = HashToken(token), ""
 	m.broadcast(func(transport Transport) { transport.AccessChanged(id) })
 	m.unlock()
 	return token, m.save(id)

@@ -60,10 +60,29 @@ looks for. Both use multicast DNS (Bonjour), which some access points do not pas
 Restoring a database backup brings back the event and keeps the field's accounts, sign-ins, name and admin password as
 they are. A field without any takes those in the backup.
 
+## Encrypted sign-in
+
+Galaxia answers HTTPS on the same address and port as plain HTTP (`https://10.0.100.5:8080`). No authority on the internet
+can vouch for a computer on a field's own network, so the field makes a certificate of its own, once, and vouches for
+itself:
+
+- **The app** gets the certificate's hash with the QR code on Setup → Accounts, and from then on talks to nobody else:
+  passwords, tokens, stops and everything it shows go encrypted, and a computer that only claims to be this field gets
+  nothing. If the address is typed instead, the app believes the first computer that answers there and shows its **check
+  code**: compare it with the one beside the QR code.
+- **A browser** cannot be told in advance, so it warns before it opens the HTTPS address, once on each computer. The
+  login page offers that address when it is opened over plain HTTP from another computer. Displays, field devices and
+  scripts go on with plain HTTP.
+
+The certificate and its private key are in `field-certificate.pem` beside the database, and in no backup. Keep the file
+when you move Galaxia to another folder or computer. Without it the field makes a new one, and every phone has to scan the
+code again and sign in; delete it on purpose if somebody may have copied it.
+
 ## What it does not protect against
 
-Passwords and tokens travel over plain HTTP inside the field's network. The Wi-Fi's own password is what keeps others
-from reading them, so do not use a password here that you use elsewhere.
+Somebody who logs in with a browser over plain HTTP sends the password readable to others on the same Wi-Fi, and so does
+the sign-in page of the field's Wi-Fi, if it is used. Use the app or the HTTPS address, and no password here that you use
+elsewhere.
 
 A program on the field's own computer that passes requests on from elsewhere, such as a tunnel, must add
 `X-Forwarded-For` to them. One that hides it and asks for `localhost:8080` looks like somebody sitting at the field.

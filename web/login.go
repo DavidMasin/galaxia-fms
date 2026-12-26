@@ -131,8 +131,7 @@ func (web *Web) renderLogin(w http.ResponseWriter, r *http.Request, errorMessage
 		*model.EventSettings
 		ErrorMessage  string
 		SecureAddress string
-		FieldCheck    string
-	}{web.arena.EventSettings, errorMessage, web.secureLoginAddress(r), web.certificateWords()}
+	}{web.arena.EventSettings, errorMessage, web.secureLoginAddress(r)}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)

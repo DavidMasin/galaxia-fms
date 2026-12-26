@@ -3540,3 +3540,19 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+
+## 2026-12-26, night: encrypted sign-in
+
+Passwords and tokens of the accounts crossed the field's Wi-Fi in plain HTTP. Galaxia now makes a certificate of its own
+once (`field-certificate.pem` beside the database), answers HTTPS on the port it always had (`web/https.go` tells the two
+apart by the first byte), and puts the certificate's hash in the code a phone scans. The app accepts that certificate and
+no other, for requests, websockets and the FMS's pages it shows, through a native module (`app/modules/field-link`).
+
+**Decided:**
+- The same port, so that no firewall rule, address or guide changes. Displays, field devices and scripts stay on HTTP.
+- The app sends no password or token without encryption, and does not fall back. A typed address is believed the first
+  time, with a check code to compare; a known field with another certificate is refused until its code is scanned, and the
+  old token is thrown away.
+- A stop does not first ask who is there: the certificate alone keeps it from another field.
+- Browsers cannot know the certificate, so they warn. The login page offers the HTTPS address and does not force it.
+- The key is not in the database, whose backups are passed around.

@@ -10,6 +10,8 @@ field's computer, and each field has its own [accounts](accounts.md).
 
 1. Put the phone on the field's Wi-Fi. When iOS asks whether Galaxia may find devices on the local network, allow it.
 1. Scan the code on Setup → Accounts of the FMS, or type the address of the field's computer (usually `10.0.100.5:8080`).
+   With the code the phone knows the field for certain. After typing, compare the check code on the screen with the one
+   beside the code on Setup → Accounts.
 1. The first person makes the field's admin account, with the setup code shown on the field's own computer. Everybody
    else joins with an invitation, or asks for an account.
 
@@ -72,8 +74,13 @@ A role sees only what it may do. The field checks each request itself; what the 
 ## What is kept on the phone
 
 The fields it knows and one token for each, in the keychain, for that phone only. Never a password. Signing out removes
-the token on the phone and on the field. The field's Wi-Fi is not encrypted between app and computer (plain HTTP), so
-use a password that is used nowhere else.
+the token on the phone and on the field.
+
+Between the phone and the field everything is encrypted, and the app accepts only the field's own certificate
+([accounts.md](accounts.md#encrypted-sign-in)). iOS and React Native would refuse a certificate that no authority vouches for,
+so `modules/field-link` makes the connections: a small native module that compares the certificate with the one from the
+code. The app never falls back to plain HTTP with a password or token. It uses plain HTTP only to ask an address without
+HTTPS what is there, and for a Galaxia from before accounts, where there is nothing to hide.
 
 ## Working on it
 
@@ -83,6 +90,8 @@ npm ci
 npx expo start        # a development build or a simulator; `w` opens it in a browser
 npx tsc --noEmit && npx eslint . && npx jest
 ```
+
+`modules/field-link/test/run.sh` tries the native half of the HTTPS on a Mac. In a browser the app uses plain HTTP.
 
 Start an FMS to try it against with `./galaxia-fms -dev -no-window -port 8080`, and a pretend field app with
 `go run ./cmd/galaxia-field -simulate -no-window`.

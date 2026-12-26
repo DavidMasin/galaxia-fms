@@ -195,3 +195,17 @@ jobs:
       - name: Test the main package
         # Its window and its priority have code for Windows only, which the test job on Linux leaves out.
         run: go test -v .
+
+  app-https:
+    name: The app's HTTPS on a Mac
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Try the native half against a running Galaxia
+        run: app/modules/field-link/test/run.sh

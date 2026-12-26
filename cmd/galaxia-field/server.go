@@ -47,7 +47,7 @@ type server struct {
 }
 
 func (s *server) fms() *fieldctl.Fms {
-	return fieldctl.NewFms(s.profile.Fms)
+	return fieldctl.NewFms(s.profile.FmsAccess())
 }
 
 func (s *server) routes() http.Handler {
@@ -58,18 +58,18 @@ func (s *server) routes() http.Handler {
 	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", s.stateHandler)
 	mux.HandleFunc("GET /api/events", s.eventsHandler)
-	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))
-	mux.HandleFunc("POST /api/cancel", s.guard(s.cancelHandler))
-	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
-	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
+	mux.HandleFunc("POST /api/mode", s.control(s.modeHandler))
+	mux.HandleFunc("POST /api/cancel", s.control(s.cancelHandler))
+	mux.HandleFunc("POST /api/confirm", s.control(s.confirmHandler))
+	mux.HandleFunc("POST /api/dismiss", s.control(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
-	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
-	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
-	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("POST /api/timer", s.control(s.timerPostHandler))
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
@@ -85,8 +85,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
-	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
-	mux.HandleFunc("GET /api/health", s.guard(s.healthHandler))
+	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
@@ -98,6 +98,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -154,6 +156,24 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
+// the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
+func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
+	return s.guard(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
+		// With a key, guard has asked for it.
+		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
+			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote,
+			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
+			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
+				"account that may, or allow this computer on the field computer: field app, Access")
+			return
+		}
+		handler(w, r)
+	})
+}
+
 // local keeps the setup, which holds passwords, to this computer.
 func (s *server) local(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -188,6 +208,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
+		s.controller.Access.Close()
 		quit(0)
 	}()
 }
@@ -456,6 +477,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.Access = s.profile.AccessSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":

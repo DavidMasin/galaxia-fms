@@ -64,6 +64,7 @@ function showTab(name) {
   if (name === "setup" || name === "radio") loadSetup();
   if (window.radioTab) window.radioTab(name === "radio");
   if (window.networkTab) window.networkTab(name === "network");
+  if (window.accessTab) window.accessTab(name === "access");
   if (window.healthTab) window.healthTab(name === "health");
   history.replaceState(null, "", "#" + name);
 }
@@ -249,7 +250,7 @@ function lockFms(after) {
   modal("Galaxia's admin password", el("div", {},
     el("p", { class: "muted" }, "Only the admin login can start a match once it is set: scorers, referees, phones " +
       "and tablets cannot. Log in to Galaxia as admin with this password. Add scorer and referee logins on Galaxia's " +
-      "Setup → Users and API Tokens."),
+      "Setup → Accounts."),
     field("Admin password", password), field("Again", again)),
   [el("button", { class: "btn primary", onclick: save }, "Set it"), el("button", { class: "btn", onclick: closeModal }, "Cancel")]);
 }

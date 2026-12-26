@@ -79,7 +79,7 @@
 .tile-state.bad, .tile-state.lost, .link-pill.lost { color: var(--red); }
 .tile-state .dot { background: currentColor; }
 .steps-list { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
-.check-box { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; cursor: pointer; }
+.check-box { font-weight: var(--w-body); display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; cursor: pointer; }
 
 .link-row.off { color: var(--faint); }
 .link-row.off :is(.link-icon, .link-line, .link-target) { color: var(--faint); }

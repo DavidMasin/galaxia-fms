@@ -21,6 +21,7 @@
     <button class="tab active" data-tab="field">Field</button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
+    <button class="tab" data-tab="access">Access</button>
     <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
@@ -151,6 +152,33 @@
     </div>
   </section>
 
+  <!-- Access: who has signed in on the field network, and the way to the robot. -->
+  <section class="page" id="page-access">
+    <div class="section-head">
+      <div>
+        <h2>Access</h2>
+        <p class="muted">People sign in with their account of this field, and their account decides what their device may reach. Accounts and what each may do are set in Galaxia, on Accounts.</p>
+      </div>
+      <button class="btn ghost" id="access-signout-all">Sign everyone out and close the robot</button>
+    </div>
+    <div class="notice hidden" id="access-notice"></div>
+    <div class="setup-grid" id="access-settings"></div>
+    <div class="hidden" id="access-wanting-part">
+      <h3 class="subhead">Asked to change the field, and may not</h3>
+      <div class="existing" id="access-wanting"></div>
+    </div>
+    <h3 class="subhead">On now</h3>
+    <div class="existing" id="access-devices"></div>
+    <h3 class="subhead">Waiting on the sign-in page</h3>
+    <div class="existing" id="access-waiting"></div>
+    <h3 class="subhead">Never asked to sign in</h3>
+    <div class="existing" id="access-exempt"></div>
+    <h3 class="subhead">Robot keys</h3>
+    <div class="existing" id="access-keys"></div>
+    <h3 class="subhead">What happened</h3>
+    <div class="existing" id="access-log"></div>
+  </section>
+
   <!-- Health: uptime, drops and errors for the field hardware over the whole event. -->
   <section class="page" id="page-health">
     <div class="section-head">
@@ -217,6 +245,7 @@
 <script src="icons.js"></script>
 <script src="app.js"></script>
 <script src="network.js"></script>
+<script src="access.js"></script>
 <script src="health.js"></script>
 <script src="radio.js"></script>
 </body>

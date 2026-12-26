@@ -37,7 +37,7 @@ it. A game says what is counted, and Setup → Settings → Game can shorten it 
 
 A touch screen at each station can be a team E-stop display (Display → Team E-Stop): the team there E-stops its
 robot during the match, or A-stops it before the match to sit out autonomous. The PLC's and field devices' stop
-buttons always win over it. Its buttons work for a referee's or admin's login, made from the display's own banner
+buttons always win over it. Its buttons work for a login that may stop robots, made from the display's own banner
 and kept for 16 hours; every press is logged and kept in the journal.
 
 Every robot's battery voltage, lost packets and round trip are logged every half second of every match, test
@@ -58,11 +58,11 @@ stops a YouTube stream. It is set up on Setup → OBS and Streaming and explaine
 cameras and draws the match and the robot's values: [docs/live-stream.md](docs/live-stream.md).
 
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
-- They turn on with an admin password (Setup → Settings) or with the first user (Setup → Users and API Tokens).
-- Users have a role: admin, scorer (scoring panels and match review edits), referee (the referee panel and the
-  team E-stop displays' buttons) or read-only.
+- They turn on with the first account (Setup → Accounts, on the field's own computer) or with an admin password (Setup →
+  Settings). Displays, results and cameras stay open.
+- Each field has its own accounts, with a role each: admin, field operator, field technician, scorer, referee, team or
+  viewer. People join by scanning a QR code. The iPhone app signs in with them. See [docs/accounts.md](docs/accounts.md).
 - Programs use the API with an API token, made on the same page.
-- Displays, rankings, reports and match logs stay open, so a TV or a team's phone never needs a login.
 
 ## Building and running
 
@@ -81,6 +81,7 @@ Startup options:
 | `-server-ip` | `10.0.100.5` | The address driver stations connect to |
 | `-port` | `8080` | The web port |
 | `-db` | `./event.db` | The event database file |
+| `-forget-accounts` | off | Delete every account, for when nobody can log in ([docs/accounts.md](docs/accounts.md)) |
 
 Driver stations look for the FMS at `10.0.100.5`, an address fixed in the FRC Driver Station software, so on the
 field the network adapter that goes to the field network needs that static address. Started on a computer that does
@@ -141,6 +142,8 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
   Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
   each field device) and what it is waiting for.
+  Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
+  ([docs/access.md](docs/access.md)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.

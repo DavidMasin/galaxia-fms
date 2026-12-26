@@ -108,6 +108,8 @@ func TestTeamEStopDisplayLogin(t *testing.T) {
 	require.Nil(t, err)
 	_, err = web.arena.Database.CreateUser("scorer", "scorer-password", model.RoleScorer)
 	require.Nil(t, err)
+	_, err = web.arena.Database.CreateUser("viewer", "viewer-password", model.RoleReadOnly)
+	require.Nil(t, err)
 
 	// Without logging in, the display still gets the page, but marked as unauthorized and with a link to log in that
 	// comes back to it.
@@ -118,12 +120,13 @@ func TestTeamEStopDisplayLogin(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "loginRequired")
 	assert.Contains(t, recorder.Body.String(), `/login?redirect=%2Fdisplays%2Fteam_estop%3FdisplayId%3D1%26station%3DB1`)
 
-	// An admin or a referee may use the buttons; other roles may not.
+	// Every role that works on the field may use the buttons; one that only watches may not.
 	for _, login := range []struct {
 		username, password string
 		authorized         bool
 	}{
-		{"admin", "admin", true}, {"ref", "referee-password", true}, {"scorer", "scorer-password", false},
+		{"admin", "admin", true}, {"ref", "referee-password", true}, {"scorer", "scorer-password", true},
+		{"viewer", "viewer-password", false},
 	} {
 		recorder = web.getHttpResponseWithHeaders(path, loginAs(t, web, login.username, login.password))
 		assert.Equal(t, 200, recorder.Code, login.username)
@@ -210,7 +213,7 @@ func TestTeamEStopDisplayWebsocketLogin(t *testing.T) {
 	readWebsocketUntil(t, ws, "arenaStatus")
 	for _, messageType := range []string{"eStop", "aStop", "aStopRelease"} {
 		ws.Write(messageType, nil)
-		assert.Contains(t, readWebsocketUntil(t, ws, "error"), "must be logged in as admin or referee", messageType)
+		assert.Contains(t, readWebsocketUntil(t, ws, "error"), "must be logged in with an account that may stop robots", messageType)
 	}
 	assert.Equal(t, [2]bool{false, false}, pair(stationStops(web, "B2")))
 
@@ -234,10 +237,10 @@ func TestTeamEStopDisplayWebsocketLogin(t *testing.T) {
 	})
 	assert.Equal(t, map[string]any{"Authorized": false}, readWebsocketUntil(t, ws2, "authorization"))
 	ws2.Write("aStop", nil)
-	assert.Contains(t, readWebsocketUntil(t, ws2, "error"), "must be logged in as admin or referee")
+	assert.Contains(t, readWebsocketUntil(t, ws2, "error"), "must be logged in with an account that may stop robots")
 	_, aStop := stationStops(web, "B2")
 	assert.False(t, aStop)
-	assert.Contains(t, logBuffer.String(), "sent aStop: rejected: This display must be logged in as admin or referee")
+	assert.Contains(t, logBuffer.String(), "sent aStop: rejected: This display must be logged in with an account that may stop robots")
 }
 
 func TestTeamEStopDisplayWebsocketTimeout(t *testing.T) {
@@ -382,7 +385,7 @@ func TestTeamEStopDisplayPublishesCommands(t *testing.T) {
 		map[string]any{
 			"station": "R1", "command": "astop", "accepted": false, "display": "7", "nickname": "Red one",
 			"address": "127.0.0.1", "user": "",
-			"reason": "This display must be logged in as admin or referee to use the stop buttons.",
+			"reason": "This display must be logged in with an account that may stop robots.",
 		},
 		nextEvent(),
 	)

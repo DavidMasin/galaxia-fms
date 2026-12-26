@@ -3441,6 +3441,53 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
 
+## 2026-12-26: Accounts of each field, and the API the app signs in with
+
+David asked for accounts that the field manages, different on each field, for the iPhone app to do everything with.
+Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) explains them.
+
+**Decided:**
+- The first account is made on the field's own computer, or with a code shown there. Anybody on the Wi-Fi could otherwise
+  take the field.
+- It turns logins on for control and leaves watching open, with a switch to leave everything open as before. Fields that
+  have users or an admin password already keep working as they did.
+- Seven roles made of permissions. Every role that works on the field may stop robots; a scorer could not before.
+- What is open closes when an account loses its access. Nobody is signed out by time during a match.
+- The app reaches the field app through the FMS, from a written list of routes, so there is one sign-in.
+- Restoring a backup keeps the accounts of the field.
+- The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
+
+**Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
+have to be told to trust each field.
+
+**Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
+from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
+
+## 2026-12-26: Signing in on the field's Wi-Fi, and a way to the robot
+
+David asked that every device can technically reach every device, that people log in with their account to get
+permissions, for a way to reach the robot (10.59.87.x) while on 10.0.100.x, and that joining the Wi-Fi leads to a login
+page with a "Just use Wifi" button. [docs/access.md](docs/access.md) explains it, with what cannot be enforced.
+
+**Decided:**
+- All of it is in the field app and off until switched on. Nothing on the switch, the router or the robot changes.
+- The robot is reached through a relay inside the app, never by routing in Windows, and only in normal mode with no
+  match running. Driving does not pass.
+- Programs that insist on 10.59.87.2 use a WireGuard key made on the page. WireGuard and gVisor's TCP stack are new
+  dependencies; the field app grows by a few megabytes.
+- SSH to the robot is a permission of its own, which only admins have at first.
+- Changing the field from another computer now takes a sign-in, a computer allowed by name, or the field key. Without a
+  key, any computer could do it before. A driver station computer that does so today has to be allowed once.
+- After the security review: a browser proves who may change the field with its own sign-in and not its address, the
+  Network and Health tabs take a sign-in from another computer, and field devices that come later are not sent to the page.
+- A device's sign-in never gives it a role on Galaxia's pages; the browser that signed in gets that.
+
+**Checked:** all tests, the race detector on the field app, and the app with the real FMS between Linux network
+namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in in Chromium, Wi-Fi only, the robot both
+ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
+and everything switched off again.
+**Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.
+
 ## 2026-12-26: New logos and icons, after the team's own logo
 
 David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
@@ -3475,5 +3522,6 @@ the app then tries. "Go live" is the main button and "End stream" a red outline.
 same blue. It does not load `look/tokens.css`, as `color-scheme` there would make the FMS's display opaque in OBS.
 **Checked** in Chromium with the simulated field and cameras: every tab, a whole switch to FMS mode, and both stops accepted
 by a running Galaxia FMS.
+The Access tab and the sign-in page on the Wi-Fi have the look too; the sign-in page brings the font itself.
 **Not checked:** Windows, where the title bar should now be dark too; a real robot; OBS with the new overlay; the follow
 program's own pages, which are not restyled. The pictures in `docs/` still show the old look.

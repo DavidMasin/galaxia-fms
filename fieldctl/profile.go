@@ -47,6 +47,8 @@ type Profile struct {
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// A network folder on this computer, set on the Network tab. See share.go.
 	Share ShareSettings `yaml:"share,omitempty" json:"share"`
+	// Who may reach what by signing in with an account of this field, set on the Access tab. See access.go.
+	Access AccessSettings `yaml:"access,omitempty" json:"access"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
@@ -447,6 +449,22 @@ func (profile *Profile) Resolve(path string) string {
 		return path
 	}
 	return filepath.Join(filepath.Dir(profile.path), path)
+}
+
+// fmsTokenFile is where Galaxia leaves an API token for the field app, beside its program, when its pages start to need
+// a login (see giveFieldAppToken in web/accounts.go).
+const fmsTokenFile = "field-app.token"
+
+// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none.
+func (profile *Profile) FmsAccess() FmsSettings {
+	settings := profile.Fms
+	if settings.Token == "" {
+		path := filepath.Join(filepath.Dir(profile.Resolve(settings.Exe)), fmsTokenFile)
+		if data, err := os.ReadFile(path); err == nil {
+			settings.Token = strings.TrimSpace(string(data))
+		}
+	}
+	return settings
 }
 
 var modeIdPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)

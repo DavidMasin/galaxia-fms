@@ -46,9 +46,11 @@ func TestFieldNetworkAndLock(t *testing.T) {
 	assert.Equal(t, "10.0.100.2", web.arena.EventSettings.ApAddress)
 	assert.Equal(t, "ap", web.arena.EventSettings.ApPassword)
 
-	recorder = web.postHttpResponse("/setup/field/lock", `{"adminPassword":"short"}`)
-	assert.Equal(t, 400, recorder.Code)
 	recorder = web.postHttpResponse("/setup/field/lock", `{"adminPassword":"field-secret"}`)
+	assert.Equal(t, 403, recorder.Code, "only from the field's own computer")
+	recorder = web.requestAtField("POST", "/setup/field/lock", `{"adminPassword":"short"}`)
+	assert.Equal(t, 400, recorder.Code)
+	recorder = web.requestAtField("POST", "/setup/field/lock", `{"adminPassword":"field-secret"}`)
 	assert.Equal(t, 200, recorder.Code, recorder.Body.String())
 	var answer map[string]string
 	assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &answer))

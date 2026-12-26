@@ -255,8 +255,8 @@ func (check *Check) Title() string {
 	return check.ID
 }
 
-// parseRef reads a device/channel.
-func parseRef(text string) (device.ChannelRef, error) {
+// ParseRef reads a device/channel.
+func ParseRef(text string) (device.ChannelRef, error) {
 	id, channel, found := strings.Cut(text, "/")
 	if !found || !device.ValidDeviceID(id) || !device.ValidChannelID(channel) {
 		return device.ChannelRef{}, fmt.Errorf("%q is not device/channel", text)

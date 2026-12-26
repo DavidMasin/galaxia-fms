@@ -44,6 +44,8 @@ type DryRun struct {
 	Config    *Config
 	Sounds    []string
 	Script    []ScriptItem
+	// Resting are the digital inputs, as device/channel, that are on while nobody touches them.
+	Resting map[string]bool
 	// PressAll presses every button, breaks every beam and counts on every counter once during the match, except the
 	// stops.
 	PressAll bool
@@ -56,7 +58,8 @@ type ScriptItem struct {
 	Input  string  `json:"input,omitempty"` // device/channel, which takes Value; with no Value it is pressed briefly.
 	Value  any     `json:"value,omitempty"`
 	Button string  `json:"button,omitempty"` // The id of an automation whose button a person presses.
-	// Field is something about the field: stop, release, abort, reset (safe to enter) or closed.
+	// Field is something about the field: stop, release, abort, reset (safe to enter), closed, or allow, which lets
+	// moving parts move again.
 	Field   string `json:"field,omitempty"`
 	Offline string `json:"offline,omitempty"` // A device that loses its connection.
 	Online  string `json:"online,omitempty"`  // A device that comes back.
@@ -273,17 +276,25 @@ func (d *dryRun) online(id string) {
 		}
 		var rest any = 0.0
 		switch {
-		case channel.Safety:
-			rest = 1.0
+		case channel.Type == device.TypeDigital:
+			rest = d.rest(device.ChannelRef{Device: id, Channel: channel.ID}, channel)
 		case channel.Type == device.TypeText:
 			continue
 		case channel.Type == device.TypeCounter:
 			rest = d.counters[device.ChannelRef{Device: id, Channel: channel.ID}]
-		case channel.Type != device.TypeDigital && channel.Min != nil:
+		case channel.Min != nil:
 			rest = *channel.Min
 		}
 		_ = connected.SetInput(channel.ID, rest)
 	}
+}
+
+// rest is what a digital input reads while nobody touches it: a stop circuit is closed, a gate switch perhaps too.
+func (d *dryRun) rest(ref device.ChannelRef, channel *device.Channel) float64 {
+	if channel.Safety || d.in.Resting[ref.String()] {
+		return 1
+	}
+	return 0
 }
 
 // pressEverything adds a press of every input to the script, spread over the match. Stops are left alone: pressing one
@@ -500,7 +511,7 @@ func (d *dryRun) load(event func(string)) {
 func (d *dryRun) happen(item ScriptItem, position *int) {
 	switch {
 	case item.Input != "":
-		ref, err := parseRef(item.Input)
+		ref, err := ParseRef(item.Input)
 		connected := d.connect[ref.Device]
 		channel := d.in.Manifests[ref.Device].Channel(ref.Channel)
 		if err != nil || connected == nil || channel == nil || channel.Dir != device.DirIn {
@@ -514,11 +525,8 @@ func (d *dryRun) happen(item ScriptItem, position *int) {
 				d.counters[ref]++
 				value = d.counters[ref]
 			case device.TypeDigital:
-				value = 1.0
-				rest := 0.0
-				if channel.Safety {
-					value, rest = 0.0, 1.0
-				}
+				rest := d.rest(ref, channel)
+				value = 1 - rest
 				release := ScriptItem{At: item.At + dryPress, Input: item.Input, Value: rest}
 				index := *position + 1
 				for index < len(d.in.Script) && d.in.Script[index].At <= release.At {
@@ -802,13 +810,23 @@ func DryRunOf(
 ) (DryRun, error) {
 	run := DryRun{
 		Game: game, Stations: stations, Manifests: map[string]*device.Manifest{}, Names: map[string]string{},
-		Bindings: devices.Bindings().Set, Config: config,
+		Bindings: devices.Bindings().Set, Config: config, Resting: map[string]bool{},
 	}
 	for _, info := range devices.Devices() {
 		if info.State != model.DeviceApproved || info.BuiltIn {
 			continue
 		}
 		run.Manifests[info.ID], run.Names[info.ID] = info.Manifest, info.Name
+		if info.Manifest == nil {
+			continue
+		}
+		for _, channel := range info.Manifest.Channels {
+			// The field is taken to be at rest now. A device that is not connected is taken to have everything off.
+			ref := device.ChannelRef{Device: info.ID, Channel: channel.ID}
+			if value, _, ok := devices.InputLevel(ref); ok && value == 1 && channel.Type == device.TypeDigital {
+				run.Resting[ref.String()] = true
+			}
+		}
 	}
 	if light != nil && game != nil {
 		config, _, err := light.Load(game, devices.Profile())

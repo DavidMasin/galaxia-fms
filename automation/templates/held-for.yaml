@@ -4,7 +4,7 @@ description: When a sensor stays on for long enough, a lamp lights and a sound p
 fields:
   - { id: input, kind: input, label: Sensor, types: [digital] }
   - { id: hold, kind: number, label: Seconds it must stay on, default: 3, min: 0.5, max: 120 }
-  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm] }
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm, led_strip] }
   - { id: sound, kind: sound, label: Sound }
 config:
 automations:
@@ -14,4 +14,4 @@ automations:
     if: "match_state == 'running'"
     steps:
       - { sound: "{{.sound}}" }
-      - { output: "{{.output}}", level: "1", for: 2 }
+      - { output: "{{.output}}", {{lit .output "#00ff00" 0}}, for: 2 }

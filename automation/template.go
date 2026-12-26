@@ -89,7 +89,10 @@ func parseTemplate(id, source string) (*Template, error) {
 	}
 	var err error
 	parsed.body, err = template.New(id).Option("missingkey=error").Funcs(
-		template.FuncMap{"name": func(string) string { return "" }, "on": func(string) string { return "" }},
+		template.FuncMap{
+			"name": func(string) string { return "" }, "on": func(string) string { return "" },
+			"lit": func(string, string, int) string { return "" },
+		},
 	).Parse(body)
 	return parsed, err
 }
@@ -120,6 +123,7 @@ func (t *Template) Fill(answers map[string]string, words Describer) (*Config, er
 	}
 	body.Funcs(template.FuncMap{
 		"name": func(ref string) string { return plain(words.Channel(ref)) }, "on": words.inputOn,
+		"lit": words.lit,
 	})
 	var text bytes.Buffer
 	if err = body.Execute(&text, values); err != nil {
@@ -131,7 +135,7 @@ func (t *Template) Fill(answers map[string]string, words Describer) (*Config, er
 func (field *Field) check(answer string, words Describer) error {
 	switch field.Kind {
 	case "output", "input":
-		ref, err := parseRef(answer)
+		ref, err := ParseRef(answer)
 		if err != nil {
 			return err
 		}
@@ -170,7 +174,7 @@ func plain(text string) string {
 // inputOn is the expression for a digital input being on; for a safety channel, whose circuit is closed at rest, on is
 // open.
 func (d Describer) inputOn(text string) string {
-	ref, err := parseRef(text)
+	ref, err := ParseRef(text)
 	if err != nil {
 		return "false"
 	}
@@ -179,6 +183,24 @@ func (d Describer) inputOn(text string) string {
 		value = 0
 	}
 	return fmt.Sprintf("inputs['%s'].%s == %d", ref.Device, ref.Channel, value)
+}
+
+// lit is what a step says to light a lamp, or an LED strip in a colour; with blinkMs it blinks.
+func (d Describer) lit(text, colour string, blinkMs int) string {
+	look := "p: solid"
+	if blinkMs > 0 {
+		look = fmt.Sprintf("p: blink, ms: %d", blinkMs)
+	}
+	if ref, err := ParseRef(text); err == nil {
+		channel := d.Manifests[ref.Device].Channel(ref.Channel)
+		if channel != nil && channel.Type == device.TypeLEDStrip {
+			return fmt.Sprintf("look: { %s, c: [%q] }", look, colour)
+		}
+	}
+	if blinkMs > 0 {
+		return `level: "1", look: { ` + look + " }"
+	}
+	return `level: "1"`
 }
 
 // AddTemplate adds what a template makes of the answers to a profile. An output that will move something becomes a

@@ -236,7 +236,7 @@ func (c *compiler) seconds(what string, value float64) time.Duration {
 
 // channel finds a channel, warning if its device has not been seen and failing if the device has no such channel.
 func (c *compiler) channel(text, dir string) (device.ChannelRef, *device.Channel) {
-	ref, err := parseRef(text)
+	ref, err := ParseRef(text)
 	if err != nil {
 		c.fail("%v", err)
 		return ref, nil
@@ -322,7 +322,7 @@ func (c *compiler) parts(defs []*MovingPart) {
 			c.fail("max_on can be at most %g seconds", device.MotionMaxOnLimit.Seconds())
 		}
 		for _, other := range def.NeverWith {
-			otherRef, err := parseRef(other)
+			otherRef, err := ParseRef(other)
 			if err != nil || otherRef == ref {
 				c.fail("never_with: %q is not another output", other)
 				continue

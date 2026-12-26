@@ -230,14 +230,12 @@ func (t *tick) triggered(state *ruleState) string {
 		if isNumber && stillNumber && (def.To == ChangesUp && after < before || def.To == ChangesDown && after > before) {
 			return ""
 		}
-		return fmt.Sprintf("%s went from %v to %v", def.Changes, previous, value)
+		return fmt.Sprintf("%s went from %v to %v", t.engine.words.Expression(def.Changes), previous, value)
 	}
 
 	// What is left is something that is so or is not, perhaps for some time.
 	var active, known bool
-	cause := def.Becomes
 	if trigger.hasRef {
-		cause = fmt.Sprintf("%s is %s", trigger.ref, def.Is)
 		active, known = t.inputLevel(state)
 	} else {
 		var value any
@@ -263,7 +261,10 @@ func (t *tick) triggered(state *ruleState) string {
 		return ""
 	}
 	state.fired = true
-	return cause
+	if trigger.hasRef {
+		return fmt.Sprintf("%s is %s", t.engine.words.Channel(def.Input), def.Is)
+	}
+	return t.engine.words.Expression(def.Becomes)
 }
 
 // inputLevel reports whether an input is as its trigger says.

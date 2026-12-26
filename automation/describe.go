@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -71,7 +72,7 @@ func (d Describer) Event(event string) string {
 
 // Channel names a device/channel.
 func (d Describer) Channel(text string) string {
-	ref, err := parseRef(text)
+	ref, err := ParseRef(text)
 	if err != nil {
 		return text
 	}
@@ -87,6 +88,37 @@ func (d Describer) Channel(text string) string {
 		channelName = channel.DisplayName()
 	}
 	return name + ", " + channelName
+}
+
+var (
+	inputExpression = regexp.MustCompile(`inputs\['([^']+)'\]\.([A-Za-z_]\w*)( == [01]\b)?`)
+	phaseExpression = regexp.MustCompile(`\bphase == '([^']+)'`)
+	wordExpressions = strings.NewReplacer(
+		"match_state == 'running'", "a match is running", "match_state != 'running'", "no match is running",
+		" && ", " and ", " || ", " or ", "!stopped", "no stop is pressed", "!(", "not (",
+	)
+)
+
+// Expression says the common conditions in words, and leaves anything else as it is written.
+func (d Describer) Expression(source string) string {
+	if source == "stopped" {
+		return "a stop is pressed"
+	}
+	text := inputExpression.ReplaceAllStringFunc(source, func(match string) string {
+		parts := inputExpression.FindStringSubmatch(match)
+		name := d.Channel(parts[1] + "/" + parts[2])
+		switch parts[3] {
+		case " == 1":
+			return name + " is on"
+		case " == 0":
+			return name + " is off"
+		}
+		return name
+	})
+	text = phaseExpression.ReplaceAllStringFunc(text, func(match string) string {
+		return "it is " + d.phase(phaseExpression.FindStringSubmatch(match)[1])
+	})
+	return wordExpressions.Replace(text)
 }
 
 func seconds(value float64) string {
@@ -132,14 +164,14 @@ func (d Describer) Trigger(trigger *Trigger) string {
 			}
 		}
 	case trigger.Becomes != "":
-		words = "When this becomes true: " + trigger.Becomes
+		words = "As soon as " + d.Expression(trigger.Becomes)
 	case trigger.Changes != "":
-		words = "When this changes: " + trigger.Changes
+		words = "When this changes: " + d.Expression(trigger.Changes)
 		switch trigger.To {
 		case ChangesUp:
-			words = "When this goes up: " + trigger.Changes
+			words = "When this goes up: " + d.Expression(trigger.Changes)
 		case ChangesDown:
-			words = "When this goes down: " + trigger.Changes
+			words = "When this goes down: " + d.Expression(trigger.Changes)
 		}
 	}
 	if trigger.For > 0 {
@@ -159,10 +191,10 @@ func (d Describer) Conditions(rule *Automation) []string {
 		lines = append(lines, "Only during "+strings.Join(names, ", "))
 	}
 	if rule.If != "" {
-		lines = append(lines, "Only if "+rule.If)
+		lines = append(lines, "Only if "+d.Expression(rule.If))
 	}
 	if rule.While != "" {
-		lines = append(lines, "Ends as soon as this is not true: "+rule.While)
+		lines = append(lines, "Goes on only while "+d.Expression(rule.While))
 	}
 	if rule.Repeat > 1 {
 		lines = append(lines, fmt.Sprintf("The steps are done %d times", rule.Repeat))
@@ -170,7 +202,7 @@ func (d Describer) Conditions(rule *Automation) []string {
 	if rule.Cooldown > 0 {
 		lines = append(lines, "At most once every "+seconds(rule.Cooldown))
 	}
-	if rule.DuringStop {
+	if rule.DuringStop && rule.While != "stopped" {
 		lines = append(lines, "Goes on while a stop is pressed")
 	}
 	return lines
@@ -221,7 +253,7 @@ func (d Describer) Step(step *Step) string {
 	}
 	switch {
 	case step.Until != "":
-		words += " until " + step.Until + ", at most " + seconds(step.For)
+		words += " until " + d.Expression(step.Until) + ", at most " + seconds(step.For)
 	case step.For > 0:
 		words += " for " + seconds(step.For)
 	}

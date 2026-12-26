@@ -56,20 +56,10 @@ func AudienceSounds() []string {
 // doForAutomation carries out a field action of an automation. It runs on the arena goroutine. Starting a match,
 // pressing the start gate and committing a score are not here on purpose: a person does those.
 func (arena *Arena) doForAutomation(action string, report func(error)) {
-	between := arena.MatchState == PreMatch || arena.MatchState == PostMatch || arena.MatchState == TimeoutActive
 	switch action {
-	case automation.DoFieldReset, automation.DoVolunteers:
-		if !between {
-			report(fmt.Errorf("not while a match is in progress"))
-			return
-		}
-		if action == automation.DoFieldReset {
-			arena.SignalReset()
-		} else {
-			arena.SignalVolunteers()
-		}
-	case automation.DoFieldClosed:
-		arena.ClearFieldSignals()
+	case automation.DoFieldReset, automation.DoVolunteers, automation.DoFieldClosed:
+		report(arena.SignalField(action))
+		return
 	case automation.DoAbortMatch:
 		report(arena.AbortMatch())
 		return
@@ -85,6 +75,28 @@ func (arena *Arena) doForAutomation(action string, report func(error)) {
 	report(nil)
 }
 
+// SignalField tells the people around the field that volunteers may enter (automation.DoVolunteers), that everyone may
+// (DoFieldReset), or that the field is closed again (DoFieldClosed). Nobody is called in while a match is in progress.
+func (arena *Arena) SignalField(signal string) error {
+	if signal == automation.DoFieldClosed {
+		arena.ClearFieldSignals()
+		return nil
+	}
+	if signal != automation.DoFieldReset && signal != automation.DoVolunteers {
+		return fmt.Errorf("%q is not a signal: use %s, %s or %s", signal, automation.DoVolunteers,
+			automation.DoFieldReset, automation.DoFieldClosed)
+	}
+	if arena.MatchState != PreMatch && arena.MatchState != PostMatch && arena.MatchState != TimeoutActive {
+		return fmt.Errorf("not while a match is in progress")
+	}
+	if signal == automation.DoFieldReset {
+		arena.SignalReset()
+	} else {
+		arena.SignalVolunteers()
+	}
+	return nil
+}
+
 // ClearFieldSignals takes back the signals that volunteers may enter the field or that it is safe to: people are off
 // the field again.
 func (arena *Arena) ClearFieldSignals() {
@@ -98,6 +110,14 @@ func (arena *Arena) ClearFieldSignals() {
 		arena.AllianceStationDisplayModeNotifier.Notify()
 	}
 	arena.Bus.Publish("field.closed", nil)
+}
+
+// DryRunOf collects what a dry run of a whole match with the given configuration needs. Nothing of the field is touched
+// by running it, so the caller lets go of the arena's lock meanwhile.
+func (arena *Arena) DryRunOf(config *automation.Config) (automation.DryRun, error) {
+	run, err := automation.DryRunOf(arena.Devices, arena.Lighting, arena.Game, fieldStationIdList(), config)
+	run.Params, run.Sounds = arena.gameParams, AudienceSounds()
+	return run, err
 }
 
 // StartRehearsal plays a match on the real field with every station bypassed, so that no robot is enabled, to see

@@ -151,6 +151,11 @@ type RuleStatus struct {
 	LastTime *time.Time `json:"lastTime,omitempty"`
 	LastText string     `json:"lastText,omitempty"` // Why it last started, or why it failed.
 	Failed   bool       `json:"failed"`
+	// In words, for whoever shows it: when it starts, what else must be so, and its steps.
+	When       string   `json:"when"`
+	Conditions []string `json:"conditions"`
+	Does       []string `json:"does"`
+	Moves      bool     `json:"moves"` // One of its steps moves something.
 }
 
 // Status is everything the pages show live.
@@ -540,6 +545,10 @@ func (e *Engine) Status() Status {
 		MovingParts: e.devices.MovingParts(), Automations: []RuleStatus{}, Checks: []CheckStatus{},
 		Notices: []Notice{},
 	}
+	moving := make(map[string]bool)
+	for _, part := range status.MovingParts {
+		moving[part.Device+"/"+part.Channel] = true
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	status.Revision, status.Paused, status.Broken, status.LoadError = e.revision, e.paused, e.broken, e.loadError
@@ -560,7 +569,12 @@ func (e *Engine) Status() Status {
 	for _, def := range e.program.config.Automations {
 		own := RuleStatus{
 			ID: def.ID, Name: def.Title(), Off: def.Off, Button: def.Button || def.When.Hand, Broken: true,
-			Steps: len(def.Steps),
+			Steps: len(def.Steps), When: e.words.Trigger(&def.When), Conditions: e.words.Conditions(def),
+			Does: make([]string, len(def.Steps)),
+		}
+		for i := range def.Steps {
+			own.Does[i] = e.words.Step(&def.Steps[i])
+			own.Moves = own.Moves || moving[def.Steps[i].Output]
 		}
 		if state := e.rules[def.ID]; state != nil && e.program.byID[def.ID] != nil {
 			own.Broken, own.Count, own.LastText, own.Failed = false, state.count, state.lastText, state.failed

@@ -1,0 +1,73 @@
+{{/*
+The Field control page: large buttons for people working the field while matches are played. It holds no stop button for
+robots: those are on Match Play, the stations and the field itself.
+*/}}
+{{define "title"}}Field control{{end}}
+{{define "body"}}
+<link href="/static/css/automation.css" rel="stylesheet">
+<div class="field-control" id="fieldControl">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h3 class="mb-0 me-auto">Field control</h3>
+    <span id="matchName" class="text-secondary"></span>
+    <span id="matchState" class="badge text-bg-secondary"></span>
+  </div>
+  <div id="messages"></div>
+  <div id="feedStatus" class="alert alert-danger py-2 d-none">No connection to the FMS. Nothing here works until it is
+    back. Parts held by hand stop by themselves.</div>
+  <div id="alerts"></div>
+  <div id="notices"></div>
+
+  <section class="card card-body mb-3" id="movingCard">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="mb-0 me-auto">Moving parts</h5>
+      <button type="button" class="btn btn-secondary btn-touch may-run d-none" id="allowMoving">Let them move
+        again</button>
+      <button type="button" class="btn btn-danger btn-stop btn-touch may-stop" id="stopMoving">Stop moving parts</button>
+    </div>
+    <div id="partButtons" class="touch-grid"></div>
+  </section>
+
+  <section class="card card-body mb-3" id="checksCard">
+    <h5>Before the match</h5>
+    <div id="checks"></div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <h5>Buttons</h5>
+    <div id="runButtons" class="touch-grid"></div>
+    <div id="noButtons" class="text-secondary d-none">No automation has a button yet. Set "Button on the Field control
+      page" on one in Setup, Automation.</div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <h5>People on the field</h5>
+    <div class="touch-grid">
+      <button type="button" class="btn btn-secondary btn-touch may-run signal" data-signal="volunteers">Call
+        volunteers</button>
+      <button type="button" class="btn btn-secondary btn-touch may-run signal" data-signal="field_reset">Safe to
+        enter</button>
+      <button type="button" class="btn btn-secondary btn-touch may-run signal" data-signal="field_closed">Field closed
+        again</button>
+    </div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <h5>Everything</h5>
+    <div class="touch-grid">
+      <button type="button" class="btn btn-secondary btn-touch" id="pauseAll"></button>
+      <button type="button" class="btn btn-secondary btn-touch" id="outputsOff"></button>
+      <button type="button" class="btn btn-secondary btn-touch may-admin" id="rehearse">Rehearse without robots</button>
+      <a class="btn btn-secondary btn-touch may-admin" href="/setup/automation">Set up automations</a>
+    </div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <h5>What happened</h5>
+    <div id="log" class="automation-log"></div>
+  </section>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/field_control.js"></script>
+{{end}}

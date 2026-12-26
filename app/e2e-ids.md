@@ -26,11 +26,11 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/accounts/[id].tsx` | `screen.accountEdit` | `accountEdit.approve`, `accountEdit.delete`, `accountEdit.disable`, `accountEdit.error`, `accountEdit.name`, `accountEdit.password`, `accountEdit.role`, `accountEdit.save`, `accountEdit.team`, `accountEdit.username` |
 | `app/(tabs)/more/accounts/index.tsx` | `screen.accounts` | `account.<username>`, `accounts.add`, `accounts.invite` |
 | `app/(tabs)/more/audit.tsx` | `screen.audit` |  |
-| `app/(tabs)/more/automations.tsx` | `screen.automations` | `automations.change` |
-| `app/(tabs)/more/cameras.tsx` | `screen.cameras` |  |
+| `app/(tabs)/more/automations.tsx` | `screen.automations` | `automation.<id>`, `automations.change`, `automations.changeBound`, `automations.error`, `automations.outputsOff`, `automations.outputsOn`, `automations.pause`, `automations.paused`, `automations.resume`, `check.<id>` |
+| `app/(tabs)/more/cameras.tsx` | `screen.cameras` | `camera.<name>`, `camera.<name>.picture` |
 | `app/(tabs)/more/device/[id].tsx` | `screen.device` | `device.approve`, `device.clearFaults`, `device.delete`, `device.identify`, `device.name`, `device.required`, `device.restart`, `device.save` |
 | `app/(tabs)/more/devices.tsx` | `screen.devices` | `device.<id>`, `devices.add` |
-| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.fields`, `more.invites`, `more.mode`, `more.timer`, `page.<pop>` |
+| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `page.<pop>` |
 | `app/(tabs)/more/invites.tsx` | `screen.invite`, `screen.invites` | `invite.another`, `invite.code`, `invite.make`, `invite.name`, `invite.role` |
 | `app/(tabs)/more/mode.tsx` | `screen.mode` | `mode.<id>`, `mode.<id>.switch`, `mode.cancel`, `mode.confirm`, `mode.undo` |
 | `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.reset`, `timer.start` |
@@ -53,3 +53,8 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `components/ui.tsx` |  | `screen.<id>` |
 | `store/dialog.tsx` |  | `dialog`, `dialog.cancel`, `dialog.confirm` |
 | `components/motion.tsx` |  | `motion.allow`, `motion.locked`, `motion.stop` |
+| `app/(tabs)/more/health.tsx` | `screen.health` | `health.<id>` |
+| `app/(tabs)/more/signed-in.tsx` | `screen.signedIn` |  |
+| `app/(tabs)/more/automation/[id].tsx` | `screen.automation` | `automation.end`, `automation.error`, `automation.run`, `automation.state`, `automation.switch` |
+| `components/sessions.tsx` |  | `session.<id>` |
+| `components/field-line.tsx` |  | `field.line` |

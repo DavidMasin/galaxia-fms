@@ -20,7 +20,7 @@ export const webPages: { path: string; name: string; needs: Permission }[] = [
 ];
 
 // Pages that other screens lead to.
-const otherPages = ['/setup/devices', '/setup/bindings', '/displays/bracket', '/alliance_selection', '/match_review'];
+const otherPages = ['/setup/devices', '/setup/bindings', '/setup/automation', '/field_control', '/displays/bracket', '/alliance_selection', '/match_review'];
 
 // Any app or web page can send the phone to galaxia://more/web, and some addresses of the FMS do something as soon as
 // they are opened, so only the pages that the app itself leads to are opened signed in.

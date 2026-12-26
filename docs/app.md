@@ -14,8 +14,8 @@ field's computer, and each field has its own [accounts](accounts.md).
    else joins with an invitation, or asks for an account.
 
 The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
-the app says so and does not send it the account of the first. A field whose Galaxia is from before accounts lets
-everybody in, as its pages do.
+the app says so and does not send it the account of the first. A phone that knows more than one field shows the name and
+colour of the one it is on above the stop. A field whose Galaxia is from before accounts lets everybody in, as its pages do.
 
 ## The stop
 
@@ -49,17 +49,21 @@ Starting a match takes a hold of one second. Committing, discarding and changing
 | Practice queue, making a match of it | yes |
 | Field devices: health, what to do about it, approve, name, identify, restart | yes |
 | Moving parts of the field: keep still, let them move | yes, letting them move asks first |
-| Adding a device, changing automations | the FMS's page |
-| Cameras: state of the camera program | view only |
+| Automations: how they stand, on and off, run once, pause all, outputs off, field checks and ignoring one | yes; running one, ignoring a check and letting outputs work ask first |
+| Adding a device, changing automations, moving a part by holding a button | the FMS's page |
+| Cameras: state of the camera program, a new picture every second | view only; the pictures for admins and field technicians |
+| The field's radio, switch, routers and switch ports: how they have been | view only, through the field app |
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |
 | Practice timer | yes, through the field app |
 | Match logs of a team | the FMS's page |
 | Accounts, invitations, approvals, activity log, own password and devices | yes |
+| Who is signed in where, signing somebody out on a lost phone | yes |
+| Saving a backup of the database on the field's computer | yes |
 | Event settings, games, making a schedule, breaks, displays, lower thirds, sponsors, awards, judging, lights, OBS, webhooks | the FMS's pages |
-| Radio firmware, switch ports, network map, share, profile of the field app | not in the app: on the field's computer |
-| Printing, backups, restoring the database | not in the app: on the field's computer |
+| Radio firmware, changing switch ports, network map, share, profile of the field app | not in the app: on the field's computer |
+| Printing, taking a backup away, restoring the database | not in the app: on the field's computer |
 | Driver station app: windows, layouts, driving | not in the app: it belongs on the driver station |
-| Live camera pictures, the live stream | not in the app |
+| Live camera video, recordings, the live stream | not in the app |
 
 A role sees only what it may do. The field checks each request itself; what the app hides is only a courtesy.
 

@@ -3521,7 +3521,13 @@ of what it does and what stays on the field's computer.
 - The WPA keys of teams are no longer in the messages that every display gets.
 - `/api/v1/stop` and `/api/v1/match/{command}` are requests with an answer, so that the app never says that something
   happened because it was sent. Each is written to the activity log.
+- A camera's newest picture goes through the FMS to signed-in admins and field technicians only, because people are on it,
+  and only if the camera computer has the FMS's computer among its viewers.
+- A backup saved from the app stays on the field's computer: it holds the accounts and passwords.
+- Automations can be watched, switched, paused and run once from the app; moving a part by holding a button stays on the
+  Field control page.
 
 **Checked:** the tests of the FMS and of the app; the app's browser version against a running FMS with accounts and a
-simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, and an FMS that
-goes away during a match. **Not checked:** a real iPhone, the real field, a real robot.
+simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, automations with
+virtual devices, pretend cameras, and an FMS that goes away during a match. **Not checked:** a real iPhone, the real
+field, a real robot, a real camera.

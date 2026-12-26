@@ -284,3 +284,35 @@ export interface FieldAppState {
   change: { target: string; state: string; steps: FieldStep[] } | null;
   simulated: boolean;
 }
+
+export interface Automation {
+  id: string;
+  name: string;
+  off: boolean;
+  broken: boolean;
+  running: boolean;
+  step?: number;
+  steps: number;
+  count: number;
+  lastTime?: string;
+  lastText?: string;
+  failed: boolean;
+  when: string;
+  conditions: string[] | null;
+  does: string[] | null;
+  moves: boolean;
+}
+
+// What the field does by itself, and how it stands.
+export interface FieldControl {
+  paused: boolean;
+  broken?: string;
+  loadError?: string;
+  stop?: string;
+  lock: DeviceMotion['lock'];
+  outputsOff: boolean;
+  movingParts: unknown[] | null;
+  automations: Automation[] | null;
+  checks: { id: string; name: string; ok: boolean; problem?: string; onlyWarn: boolean; ignored: boolean }[] | null;
+  notices: { seq: number; time: string; text: string; warning: boolean }[] | null;
+}

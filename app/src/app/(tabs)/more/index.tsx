@@ -12,6 +12,8 @@ export default function MoreScreen() {
   const { field, account, open, permissions } = useSession();
   const mayDevices = useMay('devices');
   const mayAccounts = useMay('accounts');
+  const mayRun = useMay('run_matches');
+  const mayStop = useMay('stop');
   const mayMode = useMay('field_mode');
   const maySettings = useMay('settings');
   const client = useClient();
@@ -33,7 +35,7 @@ export default function MoreScreen() {
       <Section title={t.more.field}>
         <List>
           <Row title={t.titles.more.devices} icon="devices" testID="more.devices" onPress={() => router.push('/more/devices')} />
-          {mayDevices && (
+          {(mayDevices || mayRun || mayStop) && (
             <Row title={t.titles.more.automations} icon="automation" testID="more.automations" onPress={() => router.push('/more/automations')} />
           )}
           <Row title={t.titles.more.cameras} icon="camera" testID="more.cameras" onPress={() => router.push('/more/cameras')} />

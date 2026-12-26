@@ -16,6 +16,7 @@ func TestTestOutput(t *testing.T) {
 outputs:
   - { id: bound, device: lamp, channel: bound, when: "true" }
 `)
+	h.m.SetMatch(MatchInfo{})
 	ref := func(channel string) ChannelRef { return ChannelRef{Device: "lamp", Channel: channel} }
 	on, half := 1.0, 0.5
 
@@ -92,6 +93,7 @@ outputs:
 
 func TestTestOutputNeedsAnApprovedDevice(t *testing.T) {
 	h := newHarness(t)
+	h.m.SetMatch(MatchInfo{})
 	_, err := h.m.AuthenticateLocal(VirtualTransportName, "newcomer")
 	require.Nil(t, err)
 	_, err = h.virtual.Connect(&Manifest{Proto: 1, ID: "newcomer", Channels: []*Channel{output("light", TypeDigital)}})

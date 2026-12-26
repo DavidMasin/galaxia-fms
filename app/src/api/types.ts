@@ -244,6 +244,22 @@ export interface DeviceInfo {
   stopBound: boolean;
 }
 
+export type HealthLevel = 'good' | 'note' | 'warning' | 'problem';
+export interface DeviceHealth { level: HealthLevel; items: { level: HealthLevel; code: string; text: string; fix?: string }[] }
+export interface DeviceMotion { parts: number; lock: { reason: string; since: string; active: boolean } | null }
+export interface DeviceSummary {
+  id: string;
+  name: string;
+  place: string;
+  state: string;
+  online: boolean;
+  required: boolean;
+  board: string;
+  lastSeen: string | null;
+  health: DeviceHealth;
+}
+export interface DeviceList { devices: DeviceSummary[]; motion: DeviceMotion }
+
 export interface ModeView {
   id: string;
   title: string;

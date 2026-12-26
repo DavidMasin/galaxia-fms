@@ -409,6 +409,13 @@ export const t = {
       lighting: 'Lighting', obs: 'Stream (OBS)', webhooks: 'Webhooks',
     },
   },
+  motion: {
+    still: 'The moving parts stay still',
+    allow: 'Let them move',
+    allowAsk: 'Let the moving parts of the field move?',
+    allowText: 'Look at the field first: nobody may be near them. They can move at once.',
+    stop: 'Stop the moving parts',
+  },
   devices: {
     none: 'No devices yet.',
     gone: 'This device is not there any more.',

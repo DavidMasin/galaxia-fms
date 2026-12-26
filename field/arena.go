@@ -913,6 +913,9 @@ func (arena *Arena) update() {
 	// Handle field sensors/lights/actuators.
 	arena.handlePlcInputOutput()
 
+	// Every stop also stops what moves on the field, in the same cycle and whatever else is going on.
+	arena.updateMotionStop()
+
 	// Log after PLC input so each sample includes the latest physical DS Ethernet state.
 	arena.logTeamSnapshots()
 

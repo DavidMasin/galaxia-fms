@@ -1,15 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import type { DeviceInfo, DeviceSummary } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Pill, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { matchState } from '@/lib/clock';
+import { deviceStatus, healthTones } from '@/lib/device-status';
 import { ago, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient, useLive, useMay } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 import { space } from '@/theme';
-import { deviceStatus, type DevicesState } from '../devices';
+
+interface DevicesState { devices: DeviceInfo[] }
 
 const plain = (value: unknown): string => (
   value === true ? t.devices.on : value === false ? t.devices.off : value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
@@ -24,15 +27,18 @@ export default function DeviceScreen() {
   const { run, busy, error: actionError } = useAction();
   const [name, setName] = useState<string | null>(null);
   const { data, error, loading, reload } = useRequest<DevicesState>((c) => c.get('/setup/devices/state'), 'devices', 1500);
+  const summary = useRequest<{ device: DeviceSummary }>(
+    (c) => c.get(`/api/v1/devices/${encodeURIComponent(id)}`), `device-${id}`, 1500,
+  ).data?.device;
   const device = data?.devices.find((candidate) => candidate.id === id);
-  if (device === undefined) {
+  if (device === undefined || summary === undefined) {
     return (
       <Screen id="device">
-        <Empty text={t.devices.gone} loading={loading && data === undefined} error={data ? null : error} onRetry={reload} />
+        <Empty text={t.devices.gone} loading={loading || (device !== undefined && error === null)} error={data ? null : error} onRetry={reload} />
       </Screen>
     );
   }
-  const status = deviceStatus(device);
+  const status = deviceStatus(summary);
   const idle = ['pre', 'post'].includes(matchState(time));
   const path = `/setup/devices/${encodeURIComponent(device.id)}`;
   const act = (action: string, body: unknown = {}) => run(action, async () => {
@@ -57,7 +63,9 @@ export default function DeviceScreen() {
       </Panel>
       {actionError !== null && <Notice text={actionError} />}
       {device.stopBound && <Notice tone="warn" text={t.devices.stopBound} />}
-      {(device.faults ?? []).map((fault) => <Notice key={fault.binding + fault.reason} text={sentence(fault.reason)} />)}
+      {summary.health.items.map((item) => (
+        <Notice key={item.code + item.text} tone={healthTones[item.level]} title={sentence(item.text)} text={item.fix ?? ''} />
+      ))}
       {mayDevices && (
         <Section>
           {device.state === 'pending' && (

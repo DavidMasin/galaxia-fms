@@ -1,0 +1,136 @@
+// Talks to one field's computer. The token goes only into the Authorization header, and never into a log.
+
+import { Platform } from 'react-native';
+import type { StopAnswer, StopKind } from '@/lib/stop';
+import { stopTimeoutMs } from '@/lib/stop';
+import { t } from '@/strings';
+
+export class FieldError extends Error {
+  // status is 0 when nothing answered.
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  form?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+// React Native's websocket takes headers as a third argument, which the browser's does not have.
+type SocketConstructor = new (
+  url: string, protocols?: string[], options?: { headers: Record<string, string> },
+) => WebSocket;
+
+export class FieldClient {
+  onSignedOut: () => void = () => undefined;
+
+  constructor(readonly host: string, readonly token: string | null) {}
+
+  get url(): string {
+    return `http://${this.host}`;
+  }
+
+  private headers(): Record<string, string> {
+    return this.token === null ? {} : { Authorization: `Bearer ${this.token}` };
+  }
+
+  async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
+    let body: string | undefined;
+    if (options.form) {
+      headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      body = Object.entries(options.form)
+        .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+    } else if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(options.body);
+    }
+
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? 8000);
+    let response: Response;
+    let text: string;
+    try {
+      response = await fetch(this.url + path, {
+        method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body, signal: abort.signal,
+        credentials: 'omit',
+      });
+      text = await response.text();
+    } catch {
+      throw new FieldError(0, t.errors.noAnswer);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let answer: unknown;
+    try {
+      answer = text === '' ? undefined : JSON.parse(text);
+    } catch {
+      answer = undefined;
+    }
+    if (!response.ok) {
+      if (response.status === 401 && this.token !== null) {
+        this.onSignedOut();
+      }
+      throw new FieldError(response.status, errorText(response.status, answer));
+    }
+    if (answer === undefined && text !== '') {
+      throw new FieldError(response.status, t.errors.notGalaxia);
+    }
+    return answer as T;
+  }
+
+  get<T>(path: string, timeoutMs?: number): Promise<T> {
+    return this.request<T>(path, { timeoutMs });
+  }
+
+  post<T = void>(path: string, body: unknown = {}): Promise<T> {
+    return this.request<T>(path, { method: 'POST', body });
+  }
+
+  // One of Match Play's commands. onMatch is the match the person was looking at; the field refuses the command if
+  // another one is on by now.
+  match(command: string, data?: unknown, onMatch?: number): Promise<{ state: string; matchId: number }> {
+    return this.post(`/api/v1/match/${command}`, { data, onMatch });
+  }
+
+  stop(target: string, kind: StopKind): Promise<StopAnswer> {
+    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs });
+  }
+
+  socket(path: string): WebSocket {
+    if (Platform.OS === 'web') {
+      return new WebSocket(`ws://${this.host}${path}`);
+    }
+    const Socket = WebSocket as unknown as SocketConstructor;
+    return new Socket(`ws://${this.host}${path}`, undefined, { headers: this.headers() });
+  }
+}
+
+function errorText(status: number, answer: unknown): string {
+  const error = (answer as { error?: unknown } | undefined)?.error;
+  if (typeof error === 'string' && error !== '') {
+    return error[0].toUpperCase() + error.slice(1) + (/[.!?]$/.test(error) ? '' : '.');
+  }
+  switch (status) {
+    case 401:
+      return t.errors.signInAgain;
+    case 403:
+      return t.errors.notAllowed;
+    case 404:
+      return t.errors.notThere;
+    case 429:
+      return t.errors.tooMany;
+    case 502:
+      return t.errors.fieldAppOff;
+    default:
+      return t.errors.status(status);
+  }
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

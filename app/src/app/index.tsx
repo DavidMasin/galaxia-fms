@@ -1,9 +1,10 @@
-import { Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { useSession } from '@/store/session';
 
-export default function Home() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0b1013' }}>
-      <Text style={{ color: '#edf3f5', fontSize: 28 }}>Galaxia FMS</Text>
-    </View>
-  );
+export default function Start() {
+  const { field, live } = useSession();
+  if (live !== null) {
+    return <Redirect href="/field" />;
+  }
+  return <Redirect href={field === null ? '/fields' : '/login'} />;
 }

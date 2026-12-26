@@ -1,0 +1,64 @@
+// A page of the FMS, for what the app has no screen of its own for. The field gives an address that signs this
+// account in once; the app's token never goes into the page.
+
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Platform } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { messageOf } from '@/api/client';
+import { Empty, Screen } from '@/components/ui';
+import { useClient, useSession } from '@/store/session';
+import { t } from '@/strings';
+
+export default function WebPage() {
+  const { path, title } = useLocalSearchParams<{ path: string; title?: string }>();
+  const client = useClient();
+  const { open } = useSession();
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    // A link can open this screen, so only a path on the field itself will do.
+    if (!/^\/[^/\\]/.test(path ?? '')) {
+      setError(t.errors.notThere);
+      return;
+    }
+    if (open) {
+      setUrl(client.url + path);
+      return;
+    }
+    try {
+      const answer = await client.post<{ url: string }>('/api/v1/auth/web-session', { path });
+      setUrl(client.url + answer.url);
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+  }, [client, open, path]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const header = <Stack.Screen options={{ title: title ?? '' }} />;
+  if (url === null || error !== null || Platform.OS === 'web') {
+    return <Screen id="web">{header}<Empty text={url ?? ''} loading={error === null && url === null} error={error} onRetry={load} /></Screen>;
+  }
+  return (
+    <Screen id="web" scroll={false} padded={false} wide>
+      {header}
+      <WebView
+        source={{ uri: url }} style={{ flex: 1, backgroundColor: 'transparent' }} allowsBackForwardNavigationGestures pullToRefreshEnabled
+        onError={() => setError(t.errors.noAnswer)}
+        onShouldStartLoadWithRequest={(request) => {
+          if (request.url.startsWith(`${client.url}/`) || request.url.startsWith('about:') || !request.isTopFrame) {
+            return true;
+          }
+          if (request.url.startsWith('https://')) {
+            Linking.openURL(request.url);
+          }
+          return false;
+        }}
+      />
+    </Screen>
+  );
+}

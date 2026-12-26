@@ -1,0 +1,235 @@
+// Which field the phone is on and who is signed in there.
+
+import * as Device from 'expo-device';
+import {
+  createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+} from 'react';
+import { FieldClient, FieldError } from '@/api/client';
+import type { Account, FieldInfo, LiveMessages } from '@/api/types';
+import { may, type Permission } from '@/lib/permissions';
+import { t } from '@/strings';
+import { LiveField, type LiveKey } from './live';
+import { readFields, readToken, type SavedField, writeFields, writeToken } from './storage';
+
+interface Session {
+  ready: boolean;
+  fields: SavedField[];
+  field: SavedField | null;
+  client: FieldClient | null;
+  live: LiveField | null;
+  account: Account | null;
+  permissions: string[] | null;
+  // The field runs a Galaxia from before accounts, and lets everybody in.
+  open: boolean;
+  // Another field answered at the address of this one.
+  otherField: FieldInfo | null;
+  signedOut: boolean;
+  addField: (host: string, info: FieldInfo) => Promise<SavedField>;
+  chooseField: (field: SavedField) => Promise<boolean>;
+  forgetField: (field: SavedField) => Promise<void>;
+  signedIn: (field: SavedField, token: string, account: Account) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshAccount: () => Promise<void>;
+}
+
+const SessionContext = createContext<Session | null>(null);
+
+const everything: string[] = ['*'];
+
+export function deviceName(): string {
+  return Device.deviceName ?? Device.modelName ?? 'Phone';
+}
+
+// Asks an address which field it is, without telling it anything about who asks.
+export async function askField(host: string, timeoutMs = 4000): Promise<FieldInfo> {
+  const client = new FieldClient(host, null);
+  try {
+    const info = await client.get<FieldInfo>('/api/v1/field', timeoutMs);
+    if (typeof info?.id !== 'string' || info.id === '') {
+      throw new FieldError(200, t.errors.notGalaxia);
+    }
+    return info;
+  } catch (error) {
+    if (!(error instanceof FieldError) || error.status !== 404) {
+      throw error;
+    }
+  }
+  // A Galaxia from before accounts: it can be used if it asks nobody to sign in.
+  const auth = await client.get<{ required: boolean }>('/api/v1/auth', timeoutMs).catch((error: FieldError) => {
+    throw error.status === 0 ? error : new FieldError(error.status, t.errors.notGalaxia);
+  });
+  if (auth?.required !== false) {
+    throw new FieldError(404, t.errors.oldGalaxia);
+  }
+  return {
+    id: `open:${host}`, name: t.connect.unnamedField, hasAccounts: false, canSetUp: false, canRequest: false,
+  };
+}
+
+const isOpen = (field: SavedField) => field.id.startsWith('open:');
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [fields, setFields] = useState<SavedField[]>([]);
+  const [field, setField] = useState<SavedField | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [otherField, setOtherField] = useState<FieldInfo | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const known = useRef<SavedField[]>([]);
+
+  const keep = useCallback(async (next: SavedField[]) => {
+    known.current = [...next].sort((a, b) => b.usedAt - a.usedAt);
+    setFields(known.current);
+    await writeFields(known.current);
+  }, []);
+
+  const enter = useCallback(async (next: SavedField): Promise<boolean> => {
+    const used = { ...next, usedAt: Date.now() };
+    await keep([used, ...known.current.filter((other) => other.id !== next.id)]);
+    const saved = isOpen(used) ? null : await readToken(used.id);
+    setOtherField(null);
+    setAccount(null);
+    setField(used);
+    setToken(saved);
+    setSignedOut(false);
+    return saved !== null || isOpen(used);
+  }, [keep]);
+
+  useEffect(() => {
+    (async () => {
+      known.current = await readFields();
+      setFields(known.current);
+      if (known.current.length > 0) {
+        await enter(known.current[0]);
+      }
+      setReady(true);
+    })();
+  }, [enter]);
+
+  const open = field !== null && isOpen(field);
+  const active = field !== null && (open || token !== null);
+
+  const client = useMemo(() => (field === null ? null : new FieldClient(field.host, token)), [field, token]);
+
+  // The token goes only to the field it is from: whoever has the address now is asked first.
+  const sameField = useCallback(async (): Promise<boolean> => {
+    if (field === null) {
+      return false;
+    }
+    const info = await askField(field.host);
+    const same = info.id === field.id;
+    setOtherField(same ? null : info);
+    return same;
+  }, [field]);
+
+  const signOutHere = useCallback(async (of: SavedField, byField: boolean) => {
+    await writeToken(of.id, null);
+    setToken(null);
+    setAccount(null);
+    setSignedOut(byField);
+  }, []);
+
+  const refreshAccount = useCallback(async () => {
+    if (client === null || client.token === null || !(await sameField())) {
+      return;
+    }
+    const answer = await client.get<{ account: Account | null }>('/api/v1/auth');
+    if (answer.account) {
+      setAccount(answer.account);
+    }
+  }, [client, sameField]);
+
+  const live = useMemo(
+    () => (client !== null && active ? new LiveField(client, sameField) : null), [client, active, sameField],
+  );
+
+  useEffect(() => {
+    if (client === null || field === null || live === null) {
+      return undefined;
+    }
+    client.onSignedOut = () => {
+      signOutHere(field, true);
+    };
+    live.start();
+    // The role can change while the app is away; the field's word about it comes with every new connection.
+    let wasOnline = false;
+    const stopWatching = live.subscribe(() => {
+      if (live.online && !wasOnline) {
+        refreshAccount().catch(() => undefined);
+      }
+      wasOnline = live.online;
+    });
+    return () => {
+      client.onSignedOut = () => undefined;
+      stopWatching();
+      live.stop();
+    };
+  }, [client, field, live, refreshAccount, signOutHere]);
+
+  const value: Session = {
+    ready, fields, field, client, live, account, open, otherField, signedOut,
+    permissions: open ? everything : (account?.permissions ?? null),
+    addField: async (host, info) => {
+      const added = { id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now() };
+      await keep([added, ...known.current.filter((other) => other.id !== added.id && other.host !== host)]);
+      return added;
+    },
+    chooseField: enter,
+    forgetField: async (gone) => {
+      await writeToken(gone.id, null);
+      await keep(known.current.filter((other) => other.id !== gone.id));
+      if (field?.id === gone.id) {
+        setField(null);
+        setToken(null);
+        setAccount(null);
+      }
+    },
+    signedIn: async (of, newToken, newAccount) => {
+      await writeToken(of.id, newToken);
+      await enter(of);
+      setAccount(newAccount);
+    },
+    signOut: async () => {
+      if (field !== null && client !== null) {
+        // The field removes the session if it can be reached; the phone forgets it in any case.
+        await client.post('/api/v1/auth/logout').catch(() => undefined);
+        await signOutHere(field, false);
+      }
+    },
+    refreshAccount,
+  };
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (session === null) {
+    throw new Error('useSession needs a SessionProvider');
+  }
+  return session;
+}
+
+export function useMay(permission: Permission): boolean {
+  return may(useSession().permissions, permission);
+}
+
+// The field's client on screens that are only there while somebody is signed in.
+export function useClient(): FieldClient {
+  const { client } = useSession();
+  return useMemo(() => client ?? new FieldClient('0.0.0.0:1', null), [client]);
+}
+
+const nothing = () => () => undefined;
+
+export function useLive<K extends LiveKey>(key: K): LiveMessages[K] | undefined {
+  const { live } = useSession();
+  return useSyncExternalStore(live?.subscribe ?? nothing, () => live?.get(key), () => undefined);
+}
+
+export function useOnline(): { online: boolean; everOnline: boolean } {
+  const { live } = useSession();
+  const online = useSyncExternalStore(live?.subscribe ?? nothing, () => live?.online ?? false, () => false);
+  const everOnline = useSyncExternalStore(live?.subscribe ?? nothing, () => live?.everOnline ?? false, () => false);
+  return { online, everOnline };
+}

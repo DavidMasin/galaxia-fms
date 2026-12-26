@@ -1,0 +1,155 @@
+// Everything about the match, as the field's computer sends it over one websocket, and whether it still does.
+
+import { AppState } from 'react-native';
+import type { FieldClient } from '@/api/client';
+import type { LiveMessages } from '@/api/types';
+
+export type LiveKey = keyof LiveMessages;
+
+// Without a word from the field for this long, the app says so.
+const silentAfterMs = 2000;
+const pingEveryMs = 700;
+const longestWaitMs = 4000;
+
+export class LiveField {
+  private data: Partial<LiveMessages> = {};
+  private listeners = new Set<() => void>();
+  private socket: WebSocket | null = null;
+  private lastHeard = 0;
+  private wait = 300;
+  private reconnect: ReturnType<typeof setTimeout> | null = null;
+  private pulse: ReturnType<typeof setInterval> | null = null;
+  private appState: { remove: () => void } | null = null;
+  private running = false;
+  online = false;
+  // Whether anything has arrived since the app was opened: until then there is nothing old to show.
+  everOnline = false;
+
+  // check is asked before each connection, so that a token never goes to another field that got this address.
+  constructor(private client: FieldClient, private check: () => Promise<boolean>) {}
+
+  start(): void {
+    this.running = true;
+    this.appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        this.wait = 300;
+        this.connect();
+      } else if (state === 'background') {
+        this.close();
+      }
+    });
+    this.pulse = setInterval(() => this.beat(), pingEveryMs);
+    this.connect();
+  }
+
+  stop(): void {
+    this.running = false;
+    this.appState?.remove();
+    if (this.pulse !== null) {
+      clearInterval(this.pulse);
+    }
+    this.close();
+    this.listeners.clear();
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  get<K extends LiveKey>(key: K): LiveMessages[K] | undefined {
+    return this.data[key];
+  }
+
+  private beat(): void {
+    if (this.socket?.readyState === 1) {
+      this.socket.send('{"type":"ping"}');
+    }
+    this.setOnline(Date.now() - this.lastHeard < silentAfterMs);
+    // A phone that changed networks keeps a dead socket open for minutes.
+    if (this.socket !== null && this.lastHeard > 0 && Date.now() - this.lastHeard > 3 * silentAfterMs) {
+      this.close();
+      this.later();
+    }
+  }
+
+  private setOnline(online: boolean): void {
+    if (online !== this.online) {
+      this.online = online;
+      this.everOnline ||= online;
+      this.notify();
+    }
+  }
+
+  private notify(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private close(): void {
+    if (this.reconnect !== null) {
+      clearTimeout(this.reconnect);
+      this.reconnect = null;
+    }
+    const socket = this.socket;
+    this.socket = null;
+    socket?.close();
+  }
+
+  private later(): void {
+    if (!this.running || this.reconnect !== null) {
+      return;
+    }
+    this.reconnect = setTimeout(() => {
+      this.reconnect = null;
+      this.connect();
+    }, this.wait);
+    this.wait = Math.min(longestWaitMs, this.wait * 2);
+  }
+
+  private async connect(): Promise<void> {
+    if (!this.running || AppState.currentState === 'background') {
+      return;
+    }
+    this.close();
+    const allowed = await this.check().catch(() => false);
+    if (!this.running || this.socket !== null) {
+      return;
+    }
+    if (!allowed) {
+      this.later();
+      return;
+    }
+    const socket = this.client.socket('/api/v1/app/live');
+    this.socket = socket;
+    this.lastHeard = Date.now();
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) {
+        return;
+      }
+      this.lastHeard = Date.now();
+      this.wait = 300;
+      this.receive(event.data);
+    };
+    socket.onclose = () => {
+      if (this.socket === socket) {
+        this.socket = null;
+        this.later();
+      }
+    };
+  }
+
+  private receive(text: unknown): void {
+    let message: { type: string; data: unknown };
+    try {
+      message = JSON.parse(String(text));
+    } catch {
+      return;
+    }
+    this.setOnline(true);
+    if (message.type === 'ping' || message.type === 'pong') {
+      return;
+    }
+    this.data = { ...this.data, [message.type]: message.data };
+    this.notify();
+  }
+}

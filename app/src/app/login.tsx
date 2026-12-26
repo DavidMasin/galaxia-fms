@@ -1,0 +1,88 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { FieldClient, messageOf } from '@/api/client';
+import type { Account, FieldInfo } from '@/api/types';
+import { Button, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
+import { askField, deviceName, useSession } from '@/store/session';
+import { t } from '@/strings';
+
+export default function Login() {
+  const { field, signedIn, signedOut } = useSession();
+  const [info, setInfo] = useState<FieldInfo | null>(null);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const host = field?.host;
+
+  useEffect(() => {
+    if (host !== undefined) {
+      askField(host).then(setInfo).catch((failure) => setError(messageOf(failure)));
+    }
+  }, [host]);
+  if (field === null) {
+    return null;
+  }
+
+  const signIn = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // The password goes only to the field whose name is on the screen.
+      const now = await askField(field.host);
+      setInfo(now);
+      if (now.id !== field.id) {
+        setError(t.login.otherField(now.name));
+        return;
+      }
+      const answer = await new FieldClient(field.host, null).post<{ token: string; account: Account }>(
+        '/api/v1/auth/login', { username: username.trim(), password, device: deviceName() },
+      );
+      setPassword('');
+      await signedIn(field, answer.token, answer.account);
+      router.replace('/field');
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen id="login">
+      <Panel>
+        <Txt variant="title">{field.name}</Txt>
+        <Txt tone="muted">{field.host}</Txt>
+      </Panel>
+      {signedOut && error === null && <Notice tone="warn" text={t.login.signedOut} />}
+      {info?.canSetUp && (
+        <Notice tone="brand" title={t.setup.offerTitle} text={t.setup.offer}>
+          <Button small title={t.setup.title} onPress={() => router.push('/setup')} testID="login.setup" />
+        </Notice>
+      )}
+      <Section>
+        <Field
+          label={t.login.username} testID="login.username" value={username} onChangeText={setUsername}
+          autoCapitalize="none" autoCorrect={false} textContentType="username" autoComplete="username" returnKeyType="next"
+        />
+        <Field
+          label={t.login.password} testID="login.password" value={password} onChangeText={setPassword} secureTextEntry
+          textContentType="password" autoComplete="current-password" returnKeyType="go" onSubmitEditing={signIn}
+          hint={t.login.plainHttp}
+        />
+        <Button
+          title={t.login.signIn} kind="primary" testID="login.submit" busy={busy} onPress={signIn}
+          disabled={username.trim() === '' || password === ''}
+        />
+        {error !== null && <Notice text={error} testID="login.error" />}
+      </Section>
+      <Section>
+        {info?.canRequest && (
+          <Button title={t.request.title} onPress={() => router.push('/request')} testID="login.request" />
+        )}
+        <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="login.join" />
+        <Button title={t.login.otherFields} onPress={() => router.push('/fields')} testID="login.fields" />
+      </Section>
+    </Screen>
+  );
+}

@@ -39,6 +39,7 @@ type guideStep struct {
 	Id    string `json:"id"`
 	Title string `json:"title"`
 	State string `json:"state"`
+	Needs string `json:"-"` // What to have at hand for it.
 	Note  string `json:"-"` // What there is already, if anything.
 	Next  bool   `json:"next"`
 }
@@ -215,8 +216,8 @@ func (web *Web) setupGuide() (*setupGuide, error) {
 		return nil, err
 	}
 	guide := &setupGuide{Rehearsal: web.arena.Rehearsing()}
-	add := func(id, title string, done bool, note string) {
-		step := guideStep{Id: id, Title: title, State: guideOpen, Note: note}
+	add := func(id, title, needs string, done bool, note string) {
+		step := guideStep{Id: id, Title: title, State: guideOpen, Needs: needs, Note: note}
 		if done {
 			step.State = guideDone
 		} else if slices.Contains(info.Guide.Skipped, id) {
@@ -227,7 +228,8 @@ func (web *Web) setupGuide() (*setupGuide, error) {
 		guide.Steps = append(guide.Steps, step)
 	}
 
-	add(guideName, "Name the field", info.Guide.Named || info.Name != model.DefaultFieldName, info.Name)
+	add(guideName, "Name the field", "At the field's own computer.",
+		info.Guide.Named || info.Name != model.DefaultFieldName, info.Name)
 
 	users, err := database.GetAllUsers()
 	if err != nil {
@@ -238,7 +240,8 @@ func (web *Web) setupGuide() (*setupGuide, error) {
 	if owner >= 0 {
 		note = users[owner].DisplayName()
 	}
-	add(guideOwner, "Make the owner's account", owner >= 0, note)
+	add(guideOwner, "Make the owner's account", "At the field's own computer. You choose a username and a password.",
+		owner >= 0, note)
 
 	sessions, err := database.GetAllUserSessions()
 	if err != nil {
@@ -249,13 +252,15 @@ func (web *Web) setupGuide() (*setupGuide, error) {
 	if phone >= 0 {
 		note = sessions[phone].Device
 	}
-	add(guideApp, "Connect a phone", phone >= 0, note)
+	add(guideApp, "Connect a phone", "You need a phone with the Galaxia app, on the field's Wi-Fi.",
+		phone >= 0, note)
 
 	var names []string
 	for _, info := range web.approvedDevices() {
 		names = append(names, info.Name)
 	}
-	add(guideDevice, "Add the first device", len(names) > 0, listNames(names))
+	add(guideDevice, "Add the first device", "You need a board and a USB cable, or nothing for a simulated one.",
+		len(names) > 0, listNames(names))
 
 	config, _, err := web.arena.Automation.Load(web.arena.Game, web.arena.Devices.Profile())
 	if err != nil {
@@ -271,9 +276,11 @@ func (web *Web) setupGuide() (*setupGuide, error) {
 			names = append(names, name)
 		}
 	}
-	add(guideAutomation, "Let something happen by itself", len(names) > 0, listNames(names))
+	add(guideAutomation, "Let something happen by itself", "You need the device from the step before.",
+		len(names) > 0, listNames(names))
 
-	add(guideRehearsal, "Play a match without robots", info.Guide.Rehearsed, "")
+	add(guideRehearsal, "Play a match without robots", "Everybody has to be off the field for one whole match.",
+		info.Guide.Rehearsed, "")
 	return guide, nil
 }
 

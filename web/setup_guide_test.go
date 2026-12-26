@@ -25,7 +25,7 @@ func TestSetupGuideFromAnEmptyField(t *testing.T) {
 	web, _ := setupAutomationWeb(t)
 	require.Nil(t, web.arena.Devices.Delete("box"))
 	assert.Equal(t, "open open open open open open", web.guideStates(t))
-	assert.Contains(t, web.requestAtField("GET", "/", "").Body.String(), "set up the whole field step by step")
+	assert.Contains(t, web.requestAtField("GET", "/", "").Body.String(), "Only make the first account")
 
 	// Another device cannot name the field, and is told where to do it.
 	body := web.getHttpResponse("/setup/guide").Body.String()
@@ -97,7 +97,7 @@ func TestSetupGuideDevicesAndAutomations(t *testing.T) {
 func TestSetupGuideLeavingStepsOut(t *testing.T) {
 	web := setupTestWeb(t)
 	offered := func() bool {
-		return strings.Contains(web.getHttpResponse("/").Body.String(), "set up the whole field step by step")
+		return strings.Contains(web.getHttpResponse("/").Body.String(), "Only make the first account")
 	}
 	next := func(body any) string {
 		code, _ := web.postJson(t, "/setup/guide/change", body, nil)

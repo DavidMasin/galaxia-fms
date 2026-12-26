@@ -13,6 +13,9 @@
 .guide-note { flex: 1 1 8rem; min-width: 0; overflow: hidden; color: var(--gx-muted); text-overflow: ellipsis;
   white-space: nowrap; }
 .guide-step .badge { margin-left: auto; }
+.guide-next { background: var(--gx-brand-soft); box-shadow: inset 0 0 0 1px var(--gx-brand); color: var(--gx-text); }
+.guide-needs { flex-basis: 100%; padding-left: calc(2rem + var(--gx-s3)); margin-top: calc(-1 * var(--gx-s2));
+  color: var(--gx-muted); font-size: var(--gx-t-small); }
 .guide-body { padding: 0 var(--gx-s4) var(--gx-s4) calc(var(--gx-s4) + 2rem + var(--gx-s3)); }
 .guide-actions { display: flex; flex-wrap: wrap; gap: var(--gx-s2); }
 .guide-input { flex: 1 1 14rem; width: auto; max-width: 24rem; }
@@ -26,6 +29,8 @@
   border-radius: var(--gx-radius); color: var(--gx-text); text-decoration: none; }
 .guide-choices a:hover { border-color: var(--gx-brand); }
 .guide-choices span { color: var(--gx-muted); }
+.guide-choices .guide-choice-go { margin-top: auto; padding-top: var(--gx-s2); color: var(--gx-brand-text); }
 @media (max-width: 575px) {
   .guide-body { padding-left: var(--gx-s4); }
+  .guide-step[open] .guide-next { display: none; }   /* It would stand alone on a line of its own. */
 }

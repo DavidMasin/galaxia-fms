@@ -11,7 +11,8 @@ something changed, and setup_guide_bar.js brings people back here from the pages
   {{if .Step.Note}}<span class="guide-note">{{html .Step.Note}}</span>{{end}}
   {{if eq .Step.State "done"}}<span class="badge text-bg-success">Done</span>
   {{else if eq .Step.State "skipped"}}<span class="badge text-bg-secondary">Left out</span>
-  {{else if .Step.Next}}<span class="badge text-bg-warning">Next</span>{{end}}
+  {{else if .Step.Next}}<span class="badge guide-next">Next</span>{{end}}
+  {{if ne .Step.State "done"}}<span class="guide-needs">{{.Step.Needs}}</span>{{end}}
 </summary>
 {{end}}
 
@@ -147,6 +148,9 @@ something changed, and setup_guide_bar.js brings people back here from the pages
             read what is sent, passwords too. Use a password you have nowhere else.
           </p>
           {{end}}
+          {{if ne $step.State "done"}}
+          <p><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Waiting for a phone to sign in</p>
+          {{end}}
           <div class="guide-actions">
             {{if $.Admin}}<a class="btn btn-secondary" href="/setup/users" data-guide="app">Invite the others</a>{{end}}
             {{template "guide_skip" $step}}
@@ -185,12 +189,13 @@ something changed, and setup_guide_bar.js brings people back here from the pages
       <p class="mb-2">These fit what you have:</p>
       <div class="guide-choices">
         {{range $.Suggestions}}
-        <a href="{{html .Link}}" data-guide="automation"><b>{{html .Title}}</b><span>{{html .Device}}</span></a>
+        <a href="{{html .Link}}" data-guide="automation"><b>{{html .Title}}</b><span>{{html .Device}}</span>
+          <span class="guide-choice-go">Set this up <i class="bi bi-chevron-right" aria-hidden="true"></i></span></a>
         {{end}}
       </div>
       {{end}}
       <div class="guide-actions">
-        <a class="btn {{$main}}" href="/setup/automation" data-guide="automation">See all of them</a>
+        <a class="btn {{if $.Suggestions}}btn-secondary{{else}}{{$main}}{{end}}" href="/setup/automation" data-guide="automation">See all of them</a>
         {{template "guide_skip" $step}}
       </div>
       {{end}}

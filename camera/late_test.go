@@ -72,7 +72,7 @@ func TestLateWarning(t *testing.T) {
 	one := &feed{Name: "pi"}
 	run := func(late, seconds int) string {
 		for range seconds {
-			one.LateMS = late
+			one.LateMS, one.Video = late, true
 			one.warnWhenLate()
 		}
 		return one.Warning
@@ -87,4 +87,68 @@ func TestLateWarning(t *testing.T) {
 	assert.Empty(t, run(100, 1))
 	run(2000, 5)
 	assert.Empty(t, run(0, 1), "no video, no lateness")
+}
+
+// TestNotLiveWithOldPictures follows a camera that falls behind, breaks off and comes again. All the time it has to say
+// how old its newest picture is.
+func TestNotLiveWithOldPictures(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	now := time.Date(2026, 12, 26, 5, 0, 0, 0, time.UTC)
+	receiver.now = func() time.Time { return now }
+	one := &feed{Name: "pi", Live: true, Video: true, LastSeen: now}
+	receiver.feeds["pi"] = one
+	seconds := 0.0 // Of the video.
+	second := func(speed float64) feed {
+		for range 10 {
+			now = now.Add(100 * time.Millisecond)
+			if speed > 0 {
+				seconds += speed / 10
+				one.clock.came(now, time.Duration(seconds*float64(time.Second)))
+				one.LastSeen = now
+			}
+		}
+		receiver.tidy()
+		return receiver.status().Cameras[0]
+	}
+	for range 5 {
+		seen := second(1)
+		assert.True(t, seen.Live)
+		assert.Less(t, seen.LateMS, 200)
+	}
+	for range 8 {
+		second(1.0 / 3)
+	}
+	seen := second(1.0 / 3)
+	assert.Greater(t, seen.LateMS, 4000)
+	assert.False(t, seen.Live)
+	assert.Equal(t, StateStarting, seen.State)
+	assert.Contains(t, seen.Problem, "seconds old")
+	// Its computer ends the video to start the camera again. Until it says so, nothing else is known here.
+	one.Video = false
+	for range 4 {
+		before := seen.LateMS
+		seen = second(0)
+		assert.Greater(t, seen.LateMS, before+900)
+		assert.False(t, seen.Live)
+	}
+	one.Video, seconds = true, 0
+	second(1)
+	seen = second(1)
+	assert.True(t, seen.Live)
+	assert.Less(t, seen.LateMS, 200)
+	assert.Equal(t, StateLive, seen.State)
+
+	for range 6 {
+		second(1)
+	}
+	// A video that only breaks off for a moment is no reason to say anything.
+	one.Video = false
+	now = now.Add(800 * time.Millisecond)
+	one.LastSeen = now
+	receiver.tidy()
+	seen = receiver.status().Cameras[0]
+	assert.True(t, seen.Live)
+	assert.Less(t, seen.LateMS, 300)
+	assert.Empty(t, seen.Warning)
 }

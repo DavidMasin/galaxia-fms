@@ -27,6 +27,7 @@ still served as before, so tablets, phones, the audience display and other compu
   mode as before, and Galaxia FMS opens no window.
 - The icons, names and versions in the .exe files come from `rsrc_windows_amd64.syso` files that
   `tools/winres` writes (`cd tools/winres && go run .`); the release workflow runs it so the version is current.
+  The icons themselves are drawn by `tools/brand/make_logos.py`.
 
 ## Building them
 

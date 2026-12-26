@@ -36,6 +36,7 @@ var historyName = regexp.MustCompile(`^\d{6}\.\d{3}\.jpg$`)
 var staticTypes = map[string]string{
 	".js":  "text/javascript; charset=utf-8",
 	".css": "text/css; charset=utf-8",
+	".svg": "image/svg+xml",
 }
 
 // It answers late when it is busy finding people, and its Stop must not be given up on early.

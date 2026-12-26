@@ -12,6 +12,7 @@ import (
 	"log"
 	"reflect"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 )
@@ -416,6 +417,8 @@ func (e *Engine) note(kind string, rule *Automation, text string, clock *device.
 }
 
 func (e *Engine) notify(text string, warning bool) {
+	// The same message again takes the place of the old one: a button pressed ten times is one thing to read.
+	e.notices = slices.DeleteFunc(slices.Clone(e.notices), func(notice Notice) bool { return notice.Text == text })
 	e.logSeq++
 	e.notices = append(e.notices, Notice{Seq: e.logSeq, Time: e.now(), Text: text, Warning: warning})
 	if len(e.notices) > noticeLimit {

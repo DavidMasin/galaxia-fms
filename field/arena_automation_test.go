@@ -124,7 +124,7 @@ automations:
 	waitUntil(t, func() bool {
 		passes(arena)
 		notices := arena.Automation.Status().Notices
-		return len(notices) == 1 && notices[0].Text == "Next stopped: it could not load the next match: not now"
+		return len(notices) == 1 && notices[0].Text == `"Next" stopped: it could not load the next match: not now`
 	}, "the refusal to be told")
 }
 

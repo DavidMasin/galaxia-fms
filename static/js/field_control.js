@@ -128,7 +128,8 @@ $(function () {
       const button = $("<button type='button' class='btn btn-secondary btn-touch btn-hold'>").attr("data-output",
         output)
         .append($("<span>").text("Hold: " + part.name)).prop("disabled", !may.run || !part.online);
-      button.on("pointerdown", function (event) {
+      button.on("pointerdown", function (jqueryEvent) {
+        const event = jqueryEvent.originalEvent; // This jQuery does not copy the pointer's fields.
         if (event.button === 0) {
           event.preventDefault();
           this.setPointerCapture(event.pointerId);

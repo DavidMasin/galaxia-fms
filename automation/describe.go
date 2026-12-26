@@ -93,9 +93,11 @@ func (d Describer) Channel(text string) string {
 var (
 	inputExpression = regexp.MustCompile(`inputs\['([^']+)'\]\.([A-Za-z_]\w*)( == [01]\b)?`)
 	phaseExpression = regexp.MustCompile(`\bphase == '([^']+)'`)
+	notOnExpression = regexp.MustCompile(`not \(([^()]*) is on\)`)
 	wordExpressions = strings.NewReplacer(
 		"match_state == 'running'", "a match is running", "match_state != 'running'", "no match is running",
 		" && ", " and ", " || ", " or ", "!stopped", "no stop is pressed", "!(", "not (",
+		"match_remaining", "the seconds left in the match", "own.score", "the alliance's score",
 	)
 )
 
@@ -118,7 +120,7 @@ func (d Describer) Expression(source string) string {
 	text = phaseExpression.ReplaceAllStringFunc(text, func(match string) string {
 		return "it is " + d.phase(phaseExpression.FindStringSubmatch(match)[1])
 	})
-	return wordExpressions.Replace(text)
+	return notOnExpression.ReplaceAllString(wordExpressions.Replace(text), "$1 is off")
 }
 
 func seconds(value float64) string {
@@ -234,7 +236,8 @@ func (d Describer) Step(step *Step) string {
 			}
 			words = "Show " + pattern
 			if len(step.Look.C) > 0 {
-				words += " " + strings.Join(step.Look.C, ", ")
+				colours := strings.Join(step.Look.C, ", ")
+				words += " " + strings.ReplaceAll(colours, "alliance", "in the alliance's colour")
 			}
 			words += " on " + channel
 		}

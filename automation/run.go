@@ -394,7 +394,7 @@ func (t *tick) advance(state *ruleState) {
 				continue
 			}
 			if failure := t.follow(r, current); failure != "" {
-				e.notify(fmt.Sprintf("%s stopped: %s", def.Title(), failure), true)
+				e.notify(fmt.Sprintf("%q stopped: %s", def.Title(), failure), true)
 				e.end(state, LogFailed, failure)
 				return
 			}

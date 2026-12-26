@@ -150,14 +150,14 @@ automations:
 	result = dryRunOf(t, config)
 	assert.Equal(t, [][2]float64{{17, 22}}, result.on("motor"))
 	assert.Empty(t, result.on("lamp"))
-	assert.Contains(t, result.text(), "notice:  Gate stopped: after 5 seconds this was still not true")
+	assert.Contains(t, result.text(), `notice:  "Gate" stopped: after 5 seconds this was still not true`)
 
 	result = dryRunOf(t, strings.Replace(config, "== 1\" }", "== 1\", late: go_on }", 1))
 	assert.Equal(t, [][2]float64{{22, 23}}, result.on("lamp"))
 
 	// Its device goes away.
 	result = dryRunOf(t, config, ScriptItem{At: 19, Offline: "box"}, ScriptItem{At: 21, Online: "box"})
-	assert.Contains(t, result.text(), "Gate stopped: Box, motor may not move: its device is offline")
+	assert.Contains(t, result.text(), `"Gate" stopped: Box, motor may not move: its device is offline`)
 	for _, span := range result.on("motor") {
 		assert.LessOrEqual(t, span[1], 19.05)
 	}
@@ -308,7 +308,7 @@ automations:
 `)
 	assert.Contains(t, result.text(), "field:  Call the volunteers to the field")
 	assert.Contains(t, result.text(),
-		"notice:  Early stopped: it could not mark the field safe to enter: not while a match is in progress")
+		`notice:  "Early" stopped: it could not mark the field safe to enter: not while a match is in progress`)
 }
 
 func TestExpressionsFromAnAbsentDeviceStartNothing(t *testing.T) {

@@ -22,8 +22,10 @@ type arenaAutomation struct {
 // newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
 // shows goes on top of the lighting. It loads by itself once the first tick says which game is active.
 func (arena *Arena) newAutomation() {
+	sounds := filepath.Join(model.BaseDir, "static", "audio")
 	arena.Automation = automation.NewEngine(automation.Options{
-		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus, Sounds: AudienceSounds,
+		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus,
+		Sounds:    func() []string { return soundsIn(sounds) },
 		Field:     func() automation.FieldInfo { return automation.FieldInfo{Stop: arena.motionStopReason()} },
 		PlaySound: arena.PlaySound, Do: arena.doForAutomation,
 	})
@@ -40,7 +42,11 @@ func (arena *Arena) applyAutomationDatabase() error {
 
 // AudienceSounds returns the names of the sounds the audience display can play: the files in static/audio.
 func AudienceSounds() []string {
-	entries, err := os.ReadDir(filepath.Join(model.BaseDir, "static", "audio"))
+	return soundsIn(filepath.Join(model.BaseDir, "static", "audio"))
+}
+
+func soundsIn(directory string) []string {
+	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return nil
 	}

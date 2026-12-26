@@ -2421,8 +2421,8 @@ paths:
       summary: What the field does by itself, and how it stands
       description: >
         Every automation in words, whether it runs, when it last started; the moving parts and what keeps them still; the
-        field checks before a match; and the messages for the people running the field. Follow the event types automation
-        and motion to know when to ask again.
+        field checks before a match; and the messages for the people running the field. The events automation.*, motion.*,
+        outputs.off and field.* say when to ask again.
       responses:
         "200":
           description: How everything stands now

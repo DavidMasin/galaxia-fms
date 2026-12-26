@@ -201,7 +201,8 @@ final class PinnedLink: NSObject, URLSessionWebSocketDelegate {
   }
 
   private static func reason(_ error: Error?) -> LinkError {
-    // Refusing a certificate cancels the request, and nothing else does that before its time is up.
+    // Refusing a certificate cancels the request, and nothing else here does. Code that comes to cancel requests for
+    // another reason must tell the two apart, or people are warned of a false field.
     (error as? URLError)?.code == .cancelled ? .otherCertificate : .noAnswer
   }
 

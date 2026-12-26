@@ -70,7 +70,7 @@ export default function Login() {
         <View style={{ flex: 1 }}>
           <Txt variant="title">{field.name}</Txt>
           <Txt tone="muted">{field.host}</Txt>
-          <CheckCode cert={field.cert} />
+          {!field.scanned && <CheckCode cert={field.cert} />}
         </View>
       </Panel>
       {signedOut && error === null && <Notice tone="warn" text={t.login.signedOut} />}
@@ -87,7 +87,7 @@ export default function Login() {
         <Field
           label={t.login.password} testID="login.password" value={password} onChangeText={setPassword} secureTextEntry
           textContentType="password" autoComplete="current-password" returnKeyType="go" onSubmitEditing={signIn}
-          hint={t.login.encrypted}
+          hint={field.scanned ? t.login.encrypted : t.login.encryptedUnchecked}
         />
         <Button
           title={t.login.signIn} kind="primary" testID="login.submit" busy={busy} onPress={signIn}

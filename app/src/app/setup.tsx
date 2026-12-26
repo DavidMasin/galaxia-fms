@@ -48,7 +48,7 @@ export default function SetUp() {
         />
         <Field
           label={t.login.newPassword} testID="setup.password" value={password} onChangeText={setPassword}
-          secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
+          secureTextEntry textContentType="newPassword" hint={field.scanned ? t.login.encrypted : t.login.encryptedUnchecked}
         />
         <Button
           title={t.setup.make} kind="primary" testID="setup.submit" busy={busy !== null} onPress={make}

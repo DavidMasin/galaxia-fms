@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -117,13 +118,32 @@ func TestCertificateStaysTheSame(t *testing.T) {
 	assert.True(t, strings.HasPrefix(link(), "galaxia://join?cert="+hash+"&code=K7QM4TXB&"), link())
 
 	// A file that cannot be read is put aside, not lost.
-	path := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile)
+	path, err := web.certificatePath(runtime.GOOS == "windows", os.Getenv("LOCALAPPDATA"))
+	require.Nil(t, err)
 	require.Nil(t, os.WriteFile(path, []byte("half a file"), 0o600))
 	require.Nil(t, web.loadCertificate())
 	assert.NotEqual(t, hash, web.certificateHash())
 	kept, err := os.ReadFile(path + ".broken")
 	require.Nil(t, err)
 	assert.Equal(t, "half a file", string(kept))
+}
+
+func TestCertificateIsNotInAFolderWindowsMayShare(t *testing.T) {
+	web := setupTestWeb(t)
+	beside := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile)
+	path, err := web.certificatePath(false, "")
+	require.Nil(t, err)
+	assert.Equal(t, beside, path)
+
+	private := t.TempDir()
+	path, err = web.certificatePath(true, private)
+	require.Nil(t, err)
+	assert.Equal(t, filepath.Join(private, "Galaxia", "private", "https-"+web.fieldInfo().FieldId+".key"), path)
+	assert.DirExists(t, filepath.Dir(path))
+
+	path, err = web.certificatePath(true, "")
+	require.Nil(t, err)
+	assert.Equal(t, beside, path)
 }
 
 func TestLoginOverHttpsHasACookieOfItsOwn(t *testing.T) {

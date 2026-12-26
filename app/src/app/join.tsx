@@ -157,7 +157,7 @@ export default function Join() {
             />
             <Field
               label={t.login.newPassword} testID="join.password" value={password} onChangeText={setPassword}
-              secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
+              secureTextEntry textContentType="newPassword" hint={scanned ? t.login.encrypted : t.login.encryptedUnchecked}
             />
             <Button
               title={t.join.join} kind="primary" busy={busy} testID="join.submit" onPress={join}

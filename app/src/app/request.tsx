@@ -40,7 +40,7 @@ export default function RequestAccount() {
         />
         <Field
           label={t.login.newPassword} testID="request.password" value={password} onChangeText={setPassword}
-          secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
+          secureTextEntry textContentType="newPassword" hint={field.scanned ? t.login.encrypted : t.login.encryptedUnchecked}
         />
         <Button
           title={t.request.send} kind="primary" testID="request.submit" busy={busy !== null} onPress={ask}

@@ -227,6 +227,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const others = known.current.filter((other) => other.id !== info.id && other.host !== host);
       const added = {
         id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now(), cert: info.cert,
+        scanned: scanned || (before?.scanned === true && before.cert === info.cert),
         color: before?.color ?? freeColor(others.map((other) => other.color)),
       };
       await keep([added, ...others]);

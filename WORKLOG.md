@@ -3416,3 +3416,13 @@ those recordings and the replays have a cap of 20 GB. Only the camera program st
 first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
 of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
 as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.
+
+## 2026-12-26: The livestream is tried with each new OBS
+
+`galaxia-stream` hangs on details of OBS's versions, so `.github/workflows/obs.yml` runs the newest release on Windows
+every day and with each change to the livestream or the cameras. `stream/test_obs.ps1` starts three simulated cameras,
+lets `galaxia-stream` open OBS, sets it up, and wants every line of **Check everything** and every layout. If it fails,
+`KNOWN_GOOD` in the workflow is tried too, which tells a change in OBS from one here; raise it when a newer one passes.
+Nothing goes live. The runner has no graphics card: OBS draws with Windows' software renderer there, so this says
+nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
+processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.

@@ -194,6 +194,12 @@ Only with stand-ins: simulated cameras, a simulated robot, and a stream to a ser
 Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
 internet connection of the field, and the computer at the field.
 
+**With each new OBS**: GitHub runs the newest release of OBS on Windows every day, with simulated cameras, and presses
+**Check everything** and every layout (`.github/workflows/obs.yml`, `stream/test_obs.ps1`). When it fails, the run says
+whether the last OBS that is known to work still does; stay with that one then, and do not let OBS update itself. It
+never goes live, has no stream key, and leaves the internet test out. A release is tried only once it is out: a
+beta can be tried by hand under Actions, Livestream with OBS, Run workflow.
+
 One thing learned on the way: OBS 32.2.0 can hang when `SetVideoSettings` comes over the WebSocket. The picture size is
 therefore written into the profile, which is then loaded again.
 

@@ -16,6 +16,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -120,7 +121,9 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 		if granted {
 			who = grant.Name
 		}
-		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") {
+		// Field devices and the cameras' computer ask all the time, and are listed on their own.
+		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") &&
+			!(r.UserAgent() == cameraUserAgent && slices.Contains(cameraPaths, r.URL.Path)) {
 			web.access.note(address, who, r.URL.Path, time.Now())
 		}
 		if granted && grant.Access == AddressBlocked {
@@ -205,6 +208,7 @@ type fieldClient struct {
 	DriverStations []driverStationClient `json:"driverStations"`
 	Devices        []deviceClient        `json:"devices"`
 	Web            []webClient           `json:"web"`
+	Cameras        camerasView           `json:"cameras"`
 }
 
 type driverStationClient struct {
@@ -259,5 +263,6 @@ func (web *Web) fieldClientsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, clients.Web = web.access.list()
+	clients.Cameras = web.cameras.view(clientAddress(r))
 	writeJson(w, http.StatusOK, clients)
 }

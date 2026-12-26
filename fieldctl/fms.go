@@ -311,6 +311,30 @@ type FmsClients struct {
 		Who      string    `json:"who"`
 		Page     string    `json:"page"`
 	} `json:"web"`
+	Cameras struct {
+		Receivers []CameraReceiver `json:"receivers"`
+	} `json:"cameras"`
+}
+
+// CameraReceiver is a computer that collects the field cameras' pictures, as it reports to Galaxia.
+type CameraReceiver struct {
+	Address   string `json:"address"`
+	Computer  string `json:"computer"`
+	Live      bool   `json:"live"`
+	Recording bool   `json:"recording"`
+	Problem   string `json:"problem"`
+	Cameras   []struct {
+		Name    string `json:"name"`
+		Label   string `json:"label"`
+		From    string `json:"from"` // The address of the computer it is plugged into.
+		Live    bool   `json:"live"`
+		State   string `json:"state"`
+		Problem string `json:"problem"`
+		Warning string `json:"warning"` // What does not go well though it is live.
+		Check   string `json:"check"`   // Why somebody should look whether it still sees what it should.
+		Width   int    `json:"width"`
+		Height  int    `json:"height"`
+	} `json:"cameras"`
 }
 
 func (fms *Fms) Clients(ctx context.Context) (*FmsClients, error) {

@@ -22,6 +22,7 @@ upstream's hard-coded 2026 game (packages `game` and `led`) is gone.
 | `partner` | The Blue Alliance, Nexus, Blackmagic, Companion |
 | `plc` | The field PLC: stops, stack lights, field reset. No game-specific inputs or outputs. |
 | `device` | Field devices: registry, transports (MQTT, virtual), bindings, safety. Does not import `field`. |
+| `camera` | The field cameras' own program (`cmd/galaxia-camera`). It follows the FMS over its API; the FMS never calls it. |
 | `web` | HTTP handlers, templates, WebSockets |
 
 Nothing outside `games/` may name a scoring element, phase or rule of a particular game.
@@ -573,6 +574,9 @@ in `field/arena_lock.go`. Since 2026-11-21 the race detector is clean on every p
   wait calls `Arena.Unlocked(func)`, which lets go for the duration. The arena may have changed when it returns,
   so the caller checks again whatever it relied on.
 - The lock is not reentrant. Code that holds it must not call `Update`, `Do`, or `Websocket.WriteNotifier`.
+
+On Windows the FMS runs at above normal priority (`priority_windows.go`), so that the loop keeps its pace when other
+programs, such as the field cameras' video, fill the processor.
 
 **The web layer** (`web/arena_lock.go`). The router wraps every handler (`routeMux.HandleFunc`):
 - the request body is read into memory first (at most 10 MB), so a slow upload is not waited for under the lock;

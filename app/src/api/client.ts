@@ -57,9 +57,10 @@ export class FieldClient {
     return `${this.cert === '' ? 'http' : 'https'}://${this.host}`;
   }
 
-  // Only what is no secret goes without encryption. The browser is only used to develop the app.
+  // Only what is no secret goes without the certificate being checked, which takes the native module. The browser is only
+  // used to develop the app.
   private checkSecret(secret: boolean): void {
-    if (secret && this.cert === '' && Platform.OS !== 'web') {
+    if (secret && (this.cert === '' || fieldLink === null) && Platform.OS !== 'web') {
       throw new FieldError(0, t.errors.notEncrypted);
     }
   }

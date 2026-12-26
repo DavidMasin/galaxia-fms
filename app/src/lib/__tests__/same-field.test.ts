@@ -146,6 +146,21 @@ test('no password and no token leaves the phone without encryption', async () =>
   fetched.mockRestore();
 });
 
+test('nor in a build without the part that checks the certificate', async () => {
+  const module = jest.requireMock('@modules/field-link');
+  const fetched = jest.spyOn(globalThis, 'fetch');
+  const { fieldLink } = module;
+  module.fieldLink = null;
+  try {
+    await expect(new FieldClient('10.0.100.5:8080', 'secret', cert).get('/api/v1/devices')).rejects.toThrow();
+    expect(() => new FieldClient('10.0.100.5:8080', 'secret', cert).socket('/api/v1/app/live')).toThrow();
+    expect(fetched).not.toHaveBeenCalled();
+  } finally {
+    module.fieldLink = fieldLink;
+    fetched.mockRestore();
+  }
+});
+
 // Only the browser, for developing the app, sends a token without a certificate.
 describe('requests on their way without a certificate', () => {
   const never = () => new Promise<Response>(() => undefined);

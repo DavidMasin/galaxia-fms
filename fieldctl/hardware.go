@@ -298,27 +298,27 @@ func (real *RealHardware) StopFms(ctx context.Context) error {
 }
 
 func (real *RealHardware) DriverStationControl(ctx context.Context) (bool, error) {
-	return NewFms(real.Profile.Fms).DriverStationControl(ctx)
+	return NewFms(real.Profile.FmsAccess()).DriverStationControl(ctx)
 }
 
 func (real *RealHardware) SetDriverStationControl(ctx context.Context, on bool) error {
-	return NewFms(real.Profile.Fms).SetDriverStationControl(ctx, on)
+	return NewFms(real.Profile.FmsAccess()).SetDriverStationControl(ctx, on)
 }
 
 func (real *RealHardware) FieldStatus(ctx context.Context) (*FieldStatus, error) {
-	return NewFms(real.Profile.Fms).FieldStatus(ctx)
+	return NewFms(real.Profile.FmsAccess()).FieldStatus(ctx)
 }
 
 func (real *RealHardware) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
-	return NewFms(real.Profile.Fms).SetFieldNetwork(ctx, accessPoint, password)
+	return NewFms(real.Profile.FmsAccess()).SetFieldNetwork(ctx, accessPoint, password)
 }
 
 func (real *RealHardware) TeamWpaKey(ctx context.Context, team int) (string, bool, error) {
-	return NewFms(real.Profile.Fms).TeamWpaKey(ctx, team)
+	return NewFms(real.Profile.FmsAccess()).TeamWpaKey(ctx, team)
 }
 
 func (real *RealHardware) SetTeamWpaKey(ctx context.Context, team int, key string) error {
-	return NewFms(real.Profile.Fms).SetTeamWpaKey(ctx, team, key)
+	return NewFms(real.Profile.FmsAccess()).SetTeamWpaKey(ctx, team, key)
 }
 
 func (real *RealHardware) Answers(ctx context.Context, address string) bool {
@@ -332,11 +332,11 @@ func (real *RealHardware) Answers(ctx context.Context, address string) bool {
 }
 
 func (real *RealHardware) LockFms(ctx context.Context, adminPassword string) (string, error) {
-	return NewFms(real.Profile.Fms).Lock(ctx, adminPassword)
+	return NewFms(real.Profile.FmsAccess()).Lock(ctx, adminPassword)
 }
 
 func (real *RealHardware) StationHealth(ctx context.Context) ([]StationHealth, error) {
-	return NewFms(real.Profile.Fms).StationHealth(ctx)
+	return NewFms(real.Profile.FmsAccess()).StationHealth(ctx)
 }
 
 func (real *RealHardware) Neighbors(ctx context.Context) ([]Neighbor, error) {
@@ -362,11 +362,11 @@ func (real *RealHardware) OwnMacs() []string {
 }
 
 func (real *RealHardware) FmsClients(ctx context.Context) (*FmsClients, error) {
-	return NewFms(real.Profile.Fms).Clients(ctx)
+	return NewFms(real.Profile.FmsAccess()).Clients(ctx)
 }
 
 func (real *RealHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
-	return NewFms(real.Profile.Fms).SetAccess(ctx, grants)
+	return NewFms(real.Profile.FmsAccess()).SetAccess(ctx, grants)
 }
 
 // galaxiaServerAddress is the address Galaxia, started with args, listens for driver stations on: 10.0.100.5 unless

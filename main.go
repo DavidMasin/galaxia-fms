@@ -43,6 +43,7 @@ func main() {
 	if !*noWindow && !prepareWindow(*httpPort, *eventDbPath) {
 		return
 	}
+	runAheadOfOthers()
 	if *simulateAccessPoint {
 		network.SimulatedAccessPoint = network.NewSimulatedAccessPoint()
 	}

@@ -107,7 +107,7 @@ func (settings Settings) save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return replaceFile(path, data)
+	return keepFile(path, data)
 }
 
 var notInNames = regexp.MustCompile(`[^a-z0-9]+`)

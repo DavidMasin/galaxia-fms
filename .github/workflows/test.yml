@@ -74,6 +74,14 @@ jobs:
           packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./desktop ./dsctl ./fieldctl"
           go vet -composites=false -hostport=false -structtag=false $packages
           go test $packages
+      - name: Start the camera program, end it by force, put a newer one on
+        shell: pwsh
+        run: |
+          $folder = "$env:RUNNER_TEMP\galaxia-cameras"
+          go build -o "$folder\galaxia-camera.exe" ./cmd/galaxia-camera
+          go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
+          Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
+          ./field-devices/camera/test_start.ps1 $folder
 
   pi:
     name: Camera installer for the Raspberry Pi

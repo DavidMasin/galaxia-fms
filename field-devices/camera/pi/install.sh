@@ -3,9 +3,15 @@
 #   sudo sh install.sh [the first camera's name] [the receiving computer's address]
 # Without an address it finds the receiving computer by itself. Run it again to put a newer version on, and
 #   sudo sh install.sh --back
-# to have the version from before again.
+# to have the version from before again. With --protect in front of the name, the card is protected as well, so that
+# turning the Pi off at any moment does not damage it (see check.sh).
 set -eu
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo: sudo sh install.sh"; exit 1; }
+if [ "$(findmnt -no FSTYPE /)" = overlay ]; then
+	echo "This Pi's card is protected, so nothing new stays on it. First: sudo galaxia-camera-check unprotect"
+	echo "The Pi restarts; then run this again, with --protect in front of the name."
+	exit 1
+fi
 before=/usr/local/share/galaxia-camera-before
 if [ "${1:-}" = --back ]; then
 	[ -f "$before/galaxia-camera" ] || { echo "There is no version from before."; exit 1; }
@@ -16,6 +22,11 @@ if [ "${1:-}" = --back ]; then
 	systemctl enable --now galaxia-camera
 	echo "The version from before runs again."
 	exit 0
+fi
+protect=
+if [ "${1:-}" = --protect ]; then
+	protect=yes
+	shift
 fi
 name=${1:-pi}
 to=${2:-}
@@ -34,6 +45,11 @@ if ! command -v ffmpeg >/dev/null; then
 	echo "Installing ffmpeg (this needs the internet)..."
 	apt-get update
 	apt-get install -y --no-install-recommends ffmpeg
+fi
+if [ -n "$protect" ] && ! command -v overlayroot-chroot >/dev/null; then
+	echo "Installing overlayroot (this needs the internet)..."
+	apt-get update
+	apt-get install -y --no-install-recommends overlayroot
 fi
 
 systemctl stop galaxia-camera 2>/dev/null || true
@@ -95,6 +111,41 @@ OnUnitActiveSec=1min
 [Install]
 WantedBy=timers.target
 UNIT
+# These two are only for a protected card.
+cat > /etc/systemd/system/galaxia-camera-load.service <<UNIT
+[Unit]
+Description=Take the Galaxia cameras' settings from the protected card
+ConditionKernelCommandLine=overlayroot=tmpfs
+RequiresMountsFor=/boot/firmware
+Before=galaxia-camera.service galaxia-camera-started.service galaxia-camera-save.path
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/galaxia-camera-check load
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/galaxia-camera-save.path <<UNIT
+[Unit]
+Description=Notice when the Galaxia cameras' settings change
+ConditionKernelCommandLine=overlayroot=tmpfs
+
+[Path]
+PathChanged=/var/lib/private/galaxia-camera/settings.json
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > /etc/systemd/system/galaxia-camera-save.service <<UNIT
+[Unit]
+Description=Keep the Galaxia cameras' settings on the protected card
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/galaxia-camera-check save
+UNIT
 # The Pi's own watchdog turns it off and on when the whole system hangs. 15 seconds is the most it can do.
 mkdir -p /etc/systemd/system.conf.d /etc/systemd/journald.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=15s\n' > /etc/systemd/system.conf.d/galaxia-camera.conf
@@ -102,10 +153,11 @@ printf '[Manager]\nRuntimeWatchdogSec=15s\n' > /etc/systemd/system.conf.d/galaxi
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=50M\n' > /etc/systemd/journald.conf.d/galaxia-camera.conf
 systemctl daemon-reload
 systemctl restart systemd-journald || true
-systemctl enable galaxia-camera galaxia-camera-started galaxia-camera-check.timer
+systemctl enable galaxia-camera galaxia-camera-started galaxia-camera-check.timer galaxia-camera-load galaxia-camera-save.path
 # Last, as an unfinished installation is begun again only while this program is not there (see the card's user-data).
 mv /usr/local/bin/galaxia-camera.new /usr/local/bin/galaxia-camera
 systemctl start galaxia-camera galaxia-camera-check.timer
 sleep 6
 journalctl -u galaxia-camera -n 8 --no-pager -o cat || true
+[ -z "$protect" ] || galaxia-camera-check protect
 echo "Done. To stop it: sudo systemctl disable --now galaxia-camera"

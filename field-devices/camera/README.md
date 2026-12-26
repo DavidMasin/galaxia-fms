@@ -52,6 +52,14 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 `sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on, and
 `sudo sh galaxia-camera/install.sh --back` brings the one before it back.
 
+**Pulling the plug of a Pi** can damage its card while something is written on it. "Protect the card" in the form (or
+`-protect`) prevents that: once set up, the Pi writes only to its memory. On the card it puts just the cameras' settings when
+they change, a network camera's password among them, and a short note at each start. A Pi that runs already:
+`sudo galaxia-camera-check protect`. To put a newer version on, `sudo galaxia-camera-check unprotect` first, then install it
+with `--protect` in front of the name; each step restarts the Pi. Or make the card again. Of a protected Pi's log only the
+moment when the network went away is kept, in `galaxia-log.txt` on the card. It is off unless chosen, as it was tried on an
+emulated Pi only.
+
 ## More cameras
 
 - **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.

@@ -3264,10 +3264,12 @@ Nothing of this has met the real cameras, a real phone, the real Pi or the field
 
 ## 2026-12-26: The cameras page tested in a browser
 
-CI opens the cameras page in Google Chrome with three simulated cameras (`camera/browser/`, Playwright). It checks that the
+CI opens the cameras page in Google Chrome with simulated cameras (`camera/browser/`, Playwright). It checks that the
 video of each is on the screen and moves; that a camera whose program is ended by force shows as off, with the reason and
 without its last picture, and comes back by itself; that pausing stands still, goes to earlier moments and leads back to
-live; that Stop reaches the follow program, and says in red when it did not; and that Stop is refused from any other origin.
+live; that a camera at a third of its speed is marked with how late it is, also after its video broke off, goes black while
+it is started again and comes back without a mark, with no mark on the others at any time; that Stop reaches the follow
+program, and says in red when it did not; and that Stop is refused from any other origin.
 The follow program is a stand-in that takes every order, so what is refused was refused by the receiver. Each check was seen
 to fail with that part of the page or the receiver broken on purpose. It found no fault in the page. Not covered: real
 cameras, the map, recordings, the stream, other browsers.

@@ -4,7 +4,7 @@
 // It needs Go and ffmpeg, and the follow program must not be running on this computer.
 
 const { expect, test: base } = require("@playwright/test");
-const { CAMERAS, DROPS, Stack } = require("./stack.js");
+const { CAMERAS, DROPS, SLOW, Stack } = require("./stack.js");
 
 const ALL = [...CAMERAS, DROPS];
 const stack = new Stack();
@@ -82,6 +82,54 @@ test("a camera that drops out is shown as off, and comes back by itself", async 
   }
   await expectLive(page, DROPS);
   await expect(page).toHaveTitle("Field cameras");
+});
+
+test("a camera that falls behind is marked late, and the healthy ones beside it are not", async ({ cameras: page }) => {
+  test.skip(process.platform === "win32", "the slow computer's ffmpeg is a shell script");
+  // Looks at the healthy tiles ten times a second, all along.
+  await page.evaluate(healthy => {
+    window.wronglyMarked = [];
+    setInterval(() => {
+      for (const tile of document.querySelectorAll("#cameras .tile")) {
+        const name = tile.querySelector(".name").textContent, late = tile.querySelector(".late:not([hidden])");
+        if (healthy.includes(name) && (tile.classList.contains("behind") || late)) {
+          window.wronglyMarked.push(`${name}: ${late?.textContent}`);
+        }
+      }
+    }, 100);
+  }, ALL);
+  const slow = tile(page, SLOW), late = slow.locator(".late"), problems = page.locator("#problems");
+  try {
+    stack.plugInSlow();
+    // It goes on sending, and its picture moves. Only the mark says that this is not the field now.
+    await expect(late).toHaveText(/^\d+(\.\d)? s late$/);
+    await expect(slow).toHaveClass(/\bbehind\b/);
+    await expect(slow.locator(".stage")).toHaveCSS("filter", /grayscale.*brightness/);
+    await expect(slow.locator("video")).toBeVisible();
+    await expect(problems).toContainText(`${SLOW}: `);
+    // The number follows it.
+    await expect.poll(async () => parseFloat(await late.textContent())).toBeGreaterThan(3);
+
+    // The video breaks off as the camera is stopped. Its last picture is as old as the video was, or older.
+    await expect(late).toHaveText(/^At least ([3-9]|\d\d)(\.\d)? s late$/);
+    await expect(slow).toHaveClass(/\bbehind\b/);
+
+    // Then there is nothing to show, rather than an old picture.
+    await expect(slow.locator(".off b")).toHaveText("Starting again");
+    await expect(slow.locator(".off")).toBeVisible();
+    await expect(slow.locator(".off span")).toContainText("came too late");
+    expect(await pixels(page, SLOW)).toBeNull();
+    await expect(late).toBeHidden();
+
+    // Started again it is back at now, with no mark left on it.
+    await expectLive(page, SLOW);
+    expect(await page.evaluate(() => window.wronglyMarked)).toEqual([]);
+    await expect(late).toBeHidden();
+    await expect(slow).not.toHaveClass(/\bbehind\b/);
+  } finally {
+    await stack.removeSlow();
+  }
+  await expect(slow).toHaveCount(0);
 });
 
 test("looking back shows what was, and leads back to live", async ({ cameras: page }) => {

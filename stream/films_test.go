@@ -36,6 +36,9 @@ func TestPlanFilm(t *testing.T) {
 	assert.Equal(t, []cut{{0, 16, 26}, {0, 56, 63}, {0, 145, 150}}, planFilm(one, activityLog{}),
 		"without knowing the movement")
 
+	early := testRecording(t, `{"at": -2, "kind": "marked"}, {"at": 40, "kind": "score"}, {"at": 90, "kind": "score"}`)
+	assert.Equal(t, cut{0, 0, 3}, planFilm(early, activityLog{})[0])
+
 	one.Cameras[0].Seconds = 30 // The camera went off.
 	assert.Equal(t, []cut{{0, 16, 26}, {1, 56, 63}, {1, 145, 150}}, planFilm(one, activityLog{}))
 	one.Cameras[0].File, one.Cameras[1].File = "", ""

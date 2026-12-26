@@ -105,8 +105,9 @@ func planFilm(recording recording, activity activityLog) []cut {
 	}
 	moments := []float64{}
 	for _, mark := range recording.Marks {
-		if mark.Kind != "phase" && mark.At >= 0 && mark.At <= recording.Seconds {
-			moments = append(moments, mark.At)
+		// A mark that a person sets is put a little before their press, which can be before the recording.
+		if mark.Kind != "phase" && mark.At > -filmLead && mark.At <= recording.Seconds {
+			moments = append(moments, max(0, mark.At))
 		}
 	}
 	if len(moments) < 3 {
@@ -392,7 +393,7 @@ func (studio *Studio) saveFilmsDone(done []string) {
 	}
 	data, err := json.Marshal(done)
 	if err == nil {
-		err = os.WriteFile(studio.filmsFile(), data, 0o600)
+		err = keepFile(studio.filmsFile(), data)
 	}
 	if err != nil {
 		log.Printf("Could not keep which films are made: %v", err)

@@ -98,7 +98,7 @@ robot. This only reads the follow program's status, and never sends it anything.
 
 With **Make a short film of each match** (under **Match**, off at first) every match leaves a film of up to 90 seconds
 in
-`Videos\Galaxia films`. It shows the seconds around each score, foul and stop, taken from the cameras' own recordings,
+`Videos\Galaxia films`. It shows the seconds around each score, foul, stop and marked moment, taken from the cameras' own recordings,
 each from the camera with the most movement at that moment. A practice run without a score shows its liveliest moments.
 The camera program has to record the matches for this, which its page shows. There is no sound, and nothing is uploaded: the films stay on that computer until somebody moves them.
 

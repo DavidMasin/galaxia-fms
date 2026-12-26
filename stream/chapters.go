@@ -49,7 +49,7 @@ func readChapters(settings string) (chapters streamChapters) {
 func (chapters streamChapters) save(settings string) {
 	data, err := json.Marshal(chapters)
 	if err == nil {
-		err = os.WriteFile(chaptersFile(settings), data, 0o600)
+		err = keepFile(chaptersFile(settings), data)
 	}
 	if err != nil {
 		log.Printf("Could not keep the chapters: %v", err)

@@ -10,18 +10,20 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
 // fakeVideo plays an ffmpeg that works: a picture ten times a second, and a video of 2 MB a second to that address. It
-// ends when nobody takes them.
-func fakeVideo(address string) {
+// ends when nobody takes them. When it is slow, it takes three seconds for one second of video.
+func fakeVideo(address string, slow bool) {
 	connection, err := net.Dial("tcp", address)
 	if err != nil {
 		os.Exit(1)
@@ -39,6 +41,9 @@ func fakeVideo(address string) {
 		}
 		_, err = connection.Write(video.add([]frame{{at: uint64(i) * 20_000, key: i%50 == 0, data: make([]byte, 40_000)}}))
 		time.Sleep(20 * time.Millisecond)
+		if slow {
+			time.Sleep(40 * time.Millisecond)
+		}
 	}
 	os.Exit(1)
 }
@@ -300,4 +305,49 @@ func TestBadDay(t *testing.T) {
 		_ = file.Close()
 		assert.Nil(t, err, path)
 	}
+}
+
+// TestSlowComputer has an ffmpeg that gets a third of the time it needs. Its pictures keep coming, but later and later.
+func TestSlowComputer(t *testing.T) {
+	t.Setenv("GALAXIA_FAKE_FFMPEG", "slow")
+	sender := &Sender{Name: "slow", FFmpeg: os.Args[0], Rate: 30, Source: Source{Kind: KindSimulated, ID: "0"}}
+	began := time.Now()
+	count, err := sender.capture(context.Background(), input{}, nil, &watch{})
+	assert.ErrorIs(t, err, errBehind)
+	assert.Greater(t, count, 10)
+	assert.Less(t, time.Since(began), 14*time.Second)
+	state, problem := explain(sender.Source, err)
+	assert.Equal(t, StateStarting, state)
+	assert.Contains(t, problem, "too much to do")
+}
+
+// TestSlowNetwork lets a tenth of the video through. What comes in may not get later and later.
+func TestSlowNetwork(t *testing.T) {
+	t.Setenv("GALAXIA_FAKE_FFMPEG", "video")
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	server := httptest.NewServer(receiver)
+	defer server.Close()
+	network := newBadNetwork(t, strings.TrimPrefix(server.URL, "http://"))
+	defer network.listener.Close()
+	defer network.cut()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sender := &Sender{Name: "far", FFmpeg: os.Args[0], Rate: 30, Source: Source{Kind: KindSimulated, ID: "0"},
+		Servers: []string{network.listener.Addr().String()}}
+	go sender.Run(ctx)
+	time.Sleep(5 * time.Second)
+	network.set(false, 80*time.Millisecond)
+	latest := time.Duration(0)
+	for range 200 {
+		time.Sleep(100 * time.Millisecond)
+		receiver.mutex.Lock()
+		if feed := receiver.feeds["far"]; feed != nil {
+			latest = max(latest, feed.clock.late)
+		}
+		receiver.mutex.Unlock()
+	}
+	t.Logf("at most %.1f s late", latest.Seconds())
+	assert.Greater(t, latest, time.Second)
+	assert.Less(t, latest, 10*time.Second)
 }

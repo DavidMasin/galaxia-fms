@@ -1,9 +1,11 @@
 """The cameras: their live video, and where on the floor a point in a picture is."""
 
+import datetime
 import json
 import pathlib
 import threading
 import time
+import urllib.request
 
 import numpy as np
 
@@ -56,14 +58,51 @@ def load_cameras(path):
             for name, c in data["cameras"].items()}
 
 
+class Times(threading.Thread):
+    """When the pictures were taken. The receiver works out for each camera when the time 0 in its video was. An older
+    receiver does not say it; then nothing is known here, and a picture counts from when it came."""
+
+    OLDEST = 5.0  # Seconds. A picture that seems older belongs to another video than the 0 that is known.
+
+    def __init__(self, server):
+        super().__init__(daemon=True)
+        self.address = f"http://{server}/cameras.json"
+        self.zeros = {}  # Camera -> when the time 0 in its video was, on this computer's monotonic clock.
+
+    def run(self):
+        # The receiver is on this computer, so a proxy that Windows knows of has no part in it.
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        while True:
+            try:
+                with opener.open(self.address, timeout=2) as answer:
+                    self.learn(json.load(answer), time.monotonic(), time.time())
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass  # What is known stays right for as long as the same video goes on.
+            time.sleep(1)
+
+    def learn(self, answer, now, clock):
+        """now and clock: the same moment on the monotonic clock and on the one that people read."""
+        for camera in answer["cameras"]:
+            if zero := camera.get("video_zero"):
+                self.zeros[camera["name"]] = now - (clock - datetime.datetime.fromisoformat(zero).timestamp())
+
+    def taken(self, name, came, at):
+        """When a picture was taken that came just now and has the time at in its video. Without knowing: when it came."""
+        zero = self.zeros.get(name)
+        if zero is None or at is None:
+            return came
+        # After a camera began again, the old 0 is here for up to two seconds more.
+        return zero + at if 0 <= came - (zero + at) <= self.OLDEST else came
+
+
 class Video(threading.Thread):
     """Reads one camera's live video from galaxia-camera and keeps only the newest picture."""
 
-    def __init__(self, name, server):
+    def __init__(self, name, server, times):
         super().__init__(daemon=True)
-        self.name_, self.address = name, f"http://{server}/video/{name}"
+        self.name_, self.address, self.times = name, f"http://{server}/video/{name}", times
         self.lock = threading.Lock()
-        self.newest = None  # (time it came, picture)
+        self.newest = None  # (time it came, picture, time it was taken)
 
     def latest(self):
         with self.lock:
@@ -80,8 +119,9 @@ class Video(threading.Thread):
                     video.streams.video[0].thread_type = "NONE"
                     for frame in video.decode(video=0):
                         picture = frame.to_ndarray(format="bgr24")
+                        came = time.monotonic()
                         with self.lock:
-                            self.newest = (time.monotonic(), picture)
+                            self.newest = (came, picture, self.times.taken(self.name_, came, frame.time))
             except (av.error.FFmpegError, OSError, IndexError):
                 pass
             time.sleep(1)

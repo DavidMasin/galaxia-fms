@@ -108,6 +108,7 @@ class Sight:
     """One person, as one or more cameras see them at about the same time."""
     place: np.ndarray  # On the floor.
     views: list  # [(camera, points, scores)]
+    taken: float = 0.0  # When its pictures were taken.
     height: float = 1.72
     arms: tuple = field(default_factory=lambda: (Arm(), Arm()))
 
@@ -137,21 +138,24 @@ def body_height(camera, points, scores, place):
     return height if 1.2 < height < 2.2 else None
 
 
-def join_views(found, height=1.72):
-    """Joins the people that several cameras see. found: [(camera, points, scores)]."""
+def join_views(found, height=1.72, now=0.0, taken=None):
+    """Joins the people that several cameras see. found: [(camera, points, scores)]. taken: camera name -> when its
+    picture was taken; now for the others."""
     sights = []
     for camera, points, scores in found:
         place = standing_place(camera, points, scores, height)
         if place is None:
             continue
+        when = (taken or {}).get(camera.name, now)
         near = [s for s in sights if np.linalg.norm(s.place - place) < 0.7 and
                 all(view[0].name != camera.name for view in s.views)]
         if near:
             sight = min(near, key=lambda s: np.linalg.norm(s.place - place))
             sight.place = (sight.place * len(sight.views) + place) / (len(sight.views) + 1)
+            sight.taken = (sight.taken * len(sight.views) + when) / (len(sight.views) + 1)
             sight.views.append((camera, points, scores))
         else:
-            sights.append(Sight(place, [(camera, points, scores)]))
+            sights.append(Sight(place, [(camera, points, scores)], when))
     return sights
 
 
@@ -310,8 +314,9 @@ def facing(views, height):
 class Person:
     """Someone followed from picture to picture."""
 
-    def __init__(self, number, now, place):
+    def __init__(self, number, now, place, taken=None):
         self.number, self.seen, self.place, self.speed = number, now, np.asarray(place, float), np.zeros(2)
+        self.taken = now if taken is None else taken  # When they were at that place: before now, as pictures come late.
         self.height, self.sight = 1.72, None
         self.ups = []  # [(time, how many hands are up)]
         self.answered = False  # What the raised hand says is done with. It counts again after it has come down.
@@ -320,10 +325,15 @@ class Person:
         self.used = False  # What the arm says now is done with. It counts again after it has come down.
 
     def update(self, now, sight):
-        passed = max(now - self.seen, 1e-3)
-        ahead = self.place + self.speed * passed
-        self.place = ahead + 0.6 * (sight.place - ahead)
-        self.speed = np.clip(self.speed + 0.25 * (sight.place - ahead) / max(passed, 0.05), -3, 3)
+        passed = sight.taken - self.taken
+        if passed >= 0:
+            ahead = self.place + self.speed * passed
+            self.place = ahead + 0.6 * (sight.place - ahead)
+            self.speed = np.clip(self.speed + 0.25 * (sight.place - ahead) / max(passed, 0.05), -3, 3)
+            self.taken = sight.taken
+        else:
+            # Another camera's picture, taken before the last one was: it says where they were then.
+            self.place = self.place + 0.6 * (sight.place - self.at(sight.taken))
         self.seen, self.sight = now, sight
         heights = [h for view in sight.views if (h := body_height(*view, sight.place)) is not None]
         if heights:
@@ -340,9 +350,15 @@ class Person:
         if not self.aims:
             self.used = False
 
+    @property
+    def pace(self):
+        """Their speed, without the trembling of someone who stands."""
+        fast = np.linalg.norm(self.speed)
+        return self.speed * np.clip((fast - 0.15) / 0.25, 0, 1)
+
     def at(self, now):
-        """Where they are now, a little ahead of the last picture."""
-        return self.place + self.speed * min(max(now - self.seen, 0), 0.5)
+        """Where they are now, a little ahead of the last picture, or where they were a moment before it."""
+        return self.place + self.pace * np.clip(now - self.taken, -0.5, 0.5)
 
     def hand_up(self, now, hold=0.8):
         """One hand held up. A picture now and then in which it is missed does not matter."""
@@ -383,10 +399,11 @@ class People:
     def __init__(self):
         self.all, self.count = [], 0
 
-    def update(self, now, found):
-        """found: [(camera, points, scores)] from pictures taken at about this time."""
-        sights = join_views(found)
-        pairs = sorted(((np.linalg.norm(person.at(now) - sight.place), i, j) for i, person in enumerate(self.all)
+    def update(self, now, found, taken=None):
+        """found: [(camera, points, scores)] from pictures that came at about this time. taken: camera name -> when its
+        picture was taken, where that is known."""
+        sights = join_views(found, now=now, taken=taken)
+        pairs = sorted(((np.linalg.norm(person.at(sight.taken) - sight.place), i, j) for i, person in enumerate(self.all)
                         for j, sight in enumerate(sights)), key=lambda pair: pair[0])
         people, taken = set(), set()
         for distance, i, j in pairs:
@@ -399,7 +416,7 @@ class People:
         for j, sight in enumerate(sights):
             if j not in taken:
                 self.count += 1
-                person = Person(self.count, now, sight.place)
+                person = Person(self.count, now, sight.place, sight.taken)
                 person.update(now, sight)
                 self.all.append(person)
         self.all = [person for person in self.all if now - person.seen < 3]

@@ -38,6 +38,11 @@ stops when it loses the person, the robot, a camera or the connection. It stays 
    *Field map* on that page (`http://localhost:8794/map`) shows everybody live on your own drawing of the field. Give it
    the drawing once: *Copy map as JSON* in the drawing app, then *Change the drawing* here. The cameras tie the two
    together, so at least two of them have to be on the drawing under the same names.
+   Pictures come late, by a quarter of a second or so. The camera program says when each was taken, and the map shows
+   people where they are by now, at the speed they walk. So a dot runs on for about half a second when somebody stops
+   at once. `late` in `http://localhost:8794/status.json` has how late each camera's pictures are, in seconds, without
+   what the camera itself needs; a camera that is missing there counts from when its pictures came, as it is with an
+   older camera program.
 4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
    the program started is **not** seen as being in the way, so leave it out. What is put down later is in the way for as
    long as it is there. After you clear something off the floor, start the program again, so that it learns the floor.
@@ -86,7 +91,7 @@ Saving an area makes the file. `receiver`, `positions`, `robot` (its address), `
 
 | File | |
 |------|-|
-| `view.py` | The live video, and where a point in a picture is on the floor |
+| `view.py` | The live video, when each picture was taken, and where a point in a picture is on the floor |
 | `people.py` | YOLOX finds people, RTMPose their body points; places, raised hands, pointing |
 | `robot.py` | What moves in front of the empty floor, matched with the robot's odometry |
 | `drive.py` | Where to drive, and everything that holds it back |

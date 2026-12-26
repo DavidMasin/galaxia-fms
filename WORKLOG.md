@@ -3233,3 +3233,15 @@ that was dead after a pulled cable, for as long as the system went on trying; no
 the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
 now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
 Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
+
+## 2026-12-26: The live map without the pictures' delay
+
+David found the live map laggy. The follow program counted a picture from when it came. Now `Times` in view.py takes
+`video_zero` from the camera program's `/cameras.json`, so each picture has the time it was taken. A person's place and
+speed go by that time, also with cameras that are not equally late, and the map draws them on to now (`Person.at`, and
+`map.html` between two answers). The robot's place uses the time too: what it learns for each camera (`Finder.lag`) is
+then only what the camera itself needs. Gestures, the stops and "is this camera still there" go by when pictures come,
+as before. In a browser, with somebody pretended who walks 1.2 m/s and pictures 0.25 s late, the dot was 0.02 m off
+instead of 0.49 m; when they stop at once it runs on by up to 0.6 m for half a second. Tried with simulated cameras
+only. Seen on the way, not changed: arms are read from the pictures that come together, so with one camera 0.1 to 0.2 s
+later than the other, pointing is missed more often.

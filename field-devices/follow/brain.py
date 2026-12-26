@@ -18,6 +18,7 @@ class Brain:
         self.people, self.finder, self.driver = People(), Finder(), drive.Driver(area, limits)
         self.finder.radius, self.finder.reach = self.driver.limits.radius, self.driver.limits.reach
         self.things, self.pictures = {}, {}  # Camera -> its things; -> when its last picture came.
+        self.late = {}  # Camera -> how old its last picture was when it came, where that is known.
         self.leader, self.leader_place = None, None
         self.held, self.odometry_at = False, -np.inf
         self.elevator, self.elevator_count = "", 0
@@ -30,12 +31,18 @@ class Brain:
         self.odometry_at, self.held = now, held
         self.finder.odometry(now, x, y, turn)
 
-    def saw(self, now, found, things):
-        """found: [(camera, points, scores)] of all cameras; things: camera name -> what Things gave."""
-        self.people.update(now, found)
+    def saw(self, now, found, things, taken=None):
+        """found: [(camera, points, scores)] of all cameras; things: camera name -> what Things gave; taken: camera name
+        -> when its picture was taken, where that is known. Gestures, and whether a camera or a person is still there,
+        go by now, when the pictures came. Only places go by when they were taken."""
+        taken = taken or {}
+        self.people.update(now, found, taken)
         for name, those in things.items():
             self.pictures[name] = now
-            self.things[name] = self.finder.things(now, name, those)
+            self.late.pop(name, None)
+            if name in taken:
+                self.late[name] = now - taken[name]
+            self.things[name] = self.finder.things(now, name, those, taken.get(name))
         self.gestures(now)
 
     def heard(self, now, command):

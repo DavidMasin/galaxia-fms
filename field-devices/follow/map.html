@@ -113,8 +113,10 @@
       if (age > 1500) { dots.delete(number); continue; }
       // Glides to the newest place: pictures come a few times a second, the screen draws 60.
       const step = 1 - Math.exp(-(now - dot.drawn) / 60);
+      // Where they are by now: on at their speed since the answer came, and by what the gliding stays behind.
+      const since = (Math.min(now - dot.seen, 250) + 60) / 1000;
       dot.drawn = now;
-      dot.at = dot.at.map((v, i) => v + (dot.to[i] - v) * step);
+      dot.at = dot.at.map((v, i) => v + (dot.to[i] + dot.speed[i] * since - v) * step);
       if (!dot.way.length || Math.hypot(dot.at[0] - dot.way.at(-1).x, dot.at[1] - dot.way.at(-1).y) > .08) {
         dot.way.push({ x: dot.at[0], y: dot.at[1], when: now });
       }
@@ -153,8 +155,9 @@
       const fit = field && toDrawing();
       if (fit) for (const person of status.people) {
         const to = fit.put(person.place), old = dots.get(person.number);
-        if (old) Object.assign(old, { to, seen: came, leader: person.leader });
-        else dots.set(person.number, { at: to, to, seen: came, drawn: came, leader: person.leader, way: [] });
+        const next = fit.put(person.place.map((v, i) => v + person.speed[i])), speed = next.map((v, i) => v - to[i]);
+        if (old) Object.assign(old, { to, speed, seen: came, leader: person.leader });
+        else dots.set(person.number, { at: to, to, speed, seen: came, drawn: came, leader: person.leader, way: [] });
       }
     } catch { }
     $("says").textContent = say();

@@ -161,9 +161,10 @@ class Tile {
     }
     // Pictures say nothing about their age. They come from the same program as the video, so they are as late as it was,
     // also for the seconds after it broke off and before the camera is started again.
+    // They come once a second, so a second is nothing to warn about.
     const quiet = now - Date.parse(camera.last_seen) - 1500;
     const before = this.measured && now - this.measured.at < 10000 ? this.measured.ms : 0;
-    return { ms: Math.max(camera.late_ms || 0, quiet || 0, before), least: true };
+    return { ms: Math.max((camera.late_ms || 0) - 1000, quiet || 0, before), least: true };
   }
 
   update(camera, number) {
@@ -206,7 +207,9 @@ class Tile {
     this.facts.classList.toggle("trouble", !!trouble);
     if (!camera.live) {
       const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
-      const title = camera.state === "off" ? "Turned off" : camera.state === "starting" ? camera.problem ? "Starting again" : "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
+      // Also when it goes on sending: a picture this old is hidden, or somebody takes it for the field now.
+      const tooOld = camera.late_ms > 3000 && !/started again/.test(camera.problem);
+      const title = camera.state === "off" ? "Turned off" : tooOld ? `${Math.round(camera.late_ms / 1000)} s late` : camera.state === "starting" ? camera.problem ? "Starting again" : "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
       const what = camera.problem || (camera.state ? "" : "Check that its computer is on and its USB cable is in.");
       this.off.replaceChildren(make("b", {}, title), make("span", {}, what));
     }

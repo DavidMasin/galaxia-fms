@@ -3233,7 +3233,7 @@ under it. Each restart kept the players of the removed cameras, as their frame c
 A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
 program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
 there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
-tile and at the top, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+tile and at the top, and from 3 seconds on the picture is hidden, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
 
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 

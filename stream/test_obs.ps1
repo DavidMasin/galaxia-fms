@@ -35,8 +35,8 @@ function Order([hashtable]$order) {
 function Start-Program([string]$name, [string[]]$options) {
     $more = if ($options) { @{ ArgumentList = $options } } else { @{} }
     # An input that is a pipe would mean that the camera program started it.
-    Set-Content "$Results\nothing.txt" '' -NoNewline
-    Start-Process "$Programs\$name.exe" @more -PassThru -NoNewWindow -RedirectStandardInput "$Results\nothing.txt" `
+    Set-Content "$Results\$name-input.txt" '' -NoNewline
+    Start-Process "$Programs\$name.exe" @more -PassThru -NoNewWindow -RedirectStandardInput "$Results\$name-input.txt" `
         -RedirectStandardOutput "$Results\$name-output.txt" -RedirectStandardError "$Results\$name.txt"
 }
 

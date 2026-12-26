@@ -3216,3 +3216,9 @@ holds a lock and returns its own list; the search for screens had the same fault
 before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
 app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
 does not run it.
+
+## 2026-12-26: A page that had just connected could miss a message
+
+`HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
+score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
+The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.

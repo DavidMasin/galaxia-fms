@@ -814,6 +814,7 @@ func outputRoots(game *gamedef.Game, stations []string, perAlliance bool) map[st
 	roots["volunteers"] = rules.BoolShape
 	roots["start_gate"] = rules.Obj(map[string]*rules.Shape{"on": rules.BoolShape, "pressed": rules.BoolShape})
 	roots["fault"] = rules.BoolShape
+	roots["inputs"] = inputsShape
 	return roots
 }
 

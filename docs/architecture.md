@@ -883,6 +883,15 @@ opens a port; `LoadSettings` configures the manager and restarts the broker if i
   access change.
 - The PLC is read on the arena goroutine (`UpdatePlc`), where the arena reads it anyway.
 
+### Moving parts and borrowed outputs
+
+`device/motion.go`. A device keeps two commands per output: `base`, what the binding or claimant that drives it wants,
+and `outputs`, what is in force. `sendOutput` records the first; `applyOutput` works out the second and is the only
+place that sends it. What is asked of a channel is a person's hand (`HoldMoving`) first, then what borrowed it
+(`BorrowOutput`, on top of its driver until `ReturnOutput`), then `base`. `guard` then keeps a moving part still when it
+must be. The arena reports what stops all movement on every pass (`Arena.updateMotionStop`), right after
+`handlePlcInputOutput`; this path runs no expression and touches no database.
+
 ### A replaced database
 
 Restoring a backup gives the manager another database while devices are connected and a match may be loaded.

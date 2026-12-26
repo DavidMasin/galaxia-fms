@@ -104,6 +104,9 @@ func (m *Manager) Online(transport, deviceID, remote string) {
 		// The transport saw a new connection before it saw the old one go: the device lost its connection.
 		m.latchDeviceFaults(deviceID, "it reconnected, so its connection had dropped")
 	}
+	if dev.presence[transport] != nil {
+		m.tripMoving(deviceID, "its device lost the connection while it was moving")
+	}
 	dev.presence[transport] = &Presence{Remote: remote, Since: now}
 	dev.hbTime = now
 	dev.record.LastSeen = now.UTC()
@@ -127,6 +130,7 @@ func (m *Manager) Offline(transport, deviceID string) {
 	dev.record.LastSeen = now.UTC()
 	m.persist(deviceID)
 	m.releaseInputs(deviceID, now)
+	m.tripMoving(deviceID, "its device lost the connection while it was moving")
 	if dev.approved() && !dev.reconnectingAfterApproval(now) {
 		m.latchDeviceFaults(deviceID, "it disconnected")
 	}
@@ -249,6 +253,9 @@ func (m *Manager) Outputs() []OutputCommand {
 			continue
 		}
 		for _, channel := range sortedKeys(dev.outputs) {
+			if !m.replayable(ChannelRef{Device: id, Channel: channel}) {
+				continue
+			}
 			output := OutputCommand{Device: id, Channel: channel, Command: dev.outputs[channel].Clone()}
 			outputs = append(outputs, output)
 		}
@@ -263,6 +270,9 @@ func (m *Manager) OutputsOf(deviceID string) map[string]*Command {
 	outputs := make(map[string]*Command)
 	if dev := m.devices[deviceID]; dev != nil && !dev.builtIn {
 		for channel, command := range dev.outputs {
+			if !m.replayable(ChannelRef{Device: deviceID, Channel: channel}) {
+				continue
+			}
 			outputs[channel] = command.Clone()
 		}
 	}

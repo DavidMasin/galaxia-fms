@@ -80,7 +80,7 @@ func (m *Manager) TestOutput(ref ChannelRef, command *Command) error {
 	} else {
 		m.claims[ref] = ManualOutputOwner
 	}
-	if command.Transient || !command.Equal(m.devices[ref.Device].outputs[ref.Channel]) {
+	if command.Transient || !command.Equal(m.devices[ref.Device].base[ref.Channel]) {
 		m.sendOutput(ref.Device, ref.Channel, command)
 	}
 	return nil
@@ -94,7 +94,7 @@ func (m *Manager) EndOutputTest(ref ChannelRef) error {
 		return fmt.Errorf("output %s is not being tested", ref)
 	}
 	delete(m.claims, ref)
-	if dev := m.devices[ref.Device]; dev != nil && dev.outputs[ref.Channel] != nil {
+	if dev := m.devices[ref.Device]; dev != nil && dev.base[ref.Channel] != nil {
 		m.sendOutput(ref.Device, ref.Channel, nil)
 	}
 	// A binding set loaded while the channel was under test could not drive it; now it can.
@@ -117,6 +117,12 @@ func (m *Manager) testableOutput(ref ChannelRef) (*Channel, error) {
 	channel := dev.manifest.Channel(ref.Channel)
 	if channel == nil || channel.Dir != DirOut {
 		return nil, fmt.Errorf("device %q has no output channel %q", ref.Device, ref.Channel)
+	}
+	if _, moving := m.movingPart(ref); moving {
+		return nil, fmt.Errorf(
+			"output %s is a moving part; move it with its button on the Field control page, which stops when you let go",
+			ref,
+		)
 	}
 	for _, output := range m.source.Outputs {
 		if output.Device == ref.Device && output.Channel == ref.Channel {

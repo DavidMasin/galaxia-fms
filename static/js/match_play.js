@@ -247,7 +247,6 @@ const handleArenaStatus = function (data) {
   // Update the team status view.
   $.each(data.AllianceStations, function (station, stationStatus) {
     const wifiStatus = stationStatus.WifiStatus;
-    $("#status" + station + " .radio-status").text(wifiStatus.TeamId || "");
 
     if (stationStatus.DsConn) {
       // Format the driver station status box.
@@ -265,10 +264,11 @@ const handleArenaStatus = function (data) {
       const robotOkay = dsConn.BatteryVoltage > lowBatteryThreshold && dsConn.RobotLinked;
       $("#status" + station + " .robot-status").attr("data-status-ok", robotOkay);
       if (stationStatus.DsConn.SecondsSinceLastRobotLink > 1 && stationStatus.DsConn.SecondsSinceLastRobotLink < 1000) {
-        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed());
+        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed() + " s");
       } else {
         // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
-        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" : "-");
+        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" :
+          dsConn.RobotLinked ? "-" : "No link");
       }
     } else {
       $("#status" + station + " .ds-status").attr("data-status-ok", "").text("");
@@ -287,7 +287,8 @@ const handleArenaStatus = function (data) {
         radioStatus = 1;
       }
     }
-    $(`#status${station} .radio-status`).attr("data-status-ternary", radioStatus);
+    $(`#status${station} .radio-status`).attr("data-status-ternary", radioStatus)
+      .text(wifiStatus.TeamId || (expectedTeamId > 0 ? "Not set" : ""));
 
     $("#status" + station + " .bypass-status").attr("data-bypassed", stationStatus.Bypass && !stationStatus.EStop);
     if (stationStatus.EStop) {
@@ -301,7 +302,7 @@ const handleArenaStatus = function (data) {
       $("#status" + station + " .bypass-status").text("Bypassed");
     } else {
       $("#status" + station + " .bypass-status").attr("data-status-ok", true);
-      $("#status" + station + " .bypass-status").text("In play");
+      $("#status" + station + " .bypass-status").text("Bypass");
     }
   });
 

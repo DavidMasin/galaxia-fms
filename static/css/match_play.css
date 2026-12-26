@@ -103,6 +103,9 @@
 .match-hint[data-ready="true"] {
   color: var(--gx-green);
 }
+#abortMatch:disabled .bi {
+  display: none;
+}
 .match-actions {
   display: flex;
   flex-wrap: wrap;
@@ -199,6 +202,20 @@
 .station-row [data-status-ternary="1"]:not(:empty) {
   background-color: var(--gx-amber);
 }
+/* A shape beside the colour, where there is room for it. */
+@media (min-width: 768px) {
+  .station-row :is(.ds-status, .robot-status)[data-status-ok="true"]::before,
+  .station-row .radio-status[data-status-ternary="2"]:not(:empty)::before {
+    content: "\2713\00a0";
+  }
+  .station-row :is(.ds-status, .robot-status)[data-status-ok="false"]:not(:empty)::before,
+  .station-row .radio-status[data-status-ternary="0"]:not(:empty)::before {
+    content: "\2715\00a0";
+  }
+  .station-row .radio-status[data-status-ternary="1"]:not(:empty)::before {
+    content: "\2026\00a0";
+  }
+}
 /* The bypass is a button: a plain one while the station plays. */
 .station-row .bypass-status[data-status-ok="true"] {
   color: var(--gx-text);
@@ -282,6 +299,24 @@
 @media (max-width: 767.98px) {
   .station-panels {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Narrow enough that "No link" and "Bypassed" fit whole at 360 px. */
+  .station-panel {
+    padding: 10px 8px;
+  }
+  .station-row, .station-headings {
+    grid-template-columns: 20px 56px repeat(3, minmax(0, 1fr)) 64px;
+    gap: 4px;
+  }
+  .station-row .station-check {
+    width: 20px;
+  }
+  .station-row .team-number {
+    padding: 0 2px;
+    font-size: 1rem;
+  }
+  .station-row .ds-status, .station-row .radio-status, .station-row .robot-status, .station-row .bypass-status {
+    font-size: 0.75rem;
   }
   .match-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));

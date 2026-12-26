@@ -51,7 +51,8 @@ const renderHomeField = function () {
   });
   const scores = homeLive && homeLive.score ? homeLive.score.alliances || {} : {};
   const container = $("#homeAlliances").empty();
-  GameView.alliances().forEach(function (alliance, index) {
+  // The second alliance is at the left, as on Match Play.
+  GameView.alliances().map((alliance, index) => ({alliance, index})).reverse().forEach(function ({alliance, index}) {
     const box = $("<div class='home-alliance'></div>").attr("data-side", index);
     const list = $("<ul class='home-robots'></ul>").attr("aria-label", alliance.name).appendTo(box);
     // Stations are named R1 to R3 and B1 to B3 whatever the game calls its first and second alliance.

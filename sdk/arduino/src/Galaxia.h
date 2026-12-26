@@ -17,12 +17,14 @@
 #include <Client.h>
 #include <IPAddress.h>
 #include <MQTT.h>
+#include <esp_timer.h>
 #include <functional>
 
+#include "GalaxiaGuard.h"
 #include "GalaxiaLed.h"
 #include "GalaxiaSchedule.h"
 
-#define GALAXIA_SDK_VERSION "0.1.0"
+#define GALAXIA_SDK_VERSION "0.2.0"
 
 #ifndef GALAXIA_MAX_CHANNELS
 #define GALAXIA_MAX_CHANNELS 24
@@ -53,6 +55,7 @@ struct FieldState {
   float matchRemaining = NAN;
   uint8_t scoreCount = 0;
   Score scores[4];
+  int64_t t0 = 0;  // while counting down: when the match starts, on the FMS clock (fieldTimeMs)
   uint32_t receivedMs = 0;
 
   bool running() const { return strcmp(state, "running") == 0; }
@@ -92,7 +95,30 @@ class Channel {
   virtual void identify(uint32_t now) { (void)now; }
   // Safety channels: 0 or 1 for the heartbeat; -1 for every other channel.
   virtual int safetyState() const { return -1; }
+  // Outputs, when the FMS is gone or back (see "Without the FMS" in sdk/README.md):
+  // the connection was lost a moment ago; the FMS has been silent for long enough to give up on it; it is heard again
+  // on the same connection; a new connection was made, and what the output shows is not confirmed yet; time is up for
+  // the FMS to confirm it.
+  virtual void linkLost() {}
+  virtual void fmsGone() {}
+  virtual void fmsBack() {}
+  virtual void expectConfirmation() {}
+  virtual void dropUnconfirmed() {}
+  // Called every 10 ms from a timer of its own, so that a part that moves stops even if the sketch hangs.
+  virtual void guard(uint32_t now) { (void)now; }
+  virtual OutputLimits* limits() { return nullptr; }
+  // A command of a test, which must not replace what the FMS wants; and its end.
+  virtual void attempt(JsonObjectConst command) { (void)command; }
+  virtual void endAttempt() {}
+  virtual bool allow(std::function<bool()> allowed) {
+    (void)allowed;
+    return false;
+  }
+  // What the channel reads or shows now, for a page that tests the board on its own.
+  virtual void report(JsonVariant out) const { (void)out; }
 
+  const char* job = nullptr;       // what the channel is for, preselected on the FMS (docs/devices.md)
+  bool keepOffline = false;        // an output that keeps its last command while the FMS is gone
   bool deferred = false;
   char* unit = nullptr;
   bool hasMin = false;
@@ -117,6 +143,7 @@ class CounterChannel : public Channel {
   void republish() override;
   void increment(uint32_t n);
   uint32_t total() const { return isrCount_ + manual_; }
+  void report(JsonVariant out) const override { out.set(total()); }
   void attachPin(int pin, uint8_t mode, int edge, uint32_t debounceUs);
 
  private:
@@ -140,6 +167,7 @@ class DigitalChannel : public Channel {
   void republish() override;
   void set(bool value);
   int value() const { return value_; }
+  void report(JsonVariant out) const override { out.set(value_); }
   int pin = -1;
   uint8_t mode = INPUT_PULLUP;
   bool invert = false;
@@ -161,10 +189,12 @@ class SafetyChannel : public Channel {
   void set(bool safe);
   bool safe() const { return value_ == 1; }
   int safetyState() const override { return value_; }
+  void report(JsonVariant out) const override { out.set(value_); }
   int pin = -1;
   uint8_t mode = INPUT_PULLUP;
   bool invert = false;
   uint16_t recoverMs = 50;
+  int openPin = -1;  // a second, normally open contact of the same button, or -1
 
  protected:
   void describeExtra(JsonObject entry) const override;
@@ -183,6 +213,9 @@ class AnalogChannel : public Channel {
   void republish() override;
   void set(double value);
   double value() const { return value_; }
+  void report(JsonVariant out) const override {
+    if (hasValue_) out.set(value_);
+  }
   double deadband = 0;
   uint32_t minIntervalMs = 100;
   bool integer = false;
@@ -203,12 +236,13 @@ class TextChannel : public Channel {
   void republish() override;
   void set(const char* text);
   const char* value() const { return value_; }
+  void report(JsonVariant out) const override { out.set(value_); }
 
  private:
   char value_[GALAXIA_TEXT_MAX] = "";
 };
 
-// Outputs keep a schedule of commands waiting for their "at" time.
+// Outputs keep a schedule of commands waiting for their "at" time, and go to their safe state when the FMS is gone.
 template <typename T>
 class OutputChannel : public Channel {
  public:
@@ -217,43 +251,77 @@ class OutputChannel : public Channel {
   void receive(JsonObjectConst command) override;
   void tick(uint32_t now) override;
   void clear() override;
+  void attempt(JsonObjectConst command) override;
+  void endAttempt() override;
+  void linkLost() override;
+  void fmsGone() override;
+  void fmsBack() override;
+  void expectConfirmation() override { unconfirmed_ = true; }
+  void dropUnconfirmed() override;
 
  protected:
   virtual bool parse(JsonObjectConst command, T& out) = 0;
   virtual void apply(const T& command, bool hasAt, int64_t at) = 0;
+  // What the output does without the FMS: off, unless a channel has something better.
+  virtual void applySafe();
   Schedule<T, GALAXIA_QUEUE> schedule_;
+
+ private:
+  void use(const T& command, bool hasAt, int64_t at);
+  T last_;               // the last command applied, to show it again when the FMS is back
+  bool hasLast_ = false;
+  bool safe_ = false;    // the safe state is showing instead of last_
+  bool unconfirmed_ = false;
 };
 
 struct OnOff {
   bool on = false;
+  uint32_t ttl = 0;  // switch off this many milliseconds after the command unless another comes; 0: no limit
 };
 
 class DigitalOutChannel : public OutputChannel<OnOff> {
  public:
   DigitalOutChannel(GalaxiaDevice* device, const char* id, const char* name, bool relay);
   void begin() override;
+  void tick(uint32_t now) override;
+  void guard(uint32_t now) override;
+  OutputLimits* limits() override { return &limits_; }
+  bool allow(std::function<bool()> check) override {
+    allowed = check;
+    return true;
+  }
+  void report(JsonVariant out) const override { out.set(on_ ? 1 : 0); }
   bool on() const { return on_; }
+  std::function<bool()> allowed;  // asked before switching on and all the time while on
   int pin = -1;
   bool activeLow = false;
   DigitalHandler handler;
 
  protected:
   bool parse(JsonObjectConst command, OnOff& out) override;
+  void describeExtra(JsonObject entry) const override;
   void apply(const OnOff& command, bool hasAt, int64_t at) override;
 
  private:
+  void write(bool on);
+  OutputLimits limits_;
   bool on_ = false;
   bool applied_ = false;
 };
 
 struct Level {
   float level = 0;
+  uint32_t ttl = 0;
 };
 
 class PwmChannel : public OutputChannel<Level> {
  public:
   PwmChannel(GalaxiaDevice* device, const char* id, const char* name);
   void begin() override;
+  void tick(uint32_t now) override;
+  void guard(uint32_t now) override;
+  OutputLimits* limits() override { return &limits_; }
+  void report(JsonVariant out) const override { out.set(level_ < 0 ? 0 : level_); }
   float level() const { return level_; }
   int pin = -1;
   uint32_t frequency = 5000;
@@ -261,9 +329,12 @@ class PwmChannel : public OutputChannel<Level> {
 
  protected:
   bool parse(JsonObjectConst command, Level& out) override;
+  void describeExtra(JsonObject entry) const override;
   void apply(const Level& command, bool hasAt, int64_t at) override;
 
  private:
+  void write(float level);
+  OutputLimits limits_;
   float level_ = -1;
 };
 
@@ -314,11 +385,14 @@ class LedStripChannel : public OutputChannel<StripCommand> {
   Adafruit_NeoPixel& pixels() { return strip_; }
   const StripCommand& current() const { return current_; }
   double limit = 1.0;
+  bool hasOfflineLook = false;
+  StripCommand offlineLook;  // shown while there is no FMS, also before the first connection
 
  protected:
   void describeExtra(JsonObject entry) const override;
   bool parse(JsonObjectConst command, StripCommand& out) override;
   void apply(const StripCommand& command, bool hasAt, int64_t at) override;
+  void applySafe() override;
 
  private:
   void draw(uint32_t now);
@@ -373,6 +447,13 @@ class SafetyStop {
     if (c_) c_->set(safe);
   }
   bool safe() const { return c_ && c_->safe(); }
+  // The button's second contact, a normally open one from this pin to ground. It must be open while the first is
+  // closed; both closed means a crushed cable or a broken button, which the first contact alone cannot show, and
+  // counts as a stop.
+  SafetyStop& alsoOpen(int pin) {
+    if (c_) c_->openPin = pin;
+    return *this;
+  }
 
  private:
   galaxia::detail::SafetyChannel* c_;
@@ -454,6 +535,14 @@ class LedStrip {
     if (c_) c_->limit = fraction;
     return *this;
   }
+  // What the strip shows while there is no FMS, instead of nothing. Choose something nobody takes for "all is well".
+  LedStrip& whenOffline(const galaxia::StripCommand& look) {
+    if (c_) {
+      c_->hasOfflineLook = true;
+      c_->offlineLook = look;
+    }
+    return *this;
+  }
   Adafruit_NeoPixel* pixels() { return c_ ? &c_->pixels() : nullptr; }
 
  private:
@@ -497,8 +586,15 @@ class GalaxiaDevice {
   // ESP32's own Ethernet). localIp, if given, is reported in the status.
   void wifi(const char* ssid, const char* password);
   void ethernet(Client& client, IPAddress (*localIp)() = nullptr);
-  // Where the FMS is. Call once in setup(), after wifi() or ethernet().
+  // A USB cable to the FMS computer instead of a network: one JSON object per line (docs/devices.md, "USB serial").
+  // With read = false the sketch reads the port itself and hands each line to usbLine().
+  void usb(Stream& port, bool read = true);
+  void usbLine(const char* line, size_t length);
+  // Where the FMS is. Call once in setup(), after wifi() or ethernet(); after usb(), connect() needs no arguments.
   void connect(const char* host, const char* token, uint16_t port = 1883);
+  void connect() { connect("", ""); }
+  // Moves to another address at the next attempt. The text must stay valid, as for connect().
+  void server(const char* host, uint16_t port = 1883);
   // Call on every pass of loop(). Avoid delay() in your sketch: it holds up the heartbeat and the outputs.
   void loop();
   // Says goodbye to the FMS (status offline) and closes the connection.
@@ -532,6 +628,26 @@ class GalaxiaDevice {
   Display display(const char* id, TextHandler onText = nullptr, const char* name = nullptr);
   Sound sound(const char* id, TextHandler onPlay, const char* name = nullptr);
 
+  // What the device is, for the FMS's pages: the ready-made design it is ("goal-counter"), where it stands ("R1",
+  // "red", "field"), and what a channel is for ("count", "estop", "lamp"). All optional; see docs/devices.md.
+  void kind(const char* kind) { kind_ = kind; }
+  void place(const char* place) { place_ = place; }
+  void job(const char* channel, const char* job);
+  // Marks a digital, relay or pwm output that moves something. It goes off by itself when the FMS stops asking for it
+  // (the command's "ttl"), at once when the connection is lost, and stays off after a restart until asked again.
+  void moving(const char* channel);
+  // The same for a servo or anything else that is told a position: without the FMS it stops where it is, because going
+  // back to 0 would be a move nobody asked for. It does not move after a restart either, until the first command.
+  void holdsPlace(const char* channel);
+  // The longest an output may stay on, and how long it then rests at least, whatever the FMS asks: for a horn or a
+  // solenoid that burns. After the longest time it stays off until the FMS has switched it off once.
+  void onLimits(const char* channel, uint32_t maxOnMs, uint32_t minOffMs = 0);
+  // A local interlock for a digital or relay output: it switches on, and stays on, only while `allowed` says so, such
+  // as "the gate is not fully open yet". Called from a timer too, so only read pins or variables in it.
+  void onlyWhile(const char* channel, std::function<bool()> allowed);
+  // Every output goes off about a second after the FMS is gone. A lamp may keep its last command instead.
+  void keepWhenOffline(const char* channel);
+
   // The field
   const FieldState& field() const { return field_; }
   void onFieldState(FieldStateHandler handler) { fieldHandler_ = handler; }
@@ -547,7 +663,9 @@ class GalaxiaDevice {
   void identifyPin(int pin) { identifyPin_ = pin; }
 
   // State
-  bool connected() { return mqtt_.connected(); }
+  bool connected() { return linkUp(); }
+  // True while the FMS is really heard, and not only the connection still open.
+  bool fmsHeard() const { return !gone_; }
   // True once the FMS accepts this device's output subscriptions, which it does after approval.
   bool approved() const { return approved_; }
   // Why the FMS refused the last connection attempt (MQTT return code): 2 the id is invalid or reserved, 4 wrong
@@ -559,6 +677,21 @@ class GalaxiaDevice {
   void setFirmware(const char* firmware) { firmware_ = firmware; }
   // Log messages go to Serial by default; pass nullptr to silence them.
   void logTo(Print* out) { log_ = out; }
+
+  // For status: what is left of a battery in percent (-1: none), and how a firmware update is going. ota(true) says that
+  // the sketch handles the "update" command (docs/devices.md).
+  void battery(int percent) { battery_ = percent; }
+  void updateStatus(const char* text);
+  void ota(bool can) { ota_ = can; }
+
+  // For a test without the FMS: a command to an output as the FMS would send it, and what every channel
+  // reads or shows.
+  bool tryOutput(const char* channel, JsonObjectConst command);
+  // Ends such a test: back to what the FMS wants, or off.
+  void endTry(const char* channel);
+  void values(JsonObject out) const;
+  bool identifying() const { return identifying_; }
+  const char* serverHost() const { return host_ != nullptr ? host_ : ""; }
 
   // Used by the channels.
   template <typename T>
@@ -578,7 +711,14 @@ class GalaxiaDevice {
  private:
   template <typename T>
   T* add(T* channel);
+  galaxia::detail::Channel* find(const char* channel);
   void beginChannels();
+  bool linkUp();
+  void watchFms(uint32_t now);
+  void loopUsb(uint32_t now);
+  void housekeeping(uint32_t now);
+  void announce(uint32_t now);
+  static void guardTimer(void* self);
   bool networkUp();
   void tryConnect(uint32_t now);
   void onConnected(uint32_t now);
@@ -586,6 +726,7 @@ class GalaxiaDevice {
   bool subscribeOutputs(uint32_t now);
   void handleRefusal(uint32_t now);
   void onMessage(char* topic, char* bytes, int length);
+  void deliver(const char* channel, bool empty, JsonObjectConst payload);
   void handleField(const char* name, JsonObjectConst payload);
   void handleCommand(JsonObjectConst payload);
   void identify();
@@ -630,6 +771,26 @@ class GalaxiaDevice {
   bool rebootRequested_ = false;
   uint32_t seq_ = 0;
   uint32_t heartbeatSeq_ = 0;
+
+  const char* kind_ = nullptr;
+  const char* place_ = nullptr;
+  int battery_ = -1;
+  bool ota_ = false;
+  char update_[48] = "";
+
+  Stream* usb_ = nullptr;
+  bool usbRead_ = true;
+  char* usbBuffer_ = nullptr;
+  size_t usbLength_ = 0;
+
+  // Whether the FMS is there. gone_ starts true: outputs show their safe state until the first connection.
+  bool gone_ = true;
+  bool lost_ = false;
+  uint32_t lostAt_ = 0;
+  uint32_t heardAt_ = 0;
+  bool confirming_ = false;
+  uint32_t confirmAt_ = 0;
+  esp_timer_handle_t guard_ = nullptr;
 
   galaxia::ClockEstimator clock_;
 

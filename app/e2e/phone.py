@@ -262,7 +262,10 @@ class Phone:
         # A busy simulator loses keys while the keyboard comes up, and iOS may offer a password of its own in its place.
         print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
         if any(each.label == "Fill Strong Password" for each in self.elements()):
-            self.tap("Close", element_type="Button")
+            close = next((each for each in self.navigator.list_elements() if each.label in ("Close", "close")), None)
+            if close:
+                self.idb("tap", *close.center)
+                time.sleep(1)
         self.touch(identifier)
         self.idb("key-sequence", *[BACKSPACE] * len(value))
         for letter in value:

@@ -383,6 +383,7 @@ def turned_off(phone, simulated):
         phone.shot("Signed out by the field")
     finally:
         ask(simulated, "PATCH", path, {"disabled": False})
+        tokens.pop("viewer", None)  # Turning the account off ended the test's own sign-in too.
         phone.user = None
 
 
@@ -474,8 +475,10 @@ CONTROLS = ("match.start", "match.load", "referee.head", "more.accounts", "more.
             "more.automations", "page.settings", "more.backup")
 
 # The account, its role, whether it may stop something, and which of the controls belong to it.
-ROLES = [("scorer", "scorer", True, []), ("referee", "referee", True, ["referee.head"]), ("team5987", "team", True, []),
-         ("viewer", "read-only", False, [])]
+# Whoever may stop robots may also turn the field's outputs off, which is under Automations.
+ROLES = [("scorer", "scorer", True, ["more.automations"]),
+         ("referee", "referee", True, ["more.automations", "referee.head"]),
+         ("team5987", "team", True, []), ("viewer", "read-only", False, [])]
 
 
 def roles(phone, simulated):

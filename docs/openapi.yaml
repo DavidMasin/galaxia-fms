@@ -8,11 +8,13 @@ info:
     webhooks (docs/webhooks.md).
 
 
-    Logins are off until the event has an admin password or a user; while they are off the whole API is open, like
-    the displays. Once they are on, a request needs a login session or an API token sent as
-    "Authorization: Bearer <token>" (made on Setup, Users and API Tokens). Any role may read; changing a game and
-    everything about webhooks need the admin role. Without a login or token the answer is 401, and with a role
-    that may not, 403. /time, /health, /openapi.yaml, /openapi.json and /auth are always open.
+    Logins are off until the field has an admin password or an account; while they are off the whole API but the
+    accounts is open, like the displays. Once they are on, a request needs a login session, an app's sign-in
+    (/auth/login) or an API token (made on Setup, Accounts), the last two sent as "Authorization: Bearer <token>".
+    What each role may do is in /roles; any role may read. The first account can leave the pages, and with them this
+    API, open; an app that signs in is held to its account's permissions even then. Without a login or token the
+    answer is 401, and without the permission, 403. /time, /health, /openapi.yaml, /openapi.json, /auth, /field and
+    /roles are always open. See docs/accounts.md.
 
 
     The device routes under /devices are for field devices, which send their own device token instead; see
@@ -98,6 +100,13 @@ paths:
                           name: {type: string, description: "The username, admin, or the name of the token"}
                           role: {$ref: "#/components/schemas/Role"}
                           token: {type: boolean, description: Identified by an API token rather than a login}
+                          permissions: {$ref: "#/components/schemas/Permissions"}
+                  account:
+                    description: The account of a login; null for an API token
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/Account"
+        "401": {$ref: "#/components/responses/Error"}
   /api/v1/game:
     get:
       summary: The active game
@@ -1049,6 +1058,871 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/field:
+    get:
+      summary: Which field this is
+      description: >
+        How an app recognises the field before signing in. Always open.
+      responses:
+        "200":
+          description: The field
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Field"}
+    patch:
+      summary: Name the field, and choose what needs a login
+      description: >
+        Needs the accounts permission. What needs a login cannot change while a match runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                signInRequired: {type: boolean}
+                openReading: {type: boolean}
+      responses:
+        "200":
+          description: The field
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Field"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/roles:
+    get:
+      summary: What each role may do
+      description: >
+        Always open.
+      responses:
+        "200":
+          description: The roles and permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles, permissions]
+                properties:
+                  roles: {type: array, items: {type: object}}
+                  permissions: {type: array, items: {type: object}}
+  /api/v1/auth/login:
+    post:
+      summary: Sign an app in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                device: {type: string, description: What the device is called}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/setup:
+    post:
+      summary: Make the field's first account, an admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                device: {type: string}
+                code: {type: string, description: The setup code shown on the field's own computer; not needed on it}
+                fieldName: {type: string}
+                signInRequired: {type: boolean, default: true, description: Whether the FMS's own pages need a login}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/invite:
+    post:
+      summary: What an invite is for
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200":
+          description: The invite
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role, roleName, team, name, expiresAt, field]
+                properties:
+                  role: {$ref: "#/components/schemas/Role"}
+                  roleName: {type: string}
+                  team: {type: integer}
+                  name: {type: string}
+                  expiresAt: {type: string, format: date-time}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/join:
+    post:
+      summary: Make an account with an invite, and sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, username, password]
+              properties:
+                code: {type: string}
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                device: {type: string}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/request:
+    post:
+      summary: Ask for an account, which an admin approves
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                team: {type: integer}
+                device: {type: string}
+      responses:
+        "202":
+          description: Asked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pending]
+                properties:
+                  pending: {type: boolean}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/logout:
+    post:
+      summary: Sign out
+      responses:
+        "204":
+          description: Done
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/profile:
+    post:
+      summary: Change the name of the own account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/password:
+    post:
+      summary: Change the own password
+      description: >
+        Signs the account out on its other devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current, password]
+              properties:
+                current: {type: string}
+                password: {type: string}
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/sessions:
+    get:
+      summary: Where the own account is signed in
+      responses:
+        "200":
+          description: The sign-ins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: {type: array, items: {$ref: "#/components/schemas/SignIn"}}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/sessions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Sign the own account out on one device
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/devices:
+    get:
+      summary: The devices somebody is signed in on, with what they may do
+      description: >
+        Needs the accounts permission. For what decides which device may reach what on the field's network.
+      responses:
+        "200":
+          description: The devices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices: {type: array, items: {$ref: "#/components/schemas/SignedInDevice"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/web-session:
+    post:
+      summary: An address that opens one of the FMS pages signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: {type: string, description: Such as /setup/settings}
+      responses:
+        "200":
+          description: The address, good once and for a minute
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts:
+    get:
+      summary: Every account
+      description: >
+        This and everything below /accounts, /invites and /audit needs the accounts permission.
+      responses:
+        "200":
+          description: The accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts]
+                properties:
+                  accounts: {type: array, items: {$ref: "#/components/schemas/Account"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, role]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+      responses:
+        "201":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      summary: Change, turn off or approve an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+                disabled: {type: boolean}
+                pending: {type: boolean, description: false approves the account}
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete an account
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/password:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Give an account a new password
+      description: >
+        Signs it out everywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string}
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/sessions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      summary: Where an account is signed in
+      responses:
+        "200":
+          description: The sign-ins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: {type: array, items: {$ref: "#/components/schemas/SignIn"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/sessions/{session}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: session, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Sign an account out on one device
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/invites:
+    get:
+      summary: The invites that can still be used
+      responses:
+        "200":
+          description: The invites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites: {type: array, items: {$ref: "#/components/schemas/Invite"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make an invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+                maxUses: {type: integer, default: 1}
+                hours: {type: integer, default: 24}
+      responses:
+        "201":
+          description: The invite; its code and link are shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invite, code, link]
+                properties:
+                  invite: {$ref: "#/components/schemas/Invite"}
+                  code: {type: string}
+                  link: {type: string, description: For a QR code the app reads}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/invites/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Withdraw an invite
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/audit:
+    get:
+      summary: Who did what, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: before, in: query, schema: {type: integer, description: The id of an entry; answers with older ones}}
+      responses:
+        "200":
+          description: The activity log
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries: {type: array, items: {$ref: "#/components/schemas/AuditEntry"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/state:
+    get:
+      summary: "The field app's GET /api/state"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/events:
+    get:
+      summary: "The field app's GET /api/events"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/timer:
+    get:
+      summary: "The field app's GET /api/timer"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+    post:
+      summary: "The field app's POST /api/timer"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/plan/{mode}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "The field app's GET /api/plan/{mode}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/preflight/{mode}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "The field app's GET /api/preflight/{mode}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/health:
+    get:
+      summary: "The field app's GET /api/health"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network:
+    get:
+      summary: "The field app's GET /api/network"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/mode:
+    post:
+      summary: "The field app's POST /api/mode"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/cancel:
+    post:
+      summary: "The field app's POST /api/cancel"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/confirm:
+    post:
+      summary: "The field app's POST /api/confirm"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/dismiss:
+    post:
+      summary: "The field app's POST /api/dismiss"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/undo:
+    post:
+      summary: "The field app's POST /api/undo"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/fix/{mode}/{fix}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+      - {name: fix, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "The field app's POST /api/fix/{mode}/{fix}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/health/reset:
+    post:
+      summary: "The field app's POST /api/health/reset"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/switch/identify:
+    post:
+      summary: "The field app's POST /api/switch/identify"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio:
+    get:
+      summary: "The field app's GET /api/radio"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/robot/check:
+    post:
+      summary: "The field app's POST /api/radio/robot/check"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/robot/program:
+    post:
+      summary: "The field app's POST /api/radio/robot/program"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/galaxia:
+    post:
+      summary: "The field app's POST /api/radio/galaxia"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/field:
+    post:
+      summary: "The field app's POST /api/radio/field"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation:
+    get:
+      summary: "The field app's GET /api/automation"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/preview:
+    post:
+      summary: "The field app's POST /api/automation/preview"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/add:
+    post:
+      summary: "The field app's POST /api/automation/add"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/remove:
+    post:
+      summary: "The field app's POST /api/automation/remove"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/port/{port}:
+    parameters:
+      - {name: port, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "The field app's PUT /api/network/port/{port}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/device/{mac}:
+    parameters:
+      - {name: mac, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "The field app's PUT /api/network/device/{mac}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/apply:
+    post:
+      summary: "The field app's POST /api/network/apply"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/confirm:
+    post:
+      summary: "The field app's POST /api/network/confirm"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/steps:
+    get:
+      summary: "The field app's GET /api/internet/steps"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet:
+    post:
+      summary: "The field app's POST /api/internet"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/check:
+    post:
+      summary: "The field app's POST /api/internet/check"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/fix/{fix}:
+    parameters:
+      - {name: fix, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "The field app's POST /api/internet/fix/{fix}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/app/live:
     get:
       summary: Everything about the match, live
@@ -1064,7 +1938,7 @@ paths:
     post:
       summary: Stop the match or a robot
       description: >
-        Needs an admin or a referee. Stopping what is stopped already is no error, so a request without an answer can
+        Needs the stop permission; a team account may stop its own robot. Stopping what is stopped already is no error, so a request without an answer can
         be sent again. The answer tells how the field is, not what was asked for.
       requestBody:
         required: true
@@ -1172,7 +2046,7 @@ components:
     apiToken:
       type: http
       scheme: bearer
-      description: An API token made on Setup, Users and API Tokens. It carries a role.
+      description: An API token made on Setup, Accounts. It carries a role.
     session:
       type: apiKey
       in: cookie
@@ -1214,7 +2088,98 @@ components:
   schemas:
     Role:
       type: string
-      enum: [admin, scorer, referee, read-only]
+      enum: [admin, operator, technician, scorer, referee, team, read-only]
+    Permissions:
+      type: array
+      items: {type: string}
+      description: What may be done; /roles describes each
+    Account:
+      type: object
+      required: [id, username, name, role, roleName, team, extra, permissions, disabled, pending, createdAt, lastSeenAt]
+      properties:
+        id: {type: integer, description: 0 for the login of the admin password in the settings}
+        username: {type: string}
+        name: {type: string, description: What people call them}
+        role: {$ref: "#/components/schemas/Role"}
+        roleName: {type: string}
+        team: {type: integer, description: 0 for none}
+        extra: {$ref: "#/components/schemas/Permissions"}
+        permissions: {$ref: "#/components/schemas/Permissions"}
+        disabled: {type: boolean}
+        pending: {type: boolean, description: Waits for an admin to approve it}
+        createdAt: {type: [string, "null"], format: date-time}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+    FieldRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    Field:
+      type: object
+      required:
+        [id, name, version, api, event, signInRequired, openReading, hasAccounts, canSetUp, canRequest, fieldApp]
+      properties:
+        id: {type: string, description: Random; stays the same for this field}
+        name: {type: string}
+        version: {type: string}
+        api: {type: integer}
+        event: {type: string}
+        signInRequired: {type: boolean, description: Whether the FMS's own pages need a login}
+        openReading: {type: boolean, description: Whether what only shows the event is open without one}
+        hasAccounts: {type: boolean}
+        canSetUp: {type: boolean, description: Nobody has an account yet}
+        canRequest: {type: boolean}
+        fieldApp: {type: boolean}
+    SignIn:
+      type: object
+      required: [id, device, app, address, createdAt, lastSeenAt, current]
+      properties:
+        id: {type: integer}
+        device: {type: string}
+        app: {type: boolean, description: The app rather than a browser}
+        address: {type: string}
+        createdAt: {type: [string, "null"], format: date-time}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+        current: {type: boolean, description: The one this request came with}
+    SignedInDevice:
+      type: object
+      required: [address, username, name, role, team, permissions, lastSeenAt]
+      properties:
+        address: {type: string}
+        username: {type: string}
+        name: {type: string}
+        role: {$ref: "#/components/schemas/Role"}
+        team: {type: integer}
+        permissions: {$ref: "#/components/schemas/Permissions"}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+    Invite:
+      type: object
+      required: [id, role, roleName, team, extra, name, uses, maxUses, createdBy, expiresAt]
+      properties:
+        id: {type: integer}
+        role: {$ref: "#/components/schemas/Role"}
+        roleName: {type: string}
+        team: {type: integer}
+        extra: {$ref: "#/components/schemas/Permissions"}
+        name: {type: string}
+        uses: {type: integer}
+        maxUses: {type: integer}
+        createdBy: {type: string}
+        expiresAt: {type: string, format: date-time}
+    AuditEntry:
+      type: object
+      required: [id, at, who, role, device, address, action, detail, ok]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        who: {type: string}
+        role: {type: string}
+        device: {type: string}
+        address: {type: string}
+        action: {type: string}
+        detail: {type: string}
+        ok: {type: boolean, description: false if it was refused}
     Webhook:
       type: object
       required: [id, name, url, events, enabled, createdAt, updatedAt, pending, lastDelivery]

@@ -31,7 +31,7 @@ type serialPortsView struct {
 
 // Shows the serial port page.
 func (web *Web) serialSetupGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	template, err := web.parseFiles("templates/setup_serial.html", "templates/base.html")
@@ -49,7 +49,7 @@ func (web *Web) serialSetupGetHandler(w http.ResponseWriter, r *http.Request) {
 
 // Returns the ports of the computer and the state of the chosen ones, as JSON.
 func (web *Web) serialPortsGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	writeJson(w, http.StatusOK, web.serialPortsView())
@@ -58,7 +58,7 @@ func (web *Web) serialPortsGetHandler(w http.ResponseWriter, r *http.Request) {
 // Opens or closes a port for devices: the body is {"port": name, "open": true or false}. The choice is stored in
 // the settings and taken into use at once, and the page's view is returned.
 func (web *Web) serialPortsPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	var request struct {

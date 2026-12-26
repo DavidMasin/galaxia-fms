@@ -6,6 +6,8 @@ const usualPort = '8080';
 export interface FieldLink {
   host: string;
   code: string;
+  // The code of the field's computer that lets the first account be made.
+  setup: string;
   fieldId: string;
   name: string;
 }
@@ -36,7 +38,7 @@ export function parseFieldLink(text: string): FieldLink | null {
   const link = /^galaxia:\/\/\/?join\/?\?(.*)$/i.exec(text.trim());
   if (link === null) {
     const host = /^https?:\/\//i.test(text.trim()) ? parseAddress(text) : null;
-    return host === null ? null : { host, code: '', fieldId: '', name: '' };
+    return host === null ? null : { host, code: '', setup: '', fieldId: '', name: '' };
   }
   const values = new Map<string, string>();
   for (const pair of link[1].split('&')) {
@@ -54,6 +56,7 @@ export function parseFieldLink(text: string): FieldLink | null {
   return {
     host,
     code: normalizeCode(values.get('code') ?? ''),
+    setup: normalizeCode(values.get('setup') ?? ''),
     fieldId: values.get('field') ?? '',
     name: (values.get('name') ?? '').slice(0, 60),
   };

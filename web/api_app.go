@@ -13,64 +13,54 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 )
 
-// What an account must be allowed to do for one of the app's requests.
-const (
-	appMayView       = "view"
-	appMayStop       = "stop"
-	appMayRunMatches = "run_matches"
-	appMaySettings   = "settings"
-)
-
-// appApiRoute is one operation of the app's part of the version 1 API, with what it takes to use it.
+// appApiRoute is one operation of the app's part of the version 1 API, with the permissions of which it takes one.
 type appApiRoute struct {
 	apiRoute
-	permission string
+	permissions []model.Permission
 }
 
 var appApiRoutes = []appApiRoute{
-	{apiRoute{"GET", "/api/v1/app/live", func(web *Web) http.HandlerFunc { return web.appLiveHandler }}, appMayView},
-	{apiRoute{"POST", "/api/v1/stop", func(web *Web) http.HandlerFunc { return web.appStopHandler }}, appMayStop},
 	{
+		apiRoute{"GET", "/api/v1/app/live", func(web *Web) http.HandlerFunc { return web.appLiveHandler }},
+		[]model.Permission{model.PermView},
+	},
+	{
+		// The handler asks again, once it knows whose robot is to be stopped.
+		apiRoute{"POST", "/api/v1/stop", func(web *Web) http.HandlerFunc { return web.appStopHandler }},
+		[]model.Permission{model.PermStop, model.PermStopOwn},
+	},
+	{
+		// The handler asks again, because someone who only runs the displays may not start a match.
 		apiRoute{"POST", "/api/v1/match/{command}", func(web *Web) http.HandlerFunc { return web.appMatchHandler }},
-		appMayRunMatches,
+		[]model.Permission{model.PermRunMatches, model.PermDisplays},
 	},
 	{
 		apiRoute{"POST", "/api/v1/teams", func(web *Web) http.HandlerFunc { return web.appTeamCreateHandler }},
-		appMaySettings,
+		[]model.Permission{model.PermSettings},
 	},
 	{
 		apiRoute{"PATCH", "/api/v1/teams/{id}", func(web *Web) http.HandlerFunc { return web.appTeamUpdateHandler }},
-		appMaySettings,
+		[]model.Permission{model.PermSettings},
 	},
 	{
 		apiRoute{"DELETE", "/api/v1/teams/{id}", func(web *Web) http.HandlerFunc { return web.appTeamDeleteHandler }},
-		appMaySettings,
+		[]model.Permission{model.PermSettings},
 	},
 }
 
 func (web *Web) addAppApiRoutes(mux *routeMux) {
 	for _, route := range appApiRoutes {
-		handler, permission := route.handler(web), route.permission
+		handler, permissions := route.handler(web), route.permissions
 		mux.HandleFunc(route.method+" "+route.path, func(w http.ResponseWriter, r *http.Request) {
-			if web.appMay(w, r, permission) {
+			if web.userMay(w, r, permissions...) {
 				handler(w, r)
 			}
 		})
 	}
-}
-
-// appMay lets the request through if whoever sent it has the permission, and otherwise answers it itself.
-func (web *Web) appMay(w http.ResponseWriter, r *http.Request, permission string) bool {
-	switch permission {
-	case appMayView:
-		return web.userCanRead(w, r)
-	case appMayStop:
-		return web.userHasRole(w, r, teamEStopRoles...)
-	}
-	return web.userIsAdmin(w, r)
 }
 
 // readAppRequest reads the JSON body of a request into target, answering the request itself if it cannot. A request
@@ -135,6 +125,9 @@ var appMatchCommands = map[string]string{
 	"station_display": "setAllianceStationDisplay", "test_name": "setTestMatchName",
 }
 
+// appDisplayCommands are the match commands that only change what the displays show.
+var appDisplayCommands = []string{"show_result", "audience_display", "station_display"}
+
 // appMatchRequest is the body of a match command. Data is what Match Play sends with the command. OnMatch, if it is
 // there, is the match that the person was looking at: the command is refused when another one is on the field by now.
 type appMatchRequest struct {
@@ -146,6 +139,9 @@ func (web *Web) appMatchHandler(w http.ResponseWriter, r *http.Request) {
 	command, ok := appMatchCommands[r.PathValue("command")]
 	if !ok {
 		writeJsonError(w, http.StatusNotFound, fmt.Sprintf("there is no match command %q", r.PathValue("command")))
+		return
+	}
+	if !slices.Contains(appDisplayCommands, r.PathValue("command")) && !web.userMay(w, r, model.PermRunMatches) {
 		return
 	}
 	var request appMatchRequest
@@ -191,6 +187,10 @@ func (web *Web) appStopHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if request.Kind != "estop" && (request.Target == "match" || teamEStopCommandByName(request.Kind) == "") {
 		writeJsonError(w, http.StatusBadRequest, "the kind is estop, or for a station also astop or astop_release")
+		return
+	}
+	if !web.canTeamEStop(r, request.Target) {
+		web.refuse(w, r, web.requestIdentity(r), model.PermStop)
 		return
 	}
 	running := func() bool { return arena.MatchState == field.Countdown || arena.MatchState == field.InMatch }

@@ -82,12 +82,19 @@ func TestAppPermissions(t *testing.T) {
 	for _, role := range model.Roles {
 		tokens[role] = appToken(t, web, role)
 	}
+	stoppers := []model.Role{
+		model.RoleAdmin, model.RoleOperator, model.RoleTechnician, model.RoleScorer, model.RoleReferee,
+	}
+	runners := []model.Role{model.RoleAdmin, model.RoleOperator}
 	for _, test := range []struct {
 		method, path, described, body string
 		allowed                       []model.Role
 	}{
-		{"POST", "/api/v1/stop", "/api/v1/stop", `{"target": "match"}`, []model.Role{model.RoleAdmin, model.RoleReferee}},
-		{"POST", "/api/v1/match/signal_reset", "/api/v1/match/{command}", ``, []model.Role{model.RoleAdmin}},
+		{"POST", "/api/v1/stop", "/api/v1/stop", `{"target": "match"}`, stoppers},
+		{"POST", "/api/v1/match/signal_reset", "/api/v1/match/{command}", ``, runners},
+		{
+			"POST", "/api/v1/match/audience_display", "/api/v1/match/{command}", `{"data": "blank"}`, runners,
+		},
 		{"PATCH", "/api/v1/teams/1", "/api/v1/teams/{id}", `{}`, []model.Role{model.RoleAdmin}},
 	} {
 		recorder := appRequest(t, web, description, test.method, test.path, test.described, test.body, "")
@@ -195,4 +202,22 @@ func TestAppLive(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestAppTeamStopsOnlyItsOwnRobot(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	addTestUsers(t, web, false)
+	token := web.appLogin(t, personOf(model.RoleTeam), "password-of-person")
+	web.arena.AllianceStations["R1"].Team = &model.Team{Id: 254}
+	web.arena.AllianceStations["B1"].Team = &model.Team{Id: 1114}
+	web.arena.MatchState = field.InMatch
+	for target, code := range map[string]int{"R1": 200, "B1": 403, "R2": 403, "match": 403} {
+		body := `{"target": "` + target + `"}`
+		recorder := appRequest(t, web, description, "POST", "/api/v1/stop", "/api/v1/stop", body, token)
+		assert.Equal(t, code, recorder.Code, target)
+	}
+	assert.True(t, web.arena.AllianceStations["R1"].EStop)
+	assert.False(t, web.arena.AllianceStations["B1"].EStop)
+	assert.Equal(t, field.InMatch, web.arena.MatchState)
 }

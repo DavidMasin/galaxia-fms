@@ -211,7 +211,7 @@ func (web *Web) fieldNetworkPostHandler(w http.ResponseWriter, r *http.Request) 
 // field app, then sets the admin password, and answers with the token (shown this once).
 // {"adminPassword": "...", "tokenName": "field app"}.
 func (web *Web) fieldLockPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMayManageAccounts(w, r) {
 		return
 	}
 	var request struct {
@@ -251,6 +251,8 @@ func (web *Web) fieldLockPostHandler(w http.ResponseWriter, r *http.Request) {
 		// As on the Settings page: a new admin password logs everyone out.
 		_ = web.arena.Database.TruncateUserSessions()
 	}
+	web.audit(r, "accounts.admin_password", "", nil)
+	web.recheckConnections()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJson(w, http.StatusOK, map[string]string{"token": token})
 }

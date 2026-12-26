@@ -13,7 +13,7 @@ import { t } from '@/strings';
 interface Invite { role: string; roleName: string; team: number; name: string }
 
 export default function Join() {
-  const params = useLocalSearchParams<{ host?: string; code?: string; field?: string; name?: string }>();
+  const params = useLocalSearchParams<{ host?: string; code?: string; setup?: string; field?: string; name?: string }>();
   const { addField, chooseField, signedIn } = useSession();
   const [address, setAddress] = useState(params.host ?? usualAddress);
   const [code, setCode] = useState(normalizeCode(params.code ?? ''));
@@ -63,7 +63,12 @@ export default function Join() {
 
   const enter = async () => {
     const field = await addField(found!.host, found!.info);
-    router.replace((await chooseField(field)) ? '/field' : '/login');
+    const signedInAlready = await chooseField(field);
+    if (!signedInAlready && found!.info.canSetUp && params.setup) {
+      router.replace({ pathname: '/setup', params: { code: normalizeCode(params.setup) } });
+      return;
+    }
+    router.replace(signedInAlready ? '/field' : '/login');
   };
   const join = async () => {
     setBusy(true);

@@ -84,7 +84,7 @@ type lightingData struct {
 
 // Shows the Lighting page.
 func (web *Web) lightingGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	template, err := web.parseFiles("templates/setup_lighting.html", "templates/base.html")
@@ -110,7 +110,7 @@ func (web *Web) lightingProfileName(r *http.Request) string {
 
 // Returns everything the page shows about a profile.
 func (web *Web) lightingDataHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	data, err := web.lightingData(web.lightingProfileName(r))
@@ -219,7 +219,7 @@ func writeLightingResult(w http.ResponseWriter, problems lighting.Problems, err 
 
 // Adds or changes a fixture.
 func (web *Web) lightingFixturePostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	request, ok := decodeLightingRequest(w, r)
@@ -238,7 +238,7 @@ func (web *Web) lightingFixturePostHandler(w http.ResponseWriter, r *http.Reques
 
 // Deletes a fixture.
 func (web *Web) lightingFixtureDeleteHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	err := web.arena.Lighting.DeleteFixture(web.arena.Game, web.lightingProfileName(r), r.PathValue("id"))
@@ -247,7 +247,7 @@ func (web *Web) lightingFixtureDeleteHandler(w http.ResponseWriter, r *http.Requ
 
 // Sets or clears one cell of the scene grid.
 func (web *Web) lightingCellPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	request, ok := decodeLightingRequest(w, r)
@@ -262,7 +262,7 @@ func (web *Web) lightingCellPostHandler(w http.ResponseWriter, r *http.Request) 
 
 // Shows a moment on the hardware for ten seconds.
 func (web *Web) lightingTestPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	request, ok := decodeLightingRequest(w, r)
@@ -274,7 +274,7 @@ func (web *Web) lightingTestPostHandler(w http.ResponseWriter, r *http.Request) 
 
 // Ends the Test in progress.
 func (web *Web) lightingTestCancelHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	web.arena.Lighting.CancelTest()
@@ -283,7 +283,7 @@ func (web *Web) lightingTestCancelHandler(w http.ResponseWriter, r *http.Request
 
 // Asks a fixture's device to identify itself and blinks the fixture.
 func (web *Web) lightingIdentifyPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	err := web.arena.Lighting.Identify(r.PathValue("id"))
@@ -292,7 +292,7 @@ func (web *Web) lightingIdentifyPostHandler(w http.ResponseWriter, r *http.Reque
 
 // Downloads a profile's fixtures and its scenes for the active game.
 func (web *Web) lightingExportHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	profile := web.lightingProfileName(r)
@@ -310,7 +310,7 @@ func (web *Web) lightingExportHandler(w http.ResponseWriter, r *http.Request) {
 // Replaces a profile's fixtures and its scenes for the active game with those of an exported file, sent as the
 // request body.
 func (web *Web) lightingImportHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxLightingRequestBytes))
@@ -328,7 +328,7 @@ func (web *Web) lightingImportHandler(w http.ResponseWriter, r *http.Request) {
 // the hardware within a tick and the page is open for long stretches. Besides, each connection sends the values of
 // the cells' expressions, its preview, the devices when they change, and the clock.
 func (web *Web) lightingWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermLighting) {
 		return
 	}
 	ws, err := websocket.NewWebsocket(w, r)

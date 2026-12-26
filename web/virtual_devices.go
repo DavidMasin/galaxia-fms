@@ -7,6 +7,7 @@ package web
 import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
 	"strings"
 )
@@ -29,7 +30,7 @@ type virtualDeviceView struct {
 
 // Shows the virtual devices page.
 func (web *Web) virtualDevicesGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	web.renderDevicesPage(w, "templates/virtual_devices.html")
@@ -61,7 +62,7 @@ func (web *Web) virtualDeviceViews(infos []device.Info) []virtualDeviceView {
 // Makes a virtual device from a manifest and connects it. It is pending until approved, unless the registry already
 // knows and approved it.
 func (web *Web) virtualDeviceCreateHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	var request struct {
@@ -123,7 +124,7 @@ func (web *Web) connectVirtualDevice(manifest *device.Manifest) error {
 // virtualDeviceHandler returns the handler of one action on a virtual device.
 func (web *Web) virtualDeviceHandler(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !web.userIsAdmin(w, r) {
+		if !web.userMay(w, r, model.PermDevices) {
 			return
 		}
 		id := r.PathValue("id")

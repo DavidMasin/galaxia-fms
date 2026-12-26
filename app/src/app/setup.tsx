@@ -1,16 +1,19 @@
 // The first account of a field nobody owns yet. Whoever makes it is the field's admin.
 
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FieldClient } from '@/api/client';
 import type { Account, FieldInfo } from '@/api/types';
 import { Button, Field, Notice, Screen, Section, Txt, useAction } from '@/components/ui';
+import { normalizeCode } from '@/lib/address';
 import { deviceName, useSession } from '@/store/session';
 import { t } from '@/strings';
 
 export default function SetUp() {
   const { field, addField, signedIn } = useSession();
   const { busy, error, run } = useAction();
+  const params = useLocalSearchParams<{ code?: string }>();
+  const [code, setCode] = useState(params.code ?? '');
   const [fieldName, setFieldName] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -22,7 +25,7 @@ export default function SetUp() {
     const answer = await new FieldClient(field.host, null).post<{
       token: string; account: Account; field: { id: string; name: string };
     }>('/api/v1/auth/setup', {
-      username: username.trim(), password, name: name.trim(), device: deviceName(), fieldName: fieldName.trim(),
+      username: username.trim(), password, name: name.trim(), code, device: deviceName(), fieldName: fieldName.trim(),
     });
     const named = await addField(field.host, { ...answer.field } as FieldInfo);
     await signedIn(named, answer.token, answer.account);
@@ -32,6 +35,10 @@ export default function SetUp() {
     <Screen id="setup">
       <Txt tone="muted">{t.setup.intro}</Txt>
       <Section>
+        <Field
+          label={t.setup.code} testID="setup.code" value={code} onChangeText={(text) => setCode(normalizeCode(text))}
+          autoCapitalize="characters" autoCorrect={false} hint={t.setup.codeHint}
+        />
         <Field label={t.setup.fieldName} testID="setup.fieldName" value={fieldName} onChangeText={setFieldName} />
         <Field label={t.account.name} testID="setup.name" value={name} onChangeText={setName} autoComplete="name" />
         <Field
@@ -44,7 +51,7 @@ export default function SetUp() {
         />
         <Button
           title={t.setup.make} kind="primary" testID="setup.submit" busy={busy !== null} onPress={make}
-          disabled={username.trim() === '' || password === ''}
+          disabled={code === '' || username.trim() === '' || password === ''}
         />
         {error !== null && <Notice text={error} testID="setup.error" />}
       </Section>

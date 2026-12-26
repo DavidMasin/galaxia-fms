@@ -97,6 +97,8 @@ export const t = {
     offerTitle: 'Nobody owns this field yet',
     offer: 'Create the first account. It becomes the field’s admin and can invite everybody else.',
     intro: 'This makes the first account of the field. It is an admin: it can do everything and invite others.',
+    code: 'Setup code',
+    codeHint: 'Shown on the field’s computer, at http://localhost:8080/setup/users. The code there can also be scanned.',
     fieldName: 'Name of the field',
     make: 'Create the admin account',
   },

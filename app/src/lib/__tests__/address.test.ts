@@ -15,9 +15,10 @@ test.each(['', '10.0.100.500', '10.0.100', '10.0.100.5:99999', 'my field', 'user
 
 test('the code of a field is read whole, with or without an invitation', () => {
   expect(parseFieldLink('galaxia://join?host=10.0.100.5:8080&code=k7qm-4txb&field=ab12&name=School%20field')).toEqual(
-    { host: '10.0.100.5:8080', code: 'K7QM4TXB', fieldId: 'ab12', name: 'School field' },
+    { host: '10.0.100.5:8080', code: 'K7QM4TXB', setup: '', fieldId: 'ab12', name: 'School field' },
   );
   expect(parseFieldLink('galaxia://join?host=10.0.100.5')?.code).toBe('');
+  expect(parseFieldLink('galaxia://join?host=10.0.100.5&setup=k7qm-4txb')?.setup).toBe('K7QM4TXB');
   expect(parseFieldLink('http://10.0.100.5:8080')?.host).toBe('10.0.100.5:8080');
 });
 

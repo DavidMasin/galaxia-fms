@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"reflect"
 	"runtime"
@@ -57,6 +58,11 @@ func NewTestWebsocket(conn *websocket.Conn) *Websocket {
 
 func (ws *Websocket) Close() error {
 	return ws.conn.Close()
+}
+
+// NetConn is the network connection under the websocket.
+func (ws *Websocket) NetConn() net.Conn {
+	return ws.conn.NetConn()
 }
 
 func (ws *Websocket) Read() (string, any, error) {

@@ -362,6 +362,7 @@ repeat(async () => {
     if (here) line.append(make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page"), " ");
     return line;
   });
+  showAsking(list.asking || []);
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
   const cameras = list.cameras.sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name, "en", { numeric: true }));
@@ -393,6 +394,29 @@ repeat(async () => {
   return 1000;
 });
 
+// Computers that want to send pictures and that nobody has let in, or that have their own key now and had none before.
+function showAsking(asking) {
+  const text = JSON.stringify(asking);
+  if (text === $("asking").dataset.shown) return;  // A button that is replaced every second loses its click.
+  $("asking").dataset.shown = text;
+  $("asking").hidden = !asking.length;
+  $("asking").replaceChildren(...asking.map(one => {
+    const who = one.name ? `${one.name} (${one.from})` : `A computer at ${one.from}`;
+    const what = one.cameras.length ? `: ${one.cameras.join(", ")}` : "";
+    const says = !one.code
+      ? "It runs an older camera program, which has no key. If you let it in, anybody on the field's network can send pictures under these names. Better put the new program on it."
+      : one.sending
+        ? "Its cameras work already. Once you let it in with its own key, nobody else can send pictures under their names."
+        : "Let it in only if you have just set it up.";
+    const answer = letIn => send("/api/computers/" + encodeURIComponent(one.id), { let_in: letIn })
+      .catch(problem => notice(problem.message));
+    return make("div", {}, make("p", {}, make("b", {}, `${who} wants to send pictures${what}. `), says,
+      one.code ? ` Its code is ${one.code}; its own setup page shows the same.` : ""),
+    make("button", { className: "main", onclick: () => answer(true) }, "Let it in"),
+    make("button", { onclick: () => answer(false) }, "Not now"));
+  }));
+}
+
 async function change(camera) {
   const path = "/api/cameras/" + encodeURIComponent(camera.name);
   const act = (text, what) => make("button", {
@@ -413,11 +437,13 @@ async function change(camera) {
     buttons.push(camera.locked ? act("Unlock exposure and focus", { lock: false }) : act("Lock exposure and focus", { lock: true }));
   }
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
+  if (camera.key === "own") buttons.push(make("button", { type: "button", onclick: () => takeKeyBack(camera) }, "Take its key back"));
   if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {
     $("dialog").close();
     setTimeout(() => compare(camera));  // After the first dialog's own end.
   } }, "Has it moved?"));
   const facts = [["Model", camera.device], ["Connected to", camera.computer || camera.from], ["Name for programs", camera.name],
+                 ["Key", { own: "Its computer has its own", none: "None yet, so anybody on the field's network can send pictures under its name" }[camera.key]],
                  ["Picture", camera.width && `${camera.width} × ${camera.height}`],
                  ["Exposure and focus", camera.locked && "Locked, they stay as they are"]].filter(([, value]) => value);
   const was = order.indexOf(camera.name) + 1;
@@ -466,6 +492,14 @@ function compare(camera) {
     make("p", {}, `If the floor and the walls stay where they are, press "${same}". If they jump, turn the camera back until they fit, ` +
       "or measure the cameras' places again (positions\\measure.bat). Until then its place on the map, and where the robot is driven by it, can be wrong."),
   ], { yes: same, check: () => send("/api/cameras/" + name, { checked: true }) }).finally(() => clearInterval(by));
+}
+
+function takeKeyBack(camera) {
+  $("dialog").close();
+  // After the first dialog's own end.
+  setTimeout(() => ask(`Take the key back from ${camera.computer}?`, [make("p", {},
+    "No camera on that computer shows any more, until you let it in again. Do this when the computer is lost or given away.")],
+  { yes: "Take it back", danger: true, check: () => send("/api/computers/" + encodeURIComponent(camera.computer_id), {}, "DELETE") }));
 }
 
 function remove(camera, path) {

@@ -24,7 +24,9 @@ All computers have to be on the field's network (`10.0.100.x`).
 
    Press a black picture to see what that camera sees, tick the cameras to use, and press **Use the chosen cameras**.
    "To GALAXIA" says that the driver station PC was found.
-4. A few seconds later both say "Sending", and the cameras show on the driver station PC.
+4. On the driver station PC, the cameras page <http://localhost:8791> now says that this computer wants to send pictures.
+   Compare the code with the one on the camera computer and press **Let it in**. That is needed once for each computer.
+5. A few seconds later both say "Sending", and the cameras show on the driver station PC.
 
    ![Both cameras are sending](images/sending.jpg)
 
@@ -47,7 +49,9 @@ signs in to Windows. Running a newer one once replaces it and keeps the settings
 **A Raspberry Pi with a camera** (3, 4, 5 or Zero 2 W; not the robot's Pi): write *Raspberry Pi OS Lite (64-bit)*, Trixie
 or newer, on a card with Raspberry Pi Imager, and put the card in the computer again. Open **Add a Raspberry Pi with a
 camera** in the camera setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
-the network, and turn it on. The camera is there after about ten minutes. Only that first time needs the internet.
+the network, and turn it on. After about ten minutes the cameras page asks whether to let it in, and then the camera is
+there. A Pi has no screen to compare the code with, so do it when you have just turned one on. Only that first time needs
+the internet.
 On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on it
 `sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on, and
 `sudo sh galaxia-camera/install.sh --back` brings the one before it back.
@@ -118,6 +122,27 @@ one camera of that model is missing. Then, or when the picture shifts for a minu
 checked: look whether it still sees what it should, and measure again if not. Two cameras of one model that swap their
 ports also swap their names, and only the pictures show it, so label the cables.
 
+## A key for each camera computer
+
+Each camera computer makes a key of its own and signs with it all that it sends: every picture, every report, and the
+start of every video. The driver station PC takes them only from computers that somebody let in on the cameras page, and remembers their
+keys. The secret half of a key stays on its computer, so listening on the network does not help anybody, and what was
+recorded there cannot be sent again.
+
+- **Cameras from before there were keys go on working.** They count as set up, and need no key until their computer gets one.
+  Once the new program is on it, the cameras page asks; its pictures come before and after that press. A computer that
+  keeps the old program goes on without a key, and *Settings* on its cameras says so.
+- **A computer with the old program that was not there before** is asked about too, without a code. It can be let in, but better
+  put the new program on it.
+- **A new camera on a computer that was let in**, another address or another name for it: nothing to do.
+- **A computer is lost or given away:** *Settings* on one of its cameras, *Take its key back*. Its cameras stop at once.
+- **Not now** hides the question until the camera program on the driver station PC starts again.
+- The driver station PC's own cameras need no key, and a phone has the one from its QR code.
+- The keys are in `known-cameras.json` on the driver station PC (the public halves) and in each computer's own `settings.json`.
+  Without `known-cameras.json` every computer has to be let in again. When an older camera program has run on the driver station PC in between, the
+  keys are forgotten: the cameras go on, and the page asks again.
+- `galaxia-camera send` has a key as well, in `send-key.txt` beside the settings, and prints its code.
+
 ## Who may look
 
 Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, stop
@@ -130,7 +155,7 @@ internet's, are refused):
 
 | Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
 |------|-------------|-------------------------------------|--------------------|
-| 8791, sending pictures, video and reports | Every computer on a private network, without a password | Pretend to be a camera **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Fill the 16 places, so that no new camera fits | `TestReceiverRefuses`, `TestACameraStaysItsComputers`, `FuzzVideo` |
+| 8791, sending pictures, video and reports | Computers with a key that was let in, and cameras from before there were keys | Ask to be let in, up to 4 times from one address. For a camera that has no key yet: pretend to be it **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Someone who can change what passes on the network, and not only listen, could put another video behind a signed start | `TestReceiverRefuses`, `TestSignatures`, `TestSignatureIsForOneReceiver`, `TestStrangersCannotFillTheList`, `TestCamerasFromBeforeGoOnUntilTheyHaveAKey`, `TestACameraStaysItsComputers`, `FuzzVideo` |
 | 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
 | 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
 | 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
@@ -245,8 +270,7 @@ A POST needs `Content-Type: application/json`.
 ## What it is not
 
 - Not a safety device. Nothing stops or starts because of a picture; a person stays at the stops.
-- Not private on the field's network: pictures travel unencrypted, and anyone on that network can send pictures too.
-  Aim the cameras at the field, and tell the people there.
+- Not private on the field's network: pictures travel unencrypted, so who can listen there can see them. Aim the cameras at the field, and tell the people there.
 
 ## The parts by themselves
 

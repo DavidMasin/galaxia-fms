@@ -229,9 +229,14 @@ func send(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
+	key, err := camera.KeptComputerKey(filepath.Join(camera.SettingsFolder(), "send-key.txt"))
+	if err != nil {
+		return fmt.Errorf("this computer's key could not be made: %w", err)
+	}
+	log.Printf("If the receiving computer asks whether to let this one in, its code is %s", key.Code())
 	var running sync.WaitGroup
 	for i, device := range chosen {
-		sender := camera.Sender{Name: *name, Servers: servers, FFmpeg: ffmpeg, Rate: *rate,
+		sender := camera.Sender{Name: *name, Servers: servers, FFmpeg: ffmpeg, Rate: *rate, Key: key,
 			Source: camera.Source{Kind: device.Kind, ID: device.ID}}
 		if i > 0 {
 			sender.Name += "-" + strconv.Itoa(i+1)

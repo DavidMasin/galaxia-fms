@@ -8,11 +8,11 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
-  display: grid; grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
+  display: grid; grid-template-rows: auto auto auto auto auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
   font: 15px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
 }
 galaxia-bar { grid-row: 1; } body > header { grid-row: 2; } #not-stopped { grid-row: 3; } #notice { grid-row: 4; }
-#problems { grid-row: 5; } #marking, #aiming { grid-row: 6; } main { grid-row: 7; } footer { grid-row: 8; }
+#asking { grid-row: 5; } #problems { grid-row: 6; } #marking, #aiming { grid-row: 7; } main { grid-row: 8; } footer { grid-row: 9; }
 h1 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 h2 { font-size: 17px; margin: 0 0 6px; }
 p { margin: 0; }
@@ -51,6 +51,8 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 #not-stopped { background: #d42c2c; color: #fff; padding: 14px 16px; font-size: 20px; }
 #not-stopped button { background: #8d1414; font-size: 16px; margin-left: 8px; }
 #notice { background: #5a1a1a; padding: 10px 16px; font-weight: 600; }
+#asking { background: #16294d; } #asking div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; }
+#asking p { flex: 1 1 340px; }
 #problems { background: #3b3010; color: #ffe2a8; padding: 8px 16px; }
 #marking, #aiming { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #3b3010; }
 #marking p, #aiming p { flex: 1 1 340px; }

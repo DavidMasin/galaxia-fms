@@ -43,6 +43,7 @@ func TestReceiverLooksBack(t *testing.T) {
 	folder := t.TempDir()
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "pi")
 	now := time.Now()
 	receiver.now = func() time.Time { return now }
 	for i := range 3 {

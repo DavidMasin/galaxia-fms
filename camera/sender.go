@@ -28,7 +28,8 @@ type Sender struct {
 	FFmpeg  string   // The ffmpeg program.
 	Began   func()   // Called each time the camera begins to give pictures; may be nil.
 	Source  Source
-	Rate    float64 // Of the live video, in pictures a second.
+	Key     *ComputerKey // This computer's own; nil to send without one.
+	Rate    float64      // Of the live video, in pictures a second.
 
 	mutex sync.Mutex
 	state SenderState
@@ -388,7 +389,9 @@ func (sender *Sender) sendVideo(ctx context.Context, server string, stream *vide
 		}()
 		if request, err := http.NewRequestWithContext(try, http.MethodPost, address, reader); err == nil {
 			request.Header.Set("Content-Type", "video/mp4")
+			sender.Key.sign(request, nil)
 			if response, err := client.Do(request); err == nil {
+				sender.Key.learn(request, response)
 				_ = response.Body.Close()
 			}
 		}
@@ -447,7 +450,7 @@ func (sender *Sender) send(ctx context.Context, server string, pictures <-chan [
 			return
 		case picture := <-pictures:
 			result := ""
-			if err := post(ctx, client, address, picture); err != nil {
+			if err := post(ctx, client, address, picture, sender.Key); err != nil {
 				result = err.Error()
 			}
 			sender.mutex.Lock()
@@ -468,13 +471,13 @@ func (sender *Sender) send(ctx context.Context, server string, pictures <-chan [
 	}
 }
 
-func post(ctx context.Context, client *http.Client, address string, picture []byte) error {
+func post(ctx context.Context, client *http.Client, address string, picture []byte, key *ComputerKey) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(picture))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "image/jpeg")
-	response, err := client.Do(request)
+	response, err := key.post(client, request, picture)
 	if err != nil {
 		return err
 	}

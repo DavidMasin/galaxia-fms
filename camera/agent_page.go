@@ -40,6 +40,8 @@ type agentState struct {
 	Receiver     Found         `json:"receiver"`
 	ReceiverAt   string        `json:"receiver_at"`
 	Reached      bool          `json:"reached"`
+	Waiting      bool          `json:"waiting"` // For a person to let this computer in, on the receiver's.
+	Code         string        `json:"code"`    // Of this computer's key.
 	Found        []foundOnPage `json:"found"`
 	Cameras      []agentCamera `json:"cameras"`
 	Health       Health        `json:"health"`
@@ -61,6 +63,7 @@ func (agent *Agent) pageState() agentState {
 	state := agentState{Program: true, Name: settings.Name, SetUp: settings.SetUp, AddPlugged: settings.AddPlugged,
 		Receive: settings.Receive, To: settings.To, Receiver: settings.Receiver, ReceiverAt: settings.ReceiverAt,
 		Reached: time.Since(agent.reached) < 10*time.Second, Health: agent.health, Autostart: autostart,
+		Waiting: time.Since(agent.waiting) < 5*time.Second, Code: agent.key.Code(),
 		CanAutostart: agent.SetAutostart != nil, CanMakeCards: agent.PiFolder != "", Found: []foundOnPage{}, Cameras: []agentCamera{}}
 	for _, one := range agent.found {
 		state.Found = append(state.Found, foundOnPage{one, one.Address})
@@ -301,3 +304,6 @@ func RotateLog(path string) (*os.File, error) {
 	}
 	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 }
+
+// Code is this computer's, which the receiver's page shows too when it asks whether to let it in.
+func (agent *Agent) Code() string { return agent.key.Code() }

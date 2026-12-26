@@ -98,6 +98,7 @@ func run(ctx context.Context, arguments []string) error {
 		return errAlreadyRunning
 	}
 	defer listener.Close()
+	log.Printf("This computer's code, for letting it in on the receiving one: %s", agent.Code())
 	log.Printf("Set it up on this computer at http://localhost:%d", *first.port)
 	agent.Run(ctx)
 	return nil

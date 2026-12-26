@@ -280,3 +280,24 @@ test("the measured places are given in the page, and each camera then says what 
   await expect(says).toBeHidden();
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test("a new camera computer is let in by a press", async ({ cameras: page }) => {
+  // Computers on this machine need no key, so the receiver's answers are changed on their way to the page.
+  let asking = [{ id: "abc", name: "TENT-PC", from: "10.0.100.7", code: "ABCD-EF23", cameras: ["tent"], sending: false }];
+  const said = [];
+  await page.route("**/cameras.json", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), asking } });
+  });
+  await page.route("**/api/computers/*", async route => {
+    said.push([route.request().method(), new URL(route.request().url()).pathname, route.request().postDataJSON()]);
+    asking = [];
+    await route.fulfill({ status: 204 });
+  });
+  const question = page.locator("#asking");
+  await expect(question).toContainText("TENT-PC (10.0.100.7) wants to send pictures: tent.");
+  await expect(question).toContainText("ABCD-EF23");
+  await question.getByRole("button", { name: "Let it in" }).click();
+  await expect(question).toBeHidden();
+  expect(said).toEqual([["POST", "/api/computers/abc", { let_in: true }]]);
+});

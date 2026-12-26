@@ -61,6 +61,7 @@ function showTab(name) {
   if (name === "setup" || name === "radio") loadSetup();
   if (window.radioTab) window.radioTab(name === "radio");
   if (window.networkTab) window.networkTab(name === "network");
+  if (window.accessTab) window.accessTab(name === "access");
   if (window.healthTab) window.healthTab(name === "health");
   history.replaceState(null, "", "#" + name);
 }

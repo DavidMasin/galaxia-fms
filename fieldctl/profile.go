@@ -47,6 +47,8 @@ type Profile struct {
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// A network folder on this computer, set on the Network tab. See share.go.
 	Share ShareSettings `yaml:"share,omitempty" json:"share"`
+	// Who may reach what by signing in with an account of this field, set on the Access tab. See access.go.
+	Access AccessSettings `yaml:"access,omitempty" json:"access"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.

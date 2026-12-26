@@ -6,6 +6,9 @@
 //
 // It answers only addresses on the field network itself (10.0.100.x): robots and driver stations are on other
 // networks, and are never answered.
+//
+// With access by login (access.go) it also answers the field's own names, and gives a device that has not signed in
+// yet this computer's address for every name, which is what opens the sign-in page on it.
 
 package fieldctl
 
@@ -44,6 +47,10 @@ type DnsRelay struct {
 	port int
 	// Whether an address on the field network may have the internet; nil lets every one.
 	allow func(net.IP) bool
+	// The address of a field name ("" for any other name), and whether an address still has to choose on the sign-in
+	// page; nil for neither.
+	local  func(name string) string
+	portal func(net.IP) bool
 	// When each asking address last asked, for the check that the router hands this computer out.
 	asked map[string]time.Time
 	// Answered and refused since the app started.
@@ -68,6 +75,13 @@ func (relay *DnsRelay) SetAllow(allow func(net.IP) bool) {
 	relay.mutex.Lock()
 	defer relay.mutex.Unlock()
 	relay.allow = allow
+}
+
+// SetLocal sets the field's own names and which addresses are sent to the sign-in page.
+func (relay *DnsRelay) SetLocal(local func(name string) string, portal func(net.IP) bool) {
+	relay.mutex.Lock()
+	defer relay.mutex.Unlock()
+	relay.local, relay.portal = local, portal
 }
 
 func NewDnsRelay() *DnsRelay {
@@ -153,6 +167,7 @@ func (relay *DnsRelay) serve(conn *net.UDPConn) {
 		question := append([]byte(nil), buffer[:size]...)
 		relay.mutex.Lock()
 		allowed, on, upstream, allow := relay.allowed, relay.on, relay.upstream, relay.allow
+		local, portal, own := relay.local, relay.portal, relay.listen
 		if allowed == nil || !allowed.Contains(from.IP) || len(question) < 12 || question[2]&0x80 != 0 {
 			// Not from the field network, or not a question: no answer at all.
 			relay.mutex.Unlock()
@@ -164,6 +179,16 @@ func (relay *DnsRelay) serve(conn *net.UDPConn) {
 		relay.asked[from.IP.String()] = time.Now()
 		relay.mutex.Unlock()
 		go func() {
+			if local != nil && portal != nil {
+				address := local(dnsName(question))
+				if address == "" && portal(from.IP) {
+					address = own
+				}
+				if address != "" {
+					_, _ = conn.WriteToUDP(dnsLocalAnswer(question, address), from)
+					return
+				}
+			}
 			if !on || upstream == "" || allow != nil && !allow(from.IP) {
 				relay.count(false)
 				_, _ = conn.WriteToUDP(dnsRefusal(question), from)
@@ -232,6 +257,38 @@ func dnsRefusal(question []byte) []byte {
 		answer = answer[:12]
 	}
 	return answer
+}
+
+// dnsName is the name a message with one question asks for, in small letters and without the last dot, or "".
+func dnsName(message []byte) string {
+	if binary.BigEndian.Uint16(message[4:]) != 1 || dnsQuestionEnd(message) == 0 {
+		return ""
+	}
+	var labels []string
+	for at := 12; message[at] != 0; at += 1 + int(message[at]) {
+		if message[at]&0xc0 != 0 {
+			return ""
+		}
+		labels = append(labels, string(message[at+1:at+1+int(message[at])]))
+	}
+	return strings.ToLower(strings.Join(labels, "."))
+}
+
+// dnsLocalAnswer answers a question with address, for one second, so that a device asks again as soon as it has
+// signed in. A question for anything but an IPv4 address gets an empty answer: there is none.
+func dnsLocalAnswer(question []byte, address string) []byte {
+	answer := dnsRefusal(question)
+	answer[3] = 0x80 | dnsNoError
+	ip := net.ParseIP(address).To4()
+	end := dnsQuestionEnd(answer)
+	if ip == nil || end == 0 || end != len(answer) || binary.BigEndian.Uint16(answer[4:]) != 1 ||
+		binary.BigEndian.Uint16(answer[end-4:]) != 1 {
+		return answer
+	}
+	binary.BigEndian.PutUint16(answer[6:], 1)
+	// The name (as in the question), type A, class IN, one second, four bytes.
+	answer = append(answer, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4)
+	return append(answer, ip...)
 }
 
 // dnsQuestionEnd is where the question section ends, or 0 when it does not read.

@@ -67,6 +67,11 @@ type Hardware interface {
 	RouteHops(ctx context.Context, ip string, hops int) []string
 	AskDns(ctx context.Context, server, name string) (int, error)
 	FetchText(ctx context.Context, url string) (string, error)
+	// Access by login (access.go): one more address on the adapter while the way to the robot is open, the firewall
+	// for the sign-in page and that way, and whether this computer passes traffic between its networks by itself.
+	SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error
+	SetAccessFirewall(ctx context.Context, on bool) error
+	Forwarding() bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.

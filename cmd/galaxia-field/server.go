@@ -96,6 +96,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -186,6 +188,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
+		s.controller.Access.Close()
 		quit(0)
 	}()
 }
@@ -454,6 +457,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.Access = s.profile.AccessSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":

@@ -615,9 +615,10 @@ func (controller *Controller) configureDns() {
 	controller.mutex.Lock()
 	on := controller.internetOn
 	controller.mutex.Unlock()
-	if profile.Internet.Router == "" {
+	if profile.Internet.Router == "" && !profile.AccessSettings().On {
 		ip = ""
 	}
+	controller.dns.SetLocal(controller.Access.localName, controller.Access.mustChoose)
 	controller.dns.SetAllow(controller.InternetAllowed)
 	controller.dns.Configure(ip, profile.fieldNetwork(), profile.Internet.Router, on)
 }

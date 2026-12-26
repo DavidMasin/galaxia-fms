@@ -337,12 +337,16 @@ func (web *Web) addCameraRoutes(mux *routeMux) {
 }
 
 func (web *Web) apiCamerasHandler(w http.ResponseWriter, r *http.Request) {
+	w = streamResponse(w) // The arena loop need not wait: nothing here is the arena's.
 	writeJson(w, http.StatusOK, web.cameras.view(clientAddress(r)))
 }
 
 // apiCameraReportHandler takes a receiver's report. It needs no more than the right to read: a report changes nothing
 // but what is shown about the cameras, and the receiver reads the match with the same token.
 func (web *Web) apiCameraReportHandler(w http.ResponseWriter, r *http.Request) {
+	// It comes all the time, also during a match, and must not keep the arena loop waiting. Only the reports, which have
+	// a lock of their own, and the event bus are used here.
+	w = streamResponse(w)
 	// A page of another site cannot send this type without being allowed to first.
 	if r.Header.Get("Content-Type") != "application/json" {
 		writeJsonError(w, http.StatusUnsupportedMediaType, "send application/json")

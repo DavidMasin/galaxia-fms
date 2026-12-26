@@ -3252,4 +3252,7 @@ and the marks are right also when a video comes late.
 "Mark this moment in the film" on the referee panel is the event `match.marked`; the camera program sets the mark 3 seconds
 earlier.
 
+The addresses that the camera program asks let go of the arena's lock before they read or write JSON, so the arena loop
+does not wait for them (`camera_load_test.go`).
+
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

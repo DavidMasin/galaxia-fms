@@ -287,7 +287,8 @@ func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		response["match"] = current
 	}
-	writeJson(w, http.StatusOK, response)
+	// What is in the answer is a copy, so it is written without keeping the arena loop waiting.
+	writeJson(streamResponse(w), http.StatusOK, response)
 }
 
 // apiRankingsHandler returns the qualification rankings with the active game's ranking columns.

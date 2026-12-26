@@ -309,6 +309,24 @@ func HashPassword(password string) (string, error) {
 	), nil
 }
 
+// maxPasswordIterations bounds the work a hash from a file can ask of the field's computer at each login.
+const maxPasswordIterations = 5_000_000
+
+// ValidPasswordHash reports whether a hash that came from elsewhere is one CheckPassword can use.
+func ValidPasswordHash(hash string) bool {
+	parts := strings.Split(hash, "$")
+	if len(hash) > 500 || len(parts) != 4 || parts[0] != "pbkdf2-sha256" {
+		return false
+	}
+	iterations, err := strconv.Atoi(parts[1])
+	if err != nil || iterations < 1 || iterations > maxPasswordIterations {
+		return false
+	}
+	salt, saltErr := base64.RawStdEncoding.DecodeString(parts[2])
+	key, keyErr := base64.RawStdEncoding.DecodeString(parts[3])
+	return saltErr == nil && keyErr == nil && len(salt) >= 8 && len(key) == 32
+}
+
 // CheckPassword reports whether the password matches a hash made by HashPassword.
 func CheckPassword(hash, password string) bool {
 	parts := strings.Split(hash, "$")

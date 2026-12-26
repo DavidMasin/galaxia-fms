@@ -58,7 +58,8 @@ looks for. Both use multicast DNS (Bonjour), which some access points do not pas
 - **A phone**: Change → Sign out everywhere on its account. What it had open closes at once.
 
 Restoring a database backup brings back the event and keeps the field's accounts, sign-ins, name and admin password as
-they are. A field without any takes those in the backup.
+they are. A field without any takes those in the backup. To take the accounts to another computer, use
+[Back up and move](backup.md).
 
 ## What it does not protect against
 

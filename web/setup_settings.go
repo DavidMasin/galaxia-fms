@@ -6,6 +6,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -710,30 +711,11 @@ func (web *Web) replaceDatabase(w http.ResponseWriter, r *http.Request, tempFile
 		return tempFilePath
 	}
 
-	// Replace the current database with the new one.
-	if err = web.arena.Database.Close(); err != nil {
+	swapped, err := web.swapDatabase(tempFilePath)
+	if !swapped {
 		handleWebErr(w, err)
 		return tempFilePath
 	}
-	err = os.Remove(web.arena.Database.Path)
-	if err != nil {
-		handleWebErr(w, err)
-		return tempFilePath
-	}
-	err = os.Rename(tempFilePath, web.arena.Database.Path)
-	if err != nil {
-		handleWebErr(w, err)
-		return tempFilePath
-	}
-	web.arena.Database, err = model.OpenDatabase(web.arena.Database.Path)
-	if err != nil {
-		handleWebErr(w, err)
-		return ""
-	}
-	// A restored database may select a game that cannot be used here. The arena then keeps the game it has and has
-	// applied every other setting, so that is reported on the page rather than treated as a failed restore.
-	web.gameChangePending.Store(false)
-	err = web.arena.LoadSettings()
 	web.audit(r, "database.restore", "", err)
 	web.recheckConnections()
 	if err != nil {
@@ -743,6 +725,44 @@ func (web *Web) replaceDatabase(w http.ResponseWriter, r *http.Request, tempFile
 
 	http.Redirect(w, r, "/setup/settings", 303)
 	return ""
+}
+
+// swapDatabase puts the database file at path in place of the one in use and loads everything from it. It returns
+// false, with the file still there, if it could not; true with an error means that the database is in use, but
+// something in it could not be: a restored database may select a game that cannot be used here. The arena then keeps the
+// game it has and has applied every other setting.
+func (web *Web) swapDatabase(path string) (bool, error) {
+	if err := web.arena.Database.Close(); err != nil {
+		return false, err
+	}
+	inUse := web.arena.Database.Path
+	// The old file is moved aside rather than deleted, so that there is a database whatever fails here.
+	aside := inUse + ".replaced"
+	err := os.Rename(inUse, aside)
+	if err == nil {
+		if err = os.Rename(path, inUse); err != nil {
+			err = errors.Join(err, os.Rename(aside, inUse))
+		}
+	}
+	database, openErr := model.OpenDatabase(inUse)
+	if openErr != nil && err == nil {
+		// Back to the one there was.
+		err = errors.Join(openErr, os.Rename(inUse, path), os.Rename(aside, inUse))
+		database, openErr = model.OpenDatabase(inUse)
+	}
+	if openErr != nil {
+		return false, errors.Join(err, openErr)
+	}
+	web.arena.Database = database
+	if err != nil {
+		// The one there was, opened again.
+		return false, errors.Join(err, web.arena.LoadSettings())
+	}
+	if err = os.Remove(aside); err != nil {
+		log.Printf("Failed to remove the replaced database %s: %v", aside, err)
+	}
+	web.gameChangePending.Store(false)
+	return true, web.arena.LoadSettings()
 }
 
 // Deletes all match data including and beyond the given tournament stage.

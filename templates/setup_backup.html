@@ -1,0 +1,165 @@
+{{/*
+Back up and move: the whole field in one file, restoring it on this or another computer, and going back.
+*/}}
+{{define "title"}}Back up and move{{end}}
+{{define "body"}}
+<div class="row justify-content-center">
+  <div class="col-xl-10">
+    <h3 class="mb-1">Back up and move</h3>
+    <p class="text-secondary">
+      One file with the whole field, {{html .Field.Name}}: its accounts, devices, bindings, lights, automations,
+      settings and the field app's setup. Keep it safe, or restore it on another computer.
+    </p>
+    <noscript><div class="alert alert-warning">This page needs JavaScript.</div></noscript>
+    <div class="alert alert-danger d-none" role="alert" id="problem"></div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <form id="backupForm" class="card card-body bg-body-tertiary h-100">
+          <h5>Make a backup</h5>
+          <div class="mb-3">
+            <label class="form-label" for="filePassword">Password for the file</label>
+            <input type="password" class="form-control" id="filePassword" minlength="{{.MinPasswordLength}}"
+              autocomplete="new-password">
+            <div class="form-text">
+              At least {{.MinPasswordLength}} characters. With it, everybody keeps their password and the devices connect
+              by themselves on the new computer. It cannot be recovered if you forget it.
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="filePasswordAgain">The same password again</label>
+            <input type="password" class="form-control" id="filePasswordAgain" autocomplete="new-password">
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="noPassword">
+            <label class="form-check-label" for="noPassword">Leave the passwords out</label>
+            <div class="form-text">
+              The file then holds no passwords. After restoring it you give every account a password and let every device in
+              again.
+            </div>
+          </div>
+          <div class="form-check mb-3 d-none" id="withoutFieldAppRow">
+            <input class="form-check-input" type="checkbox" id="withoutFieldApp">
+            <label class="form-check-label" for="withoutFieldApp">Make it without the field app's setup</label>
+          </div>
+          <div class="mt-auto"><button type="submit" class="btn btn-primary">Download the backup</button></div>
+          <div class="mt-3 d-none" role="status" id="backupDone"></div>
+        </form>
+      </div>
+      <div class="col-lg-6">
+        <form id="checkForm" class="card card-body bg-body-tertiary h-100">
+          <h5>Restore a backup</h5>
+          <div class="mb-3">
+            <label class="form-label" for="restoreFile">Backup file</label>
+            <input type="file" class="form-control" id="restoreFile" accept=".json" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="restorePassword">The file's password, if it has one</label>
+            <input type="password" class="form-control" id="restorePassword" autocomplete="off">
+          </div>
+          <p class="small text-secondary">
+            You see what would change before anything does. Galaxia keeps a copy of what is here first, so you can go back.
+          </p>
+          {{if not .HasLogin}}
+          <p class="small text-secondary">
+            This computer has no account yet. A backup that was made with a password brings the accounts. For one without,
+            <a href="/setup/users">make your own account</a> first.
+          </p>
+          {{end}}
+          <div class="mt-auto"><button type="submit" class="btn btn-secondary">Look at the backup</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card card-body bg-body-tertiary mt-4 d-none" id="report" tabindex="-1">
+      <h5 id="reportTitle"></h5>
+      <p class="text-secondary" id="reportFrom"></p>
+      <div class="alert alert-warning d-none" id="reportProblem"></div>
+      <div class="table-responsive" id="reportParts">
+        <table class="table align-middle">
+          <thead><tr><th>Restore</th><th>In the backup</th><th>Here now</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="reportRemoved" class="mb-3 d-none">
+        <h6>Goes away here</h6>
+        <ul class="mb-0"></ul>
+      </div>
+      <div id="reportLeft" class="mb-3 d-none">
+        <h6>Left to do by hand</h6>
+        <ul class="mb-0"></ul>
+      </div>
+      <div id="reportButtons">
+        <button type="button" class="btn btn-primary" id="restore">Replace what is here</button>
+        <button type="button" class="btn btn-secondary" id="cancel">Cancel</button>
+      </div>
+      <div class="d-none" id="reportNext"><a class="btn btn-primary" href="/setup/backup">Continue</a></div>
+    </div>
+
+    {{if .Copies}}
+    <div class="card card-body bg-body-tertiary mt-4">
+      <h5>Go back</h5>
+      <p class="small text-secondary">
+        What was here before each restore. Going back replaces the field once more; matches, teams and results stay.
+      </p>
+      {{range $copy := .Copies}}
+      <div class="d-flex flex-wrap gap-2 align-items-center border-top py-2">
+        <div class="me-auto">Before the restore of {{$copy.MadeAt.Format "Jan 2, 2006, 15:04:05"}}</div>
+        <button type="button" class="btn btn-secondary btn-sm undo" data-file="{{html $copy.File}}">Go back to this</button>
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+
+    <div class="mt-4">
+      <h5>What is not in the file</h5>
+      <ul class="text-secondary">
+        <li>
+          <strong>Tokens, sign-ins, invites and keys, ever.</strong> They belong to one computer: API tokens, phones that
+          are signed in, robot keys, and the certificate Galaxia proves itself with. The new computer makes its own, so
+          phones join again with the QR code on <a href="/setup/users">Setup → Accounts</a>.
+        </li>
+        <li>
+          <strong>The cameras.</strong> What they are known by is on the camera computers and on the computer that collects
+          the pictures. They go on working when only this computer changes. If the one that collects the pictures changes,
+          its cameras page may ask you to let each camera in once more.
+        </li>
+        <li>
+          <strong>Passwords, unless the file has a password.</strong> They are then locked with it: those of the
+          accounts, the access point, the switch, the radio and OBS, the Wi-Fi keys, the webhooks, and what lets each device
+          be recognised.
+        </li>
+        <li>
+          <strong>The event.</strong> Teams, matches and results are in
+          <a href="/setup/settings">Settings</a>, Save database.
+        </li>
+        <li>
+          <strong>Files.</strong> Radio firmware, match logs, recordings, and the programs themselves.
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div id="undoDialog" class="modal" tabindex="-1" aria-labelledby="undoTitle">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title" id="undoTitle">Go back?</h4>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        This replaces the accounts, devices, bindings, lights, automations, settings and field app's setup with what was
+        here then. What is here now is copied first. Everybody else is signed out.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="undoConfirm">Go back</button>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_backup.js"></script>
+{{end}}

@@ -3569,3 +3569,21 @@ The chroma-key green, the audience overlay's layout and the referee panel's butt
 **Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
 simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
 **Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+
+## 2026-12-26, night: The whole field in one file
+
+Setup → Back up and move makes a file with the accounts, devices, bindings, lights, automations, settings, changed games
+and the field app's setup, and restores it on another computer. [docs/backup.md](docs/backup.md) explains it. The new
+package is `backup`; `fieldctl/backup.go` has the field app's part.
+
+**Decided:**
+- Passwords travel only in a file with a password of its own, locked with it. Tokens, sign-ins, invites and keys never do,
+  so phones join again. The camera computers' keys do not travel either: the FMS has none of them.
+- The new computer keeps its own field id. What is added to `model.FieldInfo` later travels by itself, unless it is named in
+  `notInRecord`; a new setting with Password, Secret or Key in its name is locked by itself.
+- A restore replaces and does not mix, part by part, in a copy of the database that is swapped in when all of it went in.
+- What was there is copied first, unlocked, on the same computer. Without it, going back would need every password again.
+
+**Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
+the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
+real field, Windows, a real switch or radio after a restore, and phones joining again.

@@ -65,6 +65,9 @@ Logins are off until you want them: every page is open, as on a practice field n
   viewer. People join by scanning a QR code. The iPhone app signs in with them. See [docs/accounts.md](docs/accounts.md).
 - Programs use the API with an API token, made on the same page.
 
+Setup → Back up and move puts the whole field in one file and restores it on another computer:
+[docs/backup.md](docs/backup.md).
+
 ## Building and running
 
 1. Install [Go](https://go.dev/dl/) 1.26.7 or later.

@@ -29,7 +29,8 @@ for programs, and who did what.
     <form method="POST" action="/setup/users" class="card card-body bg-body-tertiary">
       <h5>Make the first account</h5>
       <p class="small text-secondary">
-        It is an admin: it can do everything on this field and add everybody else.
+        It is an admin: it can do everything on this field and add everybody else.{{if .FieldComputer}} Moving a field to this
+        computer? <a href="/setup/backup">Restore its backup</a> instead.{{end}}
       </p>
       {{if not .FieldComputer}}
       <div class="mb-3">

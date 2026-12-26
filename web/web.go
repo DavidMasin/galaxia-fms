@@ -335,6 +335,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	web.addAuthRoutes(mux)
+	web.addBackupRoutes(mux)
 	return mux
 }
 

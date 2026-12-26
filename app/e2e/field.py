@@ -3,6 +3,7 @@
 import http.cookiejar
 import http.server
 import json
+import os
 import re
 import select
 import socket
@@ -43,7 +44,7 @@ class Link:
 
     def __init__(self, port, target):
         self.port, self.target = port, target
-        self.certificate = None  # A file with a certificate and its key, to take HTTPS apart. Without one it passes whole.
+        self.certificate = None  # A file with a certificate and its key, to take HTTPS apart. None: it passes whole.
         self.target_is_secure = True
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
@@ -238,7 +239,9 @@ class Field:
     def run(self, name, *arguments):
         # From the repository, where the FMS finds its templates and games.
         with open(self.folder / f"{name}.log", "ab") as log:
-            self.running.append(subprocess.Popen([self.programs / name, *arguments], cwd=REPOSITORY,
+            # What they keep for their user, such as the key for HTTPS, goes into this run's own folder too.
+            home = {**os.environ, "HOME": str(self.folder), "XDG_CONFIG_HOME": str(self.folder)}
+            self.running.append(subprocess.Popen([self.programs / name, *arguments], cwd=REPOSITORY, env=home,
                                                  stdout=log, stderr=log))
 
     def wait(self, address, seconds=60):
@@ -278,11 +281,11 @@ class Field:
 
     def give_address_to(self, stranger):
         """Another field's computer answers at this one's address from now on; None brings this field back."""
-        own = self.folder / "field-certificate.pem"
+        own = next(iter((*self.folder.rglob("https-*.key"), *self.folder.rglob("field-certificate.pem"), None)))
         self.link(DOWN)
         self.fms.target = stranger.server_port if stranger else FMS_PORT
         self.fms.target_is_secure = not stranger
-        if own.exists():
+        if own:  # An FMS from before HTTPS has none.
             self.fms.certificate = own_certificate(self.folder) if stranger else own
         self.link(UP)
 

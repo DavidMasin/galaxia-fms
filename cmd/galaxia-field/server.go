@@ -46,7 +46,7 @@ type server struct {
 }
 
 func (s *server) fms() *fieldctl.Fms {
-	return fieldctl.NewFms(s.profile.Fms)
+	return fieldctl.NewFms(s.profile.FmsAccess())
 }
 
 func (s *server) routes() http.Handler {

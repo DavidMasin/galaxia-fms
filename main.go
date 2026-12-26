@@ -39,6 +39,9 @@ func main() {
 	httpPort := flag.Int("port", defaultHttpPort, "Port the web interface is served on")
 	eventDbPath := flag.String("db", defaultEventDbPath, "Path of the event database file")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window on Windows")
+	forgetAccounts := flag.Bool(
+		"forget-accounts", false, "Delete every account and the admin password, for when nobody can log in, and go on",
+	)
 	flag.Parse()
 	if !*noWindow && !prepareWindow(*httpPort, *eventDbPath) {
 		return
@@ -51,6 +54,14 @@ func main() {
 	arena, err := field.NewArena(*eventDbPath)
 	if err != nil {
 		log.Fatalln("Error during startup: ", err)
+	}
+
+	if *forgetAccounts {
+		if err = arena.Database.ForgetAccounts(); err != nil {
+			log.Fatalln("Error during startup: ", err)
+		}
+		arena.EventSettings.AdminPassword = ""
+		log.Println("Every account is gone. Make the first one again on Setup, Accounts, on this computer.")
 	}
 
 	// Start the web server in a separate goroutine.

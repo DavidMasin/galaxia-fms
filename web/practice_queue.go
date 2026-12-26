@@ -122,7 +122,7 @@ func (web *Web) queueWebsocketHandler(w http.ResponseWriter, r *http.Request) {
 
 // The operator's page: the queue, and the button that makes the next match from it.
 func (web *Web) practiceQueueGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermQueue) {
 		return
 	}
 	template, err := web.parseFiles("templates/practice_queue.html", "templates/base.html")
@@ -141,7 +141,7 @@ func (web *Web) practiceQueueGetHandler(w http.ResponseWriter, r *http.Request) 
 
 // Adds a team to the back of the queue for someone who has not got a phone to hand.
 func (web *Web) practiceQueueAddPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermQueue) {
 		return
 	}
 	web.queueJoinPostHandler(w, r)
@@ -149,7 +149,7 @@ func (web *Web) practiceQueueAddPostHandler(w http.ResponseWriter, r *http.Reque
 
 // Takes an entry out of the queue, or moves it one place up or down.
 func (web *Web) practiceQueueEntryPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermQueue) {
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
@@ -174,7 +174,7 @@ func (web *Web) practiceQueueEntryPostHandler(w http.ResponseWriter, r *http.Req
 
 // Makes the next practice match from the front of the queue.
 func (web *Web) practiceQueueMakeMatchPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermQueue) {
 		return
 	}
 	teamCount, _ := strconv.Atoi(r.PostFormValue("teams"))

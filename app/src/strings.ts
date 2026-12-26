@@ -528,6 +528,7 @@ export const t = {
     add: 'Add an account',
     role: 'What they may do',
     pendingTitle: 'Asks for an account',
+    pendingText: 'Choose what they may do, then approve.',
     approve: 'Approve',
     create: 'Create the account',
     setPassword: 'Set the password',

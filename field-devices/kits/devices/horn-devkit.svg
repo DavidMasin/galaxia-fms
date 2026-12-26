@@ -33,7 +33,7 @@
 <text x="352" y="329" text-anchor="start" class="t">VIN-</text>
 <text x="590" y="329" text-anchor="end" class="t">OUT-</text>
 <text x="712" y="329" text-anchor="start" class="t">-</text>
-<text x="712" y="353" text-anchor="start" class="t">Diode 1N5819: ring to +</text>
+<text x="712" y="353" text-anchor="start" class="t">Diode 1N5822: ring to +</text>
 <text x="710" y="231" text-anchor="start" class="h">12 V horn of 3 A or less</text>
 <circle cx="234" cy="154" r="4" fill="#7a1fa2"/>
 <circle cx="340" cy="154" r="4" fill="#7a1fa2"/>

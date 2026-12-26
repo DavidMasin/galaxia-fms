@@ -312,17 +312,29 @@ async function answers(seconds) {
   throw new Error("the board does not answer: unplug it, plug it in again and press \"Only send the settings\"");
 }
 
+// What to say when the board does not hear the Wi-Fi it is about to get. Nothing is wrong if the field is elsewhere.
+async function missingWifi(ssid) {
+  let names;
+  try {
+    const {networks} = await askReal({galaxia: "networks"});
+    names = [...new Set(networks.map(one => one.ssid).filter(Boolean))];
+  } catch { return ""; } // A board that is connected already does not look.
+  if (!names.length || names.includes(ssid)) return "";
+  return "It does not hear a Wi-Fi called \"" + ssid + "\" here. Capital letters count. It hears: " + names.join(", ") + ".";
+}
+
 async function sendSettings() {
   await makePlan();
   if (plan.problem) throw new Error(plan.problem);
   const {ssid, pass, fms} = plan.config;
   keep(ssid ? {ssid, pass, fms} : fms ? {fms} : {});
-  $("loadText").textContent = "Sending the settings.";
+  $("loadText").textContent = "Looking for the Wi-Fi, then sending the settings.";
+  const warning = ssid ? await missingWifi(ssid) : "";
   await askReal({galaxia: "set", config: plan.config});
   await sleep(1500);
   await answers(15);
   livePort = $("port").value;
-  $("loadText").textContent = "The board has its settings. Try its parts below.";
+  $("loadText").textContent = "The board has its settings. Try its parts below. " + warning;
   drawLive();
 }
 

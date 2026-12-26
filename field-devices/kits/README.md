@@ -10,8 +10,9 @@ Build a device for the field without programming: pick it, buy the parts, wire i
 1. Start `galaxia-device-setup.exe`. Its page opens in the browser. (From the source: `go run ./cmd/galaxia-device-setup`.)
 2. Pick a device. Untick the parts you do not want, or add some. The parts list, the pins and the drawing follow.
 3. Wire it with all power off.
-4. Choose the place, the name and the network. It starts with the field's own Wi-Fi, `galaxia-devices`, and the FMS at
-   `10.0.100.5`.
+4. Choose the place, the name and the network. It starts with the Wi-Fi `galaxia-devices` and the FMS at `10.0.100.5`, as the
+   field app sets the field up. Type the name your router really has: capital letters count. The program says when a board
+   does not hear it. A router in router mode works too, as long as its own network is the field's `10.0.100.x`.
 5. Plug the board in and press **Load this board**. It takes about a minute. The page then shows every button and lets you
    test every light.
 6. Approve the device on the FMS's Devices page and give its parts their jobs there.

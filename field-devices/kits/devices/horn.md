@@ -23,7 +23,7 @@ It goes silent within a second.
 | 1 | USB charger, 5 V 2 A. Feeds the board. | $8 |
 | 1 | MOSFET switch module that turns on with 3.3 V (LR7843 or AOD4184 with a screw terminal). Not an IRF520 module: it needs 10 V on its gate. A relay board works too if it has VCC and JD-VCC apart: VCC on 3.3 V, JD-VCC on 5 V. Tick "turns on with a low signal" for it. | $2 |
 | 1 | 12 V horn of 3 A or less. For "Horn". | $12 |
-| 1 | 1N5819 diode. Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.2 |
+| 1 | 1N5822 diode (3 A). Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.3 |
 | 1 | 12 V supply, 5 A. For what the switches switch. | $18 |
 | 1 | Fuse holder with a 5 A fuse. In the + wire of the 12 V supply. | $2 |
 
@@ -40,6 +40,6 @@ It goes silent within a second.
 | 1 | Fuse holder with a 2 A fuse. In the + wire of the 5 V supply. | $2 |
 | 1 | MOSFET switch module that turns on with 3.3 V (LR7843 or AOD4184 with a screw terminal). Not an IRF520 module: it needs 10 V on its gate. A relay board works too if it has VCC and JD-VCC apart: VCC on 3.3 V, JD-VCC on 5 V. Tick "turns on with a low signal" for it. | $2 |
 | 1 | 12 V horn of 3 A or less. For "Horn". | $12 |
-| 1 | 1N5819 diode. Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.2 |
+| 1 | 1N5822 diode (3 A). Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.3 |
 | 1 | 12 V supply, 5 A. For what the switches switch. | $18 |
 | 1 | Fuse holder with a 5 A fuse. In the + wire of the 12 V supply. | $2 |

@@ -331,7 +331,7 @@ func switched(part KitPart, volts string) []block {
 		{left: "VIN+", net: netExtra, right: "OUT+", far: "+"}, {left: "VIN-", net: netGround, right: "OUT-", far: "-"},
 	}
 	if part.Type == "relay" {
-		rows = append(rows, row{far: "Diode 1N5819: ring to +"})
+		rows = append(rows, row{far: "Diode 1N5822: ring to +"})
 	}
 	return []block{{title: "MOSFET switch for " + part.Name, far: load, rows: rows}}
 }
@@ -349,7 +349,7 @@ func buySwitched(part KitPart, volts int) []Item {
 		items = append(items, Item{Name: part.Load, Count: 1, Price: 12, Note: "For \"" + part.Name + "\"."})
 	}
 	if part.Type == "relay" {
-		items = append(items, Item{Name: "1N5819 diode", Count: 1, Price: 0.2,
+		items = append(items, Item{Name: "1N5822 diode (3 A)", Count: 1, Price: 0.3,
 			Note: "Across every coil or motor, with its ring to +. Without it the switch module dies soon."})
 	}
 	return items

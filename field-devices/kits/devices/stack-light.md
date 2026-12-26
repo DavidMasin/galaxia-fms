@@ -26,6 +26,6 @@ All lamps and the buzzer go off within about two seconds.
 | 1 | Its amber lamp. For "Amber". | $12 |
 | 1 | Its green lamp. For "Green". | $12 |
 | 1 | Its buzzer. For "Buzzer". | $12 |
-| 1 | 1N5819 diode. Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.2 |
+| 1 | 1N5822 diode (3 A). Across every coil or motor, with its ring to +. Without it the switch module dies soon. | $0.3 |
 | 1 | 24 V supply, 2 A. For what the switches switch. | $12 |
 | 1 | Fuse holder with a 2 A fuse. In the + wire of the 24 V supply. | $2 |

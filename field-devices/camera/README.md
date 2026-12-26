@@ -6,6 +6,8 @@ there. Claude, or anything else that can read files, looks at the field through 
 Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the driver station PC by
 itself, uses every camera that is plugged in, and starts again whatever stops.
 
+Which page is for what, the first time in order, and what the warnings mean: [docs/cameras.md](../../docs/cameras.md).
+
 ## Set up
 
 All computers have to be on the field's network (`10.0.100.x`).
@@ -140,6 +142,29 @@ A web page from the internet, open in a browser on the driver station PC, gets n
 name the browser asked for and what it sends. Everything goes over the field's network as it is, except from phones, so
 who can listen in there can see it, also a network camera's password when it is sent to the computer that has to use it.
 So only the field's own devices belong on that network, and **a robot that follows pictures needs a person who holds its button**.
+
+## The page
+
+<http://localhost:8791> on the driver station PC has everything in one place. A part shows up by itself when its
+program runs.
+
+- **Cameras.** All of them, each as large as fits. Click one, or press its number, to make it large; there the mouse
+  wheel zooms and dragging moves around. A camera that is off says since when. *0.3 s late* is the time from the picture being taken
+  to the screen, without what the camera itself needs.
+  *Settings* on a camera gives it a name and a place in the order, turns it off, starts it again or locks its exposure and focus; *Add a camera* adds one
+  from the network. *Has it moved?* on a camera means that its measured place may be wrong now: *Compare* shows what it
+  should see and what it sees, in turn. If nothing jumps, press *It looks at the same place*.
+- **Map.** The drawn field with the people, the robot and what each camera looks at, when the
+  [follow program](../follow/) runs. Click a camera on it to see its picture. Below it are the follow program's messages and buttons, and the
+  red *Stop the robot* is at the top in every view. It is no safety device: letting go of L1 is the real stop.
+- **Looking back.** *Pause*, or drag the bar at the bottom: every camera shows the same moment of the last two minutes,
+  one picture a second, and so does the map if the page was open then. The pictures stay for as long as you look. *Save picture*
+  saves what a camera shows.
+- **Recordings**, the match with its robots and their batteries, and *Put on air* are there when the camera program records, the FMS is connected, or the stream
+  program runs.
+
+*Keys* on the page lists the keys. `http://localhost:8791/view/<name>` is one camera and nothing else, for OBS or a second
+screen, and `/view/all` all of them. `?fit=contain` shows the whole picture instead of filling the window, `?label=1` adds the name.
 
 ## The folder
 

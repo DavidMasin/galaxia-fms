@@ -3207,6 +3207,34 @@ degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm of
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
 
+## 2026-12-25: One page for the cameras, the map and the follow program
+
+David wants a better page for the cameras; until now the live view (8791), the follow page and the map (8794) were
+separate. The receiver's page now has them all: the cameras with one large and zoom, the live map with what each camera
+looks at, the follow program's messages and buttons with Stop always at the top, and looking back over the last two
+minutes on all cameras and the map at once. The receiver passes on only what the page needs from the follow program,
+which stays as it was, its own pages too; its status now also says which way each camera looks. The video goes over
+WebSockets (/live/<name>), because a browser opens only six ordinary requests to one address at a time and a seventh
+camera, or even the status, would have waited for ever. /view/<name> and /view/all are bare pages for OBS. Tests:
+camera_test.go, and the page in a browser with a pretend field's video, people and robot. Not tried yet: the real cameras,
+the real follow program, Windows.
+
+A camera that may have been moved has an amber bar on its picture and an amber ring on the map, and *Compare* shows the
+picture from before and the one of now in turn. With no camera yet the page says what to plug in and start. Tried with 16
+simulated cameras, at the size of a phone, and with the livestream program and a stand-in for OBS.
+
+Four programs around the cameras have a page each now. `camera/static/bar.js` is one bar for all of them, which links the
+pages and shows which run; a page takes it with one script line from port 8791. docs/cameras.md is the one guide on top of
+the others: what runs where, the first morning, what each warning means, and one name for each thing.
+
+The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
+under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
+
+A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
+program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
+there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
+tile and at the top, and from 3 seconds on the picture is hidden, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one

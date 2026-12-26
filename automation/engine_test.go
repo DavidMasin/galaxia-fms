@@ -276,3 +276,27 @@ func TestDescriptions(t *testing.T) {
 		assert.NotEqual(t, action, FieldActionWords(action))
 	}
 }
+
+// An automation that is refused says why in words, and tells a condition that is false from one nobody can answer.
+func TestRefusalSaysWhy(t *testing.T) {
+	h := newHarness(t)
+	h.load(`
+automations:
+  - id: back
+    name: Back
+    when: { hand: true }
+    if: "!(inputs['box'].home == 1)"
+    steps: [{ output: box/lamp, level: "1", for: 1 }]
+`)
+	refusal := func() string {
+		require.Nil(t, h.engine.Run("back", "David"))
+		h.tick()
+		require.Equal(t, LogSkipped, h.engine.Log(1)[0].Kind)
+		return h.engine.Log(1)[0].Text
+	}
+	require.Nil(t, h.box.SetInput("home", 1))
+	assert.Contains(t, refusal(), "this is not true: ")
+	assert.Contains(t, refusal(), "home is off")
+	h.box.Disconnect()
+	assert.Contains(t, refusal(), `device "box" is offline or has only just connected`)
+}

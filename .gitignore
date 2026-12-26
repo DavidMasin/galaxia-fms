@@ -51,3 +51,4 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 # The cameras page test in a browser.
 node_modules/
 /camera/browser/test-results/
+/cmd/galaxia-setup/payload/package.zip

@@ -230,7 +230,7 @@ func (controller *Controller) checkFmsProgram(ctx context.Context) *Check {
 		check.State, check.Detail = CheckOk, "Starts with the change (simulated)"
 		return check
 	}
-	exe := controller.Profile.Resolve(controller.Profile.Fms.Exe)
+	exe := controller.Profile.FmsProgram()
 	if _, err := os.Stat(exe); err != nil {
 		check.State, check.Detail = CheckFail, fmt.Sprintf("Not found at %s. Set its place on Setup.", exe)
 		return check

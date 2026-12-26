@@ -19,6 +19,7 @@ func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/field/driver_station_control", web.driverStationControlGetHandler)
 	mux.HandleFunc("POST /setup/field/driver_station_control", web.driverStationControlPostHandler)
 	mux.HandleFunc("GET /setup/field/status", web.fieldStatusHandler)
+	mux.HandleFunc("POST /setup/field/close", web.fieldClosePostHandler)
 	mux.HandleFunc("POST /setup/field/network", web.fieldNetworkPostHandler)
 	mux.HandleFunc("POST /setup/field/lock", web.fieldLockPostHandler)
 	mux.HandleFunc("GET /setup/field/stations", web.fieldStationsHandler)

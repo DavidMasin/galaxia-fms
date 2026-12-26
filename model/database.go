@@ -21,6 +21,19 @@ const backupsDir = "db/backups"
 
 var BaseDir = "." // Mutable for testing
 
+// DataDir is where files are written that must outlive an update of the program: games, match logs, avatars and
+// backups. It is empty where the program and its data share one folder (BaseDir), as when Galaxia runs from its zip.
+var DataDir = ""
+
+// DataPath is a path below the data folder.
+func DataPath(elements ...string) string {
+	base := DataDir
+	if base == "" {
+		base = BaseDir
+	}
+	return filepath.Join(append([]string{base}, elements...)...)
+}
+
 type Database struct {
 	Path                 string
 	bolt                 *bbolt.DB
@@ -144,7 +157,7 @@ func (database *Database) Close() error {
 
 // Creates a copy of the current database and saves it to the backups directory.
 func (database *Database) Backup(eventName, reason string) error {
-	backupsPath := filepath.Join(BaseDir, backupsDir)
+	backupsPath := DataPath(backupsDir)
 	err := os.MkdirAll(backupsPath, 0755)
 	if err != nil {
 		return err

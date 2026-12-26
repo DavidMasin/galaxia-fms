@@ -38,6 +38,9 @@ type loggedPlay struct {
 
 // matchLogsDir is where the team match logs are, as the rest of the match log pages find them.
 func matchLogsDir() string {
+	if model.DataDir != "" {
+		return model.DataPath("static", "logs")
+	}
 	return filepath.Join(".", "static", "logs")
 }
 

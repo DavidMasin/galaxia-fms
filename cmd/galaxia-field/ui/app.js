@@ -59,6 +59,7 @@ function showTab(name) {
   for (const page of document.querySelectorAll(".page")) page.classList.toggle("active", page.id === "page-" + name);
   if (name === "automation") loadAutomation();
   if (name === "setup" || name === "radio") loadSetup();
+  if (name === "setup") updateCard.show($("#update"));
   if (window.radioTab) window.radioTab(name === "radio");
   if (window.networkTab) window.networkTab(name === "network");
   if (window.healthTab) window.healthTab(name === "health");

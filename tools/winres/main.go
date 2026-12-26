@@ -1,4 +1,4 @@
-// winres writes the Windows resources of the three apps: the icon that Explorer, the taskbar and each app's window
+// winres writes the Windows resources of the apps and their setup program: the icon that Explorer, the taskbar and each app's window
 // show, the name and version that Task Manager and the file's properties show, and a manifest for sharp text on
 // scaled screens. Go links a .syso file in a main package's folder into the Windows build by itself, so the files it
 // writes are committed and a plain "go build" gets them. Run it again after changing an icon or VERSION:
@@ -30,6 +30,7 @@ var apps = []app{
 	{".", "fms.ico", "galaxia-fms.exe", "Galaxia FMS"},
 	{"cmd/galaxia-field", "field.ico", "galaxia-field.exe", "Galaxia Field"},
 	{"cmd/galaxia-ds", "ds.ico", "galaxia-ds.exe", "Galaxia Driver Station"},
+	{"cmd/galaxia-setup", "fms.ico", "galaxia-setup.exe", "Galaxia Setup"},
 }
 
 func main() {

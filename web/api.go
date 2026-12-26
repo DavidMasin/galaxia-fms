@@ -17,6 +17,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 )
 
@@ -262,9 +263,13 @@ func (web *Web) teamAvatarsApiHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	avatarPath := fmt.Sprintf("%s/%d.png", partner.AvatarsDir, teamId)
+	name := fmt.Sprintf("%d.png", teamId)
+	avatarPath := model.DataPath(partner.AvatarsDir, name)
+	if _, err := os.Stat(avatarPath); os.IsNotExist(err) && model.DataDir != "" {
+		avatarPath = filepath.Join(model.BaseDir, partner.AvatarsDir, name)
+	}
 	if _, err := os.Stat(avatarPath); os.IsNotExist(err) {
-		avatarPath = fmt.Sprintf("%s/0.png", partner.AvatarsDir)
+		avatarPath = filepath.Join(model.BaseDir, partner.AvatarsDir, "0.png")
 	}
 
 	http.ServeFile(w, r, avatarPath)

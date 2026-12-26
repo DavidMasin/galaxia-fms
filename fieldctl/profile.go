@@ -51,6 +51,9 @@ type Profile struct {
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
 	path string
+	// The folder of the installed programs, for an app that was installed: Galaxia FMS is started from there and
+	// nowhere else, whatever the profile says. Empty for programs that run from a folder of their own with their data.
+	programs string
 }
 
 // FmsSettings says where Galaxia FMS is and how to start it.

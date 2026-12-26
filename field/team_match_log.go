@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -28,14 +27,14 @@ const teamMatchLogPacketType = 22
 
 // Creates a file to log to for the given match and team.
 func NewTeamMatchLog(teamId int, match *model.Match, wifiStatus *network.TeamWifiStatus) (*TeamMatchLog, error) {
-	err := os.MkdirAll(filepath.Join(model.BaseDir, logsDir), 0755)
+	err := os.MkdirAll(model.DataPath(logsDir), 0755)
 	if err != nil {
 		return nil, err
 	}
 
 	filename := fmt.Sprintf(
 		"%s/%s_%s_Match_%s_%d.csv",
-		filepath.Join(model.BaseDir, logsDir),
+		model.DataPath(logsDir),
 		time.Now().Format("20060102150405"),
 		match.Type.String(),
 		match.ShortName,

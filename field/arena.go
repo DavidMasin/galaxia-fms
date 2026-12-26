@@ -20,7 +20,6 @@ import (
 	"github.com/DavidMasin/galaxia-fms/plc"
 	"log"
 	"net"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strconv"
@@ -150,6 +149,7 @@ type Arena struct {
 	fieldActionMutex                  sync.Mutex
 	// The arena's lock and what goes with it; see arena_lock.go.
 	mutex          sync.Mutex
+	closing        bool                           // Set by PrepareToClose. Guarded by the lock.
 	lockHeld       atomic.Bool                    // Whether the lock is held, for Unlocked.
 	lockedAt       time.Time                      // When the lock was last taken. Guarded by the lock.
 	lockHolder     string                         // What holds the lock, if it said. Guarded by the lock.
@@ -204,8 +204,13 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.configureNotifiers()
 
 	// Load the game definitions, first copying the built-in examples into place if there are none yet.
-	arena.Games = gamedef.NewRegistry(filepath.Join(model.BaseDir, gamesDir))
-	if err := arena.Games.Seed(games.FS); err != nil {
+	arena.Games = gamedef.NewRegistry(model.DataPath(gamesDir))
+	seed := arena.Games.Seed
+	if model.DataDir != "" {
+		// Installed, the games folder stays while the program around it is updated.
+		seed = arena.Games.SeedUpdates
+	}
+	if err := seed(games.FS); err != nil {
 		return nil, fmt.Errorf("failed to create the games directory: %w", err)
 	}
 	if err := arena.Games.Load(); err != nil {
@@ -1322,6 +1327,9 @@ func (arena *Arena) getStartMatchConditions() []string {
 			conditions,
 			"a match is still in progress or has results pending",
 		)
+	}
+	if arena.closing {
+		conditions = append(conditions, "Galaxia FMS is closing for an update")
 	}
 
 	conditions = append(conditions, arena.getAllianceStationStartConditions(arena.activeStationIds()...)...)

@@ -5,6 +5,7 @@ import { SameField } from '@/lib/same-field';
 import type { StopAnswer, StopKind } from '@/lib/stop';
 import { stopTimeoutMs } from '@/lib/stop';
 import { t } from '@/strings';
+import { parseAnswer } from './lists';
 
 export class FieldError extends Error {
   // status is 0 when nothing answered.
@@ -79,7 +80,7 @@ export class FieldClient {
 
     let answer: unknown;
     try {
-      answer = text === '' ? undefined : JSON.parse(text);
+      answer = text === '' ? undefined : parseAnswer(text);
     } catch {
       answer = undefined;
     }

@@ -31,6 +31,9 @@ the match, or one robot (E-stop, or A-stop for the autonomous period). A team ac
 
 Starting a match takes a hold of one second. Committing, discarding and changing the field's mode ask first or are held.
 
+If the app makes a mistake in one screen, that screen says so and offers to try again. The stop bar and the other tabs
+go on working.
+
 ## What the app does
 
 | Function | In the app |

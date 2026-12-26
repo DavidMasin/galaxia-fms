@@ -6,6 +6,7 @@ import {
   TextInput, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { messageOf } from '@/api/client';
+import { t } from '@/strings';
 import { type Colors, radius, readableWidth, space, target, useColors, wideFrom } from '@/theme';
 import { haptics } from './haptics';
 import { Icon, type IconName } from './icon';
@@ -346,7 +347,7 @@ export function Empty({ text, loading, error, onRetry, testID }: {
   if (error) {
     return (
       <Notice text={error} testID={testID}>
-        {onRetry && <Button title="Try again" onPress={onRetry} small style={{ alignSelf: 'flex-start' }} />}
+        {onRetry && <Button title={t.tryAgain} onPress={onRetry} small style={{ alignSelf: 'flex-start' }} />}
       </Notice>
     );
   }

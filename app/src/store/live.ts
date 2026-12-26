@@ -2,6 +2,7 @@
 
 import { AppState } from 'react-native';
 import type { FieldClient } from '@/api/client';
+import { parseAnswer } from '@/api/lists';
 import type { LiveMessages } from '@/api/types';
 
 export type LiveKey = keyof LiveMessages;
@@ -144,7 +145,7 @@ export class LiveField {
   private receive(text: unknown): void {
     let message: { type: string; data: unknown };
     try {
-      message = JSON.parse(String(text));
+      message = parseAnswer(String(text)) as { type: string; data: unknown };
     } catch {
       return;
     }
@@ -152,7 +153,9 @@ export class LiveField {
     if (message.type === 'ping' || message.type === 'pong') {
       return;
     }
-    this.data = { ...this.data, [message.type]: message.data };
+    // With no fault the list is null, which is an answer, unlike having heard nothing yet.
+    const data = message.type === 'deviceFaults' ? (message.data ?? []) : message.data;
+    this.data = { ...this.data, [message.type]: data };
     this.notify();
   }
 }

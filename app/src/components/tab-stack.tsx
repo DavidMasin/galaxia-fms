@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useColors } from '@/theme';
 import { ConnectionBanner } from './connection';
 import { FieldLine } from './field-line';
+import { guardedScreen, ScreenGuard } from './screen-guard';
 
 // The screens of one tab. Every one says when the field does not answer.
 export function TabStack({ titles }: { titles: Record<string, string> }) {
@@ -10,6 +11,7 @@ export function TabStack({ titles }: { titles: Record<string, string> }) {
   return (
     <View style={{ flex: 1 }}>
       <Stack
+        screenLayout={guardedScreen}
         screenOptions={{
           headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.bg },
@@ -21,7 +23,7 @@ export function TabStack({ titles }: { titles: Record<string, string> }) {
         ))}
       </Stack>
       <ConnectionBanner />
-      <FieldLine />
+      <ScreenGuard quiet><FieldLine /></ScreenGuard>
     </View>
   );
 }

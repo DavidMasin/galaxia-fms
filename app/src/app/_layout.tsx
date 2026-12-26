@@ -1,10 +1,11 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, SplashScreen, ThemeProvider, useSegments } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, SplashScreen, ThemeProvider, useSegments } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { guardedScreen } from '@/components/screen-guard';
 import { StopBar, StopSheet } from '@/components/stop';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { SessionProvider, useSession } from '@/store/session';
@@ -40,6 +41,13 @@ function Root() {
       SplashScreen.hideAsync();
     }
   }, [shown]);
+  const inTabs = segments[0] === '(tabs)';
+  const signedOut = shown && live === null && inTabs;
+  useEffect(() => {
+    if (signedOut) {
+      router.replace(field === null ? '/fields' : '/login');
+    }
+  }, [signedOut, field]);
   if (!shown) {
     return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   }
@@ -50,14 +58,17 @@ function Root() {
       primary: colors.brandText,
     },
   };
-  const inside = live !== null;
+  // The tabs stay until the sign-in screen has taken their place. Taken away from under the person, they left nothing
+  // on the screen of an iPhone.
+  const inside = live !== null || inTabs;
   // The tabs have a stop bar of their own. Another field can be looked for while this one runs a match.
-  const outside = inside && segments[0] !== '(tabs)';
+  const outside = live !== null && !inTabs;
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="auto" />
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: outside ? keyboard : 0 }}>
         <Stack
+          screenLayout={guardedScreen}
           screenOptions={{
             headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false,
             headerStyle: { backgroundColor: colors.bg }, contentStyle: { backgroundColor: colors.bg },

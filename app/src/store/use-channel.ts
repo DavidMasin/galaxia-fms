@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { parseAnswer } from '@/api/lists';
 import { useClient } from './session';
 
 export interface Channel {
@@ -33,7 +34,7 @@ export function useChannel(path: string, onMessage: (type: string, data: unknown
           return;
         }
         try {
-          const message = JSON.parse(String(event.data));
+          const message = parseAnswer(String(event.data)) as { type: string; data: unknown };
           latest.current(message.type, message.data);
         } catch {
           // Not a message of the FMS.

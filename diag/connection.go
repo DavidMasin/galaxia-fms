@@ -93,6 +93,36 @@ type ConnectionReport struct {
 	Findings          []string `json:"findings"`
 }
 
+// LostPackets gives for each sample how many packets were lost since the one before. The driver station's count only goes
+// up, except when it begins again. It can also have begun long before the match, while the FMS begins at 0 at the match's
+// start and whenever the driver station is away: the first count after that says nothing. Neither does one that went up
+// by more than was sent since it last changed.
+func LostPackets(samples []Sample) []int {
+	const slack = 10 // The samples do not come exactly on time.
+	lost := make([]int, len(samples))
+	changed := 0
+	unknown := true // The 0 is the FMS's own, and not yet the driver station's.
+	for i := 1; i < len(samples); i++ {
+		before, now := samples[i-1], samples[i]
+		more := now.MissedPacketCount - before.MissedPacketCount
+		if more < 0 {
+			unknown, changed = true, i
+			continue
+		}
+		sent := max(0, now.MatchTimeSec-samples[changed].MatchTimeSec)*packetsPerSecond + slack
+		if more > 0 {
+			if float64(more) <= sent && !(unknown && before.MissedPacketCount == 0) {
+				lost[i] = more
+			}
+			changed = i
+		}
+		if now.DsLinked {
+			unknown = false // By the next sample its own count is there.
+		}
+	}
+	return lost
+}
+
 // AnalyzeConnection builds the report from a match log's samples, in time order.
 func AnalyzeConnection(samples []Sample) *ConnectionReport {
 	report := &ConnectionReport{Samples: len(samples), Outages: []Outage{}, Findings: []string{}}
@@ -105,11 +135,10 @@ func AnalyzeConnection(samples []Sample) *ConnectionReport {
 
 	var trips, volts, rx, tx, snr []float64
 	lowest := math.Inf(1)
-	for i, sample := range samples {
-		// The lost-packet count only goes up, except when the driver station restarts it; count only increases.
-		if i > 0 && sample.MissedPacketCount > samples[i-1].MissedPacketCount {
-			report.LostPackets += sample.MissedPacketCount - samples[i-1].MissedPacketCount
-		}
+	for _, lost := range LostPackets(samples) {
+		report.LostPackets += lost
+	}
+	for _, sample := range samples {
 		if sample.RobotLinked {
 			trips = append(trips, float64(sample.TripTimeMs))
 			if sample.BatteryVoltage > 0 {
@@ -122,6 +151,10 @@ func AnalyzeConnection(samples []Sample) *ConnectionReport {
 					report.LowestBatterySec = sample.MatchTimeSec
 				}
 			}
+		}
+		// All three are 0 without an access point that tells, and while the radio is not linked.
+		if sample.RxRate <= 0 && sample.TxRate <= 0 && sample.SignalNoiseRatio <= 0 {
+			continue
 		}
 		if sample.RxRate >= 0 {
 			rx = append(rx, sample.RxRate)

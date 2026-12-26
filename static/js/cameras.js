@@ -129,6 +129,11 @@ const Cameras = (function () {
       if (entry.receiver.here && entry.receiver.live && !recording.goingOn) {
         $("<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener'>Open</a>")
           .attr("href", receiverLink("#recording=" + encodeURIComponent(recording.id))).appendTo(action);
+        if (recording.robotLog) {
+          $("<a class='btn btn-primary btn-sm ms-1' target='_blank' rel='noopener'>With robot data</a>")
+            .attr("title", "The film and the robots' match log on one time line")
+            .attr("href", receiverLink("recordings/review?id=" + encodeURIComponent(recording.id))).appendTo(action);
+        }
       }
       return row;
     });

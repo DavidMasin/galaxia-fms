@@ -50,6 +50,7 @@ var apiRoutes = []apiRoute{
 	{"GET", "/api/v1/journal/{day}", func(web *Web) http.HandlerFunc { return web.apiJournalDayHandler }},
 	{"GET", "/api/v1/cameras", func(web *Web) http.HandlerFunc { return web.apiCamerasHandler }},
 	{"POST", "/api/v1/cameras", func(web *Web) http.HandlerFunc { return web.apiCameraReportHandler }},
+	{"GET", "/api/v1/match_logs", func(web *Web) http.HandlerFunc { return web.apiMatchLogsHandler }},
 	{
 		"GET", "/api/v1/diagnostics/connection/{matchId}/{stationId}",
 		func(web *Web) http.HandlerFunc { return web.apiConnectionReportHandler },

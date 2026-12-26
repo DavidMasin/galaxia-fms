@@ -3293,6 +3293,25 @@ does not wait for them (`camera_load_test.go`).
 
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.
 
+## 2026-12-26: the film and the robots' match log on one time line
+
+The reviewer of the night's camera work proposed it: a click on the battery's graph should bring the film to that moment. The
+page is on the camera program (`camera/review.html`, `review.js`, at `/recordings/review`), as the films may be seen only
+on the driver station PC. So the logs come to the films: after a match the camera program asks the FMS's new
+`GET /api/v1/match_logs?from=&to=` (`web/api_match_logs.go`) and keeps the answer beside the films (`camera/robotlog.go`).
+It asks by time and not by match, so clips, recordings by hand and test matches have it too. A log's name has its start only
+to the second; the exact one is in the journal. The FMS's clock is compared with this computer's, as for the marks, and
+what it was during the match is kept with the recording.
+
+Found on the way: the connection report counted a driver station's whole count of lost packets as lost in the match's
+first half second when that count had begun before, as the FMS begins at 0. `LostPackets` in `diag/connection.go` now
+leaves out the first count after a break and more than can have been sent. The report also called the radio signal weak (0 dB)
+where no access point tells; now that is no data. It is not known whether David's Driver Station counts on between matches.
+
+Tried with three simulated cameras, a real FMS and a program that acts as six driver stations. A battery that fell, a
+connection that broke and an emergency stop were on the time line up to 0.4 s after they happened, as a log with a sample
+every half second has them. Not tried with a real robot, the real cameras or on Windows.
+
 ## 2026-12-26: The driver station app vanished, with an empty log
 
 On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by

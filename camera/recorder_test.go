@@ -553,6 +553,8 @@ type pretendFms struct {
 	report cameraReport
 	token  string
 	lost   bool // The robot's connection.
+	logs   []any
+	asked  []string // For the logs of which time.
 }
 
 func (fms *pretendFms) happen(state, phase string, events ...map[string]any) {
@@ -603,6 +605,13 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		answerJson(w, 200, map[string]any{"events": events, "lastSeq": len(fms.events)})
+	case "/api/v1/match_logs":
+		fms.asked = append(fms.asked, r.URL.Query().Get("from")+" "+r.URL.Query().Get("to"))
+		if fms.logs == nil {
+			http.NotFound(w, r)
+			return
+		}
+		answerJson(w, 200, map[string]any{"brownoutRiskVolts": 7, "logs": fms.logs})
 	case "/api/v1/cameras":
 		_ = json.NewDecoder(r.Body).Decode(&fms.report)
 		w.WriteHeader(http.StatusNoContent)

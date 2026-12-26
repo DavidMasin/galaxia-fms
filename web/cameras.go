@@ -32,7 +32,8 @@ const (
 )
 
 // What the cameras' computer reads all the time to follow the match, and where it reports.
-var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match", "/api/v1/time"}
+var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match",
+	"/api/v1/match_logs", "/api/v1/time"}
 
 var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
@@ -76,6 +77,8 @@ type reportedRecording struct {
 	GoingOn bool      `json:"goingOn"`
 	Cameras []string  `json:"cameras"`
 	Fouls   int       `json:"fouls"`
+	// RobotLog says that the robots' match logs are kept beside the film, to be looked at together.
+	RobotLog bool `json:"robotLog"`
 }
 
 // cameraReport is what a receiver sends every few seconds.

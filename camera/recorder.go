@@ -83,7 +83,10 @@ type Recording struct {
 	Alliances []RecordedAlliance `json:"alliances"`
 	Cameras   []*RecordedCamera  `json:"cameras"`
 	Marks     []Mark             `json:"marks"`
-	discard   bool               // Not worth keeping when it ends.
+	// ClockAhead is how many seconds the FMS's clock was ahead of this computer's; nil when nobody knew.
+	ClockAhead *float64 `json:"clock_ahead,omitempty"`
+	RobotLog   bool     `json:"robot_log"` // What the robots did is kept too; see robotlog.go.
+	discard    bool     // Not worth keeping when it ends.
 }
 
 func (recording *Recording) clone() Recording {
@@ -147,6 +150,7 @@ type session struct {
 //
 //	2026-12-26 18-30-05 Practice 3/field-pc.mp4
 //	2026-12-26 18-30-05 Practice 3/recording.json    the match, its teams and scores, and moments in it
+//	2026-12-26 18-30-05 Practice 3/robots.json       what the robots did, from the FMS's match logs
 type Recorder struct {
 	folder    string
 	keepBytes int64 // Older matches are deleted to stay under this; 0 keeps all.
@@ -163,7 +167,9 @@ type Recorder struct {
 	usedBytes int64
 	freeBytes uint64
 	problem   string
-	finishing sync.WaitGroup
+	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
+	clockAhead *float64
+	finishing  sync.WaitGroup
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -415,7 +421,7 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 		return nil, err
 	}
 	session := &session{
-		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true,
+		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true, ClockAhead: recorder.clockAhead,
 			Alliances: []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
 		files: map[string]*writing{}, folder: folder, stopAt: now.Add(longestRecording),
 	}
@@ -608,7 +614,7 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		base := filepath.Join(folder, camera.base)
 		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
 	}
-	for _, path := range append(paths, filepath.Join(folder, recordingFile)) {
+	for _, path := range append(paths, filepath.Join(folder, robotLogFile), filepath.Join(folder, recordingFile)) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

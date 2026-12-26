@@ -122,7 +122,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [state, matchTimeSec, phaseIndex, phaseId, phaseTimeSec, phaseRemainingSec, score]
+                required: [state, matchTimeSec, phaseIndex, phaseId, phaseTimeSec, phaseRemainingSec, score, robots]
                 properties:
                   match: {$ref: "#/components/schemas/MatchSummary"}
                   state: {$ref: "#/components/schemas/MatchState"}
@@ -142,6 +142,23 @@ paths:
                   score:
                     type: object
                     description: The live score, in the shape of the realtimeScore message in docs/architecture.md
+                  robots:
+                    type: array
+                    description: The robots of the match, for the stations that have a team
+                    items:
+                      type: object
+                      required: [station, team, connected, enabled, battery, bypassed, stopped]
+                      properties:
+                        station: {type: string, description: Such as R1}
+                        team: {type: integer}
+                        connected: {type: boolean}
+                        enabled: {type: boolean}
+                        battery: {type: number, description: Volts; 0 when there is no reading}
+                        bypassed: {type: boolean}
+                        stopped: {type: boolean, description: By an E-stop or an A-stop}
+                  drivesObs:
+                    type: boolean
+                    description: The FMS switches OBS's scenes and records in it, so that no other program should
         "401": {$ref: "#/components/responses/Error"}
   /api/v1/matches:
     get:
@@ -386,6 +403,54 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/cameras:
+    get:
+      summary: The field's cameras and their recordings
+      description: >
+        As the computer that collects the pictures reports them (galaxia-camera, in field-devices/camera). The
+        pictures and videos themselves stay on that computer.
+      responses:
+        "200":
+          description: The cameras
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [receivers, total, live, recording, problems]
+                properties:
+                  receivers:
+                    type: array
+                    description: One for each computer that collects pictures
+                    items:
+                      allOf:
+                        - {$ref: "#/components/schemas/CameraReport"}
+                        - type: object
+                          required: [address, lastSeen, live, here]
+                          properties:
+                            address: {type: string}
+                            lastSeen: {type: string, format: date-time}
+                            live: {type: boolean, description: It reported in the last seconds}
+                            here: {type: boolean, description: The request came from this computer}
+                  total: {type: integer, description: Cameras that should be there}
+                  live: {type: integer, description: Cameras that send pictures now}
+                  recording: {type: boolean}
+                  problems: {type: array, items: {type: string}}
+        "401": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Report cameras
+      description: >
+        Sent every two seconds by the computer that collects the pictures. The report replaces that computer's last
+        one, and is kept only in memory. Any role may send it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CameraReport"}
+      responses:
+        "204": {description: Taken}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
   /api/v1/journal:
     get:
       summary: The days the event journal has a file for
@@ -1020,6 +1085,54 @@ components:
               responseCode: {type: integer}
               latencyMs: {type: integer}
               error: {type: string}
+    CameraReport:
+      type: object
+      required: [cameras, recordings]
+      properties:
+        computer: {type: string}
+        recorder: {type: boolean, description: This computer records matches}
+        recording: {type: boolean}
+        problem: {type: string, description: Why it does not record, for example}
+        usedBytes: {type: integer, description: What its recordings take}
+        freeBytes: {type: integer}
+        clockAhead: {type: number, description: Seconds that the FMS's clock is ahead of this computer's}
+        cameras:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            required: [name, live]
+            properties:
+              name: {type: string, pattern: "^[a-z0-9][a-z0-9-]{0,29}$"}
+              label: {type: string, description: What people call it}
+              from: {type: string, description: The address of the computer that it is plugged into}
+              computer: {type: string}
+              last_seen: {type: string, format: date-time}
+              width: {type: integer}
+              height: {type: integer}
+              live: {type: boolean}
+              video: {type: boolean, description: "It sends live video, and not only pictures"}
+              state: {type: string, description: "live, off when somebody turned it off, or what is wrong"}
+              problem: {type: string}
+              warning: {type: string, description: "What does not go well though it is live, such as a late video"}
+              check: {type: string, description: Why somebody should look whether it still sees what it should}
+        recordings:
+          type: array
+          maxItems: 200
+          description: The newest first
+          items:
+            type: object
+            required: [id, kind, match, started, seconds, goingOn, cameras]
+            properties:
+              id: {type: string}
+              kind: {type: string, description: "match (practice by the timer too), hand or clip"}
+              match: {type: string}
+              matchId: {type: integer, description: 0 for a test match and what is not of a match}
+              started: {type: string, format: date-time}
+              seconds: {type: number}
+              goingOn: {type: boolean}
+              cameras: {type: array, items: {type: string}}
+              fouls: {type: integer}
     MatchState:
       type: string
       description: >-

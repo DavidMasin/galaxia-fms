@@ -107,8 +107,9 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		*model.EventSettings
-		HeadReferee bool
-	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee}
+		HeadReferee   bool
+		CamerasRecord bool
+	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee, web.cameras.record()}
 	err = template.ExecuteTemplate(w, "base_no_navbar", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -337,6 +338,13 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					writeWebsocketError(ws, err.Error())
 					return
 				}
+			case "mark":
+				// It changes nothing here: the camera program puts it in its recording of the match.
+				if web.arena.MatchState != field.InMatch {
+					writeWebsocketError(ws, "A moment can be marked only during a match.")
+					return
+				}
+				web.arena.Bus.Publish("match.marked", map[string]any{"by": source.Name})
 			case "signalVolunteers":
 				web.arena.SignalVolunteers()
 			case "signalReset":

@@ -22,6 +22,7 @@ upstream's hard-coded 2026 game (packages `game` and `led`) is gone.
 | `partner` | The Blue Alliance, Nexus, Blackmagic, Companion |
 | `plc` | The field PLC: stops, stack lights, field reset. No game-specific inputs or outputs. |
 | `device` | Field devices: registry, transports (MQTT, virtual), bindings, safety. Does not import `field`. |
+| `camera` | The field cameras' own program (`cmd/galaxia-camera`). It follows the FMS over its API; the FMS never calls it. |
 | `web` | HTTP handlers, templates, WebSockets |
 
 Nothing outside `games/` may name a scoring element, phase or rule of a particular game.

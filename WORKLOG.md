@@ -3206,3 +3206,10 @@ The first drive by the cameras on the floor worked, with two faults. The turning
 degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-26: The FMS goes ahead of other programs on Windows
+
+With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal
+priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
+same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
+Windows PC with simulated cameras, with the priority set from outside; not on the field PC.

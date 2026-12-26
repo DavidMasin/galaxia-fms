@@ -51,6 +51,7 @@ def main():
                 finally:
                     simulated.well()
                     phone.save()
+            (output / f"{look}.done").touch()  # The workflow waits for this.
     finally:
         if phone:
             (output / "app.log").write_text(phone.log(minutes=60))

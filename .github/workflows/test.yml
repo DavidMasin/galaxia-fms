@@ -57,6 +57,50 @@ jobs:
         # state is shared between its loop, the web handlers and the listeners.
         run: go test -race ./...
 
+  windows:
+    name: Windows parts
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Vet and test
+        # Only the packages that have files for Windows; the rest is the same code as in the job on Linux.
+        shell: bash
+        run: |
+          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./desktop ./dsctl ./fieldctl"
+          go vet -composites=false -hostport=false -structtag=false $packages
+          go test $packages
+      - name: Start the camera program, end it by force, put a newer one on
+        shell: pwsh
+        run: |
+          $folder = "$env:RUNNER_TEMP\galaxia-cameras"
+          go build -o "$folder\galaxia-camera.exe" ./cmd/galaxia-camera
+          go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
+          Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
+          ./field-devices/camera/test_start.ps1 $folder
+
+  pi:
+    name: Camera installer for the Raspberry Pi
+    # The same processor and service manager as on the Pi, on a machine that is thrown away afterwards.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check the scripts
+        run: shellcheck field-devices/camera/pi/*.sh
+      - name: Install, restart and go back
+        run: |
+          CGO_ENABLED=0 go build -o field-devices/camera/pi/galaxia-camera-arm64 ./cmd/galaxia-camera
+          sudo -E sh field-devices/camera/pi/test_install.sh
+
   sdk:
     name: Device SDKs and examples
     runs-on: ubuntu-latest

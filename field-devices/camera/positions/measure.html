@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure the cameras</title>
+<style>
+  :root { color-scheme: light dark; --ground: #f3f4f2; --card: #fff; --ink: #1b1e1c; --quiet: #5f6762; --line: #d5d9d6;
+    --go: #1d6b45; --bad: #a3341f; }
+  @media (prefers-color-scheme: dark) { :root { --ground: #161918; --card: #1f2322; --ink: #e9ecea; --quiet: #a0a9a4;
+    --line: #363c39; --go: #6cc79a; --bad: #f08d78; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--ink); color: var(--ground); padding: 14px 24px; }
+  /* Read from the middle of the field. */
+  #advice { font-size: clamp(22px, 3.2vw, 40px); line-height: 1.25; font-weight: 600; margin: 0; }
+  main { max-width: 1280px; margin: 0 auto; padding: 8px 24px 64px; }
+  h2 { font-size: 20px; margin: 32px 0 8px; }
+  p { margin: 0 0 12px; max-width: 72ch; }
+  .quiet { color: var(--quiet); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+  button, input { font: inherit; }
+  button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px;
+    cursor: pointer; }
+  button:hover { border-color: var(--quiet); }
+  button.main { background: var(--go); border-color: var(--go); color: var(--ground); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+  input[type=number] { width: 6.5em; background: var(--card); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; }
+  #pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  figcaption { padding: 4px 4px 0; }
+  .shot { position: relative; cursor: crosshair; }
+  .shot canvas { display: block; width: 100%; border-radius: 4px; }
+  #glass { position: fixed; width: 220px; height: 220px; border: 2px solid var(--ink); border-radius: 50%;
+    pointer-events: none; z-index: 3; }
+  table { border-collapse: collapse; } th, td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); }
+  td { font-variant-numeric: tabular-nums; }
+  .wide { overflow-x: auto; }
+  #map { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fafafa; }
+  #problem { color: var(--bad); font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><p id="advice" role="status">Starting</p></header>
+<main>
+  <p id="problem" role="alert"></p>
+
+  <h2>1. What a tape measure says</h2>
+  <p class="quiet">In metres. Only the person's height is needed, but each camera's height and the distances from lens to
+    lens make the result much better.</p>
+  <form id="tape"><div class="row" id="lengths"></div></form>
+
+  <h2>2. Walk</h2>
+  <p>One person alone stands upright and still for about 6 seconds in 7 to 12 places that two or more cameras see, spread
+    over the floor. Turn the sound on: it says when a place is noted.</p>
+  <div class="row">
+    <button class="main" id="walk">Start walking</button>
+    <button id="again">Forget everything and begin again</button>
+    <label><input type="checkbox" id="speak" checked> Say it out loud</label>
+  </div>
+  <div class="wide"><table id="places"></table></div>
+
+  <h2>3. Points of the floor</h2>
+  <p>Click the same point in every picture that shows it: a corner of the carpet, the end of a tape line, a cross of tape.
+    They are finer than a person's feet, so a few of them help a lot. Then press <b>Next point</b>.</p>
+  <div class="row"><strong id="which"></strong><button id="next">Next point</button><span id="points" class="row"></span></div>
+  <div id="pictures"></div>
+  <div class="row" style="margin-top:12px">If you measured between two of the points:
+    <input type="number" id="from" aria-label="First point" placeholder="1"> to
+    <input type="number" id="until" aria-label="Second point" placeholder="2"> is
+    <input type="number" id="metres" step="0.001" aria-label="Metres" placeholder="1.195"> m
+    <button id="between">Add</button> <span id="betweens" class="row"></span></div>
+  <canvas id="glass" width="220" height="220" hidden></canvas>
+
+  <h2>4. The result</h2>
+  <div class="row"><button class="main" id="save">Save the positions</button><span id="saved" class="quiet"></span></div>
+  <div class="wide"><table id="cameras"></table></div>
+  <div id="misses" class="row"></div>
+  <img id="map" alt="The cameras from above" hidden>
+  <p class="quiet" id="after" hidden>The follow program reads the new positions when it is started again. The map on the
+    internet gets them from Claude.</p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), FIRST = 100;
+let state = null, point = FIRST, drawn = "", mapOf = -1, spoken = Date.now() / 1000;
+const shots = new Map();
+
+function element(tag, properties, ...children) {
+  const made = Object.assign(document.createElement(tag), properties);
+  made.append(...children);
+  return made;
+}
+
+async function tell(path, what = {}) {
+  $("problem").textContent = "";
+  try {
+    const answer = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(what)});
+    if (!answer.ok) throw new Error(await answer.text());
+    await refresh();
+    return true;
+  } catch (error) {
+    $("problem").textContent = error.message;
+    return false;
+  }
+}
+
+function pairs(names) {
+  return names.flatMap((a, i) => names.slice(i + 1).map((b) => a + "," + b));
+}
+
+// The fields are made once for each set of cameras, so that nothing is taken away while somebody types.
+function showLengths() {
+  const key = state.cameras.join();
+  if ($("lengths").dataset.key === key) return;
+  $("lengths").dataset.key = key;
+  const field = (kind, name, text) => {
+    const measured = state.measured[kind];
+    const input = element("input", {type: "number", step: "0.01", min: "0",
+      value: (name === null ? measured : measured[name] ?? measured[(name || "").split(",").reverse().join()]) ?? ""});
+    input.dataset.kind = kind;
+    input.dataset.name = name ?? "";
+    return element("label", {}, text + " ", input);
+  };
+  $("lengths").replaceChildren(field("height", null, "The person, with shoes"),
+    ...state.cameras.map((name) => field("up", name, name + " above the floor")),
+    ...pairs(state.cameras).map((pair) => field("apart", pair, pair.replace(",", " to "))));
+}
+
+function measuredNow() {
+  const given = {height: null, up: {}, apart: {}, between: {...state.measured.between}};
+  for (const input of $("lengths").querySelectorAll("input")) {
+    if (input.dataset.kind === "height") given.height = input.value;
+    else given[input.dataset.kind][input.dataset.name] = input.value;
+  }
+  return given;
+}
+
+function showPlaces() {
+  const spots = [...new Set(state.sightings.filter((s) => !s.mark).map((s) => s.spot))].sort((a, b) => a - b);
+  const rows = spots.map((spot) => {
+    const cells = state.cameras.map((name) => {
+      if (!state.sightings.some((s) => s.spot === spot && s.camera === name)) return element("td", {textContent: ""});
+      const out = state.without.includes(spot + ":" + name);
+      const button = element("button", {textContent: out ? "Left out" : "Seen",
+        title: "Press to " + (out ? "use it again" : "leave it out, when the picture shows it wrong")});
+      button.onclick = () => tell("/without", {key: spot + ":" + name});
+      return element("td", {}, element("div", {className: "row", style: "margin:0"}, button,
+        element("a", {href: `/spot/${spot}/${name}`, target: "_blank", textContent: "picture"})));
+    });
+    const forget = element("button", {textContent: "Forget"});
+    forget.onclick = () => tell("/forget", {spot});
+    return element("tr", {}, element("td", {textContent: "Place " + spot}), ...cells, element("td", {}, forget));
+  });
+  $("places").replaceChildren(...(rows.length ? [element("tr", {}, element("th", {}),
+    ...state.cameras.map((name) => element("th", {textContent: name})), element("th", {})), ...rows] : []));
+}
+
+function showPoints() {
+  const marks = state.sightings.filter((s) => s.mark);
+  $("which").textContent = "Point " + (point - FIRST + 1);
+  $("next").disabled = !marks.some((s) => s.spot === point);
+  $("points").replaceChildren(...[...new Set(marks.map((s) => s.spot))].sort((a, b) => a - b).map((spot) => {
+    const count = marks.filter((s) => s.spot === spot).length;
+    const button = element("button", {textContent: `${spot - FIRST + 1}: ${count === 1 ? "1 camera only" : count + " cameras"}`,
+      title: "Go back to this point"});
+    button.onclick = () => { point = spot; drawn = ""; show(); };
+    const forget = element("button", {textContent: "Forget", title: "Forget point " + (spot - FIRST + 1)});
+    forget.onclick = () => tell("/forget", {spot});
+    return element("span", {}, button, " ", forget);
+  }));
+  $("betweens").replaceChildren(...Object.entries(state.measured.between).map(([key, metres]) => {
+    const button = element("button", {title: "Take it away",
+      textContent: key.split(",").map((spot) => spot - FIRST + 1).join(" to ") + ": " + metres + " m ✕"});
+    button.onclick = () => { const given = measuredNow(); delete given.between[key]; tell("/measured", given); };
+    return button;
+  }));
+}
+
+function shot(name) {
+  const canvas = element("canvas", {}), box = element("div", {className: "shot"}, canvas);
+  const said = element("span", {}), again = element("button", {textContent: "New picture"});
+  const figure = element("figure", {}, box, element("figcaption", {className: "row"},
+    element("strong", {textContent: name}), said, again));
+  const one = {figure, canvas, said, picture: new Image()};
+  const load = () => { one.picture.src = "/picture/" + name + "?" + Date.now(); };
+  one.picture.onload = () => { canvas.width = one.picture.width; canvas.height = one.picture.height; draw(name); };
+  again.onclick = load;
+  load();
+  const at = (event) => {
+    const place = canvas.getBoundingClientRect();
+    return [(event.clientX - place.left) / place.width * canvas.width,
+      (event.clientY - place.top) / place.height * canvas.height];
+  };
+  canvas.onclick = (event) => tell("/mark", {camera: name, spot: point, pixel: at(event)});
+  // A glass beside the pointer, as one pixel far away is several centimetres.
+  canvas.onpointermove = (event) => {
+    const glass = $("glass"), c = glass.getContext("2d"), [x, y] = at(event);
+    glass.hidden = false;
+    glass.style.left = (event.clientX + 250 > innerWidth ? event.clientX - 240 : event.clientX + 24) + "px";
+    glass.style.top = Math.max(0, event.clientY - 240) + "px";
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, 220, 220);
+    c.drawImage(one.picture, x - 13.75, y - 13.75, 27.5, 27.5, 0, 0, 220, 220);
+    c.strokeStyle = "#ff3b7f";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(110, 70); c.lineTo(110, 150); c.moveTo(70, 110); c.lineTo(150, 110); c.stroke();
+  };
+  canvas.onpointerleave = () => { $("glass").hidden = true; };
+  return one;
+}
+
+function draw(name) {
+  const {canvas, picture, said} = shots.get(name), c = canvas.getContext("2d");
+  if (!picture.width) return;
+  c.drawImage(picture, 0, 0);
+  const marks = state.sightings.filter((s) => s.mark && s.camera === name);
+  c.font = "600 24px system-ui, sans-serif";
+  for (const mark of marks) {
+    const [x, y] = mark.foot, now = mark.spot === point;
+    c.lineWidth = 2;
+    c.strokeStyle = c.fillStyle = now ? "#ff3b7f" : "#ffe45c";
+    c.beginPath(); c.arc(x, y, 9, 0, 7); c.stroke();
+    c.lineWidth = 5; c.strokeStyle = "#000";
+    c.strokeText(mark.spot - FIRST + 1, x + 13, y - 9);
+    c.fillText(mark.spot - FIRST + 1, x + 13, y - 9);
+  }
+  said.textContent = marks.some((s) => s.spot === point) ? "Clicked. Click again to correct it." : "";
+}
+
+function showResult() {
+  const result = state.result;
+  $("save").disabled = !result;
+  $("saved").textContent = state.saved_at ? "Saved at " + new Date(state.saved_at * 1000).toLocaleTimeString() : "";
+  $("after").hidden = !state.saved_at;
+  $("map").hidden = !result;
+  $("cameras").replaceChildren();
+  $("misses").replaceChildren();
+  if (!result) return;
+  $("cameras").append(element("tr", {}, ...["Camera", "Height", "Looks down", "Sure within"].map((text) =>
+    element("th", {textContent: text}))), ...Object.entries(result.cameras).map(([name, camera], i) => element("tr", {},
+    ...[name, camera.height.toFixed(2) + " m", camera.down.toFixed(0) + "°",
+      i ? (camera.doubt * 100).toFixed(0) + " cm" : "the others are measured from it"].map((text) =>
+      element("td", {textContent: text})))));
+  const bad = result.misses.filter((miss) => miss.pixels > 15);
+  if (bad.length) $("misses").append("These fit badly:", ...bad.map((miss) => {
+    const what = miss.spot >= FIRST ? "point " + (miss.spot - FIRST + 1) : "place " + miss.spot;
+    const button = element("button", {textContent: `Leave out ${what} of ${miss.camera} (${miss.pixels} pixels off)`});
+    button.onclick = () => tell("/without", {key: miss.spot + ":" + miss.camera});
+    return button;
+  }));
+  if (mapOf !== state.solved) { mapOf = state.solved; $("map").src = "/map.png?" + Date.now(); }
+}
+
+function show() {
+  $("advice").textContent = state.advice;
+  $("walk").textContent = state.walking ? "Stop walking" : "Start walking";
+  showLengths();
+  const now = JSON.stringify([state.cameras, state.sightings, state.without, state.measured, state.solved, state.saved_at,
+    state.result, point]);
+  if (now === drawn) return;
+  drawn = now;
+  for (const name of state.cameras) if (!shots.has(name)) {
+    shots.set(name, shot(name));
+    $("pictures").append(shots.get(name).figure);
+  }
+  showPlaces();
+  showPoints();
+  state.cameras.forEach(draw);
+  showResult();
+}
+
+function speak() {
+  const fresh = state.said.filter((one) => one.at > spoken);
+  if (!fresh.length) return;
+  spoken = fresh.at(-1).at;
+  if ($("speak").checked && window.speechSynthesis) for (const one of fresh) {
+    speechSynthesis.speak(new SpeechSynthesisUtterance(one.text.replaceAll("-", " ")));
+  }
+}
+
+async function refresh() {
+  state = await (await fetch("/state.json")).json();
+  show();
+  speak();
+}
+
+$("tape").onsubmit = (event) => event.preventDefault();
+$("tape").onchange = () => tell("/measured", measuredNow());
+$("walk").onclick = () => tell(state.walking ? "/stop" : "/start");
+let sure = false;
+$("again").onclick = () => {
+  if (sure) { tell("/start", {again: true}); point = FIRST; }
+  sure = !sure;
+  $("again").textContent = sure ? "Press again to forget everything" : "Forget everything and begin again";
+};
+$("next").onclick = () => {
+  point = Math.max(FIRST - 1, ...state.sightings.filter((s) => s.mark).map((s) => s.spot)) + 1;
+  show();
+};
+$("between").onclick = async () => {
+  const given = measuredNow(), key = [$("from").value, $("until").value].map((n) => Number(n) + FIRST - 1).join();
+  given.between[key] = $("metres").value;
+  if (await tell("/measured", given)) $("metres").value = "";
+};
+$("save").onclick = () => tell("/save");
+(async function loop() {
+  for (;;) {
+    try { await refresh(); } catch { $("advice").textContent = "The measuring program does not answer. Start measure.bat again."; }
+    await new Promise((done) => setTimeout(done, 700));
+  }
+})();
+</script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
+</body>
+</html>

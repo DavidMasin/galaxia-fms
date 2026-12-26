@@ -1,56 +1,174 @@
 # Field cameras
 
-Pictures of the field from USB cameras, collected on one computer: live video at 30 pictures a second, and one picture
-a second saved in a folder. Claude, or anything else that can read files there, looks at the field through that folder.
+Live video of the field from any number of cameras, collected on one computer, and one picture a second saved in a folder
+there. Claude, or anything else that can read files, looks at the field through that folder.
 
-| Computer | Runs | Needs |
-|----------|------|-------|
-| The one that collects (the driver station PC, `10.0.100.20`) | `start-receiver.bat` | `galaxia-camera.exe` |
-| A Windows PC with a USB camera (the field PC) | `start-camera.bat` | `galaxia-camera.exe` and `ffmpeg.exe` in the same folder |
-| A Raspberry Pi with a USB camera | `pi/install.sh` | the `pi` folder, and the internet once for ffmpeg |
+Every computer runs the same program, `galaxia-camera`. It starts with the computer, finds the driver station PC by
+itself, uses every camera that is plugged in, and starts again whatever stops.
 
-All of them have to be on the field's network (`10.0.100.x`). Start the collecting one first.
+## Set up
 
-**The collecting computer.** Run `start-receiver.bat`. Windows asks once about the network: allow it on private and
-public networks, as Windows often takes the field's network for a public one. The cameras show at
+All computers have to be on the field's network (`10.0.100.x`).
+
+### The first five minutes
+
+1. Copy the whole folder to the computer: first the driver station PC, then each computer with cameras.
+2. Double-click `start-receiver.bat` on the driver station PC. Say yes when Windows asks. A browser page opens and has
+   no camera yet.
+3. On a computer with cameras, plug them in and double-click `galaxia-camera.exe`. If Windows says that it does not know the
+   program: *More info*, *Run anyway*. This page opens:
+
+   ![The camera setup page with two cameras to choose from](images/choose.jpg)
+
+   Press a black picture to see what that camera sees, tick the cameras to use, and press **Use the chosen cameras**.
+   "To GALAXIA" says that the driver station PC was found.
+4. A few seconds later both say "Sending", and the cameras show on the driver station PC.
+
+   ![Both cameras are sending](images/sending.jpg)
+
+That is all: from now on they start with the computers. On the field PC, `start-camera.bat` does step 3 by itself.
+When something does not work, double-click `check.bat` on that computer; it says what.
+
+### Each computer
+
+**The driver station PC**, which gets all pictures: run `start-receiver.bat` once. Windows asks once for permission
+to let the cameras in; without it the camera setup page says so and offers it again. The cameras show at
 <http://localhost:8791>, on this computer only.
 
-**The Windows PC with a camera.** Run `start-camera.bat`. With several cameras it asks for the one that looks at the
-field; answer `a` for all of them, and the second one is called `field-pc-2`. A RealSense works as a colour camera on Windows, in a USB 3
-port; its depth is not used. Only one program can use a USB camera at a time, so not this and OBS together.
+**A Windows computer with cameras** (the field PC): run `start-camera.bat` once. It uses all its cameras and calls them
+`field-pc`, `field-pc-2` and so on. On another computer, change `NAME` in the file first, or double-click
+`galaxia-camera.exe` instead and choose the cameras in the page.
 
-**The Raspberry Pi** (3, 4, 5 or Zero 2 W, with Raspberry Pi OS). Do not use the robot's Pi. Copy the `pi` folder to it
-from the collecting computer and install, with the Pi's own user name and host name:
+Both copy the program to `%LOCALAPPDATA%\Galaxia cameras`, so the thumb drive can go, and let it start when somebody
+signs in to Windows. Running a newer one once replaces it and keeps the settings.
 
-```sh
-scp -r pi pi@raspberrypi.local:galaxia-camera
-ssh -t pi@raspberrypi.local "sudo sh galaxia-camera/install.sh"
-```
+**A Raspberry Pi with a camera** (3, 4, 5 or Zero 2 W; not the robot's Pi): write *Raspberry Pi OS Lite (64-bit)*, Trixie
+or newer, on a card with Raspberry Pi Imager, and put the card in the computer again. Open **Add a Raspberry Pi with a
+camera** in the camera setup page, or run `galaxia-camera card -name pi-2`. Then put the card in the Pi, plug in the camera and
+the network, and turn it on. The camera is there after about ten minutes. Only that first time needs the internet.
+On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on it
+`sudo sh galaxia-camera/install.sh pi`, with the camera's name at the end. The same puts a newer version on, and
+`sudo sh galaxia-camera/install.sh --back` brings the one before it back.
 
-It starts by itself from then on. `sudo journalctl -u galaxia-camera -f` shows what it is doing.
+**Pulling the plug of a Pi** can damage its card while something is written on it. "Protect the card" in the form (or
+`-protect`) prevents that: once set up, the Pi writes only to its memory. On the card it puts just the cameras' settings when
+they change, a network camera's password among them, and a short note at each start. A Pi that runs already:
+`sudo galaxia-camera-check protect`. To put a newer version on, `sudo galaxia-camera-check unprotect` first, then install it
+with `--protect` in front of the name; each step restarts the Pi. Or make the card again. Of a protected Pi's log only the
+moment when the network went away is kept, in `galaxia-log.txt` on the card. It is off unless chosen, as it was tried on an
+emulated Pi only.
 
-Several computers can receive at once: put their addresses with commas between, such as `10.0.100.20,10.0.100.109`.
-Another address or name: change `TO` and `NAME` in `start-camera.bat`, or give them to the Pi's installer
-(`sudo sh install.sh 10.0.100.20 pi`). Two cameras cannot have the same name. Each camera's video takes about
-4 Mbit/s of the field's network; `-rate 15` after the name halves the pictures a second for a slow computer. If the camera stays black or is not
-found, run `galaxia-camera list`.
+## More cameras
+
+- **USB:** plug it in. A computer that is set up uses it within a few seconds, under the next free name.
+- **A phone:** on the driver station PC, press "Use a phone as a camera" in the camera setup page (or open
+  http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
+  computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
+- **Network cameras:** in the camera setup page, on any computer that is set up, open **Add a network camera** and press
+  **Look for network cameras**. It lists those on the field's network (`10.0.100.x`, no other) that speak ONVIF, as most
+  do; some want it turned on in their own page first. Type the camera's name and password and press Add: the program asks
+  the camera for its video, about 1280 wide where there is a choice. Or type its `rtsp://` or `http://` address. The
+  password stays in `settings.json` on that computer; programs there can also see it in the running ffmpeg's command.
+  H.265 works too, and so do long gaps between whole pictures: the video is made new on that computer, which took a third of
+  a processor core for a 1920 x 1080 camera in H.264 and half of one in H.265. The first picture can take 20 seconds.
+- **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
+
+The camera setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
+4 Mbit/s of the field's network. Only one program can use a USB camera at a time, so OBS has to take a camera's video from
+the cameras page. A RealSense works as a colour camera, in a USB 3 port.
+
+## Exposure and focus
+
+A USB camera chooses its exposure, focus and colours by itself, and the whole picture changes when the light does or when
+somebody walks by. "Lock exposure and focus" in the camera setup page keeps them as they are at that moment, also after the
+camera was unplugged. Press it when the picture looks right, and again after the light in the tent has changed for good: a
+locked picture gets too dark in the evening. Nothing is locked by itself.
+
+## How late the pictures are
+
+`late_ms` in `/cameras.json` says how long after it was taken a picture of the live video comes in, without what the camera
+itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
+comes much too late; the quality stays the same, as other programs measure in these pictures.
+While no video comes, `late_ms` is how old the newest single picture is. With more than 3 seconds a camera is not `live` in
+`/cameras.json` and `status.json`, but `starting`, until its pictures are of now again.
+
+A video cannot fall behind for long. When a computer has too much to do and its camera's pictures are more than 3 seconds
+late for 5 seconds, that camera is started again, which brings it back to now. When the network is too slow, what still waits
+is thrown away. While the computer or the network stays overloaded, this repeats, so close what takes the time.
+
+## How many cameras
+
+Each sends about 4.4 Mbit/s to the driver station PC. On a 100 Mbit/s port, as most of a ProCurve 1700-24's are, 20 cameras
+still came in time in a test with simulated ones and 22 did not; the robot's connection uses that port too, so stay below
+12, or put that PC on a gigabit port. The camera program itself needs little there: 11 % of one processor core for 16
+cameras. Making the video takes about a fifth of a core for each camera on the computer it is plugged into.
+
+## When something is wrong
+
+The cameras page and the camera setup page say it in a sentence: not plugged in, used by another program, its computer
+is not heard from, too little power for the Pi. `check.bat` (or `galaxia-camera check`) goes through everything on one computer,
+from its cameras to the firewall, and says what to do. The log is `log.txt` in `%LOCALAPPDATA%\Galaxia cameras`; on a Pi,
+`sudo journalctl -u galaxia-camera`. A Pi that does not answer: turn it on once more, then read `galaxia-started.txt` and
+`galaxia-log.txt` on its card in any computer. They tell how it ended the time before.
+
+**A camera's name is what its measured place hangs on.** It stays when the camera is moved to another port, as long as only
+one camera of that model is missing. Then, or when the picture shifts for a minute, the cameras page asks for the camera to be
+checked: look whether it still sees what it should, and measure again if not. Two cameras of one model that swap their
+ports also swap their names, and only the pictures show it, so label the cables.
+
+## Who may look
+
+Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, stop
+the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
+`%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
+They cannot change anything, and see no recordings.
+
+What the programs listen on, and what a stranger could do who is on the field's network (all other addresses, such as the
+internet's, are refused):
+
+| Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
+|------|-------------|-------------------------------------|--------------------|
+| 8791, sending pictures, video and reports | Every computer on a private network, without a password | Pretend to be a camera **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Fill the 16 places, so that no new camera fits | `TestReceiverRefuses`, `TestACameraStaysItsComputers`, `FuzzVideo` |
+| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
+| 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
+| 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
+| 8793, the camera setup page | This computer | Nothing | `TestAgentKeepsCamerasGoing` |
+| 8795, measuring (only while it runs) | This computer | Nothing | `positions/test_measure.py` |
+| 8796, phones | Phones with the key from the QR code | Get the empty page. With a photo of the QR code: send pictures as a new phone, never as another camera | `TestPhone` |
+
+A web page from the internet, open in a browser on the driver station PC, gets nothing either: the programs check which
+name the browser asked for and what it sends. Everything goes over the field's network as it is, except from phones, so
+who can listen in there can see it, also a network camera's password when it is sent to the computer that has to use it.
+So only the field's own devices belong on that network, and **a robot that follows pictures needs a person who holds its button**.
 
 ## The folder
 
 `Documents\field-cameras`:
 
-- `camera-<name>.jpg`: the newest picture. It is deleted when the camera has been silent for 15 seconds, so what is
+- `camera-<name>.jpg`: the newest picture. It is deleted when the camera has been silent for 6 seconds, so what is
   there is always the field now.
 - `history\camera-<name>\`: the last two minutes, each file named by its time.
-- `status.json`: each camera, and when its last picture came.
+- `status.json`: every camera there ever was, also those that are off (`live` says which are on), and what is wrong.
+- `known-cameras.json` and `right-place`: what the camera program remembers, with a few small grey pictures of what each
+  camera should see, by day and by lamplight.
 
-Closing the receiver deletes the pictures.
+Stopping the camera program deletes the pictures, but not the small grey ones.
 
 ## What it is not
 
 - Not a safety device. Nothing stops or starts because of a picture; a person stays at the stops.
 - Not private on the field's network: pictures travel unencrypted, and anyone on that network can send pictures too.
   Aim the cameras at the field, and tell the people there.
+
+## The parts by themselves
+
+`galaxia-camera demo -cameras 3` shows simulated cameras on the cameras page, for working on whatever uses them
+(`-videos a.mp4` plays files). `receive`, `send` and `list` are the parts without any setup; `-h` behind each shows its options. The
+camera program from 2026-12-25 and this one work together, whichever computer gets the new one first.
+
+For other programs: `/cameras.json` has every camera with its state and the paths of its picture and video. Changes are
+JSON to `/api/cameras/<name>`: `label`, `order`, `on`, `restart`, `lock`, `checked`; `POST /api/cameras` with a `url` adds a network
+camera and `DELETE` removes one.
 
 ## Building it
 

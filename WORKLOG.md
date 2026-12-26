@@ -3207,6 +3207,34 @@ degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm of
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
 
+## 2026-12-26: Cameras that are easy to add, start by themselves and recover
+
+David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one
+program (`galaxia-camera`) that is set up once in a page (localhost:8793): it starts at sign-in from its own folder,
+finds the receiver by a UDP question (only on 10.0.100.x without asking, and then always the same one by its ID), uses
+what is plugged in, and restarts what fails. A hung camera is back in about 6 seconds, before 23. New kinds: network
+cameras, the Raspberry Pi's own camera, simulated ones (`galaxia-camera demo`), and phones: they open a page by a QR
+code (HTTPS on 8796 with a certificate made on the spot, as browsers ask for it), which encodes H.264 itself. A Pi's
+card is made in one step (`card`), and the Pi watches its network, power and itself, as one had dropped off that day
+with no trace. The receiver remembers the cameras, with labels, and says why one is missing, also when it is Windows'
+own firewall; a camera whose picture shifts, or that turns up on another port, is to be checked, as the measured places
+hang on it. The receiver works out how late each video comes from the times in the video, as the computers' clocks
+differ (`late.go`), and a USB camera's exposure and focus can be locked (`controls*.go`). The positions are measured in
+a page (`positions/measure.py`). Tests: camera/*_test.go, positions/test_measure.py. The start, the restarts and the
+stop were tried on a Windows PC with a simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry
+Pi OS (ffmpeg's installing was not). Network cameras are found by ONVIF (`onvif.go`, tried with a stand-in only). The
+phone's page was tried in Chromium with its test camera. CI now has a Windows job for the packages with files of their
+own for Windows, which also opens the firewall for real, and an arm64 job that installs the Pi's program with systemd,
+kills it and goes back to the version from before (`pi/test_install.sh`). A Windows job starts, breaks, renews and ends
+the whole program there (`test_start.ps1`). A Pi's card can be protected (`pi/check.sh protect`, Raspberry Pi OS' own
+overlayroot), so that a pulled plug finds nothing half written; the settings are kept on its first partition.
+`TestBadDay` breaks the network and the receiver in every way at once. It showed that the video waited for a connection
+that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
+the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
+now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
+Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
+
 ## 2026-12-26: The driver station app vanished, with an empty log
 
 On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by

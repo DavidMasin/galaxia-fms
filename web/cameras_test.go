@@ -65,6 +65,12 @@ func TestCameras(t *testing.T) {
 		view.Problems)
 	assert.Equal(t, "It is late.", view.Receivers[0].Cameras[1].Warning)
 
+	// One that fell far behind is there, but does not show the field now.
+	behind := strings.Replace(gone, `"problem":"It was unplugged."`, `"state":"starting","problem":"Too late."`, 1)
+	require.NotEqual(t, gone, behind)
+	assert.Equal(t, 204, reportCameras(t, web, behind))
+	assert.Equal(t, []string{"The camera Bench is not live now: Too late."}, seeCameras(t, web).Problems)
+
 	// The computer that collects the pictures stops.
 	now = now.Add(cameraReceiverSilent + time.Second)
 	view = seeCameras(t, web)

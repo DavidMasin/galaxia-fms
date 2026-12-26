@@ -11,6 +11,7 @@ import type { Account, FieldInfo, LiveMessages } from '@/api/types';
 import { may, type Permission } from '@/lib/permissions';
 import { SameField } from '@/lib/same-field';
 import { stopTimeoutMs } from '@/lib/stop';
+import { orAfter } from '@/lib/time';
 import { t } from '@/strings';
 import { freeColor } from '@/theme/field-colors';
 import { LiveField, type LiveKey } from './live';
@@ -54,13 +55,19 @@ export interface FoundField extends FieldInfo { cert: string }
 // known by, nobody else can answer. Without, whoever answers first is believed, and it is that certificate from then on.
 export async function askField(host: string, known = '', timeoutMs = 4000): Promise<FoundField> {
   let cert = known;
+  let timeLeft = timeoutMs;
   if (cert === '' && Platform.OS !== 'web') {
-    // Something that does not speak HTTPS may still be a Galaxia from before accounts.
-    cert = await fieldLink?.askCertificate(host, timeoutMs).catch(() => '') ?? '';
+    const start = Date.now();
+    // Something that does not speak HTTPS may still be a Galaxia from before accounts. That says so at once, so a computer
+    // that let the time pass is not given as much again.
+    cert = await orAfter(timeoutMs, '', fieldLink?.askCertificate(host, timeoutMs).catch(() => '') ?? Promise.resolve(''));
+    if (cert === '') {
+      timeLeft = Math.max(500, timeoutMs - (Date.now() - start));
+    }
   }
   const client = new FieldClient(host, null, cert);
   try {
-    const info = await client.get<FieldInfo>('/api/v1/field', timeoutMs);
+    const info = await client.get<FieldInfo>('/api/v1/field', timeLeft);
     if (typeof info?.id !== 'string' || info.id === '') {
       throw new FieldError(200, t.errors.notGalaxia);
     }
@@ -77,7 +84,7 @@ export async function askField(host: string, known = '', timeoutMs = 4000): Prom
   if (cert !== '') {
     throw new FieldError(404, t.errors.notGalaxia);
   }
-  const auth = await client.get<{ required: boolean }>('/api/v1/auth', timeoutMs).catch((error: FieldError) => {
+  const auth = await client.get<{ required: boolean }>('/api/v1/auth', timeLeft).catch((error: FieldError) => {
     throw error.status === 0 ? error : new FieldError(error.status, t.errors.notGalaxia);
   });
   if (auth?.required !== false) {

@@ -57,6 +57,22 @@ Later, turning the computers on and signing in is enough for the cameras. Start 
 
 Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](../field-devices/camera/README.md#more-cameras).
 
+## Tilt the cameras to see the most of the field
+
+*Aim the cameras* on the cameras page says for each camera whether to tilt it up or down, by about how much, and what part of the
+field's floor it sees now and could see. It follows the camera while you turn it: move it a little, wait a second, and stop at
+**Leave it like this**.
+
+1. It needs the measured places and the drawing of the field. *Measure places* gives it the places by itself. For places from
+   before, press *Measured places* and choose `positions.json` and `field-map.json`, **while the cameras still hang as they were
+   measured**: how far they are turned is counted from then.
+2. Click a camera to make it large and tick *Say it aloud*, if you cannot see the screen from the ladder.
+3. *Whole people, not only the floor* counts only the places where a person of 1.90 m would be in the picture from feet to head.
+   It often says the opposite: the most floor cuts off the heads of people far away. The follow program works best with whole people.
+4. Afterwards measure the places again. Until then the page asks *Has it moved?*, and the map and the follow program are wrong.
+
+If it says **I cannot tell how it is turned now**, the picture is too dark, too different or turned by more than about 30°.
+
 ## What stays off until you turn it on
 
 | What | Where |

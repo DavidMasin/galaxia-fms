@@ -34,6 +34,12 @@
   <button id="mark-undo">Undo</button> <button id="mark-save" class="main">Save</button>
   <button id="mark-cancel">Cancel</button>
 </div>
+<div id="aiming" hidden>
+  <p><b>Tilt the cameras to see the most of the field.</b> <span id="aim-says"></span></p>
+  <label><input id="aim-people" type="checkbox"> Whole people, not only the floor</label>
+  <label><input id="aim-aloud" type="checkbox"> Say it aloud for the large camera</label>
+  <button id="aim-files">Measured places</button> <button id="aim-done" class="main">Done</button>
+</div>
 <main id="field">
   <section id="cameras" aria-label="Cameras">
     <div id="empty" hidden><h2></h2><p></p>
@@ -63,6 +69,7 @@
   <div id="track"><input id="when" type="range" min="0" max="120" step="0.1" value="120"
     aria-label="Look back over the last two minutes"><output id="ago">Live</output></div>
   <button id="live" class="main" hidden>Back to live</button>
+  <button id="aim" class="quiet" hidden title="Which way to tilt each camera to see more of the field">Aim the cameras</button>
   <button id="add" class="quiet" hidden>Add a camera</button>
   <button id="help" class="quiet" title="Keys and tips">Keys</button>
 </footer>

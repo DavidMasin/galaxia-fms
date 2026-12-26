@@ -12,7 +12,7 @@ body {
   font: 15px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
 }
 galaxia-bar { grid-row: 1; } body > header { grid-row: 2; } #not-stopped { grid-row: 3; } #notice { grid-row: 4; }
-#problems { grid-row: 5; } #marking { grid-row: 6; } main { grid-row: 7; } footer { grid-row: 8; }
+#problems { grid-row: 5; } #marking, #aiming { grid-row: 6; } main { grid-row: 7; } footer { grid-row: 8; }
 h1 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 h2 { font-size: 17px; margin: 0 0 6px; }
 p { margin: 0; }
@@ -52,8 +52,9 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 #not-stopped button { background: #8d1414; font-size: 16px; margin-left: 8px; }
 #notice { background: #5a1a1a; padding: 10px 16px; font-weight: 600; }
 #problems { background: #3b3010; color: #ffe2a8; padding: 8px 16px; }
-#marking { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #3b3010; }
-#marking p { flex: 1 1 340px; }
+#marking, #aiming { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #3b3010; }
+#marking p, #aiming p { flex: 1 1 340px; }
+#aiming { background: #16294d; } #aiming label { display: flex; align-items: center; gap: 8px; }
 
 #field { display: grid; grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 10px; }
 [data-view=both] #field { grid-template-columns: minmax(0, 1fr) minmax(300px, 32%); }
@@ -108,7 +109,10 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
 .tile.behind:not(.air)::after { border: 3px solid var(--amber); }
 /* An old picture is not to be taken for the field now. */
 .tile.behind .stage { filter: grayscale(.75) brightness(.7); }
-.marking .tile .moved { display: none; }
+.tile .aim { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 94%; padding: 10px 20px; text-align: center; background: rgba(5, 7, 11, .82); border-radius: 12px; pointer-events: none; }
+.tile .aim[hidden] { display: none; }
+.tile .aim b { display: block; font-size: 30px; line-height: 1.2; color: #ffd27a; } .tile .aim.good b { color: #8fe3a4; } .tile .aim.unknown b { font-size: 17px; color: #c3cbdb; }
+.marking .tile .moved, .aiming .tile .moved { display: none; }
 @container (max-width: 520px) { .tile .moved span { display: none; } .tile .moved b { flex: 1; } }
 @container (max-width: 240px) {
   .tile .bar { padding: 12px 6px 4px 8px; } .tile .bar button, .tile .facts, .tile .off span { display: none; }
@@ -118,6 +122,8 @@ nav button[aria-pressed=true] { background: #303b54; color: var(--text); }
   .tile .moved button { display: none; }
   .tile .late { top: 4px; left: 32px; font-size: 12px; padding: 1px 6px; } .tile.check .late { top: 28px; left: 4px; }
 }
+@container (max-width: 420px) { .tile .aim { padding: 6px 12px; font-size: 13px; } .tile .aim b { font-size: 19px; } .tile .aim.unknown b { font-size: 13px; } }
+@container (max-width: 240px) { .tile .aim { padding: 3px 8px; } .tile .aim span { display: none; } .tile .aim b { font-size: 14px; } }
 @container (max-width: 120px) { .tile .moved, .tile .number { display: none; } }
 .tile .corner { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--amber); color: #1a1203; font-size: 13px; font-weight: 700; text-align: center; line-height: 22px; font-style: normal; pointer-events: none; }
 @media (hover: none) { .tile:not(:hover, :focus-within) .bar button { position: static; opacity: 1; pointer-events: auto; } }

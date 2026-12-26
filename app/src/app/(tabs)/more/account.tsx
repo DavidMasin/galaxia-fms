@@ -63,8 +63,8 @@ export default function AccountScreen() {
         <List>
           {(sessions.data?.sessions ?? []).map((session) => (
             <Row
-              key={session.id} title={session.device || session.app || session.address}
-              detail={[session.app, ago(session.lastSeenAt)].filter(Boolean).join(', ')} value={session.current ? t.account.thisPhone : ''}
+              key={session.id} title={session.device || session.address}
+              detail={[session.address, ago(session.lastSeenAt)].filter(Boolean).join(', ')} value={session.current ? t.account.thisPhone : ''}
               right={!session.current && (
                 <Button
                   small title={t.account.signOutThat} label={t.account.signOutLabel(session.device)}

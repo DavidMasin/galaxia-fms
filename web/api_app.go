@@ -154,7 +154,13 @@ func (web *Web) appMatchHandler(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
-	if err := web.matchPlayCommand(command, request.Data); err != nil {
+	err := web.matchPlayCommand(command, request.Data)
+	detail := ""
+	if request.Data != nil {
+		detail = fmt.Sprint(request.Data)
+	}
+	web.audit(r, "match."+command, detail, err)
+	if err != nil {
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -212,6 +218,7 @@ func (web *Web) appStopHandler(w http.ResponseWriter, r *http.Request) {
 		teamEStopCommandByName(request.Kind), request.Target,
 		field.DisplayConfiguration{Id: "app", Nickname: r.UserAgent()}, r, err,
 	)
+	web.audit(r, "stop."+request.Kind, request.Target, err)
 	if err != nil {
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return
@@ -302,6 +309,7 @@ func (web *Web) appTeamCreateHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	web.audit(r, "teams.create", strconv.Itoa(team.Id), nil)
 	writeJson(w, http.StatusCreated, map[string]any{"id": team.Id})
 }
 
@@ -319,6 +327,7 @@ func (web *Web) appTeamUpdateHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	web.audit(r, "teams.change", strconv.Itoa(team.Id), nil)
 	writeJson(w, http.StatusOK, map[string]any{"id": team.Id})
 }
 
@@ -331,6 +340,7 @@ func (web *Web) appTeamDeleteHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	web.audit(r, "teams.delete", strconv.Itoa(team.Id), nil)
 	w.WriteHeader(http.StatusNoContent)
 }
 

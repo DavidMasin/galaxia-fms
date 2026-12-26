@@ -22,7 +22,7 @@ export default function Invites() {
   const { data, error, reload } = useRequest<{ invites: Invite[] }>((c) => c.get('/api/v1/invites'), 'invites');
   const make = () => run('make', async () => {
     setMade(await client.post('/api/v1/invites', {
-      role, team: Number(team) || 0, name: name.trim(), extra: [], maxUses: Number(uses), hours: 24,
+      role, team: role === 'team' ? Number(team) || 0 : 0, name: name.trim(), extra: [], maxUses: Number(uses), hours: 24,
     }));
     await reload();
   });
@@ -47,12 +47,12 @@ export default function Invites() {
           : <Choices choices={roles.data.roles} selected={role} onSelect={setRole} label={t.accounts.role} testID="invite.role" />}
         <Txt variant="small" tone="muted">{roles.data?.roles.find((one) => one.id === role)?.description ?? ''}</Txt>
         <Field label={t.invites.name} value={name} onChangeText={setName} testID="invite.name" />
-        <Field label={t.request.team} value={team} onChangeText={(text) => setTeam(text.replace(/\D/g, ''))} keyboardType="number-pad" />
+        {role === 'team' && <Field label={t.request.team} value={team} onChangeText={(text) => setTeam(text.replace(/\D/g, ''))} keyboardType="number-pad" testID="invite.team" />}
         <Choices
           label={t.invites.uses} selected={uses} onSelect={setUses}
           choices={['1', '5', '20'].map((id) => ({ id, name: t.invites.people(Number(id)) }))}
         />
-        <Button title={t.invites.make} kind="primary" busy={busy === 'make'} onPress={make} testID="invite.make" />
+        <Button title={t.invites.make} kind="primary" busy={busy === 'make'} disabled={role === 'team' && !(Number(team) > 0)} onPress={make} testID="invite.make" />
       </Section>
       <Section title={t.invites.open}>
         {(data?.invites.length ?? 0) === 0 ? <Empty text={t.invites.none} error={data ? null : error} onRetry={reload} /> : (

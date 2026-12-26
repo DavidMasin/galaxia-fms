@@ -76,7 +76,7 @@ export default function AccountEdit() {
       <Section title={t.accounts.role}>
         <Choices choices={roles.data.roles} selected={role} onSelect={(next) => set({ role: next })} testID="accountEdit.role" />
         <Txt variant="small" tone="muted">{chosen?.description ?? ''}</Txt>
-        <Field label={t.request.team} value={team} onChangeText={(next) => set({ team: next.replace(/\D/g, '') })} keyboardType="number-pad" testID="accountEdit.team" />
+        {role === 'team' && <Field label={t.request.team} value={team} onChangeText={(next) => set({ team: next.replace(/\D/g, '') })} keyboardType="number-pad" testID="accountEdit.team" />}
       </Section>
       <Button
         title={isNew ? t.accounts.create : t.save} kind="primary" busy={busy === 'save'} onPress={save} testID="accountEdit.save"

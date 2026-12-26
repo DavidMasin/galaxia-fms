@@ -30,8 +30,8 @@ export default function Audit() {
           <List>
             {entries.map((entry) => (
               <Row
-                key={entry.id} title={entry.detail || entry.action} icon={entry.ok ? 'check' : 'cross'} iconTone={entry.ok ? 'good' : 'bad'}
-                detail={[entry.who, entry.device, ago(entry.at)].filter(Boolean).join(', ')}
+                key={entry.id} title={t.audit.actions[entry.action] ?? entry.action} icon={entry.ok ? 'check' : 'cross'} iconTone={entry.ok ? 'good' : 'bad'}
+                detail={[entry.detail, entry.who, entry.device, ago(entry.at)].filter(Boolean).join(' · ')}
               />
             ))}
           </List>

@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +26,12 @@ import (
 
 //go:embed game.yaml
 var gameYaml []byte
+
+// The game the matches are played with, and the same one under another name to change to.
+const (
+	rehearsalGame = "rehearsal"
+	otherGame     = "rehearsal-other"
+)
 
 // The ports driver stations use are fixed: with another FMS on this computer there can be no rehearsal.
 const (
@@ -103,12 +110,17 @@ func prepareFms(repository, binary, folder string) (*fms, error) {
 			}
 		}
 	}
-	game := filepath.Join(folder, "games", "rehearsal")
-	if err := os.MkdirAll(game, 0755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(filepath.Join(game, "game.yaml"), gameYaml, 0644); err != nil {
-		return nil, err
+	for _, id := range []string{rehearsalGame, otherGame} {
+		game := filepath.Join(folder, "games", id)
+		if err := os.MkdirAll(game, 0755); err != nil {
+			return nil, err
+		}
+		definition := bytes.Replace(
+			gameYaml, []byte("\nid: rehearsal\nname: Rehearsal\n"), fmt.Appendf(nil, "\nid: %s\nname: %[1]s\n", id), 1,
+		)
+		if err := os.WriteFile(filepath.Join(game, "game.yaml"), definition, 0644); err != nil {
+			return nil, err
+		}
 	}
 
 	f := &fms{binary: binary, folder: folder, output: new(logBuffer)}
@@ -146,7 +158,7 @@ func (f *fms) makeEvent() error {
 	if err != nil {
 		return err
 	}
-	settings.Name, settings.GameId, settings.CountdownMode = "Rehearsal", "rehearsal", model.CountdownGame
+	settings.Name, settings.GameId, settings.CountdownMode = "Rehearsal", rehearsalGame, model.CountdownGame
 	settings.TbaDownloadEnabled = false
 	settings.DeviceMqttPort, settings.DeviceMqttWsPort = f.mqttPort, 0
 	settings.StartGateEnabled = true
@@ -273,6 +285,25 @@ func (p *phone) send(method, path string, body any) (object, error) {
 		return result, &refused{response.StatusCode, message}
 	}
 	return result, nil
+}
+
+// submit sends a page's form. A page that refuses one shows itself again and says why in it, so ask afterwards.
+func (p *phone) submit(path string, form url.Values) error {
+	request, err := http.NewRequest("POST", "http://"+p.fms.address()+path, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Authorization", "Bearer "+p.token)
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= 400 {
+		return &refused{response.StatusCode, "the form was refused"}
+	}
+	return nil
 }
 
 // listen opens a websocket and hands every message on until it closes. The channel says why it closed.

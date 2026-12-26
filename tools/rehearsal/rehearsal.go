@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -98,6 +99,7 @@ func rehearse(repository, binary string, out io.Writer) (findings []finding, err
 	r.wholeMatch()
 	r.dropOuts()
 	r.between()
+	r.openGate()
 	r.stops()
 	r.byHand()
 	r.powerCut()
@@ -916,6 +918,139 @@ func (r *rehearsal) between() {
 		}
 		return r.bypassEmpty()
 	})
+}
+
+// openGate tries to start a match again and again with the field gate open, while the automations and with them the
+// field checks are loaded anew. No moment may come in which the FMS does not know of the gate.
+func (r *rehearsal) openGate() {
+	r.begin("The gate is open")
+	r.must("the gate is opened, and no match starts", func() error {
+		return errors.Join(r.pressStart(), r.boards["gate"].press("gate", 0), within(2*time.Second, refuses(
+			409, "gate is open", func() (object, error) { return r.operator.post("/api/v1/match/start", object{}) },
+		)))
+	})
+	r.check("none starts while the automations are saved, ten times", r.neverStarts(func() error {
+		data, err := r.technician.get("/setup/automation/data")
+		if err != nil {
+			return err
+		}
+		rules := list(at(data, "config", "automations"))
+		if len(rules) == 0 {
+			return errors.New("there is no automation to save")
+		}
+		for range 10 {
+			if _, err = r.technician.post("/setup/automation/save", object{
+				"previous": at(rules[0], "id"), "automation": rules[0],
+			}); err != nil {
+				return err
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return nil
+	}))
+	r.check("none starts while the game is changed, there and back three times", r.neverStarts(func() error {
+		for range 3 {
+			for _, game := range []string{otherGame, rehearsalGame} {
+				if err := r.playGame(game); err != nil {
+					return err
+				}
+				time.Sleep(300 * time.Millisecond)
+			}
+		}
+		return nil
+	}))
+	r.check("none starts while the FMS dies and is started again, three times", r.neverStarts(func() error {
+		for range 3 {
+			r.fms.kill()
+			if err := r.fms.start(); err != nil {
+				return err
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		return nil
+	}))
+	r.must("every board is back by itself", func() error { return r.allBoards("ready", 35*time.Second) })
+	r.listenLive()
+	r.must("the match is on the field again", func() error {
+		return errors.Join(r.load("Q3"), r.bypassEmpty(), r.allLinked())
+	})
+	r.check("the gate is closed, and only the start button is waited for", func() error {
+		if err := r.boards["gate"].press("gate", 1); err != nil {
+			return err
+		}
+		return within(3*time.Second, func() error {
+			_, err := r.operator.post("/api/v1/match/start", object{})
+			if err == nil {
+				return fatal{errors.New("it started without the button")}
+			}
+			if strings.Contains(err.Error(), "field check") || !strings.Contains(err.Error(), "start button") {
+				return err
+			}
+			return nil
+		})
+	})
+}
+
+// neverStarts does something while several phones try to start the match all the time. It is right if every answer
+// names a field check: one without it means that nothing but chance kept the match from starting.
+func (r *rehearsal) neverStarts(do func() error) func() error {
+	return func() error {
+		var mu sync.Mutex
+		var wrong error
+		answers, gaps := 0, 0
+		over := make(chan struct{})
+		var phones sync.WaitGroup
+		for range 4 {
+			phones.Go(func() {
+				for {
+					select {
+					case <-over:
+						return
+					case <-time.After(time.Millisecond):
+					}
+					_, err := r.operator.post("/api/v1/match/start", object{})
+					var no *refused
+					if err != nil && !errors.As(err, &no) {
+						continue // The FMS is not running.
+					}
+					mu.Lock()
+					answers++
+					if err == nil || !strings.Contains(no.message, "field check: ") {
+						gaps++
+						if err == nil {
+							wrong = errors.New("a match started")
+						} else if wrong == nil {
+							wrong = fmt.Errorf("the gate was not among the reasons: %w", err)
+						}
+					}
+					mu.Unlock()
+				}
+			})
+		}
+		err := do()
+		close(over)
+		phones.Wait()
+		if wrong != nil {
+			// A match that started also gets in the way of what was being done.
+			return errors.Join(fmt.Errorf("%d of %d tries: %w", gaps, answers, wrong), err)
+		}
+		if err == nil && answers < 100 {
+			err = fmt.Errorf("only %d tries were answered, so this shows little", answers)
+		}
+		return err
+	}
+}
+
+// playGame has the admin choose the game, as the settings page does.
+func (r *rehearsal) playGame(id string) error {
+	if err := r.admin.submit("/setup/settings", url.Values{"gameId": {id}, "startGateEnabled": {"on"}}); err != nil {
+		return err
+	}
+	data, err := r.technician.get("/setup/automation/data")
+	if err == nil && data["game"] != id { // Its name, which is its id here.
+		err = fmt.Errorf("the game is %v and not %s", data["game"], id)
+	}
+	return err
 }
 
 func (r *rehearsal) goalState(state string) error {

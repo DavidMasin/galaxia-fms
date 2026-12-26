@@ -3537,7 +3537,10 @@ stop is pressed, and the FMS is ended by force and started again. It lists what 
 
 **Found,** both in the automations and fixed there: "Rehearse on the real field" could not start while the start button is
 required, and an automation started just after its device came back gave a wrong reason for refusing.
-**Checked:** 169 of 169 things are right with the night's pull requests together. An earlier run under the race detector
-found no data race.
+**Added after a fault it had missed:** for a moment after the automations were loaded anew, a match could start with the
+field gate open. The rehearsal now tries to start one all the time while automations are saved, the game is changed and
+the FMS is started again. Against the FMS without the fix, each of the three fails.
+**Checked:** 177 of 177 things are right with the night's pull requests together. An earlier run under the race detector,
+without that part, found no data race.
 **Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
 **Not checked:** real devices, a real robot, the pages in a browser.

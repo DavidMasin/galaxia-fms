@@ -135,6 +135,15 @@ func (m *Manager) movingPart(ref ChannelRef) (MovingPart, bool) {
 	if part.OnStop == "" {
 		part.OnStop = OnStopOff
 	}
+	if part.OnStop == OnStopHold {
+		// Holding is for a servo, which has a position. A relay held on would keep its motor running through a stop.
+		dev := m.devices[ref.Device]
+		if dev == nil || dev.manifest == nil {
+			part.OnStop = OnStopOff
+		} else if channel := dev.manifest.Channel(ref.Channel); channel == nil || channel.Type != TypePWM {
+			part.OnStop = OnStopOff
+		}
+	}
 	if part.MaxOn <= 0 {
 		part.MaxOn = DefaultMotionMaxOn
 	}
@@ -586,7 +595,8 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 	case m.motion.stop != "":
 		return m.motion.stop
 	case m.motion.lock != nil:
-		return "moving parts are locked since a stop (" + m.motion.lock.Reason + ")"
+		return "moving parts are locked until a person lets them move on the Field control page (" +
+			m.motion.lock.Reason + ")"
 	case m.motion.outputsOff:
 		return "all outputs are switched off"
 	case !dev.approved() || !dev.online():
@@ -595,6 +605,10 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 		return "the field is marked safe to enter"
 	case part.During == MoveDuringMatch && !held && !m.match.Running:
 		return "it only moves during a match"
+	}
+	if channel := dev.manifest.Channel(part.ChannelRef.Channel); !held && (channel == nil || !channel.Moving) {
+		return "its device does not turn it off by itself when it loses the FMS, so it moves only while a person holds " +
+			"its button"
 	}
 	return ""
 }

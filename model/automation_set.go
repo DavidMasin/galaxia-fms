@@ -30,6 +30,11 @@ func (database *Database) GetAutomationSet(gameId string, profileId int) (*Autom
 	return nil, nil
 }
 
+// GetAllAutomationSets returns the automation sets of every game and field profile.
+func (database *Database) GetAllAutomationSets() ([]AutomationSet, error) {
+	return database.automationSetTable.getAll()
+}
+
 // SaveAutomationSet stores the automation set of a game in a field profile, replacing the one there was.
 func (database *Database) SaveAutomationSet(gameId string, profileId int, yaml string) error {
 	existing, err := database.GetAutomationSet(gameId, profileId)

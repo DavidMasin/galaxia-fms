@@ -200,6 +200,7 @@ func (web *Web) addressAccessPutHandler(w http.ResponseWriter, r *http.Request) 
 	web.access.mutex.Lock()
 	web.access.grants = grants
 	web.access.mutex.Unlock()
+	web.recheckConnections()
 	web.addressAccessGetHandler(w, r)
 }
 

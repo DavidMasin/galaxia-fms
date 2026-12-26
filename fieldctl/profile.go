@@ -449,6 +449,22 @@ func (profile *Profile) Resolve(path string) string {
 	return filepath.Join(filepath.Dir(profile.path), path)
 }
 
+// fmsTokenFile is where Galaxia leaves an API token for the field app, beside its program, when its pages start to need
+// a login (see giveFieldAppToken in web/accounts.go).
+const fmsTokenFile = "field-app.token"
+
+// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none.
+func (profile *Profile) FmsAccess() FmsSettings {
+	settings := profile.Fms
+	if settings.Token == "" {
+		path := filepath.Join(filepath.Dir(profile.Resolve(settings.Exe)), fmsTokenFile)
+		if data, err := os.ReadFile(path); err == nil {
+			settings.Token = strings.TrimSpace(string(data))
+		}
+	}
+	return settings
+}
+
 var modeIdPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 // Validate checks what would otherwise fail half way through a mode change.

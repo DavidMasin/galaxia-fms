@@ -602,15 +602,20 @@ $(function () {
 
   const drawPart = function (body, part) {
     const outputs = data.outputs.filter(function (one) { return switchable.includes(one.type) || one.type === "pwm"; });
+    const output = outputs.find(function (one) { return one.ref === part.output; });
+    if (!output || output.type !== "pwm") {
+      delete part.on_stop;
+    }
     body.append($("<div class='row g-3'>")
-      .append(field("Output", selectInput(part, "output", channelChoices(outputs))))
+      .append(field("Output", selectInput(part, "output", channelChoices(outputs), drawEditor)))
       .append(field("Name", textInput(part, "name")))
       .append(field("May move", selectInput(part, "during", [
         {id: "", words: "Only during a match"}, {id: "any", words: "Also between matches, when a person starts it"}])))
       .append(field("Longest time without a break (seconds)", numberInput(part, "max_on"), "10 if empty.", "col-md-3"))
       .append(field("Rest after it (seconds)", numberInput(part, "min_off"), "", "col-md-3"))
-      .append(field("When everything is stopped", selectInput(part, "on_stop", [{id: "", words: "Power off"},
-        {id: "hold", words: "Keep it as it is"}]), "Keep it only for something that would fall without power."))
+      .append(output && output.type === "pwm" ? field("When everything is stopped", selectInput(part, "on_stop", [
+        {id: "", words: "Power off"}, {id: "hold", words: "Keep it as it is"}]),
+      "Keep it only for a servo, which would travel if it lost its signal.") : "")
       .append(field("Never together with", $("<select multiple class='form-select'>").append(
         outputs.filter(function (one) { return one.ref !== part.output; }).map(function (one) {
           return $("<option>").val(one.ref).text(one.name);

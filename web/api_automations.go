@@ -2,8 +2,8 @@
 // ending automations, pausing them, moving parts, field checks and the signals to people around the field. Setting
 // automations up is in setup_automation.go.
 //
-// Whoever may work the field may stop things without asking twice; letting things move or start needs a referee or an
-// admin. Nothing here is a stop button: those work without any of this (device/motion.go, field/arena.go).
+// Whoever works at the field may stop things; letting things move or start needs somebody who runs matches, a referee or
+// a field technician. Nothing here is a stop button: those work without any of this (device/motion.go, field/arena.go).
 
 package web
 
@@ -11,11 +11,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -56,7 +59,7 @@ func (web *Web) addAutomationApiRoutes(mux *routeMux) {
 	for _, route := range automationApiRoutes {
 		handler := route.handler(web)
 		if route.method == "POST" {
-			handler = jsonOnly(handler)
+			handler = web.jsonOnly(handler)
 		}
 		mux.HandleFunc(route.method+" "+route.path, handler)
 	}
@@ -64,10 +67,12 @@ func (web *Web) addAutomationApiRoutes(mux *routeMux) {
 
 // jsonOnly refuses a request that does not say it is JSON. A page of another site, open in a browser at the field, can
 // send this computer a form but not JSON, so it cannot move anything here.
-func jsonOnly(handler http.HandlerFunc) http.HandlerFunc {
+func (web *Web) jsonOnly(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); kind != "application/json" {
-			writeJsonError(w, http.StatusUnsupportedMediaType, "send application/json")
+			if web.userCanRead(w, r) {
+				writeJsonError(w, http.StatusUnsupportedMediaType, "send application/json")
+			}
 			return
 		}
 		handler(w, r)
@@ -95,14 +100,23 @@ func (web *Web) fieldControlStatus() fieldControlStatus {
 	return status
 }
 
-// mayRunField lets through who may start things on the field: a referee or an admin.
+// Who may start things on the field and let them move, who may stop them, which is more people, and who may change what
+// happens by itself.
+var (
+	runFieldPermissions  = []model.Permission{model.PermRunMatches, model.PermReferee, model.PermDevices}
+	stopFieldPermissions = append([]model.Permission{model.PermStop, model.PermScore}, runFieldPermissions...)
+)
+
 func (web *Web) mayRunField(w http.ResponseWriter, r *http.Request) bool {
-	return web.userHasRole(w, r, model.RoleReferee)
+	return web.userMay(w, r, runFieldPermissions...)
 }
 
-// mayStopField lets through who may stop things on the field: everyone who works at it.
 func (web *Web) mayStopField(w http.ResponseWriter, r *http.Request) bool {
-	return web.userHasRole(w, r, model.RoleReferee, model.RoleScorer)
+	return web.userMay(w, r, stopFieldPermissions...)
+}
+
+func (web *Web) mayManageAutomation(w http.ResponseWriter, r *http.Request) bool {
+	return web.userMay(w, r, model.PermDevices)
 }
 
 // requestName is who asked, for the log.
@@ -124,13 +138,22 @@ func readApiRequest(w http.ResponseWriter, r *http.Request, value any) bool {
 	return true
 }
 
-// writeDone answers a request that did something: with how everything stands now, or why it was refused.
-func (web *Web) writeDone(w http.ResponseWriter, err error) {
+// writeDone answers a request that did something, with how everything stands now or why it was refused, and writes it to
+// the activity log.
+func (web *Web) writeDone(w http.ResponseWriter, r *http.Request, action, detail string, err error) {
+	web.audit(r, action, detail, err)
 	if err != nil {
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return
 	}
 	writeJson(w, http.StatusOK, web.fieldControlStatus())
+}
+
+// notAudited keeps a request that changes nothing worth telling out of the activity log.
+func (web *Web) notAudited(r *http.Request) {
+	if note, ok := r.Context().Value(auditNoteKey{}).(*auditNote); ok {
+		note.done = true
+	}
 }
 
 func (web *Web) apiAutomationsHandler(w http.ResponseWriter, r *http.Request) {
@@ -160,34 +183,40 @@ func (web *Web) apiAutomationLogHandler(w http.ResponseWriter, r *http.Request) 
 
 func (web *Web) apiAutomationsPauseHandler(w http.ResponseWriter, r *http.Request) {
 	if web.mayStopField(w, r) {
-		web.writeDone(w, web.arena.Automation.SetPaused(web.arena.Game, true, web.requestName(r)))
+		web.writeDone(w, r, "automation.pause", "", web.arena.Automation.SetPaused(web.arena.Game, true, web.requestName(r)))
 	}
 }
 
 func (web *Web) apiAutomationsResumeHandler(w http.ResponseWriter, r *http.Request) {
 	if web.mayRunField(w, r) {
-		web.writeDone(w, web.arena.Automation.SetPaused(web.arena.Game, false, web.requestName(r)))
+		web.writeDone(w, r, "automation.resume", "", web.arena.Automation.SetPaused(web.arena.Game, false, web.requestName(r)))
 	}
 }
 
 func (web *Web) apiAutomationRunHandler(w http.ResponseWriter, r *http.Request) {
 	if web.mayRunField(w, r) {
-		web.writeDone(w, web.arena.Automation.Run(r.PathValue("id"), web.requestName(r)))
+		id := r.PathValue("id")
+		web.writeDone(w, r, "automation.run", id, web.arena.Automation.Run(id, web.requestName(r)))
 	}
 }
 
 func (web *Web) apiAutomationEndHandler(w http.ResponseWriter, r *http.Request) {
 	if web.mayStopField(w, r) {
-		web.writeDone(w, web.arena.Automation.Cancel(r.PathValue("id"), web.requestName(r)))
+		id := r.PathValue("id")
+		web.writeDone(w, r, "automation.end", id, web.arena.Automation.Cancel(id, web.requestName(r)))
 	}
 }
 
-// apiAutomationSwitchHandler switches one automation off, or on again. It changes the setup, so it needs an admin.
+// apiAutomationSwitchHandler switches one automation off, or on again.
 func (web *Web) apiAutomationSwitchHandler(off bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if web.userIsAdmin(w, r) {
-			web.writeDone(w, web.arena.Automation.SetOff(
-				web.arena.Game, web.arena.Devices.Profile(), r.PathValue("id"), off,
+		if web.mayManageAutomation(w, r) {
+			id, action := r.PathValue("id"), "automation.on"
+			if off {
+				action = "automation.off"
+			}
+			web.writeDone(w, r, action, id, web.arena.Automation.SetOff(
+				web.arena.Game, web.arena.Devices.Profile(), id, off,
 			))
 		}
 	}
@@ -198,7 +227,7 @@ func (web *Web) apiMovingStopHandler(w http.ResponseWriter, r *http.Request) {
 		by := web.requestName(r)
 		web.arena.Devices.StopMotion(by + " stopped them")
 		web.arena.Automation.NotePerson(by + " stopped every moving part")
-		web.writeDone(w, nil)
+		web.writeDone(w, r, "field_control.stop_moving", "", nil)
 	}
 }
 
@@ -208,7 +237,7 @@ func (web *Web) apiMovingAllowHandler(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			web.arena.Automation.NotePerson(web.requestName(r) + " let the moving parts move again")
 		}
-		web.writeDone(w, err)
+		web.writeDone(w, r, "field_control.allow_moving", "", err)
 	}
 }
 
@@ -231,7 +260,16 @@ func (web *Web) apiMovingHoldHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err = web.arena.Devices.HoldMoving(ref, request.Level); err != nil {
+	was := slices.ContainsFunc(web.arena.Devices.MovingParts(), func(part device.MovingPartStatus) bool {
+		return part.Held && part.Device == ref.Device && part.Channel == ref.Channel
+	})
+	err = web.arena.Devices.HoldMoving(ref, request.Level)
+	if was || request.Level <= 0 {
+		web.notAudited(r) // The same press goes on, or ends.
+	} else {
+		web.audit(r, "field_control.move", request.Output, err)
+	}
+	if err != nil {
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -258,7 +296,7 @@ func (web *Web) apiOutputsOffHandler(w http.ResponseWriter, r *http.Request) {
 		text = " let the outputs work again"
 	}
 	web.arena.Automation.NotePerson(web.requestName(r) + text)
-	web.writeDone(w, nil)
+	web.writeDone(w, r, "field_control.outputs", strings.TrimSpace(text), nil)
 }
 
 // Tells people around the field that volunteers may enter, that it is safe for everyone, or that it is closed again.
@@ -269,11 +307,7 @@ func (web *Web) apiFieldSignalHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.mayRunField(w, r) || !readApiRequest(w, r, &request) {
 		return
 	}
-	if err := web.arena.SignalField(request.Signal); err != nil {
-		writeJsonError(w, http.StatusConflict, err.Error())
-		return
-	}
-	web.writeDone(w, nil)
+	web.writeDone(w, r, "field_control.signal", request.Signal, web.arena.SignalField(request.Signal))
 }
 
 func (web *Web) apiNoticeDismissHandler(w http.ResponseWriter, r *http.Request) {
@@ -282,7 +316,8 @@ func (web *Web) apiNoticeDismissHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	if web.mayStopField(w, r) && readApiRequest(w, r, &request) {
 		web.arena.Automation.DismissNotice(request.Seq)
-		web.writeDone(w, nil)
+		web.notAudited(r)
+		writeJson(w, http.StatusOK, web.fieldControlStatus())
 	}
 }
 
@@ -291,6 +326,8 @@ func (web *Web) apiCheckIgnoreHandler(w http.ResponseWriter, r *http.Request) {
 		Ignore bool `json:"ignore"`
 	}{Ignore: true}
 	if web.mayRunField(w, r) && readApiRequest(w, r, &request) {
-		web.writeDone(w, web.arena.Automation.IgnoreCheck(r.PathValue("id"), web.requestName(r), request.Ignore))
+		id := r.PathValue("id")
+		err := web.arena.Automation.IgnoreCheck(id, web.requestName(r), request.Ignore)
+		web.writeDone(w, r, "field_control.ignore_check", fmt.Sprintf("%s: %t", id, request.Ignore), err)
 	}
 }

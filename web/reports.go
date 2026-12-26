@@ -1018,6 +1018,10 @@ func (web *Web) cyclePdfReportHandler(w http.ResponseWriter, r *http.Request) {
 
 // Generates a CSV-formatted report of the FTA notes.
 func (web *Web) ftaCsvReportHandler(w http.ResponseWriter, r *http.Request) {
+	// The notes about teams are for those who run the event.
+	if !web.isIdentified(w, r) {
+		return
+	}
 	teams, err := web.arena.Database.GetAllTeams()
 	if err != nil {
 		handleWebErr(w, err)

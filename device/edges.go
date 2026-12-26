@@ -82,6 +82,11 @@ func (m *Manager) noteEdge(dev *device, channel *Channel, value any, delta float
 	if state == nil {
 		return
 	}
+	// While a person checks the device by hand, its buttons start nothing.
+	if dev.check != nil {
+		state.known = false
+		return
+	}
 	edge := InputEdge{ChannelRef: ref, Time: now}
 	switch channel.Type {
 	case TypeDigital:

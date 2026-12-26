@@ -314,6 +314,9 @@ func (c *compiler) parts(defs []*MovingPart) {
 		if def.OnStop != "" && def.OnStop != device.OnStopOff && def.OnStop != device.OnStopHold {
 			c.fail("on_stop must be off or hold, not %q", def.OnStop)
 		}
+		if def.OnStop == device.OnStopHold && channel != nil && channel.Type != device.TypePWM {
+			c.fail("only a pwm output, such as a servo, can be held when everything is stopped")
+		}
 		part := device.MovingPart{
 			ChannelRef: ref, Name: def.Name, During: def.During, OnStop: def.OnStop,
 			MaxOn: c.seconds("max_on", def.MaxOn), MinOff: c.seconds("min_off", def.MinOff),
@@ -330,7 +333,8 @@ func (c *compiler) parts(defs []*MovingPart) {
 			part.NeverOne = append(part.NeverOne, otherRef)
 		}
 		if channel != nil && !channel.Moving {
-			c.warn("its device has not said that it turns the output off by itself when the FMS goes silent")
+			c.warn("its device does not say that it turns this off by itself when it loses the FMS, so it moves only " +
+				"while a person holds its button")
 		}
 		// A part with a mistake in it is guarded all the same, with what can be made of it.
 		if ref.Device != "" {

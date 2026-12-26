@@ -25,6 +25,8 @@ func TestStopsStopMovingParts(t *testing.T) {
 			require.Nil(t, err)
 			require.Nil(t, arena.Devices.Approve("gate"))
 			require.Nil(t, arena.Devices.Approve("box"))
+			require.NotNil(t, arena.Devices.MotionLock(), "nothing moves because the FMS was started")
+			require.Nil(t, arena.Devices.AllowMotion())
 			bindDevices(t, arena, `
 inputs:
   - { id: field, device: box, channel: field, action: { field: field_stop } }

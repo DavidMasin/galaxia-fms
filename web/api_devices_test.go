@@ -46,6 +46,7 @@ func TestDeviceApi(t *testing.T) {
 	model.BaseDir = t.TempDir()
 	defer func() { model.BaseDir = oldBaseDir }()
 	goal := connectGoal(t, web, "goal")
+	require.Nil(t, web.arena.Devices.AllowMotion())
 
 	call := func(status int, method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()

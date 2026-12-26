@@ -10,7 +10,7 @@ $(function () {
   };
   const api = "/api/v1/";
   let status = null;
-  let may = {run: false, stop: false, admin: false};
+  let may = {run: false, stop: false, rehearse: false, manage: false};
   let holding = null;
 
   const post = function (path, body) {
@@ -79,7 +79,7 @@ $(function () {
     if (current.broken) { add("danger", "The automations stopped working: " + current.broken); }
     if (current.loadError) { add("danger", current.loadError); }
     if (current.stop) { add("danger", "Stopped: " + current.stop + "."); }
-    if (current.lock && !(current.lock.active && current.stop)) {
+    if (current.lock && current.movingParts && !(current.lock.active && current.stop)) {
       add("warning", "Moving parts are kept still: " + current.lock.reason + ".");
     }
     if (current.outputsOff) { add("warning", "Every output of the field is switched off."); }
@@ -167,6 +167,7 @@ $(function () {
       .toggleClass("text-bg-success", status.matchState === "in_match")
       .toggleClass("text-bg-secondary", status.matchState !== "in_match");
     redraw("alerts", {broken: status.broken, loadError: status.loadError, stop: status.stop, lock: status.lock,
+      movingParts: status.movingParts.length > 0,
       outputsOff: status.outputsOff, paused: status.paused}, drawAlerts);
     redraw("notices", status.notices, drawNotices);
     redraw("checks", status.checks, drawChecks);
@@ -191,7 +192,8 @@ $(function () {
     });
     $(".may-stop").prop("disabled", !may.stop);
     $(".signal").prop("disabled", !may.run);
-    $(".may-admin").toggleClass("d-none", !may.admin);
+    $("#rehearse").toggleClass("d-none", !may.rehearse);
+    $("#setUp").toggleClass("d-none", !may.manage);
   };
 
   const showLog = function (entries) {

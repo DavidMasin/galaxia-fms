@@ -95,7 +95,7 @@ type refereeFoul struct {
 
 // Renders the referee interface for assigning fouls.
 func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -119,7 +119,7 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template for when the foul list is updated.
 func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -202,7 +202,7 @@ func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult, role ref
 
 // The websocket endpoint for the refereee interface client to send control commands and receive status updates.
 func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -261,6 +261,7 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 				writeWebsocketError(ws, "Only the head referee's panel can do that.")
 				return
 			}
+			web.auditCommand(r, "referee", messageType, data)
 			switch messageType {
 			case "done":
 				if web.arena.MatchState != field.PostMatch {

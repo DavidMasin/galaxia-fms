@@ -23,6 +23,7 @@ func automate(t *testing.T, arena *Arena, config string) *device.VirtualDevice {
 	}})
 	require.Nil(t, err)
 	require.Nil(t, arena.Devices.Approve("box"))
+	require.Nil(t, arena.Devices.AllowMotion())
 	// A device says how its inputs are when it connects.
 	require.Nil(t, box.SetInput("button", 0))
 	problems, err := arena.Automation.Import(arena.Game, "default", []byte(config))

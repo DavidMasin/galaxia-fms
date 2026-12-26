@@ -71,7 +71,7 @@ type automationPageData struct {
 }
 
 func (web *Web) automationPageGetHandler(w http.ResponseWriter, r *http.Request) {
-	if web.userIsAdmin(w, r) {
+	if web.mayManageAutomation(w, r) {
 		web.renderDevicesPage(w, "templates/setup_automation.html")
 	}
 }
@@ -83,7 +83,7 @@ func (web *Web) fieldControlGetHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (web *Web) automationDataHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.mayManageAutomation(w, r) {
 		return
 	}
 	data, err := web.automationPageData()
@@ -235,7 +235,7 @@ func (web *Web) automationChange(
 		automation.Problems, []string, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !web.userIsAdmin(w, r) {
+		if !web.mayManageAutomation(w, r) {
 			return
 		}
 		request := new(automationRequest)
@@ -302,13 +302,14 @@ func (web *Web) automationTemplateAdd(
 // Checks an automation that is being edited, and says it in words, without storing anything.
 func (web *Web) automationDraftHandler(w http.ResponseWriter, r *http.Request) {
 	request := new(automationRequest)
-	if !web.userIsAdmin(w, r) || !readApiRequest(w, r, request) {
+	if !web.mayManageAutomation(w, r) || !readApiRequest(w, r, request) {
 		return
 	}
 	if request.Automation == nil {
 		writeJsonError(w, http.StatusBadRequest, "the request has no automation")
 		return
 	}
+	web.notAudited(r)
 	engine := web.arena.Automation
 	config, err := web.automationConfigWith(request)
 	if err != nil {
@@ -351,9 +352,10 @@ func (web *Web) automationDryRunHandler(w http.ResponseWriter, r *http.Request) 
 		Script   []automation.ScriptItem `json:"script"`
 		PressAll bool                    `json:"pressAll"`
 	}
-	if !web.userIsAdmin(w, r) || !readApiRequest(w, r, &request) {
+	if !web.mayManageAutomation(w, r) || !readApiRequest(w, r, &request) {
 		return
 	}
+	web.notAudited(r)
 	config, _, err := web.arena.Automation.Load(web.arena.Game, web.arena.Devices.Profile())
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
@@ -376,13 +378,13 @@ func (web *Web) automationDryRunHandler(w http.ResponseWriter, r *http.Request) 
 
 // Plays a match on the real field with no robot enabled.
 func (web *Web) automationRehearsalHandler(w http.ResponseWriter, r *http.Request) {
-	if web.userIsAdmin(w, r) {
-		web.writeDone(w, web.arena.StartRehearsal())
+	if web.userMay(w, r, model.PermRunMatches) {
+		web.writeDone(w, r, "automation.rehearse", "", web.arena.StartRehearsal())
 	}
 }
 
 func (web *Web) automationExportHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.mayManageAutomation(w, r) {
 		return
 	}
 	profile := web.arena.Devices.Profile()
@@ -404,7 +406,7 @@ func (web *Web) automationExportHandler(w http.ResponseWriter, r *http.Request) 
 
 // Replaces the configuration with an exported file, sent as a JSON string so that no other site's page can.
 func (web *Web) automationImportHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.mayManageAutomation(w, r) {
 		return
 	}
 	var request struct {
@@ -426,15 +428,9 @@ func (web *Web) fieldControlWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	if !web.userCanRead(w, r) {
 		return
 	}
-	may := map[string]bool{"run": true, "stop": true, "admin": true}
-	if web.authEnabled() {
-		role := model.Role("")
-		if who := web.requestIdentity(r); who != nil {
-			role = who.Role
-		}
-		may["admin"] = role == model.RoleAdmin
-		may["run"] = may["admin"] || role == model.RoleReferee
-		may["stop"] = may["run"] || role == model.RoleScorer
+	may := map[string]bool{
+		"run": web.requestMay(r, runFieldPermissions...), "stop": web.requestMay(r, stopFieldPermissions...),
+		"rehearse": web.requestMay(r, model.PermRunMatches), "manage": web.requestMay(r, model.PermDevices),
 	}
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {

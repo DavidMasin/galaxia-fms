@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type fakeRequest struct {
@@ -27,6 +28,7 @@ type fakeObs struct {
 	conns       []*websocket.Conn
 	requests    []fakeRequest
 	recording   bool
+	startsAt    time.Time // When a recording that was asked for begins; OBS answers before that.
 	streaming   bool
 	scene       string
 	scenes      []string
@@ -76,7 +78,17 @@ func (fake *fakeObs) requestTypes() []string {
 func (fake *fakeObs) state() (recording, streaming bool, scene, fileFormat string, files []string) {
 	fake.lock.Lock()
 	defer fake.lock.Unlock()
+	fake.begin(time.Now())
 	return fake.recording, fake.streaming, fake.scene, fake.fileFormat, append([]string{}, fake.files...)
+}
+
+// begin starts a recording that was asked for a moment ago. Like OBS, it reads the file name format only now, not when
+// it was asked.
+func (fake *fakeObs) begin(now time.Time) {
+	if !fake.startsAt.IsZero() && !now.Before(fake.startsAt) {
+		fake.startsAt, fake.recording = time.Time{}, true
+		fake.files = append(fake.files, fake.fileFormat)
+	}
 }
 
 func (fake *fakeObs) setRecording(recording bool) {
@@ -160,6 +172,7 @@ func (fake *fakeObs) handle(requestType string, data map[string]any) (any, int, 
 	fake.lock.Lock()
 	defer fake.lock.Unlock()
 	fake.requests = append(fake.requests, fakeRequest{Type: requestType, Data: data})
+	fake.begin(time.Now())
 	switch requestType {
 	case "GetVersion":
 		return map[string]any{"obsVersion": "31.1.2", "obsWebSocketVersion": "5.7.6"}, 100, nil
@@ -192,17 +205,17 @@ func (fake *fakeObs) handle(requestType string, data map[string]any) (any, int, 
 		fake.fileFormat, _ = data["parameterValue"].(string)
 		return nil, 100, nil
 	case "StartRecord":
-		if fake.recording {
+		if fake.recording || !fake.startsAt.IsZero() {
 			return nil, codeOutputRunning, nil
 		}
 		if fake.startErrors > 0 {
 			fake.startErrors--
 			return nil, codeOutputRunning, nil
 		}
-		fake.recording = true
-		fake.files = append(fake.files, fake.fileFormat)
+		fake.startsAt = time.Now().Add(30 * time.Millisecond)
 		return nil, 100, []any{outputEvent("RecordStateChanged", true, "OBS_WEBSOCKET_OUTPUT_STARTED", "")}
 	case "StopRecord":
+		fake.begin(fake.startsAt)
 		if !fake.recording {
 			return nil, 501, nil // OutputNotRunning
 		}

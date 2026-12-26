@@ -20,6 +20,13 @@ public final class FieldLinkModule: Module {
 
     Events("socket")
 
+    OnCreate {
+      // The app's requests without a certificate go through React Native, which would keep the answers in a file. An app
+      // from before HTTPS left its token in there.
+      URLCache.shared.removeAllCachedResponses()
+      URLCache.shared.diskCapacity = 0
+    }
+
     OnDestroy {
       self.queue.async {
         self.links.values.forEach { $0.close() }

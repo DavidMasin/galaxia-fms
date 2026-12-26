@@ -47,11 +47,13 @@ export default function WebPage() {
   if (url === null || error !== null || Platform.OS === 'web') {
     return <Screen id="web">{header}<Empty text={url ?? ''} loading={error === null && url === null} error={error} onRetry={load} /></Screen>;
   }
+  // Incognito, so that the page's sign-in and what it shows are not kept on the phone.
   return (
     <Screen id="web" scroll={false} padded={false} wide>
       {header}
       <WebView
         source={{ uri: url }} style={{ flex: 1, backgroundColor: 'transparent' }} allowsBackForwardNavigationGestures pullToRefreshEnabled
+        incognito
         onError={() => setError(t.errors.noAnswer)}
         onShouldStartLoadWithRequest={(request) => {
           if (request.url.startsWith(`${client.url}/`) || request.url.startsWith('about:') || !request.isTopFrame) {

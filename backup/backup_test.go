@@ -67,7 +67,9 @@ func makeField(t *testing.T) *model.Database {
 	require.Nil(t, db.SaveBindingSet("ball-count", "school gym", "inputs: []\n"))
 	require.Nil(t, db.SaveBindingSet("ball-count", "default", "not bindings"))
 	require.Nil(t, db.SaveAutomationSet("", gym.Id, "paused: true\n"))
-	require.Nil(t, db.CreateLightingFixture(&model.LightingFixture{ProfileId: gym.Id, FixtureId: "strip", Brightness: 0.5}))
+	require.Nil(t, db.CreateLightingFixture(
+		&model.LightingFixture{ProfileId: gym.Id, FixtureId: "strip", Brightness: 0.5},
+	))
 	require.Nil(t, db.SaveLightingScenes(&model.LightingScenes{GameId: "ball-count", ProfileId: gym.Id,
 		Cells: map[string]map[string]model.LightingLook{"idle": {"strip": {P: "solid", C: []string{"#00ff00"}}}}}))
 
@@ -157,8 +159,8 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Equal(t, "solid", scenes.Cells["idle"]["strip"].P)
 
 	settings, _ := db.GetEventSettings()
-	assert.Equal(t, []any{"Winter", "school gym", "10.0.100.2", 93, "", map[string]float64{"bonus": 3}}, []any{settings.Name,
-		settings.FieldProfile, settings.ApAddress, settings.ApChannel, settings.DeviceSerialPorts, settings.GameParams})
+	assert.Equal(t, []any{"Winter", "school gym", "10.0.100.2", 93, "", map[string]float64{"bonus": 3}}, []any{
+		settings.Name, settings.FieldProfile, settings.ApAddress, settings.ApChannel, settings.DeviceSerialPorts, settings.GameParams})
 	assert.Equal(t, []string{"hush-ApPassword", "hush-AdminPassword", "hush-NexusAutoQueueKey"},
 		[]string{settings.ApPassword, settings.AdminPassword, settings.NexusAutoQueueKey})
 	webhooks, _ := db.GetAllWebhooks()
@@ -240,9 +242,10 @@ func TestGoingBack(t *testing.T) {
 	contents, secrets := collect(t, db, true)
 	data, err := WriteOpen(contents, secrets)
 	require.Nil(t, err)
-	contents, secrets, locked, err := Read(data, "")
+	_, _, _, err = Read(data, "")
+	assert.Equal(t, ErrCopy, err, "only the computer that made it takes it")
+	contents, secrets, err = ReadCopy(data)
 	require.Nil(t, err)
-	assert.False(t, locked)
 
 	before, beforeSecrets := collect(t, db, true)
 	other, err := db.GetEventSettings()
@@ -334,7 +337,8 @@ func TestReadRefuses(t *testing.T) {
 	_, _, _, err = Read(changed, filePassword)
 	assert.Equal(t, ErrWrongPassword, err)
 	// Other line ends and spaces are not a change.
-	_, _, _, err = Read(append([]byte("\xef\xbb\xbf"), bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))...), filePassword)
+	windows := append([]byte("\xef\xbb\xbf"), bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))...)
+	_, _, _, err = Read(windows, filePassword)
 	assert.Nil(t, err)
 
 	for _, other := range []string{"", "{}", "[]", "SQLite", `{"format":"something"}`} {
@@ -429,4 +433,51 @@ func TestRecordOfTheField(t *testing.T) {
 	for _, name := range notInRecord {
 		assert.NotContains(t, contents.Field, name)
 	}
+}
+
+// Somebody who hands an admin a backup cannot make themselves an admin with it unseen.
+func TestAccessIsSaid(t *testing.T) {
+	db := model.SetupTestDb(t)
+	hash, err := model.HashPassword("password")
+	require.Nil(t, err)
+	for _, user := range []model.User{
+		{Username: "boss", Role: model.RoleAdmin, PasswordHash: hash},
+		{Username: "dana", Role: model.RoleReadOnly, PasswordHash: hash},
+		{Username: "off", Role: model.RoleScorer, PasswordHash: hash, Disabled: true},
+		{Username: "same", Role: model.RoleScorer, PasswordHash: hash},
+	} {
+		require.Nil(t, db.AddUser(&user))
+	}
+	for _, name := range []string{"scoreboard", "own"} {
+		_, _, err = db.CreateApiToken(name, model.RoleReadOnly)
+		require.Nil(t, err)
+	}
+	contents := &Contents{FieldName: "Tent", Accounts: &Accounts{PagesOpen: true, OpenReading: true, Users: []Account{
+		{Username: "Dana", Role: model.RoleAdmin}, {Username: "eve", Role: model.RoleAdmin},
+		{Username: "off", Role: model.RoleScorer}, {Username: "gone", Role: model.RoleAdmin, Disabled: true},
+		{Username: "same", Role: model.RoleScorer, Extra: []model.Permission{model.PermShare}},
+	}}}
+	secrets := &Secrets{Settings: map[string]string{"AdminPassword": "theirs"}}
+	outcome, err := Apply(db, contents, secrets, Options{Parts: Parts, Me: "boss", OwnToken: "own"})
+	require.Nil(t, err)
+	assert.Equal(t, []string{
+		"The admin password becomes the one in the backup.",
+		"Dana: read-only becomes admin.",
+		"eve comes in as an admin.",
+		"off can sign in again, as scorer.",
+		"same may do more than the role scorer: " + string(model.PermShare) + ".",
+		"The FMS's pages open to every computer on the network without signing in.",
+		"What only shows the event opens to every computer on the network without signing in.",
+	}, outcome.Access)
+	assert.Contains(t, strings.Join(outcome.Left, "\n"), "on Setup → Accounts: scoreboard.")
+
+	outcome, err = Apply(db, contents, secrets, Options{Parts: Parts, Me: "boss"})
+	require.Nil(t, err)
+	assert.Empty(t, outcome.Access, "nothing changes the second time")
+
+	fresh := model.SetupTestDb(t)
+	secrets.Accounts = map[string]string{"eve": hash}
+	outcome, err = Apply(fresh, contents, secrets, Options{Parts: Parts})
+	require.Nil(t, err)
+	assert.NotContains(t, strings.Join(outcome.Access, " "), "without signing in", "all was open there before")
 }

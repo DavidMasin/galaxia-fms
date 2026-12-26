@@ -100,6 +100,7 @@ $(function () {
 
   const showLists = function (report) {
     fillList("#reportRemoved", report.removed);
+    fillList("#reportAccess", report.access);
     fillList("#reportLeft", report.left);
     const problem = report.problem || (report.locked && !report.opened && !report.done ?
       "This file has a password. Without it, no password is restored: type it in above and look again." : "");

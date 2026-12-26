@@ -26,10 +26,10 @@ import (
 )
 
 const (
-	fieldCopyTime    = "20060102-150405.000"
-	fieldCopyEnding  = "_before_restore.galaxia-field.json"
-	fieldCopiesShown = 5
-	matchOnMessage   = "a match is in progress or not committed yet: restore the backup after it"
+	fieldCopyTime   = "20060102-150405.000"
+	fieldCopyEnding = "_before_restore.galaxia-field.json"
+	fieldCopiesKept = 5
+	matchOnMessage  = "a match is in progress or not committed yet: restore the backup after it"
 )
 
 var fieldCopyPattern = regexp.MustCompile(`^\d{8}-\d{6}\.\d{3}` + regexp.QuoteMeta(fieldCopyEnding) + `$`)
@@ -80,7 +80,7 @@ func (web *Web) fieldCopiesDir() string {
 	return filepath.Join(filepath.Dir(web.arena.Database.Path), "db", "backups")
 }
 
-// fieldCopies lists the latest copies made before a restore, newest first.
+// fieldCopies lists the copies made before a restore, newest first.
 func (web *Web) fieldCopies() []fieldCopy {
 	entries, _ := os.ReadDir(web.fieldCopiesDir())
 	var copies []fieldCopy
@@ -89,7 +89,7 @@ func (web *Web) fieldCopies() []fieldCopy {
 			continue
 		}
 		madeAt, err := time.ParseInLocation(fieldCopyTime, entry.Name()[:len(fieldCopyTime)], time.Local)
-		if err == nil && len(copies) < fieldCopiesShown {
+		if err == nil {
 			copies = append(copies, fieldCopy{File: entry.Name(), MadeAt: madeAt})
 		}
 	}
@@ -280,7 +280,11 @@ func (restore *fieldRestore) open(w http.ResponseWriter, r *http.Request, data [
 	var err error
 	restore.web.arena.Lock()
 	enough := restore.web.withPasswordCheck(func() {
-		restore.contents, restore.secrets, locked, err = backup.Read(data, password)
+		if restore.options.Whole {
+			restore.contents, restore.secrets, err = backup.ReadCopy(data)
+		} else {
+			restore.contents, restore.secrets, locked, err = backup.Read(data, password)
+		}
 	})
 	restore.web.arena.Unlock()
 	if !enough {
@@ -333,7 +337,7 @@ func (restore *fieldRestore) run(w http.ResponseWriter, r *http.Request) {
 				// Shown beside the parts, so that leaving one out can solve it.
 				restore.report.Problem = err.Error()
 				if restore.report.Outcome == nil {
-					restore.report.Outcome = &backup.Outcome{Removed: []string{}, Left: []string{}}
+					restore.report.Outcome = backup.NewOutcome()
 				}
 				writeJson(w, http.StatusOK, restore.report)
 				return false
@@ -401,6 +405,7 @@ func (restore *fieldRestore) apply(r *http.Request, fieldAppNow *fieldctl.Profil
 	if who != nil && who.session != nil {
 		restore.options.Me = who.Name
 	}
+	restore.options.OwnToken = fieldAppTokenName
 	restore.options.HasGame = func(id string) bool { return web.arena.Games.Get(id) != nil }
 
 	path, err := copyDatabase(web.arena.Database)
@@ -472,7 +477,8 @@ func copyDatabase(database *model.Database) (string, error) {
 	return file.Name(), err
 }
 
-// keepFieldCopy writes the field as it is now, whole, to a file that can be put back.
+// keepFieldCopy writes the field as it is now, whole, to a file that can be put back. Only the newest are kept, as they
+// hold passwords.
 func (web *Web) keepFieldCopy(fieldApp *fieldctl.ProfileBackup) error {
 	contents, secrets, err := web.collectField(fieldApp, true)
 	if err != nil {
@@ -487,9 +493,19 @@ func (web *Web) keepFieldCopy(fieldApp *fieldctl.ProfileBackup) error {
 		return err
 	}
 	// It has the field's passwords in it, as the database does.
-	return fieldctl.WriteFileAtomic(
+	if err = fieldctl.WriteFileAtomic(
 		filepath.Join(dir, time.Now().Format(fieldCopyTime)+fieldCopyEnding), data, 0o600,
-	)
+	); err != nil {
+		return err
+	}
+	for i, old := range web.fieldCopies() {
+		if i >= fieldCopiesKept {
+			if err := os.Remove(filepath.Join(dir, old.File)); err != nil {
+				log.Printf("Failed to delete an old copy of the field: %v", err)
+			}
+		}
+	}
+	return nil
 }
 
 // describe fills in the parts of the backup beside what is here. The arena's lock is held.

@@ -62,13 +62,18 @@ says which before you agree.
 
 If anything fails, nothing changes in the FMS.
 
+The page lists who would get another role or more rights, which admins the file brings, and whether it opens pages to
+everybody. Read that list when the file came from somebody else. API tokens made on this computer go on working after a
+restore, and the page names them.
+
 ## Going back
 
 Before each restore Galaxia copies all that it replaces, with the passwords, to `db/backups/…_before_restore.galaxia-field.json`
 beside the event's database, and the field app keeps its old profile beside the new one. **Go back** on the page restores a
-copy. A game that came with a backup stays after going back.
+copy. The newest five are kept and older ones deleted. A game that came with a backup stays after going back.
 
-These copies stay on the computer and are **not** locked. Do not send them to anybody; to give the field to somebody, make
+These copies stay on the computer and are **not** locked, like the database beside them. The page for uploading does not
+take them. Do not send them to anybody; to give the field to somebody, make
 a backup with a password. Delete the copies before you give the computer away.
 
 ## How the file is protected

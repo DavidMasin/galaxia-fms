@@ -3583,6 +3583,8 @@ package is `backup`; `fieldctl/backup.go` has the field app's part.
   `notInRecord`; a new setting with Password, Secret or Key in its name is locked by itself.
 - A restore replaces and does not mix, part by part, in a copy of the database that is swapped in when all of it went in.
 - What was there is copied first, unlocked, on the same computer. Without it, going back would need every password again.
+  The newest five are kept, and an upload with passwords in the open is refused.
+- The page says which accounts get more rights and what opens to everybody, as a backup may come from somebody else.
 
 **Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
 the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the

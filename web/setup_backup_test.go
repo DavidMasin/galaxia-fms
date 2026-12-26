@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testFilePassword = "a long file password"
@@ -190,6 +191,17 @@ func TestMoveAField(t *testing.T) {
 	restored, _ := other.arena.Games.Source("ball-count")
 	assert.NotContains(t, string(restored), "# ours")
 	assert.Len(t, other.fieldCopies(), 2, "going back can be undone too")
+
+	// A copy holds its passwords in the open, so it is taken from this computer's own folder only.
+	data, err := os.ReadFile(filepath.Join(other.fieldCopiesDir(), copies[0].File))
+	require.Nil(t, err)
+	assert.Equal(t, 422, other.sendBackup("/setup/backup/restore", data, "", backup.Parts, dana).Code)
+	for range fieldCopiesKept {
+		require.Nil(t, other.keepFieldCopy(nil))
+		time.Sleep(2 * time.Millisecond)
+	}
+	assert.Len(t, other.fieldCopies(), fieldCopiesKept, "the oldest are deleted")
+	assert.NoFileExists(t, filepath.Join(other.fieldCopiesDir(), copies[0].File))
 
 	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(other.arena.Database.Path), "restoring-db-*"))
 	assert.Empty(t, leftovers)

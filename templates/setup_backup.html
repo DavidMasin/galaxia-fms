@@ -85,6 +85,10 @@ Back up and move: the whole field in one file, restoring it on this or another c
         <h6>Goes away here</h6>
         <ul class="mb-0"></ul>
       </div>
+      <div id="reportAccess" class="alert alert-warning mb-3 d-none">
+        <h6>Who may do what changes</h6>
+        <ul class="mb-0"></ul>
+      </div>
       <div id="reportLeft" class="mb-3 d-none">
         <h6>Left to do by hand</h6>
         <ul class="mb-0"></ul>
@@ -100,7 +104,7 @@ Back up and move: the whole field in one file, restoring it on this or another c
     <div class="card card-body bg-body-tertiary mt-4">
       <h5>Go back</h5>
       <p class="small text-secondary">
-        What was here before each restore. Going back replaces the field once more; matches, teams and results stay.
+        What was here before the last five restores. Going back replaces the field once more; matches, teams and results stay.
       </p>
       {{range $copy := .Copies}}
       <div class="d-flex flex-wrap gap-2 align-items-center border-top py-2">

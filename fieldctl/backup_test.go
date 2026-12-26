@@ -109,6 +109,19 @@ func TestProfileBackFromItsOwnCopy(t *testing.T) {
 	before, _ := os.ReadFile(profile.Path())
 	kept, _ := os.ReadFile(path)
 	assert.Equal(t, before, kept)
+
+	// Only the newest copies stay, and nothing else is deleted.
+	other := strings.TrimSuffix(path, ".yaml") + "-mine.yaml"
+	require.Nil(t, os.WriteFile(other, nil, 0o600))
+	for i := range copiesKept {
+		_, err = profile.SaveCopy(time.Now().Add(time.Duration(i+1) * time.Minute))
+		require.Nil(t, err)
+	}
+	assert.NoFileExists(t, path)
+	assert.FileExists(t, other)
+	assert.FileExists(t, profile.Path())
+	all, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "*-before-restore-*"))
+	assert.Len(t, all, copiesKept+1)
 }
 
 // Every field the profile hides from the browser is one that a backup locks: a new password does not slip through.

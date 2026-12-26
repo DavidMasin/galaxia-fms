@@ -41,8 +41,10 @@ var iterations = 600_000
 
 // The errors of opening a file that a person can do something about.
 var (
-	ErrNotABackup    = errors.New("this is not a field backup made by Galaxia")
-	ErrNewer         = errors.New("this backup was made by a newer Galaxia: update Galaxia on this computer first")
+	ErrNotABackup = errors.New("this is not a field backup made by Galaxia")
+	ErrNewer      = errors.New("this backup was made by a newer Galaxia: update Galaxia on this computer first")
+	ErrCopy       = errors.New("this is a copy Galaxia kept before a restore, with its passwords in the open: use Go " +
+		"back on the computer that made it, or make a backup there")
 	ErrWrongPassword = errors.New("that is not the file's password, or the file was changed after it was made")
 )
 
@@ -214,9 +216,24 @@ func (file *File) bytes() ([]byte, error) {
 	return append(data, '\n'), err
 }
 
+// ReadCopy opens a file that WriteOpen made on this computer.
+func ReadCopy(data []byte) (*Contents, *Secrets, error) {
+	contents, secrets, _, err := read(data, "")
+	return contents, secrets, err
+}
+
 // Read opens a backup file. Without the password of a file that has one, the secrets returned are nil and locked is
 // true; a wrong password is an error. It takes as long as a login does, on purpose.
 func Read(data []byte, password string) (contents *Contents, secrets *Secrets, locked bool, err error) {
+	contents, secrets, locked, err = read(data, password)
+	if err == nil && !locked && secrets != nil {
+		// Nothing vouches for passwords that anybody could have written into the file.
+		return nil, nil, false, ErrCopy
+	}
+	return contents, secrets, locked, err
+}
+
+func read(data []byte, password string) (contents *Contents, secrets *Secrets, locked bool, err error) {
 	var file File
 	if err = json.Unmarshal(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")), &file); err != nil ||
 		file.Format != format {

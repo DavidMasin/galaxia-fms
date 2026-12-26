@@ -39,6 +39,8 @@ type Options struct {
 	Whole bool
 	// Whether this computer has the game with an id, apart from those in the backup.
 	HasGame func(id string) bool
+	// The name of the API token that Galaxia makes for its own field app, which is nobody's to check.
+	OwnToken string
 }
 
 func (options *Options) has(part string) bool { return slices.Contains(options.Parts, part) }
@@ -46,7 +48,17 @@ func (options *Options) has(part string) bool { return slices.Contains(options.P
 // Outcome is what a restore did, or would do, for people to read.
 type Outcome struct {
 	Removed []string `json:"removed"` // What was here and is not in the backup.
+	Access  []string `json:"access"`  // Who may do more or something else than before, and what opens to everybody.
 	Left    []string `json:"left"`    // What is left to do by hand.
+}
+
+// NewOutcome returns one with nothing in it.
+func NewOutcome() *Outcome {
+	return &Outcome{Removed: []string{}, Access: []string{}, Left: []string{}}
+}
+
+func (outcome *Outcome) access(format string, args ...any) {
+	outcome.Access = append(outcome.Access, fmt.Sprintf(format, args...))
 }
 
 func (outcome *Outcome) left(format string, args ...any) {
@@ -80,7 +92,7 @@ func (contents *Contents) CheckGames() error {
 
 // Apply puts the parts of a backup that a database holds into db. secrets is nil if they are not known.
 func Apply(db *model.Database, contents *Contents, secrets *Secrets, options Options) (*Outcome, error) {
-	outcome := &Outcome{Removed: []string{}, Left: []string{}}
+	outcome := NewOutcome()
 	known := secrets != nil
 	if secrets == nil {
 		secrets = &Secrets{}
@@ -118,10 +130,17 @@ func applyAccounts(
 	if err != nil {
 		return err
 	}
+	adminBefore := settings.AdminPassword
 	// Somebody signed in with the admin password keeps it, as somebody with an account keeps that.
 	keepAdmin := settings.AdminPassword != "" && strings.EqualFold(options.Me, model.AdminUsername)
 	if known && !keepAdmin {
-		settings.AdminPassword = secrets.Settings[adminPasswordSetting]
+		password := secrets.Settings[adminPasswordSetting]
+		if password != "" && password != settings.AdminPassword {
+			outcome.access("The admin password becomes the one in the backup.")
+		} else if password == "" && settings.AdminPassword != "" {
+			outcome.access("The admin password goes away: the backup has none.")
+		}
+		settings.AdminPassword = password
 		if err = db.UpdateEventSettings(settings); err != nil {
 			return err
 		}
@@ -130,6 +149,7 @@ func applyAccounts(
 	if err != nil {
 		return err
 	}
+	allOpen := len(here) == 0 && adminBefore == "" // Nothing here needs signing in yet.
 	sessions, err := db.GetAllUserSessions()
 	if err != nil {
 		return err
@@ -183,6 +203,8 @@ func applyAccounts(
 		if err = add(user); err != nil {
 			return err
 		}
+		existing, wasHere := own[key]
+		sayAccess(outcome, &user, &existing, wasHere)
 	}
 	if !admin {
 		return ErrNobodyLeft
@@ -205,6 +227,21 @@ func applyAccounts(
 			strings.Join(contents.LeftOut.ApiTokens, ", "))
 	}
 
+	tokens, err := db.GetAllApiTokens()
+	if err != nil {
+		return err
+	}
+	var staying []string
+	for _, token := range tokens {
+		if token.Name != options.OwnToken {
+			staying = append(staying, token.Name)
+		}
+	}
+	if len(staying) > 0 {
+		outcome.left("These API tokens of this computer go on working. Delete those you do not know on Setup → Accounts: "+
+			"%s.", strings.Join(staying, ", "))
+	}
+
 	for _, session := range sessions {
 		if !(hasMe || keepAdmin) || !strings.EqualFold(session.Username, options.Me) {
 			// One opened from another of the same account may have gone with it.
@@ -217,8 +254,38 @@ func applyAccounts(
 	if err != nil {
 		return err
 	}
+	if contents.Accounts.PagesOpen && !info.PagesOpen && !allOpen {
+		outcome.access("The FMS's pages open to every computer on the network without signing in.")
+	}
+	if contents.Accounts.OpenReading && !info.OpenReading && !allOpen {
+		outcome.access("What only shows the event opens to every computer on the network without signing in.")
+	}
 	info.PagesOpen, info.OpenReading = contents.Accounts.PagesOpen, contents.Accounts.OpenReading
 	return db.UpdateFieldInfo(info)
+}
+
+// sayAccess notes an account that comes in as an admin, or that may do something else than it may here.
+func sayAccess(outcome *Outcome, user, existing *model.User, wasHere bool) {
+	if !user.Active() {
+		return
+	}
+	switch {
+	case !wasHere && user.Role == model.RoleAdmin:
+		outcome.access("%s comes in as an admin.", user.Username)
+	case wasHere && user.Role != existing.Role:
+		outcome.access("%s: %s becomes %s.", user.Username, existing.Role, user.Role)
+	case wasHere && !existing.Active():
+		outcome.access("%s can sign in again, as %s.", user.Username, user.Role)
+	}
+	var more []string
+	for _, permission := range user.Extra {
+		if !wasHere || !existing.HasExtra(permission) {
+			more = append(more, string(permission))
+		}
+	}
+	if len(more) > 0 {
+		outcome.access("%s may do more than the role %s: %s.", user.Username, user.Role, strings.Join(more, ", "))
+	}
 }
 
 func applyDevices(

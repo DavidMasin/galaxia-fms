@@ -9,6 +9,7 @@ package fieldctl
 import (
 	"fmt"
 	"go.yaml.in/yaml/v3"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,7 +114,13 @@ func (profile *Profile) MissingFirmware() []string {
 	return missing
 }
 
-// SaveCopy keeps the profile's file as it is now beside it, before it is replaced, and returns the copy's path.
+const (
+	copyTime   = "20060102-150405"
+	copiesKept = 5
+)
+
+// SaveCopy keeps the profile's file as it is now beside it, before it is replaced, and returns the copy's path. Only
+// the newest copies are kept, as they hold passwords.
 func (profile *Profile) SaveCopy(now time.Time) (string, error) {
 	path := profile.Path()
 	data, err := os.ReadFile(path)
@@ -124,8 +131,25 @@ func (profile *Profile) SaveCopy(now time.Time) (string, error) {
 		return "", err
 	}
 	extension := filepath.Ext(path)
-	target := strings.TrimSuffix(path, extension) + "-before-restore-" + now.Format("20060102-150405") + extension
-	return target, WriteFileAtomic(target, data, 0o600)
+	start := strings.TrimSuffix(path, extension) + "-before-restore-"
+	target := start + now.Format(copyTime) + extension
+	if err = WriteFileAtomic(target, data, 0o600); err != nil {
+		return "", err
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path)) // By name, so the oldest is first.
+	var copies []string
+	for _, entry := range entries {
+		middle, isCopy := strings.CutPrefix(entry.Name(), filepath.Base(start))
+		if _, err := time.Parse(copyTime, strings.TrimSuffix(middle, extension)); isCopy && err == nil {
+			copies = append(copies, entry.Name())
+		}
+	}
+	for i := range len(copies) - copiesKept {
+		if err := os.Remove(filepath.Join(filepath.Dir(path), copies[i])); err != nil {
+			log.Printf("Failed to delete an old copy of the profile: %v", err)
+		}
+	}
+	return target, nil
 }
 
 // takeSecrets removes every secret from a YAML mapping, and puts those that are set into secrets by their path.

@@ -39,9 +39,9 @@ func NewFms(settings FmsSettings) *Fms {
 func (fms *Fms) loginError() error {
 	if fms.Token != "" {
 		return fmt.Errorf("Galaxia FMS did not take the field app's API token: make a new admin API token on " +
-			"Setup → Users and API Tokens and put it in the field app's Setup")
+			"Setup → Accounts and put it in the field app's Setup")
 	}
-	return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Users and API Tokens " +
+	return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Accounts " +
 		"and put it in the field app's Setup")
 }
 

@@ -70,7 +70,7 @@ func fieldAddress(requestHost string, local []string) string {
 
 // Shows the displays configuration page.
 func (web *Web) displaysGetHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDisplays) {
 		return
 	}
 
@@ -103,7 +103,7 @@ func (web *Web) displaysGetHandler(w http.ResponseWriter, r *http.Request) {
 
 // The websocket endpoint for the display configuration page to send control commands and receive status updates.
 func (web *Web) displaysWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDisplays) {
 		return
 	}
 

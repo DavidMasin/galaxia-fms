@@ -63,7 +63,7 @@ func (web *Web) addDeviceApiRoutes(mux *routeMux) {
 func deviceManager(handler func(*Web, http.ResponseWriter, *http.Request)) func(*Web) http.HandlerFunc {
 	return func(web *Web) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if web.userIsAdmin(w, r) {
+			if web.userMay(w, r, model.PermDevices) {
 				handler(web, w, r)
 			}
 		}
@@ -75,7 +75,7 @@ func unlockedDeviceManager(handler func(*Web, http.ResponseWriter, *http.Request
 	return func(web *Web) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			allowed := false
-			web.arena.Do(func() { allowed = web.userIsAdmin(w, r) })
+			web.arena.Do(func() { allowed = web.userMay(w, r, model.PermDevices) })
 			if allowed {
 				handler(web, w, r)
 			}

@@ -22,7 +22,7 @@ func TestUserSessionCrud(t *testing.T) {
 	db := setupTestDb(t)
 	defer db.Close()
 
-	session := UserSession{0, "token1", "Bertha", time.Now(), time.Now().Add(time.Hour)}
+	session := UserSession{Token: "token1", Username: "Bertha", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}
 	err := db.CreateUserSession(&session)
 	assert.Nil(t, err)
 	session2, err := db.GetUserSessionByToken("token1")
@@ -42,10 +42,29 @@ func TestTruncateUserSessions(t *testing.T) {
 	db := setupTestDb(t)
 	defer db.Close()
 
-	session := UserSession{0, "token1", "Bertha", time.Now(), time.Time{}}
+	session := UserSession{Token: "token1", Username: "Bertha", CreatedAt: time.Now()}
 	db.CreateUserSession(&session)
 	db.TruncateUserSessions()
 	session2, err := db.GetUserSessionByToken("token1")
 	assert.Nil(t, err)
 	assert.Nil(t, session2)
+}
+
+func TestForgetAccounts(t *testing.T) {
+	db := setupTestDb(t)
+	defer db.Close()
+	settings, _ := db.GetEventSettings()
+	settings.Name, settings.AdminPassword = "Event", "lost password"
+	assert.Nil(t, db.UpdateEventSettings(settings))
+	_, err := db.CreateUser("anna", "password-of-anna", RoleAdmin)
+	assert.Nil(t, err)
+	assert.Nil(t, db.CreateUserSession(&UserSession{Token: "x", Username: "anna"}))
+	assert.Nil(t, db.ForgetAccounts())
+	users, _ := db.GetAllUsers()
+	sessions, _ := db.GetAllUserSessions()
+	assert.Empty(t, users)
+	assert.Empty(t, sessions)
+	settings, _ = db.GetEventSettings()
+	assert.Equal(t, "Event", settings.Name)
+	assert.Empty(t, settings.AdminPassword)
 }

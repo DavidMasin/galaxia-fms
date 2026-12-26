@@ -159,18 +159,22 @@ func TestDeviceApi(t *testing.T) {
 	call(404, "DELETE", "/api/v1/devices/spare", "")
 }
 
-// Setting up devices needs an admin; looking at them needs any login; only the boards' own downloads need none.
+// Setting up devices needs the devices permission, which a technician has; looking at them needs any login; only the boards' own downloads need none.
 func TestDeviceApiNeedsALogin(t *testing.T) {
 	web := setupTestWeb(t)
 	description := loadApiDescription(t)
 	web.arena.EventSettings.AdminPassword = "the admin password"
 	_, token, err := web.arena.Database.CreateApiToken("Reader", model.RoleReadOnly)
 	require.Nil(t, err)
+	_, technician, err := web.arena.Database.CreateApiToken("Technician", model.RoleTechnician)
+	require.Nil(t, err)
 	fill := strings.NewReplacer("{id}", "goal", "{channel}", "beam", "{new}", "spare", "{file}", "a.bin")
 	for _, route := range deviceApiRoutes {
 		label := fmt.Sprintf("%s %s", route.method, route.path)
 		nobody := web.request(route.method, fill.Replace(route.path), "{}", nil)
 		reader := web.request(route.method, fill.Replace(route.path), "{}", bearer(token))
+		allowed := web.request(route.method, fill.Replace(route.path), "{}", bearer(technician))
+		assert.NotContains(t, []int{401, 403}, allowed.Code, label)
 		description.check(t, route.method, route.path, nobody)
 		description.check(t, route.method, route.path, reader)
 		switch route.method + " " + route.path {

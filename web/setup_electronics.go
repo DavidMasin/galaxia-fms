@@ -3,10 +3,13 @@
 
 package web
 
-import "net/http"
+import (
+	"github.com/DavidMasin/galaxia-fms/model"
+	"net/http"
+)
 
 func (web *Web) electronicsPageHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMay(w, r, model.PermDevices) {
 		return
 	}
 	web.renderDevicesPage(w, "templates/setup_electronics.html")

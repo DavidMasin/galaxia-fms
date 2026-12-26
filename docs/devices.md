@@ -403,7 +403,7 @@ MQTT. It reads commands from standard input:
 - `hb on|off`;
 - `status`, `help` and `quit`.
 
-The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`, admin only;
+The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`;
 `/api/v1/devices/{id}/...` with a device's own token belongs to the devices ([HTTP](#http)), and the rest of
 `/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
 while any fault is latched, with a button that clears the faults of devices that are back.
@@ -416,7 +416,8 @@ Field actions (added):
 ## Field electronics
 
 **Setup → Field electronics** (`/setup/electronics`) is where a device is added and looked after, on a computer or a
-phone. It needs the admin login. It writes the same bindings and fixtures as the Bindings and Lighting pages, so
+phone. It needs an account that may set up devices: an admin or a technician
+([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
 whatever is set up here can be refined there.
 
 **Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
@@ -477,7 +478,7 @@ beside the FMS, not in its backups.
 ### For apps
 
 `GET /api/v1/devices` lists the devices with their health, parts and jobs for any login; everything that changes
-something needs the admin login. Approving, blinking, jobs, showing, checking, copying, replacing and firmware all have
+something needs an account that may set up devices. Approving, blinking, jobs, showing, checking, copying, replacing and firmware all have
 an address, described in [openapi.yaml](openapi.yaml).
 
 ## Bindings

@@ -53,7 +53,7 @@ Later, turning the computers on and signing in is enough for the cameras. Start 
 | **Windows' firewall keeps out the cameras** | The cameras of the other computers cannot come in | *Open the setup page*, then *Let them in* |
 | **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
 | **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |
-| **The camera program has stopped** | Nothing comes to this page | `start-receiver.bat` |
+| **The camera program has stopped** | Nothing comes to this page | It starts again by itself. If not within half a minute, `start-receiver.bat` |
 | **The camera program on ... does not report any more** (in the FMS) | The FMS has heard nothing from the driver station PC for 10 seconds | `start-receiver.bat` there, or the network between the two PCs |
 | **Stop did not arrive** | The follow program did not get the Stop | **Let go of L1**, or disable the robot |
 

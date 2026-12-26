@@ -28,17 +28,18 @@ export class Player {
     this.showing = "nothing";
     this.rate = 0;
     this.run = 0;
-    this.count();
   }
 
   start() {
     if (this.running) return;
     this.running = true;
+    this.count();
     this.loop(++this.run);
   }
 
   stop() {
     this.running = false;
+    this.stopCounting?.();
     this.run++;
     this.socket?.close();
     this.show("nothing");
@@ -59,18 +60,24 @@ export class Player {
 
   count() {
     if (!this.video.requestVideoFrameCallback) return;
-    let frames = 0, since = performance.now();
+    let frames = 0, since = performance.now(), asked;
     const next = () => {
       frames++;
-      this.video.requestVideoFrameCallback(next);
+      asked = this.video.requestVideoFrameCallback(next);
     };
     next();
-    setInterval(() => {
+    const timer = setInterval(() => {
       const now = performance.now();
       this.rate = Math.round(frames * 1000 / (now - since));
       frames = 0;
       since = now;
     }, 2000);
+    // A timer that goes on would keep the player of a removed camera forever.
+    this.stopCounting = () => {
+      clearInterval(timer);
+      this.video.cancelVideoFrameCallback(asked);
+      this.rate = 0;
+    };
   }
 
   async loop(run) {

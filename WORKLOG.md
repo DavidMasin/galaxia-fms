@@ -3227,6 +3227,9 @@ Four programs around the cameras have a page each now. `camera/static/bar.js` is
 pages and shows which run; a page takes it with one script line from port 8791. docs/cameras.md is the one guide on top of
 the others: what runs where, the first morning, what each warning means, and one name for each thing.
 
+The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
+under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
+
 ## 2026-12-26: Cameras that are easy to add, start by themselves and recover
 
 David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one

@@ -331,7 +331,7 @@ repeat(async () => {
   try {
     list = await askCameras();
   } catch {
-    nothing("The camera program on this computer has stopped", "Run start-receiver.bat again. This page goes on by itself.");
+    nothing("The camera program on this computer has stopped", "It starts again by itself within half a minute, and so does this page. If not, run start-receiver.bat in galaxia-cameras.");
     for (const tile of tiles.values()) { tile.player.stop(); tile.element.remove(); }
     tiles.clear();
     order = [];

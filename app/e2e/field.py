@@ -16,7 +16,6 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[2]
 FMS_PORT = 18080
 FIELD_APP_PORT = 18770
-TEAMS = [5987, 5990, 1690, 2630, 3339, 4590, 5951, 1577, 3075, 3316, 4320, 5635]
 
 UP, DOWN, SILENT = "up", "down", "silent"
 REQUEST = re.compile(rb"[A-Z]+ /\S* HTTP/1\.1\r\n")
@@ -155,13 +154,13 @@ class Field:
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def start(self):
+        subprocess.run([self.programs / "seed", self.folder / "event.db"], check=True, cwd=REPOSITORY)
         self.run("galaxia-fms", "-dev", "-simulate-access-point", "-no-window", "-port", str(FMS_PORT),
                  "-db", str(self.folder / "event.db"))
         self.run("galaxia-field", "-simulate", "-no-window", "-port", str(FIELD_APP_PORT),
                  "-profile", str(self.folder / "galaxia-field.yaml"))
         for address in (self.address, self.field_app_address):
             self.wait(address)
-        self.post("/setup/teams", teamNumbers="\r\n".join(map(str, TEAMS)))
         self.post("/setup/schedule/generate?matchType=qualification", numScheduleBlocks=1,
                   startTime0="2026-12-27 09:00:00 AM", numMatches0=10, matchSpacingSec0=480)
         self.post("/setup/schedule/save?matchType=qualification")

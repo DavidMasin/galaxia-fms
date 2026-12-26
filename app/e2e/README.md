@@ -17,7 +17,7 @@ downloaded at a fixed commit and not copied here.
 On a Mac with Xcode 26 or newer, Go, Python 3.12 or newer, and `brew install facebook/fb/idb`:
 
     git clone https://github.com/conorluddy/ios-simulator-skill /tmp/skill
-    mkdir -p build && go build -o build/ . ./cmd/galaxia-field
+    mkdir -p build && go build -o build/ . ./cmd/galaxia-field ./app/e2e/seed
     app/e2e/probe/build.sh build
     IOS_SIMULATOR_SKILL=/tmp/skill python3 app/e2e/run.py --app build/Probe.app --programs build
 

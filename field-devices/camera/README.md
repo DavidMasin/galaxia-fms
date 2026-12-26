@@ -55,6 +55,13 @@ locked picture gets too dark in the evening. Nothing is locked by itself.
 itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
 comes much too late; the quality stays the same, as other programs measure in these pictures.
 
+## How many cameras
+
+Each sends about 4.4 Mbit/s to the driver station PC. On a 100 Mbit/s port, as most of a ProCurve 1700-24's are, 20 cameras
+still came in time in a test with simulated ones and 22 did not; the robot's connection uses that port too, so stay below
+12, or put that PC on a gigabit port. The camera program itself needs little there: 11 % of one processor core for 16
+cameras. Making the video takes about a fifth of a core for each camera on the computer it is plugged into.
+
 ## When something is wrong
 
 The cameras page and the camera setup page say it in a sentence: not plugged in, used by another program, its computer

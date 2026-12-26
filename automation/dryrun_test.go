@@ -219,6 +219,15 @@ moving_parts:
 	assert.Equal(t, [][2]float64{{-4, -1}}, result.on("motor"))
 	assert.Contains(t, result.text(), "the field is marked safe to enter")
 
+	// Between matches only because of a person, not of a sensor or the clock.
+	for trigger, moves := range map[string]bool{
+		"event: match.loaded": false, "input: box/button, is: pressed": false,
+		"input: box/button, is: pressed, person: true": true,
+	} {
+		result = dryRunOf(t, strings.Replace(config, "hand: true", trigger, 1), ScriptItem{At: -4, Input: "box/button"})
+		assert.Equal(t, moves, len(result.on("motor")) > 0, trigger)
+	}
+
 	// After a stop, a person must allow it again.
 	result = dryRunOf(t, config,
 		ScriptItem{At: 5, Button: "hand"}, ScriptItem{At: 6, Field: "stop"}, ScriptItem{At: 7, Field: "release"},

@@ -1,0 +1,122 @@
+// The arena's side of the Automation page: it builds the engine, which runs from the device manager's output ticks,
+// carries out what automations ask of the field, and plays a match without robots to rehearse them.
+
+package field
+
+import (
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/model"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// arenaAutomation is embedded in Arena, so that the engine is reached as arena.Automation.
+type arenaAutomation struct {
+	Automation *automation.Engine
+}
+
+// newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
+// shows goes on top of the lighting. It loads by itself once the first tick says which game is active.
+func (arena *Arena) newAutomation() {
+	arena.Automation = automation.NewEngine(automation.Options{
+		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus, Sounds: AudienceSounds,
+		Field:     func() automation.FieldInfo { return automation.FieldInfo{Stop: arena.motionStopReason()} },
+		PlaySound: arena.PlaySound, Do: arena.doForAutomation,
+	})
+}
+
+// applyAutomationDatabase gives the engine the database, after the device manager has it and the game is settled.
+func (arena *Arena) applyAutomationDatabase() error {
+	err := arena.Automation.SetDatabase(arena.Database, arena.Game)
+	if err != nil {
+		log.Printf("Automations: %v", err)
+	}
+	return err
+}
+
+// AudienceSounds returns the names of the sounds the audience display can play: the files in static/audio.
+func AudienceSounds() []string {
+	entries, err := os.ReadDir(filepath.Join(model.BaseDir, "static", "audio"))
+	if err != nil {
+		return nil
+	}
+	sounds := []string{}
+	for _, entry := range entries {
+		if name, ok := strings.CutSuffix(entry.Name(), ".wav"); ok && !entry.IsDir() {
+			sounds = append(sounds, name)
+		}
+	}
+	return sounds
+}
+
+// doForAutomation carries out a field action of an automation. It runs on the arena goroutine. Starting a match,
+// pressing the start gate and committing a score are not here on purpose: a person does those.
+func (arena *Arena) doForAutomation(action string, report func(error)) {
+	between := arena.MatchState == PreMatch || arena.MatchState == PostMatch || arena.MatchState == TimeoutActive
+	switch action {
+	case automation.DoFieldReset, automation.DoVolunteers:
+		if !between {
+			report(fmt.Errorf("not while a match is in progress"))
+			return
+		}
+		if action == automation.DoFieldReset {
+			arena.SignalReset()
+		} else {
+			arena.SignalVolunteers()
+		}
+	case automation.DoFieldClosed:
+		arena.ClearFieldSignals()
+	case automation.DoAbortMatch:
+		report(arena.AbortMatch())
+		return
+	case automation.DoStopMoving:
+		arena.Devices.StopMotion("an automation stopped them")
+	case automation.DoNextMatch:
+		arena.queueFieldActionHandler(device.FieldAction{Action: device.ActionNextMatch, Report: report})
+		return
+	default:
+		report(fmt.Errorf("the arena does not carry out %q", action))
+		return
+	}
+	report(nil)
+}
+
+// ClearFieldSignals takes back the signals that volunteers may enter the field or that it is safe to: people are off
+// the field again.
+func (arena *Arena) ClearFieldSignals() {
+	if !arena.FieldReset && !arena.FieldVolunteers {
+		return
+	}
+	arena.FieldReset, arena.FieldVolunteers = false, false
+	arena.Plc.SetFieldResetLight(false)
+	if arena.AllianceStationDisplayMode == "fieldReset" || arena.AllianceStationDisplayMode == "signalCount" {
+		arena.AllianceStationDisplayMode = "match"
+		arena.AllianceStationDisplayModeNotifier.Notify()
+	}
+	arena.Bus.Publish("field.closed", nil)
+}
+
+// StartRehearsal plays a match on the real field with every station bypassed, so that no robot is enabled, to see
+// lights, sounds and moving parts do what they do in a match. Everything that keeps a match from starting keeps this
+// one from starting too.
+func (arena *Arena) StartRehearsal() error {
+	if arena.EventSettings.DriverStationsInControl {
+		return fmt.Errorf("the driver stations control the robots, so the FMS cannot keep them still " +
+			"(Settings > Field)")
+	}
+	if err := arena.LoadTestMatch(); err != nil {
+		return err
+	}
+	for _, stationId := range fieldStationIdList() {
+		arena.AllianceStations[stationId].Bypass = true
+	}
+	arena.ArenaStatusNotifier.Notify()
+	if err := arena.StartMatch(); err != nil {
+		return fmt.Errorf("the test match is loaded, but: %w", err)
+	}
+	return nil
+}

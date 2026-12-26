@@ -40,6 +40,7 @@ type ruleState struct {
 // run is an automation that is running.
 type run struct {
 	rule    *rule
+	person  bool // A person started it.
 	started time.Time
 	pass    int
 	group   int
@@ -118,14 +119,14 @@ func (t *tick) run() {
 	for _, compiled := range e.program.rules {
 		state := e.rules[compiled.def.ID]
 		if cause := t.triggered(state); cause != "" {
-			t.start(state, cause, false)
+			t.start(state, cause, state.rule.def.When.Person, false)
 		}
 	}
 	requests := e.requests
 	e.requests = nil
 	for _, request := range requests {
 		if state := e.rules[request.id]; state != nil {
-			t.start(state, request.by+" pressed the button", true)
+			t.start(state, request.by+" pressed the button", true, true)
 		}
 	}
 	for _, compiled := range e.program.rules {
@@ -174,7 +175,7 @@ func (t *tick) isOffline(id string) bool {
 func (t *tick) eval(expr *expression, own string) (value any, known bool, err error) {
 	for _, id := range expr.devices {
 		if t.isOffline(id) {
-			return nil, false, fmt.Errorf("device %q is offline", id)
+			return nil, false, fmt.Errorf("device %q is offline or has only just connected", id)
 		}
 	}
 	value, err = t.snapshot.Eval(expr.program, own, t.roots)
@@ -289,8 +290,9 @@ func (t *tick) inputLevel(state *ruleState) (active, known bool) {
 	return false, false
 }
 
-// start starts an automation unless something keeps it from starting.
-func (t *tick) start(state *ruleState, cause string, asked bool) {
+// start starts an automation unless something keeps it from starting. person says that a person started it, and asked
+// that they did it on a page and wait to see it start.
+func (t *tick) start(state *ruleState, cause string, person, asked bool) {
 	e, def := t.engine, state.rule.def
 	refuse := func(reason string) {
 		text := cause + ", but " + reason
@@ -325,7 +327,7 @@ func (t *tick) start(state *ruleState, cause string, asked bool) {
 		if state.run != nil {
 			e.end(state, LogEnded, "it was started again")
 		}
-		state.run = &run{rule: state.rule, started: t.now}
+		state.run = &run{rule: state.rule, person: person, started: t.now}
 		state.lastStart, state.lastText, state.failed, state.skipped = t.now, cause, false, ""
 		state.count++
 		e.note(LogStarted, def, cause, t.snapshot)
@@ -432,6 +434,9 @@ func (t *tick) begin(r *run, current *stepRun) {
 			return
 		}
 		r.borrows = append(r.borrows, current.borrow)
+		if current.step.moving && t.mayNotMove(r) {
+			return
+		}
 		t.refresh(r, current.borrow)
 		e.borrows[current.step.ref] = append(e.borrows[current.step.ref], current.borrow)
 		e.dirty[current.step.ref] = true
@@ -457,7 +462,7 @@ func (t *tick) follow(r *run, current *stepRun) string {
 		return ""
 	case def.Output != "":
 		if current.step.moving {
-			if failure := t.stuck(current.borrow); failure != "" {
+			if failure := t.stuck(r, current.borrow); failure != "" {
 				return failure
 			}
 		}
@@ -487,7 +492,13 @@ func (t *tick) follow(r *run, current *stepRun) string {
 
 // stuck says why a moving part may not do what its step says, or "". That ends the automation: going on with the steps
 // after it, as if it had moved, could do harm.
-func (t *tick) stuck(held *borrow) string {
+func (t *tick) stuck(r *run, held *borrow) string {
+	if t.mayNotMove(r) {
+		return fmt.Sprintf(
+			"%s may not move: between matches a part moves only when a person starts it",
+			t.engine.words.Channel(held.step.def.Output),
+		)
+	}
 	if held.err != nil {
 		return held.err.Error()
 	}
@@ -497,6 +508,12 @@ func (t *tick) stuck(held *borrow) string {
 		}
 	}
 	return ""
+}
+
+// mayNotMove reports whether a run may move nothing now: nobody should be surprised, between matches, by a part that
+// moves because a sensor or the clock said so.
+func (t *tick) mayNotMove(r *run) bool {
+	return !r.person && t.snapshot.Clock.State != "running"
 }
 
 // refresh works out what an output shows now.

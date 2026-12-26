@@ -404,6 +404,9 @@ func (c *compiler) trigger(def *Trigger, perAlliance bool) trigger {
 	if def.For > 0 && (def.Event != "" || def.Changes != "" || def.Hand) {
 		c.fail("for applies to an input or to becomes")
 	}
+	if def.Person && (def.Input == "" || (def.Is != IsPressed && def.Is != IsReleased)) {
+		c.fail("person applies to an input that is pressed or released")
+	}
 	if def.Input == "" && (def.Is != "" || def.Than != nil || def.Margin != 0 || def.Text != "") {
 		c.fail("is, than, margin and text apply to an input")
 	}

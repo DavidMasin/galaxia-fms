@@ -8,6 +8,7 @@ package field
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/automation"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -88,6 +89,7 @@ type Arena struct {
 	TeamSigns             *TeamSigns
 	ScoringPanelRegistry
 	ArenaNotifiers
+	arenaAutomation
 	arenaLighting
 	arenaWebhooks
 	arenaJournal
@@ -238,6 +240,7 @@ func NewArena(dbPath string) (*Arena, error) {
 		return nil, err
 	}
 	arena.newLighting()
+	arena.newAutomation()
 	arena.newWebhooks()
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
@@ -398,7 +401,9 @@ func (arena *Arena) LoadSettings() error {
 	// The devices and the lighting come after the game: they are given the database, the profile and the game
 	// together, and the lighting is compiled against the devices. A database they cannot be read from is reported
 	// like a game that cannot be used, after everything else is set up.
-	storeErr := errors.Join(arena.applyDeviceSettings(), arena.applyLightingDatabase())
+	storeErr := errors.Join(
+		arena.applyDeviceSettings(), arena.applyLightingDatabase(), arena.applyAutomationDatabase(),
+	)
 
 	// Reconstruct the playoff tournament in memory.
 	if err = arena.CreatePlayoffTournament(); err != nil {
@@ -639,6 +644,7 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 
 // publishMatchLoaded announces on the event bus which match is on the field and who plays in it.
 func (arena *Arena) publishMatchLoaded() {
+	arena.recordDeviceEvent(automation.EventMatchLoaded)
 	teams := make(map[string]int, len(arena.AllianceStations))
 	for stationId, allianceStation := range arena.AllianceStations {
 		if allianceStation.Team != nil {
@@ -1360,6 +1366,7 @@ func (arena *Arena) getStartMatchConditions() []string {
 
 	// Field devices: a stop device that is offline or faulted, a required device that is offline, a field stop.
 	conditions = append(conditions, arena.Devices.StartConditions()...)
+	conditions = append(conditions, arena.Automation.StartConditions()...)
 
 	return conditions
 }

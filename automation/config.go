@@ -64,6 +64,9 @@ type Trigger struct {
 	Than   *float64 `yaml:"than,omitempty" json:"than,omitempty"`     // For above and below.
 	Margin float64  `yaml:"margin,omitempty" json:"margin,omitempty"` // How far back it must go before it counts again.
 	Text   string   `yaml:"text,omitempty" json:"text,omitempty"`     // For read: only this text.
+	// Person says that the input is a button a person presses, not a sensor. Between matches a moving part moves only
+	// when a person started the automation.
+	Person bool `yaml:"person,omitempty" json:"person,omitempty"`
 	// Becomes is an expression that turns true, and Changes one whose value changes, To: up, down or any.
 	Becomes string `yaml:"becomes,omitempty" json:"becomes,omitempty"`
 	Changes string `yaml:"changes,omitempty" json:"changes,omitempty"`

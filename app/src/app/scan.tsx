@@ -46,7 +46,7 @@ export default function Scan() {
             haptics.good();
             router.replace({
               pathname: '/join',
-              params: { host: link.host, code: link.code, setup: link.setup, field: link.fieldId, name: link.name },
+              params: { host: link.host, code: link.code, setup: link.setup, field: link.fieldId, name: link.name, cert: link.cert },
             });
           }}
         />

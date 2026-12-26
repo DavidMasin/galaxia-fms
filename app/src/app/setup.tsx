@@ -3,10 +3,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FieldClient } from '@/api/client';
-import type { Account, FieldInfo } from '@/api/types';
+import type { Account } from '@/api/types';
 import { Button, Field, Notice, Screen, Section, Txt, useAction } from '@/components/ui';
 import { normalizeCode } from '@/lib/address';
-import { deviceName, useSession } from '@/store/session';
+import { deviceName, type FoundField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
@@ -23,12 +23,12 @@ export default function SetUp() {
     return null;
   }
   const make = () => run('setup', async () => {
-    const answer = await new FieldClient(field.host, null).post<{
+    const answer = await new FieldClient(field.host, null, field.cert ?? '').post<{
       token: string; account: Account; field: { id: string; name: string };
     }>('/api/v1/auth/setup', {
       username: username.trim(), password, name: name.trim(), code, device: deviceName(), fieldName: fieldName.trim(),
     });
-    const named = await addField(field.host, { ...answer.field } as FieldInfo);
+    const named = await addField(field.host, { ...answer.field, cert: field.cert ?? '' } as FoundField);
     await signedIn(named, answer.token, answer.account);
     enterField();
   });
@@ -48,7 +48,7 @@ export default function SetUp() {
         />
         <Field
           label={t.login.newPassword} testID="setup.password" value={password} onChangeText={setPassword}
-          secureTextEntry textContentType="newPassword" hint={t.login.plainHttp}
+          secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
         />
         <Button
           title={t.setup.make} kind="primary" testID="setup.submit" busy={busy !== null} onPress={make}

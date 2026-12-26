@@ -9,6 +9,8 @@ export interface SavedField {
   name: string;
   host: string;
   usedAt: number;
+  // The hash of the field's certificate. A field without one has no accounts, or was saved before there were any.
+  cert?: string;
   // What the account signed in here could do when the field last said so; the stop is there before it says so again.
   permissions?: string[];
   // Which of the colours in the theme marks this field on this phone.

@@ -1,6 +1,10 @@
 // Talks to one field's computer. The token goes only into the Authorization header, and never into a log.
+//
+// On a phone this is HTTPS, and only with the certificate the field was joined with: passwords and tokens go no other
+// way. Plain HTTP is left for asking an address what is there, and for a field without accounts, where there is neither.
 
 import { Platform } from 'react-native';
+import { fieldLink, otherCertificateCode } from '@modules/field-link';
 import type { StopAnswer, StopKind } from '@/lib/stop';
 import { stopTimeoutMs } from '@/lib/stop';
 import { t } from '@/strings';
@@ -10,6 +14,18 @@ export class FieldError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
   }
+}
+
+interface Answer { status: number; type: string; text: string }
+
+// What the app uses of a websocket, whichever kind it is.
+export interface FieldSocket {
+  readonly readyState: number;
+  onopen: (() => void) | null;
+  onmessage: ((event: { data?: unknown }) => void) | null;
+  onclose: (() => void) | null;
+  send: (text: string) => void;
+  close: () => void;
 }
 
 interface RequestOptions {
@@ -27,10 +43,65 @@ type SocketConstructor = new (
 export class FieldClient {
   onSignedOut: () => void = () => undefined;
 
-  constructor(readonly host: string, readonly token: string | null) {}
+  // cert is the hash of the field's certificate, or '' to talk to it without one.
+  constructor(readonly host: string, readonly token: string | null, readonly cert: string) {}
 
   get url(): string {
-    return `http://${this.host}`;
+    return `${this.cert === '' ? 'http' : 'https'}://${this.host}`;
+  }
+
+  // Only what is no secret goes without encryption. The browser is only used to develop the app.
+  private checkSecret(secret: boolean): void {
+    if (secret && this.cert === '' && Platform.OS !== 'web') {
+      throw new FieldError(0, t.errors.notEncrypted);
+    }
+  }
+
+  // Sends a request and reads the whole answer; a picture's text is base64.
+  private async exchange(
+    path: string, method: string, headers: Record<string, string>, body: string | undefined, timeoutMs: number,
+  ): Promise<Answer> {
+    // Passwords and invitations only ever go to these paths.
+    this.checkSecret(this.token !== null || path.startsWith('/api/v1/auth/'));
+    if (this.cert !== '' && fieldLink !== null) {
+      try {
+        return await fieldLink.request(this.host, this.cert, method, path, headers, body ?? null, timeoutMs);
+      } catch (error) {
+        const other = (error as { code?: string } | null)?.code === otherCertificateCode;
+        throw new FieldError(0, other ? t.errors.otherCertificate : t.errors.noAnswer);
+      }
+    }
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
+    try {
+      const response = await fetch(this.url + path, {
+        method, headers, body, signal: abort.signal, credentials: 'omit',
+      });
+      const type = response.headers.get('Content-Type') ?? '';
+      const text = type.startsWith('image/') ? await asBase64(await response.blob()) : await response.text();
+      return { status: response.status, type, text };
+    } catch {
+      throw new FieldError(0, t.errors.noAnswer);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Throws what the field says is wrong.
+  private check({ status, text }: Answer): unknown {
+    let answer: unknown;
+    try {
+      answer = text === '' ? undefined : JSON.parse(text);
+    } catch {
+      answer = undefined;
+    }
+    if (status < 200 || status > 299) {
+      if (status === 401 && this.token !== null) {
+        this.onSignedOut();
+      }
+      throw new FieldError(status, errorText(status, answer));
+    }
+    return answer;
   }
 
   private headers(): Record<string, string> {
@@ -49,35 +120,11 @@ export class FieldClient {
       body = JSON.stringify(options.body);
     }
 
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? 8000);
-    let response: Response;
-    let text: string;
-    try {
-      response = await fetch(this.url + path, {
-        method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body, signal: abort.signal,
-        credentials: 'omit',
-      });
-      text = await response.text();
-    } catch {
-      throw new FieldError(0, t.errors.noAnswer);
-    } finally {
-      clearTimeout(timer);
-    }
-
-    let answer: unknown;
-    try {
-      answer = text === '' ? undefined : JSON.parse(text);
-    } catch {
-      answer = undefined;
-    }
-    if (!response.ok) {
-      if (response.status === 401 && this.token !== null) {
-        this.onSignedOut();
-      }
-      throw new FieldError(response.status, errorText(response.status, answer));
-    }
-    if (answer === undefined && text !== '') {
+    const response = await this.exchange(
+      path, options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body, options.timeoutMs ?? 8000,
+    );
+    const answer = this.check(response);
+    if (answer === undefined && response.text !== '') {
       throw new FieldError(response.status, t.errors.notGalaxia);
     }
     return answer as T;
@@ -94,22 +141,12 @@ export class FieldClient {
   // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
   // there is none can be shown, and the picture before stays until the next one is there.
   async picture(path: string): Promise<string> {
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 8000);
-    try {
-      const response = await fetch(this.url + path, { headers: this.headers(), signal: abort.signal, credentials: 'omit' });
-      if (!response.ok) {
-        if (response.status === 401 && this.token !== null) {
-          this.onSignedOut();
-        }
-        throw new FieldError(response.status, errorText(response.status, await response.json().catch(() => undefined)));
-      }
-      return await asDataUrl(await response.blob());
-    } catch (error) {
-      throw error instanceof FieldError ? error : new FieldError(0, t.errors.noAnswer);
-    } finally {
-      clearTimeout(timer);
+    const response = await this.exchange(path, 'GET', this.headers(), undefined, 8000);
+    if (response.status !== 200 || !response.type.startsWith('image/')) {
+      this.check(response);
+      throw new FieldError(response.status, t.errors.notGalaxia);
     }
+    return `data:${response.type};base64,${response.text}`;
   }
 
   // One of Match Play's commands. onMatch is the match the person was looking at; the field refuses the command if
@@ -122,19 +159,73 @@ export class FieldClient {
     return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs });
   }
 
-  socket(path: string): WebSocket {
+  socket(path: string): FieldSocket {
     if (Platform.OS === 'web') {
-      return new WebSocket(`ws://${this.host}${path}`);
+      return new WebSocket(`ws://${this.host}${path}`) as FieldSocket;
+    }
+    this.checkSecret(this.token !== null);
+    if (this.cert !== '' && fieldLink !== null) {
+      return new PinnedSocket(this.host, this.cert, path, this.headers());
     }
     const Socket = WebSocket as unknown as SocketConstructor;
-    return new Socket(`ws://${this.host}${path}`, undefined, { headers: this.headers() });
+    return new Socket(`ws://${this.host}${path}`, undefined, { headers: this.headers() }) as FieldSocket;
   }
 }
 
-function asDataUrl(blob: Blob): Promise<string> {
+let lastSocket = 0;
+
+// A websocket to a field with its own certificate. Its events are those of a WebSocket.
+class PinnedSocket implements FieldSocket {
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data?: unknown }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  private id = ++lastSocket;
+  private listener: { remove: () => void };
+
+  constructor(host: string, cert: string, path: string, headers: Record<string, string>) {
+    this.listener = fieldLink!.addListener('socket', (message) => {
+      if (message.id !== this.id) {
+        return;
+      }
+      if (message.event === 'open') {
+        this.readyState = 1;
+        this.onopen?.();
+      } else if (message.event === 'message') {
+        this.onmessage?.({ data: message.text });
+      } else {
+        this.end();
+      }
+    });
+    fieldLink!.openSocket(this.id, host, cert, path, headers);
+  }
+
+  send(text: string): void {
+    fieldLink!.send(this.id, text);
+  }
+
+  close(): void {
+    if (this.readyState < 2) {
+      fieldLink!.closeSocket(this.id);
+      this.readyState = 2;
+      // As with any websocket, whoever closes it is still in the middle of something when it does.
+      setTimeout(() => this.end(), 0);
+    }
+  }
+
+  private end(): void {
+    if (this.readyState !== 3) {
+      this.readyState = 3;
+      this.listener.remove();
+      this.onclose?.();
+    }
+  }
+}
+
+function asBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ''));
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });

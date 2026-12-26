@@ -777,7 +777,7 @@ func (web *Web) webTicketHandler(w http.ResponseWriter, r *http.Request) {
 		session := model.UserSession{
 			Username: parent.Username, Device: parent.Device, Parent: parent.Id, Address: web.requestAddress(r),
 		}
-		if err = web.startBrowserSession(w, &session, webTicketSessionTime); err != nil {
+		if err = web.startBrowserSession(w, r, &session, webTicketSessionTime); err != nil {
 			handleWebErr(w, err)
 			return
 		}

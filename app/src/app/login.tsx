@@ -2,28 +2,39 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { FieldClient, messageOf } from '@/api/client';
-import type { Account, FieldInfo } from '@/api/types';
+import type { Account } from '@/api/types';
+import { CheckCode } from '@/components/check-code';
 import { Mark } from '@/components/mark';
 import { Button, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
-import { askField, deviceName, useSession } from '@/store/session';
+import { askField, deviceName, type FoundField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
 
 export default function Login() {
-  const { field, signedIn, signedOut } = useSession();
-  const [info, setInfo] = useState<FieldInfo | null>(null);
+  const { field, signedIn, signedOut, chooseField } = useSession();
+  const [info, setInfo] = useState<FoundField | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const host = field?.host;
+  const cert = field?.cert;
+  const id = field?.id;
 
   useEffect(() => {
     if (host !== undefined) {
-      askField(host).then(setInfo).catch((failure) => setError(messageOf(failure)));
+      askField(host, cert).then(async (now) => {
+        setInfo(now);
+        if (!cert && now.cert !== '' && now.id === id) {
+          // Saved by an app from before HTTPS: from here on it is this certificate.
+          await chooseField({ ...field!, cert: now.cert });
+        }
+      }).catch((failure) => setError(messageOf(failure)));
     }
-  }, [host]);
+    // Asked once for each field, not whenever its name or the time it was used changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, host, cert]);
   if (field === null) {
     return null;
   }
@@ -33,13 +44,13 @@ export default function Login() {
     setError(null);
     try {
       // The password goes only to the field whose name is on the screen.
-      const now = await askField(field.host);
+      const now = await askField(field.host, field.cert);
       setInfo(now);
       if (now.id !== field.id) {
         setError(t.login.otherField(now.name));
         return;
       }
-      const answer = await new FieldClient(field.host, null).post<{ token: string; account: Account }>(
+      const answer = await new FieldClient(field.host, null, now.cert).post<{ token: string; account: Account }>(
         '/api/v1/auth/login', { username: username.trim(), password, device: deviceName() },
       );
       setPassword('');
@@ -59,6 +70,7 @@ export default function Login() {
         <View style={{ flex: 1 }}>
           <Txt variant="title">{field.name}</Txt>
           <Txt tone="muted">{field.host}</Txt>
+          <CheckCode cert={field.cert} />
         </View>
       </Panel>
       {signedOut && error === null && <Notice tone="warn" text={t.login.signedOut} />}
@@ -75,7 +87,7 @@ export default function Login() {
         <Field
           label={t.login.password} testID="login.password" value={password} onChangeText={setPassword} secureTextEntry
           textContentType="password" autoComplete="current-password" returnKeyType="go" onSubmitEditing={signIn}
-          hint={t.login.plainHttp}
+          hint={t.login.encrypted}
         />
         <Button
           title={t.login.signIn} kind="primary" testID="login.submit" busy={busy} onPress={signIn}

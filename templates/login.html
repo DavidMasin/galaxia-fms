@@ -36,6 +36,13 @@ UI for authenticating with the server.
         </div>
       </form>
     </div>
+    {{if .SecureAddress}}
+    <div class="small text-secondary mt-3">
+      <i class="bi bi-unlock"></i> On this page others on the same Wi-Fi may be able to read your password.
+      <a href="{{html .SecureAddress}}">Log in encrypted instead</a>. The browser warns that it does not know this
+      field's certificate, because only the field itself vouches for it; choose to go on.
+    </div>
+    {{end}}
   </div>
 </div>
 {{end}}

@@ -1,5 +1,7 @@
 // Where a field is: the address a person types, and the code a field shows for the phone's camera.
 
+import { isCertificate } from './certificate';
+
 export const usualAddress = '10.0.100.5:8080';
 const usualPort = '8080';
 
@@ -10,6 +12,8 @@ export interface FieldLink {
   setup: string;
   fieldId: string;
   name: string;
+  // What the field proves itself with, or '' from a Galaxia that does not say.
+  cert: string;
 }
 
 // Turns what a person typed into host:port, or returns null if it cannot be an address.
@@ -38,7 +42,7 @@ export function parseFieldLink(text: string): FieldLink | null {
   const link = /^galaxia:\/\/\/?join\/?\?(.*)$/i.exec(text.trim());
   if (link === null) {
     const host = /^https?:\/\//i.test(text.trim()) ? parseAddress(text) : null;
-    return host === null ? null : { host, code: '', setup: '', fieldId: '', name: '' };
+    return host === null ? null : { host, code: '', setup: '', fieldId: '', name: '', cert: '' };
   }
   const values = new Map<string, string>();
   for (const pair of link[1].split('&')) {
@@ -50,11 +54,14 @@ export function parseFieldLink(text: string): FieldLink | null {
     }
   }
   const host = parseAddress(values.get('host') ?? '');
-  if (host === null) {
+  const cert = values.get('cert') ?? '';
+  // Half a certificate is not taken for none, which would be believed without it.
+  if (host === null || (cert !== '' && !isCertificate(cert))) {
     return null;
   }
   return {
     host,
+    cert,
     code: normalizeCode(values.get('code') ?? ''),
     setup: normalizeCode(values.get('setup') ?? ''),
     fieldId: values.get('field') ?? '',

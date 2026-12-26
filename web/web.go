@@ -7,23 +7,27 @@ package web
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"log"
+	"net"
 	"net/http"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"text/template"
-	"time"
 )
 
 const (
 	sessionTokenCookie = "session_token"
+	// The cookie of a login over HTTPS has a name of its own: browsers do not let plain HTTP replace a secure cookie, so
+	// with one name a later login over HTTP would be lost without a word.
+	secureSessionTokenCookie = "session_token_secure"
 )
 
 type Web struct {
@@ -46,6 +50,8 @@ type Web struct {
 	webTickets map[string]webTicket
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
+	// What the field proves itself with over HTTPS, set before the server starts; see https.go. Nil without HTTPS.
+	certificate *tls.Certificate
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -128,14 +134,20 @@ func NewWeb(arena *field.Arena) *Web {
 func (web *Web) ServeWebInterface(port int) {
 	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(http.Dir("static/")))))
 	http.Handle("/", web.newHandler())
-	log.Printf("Serving HTTP requests on port %d", port)
-	go web.announceField(context.Background(), port)
+	if err := web.loadCertificate(); err != nil {
+		// The pages and field devices work without it; only the app cannot sign in.
+		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
+	}
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.
-	// A client that sends its request's headers slowly, or never, does not hold a connection for good.
-	server := &http.Server{Addr: fmt.Sprintf(":%d", port), ReadHeaderTimeout: 10 * time.Second}
-	if err := server.ListenAndServe(); err != nil {
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		log.Fatalf("HTTP server error: %v", err)
+	}
+	log.Printf("Serving HTTP and HTTPS requests on port %d", port)
+	go web.announceField(context.Background(), port)
+	if err = web.serve(listener, http.DefaultServeMux); err != nil {
 		log.Fatalf("HTTP server error: %v", err)
 	}
 }

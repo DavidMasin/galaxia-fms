@@ -89,6 +89,11 @@ for programs, and who did what.
         aria-label="QR code to set up this field from a phone"></div>
       <div>Address <code>{{html .Address}}</code></div>
       <div>Setup code <code class="fs-5">{{.SetupCode}}</code></div>
+      {{if .FieldCheck}}
+      <div>Check code <code>{{.FieldCheck}}</code></div>
+      <div class="small text-secondary">The app shows the same one when the address was typed. If it does not, somebody
+        else answers in this field's name.</div>
+      {{end}}
     </div>
   </div>
   {{end}}
@@ -112,6 +117,9 @@ for programs, and who did what.
         <code>{{html .Address}}</code> and this code:
       </p>
       <div class="fs-3 font-monospace">{{.NewCode}}</div>
+      {{if .FieldCheck}}
+      <p class="mb-2">If they type it, the app shows this check code of the field: <code>{{.FieldCheck}}</code></p>
+      {{end}}
       <p class="small text-secondary mb-0">
         It is shown only this once. It makes {{.NewInvite.MaxUses}}
         account{{if ne .NewInvite.MaxUses 1}}s{{end}}, until {{.NewInvite.ExpiresAt.Local.Format "Jan 2, 15:04"}}.
@@ -378,6 +386,11 @@ for programs, and who did what.
       <div class="qr-code bg-white rounded p-2 mb-2" data-link="{{html .AppLink}}" role="img"
         aria-label="QR code that adds this field to the app"></div>
       <div>Address <code>{{html .Address}}</code></div>
+      {{if .FieldCheck}}
+      <div>Check code <code>{{.FieldCheck}}</code></div>
+      <div class="small text-secondary">The app shows the same one when the address was typed. If it does not, somebody
+        else answers in this field's name.</div>
+      {{end}}
     </div>
   </div>
 </div>

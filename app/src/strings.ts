@@ -13,6 +13,8 @@ export const t = {
   yes: 'Yes',
 
   errors: {
+    notEncrypted: 'The app only signs in to a field over an encrypted connection. Update Galaxia on the field’s computer first.',
+    otherCertificate: 'This is not the field you joined, or it has a new certificate. Nothing was sent. If you trust it, scan the code on its Setup, Accounts page.',
     noAnswer: 'The field does not answer. Is the phone on the field’s Wi-Fi?',
     notAllowed: 'Your account may not do this.',
     notGalaxia: 'Something answers at this address, but it is not a Galaxia field.',
@@ -77,6 +79,7 @@ export const t = {
     codeHint: '8 letters and numbers.',
     invitedAs: (role: string, team: number) => `You are invited as ${role}${team > 0 ? ` of team ${team}` : ''}.`,
     addField: 'Add this field',
+    newCertificate: 'This phone knows this field with another certificate. Go on only if you have just scanned the code on the field’s own screen, or somebody else may get your password.',
     join: 'Create my account',
     otherField: (wanted: string, found: string) =>
       `The code is for ${wanted}, but ${found || 'another field'} answers at its address. Nothing was sent.`,
@@ -86,7 +89,9 @@ export const t = {
     username: 'User name',
     password: 'Password',
     newPassword: 'New password',
-    plainHttp: 'Use a password you use nowhere else: the field’s network does not encrypt it.',
+    encrypted: 'It goes to the field encrypted.',
+    checkCode: (code: string) => `Check code ${code}`,
+    checkCodeHint: 'If you typed the address, compare it with the one on the field’s Setup, Accounts page.',
     signIn: 'Sign in',
     signedOut: 'The field signed you out. Sign in again.',
     otherField: (name: string) => `Another field answers at this address now (${name}). Your password was not sent.`,

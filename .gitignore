@@ -55,3 +55,6 @@ node_modules/
 
 # The API token Galaxia leaves for the field app, beside the database.
 field-app.token
+
+# The certificate the field proves itself with to the app, and its private key.
+field-certificate.pem*

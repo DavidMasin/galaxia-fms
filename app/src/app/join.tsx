@@ -2,28 +2,35 @@
 // says which field it is and at what address.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FieldClient, messageOf } from '@/api/client';
-import type { Account, FieldInfo } from '@/api/types';
+import type { Account } from '@/api/types';
 import { Button, Empty, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
+import { CheckCode } from '@/components/check-code';
+import { isCertificate } from '@/lib/certificate';
 import { normalizeCode, parseAddress, usualAddress } from '@/lib/address';
-import { askField, deviceName, useSession } from '@/store/session';
+import { askField, deviceName, type FoundField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
 interface Invite { role: string; roleName: string; team: number; name: string }
 
 export default function Join() {
-  const params = useLocalSearchParams<{ host?: string; code?: string; setup?: string; field?: string; name?: string }>();
-  const { addField, chooseField, signedIn } = useSession();
+  const params = useLocalSearchParams<{
+    host?: string; code?: string; setup?: string; field?: string; name?: string; cert?: string;
+  }>();
+  const { fields, addField, chooseField, signedIn } = useSession();
   const [address, setAddress] = useState(params.host ?? usualAddress);
   const [code, setCode] = useState(normalizeCode(params.code ?? ''));
-  const [found, setFound] = useState<{ host: string; info: FieldInfo; invite: Invite | null } | null>(null);
+  const [found, setFound] = useState<{ host: string; info: FoundField; invite: Invite | null } | null>(null);
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const known = useRef(fields);
+  known.current = fields;
 
   const look = useCallback(async (typed: string, typedCode: string) => {
     const host = parseAddress(typed);
@@ -34,9 +41,21 @@ export default function Join() {
     setBusy(true);
     setError(null);
     try {
-      const info = await askField(host);
+      // A code says whom to expect at its own address; another address is one that was typed.
+      const scanned = typed === params.host && params.cert ? params.cert : '';
+      if (scanned !== '' && !isCertificate(scanned)) {
+        setError(t.scan.wrong);
+        return;
+      }
+      const info = await askField(host, scanned);
       if (params.field && params.field !== info.id) {
         setError(t.join.otherField(params.name || t.connect.unnamedField, info.name));
+        return;
+      }
+      // Nobody who only says to be a field this phone knows gets a password.
+      const before = known.current.find((other) => other.id === info.id)?.cert;
+      if (scanned === '' && before && before !== info.cert) {
+        setError(t.errors.otherCertificate);
         return;
       }
       let invite: Invite | null = null;
@@ -45,7 +64,7 @@ export default function Join() {
           setError(t.errors.oldGalaxia);
           return;
         }
-        invite = await new FieldClient(host, null).post<Invite>('/api/v1/auth/invite', { code: typedCode });
+        invite = await new FieldClient(host, null, info.cert).post<Invite>('/api/v1/auth/invite', { code: typedCode });
         setName((before) => before || invite?.name || '');
       }
       setFound({ host, info, invite });
@@ -54,7 +73,7 @@ export default function Join() {
     } finally {
       setBusy(false);
     }
-  }, [params.field, params.name]);
+  }, [params.host, params.field, params.name, params.cert]);
 
   useEffect(() => {
     if (params.host) {
@@ -62,8 +81,9 @@ export default function Join() {
     }
   }, [params.host, params.code, look]);
 
+  const scanned = found !== null && found.info.cert !== '' && found.info.cert === params.cert;
   const enter = async () => {
-    const field = await addField(found!.host, found!.info);
+    const field = await addField(found!.host, found!.info, scanned);
     const signedInAlready = await chooseField(field);
     if (!signedInAlready && found!.info.canSetUp && params.setup) {
       router.replace({ pathname: '/setup', params: { code: normalizeCode(params.setup) } });
@@ -79,10 +99,10 @@ export default function Join() {
     setBusy(true);
     setError(null);
     try {
-      const answer = await new FieldClient(found!.host, null).post<{ token: string; account: Account }>(
+      const answer = await new FieldClient(found!.host, null, found!.info.cert).post<{ token: string; account: Account }>(
         '/api/v1/auth/join', { code, username: username.trim(), password, name: name.trim(), device: deviceName() },
       );
-      const field = await addField(found!.host, found!.info);
+      const field = await addField(found!.host, found!.info, scanned);
       await signedIn(field, answer.token, answer.account);
       enterField();
     } catch (failure) {
@@ -92,6 +112,7 @@ export default function Join() {
     }
   };
 
+  const before = found === null ? undefined : fields.find((other) => other.id === found.info.id)?.cert;
   if (found === null) {
     return (
       <Screen id="join">
@@ -118,12 +139,14 @@ export default function Join() {
       <Panel>
         <Txt variant="title">{found.info.name || t.connect.unnamedField}</Txt>
         <Txt tone="muted">{found.host}</Txt>
+        {!scanned && <CheckCode cert={found.info.cert} />}
         {found.invite !== null && (
           <Txt>{t.join.invitedAs(found.invite.roleName, found.invite.team)}</Txt>
         )}
       </Panel>
+      {scanned && before && before !== found.info.cert && <Notice tone="warn" text={t.join.newCertificate} testID="join.newCertificate" />}
       {found.invite === null
-        ? <Button title={t.join.addField} kind="primary" onPress={enter} testID="join.add" />
+        ? <Button title={t.join.addField} kind="primary" onPress={() => enter().catch((failure) => setError(messageOf(failure)))} testID="join.add" />
         : (
           <Section>
             <Field label={t.account.name} testID="join.name" value={name} onChangeText={setName} autoComplete="name" />
@@ -133,7 +156,7 @@ export default function Join() {
             />
             <Field
               label={t.login.newPassword} testID="join.password" value={password} onChangeText={setPassword}
-              secureTextEntry textContentType="newPassword" hint={t.login.plainHttp}
+              secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
             />
             <Button
               title={t.join.join} kind="primary" busy={busy} testID="join.submit" onPress={join}

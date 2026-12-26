@@ -3,7 +3,7 @@
   "compilerOptions": {
     "strict": true,
     "types": ["jest", "node"],
-    "paths": { "@/*": ["./src/*"], "@assets/*": ["./assets/*"] }
+    "paths": { "@/*": ["./src/*"], "@assets/*": ["./assets/*"], "@modules/*": ["./modules/*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
   "exclude": ["node_modules", "dist"]

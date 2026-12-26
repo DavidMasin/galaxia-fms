@@ -1,4 +1,5 @@
 import { normalizeCode, parseAddress, parseFieldLink } from '@/lib/address';
+import { checkCode } from '@/lib/certificate';
 
 test('an address gets the usual port and loses what does not belong to it', () => {
   expect(parseAddress('10.0.100.5')).toBe('10.0.100.5:8080');
@@ -15,11 +16,21 @@ test.each(['', '10.0.100.500', '10.0.100', '10.0.100.5:99999', 'my field', 'user
 
 test('the code of a field is read whole, with or without an invitation', () => {
   expect(parseFieldLink('galaxia://join?host=10.0.100.5:8080&code=k7qm-4txb&field=ab12&name=School%20field')).toEqual(
-    { host: '10.0.100.5:8080', code: 'K7QM4TXB', setup: '', fieldId: 'ab12', name: 'School field' },
+    { host: '10.0.100.5:8080', cert: '', code: 'K7QM4TXB', setup: '', fieldId: 'ab12', name: 'School field' },
   );
   expect(parseFieldLink('galaxia://join?host=10.0.100.5')?.code).toBe('');
   expect(parseFieldLink('galaxia://join?host=10.0.100.5&setup=k7qm-4txb')?.setup).toBe('K7QM4TXB');
   expect(parseFieldLink('http://10.0.100.5:8080')?.host).toBe('10.0.100.5:8080');
+});
+
+test('a code says which certificate to expect, whole or not at all', () => {
+  const cert = 'D-3Li_6Wkx1zYHZ4DDCBjc3MDNsCqfAbF04ySfryVGs';
+  expect(parseFieldLink(`galaxia://join?cert=${cert}&host=10.0.100.5`)?.cert).toBe(cert);
+  expect(parseFieldLink(`galaxia://join?cert=${cert.slice(1)}&host=10.0.100.5`)).toBeNull();
+});
+
+test('the check code is what the FMS shows', () => {
+  expect(checkCode('D-3Li_6Wkx1zYHZ4DDCBjc3MDNsCqfAbF04ySfryVGs')).toBe('0FED CB8B FE96 931D');
 });
 
 test('other codes are refused', () => {

@@ -7,6 +7,7 @@ import { Linking, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { messageOf } from '@/api/client';
 import { Empty, Screen } from '@/components/ui';
+import { fieldLink } from '@modules/field-link';
 import { useClient, useSession } from '@/store/session';
 import { isWebPage } from '@/lib/web-pages';
 import { t } from '@/strings';
@@ -30,6 +31,9 @@ export default function WebPage() {
     }
     try {
       const answer = await client.post<{ url: string }>('/api/v1/auth/web-session', { path });
+      if (client.cert !== '') {
+        await fieldLink?.trustInPages(client.host, client.cert);
+      }
       setUrl(client.url + answer.url);
     } catch (failure) {
       setError(messageOf(failure));

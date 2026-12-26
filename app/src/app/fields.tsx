@@ -4,12 +4,11 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
-import type { FieldInfo } from '@/api/types';
 import { Mark } from '@/components/mark';
 import { Button, Field, Figure, List, Notice, Row, Screen, Section, Txt } from '@/components/ui';
 import { parseAddress, usualAddress } from '@/lib/address';
 import { ago } from '@/lib/words';
-import { askField, useSession } from '@/store/session';
+import { askField, type FoundField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
@@ -25,7 +24,7 @@ export default function Fields() {
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [found, setFound] = useState<{ host: string; info: FieldInfo } | null>(null);
+  const [found, setFound] = useState<{ host: string; info: FoundField } | null>(null);
   const [looking, setLooking] = useState(true);
   const mounted = useRef(true);
 
@@ -33,7 +32,7 @@ export default function Fields() {
     mounted.current = true;
     let waiting = likelyAddresses.length;
     for (const host of likelyAddresses) {
-      askField(host, 3000)
+      askField(host, '', 3000)
         .then((info) => mounted.current && setFound((before) => before ?? { host, info }))
         .catch(() => undefined)
         .finally(() => {
@@ -48,7 +47,7 @@ export default function Fields() {
     };
   }, []);
 
-  const open = async (host: string, info: FieldInfo) => {
+  const open = async (host: string, info: FoundField) => {
     const added = await addField(host, info);
     const inside = await chooseField(added);
     go(inside);
@@ -100,7 +99,7 @@ export default function Fields() {
           <List>
             <Row
               testID="field.found" icon="radio" iconTone="good" title={found.info.name || t.connect.unnamedField}
-              detail={t.connect.foundAt(found.host)} onPress={() => open(found.host, found.info)}
+              detail={t.connect.foundAt(found.host)} onPress={() => open(found.host, found.info).catch((failure) => setError(messageOf(failure)))}
             />
           </List>
         )}

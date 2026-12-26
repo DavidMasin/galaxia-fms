@@ -1,7 +1,7 @@
 // Everything about the match, as the field's computer sends it over one websocket, and whether it still does.
 
 import { AppState } from 'react-native';
-import type { FieldClient } from '@/api/client';
+import type { FieldClient, FieldSocket } from '@/api/client';
 import type { LiveMessages } from '@/api/types';
 
 export type LiveKey = keyof LiveMessages;
@@ -14,7 +14,7 @@ const longestWaitMs = 4000;
 export class LiveField {
   private data: Partial<LiveMessages> = {};
   private listeners = new Set<() => void>();
-  private socket: WebSocket | null = null;
+  private socket: FieldSocket | null = null;
   private lastHeard = 0;
   private wait = 300;
   private reconnect: ReturnType<typeof setTimeout> | null = null;

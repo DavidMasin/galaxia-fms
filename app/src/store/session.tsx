@@ -4,7 +4,9 @@ import * as Device from 'expo-device';
 import {
   createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react';
+import { Platform } from 'react-native';
 import { FieldClient, FieldError } from '@/api/client';
+import { fieldLink } from '@modules/field-link';
 import type { Account, FieldInfo, LiveMessages } from '@/api/types';
 import { may, type Permission } from '@/lib/permissions';
 import { t } from '@/strings';
@@ -25,7 +27,8 @@ interface Session {
   // Another field answered at the address of this one.
   otherField: FieldInfo | null;
   signedOut: boolean;
-  addField: (host: string, info: FieldInfo) => Promise<SavedField>;
+  // scanned says that the certificate comes from the field's own screen. Another one than before is only taken then.
+  addField: (host: string, info: FoundField, scanned?: boolean) => Promise<SavedField>;
   chooseField: (field: SavedField) => Promise<boolean>;
   forgetField: (field: SavedField) => Promise<void>;
   signedIn: (field: SavedField, token: string, account: Account) => Promise<void>;
@@ -41,21 +44,38 @@ export function deviceName(): string {
   return Device.deviceName ?? Device.modelName ?? 'Phone';
 }
 
-// Asks an address which field it is, without telling it anything about who asks.
-export async function askField(host: string, timeoutMs = 4000): Promise<FieldInfo> {
-  const client = new FieldClient(host, null);
+// A field that has answered, with the hash of the certificate it did that with. '' is a field without accounts, or any
+// field in a browser.
+export interface FoundField extends FieldInfo { cert: string }
+
+// Asks an address which field it is, without telling it anything about who asks. With the certificate the field is
+// known by, nobody else can answer. Without, whoever answers first is believed, and it is that certificate from then on.
+export async function askField(host: string, known = '', timeoutMs = 4000): Promise<FoundField> {
+  let cert = known;
+  if (cert === '' && Platform.OS !== 'web') {
+    // Something that does not speak HTTPS may still be a Galaxia from before accounts.
+    cert = await fieldLink?.askCertificate(host, timeoutMs).catch(() => '') ?? '';
+  }
+  const client = new FieldClient(host, null, cert);
   try {
     const info = await client.get<FieldInfo>('/api/v1/field', timeoutMs);
     if (typeof info?.id !== 'string' || info.id === '') {
       throw new FieldError(200, t.errors.notGalaxia);
     }
-    return info;
+    if (cert === '' && Platform.OS !== 'web') {
+      throw new FieldError(0, t.errors.notEncrypted);
+    }
+    return { ...info, cert };
   } catch (error) {
     if (!(error instanceof FieldError) || error.status !== 404) {
       throw error;
     }
   }
   // A Galaxia from before accounts: it can be used if it asks nobody to sign in.
+  // It has nothing to hide, and no HTTPS.
+  if (cert !== '') {
+    throw new FieldError(404, t.errors.notGalaxia);
+  }
   const auth = await client.get<{ required: boolean }>('/api/v1/auth', timeoutMs).catch((error: FieldError) => {
     throw error.status === 0 ? error : new FieldError(error.status, t.errors.notGalaxia);
   });
@@ -63,11 +83,14 @@ export async function askField(host: string, timeoutMs = 4000): Promise<FieldInf
     throw new FieldError(404, t.errors.oldGalaxia);
   }
   return {
-    id: `open:${host}`, name: t.connect.unnamedField, hasAccounts: false, canSetUp: false, canRequest: false,
+    id: `open:${host}`, name: t.connect.unnamedField, hasAccounts: false, canSetUp: false, canRequest: false, cert: '',
   };
 }
 
 const isOpen = (field: SavedField) => field.id.startsWith('open:');
+
+// A field saved by an app from before HTTPS: anybody on the Wi-Fi may have seen its token, so it is not used again.
+const isUnproven = (field: SavedField) => !field.cert && !isOpen(field) && Platform.OS !== 'web';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -88,6 +111,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const enter = useCallback(async (next: SavedField): Promise<boolean> => {
     const used = { ...next, usedAt: Date.now() };
     await keep([used, ...known.current.filter((other) => other.id !== next.id)]);
+    if (isUnproven(used)) {
+      await writeToken(used.id, null);
+    }
     const saved = isOpen(used) ? null : await readToken(used.id);
     setOtherField(null);
     setAccount(null);
@@ -111,14 +137,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const open = field !== null && isOpen(field);
   const active = field !== null && (open || token !== null);
 
-  const client = useMemo(() => (field === null ? null : new FieldClient(field.host, token)), [field, token]);
+  const client = useMemo(() => (field === null ? null : new FieldClient(field.host, token, field.cert ?? '')), [field, token]);
 
   // The token goes only to the field it is from: whoever has the address now is asked first.
   const sameField = useCallback(async (): Promise<boolean> => {
     if (field === null) {
       return false;
     }
-    const info = await askField(field.host);
+    const info = await askField(field.host, field.cert);
     const same = info.id === field.id;
     setOtherField(same ? null : info);
     return same;
@@ -177,11 +203,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value: Session = {
     ready, fields, field, client, live, account, open, otherField, signedOut,
     permissions: open ? everything : (account?.permissions ?? keptPermissions ?? null),
-    addField: async (host, info) => {
+    addField: async (host, info, scanned = false) => {
       const before = known.current.find((other) => other.id === info.id);
+      if (before?.cert && before.cert !== info.cert) {
+        if (!scanned) {
+          throw new FieldError(0, t.errors.otherCertificate);
+        }
+        // Anybody can show a code with this field's id, so whoever is behind it does not get the account's token.
+        await writeToken(info.id, null);
+      }
       const others = known.current.filter((other) => other.id !== info.id && other.host !== host);
       const added = {
-        id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now(),
+        id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now(), cert: info.cert,
         color: before?.color ?? freeColor(others.map((other) => other.color)),
       };
       await keep([added, ...others]);
@@ -229,7 +262,7 @@ export function useMay(permission: Permission): boolean {
 // The field's client on screens that are only there while somebody is signed in.
 export function useClient(): FieldClient {
   const { client } = useSession();
-  return useMemo(() => client ?? new FieldClient('0.0.0.0:1', null), [client]);
+  return useMemo(() => client ?? new FieldClient('0.0.0.0:1', null, ''), [client]);
 }
 
 const nothing = () => () => undefined;

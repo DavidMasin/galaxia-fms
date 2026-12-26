@@ -16,7 +16,7 @@ export default function RequestAccount() {
     return null;
   }
   const ask = async () => {
-    const done = await run('request', () => new FieldClient(field.host, null).post('/api/v1/auth/request', {
+    const done = await run('request', () => new FieldClient(field.host, null, field.cert ?? '').post('/api/v1/auth/request', {
       username: username.trim(), password, name: name.trim(), device: deviceName(),
       ...(Number(team) > 0 && { team: Number(team) }),
     }));
@@ -40,7 +40,7 @@ export default function RequestAccount() {
         />
         <Field
           label={t.login.newPassword} testID="request.password" value={password} onChangeText={setPassword}
-          secureTextEntry textContentType="newPassword" hint={t.login.plainHttp}
+          secureTextEntry textContentType="newPassword" hint={t.login.encrypted}
         />
         <Button
           title={t.request.send} kind="primary" testID="request.submit" busy={busy !== null} onPress={ask}

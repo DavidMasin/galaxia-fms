@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import type { FieldSocket } from '@/api/client';
 import { useClient } from './session';
 
 export interface Channel {
@@ -13,7 +14,7 @@ export interface Channel {
 export function useChannel(path: string, onMessage: (type: string, data: unknown) => void): Channel {
   const client = useClient();
   const [connected, setConnected] = useState(false);
-  const socket = useRef<WebSocket | null>(null);
+  const socket = useRef<FieldSocket | null>(null);
   const latest = useRef(onMessage);
   latest.current = onMessage;
 

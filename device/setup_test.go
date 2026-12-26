@@ -270,3 +270,14 @@ func TestUpdateFirmware(t *testing.T) {
 	h.running("auto")
 	assert.NotNil(t, h.m.UpdateFirmware("goal", DeviceCommand{URL: "x"}))
 }
+
+func TestPlaceChoosesTheAlliance(t *testing.T) {
+	h := newHarness(t)
+	h.connect("goal", digital("beam"))
+	for place, alliance := range map[string]any{"Station B2": "blue", "Red side": "red", "Scoring table": nil} {
+		require.Nil(t, h.m.SetPlace("goal", place))
+		jobs, err := h.m.JobsFor(ChannelRef{Device: "goal", Channel: "beam"})
+		require.Nil(t, err)
+		assert.Equal(t, alliance, jobs[0].Questions[1].Default, place)
+	}
+}

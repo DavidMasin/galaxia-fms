@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/websocket"
@@ -59,6 +60,10 @@ type devicesPageState struct {
 	Drivers    []device.OutputDriver  `json:"drivers"`
 	Virtual    []virtualDeviceView    `json:"virtual"`
 	Mqtt       devicesPageMqtt        `json:"mqtt"`
+	// What each channel is used for, by device.
+	Jobs       map[string][]device.InstalledJob `json:"jobs"`
+	MatchBusy  bool                             `json:"matchBusy"` // A match is about to start or running.
+	OutputsOff bool                             `json:"outputsOff"`
 }
 
 // Shows the Devices page.
@@ -100,6 +105,12 @@ func (web *Web) devicesPageState(requestHost string) devicesPageState {
 		Devices: manager.Devices(), Faults: manager.Faults(), Drivers: manager.OutputDrivers(),
 		Mqtt: web.devicesPageMqtt(requestHost),
 	}
+	var err error
+	if state.Jobs, err = web.arena.DeviceJobs(); err != nil {
+		log.Printf("Devices page: the lighting could not be read: %v", err)
+	}
+	state.MatchBusy = web.arena.MatchState == field.Countdown || web.arena.MatchState == field.InMatch
+	state.OutputsOff = manager.OutputsOff()
 	clients := make(map[string]int)
 	for _, info := range state.Devices {
 		for transport := range info.Presence {

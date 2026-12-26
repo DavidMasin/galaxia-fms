@@ -91,7 +91,10 @@ func (set *BindingSet) freeID(ref ChannelRef) string {
 // JobsFor lists the jobs a channel of a device can have now.
 func (m *Manager) JobsFor(ref ChannelRef) ([]Job, error) {
 	m.mu.Lock()
-	dev := m.devices[ref.Device]
+	dev, place := m.devices[ref.Device], ""
+	if dev != nil {
+		place = dev.record.Place
+	}
 	env := m.environment()
 	m.mu.Unlock()
 	switch {
@@ -102,7 +105,30 @@ func (m *Manager) JobsFor(ref ChannelRef) ([]Job, error) {
 	case env.Manifests[ref.Device] == nil:
 		return nil, fmt.Errorf("device %q has not said yet what it has", ref.Device)
 	}
-	return JobsFor(env.Manifests[ref.Device], ref.Channel, env)
+	manifest := *env.Manifests[ref.Device]
+	if known := placeID(place, env); known != "" {
+		manifest.Place = known // People know better than the device where they put it.
+	}
+	return JobsFor(&manifest, ref.Channel, env)
+}
+
+// placeID finds the station or the alliance that a place in people's words names, such as "Station R2" or "Red
+// side", or returns nothing.
+func placeID(place string, env Environment) string {
+	words := strings.Fields(strings.ToLower(place))
+	for _, station := range env.Stations {
+		if slices.Contains(words, strings.ToLower(station)) {
+			return station
+		}
+	}
+	if env.Game != nil {
+		for _, alliance := range env.Game.Alliances.List {
+			if slices.Contains(words, strings.ToLower(alliance.Name)) || slices.Contains(words, alliance.ID) {
+				return alliance.ID
+			}
+		}
+	}
+	return ""
 }
 
 // SetJob gives a channel a job, in place of whatever its bindings did before. The job lights is not made of
@@ -166,7 +192,11 @@ func (m *Manager) noteJob(ref ChannelRef) {
 	defer m.mu.Unlock()
 	for _, job := range jobs {
 		if job.Channel == ref.Channel {
-			m.note(ref.Device, "job", ref.Channel+": "+job.Text)
+			name := ref.Channel
+			if dev := m.devices[ref.Device]; dev != nil && dev.manifest.Channel(ref.Channel) != nil {
+				name = dev.manifest.Channel(ref.Channel).DisplayName()
+			}
+			m.note(ref.Device, "job", name+": "+job.Text)
 		}
 	}
 }

@@ -329,8 +329,8 @@ func (b *jobBuilder) outputJobs() []Job {
 	switch b.channel.Type {
 	case TypeDigital, TypeRelay:
 		jobs = append(jobs, Job{
-			ID: JobLamp, Group: jobGroupShow, Icon: "lamp", Title: "On while something is so",
-			About: "A lamp or a sign that is on while one thing is true.",
+			ID: JobLamp, Group: jobGroupShow, Icon: "lamp", Title: "On while something is true",
+			About: "A lamp or a sign that is on for as long as one thing is true.",
 			Questions: []JobQuestion{
 				{ID: "when", Kind: questionChoice, Label: "On while", Options: b.conditions()},
 				b.stationQuestion(), b.allianceQuestion(),

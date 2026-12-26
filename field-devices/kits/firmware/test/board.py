@@ -148,7 +148,10 @@ class Board:
                 frame(b"D", data)
 
         while True:
-            head = stream.read(3)
+            try:
+                head = stream.read(3)
+            except OSError:
+                break  # the board's power was cut
             if len(head) < 3:
                 break
             size = struct.unpack("<H", head[1:])[0]

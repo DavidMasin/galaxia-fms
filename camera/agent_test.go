@@ -38,6 +38,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprint(os.Stderr, "Device or resource busy")
 		os.Exit(1)
 	}
+	if strings.Contains(strings.Join(os.Args, " "), "rtsp://") {
+		fmt.Fprintf(os.Stderr, "%v\nError opening input: Server returned 401 Unauthorized", os.Args)
+		os.Exit(1)
+	}
 	for i := range 25 {
 		picture := image.NewGray(image.Rect(0, 0, 32, 32))
 		picture.SetGray(i, i, color.Gray{Y: 255})
@@ -223,6 +227,8 @@ func TestFind(t *testing.T) {
 		assert.Equal(t, "the-one", found[0].ID)
 		assert.Equal(t, "127.0.0.1:8791", found[0].Address)
 	}
+	assert.True(t, isLocal(&net.UDPAddr{IP: net.IPv4(10, 0, 100, 5)}))
+	assert.False(t, isLocal(&net.UDPAddr{IP: net.IPv4(8, 8, 8, 8)}), "the internet gets no answer")
 }
 
 func TestNetworkCameras(t *testing.T) {
@@ -435,11 +441,11 @@ func TestFirewallPermissionRefused(t *testing.T) {
 	refused := errors.New("the permission was not given")
 	agent.OpenFirewall = func() error { return refused }
 	on := true
-	assert.ErrorContains(t, agent.do(asked{Receive: &on}), "not given")
+	assert.ErrorContains(t, agent.do(t.Context(), asked{Receive: &on}), "not given")
 	assert.True(t, agent.settings.Receive, "its own cameras need no permission")
 	agent.health.FirewallClosed = true
 	refused = nil
-	assert.Nil(t, agent.do(asked{Receive: &on}))
+	assert.Nil(t, agent.do(t.Context(), asked{Receive: &on}))
 	assert.False(t, agent.health.FirewallClosed)
 }
 
@@ -518,4 +524,21 @@ func TestKeepRunning(t *testing.T) {
 func isFile(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+func TestACameraStaysItsComputers(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	report := Report{ID: "pc", Name: "FIELD", Cameras: []ReportCamera{{Name: "a", Kind: KindUSB,
+		SenderState: SenderState{State: StateBusy}}}}
+	good := testPicture(t, 30)
+	take := func(from string) int { return request(receiver, "POST", "/picture?name=a", from, "x", good).Code }
+	assert.Equal(t, http.StatusOK, sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", report).Code)
+	assert.Equal(t, http.StatusConflict, take("10.0.100.66"), "the camera is off, but its computer is there")
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.5"))
+	now = now.Add(computerSilentAfter + time.Second)
+	receiver.tidy()
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.6"), "its computer has another address, or there is a new one")
 }

@@ -3242,5 +3242,7 @@ and a USB camera's exposure and focus can be locked (`controls*.go`). The positi
 (`positions/measure.py`). Tests:
 camera/*_test.go, positions/test_measure.py. The start, the restarts and the stop were tried on a Windows PC with a
 simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry Pi OS (ffmpeg's installing was not).
-The phone's page was tried in Chromium with its test camera. Nothing of this has met the real cameras, a real phone, the
+Network cameras are found by ONVIF (`onvif.go`, tried with a stand-in only). The phone's page was tried in Chromium with its test camera. CI now has a Windows
+job for the packages with files of their own for Windows, which also opens the firewall for real, and an arm64 job that installs
+the Pi's program with systemd, kills it and goes back to the version from before (`pi/test_install.sh`). Nothing of this has met the real cameras, a real phone, the
 real Pi or the field PC yet.

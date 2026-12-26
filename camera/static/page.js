@@ -464,7 +464,8 @@ function remove(camera, path) {
 $("add").onclick = () => ask("Add a camera", [
   make("p", {}, "A USB camera: plug it into a computer that runs the camera program. It shows up here by itself, or is added at http://localhost:8793 on that computer."),
   make("p", {}, make("a", { href: "/phone", target: "_blank", rel: "noopener" }, "Use a phone as a camera"), ": it shows a code to scan, and needs no app."),
-  make("p", {}, "A network camera, or a phone with a camera app: give its video address."),
+  make("p", {}, "A network camera: ", make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "the camera setup page"), " can find it on the network."),
+  make("p", {}, "If you know it, give the video address of a network camera or of a phone's camera app."),
   make("label", {}, "Address", make("input", { name: "url", required: true, placeholder: "rtsp://10.0.100.60/stream" })),
   make("label", {}, "Short name, if you want to choose it", make("input", { name: "name", pattern: "[a-z0-9][a-z0-9\\-]{0,29}", placeholder: "gate", title: "Small letters, digits and dashes" })),
 ], { yes: "Add", check: form => send("/api/cameras", { url: form.get("url").trim(), name: form.get("name").trim() }) });

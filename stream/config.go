@@ -123,6 +123,16 @@ var qualities = map[string]quality{
 	"low":   {1280, 720, 2500},
 }
 
+// beside says how much of the picture's left side the robot's values take when all cameras are shown, and if the score
+// strip is above the cameras. It goes by the settings and not by what arrives, or the cameras would jump each time that
+// the robot connects.
+func (config *Config) beside() (free float64, strip bool) {
+	if !config.Robot.Show || len(config.Robot.Tiles) == 0 {
+		return 0, false
+	}
+	return valuesWidth, config.Fms.Show == MatchStrip
+}
+
 // DefaultConfig is what a new installation starts with.
 func DefaultConfig() Config {
 	return Config{

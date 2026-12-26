@@ -71,8 +71,10 @@ Close the programs, then use Windows' **Installed apps**. Settings and data stay
 
 ## What the checksum does and does not do
 
-It finds a damaged or incomplete download. It comes from the same GitHub release as the programs, so it does not
-protect against somebody who can publish releases in the repository. That would take a signing key kept elsewhere.
+It finds a damaged or incomplete download. It is not a signature, as it comes from the same GitHub release as the
+programs. **Whoever can publish a release in the repository gets administrator rights on every field computer where Update
+is pressed**, so keep the GitHub accounts that can do so well protected. A signing key kept away from GitHub would close
+that gap; there is none yet.
 
 ## For developers
 

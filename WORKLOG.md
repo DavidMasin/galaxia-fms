@@ -3232,7 +3232,18 @@ overlayroot), so that a pulled plug finds nothing half written; the settings are
 that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
 the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
 now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
 Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
+
+## 2026-12-26: The driver station app vanished, with an empty log
+
+On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by
+reproducing both signs with the real app under Wine; that the same crash happened at home is likely, not proven. The search for windows kept what it found in one list for the whole app, so the page's
+search emptied it under the loop that keeps the windows in place, which crashed the app (`listWindows` in dsctl now
+holds a lock and returns its own list; the search for screens had the same fault). And the log went to standard error
+before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
+app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
+does not run it.
 
 ## 2026-12-26: The live map without the pictures' delay
 

@@ -7,7 +7,10 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "scheme": "galaxia",
-    "platforms": ["ios", "web"],
+    "platforms": [
+      "ios",
+      "web"
+    ],
     "icon": "./assets/icons/icon.png",
     "backgroundColor": "#0b1013",
     "ios": {
@@ -18,14 +21,24 @@
         "UIRequiresFullScreen": false,
         "CFBundleDisplayName": "Galaxia",
         "NSLocalNetworkUsageDescription": "Galaxia talks to your field's computer over the field's own Wi-Fi.",
-        "NSBonjourServices": ["_galaxia-fms._tcp"],
+        "NSBonjourServices": [
+          "_galaxia-fms._tcp"
+        ],
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         }
+      },
+      "icon": {
+        "light": "./assets/icons/icon.png",
+        "dark": "./assets/icons/icon-dark.png",
+        "tinted": "./assets/icons/icon-tinted.png"
       }
     },
-    "web": { "bundler": "metro", "output": "single" },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -38,17 +51,29 @@
           "recordAudioAndroid": false
         }
       ],
-      ["expo-font", { "fonts": ["./assets/fonts/Rubik.ttf"] }],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Rubik.ttf"
+          ]
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "backgroundColor": "#f3f6f7",
-          "image": "./assets/icons/splash.png",
+          "image": "./assets/icons/mark-on-light.png",
           "imageWidth": 160,
-          "dark": { "backgroundColor": "#0b1013", "image": "./assets/icons/splash.png" }
+          "dark": {
+            "backgroundColor": "#0b1013",
+            "image": "./assets/icons/mark-on-dark.png"
+          }
         }
       ]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

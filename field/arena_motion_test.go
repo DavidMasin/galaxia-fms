@@ -41,6 +41,10 @@ inputs:
 			arena.Update()
 			runMatchTo(arena, 20)
 			require.Nil(t, arena.Devices.BorrowOutput(ref, &device.Command{V: &on}))
+			assert.False(t, moving(), "nothing moves after a start until a person allows it")
+			arena.Devices.ReturnOutput(ref)
+			require.Nil(t, arena.Devices.AllowMotion())
+			require.Nil(t, arena.Devices.BorrowOutput(ref, &device.Command{V: &on}))
 			require.True(t, moving())
 
 			switch stop {

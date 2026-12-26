@@ -169,7 +169,7 @@ func TestHoldMoving(t *testing.T) {
 	assert.Equal(t, 0.0, level(gate, "open"))
 	assert.ErrorContains(t, h.m.HoldMoving(ref, 1), "an emergency stop is pressed")
 	h.m.SetMotionStop("")
-	assert.ErrorContains(t, h.m.HoldMoving(ref, 1), "locked")
+	assert.ErrorContains(t, h.m.HoldMoving(ref, 1), "until somebody allows them")
 	require.Nil(t, h.m.AllowMotion())
 	assert.Error(t, h.m.HoldMoving(ref, 1))
 	assert.Equal(t, 0.0, level(gate, "open"))
@@ -192,6 +192,33 @@ func TestMovingPartThatHolds(t *testing.T) {
 	assert.Equal(t, 0.7, level(arm, "servo"))
 	require.Nil(t, h.m.BorrowOutput(ref, &Command{V: number(0.1)}))
 	assert.Equal(t, 0.7, level(arm, "servo"))
+}
+
+// Holding a relay where it is would keep its motor running, so that a stop turns it off whatever was chosen.
+func TestMovingRelayNeverHolds(t *testing.T) {
+	h := newHarness(t)
+	gate := h.connect("gate", motor("open"))
+	ref := ChannelRef{Device: "gate", Channel: "open"}
+	h.m.SetMovingParts([]MovingPart{{ChannelRef: ref, OnStop: OnStopHold}})
+	h.bind(alwaysOpen)
+	h.tick(50*time.Millisecond, "teleop")
+	require.Equal(t, 1.0, level(gate, "open"))
+	h.m.SetMotionStop("the field stop is pressed")
+	assert.Equal(t, 0.0, level(gate, "open"))
+	assert.Equal(t, OnStopOff, h.m.MovingParts()[0].OnStop)
+}
+
+func TestMotionLockNamesTheStopThatHolds(t *testing.T) {
+	h := newHarness(t)
+	h.m.StopMotion("Galaxia has just started")
+	assert.False(t, h.m.MotionLock().Active)
+	h.m.SetMotionStop("the field stop is pressed")
+	assert.Equal(t, "the field stop is pressed", h.m.MotionLock().Reason)
+	assert.True(t, h.m.MotionLock().Active)
+	assert.NotNil(t, h.m.AllowMotion())
+	h.m.SetMotionStop("")
+	require.Nil(t, h.m.AllowMotion())
+	assert.Nil(t, h.m.MotionLock())
 }
 
 func TestBorrowedOutputsAndAllOff(t *testing.T) {

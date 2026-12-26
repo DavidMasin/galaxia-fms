@@ -40,6 +40,10 @@ var deviceApiRoutes = []apiRoute{
 	{"POST", "/api/v1/devices/{id}/channels/{channel}/checked", deviceManager((*Web).apiDeviceCheckedHandler)},
 	{"POST", "/api/v1/device-check", deviceManager((*Web).apiDeviceCheckStartHandler)},
 	{"DELETE", "/api/v1/device-check", deviceManager((*Web).apiDeviceCheckEndHandler)},
+	{"POST", "/api/v1/device-motion/allow", deviceRoute(
+		(*Web).apiMotionAllowHandler, model.PermDevices, model.PermRunMatches,
+	)},
+	{"POST", "/api/v1/device-motion/stop", deviceRoute((*Web).apiMotionStopHandler, model.PermStop)},
 	{"GET", "/api/v1/device-firmware", deviceManager((*Web).firmwareListHandler)},
 	{"GET", "/api/v1/device-firmware/{file}", func(web *Web) http.HandlerFunc { return web.firmwareGetHandler }},
 	{"PUT", "/api/v1/device-firmware/{file}", unlockedDeviceManager((*Web).firmwarePutHandler)},
@@ -61,9 +65,16 @@ func (web *Web) addDeviceApiRoutes(mux *routeMux) {
 
 // deviceManager lets a request through to the handler if whoever sends it may set up devices.
 func deviceManager(handler func(*Web, http.ResponseWriter, *http.Request)) func(*Web) http.HandlerFunc {
+	return deviceRoute(handler, model.PermDevices)
+}
+
+// deviceRoute lets a request through if whoever sends it has any of the permissions.
+func deviceRoute(
+	handler func(*Web, http.ResponseWriter, *http.Request), permissions ...model.Permission,
+) func(*Web) http.HandlerFunc {
 	return func(web *Web) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if web.userMay(w, r, model.PermDevices) {
+			if web.userMay(w, r, permissions...) {
 				handler(web, w, r)
 			}
 		}
@@ -195,7 +206,37 @@ func (web *Web) apiDevicesHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJson(w, http.StatusOK, map[string]any{"summary": summary, "devices": devices})
+	writeJson(w, http.StatusOK, map[string]any{
+		"summary": summary, "devices": devices, "motion": web.motionState(),
+	})
+}
+
+// deviceMotion says whether the parts that move something may move.
+type deviceMotion struct {
+	Parts int                `json:"parts"` // How many there are.
+	Lock  *device.MotionLock `json:"lock"`  // Why they are all kept still, or nil.
+}
+
+func (web *Web) motionState() deviceMotion {
+	return deviceMotion{Parts: len(web.arena.Devices.MovingParts()), Lock: web.arena.Devices.MotionLock()}
+}
+
+// Lets the moving parts move again after a stop or a start of the FMS.
+func (web *Web) apiMotionAllowHandler(w http.ResponseWriter, r *http.Request) {
+	err := web.arena.Devices.AllowMotion()
+	web.audit(r, "devices.motion", "allowed moving parts to move", err)
+	if err != nil {
+		writeJsonError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, web.motionState())
+}
+
+// Stops every moving part, until somebody allows them to move again.
+func (web *Web) apiMotionStopHandler(w http.ResponseWriter, r *http.Request) {
+	web.arena.Devices.StopMotion("somebody stopped all moving parts")
+	web.audit(r, "devices.motion", "stopped all moving parts", nil)
+	writeJson(w, http.StatusOK, web.motionState())
 }
 
 // Returns one device, with what happened to it lately.

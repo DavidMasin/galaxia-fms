@@ -121,6 +121,9 @@ func (m *Manager) noteStatus(dev *device, status Status, now time.Time) {
 	m.note(dev.record.DeviceId, "restarted", text)
 }
 
+// stopActions are the field actions that stop robots.
+var stopActions = []string{ActionEStop, ActionAStop, ActionFieldStop}
+
 // health works out how a device is doing. The caller holds mu.
 func (m *Manager) health(dev *device) Health {
 	now := m.now()
@@ -141,10 +144,13 @@ func (m *Manager) health(dev *device) Health {
 		return health
 	}
 
-	bound := make(map[string]bool)
+	bound, stops := make(map[string]bool), make(map[string]bool)
 	for _, input := range m.source.Inputs {
 		if input.Device == id {
 			bound[input.Channel] = true
+			if slices.Contains(stopActions, input.Action.Field) {
+				stops[input.Channel] = true
+			}
 		}
 	}
 	for _, output := range m.source.Outputs {
@@ -269,11 +275,22 @@ func (m *Manager) health(dev *device) Health {
 		if len(bound) == 0 {
 			add(HealthNote, "no_job", "It has no job yet", "Choose what it does.")
 		}
-		var unchecked []string
+		var unchecked, untriedStops []string
 		for _, channel := range dev.manifest.Channels {
-			if _, checked := dev.record.Checks[channel.ID]; bound[channel.ID] && !checked {
+			if _, checked := dev.record.Checks[channel.ID]; !bound[channel.ID] || checked {
+				continue
+			}
+			if stops[channel.ID] {
+				untriedStops = append(untriedStops, channel.DisplayName())
+			} else {
 				unchecked = append(unchecked, channel.DisplayName())
 			}
+		}
+		if len(untriedStops) > 0 {
+			add(
+				HealthWarning, "stop_unchecked", "Nobody has tried this stop yet: "+joinWords(untriedStops),
+				"Press it once in the field check, before robots drive.",
+			)
 		}
 		if len(unchecked) > 0 {
 			add(HealthNote, "unchecked", "Nobody has checked it yet: "+joinWords(unchecked), "Check it by hand once.")

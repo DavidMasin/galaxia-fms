@@ -36,7 +36,7 @@ const (
 // What a moving part does when it must stop.
 const (
 	OnStopOff  = "off"  // It is turned off: a motor, a solenoid.
-	OnStopHold = "hold" // It stays at the level it has: a servo, which would travel to its zero if turned off.
+	OnStopHold = "hold" // It stays at the level it has: a servo, which would travel to its zero. Only for pwm.
 )
 
 // MovingPart says how one moving output is guarded. A channel whose manifest says "moving" is guarded with the
@@ -132,13 +132,24 @@ func (m *Manager) movingPart(ref ChannelRef) (MovingPart, bool) {
 	if part.During == "" {
 		part.During = MoveDuringMatch
 	}
-	if part.OnStop == "" {
+	if part.OnStop == "" || m.holdsPower(part) {
 		part.OnStop = OnStopOff
 	}
 	if part.MaxOn <= 0 {
 		part.MaxOn = DefaultMotionMaxOn
 	}
 	return part, true
+}
+
+// holdsPower reports whether holding a part where it is would keep it moving: a relay or a digital output that is on
+// goes on powering its motor, whatever people chose for it. Only a pwm output can hold a position. The caller holds mu.
+func (m *Manager) holdsPower(part MovingPart) bool {
+	dev := m.devices[part.Device]
+	if part.OnStop != OnStopHold || dev == nil {
+		return false
+	}
+	channel := dev.manifest.Channel(part.Channel)
+	return channel != nil && channel.Type != TypePWM
 }
 
 // partState returns the state of a moving part, making it if need be. The caller holds mu.
@@ -240,7 +251,9 @@ func (m *Manager) MotionLock() *MotionLock {
 		return nil
 	}
 	lock := *m.motion.lock
-	lock.Active = m.motion.stop != ""
+	if m.motion.stop != "" {
+		lock.Active, lock.Reason = true, m.motion.stop
+	}
 	return &lock
 }
 
@@ -576,7 +589,7 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 	case m.motion.stop != "":
 		return m.motion.stop
 	case m.motion.lock != nil:
-		return "moving parts are locked since a stop (" + m.motion.lock.Reason + ")"
+		return "moving parts are kept still until somebody allows them to move (" + m.motion.lock.Reason + ")"
 	case m.motion.outputsOff:
 		return "all outputs are switched off"
 	case !dev.approved() || !dev.online():

@@ -3452,7 +3452,8 @@ settings.
 
 **Decided:** nothing is let in by itself. Testing an output by hand ends after 30 seconds and is refused in a match;
 jobs cannot be changed in a match. During the field check the start and other field buttons do nothing, but stops and
-aborts always work. Phones cannot start or stop anything. A replaced device is forgotten. Firmware files are served
+aborts always work. Moving parts are kept still after a stop and after each start of the FMS until a person lets them
+move, and a relay never "holds" through a stop. Phones cannot start or stop anything. A replaced device is forgotten. Firmware files are served
 without a login, as boards have none. A device's history is kept in memory only.
 
 **Checked** in Chromium at desktop and phone size with simulated devices, and with a stand-in for a board over real

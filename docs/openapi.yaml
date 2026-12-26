@@ -1463,6 +1463,34 @@ paths:
         "204": {description: It ended}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/allow:
+    post:
+      summary: Let the moving parts move again
+      description: >
+        After a stop, and after each start of the FMS. A person has looked at the field first. Needs the devices or
+        the run_matches permission.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/stop:
+    post:
+      summary: Stop every moving part
+      description: >
+        They stay still until somebody allows them to move. Needs the stop permission. It does not stop robots.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
   /api/v1/device-firmware:
     get:
       summary: The stored firmware files
@@ -2778,7 +2806,7 @@ components:
         message: {type: string}
     DeviceList:
       type: object
-      required: [summary, devices]
+      required: [summary, devices, motion]
       properties:
         summary:
           type: object
@@ -2789,6 +2817,21 @@ components:
             attention: {type: integer, description: Those with a problem or a warning}
             waiting: {type: integer, description: Devices that wait to be let in}
         devices: {type: array, items: {$ref: "#/components/schemas/Device"}}
+        motion: {$ref: "#/components/schemas/DeviceMotion"}
+    DeviceMotion:
+      type: object
+      description: Whether the parts that move something may move
+      required: [parts, lock]
+      properties:
+        parts: {type: integer, description: How many moving parts there are}
+        lock:
+          type: [object, "null"]
+          description: Why all of them are kept still until somebody allows them to move, or null
+          required: [reason, since, active]
+          properties:
+            reason: {type: string}
+            since: {type: string, format: date-time}
+            active: {type: boolean, description: The cause is still there, so that they cannot be allowed to move yet}
     DeviceAnswer:
       type: object
       required: [device, history]

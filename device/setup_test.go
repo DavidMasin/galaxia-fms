@@ -183,6 +183,32 @@ func TestHealthInWords(t *testing.T) {
 	assert.NotEmpty(t, h.m.History("goal"))
 }
 
+// A button may stay silent until it is pressed: its first report is then the press, and the release completes it.
+func TestCheckingAButtonThatNeverReported(t *testing.T) {
+	h := newHarness(t)
+	goal := h.connect("goal", digital("start"))
+	h.m.SetMatch(MatchInfo{})
+	require.Nil(t, h.m.StartCheck([]string{"goal"}))
+	require.Nil(t, goal.SetInput("start", 1))
+	info, _ := h.m.Device("goal")
+	assert.NotEqual(t, CheckOk, info.Checking["start"])
+	require.Nil(t, goal.SetInput("start", 0))
+	info, _ = h.m.Device("goal")
+	assert.Equal(t, CheckOk, info.Checking["start"])
+}
+
+func TestAnUntriedStopNeedsALook(t *testing.T) {
+	h := newHarness(t)
+	h.connect("box", safety("stop"))
+	h.bind(`
+inputs:
+  - { id: stop, device: box, channel: stop, action: { field: field_stop } }
+`)
+	health := h.health("box")
+	assert.Equal(t, HealthWarning, health.Level)
+	assert.Equal(t, "stop_unchecked", health.Items[0].Code)
+}
+
 func TestCheckingByHand(t *testing.T) {
 	h := newHarness(t)
 	assert.NotNil(t, h.m.StartCheck([]string{"goal"}))

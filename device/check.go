@@ -35,6 +35,7 @@ type deviceCheck struct {
 	channels map[string]string
 	first    map[string]any // The value each input had when the check began, or the first one since.
 	pressed  map[string]bool
+	unknown  map[string]bool // Inputs that had not reported before, so that their first value says little.
 }
 
 // showing is an output that is shown for a check, on top of whatever drives it.
@@ -62,6 +63,7 @@ func (m *Manager) StartCheck(ids []string) error {
 		dev := m.devices[id]
 		check := &deviceCheck{
 			touched: m.now(), channels: map[string]string{}, first: map[string]any{}, pressed: map[string]bool{},
+			unknown: map[string]bool{},
 		}
 		for _, channel := range dev.manifest.Channels {
 			check.channels[channel.ID] = CheckWaiting
@@ -125,6 +127,7 @@ func (m *Manager) observeCheck(dev *device, channel *Channel, value any) {
 		// change first.
 		check.first[channel.ID] = value
 		if channel.Type != TypeText {
+			check.unknown[channel.ID] = true
 			return
 		}
 	}
@@ -132,7 +135,10 @@ func (m *Manager) observeCheck(dev *device, channel *Channel, value any) {
 	switch channel.Type {
 	case TypeDigital:
 		// It has to have been both on and off: a wire that hangs loose often shows only one of them.
-		if value != first {
+		if value != first && check.unknown[channel.ID] {
+			// Its first report may have been the press itself, so that this is the release: it was both by now.
+			passed = true
+		} else if value != first {
 			if state != CheckHalf {
 				m.emit("device.checking", map[string]any{"id": dev.record.DeviceId, "channel": channel.ID})
 			}

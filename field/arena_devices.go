@@ -35,6 +35,8 @@ func (arena *Arena) newDevices() error {
 	if err != nil {
 		return err
 	}
+	// Nothing moves because the FMS was started: a person looks at the field first.
+	arena.Devices.StopMotion("Galaxia has just started")
 	arena.DeviceVirtual = device.NewVirtualTransport()
 	arena.DeviceMqtt = device.NewMqttTransport(device.MqttConfig{})
 	if err = arena.Devices.AddTransport(arena.DeviceVirtual); err != nil {

@@ -60,6 +60,7 @@ class Phone:
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.findings, self.shots = [], []
+        self.stalled = 0.0  # Seconds spent on looks at the screen that failed.
         self.reads = {"plain": [], "deep": []}  # How long each look at the screen took.
         self.deep = False  # Whether to look inside the app first. React Native's containers are only there.
         self.udid = create(f"Galaxia {kind}", kind, runtime)
@@ -142,6 +143,7 @@ class Phone:
         except (subprocess.SubprocessError, json.JSONDecodeError) as problem:
             print(f"  could not look at the screen {'from inside ' if deep else ''}({type(problem).__name__}: "
                   f"{str(getattr(problem, 'stderr', '') or problem).strip()[-160:]})", flush=True)
+            self.stalled += time.monotonic() - start
             return {}
         finally:
             self.reads["deep" if deep else "plain"].append(time.monotonic() - start)
@@ -150,7 +152,7 @@ class Phone:
         return [part for element in self.elements() for part in (element.label, element.value) if part]
 
     def find(self, text=None, seconds=10, **how):
-        deadline = time.monotonic() + seconds
+        deadline = time.monotonic() + seconds - self.stalled  # Time in which the simulator stalls does not count.
         deep, looks = self.deep, 0
         while True:
             started = time.monotonic()  # A look can take many seconds. The last one has to begin after the time is up.
@@ -159,7 +161,7 @@ class Phone:
             if element:
                 return element
             looks += 1
-            if looks > 1 and started > deadline:
+            if looks > 1 and started > deadline + self.stalled:
                 raise Problem(f"Waited {seconds} s for {text or how}. The screen says: {' | '.join(self.words())[:500]}")
             deep = not deep
 
@@ -194,7 +196,7 @@ class Phone:
 
     def wait(self, *identifiers, seconds=10):
         """Waits for one of these testIDs, and says which one came."""
-        deadline = time.monotonic() + seconds
+        deadline = time.monotonic() + seconds - self.stalled
         looks = 0
         while True:
             started = time.monotonic()
@@ -203,7 +205,7 @@ class Phone:
                 if self.by_id(identifier):
                     return identifier
             looks += 1
-            if looks > 2 and started > deadline:
+            if looks > 2 and started > deadline + self.stalled:
                 raise Problem(f"Waited {seconds} s for {' or '.join(identifiers)}. "
                               f"The screen says: {' | '.join(self.words())[:400]}")
 

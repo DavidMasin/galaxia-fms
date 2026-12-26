@@ -42,7 +42,7 @@ def main():
                     if not phone.is_running():
                         raise Problem("The app closed by itself.")
                     print(f"  done in {time.monotonic() - start:.0f} s", flush=True)
-                except Exception as problem:  # One broken screen must not hide the ones after it.
+                except (Exception, SystemExit) as problem:  # One broken screen must not hide the ones after it. The skill exits.
                     failed = True
                     if not isinstance(problem, Problem):
                         traceback.print_exc()

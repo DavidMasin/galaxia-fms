@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxia live stream</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>Live stream</h1>
+  <ul id="lights" aria-label="Connections"></ul>
+  <div id="onair" role="status"></div>
+</header>
+<p id="message" role="alert" hidden></p>
+
+<section id="start" hidden>
+  <h2 id="start-heading"></h2>
+  <p id="start-text"></p>
+  <button id="start-button" class="main"></button>
+</section>
+
+<main>
+  <div id="programme">
+    <div id="preview"><img alt="What viewers see now" hidden><p>OBS's picture shows here once it is connected.</p></div>
+    <div id="layouts" role="group" aria-label="Layout">
+      <button data-layout="full">One camera <kbd>F</kbd></button>
+      <button data-layout="insets">With small ones <kbd>S</kbd></button>
+      <button data-layout="all">All cameras <kbd>G</kbd></button>
+      <button data-layout="title">Title card <kbd>T</kbd></button>
+      <button id="replay">Replay <kbd>R</kbd></button>
+      <label class="switch"><input type="checkbox" id="auto"> Choose cameras by itself <kbd>A</kbd></label>
+    </div>
+    <div id="cameras" aria-label="Cameras"></div>
+    <p id="camera-problem" class="problem" hidden></p>
+  </div>
+
+  <div id="side">
+    <section>
+      <h2>Stream</h2>
+      <ul id="checks" class="checks"></ul>
+      <div id="health" hidden></div>
+      <div class="row">
+        <button id="live" class="live">Go live</button>
+        <button id="record">Record</button>
+        <button id="test-upload">Test the internet</button>
+        <button id="test-everything">Check everything</button>
+      </div>
+      <p id="test-running" class="note"></p>
+      <ul id="test-results" class="checks"></ul>
+      <p id="upload" class="note"></p>
+      <p id="file" class="note"></p>
+      <div id="chapters" hidden>
+        <label>Chapters, for the video's description on YouTube <textarea rows="5" readonly></textarea></label>
+        <button id="copy-chapters">Copy chapters</button>
+      </div>
+    </section>
+
+    <details id="key-panel">
+      <summary>Where to stream</summary>
+      <p class="note">The key goes to OBS on this computer and is not shown again. Anyone who has it can stream to your channel.</p>
+      <form id="service">
+        <label>Service
+          <select name="service"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="custom">Another server</option></select></label>
+        <label id="server-row" hidden>Server <input name="server" placeholder="rtmp://"></label>
+        <label>Stream key <input name="key" type="password" autocomplete="off"></label>
+        <button>Save in OBS</button>
+      </form>
+    </details>
+
+    <details>
+      <summary>Title card</summary>
+      <form id="title">
+        <label>Heading <input name="heading" maxlength="120"></label>
+        <label>Second line <input name="text" maxlength="120"></label>
+        <label>Countdown in minutes <input name="minutes" type="number" min="0" max="1440" step="0.5" value="0"></label>
+        <button>Show title card</button>
+      </form>
+    </details>
+
+    <details id="robot-panel">
+      <summary>Robot data</summary>
+      <p id="robot-state" class="note"></p>
+      <label class="switch"><input type="checkbox" data-setting="robot.show"> Show on the stream</label>
+      <label>Team number or the robot's address <input data-setting="robot.address" placeholder="Team number"></label>
+      <div id="tiles"></div>
+      <label>Add a value <input id="topic-search" list="topics" placeholder="Type a part of its name"></label>
+      <datalist id="topics"></datalist>
+    </details>
+
+    <details>
+      <summary>Match</summary>
+      <p id="fms-state" class="note"></p>
+      <label>Over the cameras
+        <select data-setting="fms.show"><option value="fms">The FMS's audience display</option><option value="strip">A small score strip</option><option value="off">Nothing</option></select></label>
+      <label class="switch"><input type="checkbox" data-setting="fms.sound"> The FMS's match sounds</label>
+      <label class="switch"><input type="checkbox" data-setting="fms.record_matches"> Record each match to its own file, with everything drawn on it</label>
+      <label>Keep these and the replays up to, in GB <input type="number" min="5" max="5000" step="5" data-setting="keep_gb"></label>
+      <label class="switch"><input type="checkbox" data-setting="fms.replay_at_end"> Replay when a match ends</label>
+      <label class="switch"><input type="checkbox" data-setting="films"> Make a short film of each match</label>
+      <p id="film" class="note">Up to 90 seconds with the scores, fouls and stops, from the cameras' recordings. It is made after the match, on this computer, while nothing is streamed or played.</p>
+      <p id="last-film" class="note"></p>
+      <label>FMS address <input data-setting="fms.address" placeholder="As the cameras have it"></label>
+    </details>
+
+    <details>
+      <summary>Picture, sound and timing</summary>
+      <label>Quality
+        <select data-setting="quality"><option value="low">720p, 2.5 Mbit/s, for a slow connection</option><option value="720p">720p, 4 Mbit/s</option><option value="1080p">1080p, 6 Mbit/s</option></select></label>
+      <div id="sound"></div>
+      <label>Overlay later by, in milliseconds, to fit the cameras <input type="number" min="0" max="500" step="50" data-setting="overlay_delay_ms"></label>
+      <label>Shortest time on a camera, in seconds <input type="number" min="2" max="120" data-setting="auto.hold_sec"></label>
+      <label>Look elsewhere after, in seconds <input type="number" min="2" max="600" data-setting="auto.long_sec"></label>
+      <label>Replay length, in seconds <input type="number" min="3" max="30" data-setting="replay.seconds"></label>
+      <label>Replay speed
+        <select data-setting="replay.speed"><option value="25">Quarter</option><option value="50">Half</option><option value="75">Three quarters</option><option value="100">Full</option></select></label>
+      <div class="row"><button id="refresh">Load the pages in OBS again</button><button id="again">Set up OBS again</button></div>
+    </details>
+  </div>
+</main>
+
+<dialog id="confirm">
+  <h2>Go live?</h2>
+  <p>OBS starts sending to <b id="confirm-service"></b>. If the broadcast there is public, anyone can watch.</p>
+  <div class="row"><button value="yes" class="live">Go live</button><button value="no">Cancel</button></div>
+</dialog>
+<script src="/static/app.js"></script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
+</body>
+</html>

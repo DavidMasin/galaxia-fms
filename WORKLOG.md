@@ -3378,3 +3378,41 @@ program, and says in red when it did not; and that Stop is refused from any othe
 The follow program is a stand-in that takes every order, so what is refused was refused by the receiver. Each check was seen
 to fail with that part of the page or the receiver broken on purpose. It found no fault in the page. Not covered: real
 cameras, the map, recordings, the stream, other browsers.
+
+## 2026-12-26 (night): livestreaming the field cameras
+
+David asked for OBS integration and an easy livestream of the cameras with things from the FMS and DogLog.
+
+**New: `galaxia-stream`** (`stream/`, `cmd/galaxia-stream/`, guide in [docs/live-stream.md](docs/live-stream.md)). Beside
+OBS on the computer with the camera receiver, page on port 8792. It opens OBS and reads its password from OBS's own settings,
+makes a scene collection and profile of its own, switches cameras by hand or by movement, plays the last seconds again,
+draws the match and values from the robot's NetworkTables, and goes live only after a second question.
+
+**Fixed in `obs/`, also for the FMS:** a match's recording kept OBS's ordinary file name. OBS answers `StartRecord`
+before it reads the name, and the person's own name format was already back by then. Seen with OBS 32.2.0; now the
+Director waits until OBS records.
+
+**Found:** `SetVideoSettings` over the WebSocket can hang OBS 32.2.0, so the size goes through the profile. Movement
+is measured in colour too: a red robot can be exactly as bright as the carpet. DogLog stops publishing while an FMS is
+connected unless `withNtPublish(true)` is set.
+
+**Checked** with a real OBS on Linux, simulated cameras and robot, a real FMS, and a stream to the same computer.
+Then on Windows with a separate portable OBS 32.2.2, which showed that OBS answers `CreateProfile` before it changes
+the profile (the settings went into the person's own one; now it waits, and refuses to write into any other profile),
+that recordings made during a stream began up to 8 seconds late, and that a new scene collection has no sound at all.
+Again with OBS 33.0.3. Intel's hardware encoder saves little there and put a key frame only every 8 seconds, so x264
+stays.
+**Later that night:** a short film of each match from the camera receiver's recordings (off until somebody turns it on;
+made only while nothing is played, recorded or streamed), and cameras near the robot are preferred while the follow
+program knows where it is. Any camera can be kept off the stream; one that joins during a stream, such as a phone,
+starts out kept off. **Check everything** tries the pictures, a recording, a replay, the disk and the internet. It found
+that OBS puts the page of a camera that is not on air to sleep, so each cut began with up to a second of black: all
+cameras now stand beside the canvas in every scene.
+**Decided:** OBS records each match only when that is turned on, as the camera program records every camera anyway;
+those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
+**Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.
+
+**2026-12-26, midday: the robot's values no longer lie over a camera.** With all cameras shown they covered part of the
+first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
+of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
+as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.

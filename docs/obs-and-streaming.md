@@ -15,6 +15,10 @@ Once it is set up:
 Everything here is on **Setup → OBS and Streaming** in Galaxia. The same guide is in the app: **Setup guide** at the
 top of that page (`/setup/obs/guide`, in `templates/setup_obs_guide.html`); change both together.
 
+With the field cameras there is a shorter way: `galaxia-stream` makes OBS's scenes by itself, chooses cameras, and shows
+the robot's values too. See [live-stream.md](live-stream.md). Use one of the two for the same OBS, not both: leave
+**Drive OBS from the FMS** off when `galaxia-stream` runs.
+
 ## 1. Set up OBS
 
 OBS can run on the FMS computer or on a separate streaming laptop. A separate laptop is kinder to the FMS: encoding
@@ -89,7 +93,7 @@ seconds); **Connect now** tries at once.
 
 File names use the match's short name (`Q12`, `P3`, `F1`), and `Test match` for the test match; for example
 `Galaxia Scrimmage Q12 2026-12-02 18-30-05.mkv`. The date and time come from OBS, so a replayed match never
-overwrites the first one. The file name format in OBS's own settings is put back as soon as recording has started, so
+overwrites the first one. The file name format in OBS's own settings is put back once OBS is recording, so
 a recording started by hand in OBS keeps its usual name.
 
 If OBS is already recording something started by hand (or with **Record until stopped**), Galaxia leaves it alone and

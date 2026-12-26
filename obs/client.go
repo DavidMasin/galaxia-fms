@@ -35,10 +35,13 @@ const (
 	opRequestResponse = 7
 )
 
-// The event groups the FMS listens to: scene changes and output (recording and streaming) changes.
+// The event groups listened to: changes to another scene collection, scene changes, output (recording, streaming and replay) changes, and played files
+// coming to their end.
 const (
+	subscribeConfig  = 1 << 1
 	subscribeScenes  = 1 << 2
 	subscribeOutputs = 1 << 6
+	subscribeMedia   = 1 << 8
 )
 
 // closeAuthenticationFailed is the close code OBS sends when the password is wrong.
@@ -164,7 +167,8 @@ func (client *Client) identify(password string) error {
 	if err := json.Unmarshal(hello.Data, &helloData); err != nil {
 		return fmt.Errorf("could not read OBS's greeting: %w", err)
 	}
-	identify := map[string]any{"rpcVersion": 1, "eventSubscriptions": subscribeScenes | subscribeOutputs}
+	identify := map[string]any{"rpcVersion": 1, "eventSubscriptions": subscribeConfig | subscribeScenes | subscribeOutputs |
+		subscribeMedia}
 	if helloData.Authentication != nil {
 		if password == "" {
 			return fmt.Errorf("%w: OBS asks for one and none is set", ErrAuthentication)

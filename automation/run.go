@@ -199,6 +199,14 @@ func (t *tick) isTrue(expr *expression, own string) bool {
 	return known && rules.Truthy(value)
 }
 
+// whyNot says why a condition is not true: that it is false, or that it cannot be answered now.
+func (t *tick) whyNot(expr *expression, own, text string) string {
+	if _, known, err := t.eval(expr, own); !known && err != nil {
+		return err.Error()
+	}
+	return "this is not true: " + t.engine.words.Expression(text)
+}
+
 // triggered reports why an automation starts now, or "".
 func (t *tick) triggered(state *ruleState) string {
 	trigger := &state.rule.trigger
@@ -333,9 +341,9 @@ func (t *tick) start(state *ruleState, cause string, person, asked bool) {
 	case state.run != nil && def.Again == AgainIgnore:
 		refuse("it is still running")
 	case state.rule.when != nil && !t.isTrue(state.rule.when, def.Alliance):
-		refuse("this is not true: " + def.If)
+		refuse(t.whyNot(state.rule.when, def.Alliance, def.If))
 	case state.rule.while != nil && !t.isTrue(state.rule.while, def.Alliance):
-		refuse("this is not true: " + def.While)
+		refuse(t.whyNot(state.rule.while, def.Alliance, def.While))
 	default:
 		if state.run != nil {
 			e.end(state, LogEnded, "it was started again")

@@ -135,8 +135,12 @@ func (arena *Arena) StartRehearsal() error {
 		return fmt.Errorf("the driver stations control the robots, so the FMS cannot keep them still " +
 			"(Settings > Field)")
 	}
-	if err := arena.LoadTestMatch(); err != nil {
-		return err
+	// A test match that is loaded already is kept: loading it again would forget the press of the start button and the
+	// checks a person ignored, which the rehearsal was refused for.
+	if arena.MatchState != PreMatch || arena.CurrentMatch.Type != model.Test {
+		if err := arena.LoadTestMatch(); err != nil {
+			return err
+		}
 	}
 	for _, stationId := range fieldStationIdList() {
 		arena.AllianceStations[stationId].Bypass = true

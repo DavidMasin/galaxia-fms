@@ -143,3 +143,24 @@ func TestRehearsalEnablesNoRobot(t *testing.T) {
 	}
 	assert.NotNil(t, arena.StartRehearsal(), "not in the middle of a match")
 }
+
+// A rehearsal that was refused can be started once a person did what was missing: trying again forgets nothing.
+func TestRehearsalKeepsWhatWasDoneForIt(t *testing.T) {
+	arena := setupTestArena(t)
+	automate(t, arena, `
+checks: [{ id: gate, name: Field gate, that: "inputs['box'].gate == 1", say: the field gate is open }]
+`)
+	arena.EventSettings.StartGateEnabled = true
+	passes(arena)
+	require.ErrorContains(t, arena.StartRehearsal(), "start button")
+	passes(arena)
+	require.Nil(t, arena.PressStartGate())
+	require.ErrorContains(t, arena.StartRehearsal(), "field check: ")
+	passes(arena)
+	require.Nil(t, arena.Automation.IgnoreCheck("gate", "David", true))
+	require.Nil(t, arena.StartRehearsal())
+	assert.True(t, arena.rehearsing)
+	for id, station := range arena.AllianceStations {
+		assert.True(t, station.Bypass, id)
+	}
+}

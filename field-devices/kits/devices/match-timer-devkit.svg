@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 312" role="img" aria-label="Wiring of Match timer">
+<style>text{font-family:Rubik,"Segoe UI",system-ui,sans-serif;fill:#0b1013}.t{font-size:13px}.b{font-size:14px;font-weight:700}.h{font-size:14px;font-weight:600}.s{font-size:12px;fill:#4b5d66}.c{fill:#f3f6f7;stroke:#738690;stroke-width:1.5}</style>
+<rect width="960" height="312" fill="#fff"/>
+<rect x="20" y="20" width="170" height="272" rx="8" class="c"/>
+<text x="30" y="39" class="h">ESP32 DevKit</text>
+<path d="M214 60V274" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M234 84V250" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M190 60H214" stroke="#fff" stroke-width="7"/><path d="M190 60H214" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M190 84H234" stroke="#fff" stroke-width="7"/><path d="M190 84H234" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M190 178H340" stroke="#fff" stroke-width="7"/><path d="M190 178H340" stroke="#1f6fd1" stroke-width="2.5"/>
+<path d="M602 178H700" stroke="#fff" stroke-width="7"/><path d="M602 178H700" stroke="#1f6fd1" stroke-width="2.5"/>
+<path d="M190 202H340" stroke="#fff" stroke-width="7"/><path d="M190 202H340" stroke="#138a4b" stroke-width="2.5"/>
+<path d="M602 202H700" stroke="#fff" stroke-width="7"/><path d="M602 202H700" stroke="#138a4b" stroke-width="2.5"/>
+<path d="M190 226H340" stroke="#fff" stroke-width="7"/><path d="M190 226H340" stroke="#8a6d00" stroke-width="2.5"/>
+<path d="M602 226H700" stroke="#fff" stroke-width="7"/><path d="M602 226H700" stroke="#8a6d00" stroke-width="2.5"/>
+<path d="M234 250H340" stroke="#fff" stroke-width="7"/><path d="M234 250H340" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M674 250H700" stroke="#fff" stroke-width="7"/><path d="M674 250H700" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M214 274H340" stroke="#fff" stroke-width="7"/><path d="M214 274H340" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M674 274H700" stroke="#fff" stroke-width="7"/><path d="M674 274H700" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="138" width="262" height="154" rx="8" class="c"/>
+<rect x="700" y="138" width="240" height="154" rx="8" class="c"/>
+<text x="180" y="65" text-anchor="end" class="t">GND</text>
+<circle cx="190" cy="60" r="4" fill="#1b1f23"/>
+<text x="180" y="89" text-anchor="end" class="t">5V (VIN)</text>
+<circle cx="190" cy="84" r="4" fill="#cf2a2a"/>
+<text x="30" y="113" text-anchor="start" class="s">USB charger, 5 V 2 A</text>
+<text x="350" y="157" text-anchor="start" class="h">74AHCT125 level shifter</text>
+<text x="352" y="183" text-anchor="start" class="t">1A in</text>
+<text x="180" y="183" text-anchor="end" class="b">23</text>
+<text x="590" y="183" text-anchor="end" class="t">1Y out</text>
+<text x="712" y="183" text-anchor="start" class="t">DIN</text>
+<text x="352" y="207" text-anchor="start" class="t">2A in</text>
+<text x="180" y="207" text-anchor="end" class="b">5</text>
+<text x="590" y="207" text-anchor="end" class="t">2Y out</text>
+<text x="712" y="207" text-anchor="start" class="t">CS</text>
+<text x="352" y="231" text-anchor="start" class="t">3A in</text>
+<text x="180" y="231" text-anchor="end" class="b">18</text>
+<text x="590" y="231" text-anchor="end" class="t">3Y out</text>
+<text x="712" y="231" text-anchor="start" class="t">CLK</text>
+<text x="352" y="255" text-anchor="start" class="t">VCC</text>
+<text x="712" y="255" text-anchor="start" class="t">VCC</text>
+<text x="670" y="255" text-anchor="end" class="s">5 V</text>
+<text x="352" y="279" text-anchor="start" class="t">GND, 1OE, 2OE, 3OE</text>
+<text x="712" y="279" text-anchor="start" class="t">GND</text>
+<text x="670" y="279" text-anchor="end" class="s">GND</text>
+<text x="710" y="157" text-anchor="start" class="h">Match timer, 4 blocks</text>
+<circle cx="190" cy="178" r="4" fill="#1f6fd1"/>
+<circle cx="340" cy="178" r="4" fill="#1f6fd1"/>
+<circle cx="602" cy="178" r="4" fill="#1f6fd1"/>
+<circle cx="700" cy="178" r="4" fill="#1f6fd1"/>
+<circle cx="190" cy="202" r="4" fill="#138a4b"/>
+<circle cx="340" cy="202" r="4" fill="#138a4b"/>
+<circle cx="602" cy="202" r="4" fill="#138a4b"/>
+<circle cx="700" cy="202" r="4" fill="#138a4b"/>
+<circle cx="190" cy="226" r="4" fill="#8a6d00"/>
+<circle cx="340" cy="226" r="4" fill="#8a6d00"/>
+<circle cx="602" cy="226" r="4" fill="#8a6d00"/>
+<circle cx="700" cy="226" r="4" fill="#8a6d00"/>
+<circle cx="234" cy="250" r="4" fill="#cf2a2a"/>
+<circle cx="340" cy="250" r="4" fill="#cf2a2a"/>
+<circle cx="700" cy="250" r="4" fill="#cf2a2a"/>
+<circle cx="214" cy="274" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="274" r="4" fill="#1b1f23"/>
+<circle cx="700" cy="274" r="4" fill="#1b1f23"/>
+</svg>

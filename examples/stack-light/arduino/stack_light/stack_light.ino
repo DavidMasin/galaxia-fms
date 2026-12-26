@@ -13,6 +13,8 @@ DigitalOut buzzer = dev.relay("buzzer", 19, true, "Buzzer");
 
 void setup() {
   Serial.begin(115200);
+  // Never longer than five seconds, whatever the FMS says. Without the FMS all four go off by themselves.
+  dev.onLimits("buzzer", 5000);
   dev.wifi("field-devices", "wifi-password");
   dev.connect("10.0.100.5", "device-token");
 }

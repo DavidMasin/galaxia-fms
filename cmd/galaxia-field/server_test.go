@@ -174,3 +174,21 @@ func TestRadioTab(t *testing.T) {
 	// Galaxia is not running in normal mode.
 	assert.Equal(t, http.StatusBadGateway, send("POST", "/api/radio/galaxia", "").Code)
 }
+
+func TestChangingTheFieldFromAnotherComputerTakesASignIn(t *testing.T) {
+	s := testServer(t)
+	s.profile.Fms.Url = "http://127.0.0.1:1"
+	handler := s.routes()
+	const other = "10.0.100.20:5000"
+	for _, path := range []string{"/api/mode", "/api/cancel", "/api/confirm", "/api/dismiss", "/api/undo", "/api/timer"} {
+		assert.Equal(t, http.StatusForbidden, request(handler, "POST", path, other, "10.0.100.5:8770", nil), path)
+		assert.Equal(t, http.StatusForbidden, request(handler, "POST", path, other, "localhost:8770", nil), path)
+	}
+	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/mode", "127.0.0.1:5000", "localhost:8770", nil))
+	for _, path := range []string{"/api/network", "/api/health", "/api/preflight/fms"} {
+		assert.Equal(t, http.StatusForbidden, request(handler, "GET", path, other, "10.0.100.5:8770", nil), path)
+	}
+	// A stop panel joins, and every computer watches, without one.
+	assert.NotEqual(t, http.StatusForbidden, request(handler, "POST", "/api/ds/join", other, "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/state", other, "10.0.100.5:8770", nil))
+}

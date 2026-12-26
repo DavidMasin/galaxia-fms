@@ -3,6 +3,8 @@
 A 32 × 8 LED matrix showing the time left in the current phase (`2:15`, `0:07`), for the drivers or the pits. It
 reads `field/state`, which every device receives, so it needs no binding.
 
+Without programming: the ready-made device "Match timer" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

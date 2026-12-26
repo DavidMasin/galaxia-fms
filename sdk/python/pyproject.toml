@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "galaxia-device"
-version = "0.1.0"
+version = "0.2.0"
 description = "Connect sensors, buttons, lights and vision programs to Galaxia FMS, a field management system for FRC practice fields."
 readme = "README.md"
 license = "MIT"

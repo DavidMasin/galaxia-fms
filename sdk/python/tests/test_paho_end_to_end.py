@@ -112,3 +112,25 @@ def test_refusals_with_real_paho(broker):
         assert other.refusal.code == 4
     finally:
         other.disconnect()
+
+
+def test_a_frozen_fms_with_real_paho(broker, monkeypatch):
+    monkeypatch.setattr(device_module, "SILENT_MS", 500)
+    monkeypatch.setattr(device_module, "DEAD_MS", 1500)
+    broker.approve("stack-light")
+    dev = Device("stack-light", board="test")
+    lights = []
+    dev.digital_out("light", on_change=lights.append)
+    broker.publish("galaxia/v1/dev/stack-light/out/light", b'{"v":1}', retain=True)
+    dev.connect("127.0.0.1", "tok", port=broker.port)
+    try:
+        # The connection stays open, but nothing tells the time.
+        assert wait_for(lambda: lights == [True])
+        assert wait_for(lambda: lights == [True, False])
+        assert dev.connected and not dev.fms_heard
+        # Then the device makes the connection again by itself, and gets the light's command again.
+        assert wait_for(lambda: len(broker.payloads("galaxia/v1/dev/stack-light/manifest")) == 2, timeout=8)
+        assert wait_for(lambda: lights == [True, False, True])
+    finally:
+        dev.disconnect()
+    assert lights == [True, False, True, False]

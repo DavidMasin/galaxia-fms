@@ -6,7 +6,7 @@
 // It has, out of the box:
 //   button  a button from GPIO 13 to ground: 1 while pressed
 //   count   counts each time GPIO 27 is pulled to ground (a beam-break sensor or a switch)
-//   light   an LED or relay on GPIO 26, switched by the FMS
+//   light   an LED or relay on GPIO 26, switched by the FMS; it goes off when the FMS is gone
 // Bind them to the game on the FMS (or with a recipe in the field app); unused ones do no harm.
 
 #include <Galaxia.h>
@@ -72,6 +72,10 @@ void setup() {
   dev->digitalPin("button", BUTTON_PIN);
   dev->counterPin("count", COUNT_PIN);
   dev->digitalOut("light", LIGHT_PIN);
+  // What they are for, so that the FMS can suggest how to use them. The button could be anything.
+  dev->kind("all-rounder");
+  dev->job("count", "count");
+  dev->job("light", "lamp");
   dev->wifi(WIFI_NAME, WIFI_PASSWORD);
   dev->connect(FMS_ADDRESS, token);
 

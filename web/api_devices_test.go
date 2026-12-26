@@ -185,13 +185,30 @@ func TestDeviceApiNeedsALogin(t *testing.T) {
 		switch route.method + " " + route.path {
 		case "GET /api/v1/device-firmware/{file}":
 			assert.Equal(t, 404, nobody.Code, label)
-		case "GET /api/v1/devices", "GET /api/v1/devices/{id}":
+		case "GET /api/v1/devices", "GET /api/v1/devices/{id}", "GET /api/v1/device-kits":
 			assert.Equal(t, 401, nobody.Code, label)
 			assert.NotContains(t, []int{401, 403}, reader.Code, label)
 		default:
 			assert.Equal(t, 401, nobody.Code, label)
 			assert.Equal(t, 403, reader.Code, label)
 		}
+	}
+}
+
+func TestDeviceKits(t *testing.T) {
+	web := setupTestWeb(t)
+	recorder := web.getHttpResponse("/api/v1/device-kits")
+	assert.Equal(t, 200, recorder.Code)
+	var answer struct {
+		Kits []deviceKit `json:"kits"`
+	}
+	require.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &answer))
+	assert.Greater(t, len(answer.Kits), 10)
+	for _, kit := range answer.Kits {
+		assert.Regexp(t, "^[a-z0-9-]{1,40}$", kit.ID, "a manifest's kind")
+		assert.NotEmpty(t, kit.Title, kit.ID)
+		assert.NotEmpty(t, kit.Summary, kit.ID)
+		assert.NotEmpty(t, kit.Boards, kit.ID)
 	}
 }
 

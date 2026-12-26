@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -115,6 +116,20 @@ func (sim *SimulatedHardware) AdapterAddresses(adapter string) ([]string, error)
 	defer sim.mutex.Unlock()
 	return append([]string(nil), sim.addresses...), nil
 }
+
+func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return address == ip+"/24" })
+	if on {
+		sim.addresses = append(sim.addresses, ip+"/24")
+	}
+	return nil
+}
+
+func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
+
+func (sim *SimulatedHardware) Forwarding() bool { return false }
 
 func (sim *SimulatedHardware) SetAddress(ctx context.Context, adapter string, address AddressMode) error {
 	time.Sleep(sim.wait(800 * time.Millisecond))

@@ -1,0 +1,15 @@
+title: Horn
+group: Lights, clocks and signs
+summary: A real horn for the start and the end of the match.
+place: field
+boards: [devkit, eth]
+volts: 12
+amps: 5
+parts:
+  - { t: relay, id: horn, name: Horn, job: pulse, via: mosfet, load: 12 V horn of 3 A or less, max: 3000, rest: 500, pins: { devkit: [16], eth: [4] } }
+case: node_base
+build:
+  - The board itself ends every blast after three seconds, whatever the FMS says.
+  - Keep it away from ears. A car horn makes about 110 dB at one metre.
+without_fms: It goes silent within a second.
+recipes: [horn-start-end, last-seconds]

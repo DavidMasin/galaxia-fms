@@ -358,9 +358,10 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
-The field app's API is open to the driver station app on the field network, as Galaxia's pages are. To limit it,
-set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
-open on the FMS computer.
+Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
+station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
+where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
+[access.md](access.md). Setup itself is only open on the FMS computer.
 
 ### Live health beside the stops
 
@@ -375,7 +376,8 @@ radio. The field app reads them from Galaxia's `/setup/field/stations`, with its
 normal mode, when Galaxia is not running matches: pick a game (the built-in ones, or any in the `games` folder
 beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
-driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
+driver station and a TV agree; starting and stopping it from another computer takes the same as changing the mode
+(see [access.md](access.md)). It does not
 enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
 the timer.
 

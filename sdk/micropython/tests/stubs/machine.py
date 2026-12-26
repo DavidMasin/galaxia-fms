@@ -56,6 +56,33 @@ class PWM:
         self.duty = value
 
 
+class Timer:
+    """The Pico's soft timer. Tests call fire(), as the board would in the middle of a program that is busy."""
+
+    ONE_SHOT = 0
+    PERIODIC = 1
+
+    timers = []
+
+    def __init__(self, period, mode, callback):
+        assert mode == Timer.PERIODIC
+        self.period = period
+        self.callback = callback
+        Timer.timers.append(self)
+
+    def fire(self):
+        self.callback(self)
+
+
+PWRON_RESET = 1
+WDT_RESET = 3
+cause = PWRON_RESET
+
+
+def reset_cause():
+    return cause
+
+
 resets = []
 
 

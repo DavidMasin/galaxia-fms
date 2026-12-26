@@ -119,6 +119,8 @@ type Receiver struct {
 	mutex     sync.Mutex
 	feeds     map[string]*feed
 	computers map[string]*computer
+
+	followAddress string
 }
 
 // ID tells this receiver apart from others, whatever its address is.
@@ -127,7 +129,7 @@ func (receiver *Receiver) ID() string { return receiver.id }
 // NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
 func NewReceiver(folder string) (*Receiver, error) {
 	receiver := &Receiver{folder: folder, version: Version(), now: time.Now, feeds: map[string]*feed{},
-		computers: map[string]*computer{}}
+		computers: map[string]*computer{}, followAddress: DefaultFollowAddress}
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err
 	}
@@ -291,6 +293,9 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if receiver.serveView(w, r) {
+		return
+	}
 	switch {
 	case r.URL.Path == "/fms.json" && receiver.Fms != nil:
 		state := receiver.Fms.State()
@@ -420,12 +425,7 @@ func (receiver *Receiver) passVideo(name, from string, source io.Reader) error {
 }
 
 func (receiver *Receiver) showVideo(w http.ResponseWriter, name string) {
-	receiver.mutex.Lock()
-	var stream *videoStream
-	if feed := receiver.feeds[name]; feed != nil {
-		stream = feed.video
-	}
-	receiver.mutex.Unlock()
+	stream := receiver.videoOf(name)
 	if stream == nil {
 		http.Error(w, "no video from this camera", http.StatusNotFound)
 		return

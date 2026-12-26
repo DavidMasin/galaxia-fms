@@ -575,6 +575,9 @@ in `field/arena_lock.go`. Since 2026-11-21 the race detector is clean on every p
   so the caller checks again whatever it relied on.
 - The lock is not reentrant. Code that holds it must not call `Update`, `Do`, or `Websocket.WriteNotifier`.
 
+On Windows the FMS runs at above normal priority (`priority_windows.go`), so that the loop keeps its pace when other
+programs, such as the field cameras' video, fill the processor.
+
 **The web layer** (`web/arena_lock.go`). The router wraps every handler (`routeMux.HandleFunc`):
 - the request body is read into memory first (at most 10 MB), so a slow upload is not waited for under the lock;
 - the handler runs with the lock held;

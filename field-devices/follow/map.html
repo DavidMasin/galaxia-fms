@@ -8,6 +8,8 @@
   html, body { height: 100%; }
   body { margin: 0; display: grid; grid-template-rows: auto 1fr; background: #1559a6; color: #fff; font: 17px system-ui, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 18px; background: #0c2f5c; }
+  galaxia-bar { flex: 0 0 calc(100% + 36px); margin: -12px -18px 0; }
+  galaxia-bar:not(:defined) { display: none; }
   #says { font-size: 24px; font-weight: 600; flex: 1 1 300px; margin: 0; }
   a { color: #ffe45c; }
   button { font: inherit; min-height: 42px; padding: 0 14px; border: 0; border-radius: 6px; background: #fff; color: #11202f; cursor: pointer; }
@@ -20,6 +22,7 @@
 </head>
 <body>
 <header>
+  <galaxia-bar></galaxia-bar>
   <p id="says" role="status">Starting</p>
   <label><input type="checkbox" id="trails" checked> Show the way walked</label>
   <button id="change">Change the drawing</button>
@@ -113,8 +116,10 @@
       if (age > 1500) { dots.delete(number); continue; }
       // Glides to the newest place: pictures come a few times a second, the screen draws 60.
       const step = 1 - Math.exp(-(now - dot.drawn) / 60);
+      // Where they are by now: on at their speed since the answer came, and by what the gliding stays behind.
+      const since = (Math.min(now - dot.seen, 250) + 60) / 1000;
       dot.drawn = now;
-      dot.at = dot.at.map((v, i) => v + (dot.to[i] - v) * step);
+      dot.at = dot.at.map((v, i) => v + (dot.to[i] + dot.speed[i] * since - v) * step);
       if (!dot.way.length || Math.hypot(dot.at[0] - dot.way.at(-1).x, dot.at[1] - dot.way.at(-1).y) > .08) {
         dot.way.push({ x: dot.at[0], y: dot.at[1], when: now });
       }
@@ -153,8 +158,9 @@
       const fit = field && toDrawing();
       if (fit) for (const person of status.people) {
         const to = fit.put(person.place), old = dots.get(person.number);
-        if (old) Object.assign(old, { to, seen: came, leader: person.leader });
-        else dots.set(person.number, { at: to, to, seen: came, drawn: came, leader: person.leader, way: [] });
+        const next = fit.put(person.place.map((v, i) => v + person.speed[i])), speed = next.map((v, i) => v - to[i]);
+        if (old) Object.assign(old, { to, speed, seen: came, leader: person.leader });
+        else dots.set(person.number, { at: to, to, speed, seen: came, drawn: came, leader: person.leader, way: [] });
       }
     } catch { }
     $("says").textContent = say();
@@ -181,5 +187,6 @@
   load().catch(() => {}).then(look);
   draw();
 </script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
 </body>
 </html>

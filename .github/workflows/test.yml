@@ -83,6 +83,32 @@ jobs:
           Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
           ./field-devices/camera/test_start.ps1 $folder
 
+  cameras-page:
+    name: Cameras page in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install ffmpeg
+        # It makes the simulated cameras' video.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Test
+        # With the Google Chrome and the Node.js that are on the runner. See camera/browser/cameras_page.spec.js.
+        working-directory: camera/browser
+        run: |
+          npm ci
+          npm test
+      - name: Keep the pictures and the trace of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cameras-page
+          path: camera/browser/test-results
+
   pi:
     name: Camera installer for the Raspberry Pi
     # The same processor and service manager as on the Pi, on a machine that is thrown away afterwards.
@@ -155,3 +181,17 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: go build ./...
+
+  fms-windows:
+    name: The FMS on Windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test the main package
+        # Its window and its priority have code for Windows only, which the test job on Linux leaves out.
+        run: go test -v .

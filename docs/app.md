@@ -82,13 +82,17 @@ A role sees only what it may do. The field checks each request itself; what the 
 The fields it knows and one token for each, in the keychain, for that phone only. Never a password. Signing out removes
 the token on the phone and on the field.
 
-No answer of a field is written to a file, and the FMS's pages open without keeping their sign-in or what they show.
-
 Between the phone and the field everything is encrypted, and the app accepts only the field's own certificate
 ([accounts.md](accounts.md#encrypted-sign-in)). iOS and React Native would refuse a certificate that no authority vouches for,
 so `modules/field-link` makes the connections: a small native module that compares the certificate with the one from the
 code. The app never falls back to plain HTTP with a password or token. It uses plain HTTP only to ask an address without
 HTTPS what is there, and for a Galaxia from before accounts, where there is nothing to hide.
+
+The app keeps no cache of what it loads, as iOS would write the token beside it (`app/plugins/with-no-url-cache.js`),
+and the FMS's pages open without keeping their sign-in on the phone.
+Another field that got the address sees no request, as the phone checks the certificate before it sends anything. In a
+browser, without HTTPS, the app asks who is at the address before a request with the token, unless the live connection to
+the field has been heard in the last second, and ends the requests that are on their way at a break.
 
 ## Working on it
 

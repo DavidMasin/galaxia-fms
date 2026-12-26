@@ -46,7 +46,9 @@ type SocketConstructor = new (
 export class FieldClient {
   onSignedOut: () => void = () => undefined;
   // Without one, as while signing in, the client is for one request to an address that was just asked.
-  sameField: SameField | null = null;
+  private guard: SameField | null = null;
+  // Breaks off each request with a token that is on its way.
+  private underWay = new Set<() => void>();
 
   // cert is the hash of the field's certificate, or '' to talk to it without one.
   constructor(readonly host: string, readonly token: string | null, readonly cert: string) {}
@@ -62,38 +64,6 @@ export class FieldClient {
     }
   }
 
-  // Sends a request and reads the whole answer; a picture's text is base64.
-  private async exchange(
-    path: string, method: string, headers: Record<string, string>, body: string | undefined, timeoutMs: number,
-  ): Promise<Answer> {
-    // Passwords and invitations only ever go to these paths.
-    this.checkSecret(this.token !== null || path.startsWith('/api/v1/auth/'));
-    if (this.cert !== '' && fieldLink !== null) {
-      try {
-        return await fieldLink.request(this.host, this.cert, method, path, headers, body ?? null, timeoutMs);
-      } catch (error) {
-        this.sameField?.unsure();
-        const other = (error as { code?: string } | null)?.code === otherCertificateCode;
-        throw new FieldError(0, other ? t.errors.otherCertificate : t.errors.noAnswer, other);
-      }
-    }
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), timeoutMs);
-    try {
-      const response = await fetch(this.url + path, {
-        method, headers, body, signal: abort.signal, credentials: 'omit',
-      });
-      const type = response.headers.get('Content-Type') ?? '';
-      const text = type.startsWith('image/') ? await asBase64(await response.blob()) : await response.text();
-      return { status: response.status, type, text };
-    } catch {
-      this.sameField?.unsure();
-      throw new FieldError(0, t.errors.noAnswer);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   // Throws what the field says is wrong.
   private check({ status, text }: Answer): unknown {
     let answer: unknown;
@@ -104,19 +74,96 @@ export class FieldClient {
     }
     if (status < 200 || status > 299) {
       if (status === 401 && this.token !== null) {
-        this.onSignedOut();
+        this.refused();
       }
       throw new FieldError(status, errorText(status, answer));
     }
     return answer;
   }
 
-  private async mayTell(isStop = false): Promise<void> {
-    if (isStop && this.cert !== '') {
-      return; // Only the field itself has this certificate, so a stop need not wait for another question.
+  get sameField(): SameField | null {
+    return this.guard;
+  }
+
+  set sameField(guard: SameField | null) {
+    this.guard = guard;
+    if (guard !== null) {
+      guard.onBreak = () => this.underWay.forEach((breakOff) => breakOff());
     }
-    if (this.token !== null && this.sameField !== null && !(await this.sameField.mayTell(isStop))) {
+  }
+
+  private async mayTell(isStop: boolean): Promise<void> {
+    if (this.cert !== '') {
+      return; // Only the field itself has this certificate, so nobody else gets to see a request.
+    }
+    if (this.token !== null && this.guard !== null && !(await this.guard.mayTell(isStop))) {
       throw new FieldError(0, t.errors.otherField);
+    }
+  }
+
+  // Sends one request and reads its whole answer; a picture's text is base64. After timeoutMs it fails in any case, also
+  // if the phone's network does not let go of the request: a stop has to end in an answer or in NOT STOPPED.
+  private async send(
+    path: string, method: string, headers: Record<string, string>, body: string | undefined, timeoutMs: number,
+    isStop = false,
+  ): Promise<Answer> {
+    const abort = new AbortController();
+    let end: () => void = () => undefined;
+    const ended = new Promise<never>((_, reject) => {
+      end = () => {
+        reject(new Error('ended'));
+        abort.abort();
+      };
+    });
+    const timer = setTimeout(end, timeoutMs);
+    let brokenOff = false;
+    const breakOff = () => {
+      brokenOff = true;
+      end();
+    };
+    const exchange = async (): Promise<Answer> => {
+      // Passwords and invitations only ever go to these paths.
+      this.checkSecret(this.token !== null || path.startsWith('/api/v1/auth/'));
+      await this.mayTell(isStop);
+      if (abort.signal.aborted) {
+        throw new Error('ended');
+      }
+      if (this.cert !== '' && fieldLink !== null) {
+        return fieldLink.request(this.host, this.cert, method, path, headers, body ?? null, timeoutMs);
+      }
+      // A stop goes on after a break, as the field may still get it.
+      if (!isStop && this.token !== null) {
+        this.underWay.add(breakOff);
+      }
+      const response = await fetch(this.url + path, {
+        method, headers, body, signal: abort.signal, credentials: 'omit',
+      });
+      const type = response.headers.get('Content-Type') ?? '';
+      const text = type.startsWith('image/') ? await asBase64(await response.blob()) : await response.text();
+      return { status: response.status, type, text };
+    };
+    try {
+      return await Promise.race([exchange(), ended]);
+    } catch (error) {
+      if (error instanceof FieldError) {
+        throw error;
+      }
+      if (!brokenOff) {
+        this.underWay.delete(breakOff);
+        this.guard?.unsure();
+      }
+      const other = (error as { code?: string } | null)?.code === otherCertificateCode;
+      throw new FieldError(0, other ? t.errors.otherCertificate : t.errors.noAnswer, other);
+    } finally {
+      clearTimeout(timer);
+      this.underWay.delete(breakOff);
+    }
+  }
+
+  // Another field that got this address does not know the token either, and its word must not end this sign-in.
+  private async refused(): Promise<void> {
+    if (this.token !== null && (this.cert !== '' || this.guard === null || await this.guard.confirm().catch(() => false))) {
+      this.onSignedOut();
     }
   }
 
@@ -125,7 +172,6 @@ export class FieldClient {
   }
 
   async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
-    await this.mayTell(options.isStop);
     const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
     let body: string | undefined;
     if (options.form) {
@@ -137,8 +183,9 @@ export class FieldClient {
       body = JSON.stringify(options.body);
     }
 
-    const response = await this.exchange(
+    const response = await this.send(
       path, options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body, options.timeoutMs ?? 8000,
+      options.isStop,
     );
     const answer = this.check(response);
     if (answer === undefined && response.text !== '') {
@@ -158,8 +205,7 @@ export class FieldClient {
   // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
   // there is none can be shown, and the picture before stays until the next one is there.
   async picture(path: string): Promise<string> {
-    await this.mayTell();
-    const response = await this.exchange(path, 'GET', this.headers(), undefined, 8000);
+    const response = await this.send(path, 'GET', this.headers(), undefined, 8000);
     if (response.status !== 200 || !response.type.startsWith('image/')) {
       this.check(response);
       throw new FieldError(response.status, t.errors.notGalaxia);

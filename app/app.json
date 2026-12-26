@@ -42,6 +42,7 @@
       "expo-router",
       "expo-secure-store",
       "expo-sharing",
+      "./plugins/with-no-url-cache",
       [
         "expo-camera",
         {

@@ -108,6 +108,8 @@ class Sight:
     """One person, as one or more cameras see them at about the same time."""
     place: np.ndarray  # On the floor.
     views: list  # [(camera, points, scores)]
+    taken: float = 0.0  # When its pictures were taken, on average.
+    times: dict = field(default_factory=dict)  # Camera name -> when its picture was taken, where that is known.
     height: float = 1.72
     arms: tuple = field(default_factory=lambda: (Arm(), Arm()))
 
@@ -137,21 +139,26 @@ def body_height(camera, points, scores, place):
     return height if 1.2 < height < 2.2 else None
 
 
-def join_views(found, height=1.72):
-    """Joins the people that several cameras see. found: [(camera, points, scores)]."""
+def join_views(found, height=1.72, now=0.0, taken=None):
+    """Joins the people that several cameras see. found: [(camera, points, scores)]. taken: camera name -> when its
+    picture was taken; now for the others."""
     sights = []
     for camera, points, scores in found:
         place = standing_place(camera, points, scores, height)
         if place is None:
             continue
+        known = {camera.name: taken[camera.name]} if camera.name in (taken or {}) else {}
+        when = known.get(camera.name, now)
         near = [s for s in sights if np.linalg.norm(s.place - place) < 0.7 and
                 all(view[0].name != camera.name for view in s.views)]
         if near:
             sight = min(near, key=lambda s: np.linalg.norm(s.place - place))
             sight.place = (sight.place * len(sight.views) + place) / (len(sight.views) + 1)
+            sight.taken = (sight.taken * len(sight.views) + when) / (len(sight.views) + 1)
             sight.views.append((camera, points, scores))
+            sight.times.update(known)
         else:
-            sights.append(Sight(place, [(camera, points, scores)]))
+            sights.append(Sight(place, [(camera, points, scores)], when, known))
     return sights
 
 
@@ -310,20 +317,30 @@ def facing(views, height):
 class Person:
     """Someone followed from picture to picture."""
 
-    def __init__(self, number, now, place):
+    HOLD = 0.5  # Seconds that a camera's pictures wait for those that the other cameras took at the same time.
+
+    def __init__(self, number, now, place, taken=None):
         self.number, self.seen, self.place, self.speed = number, now, np.asarray(place, float), np.zeros(2)
+        self.taken = now if taken is None else taken  # When they were at that place: before now, as pictures come late.
         self.height, self.sight = 1.72, None
         self.ups = []  # [(time, how many hands are up)]
         self.answered = False  # What the raised hand says is done with. It counts again after it has come down.
+        self.views = {}  # Camera name -> [(when the picture was taken, the view in it)] of the last moment, where known.
+        self.paired = None  # When the pictures were taken that the arms were read from last.
         self.aims = []  # [(time, spot)] of the arm that points now.
         self.sure = True  # Whether the arm was measured by two cameras.
         self.used = False  # What the arm says now is done with. It counts again after it has come down.
 
     def update(self, now, sight):
-        passed = max(now - self.seen, 1e-3)
-        ahead = self.place + self.speed * passed
-        self.place = ahead + 0.6 * (sight.place - ahead)
-        self.speed = np.clip(self.speed + 0.25 * (sight.place - ahead) / max(passed, 0.05), -3, 3)
+        passed = sight.taken - self.taken
+        if passed >= 0:
+            ahead = self.place + self.speed * passed
+            self.place = ahead + 0.6 * (sight.place - ahead)
+            self.speed = np.clip(self.speed + 0.25 * (sight.place - ahead) / max(passed, 0.05), -3, 3)
+            self.taken = sight.taken
+        else:
+            # Another camera's picture, taken before the last one was: it says where they were then.
+            self.place = self.place + 0.6 * (sight.place - self.at(sight.taken))
         self.seen, self.sight = now, sight
         heights = [h for view in sight.views if (h := body_height(*view, sight.place)) is not None]
         if heights:
@@ -332,7 +349,7 @@ class Person:
         self.ups = [up for up in self.ups if now - up[0] < 2] + [(now, sum(arm.up for arm in sight.arms))]
         if len(self.ups) >= 4 and not any(count for _, count in self.ups[-4:]):
             self.answered = False
-        arms = [arm for arm in sight.arms if arm.points_at is not None]
+        arms = [arm for arm in self.pointing_arms(sight) or () if arm.points_at is not None]
         if len(arms) == 1:  # Both arms at once say nothing.
             self.aims.append((now, arms[0].points_at))
             self.sure = arms[0].sure
@@ -340,9 +357,41 @@ class Person:
         if not self.aims:
             self.used = False
 
+    def pointing_arms(self, sight):
+        """The arms by pictures that all cameras took at about the same time, however late each comes: one camera alone
+        has to guess how an arm points, and an arm that moves is somewhere else in every picture. So this waits for the
+        camera that is latest. Raised hands do not wait, as they stop the robot. None when there is nothing new."""
+        if not sight.views or len(sight.times) < len(sight.views):
+            return sight.arms
+        for view in sight.views:
+            self.views.setdefault(view[0].name, []).append((sight.times[view[0].name], view))
+        last = max(sight.times.values())
+        self.views = {name: those for name, all_those in self.views.items()
+                      if (those := [one for one in all_those if abs(last - one[0]) <= self.HOLD])}
+        if len(self.views) < 2:
+            return sight.arms
+        then = min(those[-1][0] for those in self.views.values())
+        pictures = [min(those, key=lambda one: abs(one[0] - then)) for those in self.views.values()]
+        times = [taken for taken, _ in pictures]
+        if times == self.paired:
+            return None
+        self.paired = times
+        # They have walked on a little between the pictures. A camera that moves along with them sees the same.
+        together = Sight(sight.place, [(camera.moved(self.pace * (last - taken)), points, scores)
+                                       for taken, (camera, points, scores) in pictures])
+        read_arms(together, self.height)
+        return together.arms
+
+    @property
+    def pace(self):
+        """Their speed, without the trembling of someone who stands."""
+        fast = np.linalg.norm(self.speed)
+        return self.speed * np.clip((fast - 0.15) / 0.25, 0, 1)
+
     def at(self, now):
-        """Where they are now, a little ahead of the last picture."""
-        return self.place + self.speed * min(max(now - self.seen, 0), 0.5)
+        """Where they should be now, ahead of the last picture, or where they were a moment before it. Somebody who stops
+        at once is not there yet or never will be, so the robot's distance to people goes by place too."""
+        return self.place + self.pace * np.clip(now - self.taken, -0.5, 0.5)
 
     def hand_up(self, now, hold=0.8):
         """One hand held up. A picture now and then in which it is missed does not matter."""
@@ -383,10 +432,11 @@ class People:
     def __init__(self):
         self.all, self.count = [], 0
 
-    def update(self, now, found):
-        """found: [(camera, points, scores)] from pictures taken at about this time."""
-        sights = join_views(found)
-        pairs = sorted(((np.linalg.norm(person.at(now) - sight.place), i, j) for i, person in enumerate(self.all)
+    def update(self, now, found, taken=None):
+        """found: [(camera, points, scores)] from pictures that came at about this time. taken: camera name -> when its
+        picture was taken, where that is known."""
+        sights = join_views(found, now=now, taken=taken)
+        pairs = sorted(((np.linalg.norm(person.at(sight.taken) - sight.place), i, j) for i, person in enumerate(self.all)
                         for j, sight in enumerate(sights)), key=lambda pair: pair[0])
         people, taken = set(), set()
         for distance, i, j in pairs:
@@ -399,7 +449,7 @@ class People:
         for j, sight in enumerate(sights):
             if j not in taken:
                 self.count += 1
-                person = Person(self.count, now, sight.place)
+                person = Person(self.count, now, sight.place, sight.taken)
                 person.update(now, sight)
                 self.all.append(person)
         self.all = [person for person in self.all if now - person.seen < 3]

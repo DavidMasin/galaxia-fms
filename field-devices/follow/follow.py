@@ -23,7 +23,7 @@ import drive
 import people
 from brain import Brain
 from robot import Things
-from view import Video, load_cameras
+from view import Times, Video, load_cameras
 
 HERE = pathlib.Path(__file__).parent
 PORT = 8794
@@ -63,7 +63,8 @@ class Program:
         self.brain.finder.cameras = {name: camera.position for name, camera in self.cameras.items()}
         models = HERE / "models"
         self.finder = people.BodyFinder(models / "people.onnx", models / "body.onnx", max(os.cpu_count() // 2, 2))
-        self.videos = {name: Video(name, self.settings["receiver"]) for name in self.cameras}
+        self.times = Times(self.settings["receiver"])
+        self.videos = {name: Video(name, self.settings["receiver"], self.times) for name in self.cameras}
         self.things = {}
         self.drawn = {}  # Camera -> its newest picture with what was found, as a JPEG.
         self.speed, self.velocity, self.voice = 0.0, (0, 0, 0), "off"
@@ -87,7 +88,7 @@ class Program:
                 time.sleep(0.002)
                 continue
             found, searches = [], {}
-            for name, (came, picture) in fresh.items():
+            for name, (came, picture, _) in fresh.items():
                 last[name] = came
                 size = (picture.shape[1], picture.shape[0])
                 camera = self.cameras[name].scaled(size)
@@ -99,8 +100,9 @@ class Program:
                                                 self.brain.driver.limits.radius)
             things = {name: search.result() for name, search in searches.items()}
             with self.lock:
-                self.brain.saw(max(came for came, _ in fresh.values()), found, things)
-            for name, (_, picture) in fresh.items():
+                self.brain.saw(max(came for came, *_ in fresh.values()), found, things,
+                               {name: taken for name, (came, _, taken) in fresh.items() if taken != came})
+            for name, (_, picture, _) in fresh.items():
                 if name in drawing and not drawing[name].done():
                     continue  # The page can miss a picture; the robot cannot wait for it.
                 if name in drawing:
@@ -200,11 +202,13 @@ class Program:
                 "robot": [*pose[0].tolist(), pose[1]] if pose else None,
                 "goal": goal.spot.tolist() if goal.spot is not None else None,
                 "area": brain.driver.area.tolist() if brain.driver.area is not None else None,
-                "people": [{"number": p.number, "place": p.at(now).tolist(), "leader": p.number == brain.leader}
+                "late": {name: round(late, 3) for name, late in brain.late.items()},
+                "people": [{"number": p.number, "place": p.at(now).tolist(), "speed": p.pace.tolist(),
+                            "leader": p.number == brain.leader}
                            for p in brain.people.all if now - p.seen < 1],
                 "things": [[*map(float, place), float(width)] for those in brain.things.values() for place, width, *_ in those],
                 "cameras": [{"name": name, "place": camera.position[:2].tolist(), "live": name in brain.pictures and
-                             now - brain.pictures[name] < 1} for name, camera in self.cameras.items()],
+                             now - brain.pictures[name] < 1, **looks(camera)} for name, camera in self.cameras.items()],
                 "log": brain.log[-8:], "spoken": self.spoken[-5:],
             }
 
@@ -237,6 +241,13 @@ class Program:
             self.map_path.write_text(json.dumps(checked_map(what["map"]), indent=2))
         else:
             raise ValueError("Unknown.")
+
+
+def looks(camera):
+    """Which way a camera looks over the floor, and how wide, both in radians, for the map."""
+    ahead = camera.rotation[:, 2]
+    return {"heading": round(math.atan2(ahead[1], ahead[0]), 3),
+            "fov": round(2 * math.atan(camera.size[0] / 2 / camera.focal), 3)}
 
 
 def check_area(corners):
@@ -346,6 +357,7 @@ def main():
     from link import Link
     address, _, port = (options.robot or program.settings["robot"]).partition(":")
     link = Link(address, int(port or 0))
+    program.times.start()
     for video in program.videos.values():
         video.start()
     program.listen()

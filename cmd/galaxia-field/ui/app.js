@@ -566,7 +566,7 @@ async function refreshInternetGuide() {
 
 // ---------------------------------------------------------------- Connections
 // Shared with the network map, which shows the same links on its things.
-const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", router: "📶", robot: "🤖", device: "🔌", phone: "📱" };
+const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", router: "📶", robot: "🤖", device: "🔌", phone: "📱", camera: "🎥" };
 const linkStates = {
   connected: { label: "Connected", level: "ok" },
   trying: { label: "Trying to connect", level: "trying" },

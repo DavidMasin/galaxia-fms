@@ -1,7 +1,21 @@
 # Where the cameras are
 
-Works out where the field cameras are relative to each other, which way each looks and how high it hangs, from boards
-with an AprilTag on each side. The cameras must not move afterwards; when one does, do it again.
+Works out where the field cameras are relative to each other, which way each looks and how high it hangs. The cameras must
+not move afterwards; when one does, do it again. The cameras page tells when one has moved.
+
+## The easy way
+
+Run `measure.bat` on the driver station PC. Its page, <http://localhost:8795>, says all the time what to
+do next: one person walks and stands still in a few places, and the same points of the floor are clicked in the pictures.
+It says out loud when a place is noted, shows how sure each camera's place is, and saves `person\positions.json`, which the
+follow program reads. What is collected is kept, so it can be closed and gone on with. Measure the cameras' heights and
+the distances between the lenses with a tape first; they make the result much better.
+
+The map on the internet gets new positions from Claude: say that they are there.
+
+## With tags
+
+More exact, from boards with an AprilTag on each side.
 
 1. **Tags.** FRC field tags (36h11, black square 165.1 mm) work up to about 7 m from the cameras. For further away, print
    [tags.pdf](tags.pdf) at 100 % (8 sheets of A4: cut along the dashed lines, 4 sheets make a side), 360 mm.
@@ -20,9 +34,9 @@ the board nearer to the cameras. A lens whose view across is known, such as `--f
 
 `python test_positions.py` tests it on a pretend field. It needs `pip install opencv-contrib-python-headless numpy scipy`.
 
-## Without tags
+## The easy way without its page
 
-`person.py` does it with one person instead: less exact, but a person is seen from much further away. Measure the
+`person.py` does what the page does. One person is less exact than tags, but is seen from much further away. Measure the
 distances from lens to lens and each camera's height first; they make it much better.
 
 1. `python person.py watch`, with nobody in view for 10 seconds.

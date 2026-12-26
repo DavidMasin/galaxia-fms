@@ -43,6 +43,8 @@ Page showing the logs of a single match for a single team.
         <div class="col-md-3">Radio link: receive {{printf "%.0f" .RxRateMbps.Average}} Mbit/s, transmit
           {{printf "%.0f" .TxRateMbps.Average}} Mbit/s</div>
         <div class="col-md-3">Signal to noise: lowest {{printf "%.0f" .SignalNoiseDb.Min}} dB</div>
+        {{else}}
+        <div class="col-md-3">Radio link: no data</div>
         {{end}}
       </div>
       {{if .Outages}}

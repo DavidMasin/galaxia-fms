@@ -1,6 +1,4 @@
 @echo off
-rem On the computer that Claude can reach: collects the cameras' pictures into Documents\field-cameras.
-title Galaxia field cameras: receiver
-start "" http://localhost:8791
-"%~dp0galaxia-camera.exe" receive -folder "%USERPROFILE%\Documents\field-cameras"
-pause
+rem Once, on the driver station PC, which gets the pictures of all cameras. From then on it starts by itself.
+title Galaxia field cameras
+"%~dp0galaxia-camera.exe" start -receive

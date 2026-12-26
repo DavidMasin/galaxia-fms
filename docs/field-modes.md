@@ -376,7 +376,8 @@ normal mode, when Galaxia is not running matches: pick a game (the built-in ones
 beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
 driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
-enable robots: the Driver Station does.
+enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
+the timer.
 
 ## Wireless field devices
 
@@ -524,6 +525,8 @@ see what let the field down and when:
   lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
   Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
   logged.
+- **Cameras** (only while Galaxia runs, as the app reads them from it): the camera program on the driver station PC,
+  and each camera, with the reason when one is off. The network map shows them too.
 - **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
 
 The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the
@@ -617,10 +620,17 @@ Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (
 field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080, so its robots and driver
 stations are pretend too: whether your Driver Station linked shows on Match Play at http://localhost:8080.
 
+With `galaxia-camera.exe` and `ffmpeg.exe` in the same folder, it also starts three simulated field cameras, with their
+page at http://localhost:8791, and with `galaxia-stream.exe` the stream program. To see the whole chain: on Match
+Play press **Load Test Match**, bypass the stations (Byp), press **Start Match**, call a foul on the referee panel, and
+after the match open **Run, Cameras** for its recording. Start in the simulated field app's practice timer records
+too. The recordings are in `simulation-cameras\recordings`. Do not start it on the driver station PC while the
+camera program runs there: both need the same port.
+
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,
 which adds 10.0.100.5 to the adapter the computer reaches the internet through (Windows asks for administrator
-once). The address lasts until Windows restarts and is never used for the computer's own traffic;
+once). `start-simulation.bat no-address` starts everything without it. The address lasts until Windows restarts and is never used for the computer's own traffic;
 `simulation-address.ps1 -Remove` takes it off sooner, and it should be off before this computer joins the real field
 network, where the FMS computer has it. With no robot, Rad and Rbt stay red and grey.
 

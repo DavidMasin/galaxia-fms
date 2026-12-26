@@ -58,6 +58,7 @@
     { name: "Field hardware", match: (item) => ["radio", "switch", "fms", "router"].includes(item.kind) },
     { name: "Robots", match: (item) => item.kind === "robot" },
     { name: "Field devices", match: (item) => item.kind === "device" || item.kind === "phone" },
+    { name: "Cameras", match: (item) => item.kind === "camera" },
   ];
 
   function render() {

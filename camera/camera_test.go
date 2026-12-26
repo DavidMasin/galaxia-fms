@@ -100,6 +100,11 @@ func TestReceiverRefuses(t *testing.T) {
 		{"no name", "POST", "/picture", "10.0.100.5", "x", good, http.StatusBadRequest},
 		{"no picture", "POST", "/picture?name=b", "10.0.100.5", "x", []byte("hello"), http.StatusBadRequest},
 		{"a huge picture", "POST", "/picture?name=b", "10.0.100.5", "x", testPicture(t, 5000), http.StatusBadRequest},
+		{"the internet's video", "POST", "/video?name=a", "8.8.8.8", "x", good, http.StatusForbidden},
+		{"the internet's report", "POST", "/computer", "8.8.8.8", "x", good, http.StatusForbidden},
+		{"a video under another's name", "POST", "/video?name=a", "10.0.100.6", "x", good, http.StatusUnsupportedMediaType},
+		{"a change from elsewhere", "POST", "/api/cameras/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
+		{"another site's change", "POST", "/api/cameras/a", "127.0.0.1", "evil.example", nil, http.StatusForbidden},
 		{"the internet", "POST", "/picture?name=b", "8.8.8.8", "x", good, http.StatusForbidden},
 		{"a name in use", "POST", "/picture?name=a", "10.0.100.6", "x", good, http.StatusConflict},
 		{"looking from elsewhere", "GET", "/picture/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
@@ -130,8 +135,8 @@ func TestParseDirectShow(t *testing.T) {
 		"[dshow @ 000001]   Alternative name \"@device_cm_4\"\r\n" +
 		"[in#0 @ 000002] Error opening input: Immediate exit requested\r\n"
 	assert.Equal(t, []Device{
-		{ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
-		{ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#1`, Name: "HD Webcam C270"},
+		{Kind: KindUSB, ID: `@device_pnp_\\?\usb#2`, Name: "HD Webcam C270"},
 	}, parseDirectShow(output))
 }
 
@@ -152,15 +157,15 @@ func TestInputArguments(t *testing.T) {
 		inputArguments("linux", "/dev/video0", true, true))
 }
 
-func box(kind, content string) []byte {
+func testBox(kind, content string) []byte {
 	return append(binary.BigEndian.AppendUint32(nil, uint32(8+len(content))), kind+content...)
 }
 
 func TestVideoStream(t *testing.T) {
 	stream := newVideoStream()
 	early := stream.watch()
-	start := append(box("ftyp", "a"), box("moov", "b")...)
-	first, second := append(box("moof", "1"), box("mdat", "one")...), append(box("moof", "2"), box("mdat", "two")...)
+	start := append(testBox("ftyp", "a"), testBox("moov", "b")...)
+	first, second := append(testBox("moof", "1"), testBox("mdat", "one")...), append(testBox("moof", "2"), testBox("mdat", "two")...)
 	assert.Nil(t, stream.readFrom(iotest.OneByteReader(bytes.NewReader(append(append([]byte{}, start...), first...)))))
 	late := stream.watch()
 	assert.Nil(t, stream.readFrom(bytes.NewReader(append(append([]byte{}, start...), second...))))
@@ -196,14 +201,14 @@ func TestReceiverPassesVideoOn(t *testing.T) {
 	reader, writer := io.Pipe()
 	ended := make(chan int)
 	go func() { ended <- post("/video?name=pi", "video/mp4", reader) }()
-	start := append(box("ftyp", "a"), box("moov", "b")...)
+	start := append(testBox("ftyp", "a"), testBox("moov", "b")...)
 	_, _ = writer.Write(start)
 	assert.Eventually(t, func() bool { return receiver.status().Cameras[0].Video }, time.Second, 5*time.Millisecond)
 	address, _ := url.Parse(server.URL)
 	response, err := http.Get("http://127.0.0.1:" + address.Port() + "/video/pi")
 	assert.Nil(t, err)
 	defer response.Body.Close()
-	piece := append(box("moof", "1"), box("mdat", "one")...)
+	piece := append(testBox("moof", "1"), testBox("mdat", "one")...)
 	_, _ = writer.Write(piece)
 	got := make([]byte, len(start)+len(piece))
 	_, err = io.ReadFull(response.Body, got)
@@ -212,4 +217,20 @@ func TestReceiverPassesVideoOn(t *testing.T) {
 	writer.Close()
 	assert.Equal(t, http.StatusNoContent, <-ended)
 	assert.False(t, receiver.status().Cameras[0].Video)
+}
+
+// FuzzVideo is about senders that send something else than a video: nothing may stop the program.
+func FuzzVideo(f *testing.F) {
+	video := &fragments{}
+	start, err := video.start(640, 480, testConfiguration)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(start)
+	f.Add(append(bytes.Clone(start), video.add([]frame{{}})...))
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		stream, times := newVideoStream(), pictureTimes{}
+		stream.each = func(piece []byte) { times.newest(piece) }
+		_ = stream.readFrom(bytes.NewReader(data))
+	})
 }

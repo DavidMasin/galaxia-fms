@@ -18,6 +18,7 @@ type videoStream struct {
 	start    []byte
 	watchers map[chan []byte]bool
 	ended    bool
+	each     func(piece []byte) // Sees every piece; may be nil.
 }
 
 func newVideoStream() *videoStream {
@@ -60,8 +61,14 @@ func (stream *videoStream) send(piece []byte) {
 		select {
 		case pieces <- piece:
 		default:
-			// A gap would break the video, so this one has to begin again.
+			// A gap would break the video, so this one has to begin again, at now: what still waits for it is old.
 			delete(stream.watchers, pieces)
+			for range len(pieces) {
+				select {
+				case <-pieces:
+				default:
+				}
+			}
 			close(pieces)
 		}
 	}
@@ -92,7 +99,7 @@ func (stream *videoStream) readFrom(source io.Reader) error {
 			return err
 		}
 		size, kind := binary.BigEndian.Uint32(header[:4]), string(header[4:])
-		if size < 8 || int(size)+len(piece) > maxBoxBytes {
+		if size < 8 || size > maxBoxBytes || int(size)+len(piece) > maxBoxBytes {
 			return errors.New("not a live video")
 		}
 		at := len(piece)
@@ -103,6 +110,9 @@ func (stream *videoStream) readFrom(source io.Reader) error {
 		}
 		if kind == "moov" && !started || kind == "mdat" && started {
 			started = true
+			if stream.each != nil {
+				stream.each(piece)
+			}
 			stream.send(piece)
 			piece = nil
 		}

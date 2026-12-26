@@ -28,6 +28,9 @@ Field electronics are plug-and-play:
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
 
+Cameras around the field show the field live on one page, record each match and can be streamed;
+[docs/cameras.md](docs/cameras.md) says which program is for what and how to start.
+
 A match starts with a countdown ("Drivers, behind the lines", 3, 2, 1, GO) that the audience display, the alliance
 station displays, field devices and lighting all count down to the same moment; robots are enabled at the end of
 it. A game says what is counted, and Setup → Settings → Game can shorten it or turn it off.

@@ -50,6 +50,8 @@ func eventStart(r *http.Request, current uint64) (uint64, error) {
 
 // apiEventsHandler returns the remembered events after a sequence number, for clients that poll.
 func (web *Web) apiEventsHandler(w http.ResponseWriter, r *http.Request) {
+	eventBus := web.arena.Bus
+	w = streamResponse(w) // Programs ask this all the time, and the bus needs no lock of the arena.
 	since, err := strconv.ParseUint(r.URL.Query().Get("since"), 10, 64)
 	if err != nil && r.URL.Query().Get("since") != "" {
 		writeJsonError(w, http.StatusBadRequest, "since must be an event sequence number")
@@ -62,7 +64,7 @@ func (web *Web) apiEventsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	events, complete := web.arena.Bus.Since(since, eventFilter(r))
+	events, complete := eventBus.Since(since, eventFilter(r))
 	more := len(events) > limit
 	if more {
 		events = events[:limit]
@@ -71,7 +73,7 @@ func (web *Web) apiEventsHandler(w http.ResponseWriter, r *http.Request) {
 		events = []bus.Event{}
 	}
 	writeJson(w, http.StatusOK, map[string]any{
-		"events": events, "complete": complete, "more": more, "lastSeq": web.arena.Bus.LastSeq(),
+		"events": events, "complete": complete, "more": more, "lastSeq": eventBus.LastSeq(),
 	})
 }
 

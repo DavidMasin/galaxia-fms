@@ -176,6 +176,20 @@ section h2 {
   opacity: 0.35;
 }
 
+/* Quieter than the fouls: it changes no score. */
+#markButton {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 10px;
+  border: 1px solid #6c757d;
+  border-radius: 12px;
+  background-color: #343a40;
+  font-size: 1.1rem;
+}
+#markButton:disabled {
+  opacity: 0.35;
+}
+
 #doneButton {
   width: 100%;
   min-height: 64px;

@@ -48,6 +48,9 @@ var apiRoutes = []apiRoute{
 	{"GET", "/api/v1/exports/{file}", func(web *Web) http.HandlerFunc { return web.apiExportHandler }},
 	{"GET", "/api/v1/journal", func(web *Web) http.HandlerFunc { return web.apiJournalHandler }},
 	{"GET", "/api/v1/journal/{day}", func(web *Web) http.HandlerFunc { return web.apiJournalDayHandler }},
+	{"GET", "/api/v1/cameras", func(web *Web) http.HandlerFunc { return web.apiCamerasHandler }},
+	{"POST", "/api/v1/cameras", func(web *Web) http.HandlerFunc { return web.apiCameraReportHandler }},
+	{"GET", "/api/v1/match_logs", func(web *Web) http.HandlerFunc { return web.apiMatchLogsHandler }},
 	{
 		"GET", "/api/v1/diagnostics/connection/{matchId}/{stationId}",
 		func(web *Web) http.HandlerFunc { return web.apiConnectionReportHandler },
@@ -64,7 +67,8 @@ var alreadyRegisteredApiRoutes = [][2]string{
 	{"PUT", "/api/v1/games/{id}"},
 }
 
-// addApiRoutes registers the version 1 API. Every operation in the table only reads, so while logins are needed each
+// addApiRoutes registers the version 1 API. Every operation in the table only reads, or takes a
+// report that changes nothing but what is shown, so while logins are needed each
 // needs a login or an API token of any role, unless it is public.
 func (web *Web) addApiRoutes(mux *routeMux) {
 	for _, route := range apiRoutes {

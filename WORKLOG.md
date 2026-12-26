@@ -3207,6 +3207,111 @@ degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm of
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
 
+## 2026-12-25: One page for the cameras, the map and the follow program
+
+David wants a better page for the cameras; until now the live view (8791), the follow page and the map (8794) were
+separate. The receiver's page now has them all: the cameras with one large and zoom, the live map with what each camera
+looks at, the follow program's messages and buttons with Stop always at the top, and looking back over the last two
+minutes on all cameras and the map at once. The receiver passes on only what the page needs from the follow program,
+which stays as it was, its own pages too; its status now also says which way each camera looks. The video goes over
+WebSockets (/live/<name>), because a browser opens only six ordinary requests to one address at a time and a seventh
+camera, or even the status, would have waited for ever. /view/<name> and /view/all are bare pages for OBS. Tests:
+camera_test.go, and the page in a browser with a pretend field's video, people and robot. Not tried yet: the real cameras,
+the real follow program, Windows.
+
+A camera that may have been moved has an amber bar on its picture and an amber ring on the map, and *Compare* shows the
+picture from before and the one of now in turn. With no camera yet the page says what to plug in and start. Tried with 16
+simulated cameras, at the size of a phone, and with the livestream program and a stand-in for OBS.
+
+Four programs around the cameras have a page each now. `camera/static/bar.js` is one bar for all of them, which links the
+pages and shows which run; a page takes it with one script line from port 8791. docs/cameras.md is the one guide on top of
+the others: what runs where, the first morning, what each warning means, and one name for each thing.
+
+The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
+under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
+
+A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
+program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
+there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
+tile and at the top, and from 3 seconds on the picture is hidden, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+
+## 2026-12-26: Cameras that are easy to add, start by themselves and recover
+
+David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one
+program (`galaxia-camera`) that is set up once in a page (localhost:8793): it starts at sign-in from its own folder,
+finds the receiver by a UDP question (only on 10.0.100.x without asking, and then always the same one by its ID), uses
+what is plugged in, and restarts what fails. A hung camera is back in about 6 seconds, before 23. New kinds: network
+cameras, the Raspberry Pi's own camera, simulated ones (`galaxia-camera demo`), and phones: they open a page by a QR
+code (HTTPS on 8796 with a certificate made on the spot, as browsers ask for it), which encodes H.264 itself. A Pi's
+card is made in one step (`card`), and the Pi watches its network, power and itself, as one had dropped off that day
+with no trace. The receiver remembers the cameras, with labels, and says why one is missing, also when it is Windows'
+own firewall; a camera whose picture shifts, or that turns up on another port, is to be checked, as the measured places
+hang on it. The receiver works out how late each video comes from the times in the video, as the computers' clocks
+differ (`late.go`), and a USB camera's exposure and focus can be locked (`controls*.go`). The positions are measured in
+a page (`positions/measure.py`). Tests: camera/*_test.go, positions/test_measure.py. The start, the restarts and the
+stop were tried on a Windows PC with a simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry
+Pi OS (ffmpeg's installing was not). Network cameras are found by ONVIF (`onvif.go`, tried with a stand-in only). The
+phone's page was tried in Chromium with its test camera. CI now has a Windows job for the packages with files of their
+own for Windows, which also opens the firewall for real, and an arm64 job that installs the Pi's program with systemd,
+kills it and goes back to the version from before (`pi/test_install.sh`). A Windows job starts, breaks, renews and ends
+the whole program there (`test_start.ps1`). A Pi's card can be protected (`pi/check.sh protect`, Raspberry Pi OS' own
+overlayroot), so that a pulled plug finds nothing half written; the settings are kept on its first partition.
+`TestBadDay` breaks the network and the receiver in every way at once. It showed that the video waited for a connection
+that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
+the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
+now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
+Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
+
+## 2026-12-26: the field cameras follow the match
+
+The camera program now follows the match in the FMS (`camera/fms.go`) and records every match from every camera
+(`recorder.go`, `mp4.go`, `recordings.go`), with a mark for every phase, score and foul. It asks the FMS twice a second and
+reports its cameras every 2 seconds, so the FMS needs no address of it, a restart of either heals by itself, and no
+picture leaves that computer. A video is the camera's own H.264 with a new table of contents, not encoded again. The
+recorder is one more watcher of the live video, dropped when it falls behind, so a stuck disk cannot slow the
+video that the follow program uses (tested).
+
+In the FMS: `GET` and `POST /api/v1/cameras`, the page Run, Cameras, a warning under Start Match when a camera is off,
+"Video" on Match Review, the events `camera.offline` and `camera.online`, and `robots` in `/api/v1/match`. In the field app: the
+cameras in Health and on the network map.
+
+In normal mode, where the FMS runs no matches, the field app's practice timer starts and ends the recordings
+(`practice.go`).
+
+A phone's video is saved the same way; when the phone is turned, a second file goes on (tried in Chromium with its test
+camera).
+
+A film's beginning is when its first picture was taken (`taken` in `recorder.go`, by `late.go`), so the cameras are in step
+and the marks are right also when a video comes late.
+
+"Mark this moment in the film" on the referee panel is the event `match.marked`; the camera program sets the mark 3 seconds
+earlier.
+
+The addresses that the camera program asks let go of the arena's lock before they read or write JSON, so the arena loop
+does not wait for them (`camera_load_test.go`).
+
+Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.
+
+## 2026-12-26: the film and the robots' match log on one time line
+
+The reviewer of the night's camera work proposed it: a click on the battery's graph should bring the film to that moment. The
+page is on the camera program (`camera/review.html`, `review.js`, at `/recordings/review`), as the films may be seen only
+on the driver station PC. So the logs come to the films: after a match the camera program asks the FMS's new
+`GET /api/v1/match_logs?from=&to=` (`web/api_match_logs.go`) and keeps the answer beside the films (`camera/robotlog.go`).
+It asks by time and not by match, so clips, recordings by hand and test matches have it too. A log's name has its start only
+to the second; the exact one is in the journal. The FMS's clock is compared with this computer's, as for the marks, and
+what it was during the match is kept with the recording.
+
+Found on the way: the connection report counted a driver station's whole count of lost packets as lost in the match's
+first half second when that count had begun before, as the FMS begins at 0. `LostPackets` in `diag/connection.go` now
+leaves out the first count after a break and more than can have been sent. The report also called the radio signal weak (0 dB)
+where no access point tells; now that is no data. It is not known whether David's Driver Station counts on between matches.
+
+Tried with three simulated cameras, a real FMS and a program that acts as six driver stations. A battery that fell, a
+connection that broke and an emergency stop were on the time line up to 0.4 s after they happened, as a log with a sample
+every half second has them. Not tried with a real robot, the real cameras or on Windows.
+
 ## 2026-12-26: The driver station app vanished, with an empty log
 
 On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by
@@ -3216,6 +3321,63 @@ holds a lock and returns its own list; the search for screens had the same fault
 before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
 app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
 does not run it.
+
+## 2026-12-26: The device MQTT broker closes without a race
+
+The race detector failed once in CI, in a test that had nothing to do with it. The MQTT library counts a connection only
+when its own goroutine runs, which can be while Close already waits for the count to reach zero: a data race, and at
+worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
+are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
+TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.
+
+Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 minutes). The library lists a listener's
+clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
+wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
+TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.
+
+## 2026-12-26: The FMS goes ahead of other programs on Windows
+
+With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal
+priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
+same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
+Windows PC with simulated cameras, with the priority set from outside; not on the field PC.
+
+## 2026-12-26: A page that had just connected could miss a message
+
+`HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
+score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
+The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.
+
+## 2026-12-26: The live map without the pictures' delay
+
+David found the live map laggy. The follow program counted a picture from when it came. Now `Times` in view.py takes
+`video_zero` from the camera program's `/cameras.json`, so each picture has the time it was taken. A person's place and
+speed go by that time, also with cameras that are not equally late, and the map draws them on to now (`Person.at`, and
+`map.html` between two answers). The robot's place uses the time too: what it learns for each camera (`Finder.lag`) is
+then only what the camera itself needs. Gestures, the stops and "is this camera still there" go by when pictures come,
+as before. In a browser, with somebody pretended who walks 1.2 m/s and pictures 0.25 s late, the dot was 0.02 m off
+instead of 0.49 m; when they stop at once it runs on by up to 0.6 m for half a second. Tried with simulated cameras
+only. For the robot's distance to people the last measured place counts too (`Brain.step`), as somebody who stops is not
+where the map shows them: tried with people who walk 1.5 m/s towards it or away and stop at once. Pictures taken more than
+a second ago are not used, and a camera that sends only such counts as silent, so the robot stands.
+
+Arms were read from the pictures that came together, and one camera alone guesses. Two computers' pictures never come
+together: half a picture apart, only 60% of pointings were read right in a simulation and 14% gave a wrong spot. Now
+`Person.pointing_arms` pairs pictures by when they were taken and waits for the latest camera, up to half a second: 99%
+or more right and none wrong, at every offset tried up to 0.2 s. Pairing each camera's newest picture instead gave more
+wrong spots while an arm still moved. Raised hands do not wait, as they stop the robot. Without the times all is as before.
+
+## 2026-12-26: The cameras page tested in a browser
+
+CI opens the cameras page in Google Chrome with simulated cameras (`camera/browser/`, Playwright). It checks that the
+video of each is on the screen and moves; that a camera whose program is ended by force shows as off, with the reason and
+without its last picture, and comes back by itself; that pausing stands still, goes to earlier moments and leads back to
+live; that a camera at a third of its speed is dimmed and marked with how late it is, hidden from about 3 seconds on and
+while it is started again, and back without a mark, with no mark on the others at any time; that Stop reaches the follow
+program, and says in red when it did not; and that Stop is refused from any other origin.
+The follow program is a stand-in that takes every order, so what is refused was refused by the receiver. Each check was seen
+to fail with that part of the page or the receiver broken on purpose. It found no fault in the page. Not covered: real
+cameras, the map, recordings, the stream, other browsers.
 
 ## 2026-12-26 (night): livestreaming the field cameras
 

@@ -3232,4 +3232,5 @@ overlayroot), so that a pulled plug finds nothing half written; the settings are
 that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
 the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
 now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
 Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.

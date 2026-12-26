@@ -49,7 +49,7 @@ jobs:
       - name: Find the newest OBS
         id: newest
         env:
-          WANTED: ${{ inputs.version }}
+          WANTED: 32.2.2 # TEMPORARY
         run: |
           $version = $env:WANTED
           if (-not $version) { $version = gh api repos/obsproject/obs-studio/releases/latest --jq .tag_name }

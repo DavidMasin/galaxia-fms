@@ -38,6 +38,7 @@ type accessField struct {
 	logins   int
 	headers  http.Header
 	robot    net.Listener
+	galaxia  *httptest.Server
 }
 
 func (field *accessField) Neighbors(context.Context) ([]Neighbor, error) {
@@ -115,9 +116,9 @@ func newAccessField(t *testing.T) (*accessField, *Controller, *LoginAccess) {
 	field.accounts["visitors"] = accessAccount{Username: "visitors", Role: "team", Team: 1690, Permissions: []string{permRobot}}
 	field.accounts["ours"] = accessAccount{Username: "ours", Role: "team", Team: 5987, Permissions: []string{permRobot}}
 	field.accounts["nobody"] = accessAccount{Username: "nobody", Role: "team", Permissions: []string{permRobot}}
-	galaxia := httptest.NewServer(field)
-	t.Cleanup(galaxia.Close)
-	profile.Fms.Url = galaxia.URL
+	field.galaxia = httptest.NewServer(field)
+	t.Cleanup(field.galaxia.Close)
+	profile.Fms.Url = field.galaxia.URL
 	var err error
 	field.robot, err = net.Listen("tcp4", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -147,6 +148,13 @@ func setMode(controller *Controller, mode string) {
 	controller.mutex.Lock()
 	defer controller.mutex.Unlock()
 	controller.state.Mode, controller.state.Checked = mode, time.Now()
+}
+
+// set changes what Galaxia knows. The app may still be asking in the background, such as when it signs a device out.
+func (field *accessField) set(change func()) {
+	field.mutex.Lock()
+	defer field.mutex.Unlock()
+	change()
 }
 
 func (field *accessField) moveAddress(access *LoginAccess, ip, mac string) {
@@ -272,10 +280,16 @@ func TestASignInEnds(t *testing.T) {
 		"another device at the address": func(field *accessField, access *LoginAccess, _ string) {
 			field.moveAddress(access, accessPhone, "7a:99:99:99:99:99")
 		},
-		"signed out in Galaxia": func(field *accessField, _ *LoginAccess, _ string) { field.tokens = map[string]string{} },
-		"the account is gone":   func(field *accessField, _ *LoginAccess, _ string) { delete(field.accounts, "dana") },
+		"signed out in Galaxia": func(field *accessField, _ *LoginAccess, _ string) {
+			field.set(func() { field.tokens = map[string]string{} })
+		},
+		"the account is gone": func(field *accessField, _ *LoginAccess, _ string) {
+			field.set(func() { delete(field.accounts, "dana") })
+		},
 		"the permission is gone": func(field *accessField, _ *LoginAccess, _ string) {
-			field.accounts["dana"] = accessAccount{Username: "dana", Permissions: []string{"view"}}
+			field.set(func() {
+				field.accounts["dana"] = accessAccount{Username: "dana", Permissions: []string{"view"}}
+			})
 		},
 		"the field signs it out": func(_ *accessField, access *LoginAccess, _ string) {
 			_, err := access.Change(context.Background(), AccessRequest{Action: "signout", Address: accessPhone})
@@ -613,10 +627,14 @@ func TestWhoMayChangeTheField(t *testing.T) {
 	// Signed in to Galaxia itself, with access by login off.
 	controller.Profile.Access.On = false
 	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
-	field.devices = []galaxiaDevice{{accessAccount: field.accounts["tech"], Address: accessLaptop, LastSeenAt: time.Now()}}
+	field.set(func() {
+		field.devices = []galaxiaDevice{
+			{accessAccount: field.accounts["tech"], Address: accessLaptop, LastSeenAt: time.Now()},
+		}
+	})
 	assert.True(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	// The request's own proof: the cookie or token of an account that may, from any address.
-	field.tokens["browser"], field.tokens["other"] = "tech", "dana"
+	field.set(func() { field.tokens["browser"], field.tokens["other"] = "tech", "dana" })
 	assert.True(t, access.MayChangeField(ctx, accessPhone, "session_token=browser", ""))
 	assert.True(t, access.MayChangeField(ctx, accessPhone, "", "Bearer browser"))
 	assert.False(t, access.MayChangeField(ctx, accessPhone, "session_token=other", ""))
@@ -630,11 +648,11 @@ func TestWhoMayChangeTheField(t *testing.T) {
 	assert.True(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 	// Nor does an old sighting that this app did not see the device for itself.
 	access.paired = map[string]pairedDevice{}
-	field.devices[0].LastSeenAt = time.Now().Add(-time.Minute)
+	field.set(func() { field.devices[0].LastSeenAt = time.Now().Add(-time.Minute) })
 	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
-	field.devices[0].LastSeenAt = time.Now().Add(-time.Hour)
+	field.set(func() { field.devices[0].LastSeenAt = time.Now().Add(-time.Hour) })
 	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
-	controller.Profile.Fms.Url = "http://127.0.0.1:1"
+	field.galaxia.Close()
 	assert.False(t, access.MayChangeField(ctx, accessLaptop, "", ""))
 
 	// Allowed on the panel, which keeps what the map says of the computer otherwise.

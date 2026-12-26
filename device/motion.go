@@ -357,6 +357,16 @@ func (m *Manager) HoldMoving(ref ChannelRef, level float64) error {
 	return nil
 }
 
+// MotionBlocked says why a moving part that is asked to move is kept still, or "" if it is not or moves nothing.
+func (m *Manager) MotionBlocked(ref ChannelRef) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if state := m.motion.state[ref]; state != nil {
+		return state.blocked
+	}
+	return ""
+}
+
 // MovingParts returns every moving part, ordered by device and channel.
 func (m *Manager) MovingParts() []MovingPartStatus {
 	m.mu.Lock()

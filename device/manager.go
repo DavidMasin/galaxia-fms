@@ -89,6 +89,7 @@ type Manager struct {
 	errorsLogged  map[string]bool
 	plc           plcState
 	motion        motion
+	watch         inputWatch
 	work          deferredWork
 }
 

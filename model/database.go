@@ -26,6 +26,7 @@ type Database struct {
 	bolt                 *bbolt.DB
 	allianceTable        *table[Alliance]
 	apiTokenTable        *table[ApiToken]
+	automationSetTable   *table[AutomationSet]
 	awardTable           *table[Award]
 	bindingSetTable      *table[BindingSet]
 	deviceTable          *table[Device]
@@ -66,6 +67,9 @@ func OpenDatabase(filename string) (*Database, error) {
 		return nil, err
 	}
 	if database.apiTokenTable, err = newTable[ApiToken](&database); err != nil {
+		return nil, err
+	}
+	if database.automationSetTable, err = newTable[AutomationSet](&database); err != nil {
 		return nil, err
 	}
 	if database.awardTable, err = newTable[Award](&database); err != nil {

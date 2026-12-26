@@ -58,7 +58,7 @@ $(function () {
     }
     if (notes.lock) {
       line("warning", "Moving parts are kept still: " + notes.lock.reason + ".",
-        may.run && !notes.lock.active ? "Let them move" : "", function () { post("field_control/moving/allow"); });
+        may.run && !notes.lock.active ? "Let them move" : "", function () { post("device-motion/allow"); });
     }
     if (status.matchState === "pre_match" || status.matchState === "countdown") {
       notes.checks.forEach(function (check) {

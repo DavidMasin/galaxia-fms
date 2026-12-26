@@ -46,7 +46,6 @@ func TestDeviceApi(t *testing.T) {
 	model.BaseDir = t.TempDir()
 	defer func() { model.BaseDir = oldBaseDir }()
 	goal := connectGoal(t, web, "goal")
-	require.Nil(t, web.arena.Devices.AllowMotion())
 
 	call := func(status int, method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -75,6 +74,7 @@ func TestDeviceApi(t *testing.T) {
 
 	call(200, "GET", "/api/v1/devices", "")
 	call(404, "GET", "/api/v1/devices/nobody", "")
+	call(200, "POST", "/api/v1/device-motion/stop", "")
 	call(400, "POST", "/api/v1/devices/goal/identify", "")
 	assert.Equal(t, model.DeviceApproved, deviceOf(call(200, "POST", "/api/v1/devices/goal/approve", "")).State)
 	call(200, "POST", "/api/v1/devices/goal/identify", "")
@@ -101,13 +101,17 @@ func TestDeviceApi(t *testing.T) {
 	call(400, "PUT", beam+"job", `{"job":"nonsense"}`)
 	call(200, "GET", "/api/v1/devices", "")
 
-	call(200, "POST", "/api/v1/device-check", `{}`)
 	require.Nil(t, goal.SetInput("beam", 0))
+	call(200, "POST", "/api/v1/device-check", `{}`)
 	require.Nil(t, goal.SetInput("beam", 1))
 	assert.Equal(t, device.CheckHalf, deviceOf(call(200, "GET", "/api/v1/devices/goal", "")).Channels[0].Checking)
 	call(200, "POST", lamp+"show", "")
 	call(400, "POST", gate+"show", "")
 	call(200, "POST", lamp+"checked", `{"ok":true}`)
+	call(400, "POST", gate+"move", `{"level":1}`)
+	call(204, "POST", gate+"move", `{"level":0}`)
+	assert.Contains(t, call(200, "GET", "/api/v1/devices", "").Body.String(), "Galaxia has just started")
+	assert.Contains(t, call(200, "POST", "/api/v1/device-motion/allow", "").Body.String(), `"lock":null`)
 	call(204, "POST", gate+"move", `{"level":1}`)
 	assert.Equal(t, 1.0, *goal.Output("gate").V)
 	call(204, "POST", gate+"move", `{"level":0}`)
@@ -160,18 +164,22 @@ func TestDeviceApi(t *testing.T) {
 	call(404, "DELETE", "/api/v1/devices/spare", "")
 }
 
-// Setting up devices needs an admin; looking at them needs any login; only the boards' own downloads need none.
+// Setting up devices needs the devices permission, which a technician has; looking at them needs any login; only the boards' own downloads need none.
 func TestDeviceApiNeedsALogin(t *testing.T) {
 	web := setupTestWeb(t)
 	description := loadApiDescription(t)
 	web.arena.EventSettings.AdminPassword = "the admin password"
 	_, token, err := web.arena.Database.CreateApiToken("Reader", model.RoleReadOnly)
 	require.Nil(t, err)
+	_, technician, err := web.arena.Database.CreateApiToken("Technician", model.RoleTechnician)
+	require.Nil(t, err)
 	fill := strings.NewReplacer("{id}", "goal", "{channel}", "beam", "{new}", "spare", "{file}", "a.bin")
 	for _, route := range deviceApiRoutes {
 		label := fmt.Sprintf("%s %s", route.method, route.path)
 		nobody := web.request(route.method, fill.Replace(route.path), "{}", nil)
 		reader := web.request(route.method, fill.Replace(route.path), "{}", bearer(token))
+		allowed := web.request(route.method, fill.Replace(route.path), "{}", bearer(technician))
+		assert.NotContains(t, []int{401, 403}, allowed.Code, label)
 		description.check(t, route.method, route.path, nobody)
 		description.check(t, route.method, route.path, reader)
 		switch route.method + " " + route.path {

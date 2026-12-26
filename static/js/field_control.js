@@ -10,7 +10,7 @@ $(function () {
   };
   const api = "/api/v1/";
   let status = null;
-  let may = {run: false, stop: false, rehearse: false, manage: false};
+  let may = {run: false, stop: false, signal: false, rehearse: false, manage: false};
   let holding = null;
 
   const post = function (path, body) {
@@ -29,6 +29,11 @@ $(function () {
     }
   };
 
+  const moveUrl = function (output) {
+    const parts = output.split("/").map(encodeURIComponent);
+    return api + "devices/" + parts[0] + "/channels/" + parts[1] + "/move";
+  };
+
   const letGo = function () {
     if (holding === null) {
       return;
@@ -39,7 +44,7 @@ $(function () {
     held.button.removeClass("holding");
     // After whatever is still on its way, so that the last word is to stop.
     held.last.finally(function () {
-      DevicePages.post(api + "field_control/moving/hold", {output: held.output, level: 0}).catch(function () {});
+      DevicePages.post(moveUrl(held.output), {level: 0}).catch(function () {});
     });
   };
 
@@ -51,7 +56,7 @@ $(function () {
         return;
       }
       held.busy = true;
-      held.last = DevicePages.post(api + "field_control/moving/hold", {output: output, level: 1}).then(function () {
+      held.last = DevicePages.post(moveUrl(output), {level: 1}).then(function () {
         held.busy = false;
       }, function (error) {
         held.busy = false;
@@ -191,7 +196,7 @@ $(function () {
         signal === "field_reset" && status.safeToEnter);
     });
     $(".may-stop").prop("disabled", !may.stop);
-    $(".signal").prop("disabled", !may.run);
+    $(".signal").prop("disabled", !may.signal);
     $("#rehearse").toggleClass("d-none", !may.rehearse);
     $("#setUp").toggleClass("d-none", !may.manage);
   };
@@ -208,8 +213,8 @@ $(function () {
     }
   };
 
-  $("#stopMoving").on("click", function () { letGo(); post("field_control/moving/stop"); });
-  $("#allowMoving").on("click", function () { post("field_control/moving/allow"); });
+  $("#stopMoving").on("click", function () { letGo(); post("device-motion/stop"); });
+  $("#allowMoving").on("click", function () { post("device-motion/allow"); });
   $("#pauseAll").on("click", function () { post(status.paused ? "automations/resume" : "automations/pause"); });
   $("#outputsOff").on("click", function () { post("field_control/outputs", {off: !status.outputsOff}); });
   $(".signal").on("click", function () { post("field_control/signal", {signal: $(this).data("signal")}); });

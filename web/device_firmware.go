@@ -1,4 +1,4 @@
-// Firmware files for field devices: an admin puts a file here once, and any connected board that can update itself
+// Firmware files for field devices: a person puts a file here once, and any connected board that can update itself
 // over the network fetches it from the FMS. The files live in the firmware folder beside the database.
 
 package web
@@ -133,6 +133,7 @@ func (web *Web) firmwarePutHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusInternalServerError, "the file could not be stored: "+err.Error())
 		return
 	}
+	web.arena.Do(func() { web.audit(r, "devices.firmware", "stored "+name, nil) })
 	version, project := readFirmwareDescription(data)
 	writeJson(w, http.StatusOK, firmwareFile{
 		Name: name, Size: int64(len(data)), Added: time.Now().UTC(), Version: version, Project: project,
@@ -150,6 +151,7 @@ func (web *Web) firmwareDeleteHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusNotFound, "there is no such firmware file")
 		return
 	}
+	web.arena.Do(func() { web.audit(r, "devices.firmware", "removed "+r.PathValue("file"), nil) })
 	w.WriteHeader(http.StatusNoContent)
 }
 

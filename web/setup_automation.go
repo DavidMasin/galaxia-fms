@@ -431,6 +431,7 @@ func (web *Web) fieldControlWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	may := map[string]bool{
 		"run": web.requestMay(r, runFieldPermissions...), "stop": web.requestMay(r, stopFieldPermissions...),
 		"rehearse": web.requestMay(r, model.PermRunMatches), "manage": web.requestMay(r, model.PermDevices),
+		"signal": web.requestMay(r, model.PermRunMatches, model.PermReferee, model.PermDevices),
 	}
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {

@@ -241,8 +241,6 @@ func NewArena(dbPath string) (*Arena, error) {
 	}
 	arena.newLighting()
 	arena.newAutomation()
-	// Nothing moves by itself because the FMS was started: a person looks at the field and allows it.
-	arena.Devices.StopMotion("the FMS has just started")
 	arena.newWebhooks()
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()

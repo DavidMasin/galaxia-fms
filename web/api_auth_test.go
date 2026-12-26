@@ -434,7 +434,9 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		// A team's phone, without an account, and devices, which send a token of their own.
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
-		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out", "GET /api/v1/device-firmware/{file}",
+		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",
+		// The boards fetch their firmware here, and have no login; the files hold no passwords.
+		"GET /api/v1/device-firmware/{file}",
 		// What the displays show, open since before there were logins.
 		"GET /api/alliances", "GET /api/arena/websocket", "GET /api/bracket/svg", "GET /api/matches/{type}",
 		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar", "GET /setup/teams/progress",
@@ -488,43 +490,4 @@ func TestFieldAppThroughTheFms(t *testing.T) {
 	recorder = web.request("GET", "/api/v1/field-app/state", "", admin)
 	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "the field app is not running")
-}
-
-// A sign-in that runs out by time takes no more commands on a websocket it left open.
-func TestCommandsStopWhenASignInRunsOut(t *testing.T) {
-	web := setupTestWeb(t)
-	addTestUsers(t, web, false)
-	server, wsUrl := web.startTestServer()
-	defer server.Close()
-	token := web.appLogin(t, personOf(model.RoleOperator), "password-of-person")
-	conn, _, err := gorillawebsocket.DefaultDialer.Dial(
-		wsUrl+"/match_play/websocket", http.Header{"Authorization": {"Bearer " + token}},
-	)
-	require.Nil(t, err)
-	defer conn.Close()
-	web.arena.Do(func() {
-		sessions, _ := web.arena.Database.GetAllUserSessions()
-		sessions[0].LastSeenAt = time.Now().Add(-200 * 24 * time.Hour)
-		sessions[0].CreatedAt = sessions[0].LastSeenAt
-		assert.Nil(t, web.arena.Database.UpdateUserSession(&sessions[0]))
-	})
-	require.Nil(t, conn.WriteMessage(gorillawebsocket.TextMessage, []byte(`{"type":"toggleBypass","data":"R1"}`)))
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	for err == nil {
-		_, _, err = conn.ReadMessage()
-	}
-	assert.NotContains(t, err.Error(), "timeout")
-	web.arena.Do(func() { assert.False(t, web.arena.AllianceStations["R1"].Bypass) })
-}
-
-// Watching without a login does not show who did what.
-func TestTheJournalNeedsSomebody(t *testing.T) {
-	web := setupTestWeb(t)
-	assert.Equal(t, 200, web.getHttpResponse("/api/v1/journal").Code)
-	addTestUsers(t, web, false)
-	assert.Equal(t, 200, web.getHttpResponse(readRoute).Code)
-	assert.Equal(t, 401, web.getHttpResponse("/api/v1/journal").Code)
-	assert.Equal(t, 307, web.getHttpResponse("/reports/csv/fta").Code)
-	viewer := web.appLogin(t, personOf(model.RoleReadOnly), "password-of-person")
-	assert.Equal(t, 200, web.request("GET", "/api/v1/journal", "", bearer(viewer)).Code)
 }

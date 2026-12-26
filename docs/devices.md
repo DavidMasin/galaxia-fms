@@ -403,7 +403,7 @@ MQTT. It reads commands from standard input:
 - `hb on|off`;
 - `status`, `help` and `quit`.
 
-The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`, admin only;
+The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`;
 `/api/v1/devices/{id}/...` with a device's own token belongs to the devices ([HTTP](#http)), and the rest of
 `/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
 while any fault is latched, with a button that clears the faults of devices that are back.
@@ -416,7 +416,8 @@ Field actions (added):
 ## Field electronics
 
 **Setup → Field electronics** (`/setup/electronics`) is where a device is added and looked after, on a computer or a
-phone. It needs the admin login. It writes the same bindings and fixtures as the Bindings and Lighting pages, so
+phone. It needs an account that may set up devices: an admin or a technician
+([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
 whatever is set up here can be refined there.
 
 **Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
@@ -438,7 +439,7 @@ ordinary button works, with a warning: only a [safety channel](#safety) notices 
 
 **Health** is one sentence for each problem and what to do about it: gone, a cut stop circuit, weak Wi-Fi (under
 -75 dBm), a low battery (under 20 %), connections that keep dropping (3 in half an hour), restarts and their reason
-(2 in half an hour), an input that has not let go for 2 minutes, a part without a job, a part not checked. The device
+(2 in half an hour), an input that has not let go for 2 minutes, a part without a job, a part not checked. A stop that nobody has tried counts as a problem to look at. The device
 says the rest in its status message, all optional:
 
 | Field in `status` | Notes |
@@ -448,9 +449,9 @@ says the rest in its status message, all optional:
 | `update` | How a firmware update is going, in words, during one and after one that failed |
 
 **The field check** walks past every part before an event. An input is ticked off when it has been seen to change both
-ways; an output is shown for 4 seconds and the person says whether it was right. Parts that move are not run by the
-check. While it runs, start and other field buttons do nothing; **stops and aborts always work**. It ends when a match
-begins, when the page is left, or after 10 minutes without a sign of life.
+ways; an output is shown for 4 seconds and the person says whether it was right. A part that moves does so only while
+its button on the page is held. While the check runs, start and other field buttons do nothing; **stops and aborts
+always work**. It ends when a match begins, when the page is left, or after 10 minutes without a sign of life.
 
 **Replacing a broken device**: connect the new one, open the old one and choose **Replace**. The new device takes the
 name, place, jobs and lights, and the old one is forgotten; it is refused if a part has no equal on the new one. A part
@@ -477,7 +478,7 @@ beside the FMS, not in its backups.
 ### For apps
 
 `GET /api/v1/devices` lists the devices with their health, parts and jobs for any login; everything that changes
-something needs the admin login. Approving, blinking, jobs, showing, checking, copying, replacing and firmware all have
+something needs an account that may set up devices. Approving, blinking, jobs, showing, checking, copying, replacing and firmware all have
 an address, described in [openapi.yaml](openapi.yaml).
 
 ## Bindings
@@ -777,7 +778,8 @@ automation or a person's button.
 A moving part is kept still:
 
 - while an emergency stop, the field stop or a stop device's fault is active, and after an aborted match. **It stays
-  still until a person presses "Allow moving parts"**, and even then a command that was in force has to be given anew;
+  still until a person presses "Let them move" on the Field electronics page**, and even then a command that was in force has to be given anew;
+- after each start of the FMS, until a person lets it move in the same way;
 - outside a match, unless it is set to move at any time. A person holding its button may move it between matches;
 - while the field is marked safe to enter;
 - after its longest time without a break (`max_on_ms`, 10 seconds if nobody says otherwise), until it is let go of;
@@ -800,7 +802,7 @@ On the wire:
 - A command that moves something is never retained, and never sent to a device because it connects. A board must start
   with its moving outputs off.
 - Turning a part off clears the output (an empty message).
-- A part set to **hold** when it must stop (a servo, whose 0 is a position) stays at its level, gets no `ttl` and no
+- A part set to **hold** when it must stop (a servo, whose 0 is a position; only a `pwm` output can be) stays at its level, gets no `ttl` and no
   longest time, and is sent a command only when it changes.
 - An output of the type `digital`, `relay` or `pwm` that people marked, on a device that does not say `moving` itself,
   is guarded by the FMS but has no timeout of its own. The pages say so.

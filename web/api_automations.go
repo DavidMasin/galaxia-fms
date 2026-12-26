@@ -1,9 +1,9 @@
 // What the field does by itself, for the Field control page and the phone app: how everything stands, starting and
-// ending automations, pausing them, moving parts, field checks and the signals to people around the field. Setting
-// automations up is in setup_automation.go.
+// ending automations, pausing them, switching every output off, field checks and the signals to people around the field.
+// Moving parts by hand is in api_devices.go, and setting automations up in setup_automation.go.
 //
-// Whoever works at the field may stop things; letting things move or start needs somebody who runs matches, a referee or
-// a field technician. Nothing here is a stop button: those work without any of this (device/motion.go, field/arena.go).
+// Whoever works at the field may stop things; letting things move or start needs somebody who runs matches or a
+// field technician. Nothing here is a stop button: those work without any of this (device/motion.go, field/arena.go).
 
 package web
 
@@ -11,12 +11,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
-	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"io"
 	"mime"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -43,9 +41,6 @@ var automationApiRoutes = []apiRoute{
 		"POST", "/api/v1/automations/{id}/off",
 		func(web *Web) http.HandlerFunc { return web.apiAutomationSwitchHandler(true) },
 	},
-	{"POST", "/api/v1/field_control/moving/stop", func(web *Web) http.HandlerFunc { return web.apiMovingStopHandler }},
-	{"POST", "/api/v1/field_control/moving/allow", func(web *Web) http.HandlerFunc { return web.apiMovingAllowHandler }},
-	{"POST", "/api/v1/field_control/moving/hold", func(web *Web) http.HandlerFunc { return web.apiMovingHoldHandler }},
 	{"POST", "/api/v1/field_control/outputs", func(web *Web) http.HandlerFunc { return web.apiOutputsOffHandler }},
 	{"POST", "/api/v1/field_control/signal", func(web *Web) http.HandlerFunc { return web.apiFieldSignalHandler }},
 	{"POST", "/api/v1/field_control/dismiss", func(web *Web) http.HandlerFunc { return web.apiNoticeDismissHandler }},
@@ -103,8 +98,8 @@ func (web *Web) fieldControlStatus() fieldControlStatus {
 // Who may start things on the field and let them move, who may stop them, which is more people, and who may change what
 // happens by itself.
 var (
-	runFieldPermissions  = []model.Permission{model.PermRunMatches, model.PermReferee, model.PermDevices}
-	stopFieldPermissions = append([]model.Permission{model.PermStop, model.PermScore}, runFieldPermissions...)
+	runFieldPermissions  = []model.Permission{model.PermRunMatches, model.PermDevices}
+	stopFieldPermissions = append([]model.Permission{model.PermStop}, runFieldPermissions...)
 )
 
 func (web *Web) mayRunField(w http.ResponseWriter, r *http.Request) bool {
@@ -189,7 +184,8 @@ func (web *Web) apiAutomationsPauseHandler(w http.ResponseWriter, r *http.Reques
 
 func (web *Web) apiAutomationsResumeHandler(w http.ResponseWriter, r *http.Request) {
 	if web.mayRunField(w, r) {
-		web.writeDone(w, r, "automation.resume", "", web.arena.Automation.SetPaused(web.arena.Game, false, web.requestName(r)))
+		err := web.arena.Automation.SetPaused(web.arena.Game, false, web.requestName(r))
+		web.writeDone(w, r, "automation.resume", "", err)
 	}
 }
 
@@ -222,60 +218,6 @@ func (web *Web) apiAutomationSwitchHandler(off bool) http.HandlerFunc {
 	}
 }
 
-func (web *Web) apiMovingStopHandler(w http.ResponseWriter, r *http.Request) {
-	if web.mayStopField(w, r) {
-		by := web.requestName(r)
-		web.arena.Devices.StopMotion(by + " stopped them")
-		web.arena.Automation.NotePerson(by + " stopped every moving part")
-		web.writeDone(w, r, "field_control.stop_moving", "", nil)
-	}
-}
-
-func (web *Web) apiMovingAllowHandler(w http.ResponseWriter, r *http.Request) {
-	if web.mayRunField(w, r) {
-		err := web.arena.Devices.AllowMotion()
-		if err == nil {
-			web.arena.Automation.NotePerson(web.requestName(r) + " let the moving parts move again")
-		}
-		web.writeDone(w, r, "field_control.allow_moving", "", err)
-	}
-}
-
-// Moves a part while a person holds its button: sent again every quarter of a second, and with level 0 to let go.
-// The part stops by itself when the messages stop, so a phone that loses the Wi-Fi leaves nothing moving.
-func (web *Web) apiMovingHoldHandler(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		Output string  `json:"output"`
-		Level  float64 `json:"level"`
-	}
-	if !readApiRequest(w, r, &request) {
-		return
-	}
-	// Letting go is stopping, which more people may do.
-	if request.Level <= 0 && !web.mayStopField(w, r) || request.Level > 0 && !web.mayRunField(w, r) {
-		return
-	}
-	ref, err := automation.ParseRef(request.Output)
-	if err != nil {
-		writeJsonError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	was := slices.ContainsFunc(web.arena.Devices.MovingParts(), func(part device.MovingPartStatus) bool {
-		return part.Held && part.Device == ref.Device && part.Channel == ref.Channel
-	})
-	err = web.arena.Devices.HoldMoving(ref, request.Level)
-	if was || request.Level <= 0 {
-		web.notAudited(r) // The same press goes on, or ends.
-	} else {
-		web.audit(r, "field_control.move", request.Output, err)
-	}
-	if err != nil {
-		writeJsonError(w, http.StatusConflict, err.Error())
-		return
-	}
-	writeJson(w, http.StatusOK, map[string]any{"output": request.Output, "level": request.Level})
-}
-
 func (web *Web) apiOutputsOffHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Off *bool `json:"off"`
@@ -304,7 +246,9 @@ func (web *Web) apiFieldSignalHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Signal string `json:"signal"`
 	}
-	if !web.mayRunField(w, r) || !readApiRequest(w, r, &request) {
+	// Referees call people onto the field from their panel too.
+	if !web.userMay(w, r, model.PermRunMatches, model.PermReferee, model.PermDevices) ||
+		!readApiRequest(w, r, &request) {
 		return
 	}
 	web.writeDone(w, r, "field_control.signal", request.Signal, web.arena.SignalField(request.Signal))

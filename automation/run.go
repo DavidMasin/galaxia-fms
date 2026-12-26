@@ -99,6 +99,19 @@ func (t *tick) run() {
 	}
 	t.takeFieldEvents()
 
+	lock := ""
+	if state := e.devices.MotionLock(); state != nil {
+		lock = state.Reason
+	}
+	if lock != e.lastLock && len(e.devices.MovingParts()) > 0 {
+		if lock != "" {
+			e.note(LogPerson, nil, "Every moving part is kept still: "+lock, t.snapshot)
+		} else {
+			e.note(LogPerson, nil, "The moving parts may move again", t.snapshot)
+		}
+	}
+	e.lastLock = lock
+
 	aborted := slices.Contains(t.events, device.EventMatchAbort)
 	if t.info.Stop != "" || aborted || e.paused {
 		reason := t.info.Stop

@@ -68,6 +68,7 @@ type Engine struct {
 	reloadAgain bool
 	loadError   string
 	revision    int
+	lastLock    string // Why moving parts were kept still at the last tick.
 	paused      bool
 	broken      string
 	rules       map[string]*ruleState

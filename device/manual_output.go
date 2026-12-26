@@ -131,7 +131,7 @@ func (m *Manager) testableOutput(ref ChannelRef) (*Channel, error) {
 	}
 	if _, moving := m.movingPart(ref); moving {
 		return nil, fmt.Errorf(
-			"output %s is a moving part; move it with its button on the Field control page, which stops when you let go",
+			"output %s is a moving part; move it with its button on the Field electronics page, which stops when you let go",
 			ref,
 		)
 	}

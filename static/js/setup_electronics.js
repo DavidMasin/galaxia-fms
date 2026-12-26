@@ -274,7 +274,7 @@ const Electronics = {
         online + " of " + devices.length + " connected. " + (attention > 0 ? attention +
         (attention === 1 ? " device needs" : " devices need") + " a look." : "Nothing needs a look.") + "</span></div>";
     }
-    this.section("summary", this.matchNotice() + this.outputsOffNotice() + summary, force);
+    this.section("summary", this.matchNotice() + this.outputsOffNotice() + this.motionNotice() + summary, force);
 
     this.section("waiting", waiting.length === 0 ? "" : "<div class='card mb-3 device-pending'><div class='card-body'>" +
       "<h5>New here</h5><p class='text-body-secondary'>Nothing they send counts until you set them up.</p>" +
@@ -310,6 +310,32 @@ const Electronics = {
   outputsOffNotice: function () {
     return DevicePages.state.outputsOff ? "<div class='alert alert-warning'>All outputs are switched off by hand, so " +
       "no light or display shows anything.</div>" : "";
+  },
+
+  moves: function (info) {
+    return this.channelsOf(info).some(function (channel) { return channel.moving; });
+  },
+
+  // Whether the parts that move something may move, if the field has any.
+  motionNotice: function () {
+    const motion = DevicePages.state.motion;
+    if (!motion || motion.parts === 0) {
+      return "";
+    }
+    const box = function (kind, text, button) {
+      return "<div class='alert alert-" + kind + " d-flex align-items-center flex-wrap gap-2'><span class='me-auto'>" +
+        text + "</span>" + button + "</div>";
+    };
+    if (!motion.lock) {
+      return box("secondary", "Moving parts may move.",
+        "<button type='button' class='btn btn-danger' data-do='stopMotion'>Stop moving parts</button>");
+    }
+    const reason = DevicePages.escape(motion.lock.reason);
+    if (motion.lock.active) {
+      return box("danger", "Moving parts are kept still: " + reason + ". They can be let go when that is over.", "");
+    }
+    return box("warning", "Moving parts are kept still: " + reason + ". Look at the field before you let them go.",
+      "<button type='button' class='btn btn-secondary' data-do='allowMotion'>Let them move</button>");
   },
 
   waitingHtml: function (info) {
@@ -453,7 +479,8 @@ const Electronics = {
       "btn-secondary' data-do='identify' data-id='" + e(id) + "'><i class='bi bi-lightbulb'></i> Blink</button>" : "") +
       "<a class='btn btn-primary' href='#add/" + encodeURIComponent(id) + "/check'>Try it</a>"), force);
 
-    let health = this.matchNotice() + "<div class='card card-body mb-3'><div class='d-flex align-items-center gap-2'>" +
+    let health = this.matchNotice() + (this.moves(info) ? this.motionNotice() : "") +
+      "<div class='card card-body mb-3'><div class='d-flex align-items-center gap-2'>" +
       this.healthBadge(info.health) + "<span class='text-body-secondary'>" + (info.online ? "Connected" :
       "Last seen " + e(this.day(info.lastSeen))) + "</span></div>";
     info.health.items.forEach(function (item) {
@@ -491,6 +518,7 @@ const Electronics = {
         return info.online ? button("restart", "Restart it") : "";
       case "check_failed":
       case "unchecked":
+      case "stop_unchecked":
         return "<a class='btn btn-secondary' href='#add/" + encodeURIComponent(info.id) + "/check'>Try it</a>";
     }
     return "";
@@ -869,7 +897,8 @@ const Electronics = {
   checkStep: function (info, force) {
     const id = encodeURIComponent(info.id);
     const waiting = this.checkable(info).length;
-    this.section("step", this.matchNotice() + "<div class='card card-body'><p>Use everything on it once. While you " +
+    this.section("step", this.matchNotice() + (this.moves(info) ? this.motionNotice() : "") +
+      "<div class='card card-body'><p>Use everything on it once. While you " +
       "try it, its buttons do nothing to the field; stops always work.</p>" + (waiting === 0 ?
       "<p class='text-body-secondary'>Nothing on it has a job, so there is nothing to try.</p>" :
       this.checkRows(info)) + this.nextButtons("add/" + id + "/jobs", "add/" + id + "/done") + "</div>", force);
@@ -992,7 +1021,7 @@ const Electronics = {
     });
     const share = counts.all === 0 ? 0 : Math.round(100 * (counts.ok + counts.failed) / counts.all);
     this.section("title", this.title("Check the field", ""), force);
-    this.section("progress", this.matchNotice() + "<div class='check-progress'><div class='d-flex gap-3'><b class='num'>" +
+    this.section("progress", this.matchNotice() + this.motionNotice() + "<div class='check-progress'><div class='d-flex gap-3'><b class='num'>" +
       (counts.ok + counts.failed) + " of " + counts.all + " tried</b>" + (counts.failed > 0 ?
       "<b class='text-danger num'>" + counts.failed + (counts.failed === 1 ? " does" : " do") + " not work</b>" : "") +
       (counts.all > 0 && counts.ok === counts.all ? "<b class='text-success'>Everything works</b>" : "") + "</div>" +
@@ -1116,6 +1145,16 @@ Electronics.actions = {
   "accept-key": Electronics.simple("accept-key", "Its new key is accepted. It connects again in a moment."),
   "clear-faults": Electronics.simple("clear-faults", "The fault is cleared."),
   restart: Electronics.simple("restart", "It restarts now."),
+
+  allowMotion: function () {
+    if (confirm("Is everybody clear of the moving parts?")) {
+      DevicePages.post("/api/v1/device-motion/allow", {}).catch(DevicePages.fail);
+    }
+  },
+
+  stopMotion: function () {
+    DevicePages.post("/api/v1/device-motion/stop", {}).catch(DevicePages.fail);
+  },
 
   block: function (id) {
     const info = DevicePages.device(id);

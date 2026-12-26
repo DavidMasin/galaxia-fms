@@ -64,6 +64,7 @@ type devicesPageState struct {
 	Jobs       map[string][]device.InstalledJob `json:"jobs"`
 	MatchBusy  bool                             `json:"matchBusy"` // A match is about to start or running.
 	OutputsOff bool                             `json:"outputsOff"`
+	Motion     deviceMotion                     `json:"motion"`
 }
 
 // Shows the Devices page.
@@ -111,6 +112,7 @@ func (web *Web) devicesPageState(requestHost string) devicesPageState {
 	}
 	state.MatchBusy = web.arena.MatchState == field.Countdown || web.arena.MatchState == field.InMatch
 	state.OutputsOff = manager.OutputsOff()
+	state.Motion = web.motionState()
 	clients := make(map[string]int)
 	for _, info := range state.Devices {
 		for transport := range info.Presence {

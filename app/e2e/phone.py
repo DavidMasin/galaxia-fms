@@ -233,15 +233,25 @@ class Phone:
             step = max(-0.7, min(0.7, (middle - (top + bottom) / 2) / (bottom - top))) * (bottom - top)
             x, start = round(width * 0.6), round((top + bottom) / 2 + step / 2)
             self.idb("swipe", *self.glass(x, start), *self.glass(x, round(start - step)), "--duration", "0.3")
-            time.sleep(0.6)
-            before, _ = middle, self.elements()
-            after = self.by_id(identifier)
+            before, after = middle, self.when_still(identifier)
             if after and abs(after.center[1] - before) < 2:
                 if 60 <= middle < top:
                     return after  # At the top of its screen, just under the title.
                 raise Problem(f"{identifier} is at {middle} points and cannot be scrolled into reach (view ends at "
                               f"{bottom:.0f}).")
         raise Problem(f"{identifier} could not be scrolled into reach.")
+
+    def when_still(self, identifier):
+        """The element once the page has stopped gliding. iOS takes a touch before that for a wish to stop the page."""
+        places = []
+        for _ in range(8):
+            time.sleep(0.4)
+            self.elements()
+            element = self.by_id(identifier)
+            places.append(element and element.center[1])
+            if len(places) > 1 and places[-1] == places[-2]:
+                break
+        return element
 
     def touch(self, identifier, seconds=10):
         """A finger on the element with this testID. What lies over it gets the touch, as on a real phone."""

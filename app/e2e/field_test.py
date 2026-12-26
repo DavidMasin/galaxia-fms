@@ -97,6 +97,20 @@ class FieldTest(unittest.TestCase):
             self.field.give_address_to(None)
         self.assertEqual(len(self.ask()), 10)
 
+    def test_another_field_without_a_certificate(self):
+        stranger = field.OtherField("somebody")
+        self.addCleanup(stranger.server_close)
+        self.addCleanup(stranger.shutdown)
+        self.field.give_address_to(stranger, has_certificate=False)
+        try:
+            with urllib.request.urlopen(self.field.address + "/api/v1/field", timeout=5) as answer:
+                self.assertEqual(json.load(answer)["id"], "somebody")
+            with self.assertRaises(OSError):
+                urllib.request.urlopen(self.field.address.replace("http:", "https:"), timeout=5)
+        finally:
+            self.field.give_address_to(None)
+        self.assertEqual(len(self.ask()), 10)
+
 
 if __name__ == "__main__":
     PROGRAMS = sys.argv.pop(1)

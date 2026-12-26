@@ -170,7 +170,8 @@ class OtherField(http.server.ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self):
+    def __init__(self, claims_to_be="another-field"):
+        self.claims_to_be = claims_to_be
         super().__init__(("127.0.0.1", 0), Stranger)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -187,7 +188,7 @@ def own_certificate(folder):
 class Stranger(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         known = self.path == "/api/v1/field"
-        body = json.dumps({"id": "another-field", "name": "Another field", "hasAccounts": True, "canSetUp": False,
+        body = json.dumps({"id": self.server.claims_to_be, "name": "Another field", "hasAccounts": True, "canSetUp": False,
                            "canRequest": False} if known else {"error": "not here"}).encode()
         self.send_response(200 if known else 404)
         self.send_header("Content-Type", "application/json")
@@ -279,14 +280,17 @@ class Field:
             text, status = error.read(), error.code
         return status, json.loads(text) if text else None
 
-    def give_address_to(self, stranger):
-        """Another field's computer answers at this one's address from now on; None brings this field back."""
+    def give_address_to(self, stranger, has_certificate=True):
+        """Another field's computer answers at this one's address from now on, over HTTPS with a certificate of its own or
+        only over HTTP; None brings this field back."""
         own = next(iter((*self.folder.rglob("https-*.key"), *self.folder.rglob("field-certificate.pem"), None)))
         self.link(DOWN)
         self.fms.target = stranger.server_port if stranger else FMS_PORT
         self.fms.target_is_secure = not stranger
         if own:  # An FMS from before HTTPS has none.
-            self.fms.certificate = own_certificate(self.folder) if stranger else own
+            if stranger:
+                own = own_certificate(self.folder) if has_certificate else None
+            self.fms.certificate = own
         self.link(UP)
 
     def link(self, state):

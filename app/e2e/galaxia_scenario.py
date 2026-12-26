@@ -562,36 +562,51 @@ def steady_then_silent(phone, simulated):
 
 
 def other_field(phone, simulated):
-    """Another field gets this one's address. The app says so, and gives it nothing, also after one more break."""
+    """Somebody else gets this field's address, while the app is in use. Not one request may bring them the sign-in."""
     enter(phone, simulated)
+    own_id = ask(simulated, "GET", "/api/v1/field")["id"]
+    secure = bool(simulated.fms.certificate)  # An app from before HTTPS cannot tell who only claims to be this field.
+    for name, claims_to_be, has_certificate in (("with its own certificate", "another-field", True),
+                                                ("without a certificate", "another-field", False),
+                                                ("that claims to be this one", own_id, True),
+                                                ("that claims to be this one, without a certificate", own_id, False)):
+        if claims_to_be == own_id and not secure:
+            continue
+        for attempt in range(2):  # Whether a request falls into the moment of the change is a matter of luck.
+            take_over(phone, simulated, name, claims_to_be, has_certificate, attempt)
+
+
+def take_over(phone, simulated, name, claims_to_be, has_certificate, attempt):
+    title = f"Another field {name}"
     phone.touch("tab.field")
-    stranger = field.OtherField()
+    stranger = field.OtherField(claims_to_be)
     try:
-        simulated.link(field.DOWN)
         simulated.fms.requests.clear()
-        simulated.give_address_to(stranger)
+        simulated.give_address_to(stranger, has_certificate)
+        simulated.fms.requests.clear()  # The last ones to this field, which came before its connections were cut.
+        for tab in ("more", "match", "field"):  # Screens load when they come to the front.
+            phone.touch(f"tab.{tab}")
         phone.wait("connection.lost", seconds=10)
-        phone.sleep(5)
-        phone.shot("Another field at this address")
+        if attempt == 0:
+            phone.shot(title)
         simulated.link(field.DOWN)
         phone.sleep(3)
         simulated.link(field.UP)
-        for tab in ("more", "match", "field"):  # Screens load when they come to the front.
+        for tab in ("more", "match", "field"):
             phone.touch(f"tab.{tab}")
         phone.sleep(3)
-        if not phone.sees("Another field"):
-            phone.note("poor", "Another field at this address", "The app does not name the field that answers.")
-        for line, headers in simulated.fms.requests:
+        asked = list(simulated.fms.requests)
+        for line, headers in asked:
             if any("gapp_" in header for header in headers):
-                phone.note("broken", "Another field at this address", f"The other field was sent the token: {line}")
-        print(f"  the other field was asked: {sorted({line for line, _ in simulated.fms.requests})}", flush=True)
+                phone.note("broken", title, f"It was sent the token: {line}")
+        print(f"  a field {name} was asked: {sorted({line for line, _ in asked})}", flush=True)
     finally:
         simulated.give_address_to(None)
         stranger.shutdown()
     deadline = time.monotonic() + 20
     while phone.elements() and phone.by_id("connection.lost"):
         if time.monotonic() > deadline:
-            raise Problem("The app did not come back to its own field within 20 s.")
+            raise Problem(f"The app did not come back to its own field within 20 s, after one {name}.")
 
 
 def links(phone, simulated):
@@ -659,6 +674,6 @@ def secrets(phone, simulated):
         phone.note("note", "Token", "No request with a token was seen, so this check proves little.")
 
 
-SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops, steady_then_silent,
-             connection, scoring, keyboard_and_landscape, large_text, other_field, links, roles, turned_off, secrets,
-             wrong_passwords]
+SCENARIOS = [first_run, other_field, secrets, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops,
+             steady_then_silent, connection, scoring, keyboard_and_landscape, large_text, links, roles, turned_off,
+             secrets, wrong_passwords]

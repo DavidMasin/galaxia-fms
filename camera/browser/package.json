@@ -1,0 +1,11 @@
+{
+  "name": "galaxia-cameras-page-test",
+  "private": true,
+  "description": "Opens the cameras page in a browser, with simulated cameras. See cameras_page.spec.js.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

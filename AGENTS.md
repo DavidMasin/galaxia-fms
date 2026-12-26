@@ -67,6 +67,9 @@ package and prefer table-driven tests for coverage. Tests that need a game load 
 use `ball-count` when a tiny game makes the test clearer. A rule that is easy to get wrong in a game belongs in that
 game's `tests.yaml`.
 
+The cameras page is also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
+`npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
+
 ## Commit & Pull Request Guidelines
 Commit messages are short, imperative sentences (for example "Fix driver station TCP reads"), with a body when the
 change needs explaining. Update `docs/` in the same commit as the behaviour it describes.

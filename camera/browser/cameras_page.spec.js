@@ -1,0 +1,164 @@
+// The cameras page in a real browser, with simulated cameras: what a person sees there, and who may stop the robot.
+//
+// Run with, in this folder: npm ci && npx playwright install chromium && npm test
+// It needs Go and ffmpeg, and the follow program must not be running on this computer.
+
+const { expect, test: base } = require("@playwright/test");
+const { CAMERAS, DROPS, Stack } = require("./stack.js");
+
+const ALL = [...CAMERAS, DROPS];
+const stack = new Stack();
+
+const test = base.extend({
+  // The page, opened, with every camera on it. An error in its scripts fails the test.
+  cameras: async ({ page }, use) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error));
+    await page.goto(stack.address);
+    for (const name of ALL) await expectLive(page, name);
+    await use(page);
+    expect(errors).toEqual([]);
+  },
+});
+
+test.beforeAll(async () => {
+  test.setTimeout(300_000);  // It builds the camera program.
+  await stack.start();
+  await expect(async () => {
+    const { cameras } = await (await fetch(stack.address + "/cameras.json")).json();
+    expect(cameras.filter(camera => camera.live).map(camera => camera.name).sort()).toEqual([...ALL].sort());
+  }).toPass({ timeout: 60_000 });
+});
+
+test.afterAll(() => stack.stop());
+
+test.afterEach(async ({}, info) => {
+  if (info.status !== info.expectedStatus) await info.attach("camera program", { body: stack.log, contentType: "text/plain" });
+});
+
+const tile = (page, name) => page.locator("#cameras .tile").filter({ has: page.locator(".name", { hasText: new RegExp(`^${name}$`) }) });
+
+// What a tile shows now, small: the pixels of its video or of its still picture. null while it shows neither.
+const pixels = (page, name) => tile(page, name).evaluate(element => {
+  const shown = [...element.querySelectorAll("video, img")].filter(media => !media.hidden).at(-1);
+  if (!shown || !(shown.videoWidth || shown.naturalWidth)) return null;
+  const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 36 });
+  const context = canvas.getContext("2d");
+  context.drawImage(shown, 0, 0, 64, 36);
+  return [...context.getImageData(0, 0, 64, 36).data].join();
+});
+
+// Live is more than a label: the video is on the screen, and what it shows moves.
+async function expectLive(page, name) {
+  const one = tile(page, name);
+  await expect(one.locator("video")).toBeVisible();
+  await expect(one.locator(".off")).toBeHidden();
+  await expect(one.locator(".facts")).toContainText(/720p, [1-9]\d* fps/);
+  const before = await pixels(page, name);
+  expect(before).not.toBeNull();
+  await expect.poll(() => pixels(page, name)).not.toBe(before);
+}
+
+test("every camera's tile is live", async ({ cameras: page }) => {
+  await expect(page.locator("#cameras .tile")).toHaveCount(ALL.length);
+  await expect(page.locator("#empty")).toBeHidden();
+  await expect(page).toHaveTitle("Field cameras");
+});
+
+test("a camera that drops out is shown as off, and comes back by itself", async ({ cameras: page }) => {
+  const gate = tile(page, DROPS);
+  await stack.pullThePlug();
+  try {
+    await expect(gate.locator(".off")).toBeVisible();
+    await expect(gate.locator(".off b")).toHaveText(/^Off since \d\d:\d\d$/);
+    await expect(gate.locator(".off span")).toContainText("is not heard from");
+    // Its last picture must not stay there and be taken for the field now.
+    await expect(gate.locator("video")).toBeHidden();
+    expect(await pixels(page, DROPS)).toBeNull();
+    await expect(page).toHaveTitle("(1 off) Field cameras");
+    for (const name of CAMERAS) await expectLive(page, name);
+  } finally {
+    stack.plugIn();
+  }
+  await expectLive(page, DROPS);
+  await expect(page).toHaveTitle("Field cameras");
+});
+
+test("looking back shows what was, and leads back to live", async ({ cameras: page }) => {
+  // Something to look back at: a picture is kept every second.
+  await expect.poll(async () => {
+    const history = await (await fetch(stack.address + "/history.json")).json();
+    return Math.min(...CAMERAS.map(name => history[name]?.length ?? 0));
+  }).toBeGreaterThan(6);
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.locator("#ago")).toHaveText(/^\d\d:\d\d:\d\d, \d+ s ago$/);
+  const [name] = CAMERAS, picture = tile(page, name).locator("img:visible");
+  await expect(picture).toHaveAttribute("src", /^blob:/);
+  await expect(tile(page, name).locator("video")).toBeHidden();
+  const last = await pixels(page, name);
+  await page.waitForTimeout(1500);
+  expect(await pixels(page, name), "a paused picture stands still").toBe(last);
+
+  const when = () => page.locator("#when").evaluate(slider => Number(slider.value));
+  const end = await when();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await expect.poll(when).toBeCloseTo(end - 4, 0);
+  await expect.poll(() => pixels(page, name), "an earlier moment has another picture").not.toBe(last);
+  const earlier = await pixels(page, name);
+  expect(earlier).not.toBeNull();
+
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => pixels(page, name), "playing goes on from there").not.toBe(earlier);
+
+  await page.getByRole("button", { name: "Back to live" }).click();
+  await expect(page.locator("#ago")).toHaveText("Live");
+  for (const name of ALL) await expectLive(page, name);
+});
+
+test("Stop reaches the follow program, and the page says when it did not", async ({ cameras: page }) => {
+  stack.orders = [];
+  const stop = page.getByRole("button", { name: "Stop the robot" }), failed = page.locator("#not-stopped");
+  await stop.click();
+  await expect.poll(() => stack.orders).toEqual(['{"do":"stop"}']);
+  await expect(failed).toBeHidden();
+
+  stack.followAnswers = false;
+  try {
+    await stop.click();
+    await expect(failed).toBeVisible();
+    await expect(failed).toContainText("Stop did not arrive");
+  } finally {
+    stack.followAnswers = true;
+  }
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(failed).toBeHidden();
+});
+
+test("Stop is refused from another origin", async ({ page }) => {
+  stack.orders = [];
+  await page.goto(stack.otherAddress);
+  const act = stack.address + "/follow/act";
+  // What a page can send to another site without asking first. The browser hides the answer from it, not from the test.
+  for (const type of ["text/plain", "application/x-www-form-urlencoded"]) {
+    const answered = page.waitForResponse(act);
+    await page.evaluate(([act, type]) => fetch(act, {
+      method: "POST", mode: "no-cors", headers: { "Content-Type": type }, body: '{"do":"stop"}',
+    }), [act, type]);
+    expect((await answered).status(), type).toBe(403);
+  }
+  // As JSON, which the follow program wants, the browser asks first and gets no permission.
+  const sent = page.evaluate(act => fetch(act, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: '{"do":"stop"}',
+  }), act);
+  await expect(sent).rejects.toThrow("Failed to fetch");
+  // The same from a program that names another page as its origin.
+  const forged = await page.request.post(act, { headers: { Origin: stack.otherAddress }, data: { do: "stop" } });
+  expect(forged.status()).toBe(403);
+  expect(stack.orders).toEqual([]);
+
+  // Nothing but the origin was wrong with it.
+  const own = await page.request.post(act, { headers: { Origin: stack.address }, data: { do: "stop" } });
+  expect(own.status()).toBe(200);
+  expect(stack.orders).toHaveLength(1);
+});

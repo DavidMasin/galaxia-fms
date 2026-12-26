@@ -16,6 +16,8 @@ func TestOpenFirewall(t *testing.T) {
 		t.Skip("only for the automatic tests")
 	}
 	program := filepath.Join(t.TempDir(), "with a space", "galaxia-camera.exe")
+	assert.Nil(t, os.Mkdir(filepath.Dir(program), 0o755))
+	assert.Nil(t, os.WriteFile(program, nil, 0o755)) // Windows makes no rule for a program that is not there.
 	netsh := func(arguments ...string) {
 		said, err := exec.Command("netsh", append([]string{"advfirewall", "firewall"}, arguments...)...).CombinedOutput()
 		assert.Nil(t, err, string(said))

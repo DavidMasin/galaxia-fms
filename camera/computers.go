@@ -242,7 +242,7 @@ func (receiver *Receiver) saveKnown() {
 	}
 	data, err := json.MarshalIndent(known, "", "  ")
 	if err == nil {
-		err = replaceFile(receiver.knownPath(), data)
+		err = keepFile(receiver.knownPath(), data)
 	}
 	if err != nil {
 		log.Printf("Could not save the list of cameras: %v", err)

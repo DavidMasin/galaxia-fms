@@ -153,12 +153,13 @@ class Phone:
         deadline = time.monotonic() + seconds
         deep, looks = self.deep, 0
         while True:
+            started = time.monotonic()  # A look can take many seconds. The last one has to begin after the time is up.
             self.elements(deep)
             element = self.navigator.find_element(text, **how)
             if element:
                 return element
             looks += 1
-            if looks > 1 and time.monotonic() > deadline:
+            if looks > 1 and started > deadline:
                 raise Problem(f"Waited {seconds} s for {text or how}. The screen says: {' | '.join(self.words())[:500]}")
             deep = not deep
 
@@ -196,12 +197,13 @@ class Phone:
         deadline = time.monotonic() + seconds
         looks = 0
         while True:
+            started = time.monotonic()
             self.elements(self.deep if looks % 3 < 2 else not self.deep)
             for identifier in identifiers:
                 if self.by_id(identifier):
                     return identifier
             looks += 1
-            if looks > 2 and time.monotonic() > deadline:
+            if looks > 2 and started > deadline:
                 raise Problem(f"Waited {seconds} s for {' or '.join(identifiers)}. "
                               f"The screen says: {' | '.join(self.words())[:400]}")
 

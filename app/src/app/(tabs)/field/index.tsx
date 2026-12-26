@@ -3,8 +3,9 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
-import type { FieldAppState } from '@/api/types';
+import type { DeviceList, FieldAppState } from '@/api/types';
 import { ClockPanel, StationLine } from '@/components/match';
+import { Motion } from '@/components/motion';
 import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { matchState } from '@/lib/clock';
 import { count, sentence } from '@/lib/words';
@@ -28,6 +29,7 @@ export default function FieldScreen() {
   const { run, error, busy } = useAction();
   const cameras = useRequest<Cameras>((c) => c.get('/api/v1/cameras'), 'cameras', 10000);
   const fieldApp = useRequest<FieldAppState>((c) => c.get('/api/v1/field-app/state'), 'field-app', 15000);
+  const devices = useRequest<DeviceList>((c) => c.get('/api/v1/devices'), 'device-list', 5000);
   const [stopRead, setStopRead] = useState(true);
   useEffect(() => {
     readFlag('stop-read').then(setStopRead);
@@ -63,6 +65,7 @@ export default function FieldScreen() {
             <Notice tone="warn" title={t.home.notReady} text={missing.map(sentence).join('\n')} testID="home.notReady" />
           )
       )}
+      {devices.data?.motion.lock && <Motion motion={devices.data.motion} onChange={devices.reload} />}
       <Section title={t.home.stations} note={t.home.stationsNote}>
         <List testID="home.stations">
           {(game?.stations ?? []).map((id) => (

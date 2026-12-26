@@ -69,10 +69,7 @@ export default function DeviceScreen() {
       {mayDevices && (
         <Section>
           {device.state === 'pending' && (
-            <>
-              <Notice tone="brand" text={t.devices.pendingText} />
-              <Button title={t.devices.approve} kind="primary" busy={busy === 'approve'} onPress={() => act('approve')} testID="device.approve" />
-            </>
+            <Button title={t.devices.approve} kind="primary" busy={busy === 'approve'} onPress={() => act('approve')} testID="device.approve" />
           )}
           {device.state !== 'pending' && (
             <Button title={t.devices.identify} icon="lamp" busy={busy === 'identify'} disabled={!device.online} onPress={() => act('identify')} testID="device.identify" />

@@ -52,3 +52,4 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `components/tab-bar.tsx` |  | `tab.<tab>` |
 | `components/ui.tsx` |  | `screen.<id>` |
 | `store/dialog.tsx` |  | `dialog`, `dialog.cancel`, `dialog.confirm` |
+| `components/motion.tsx` |  | `motion.allow`, `motion.locked`, `motion.stop` |

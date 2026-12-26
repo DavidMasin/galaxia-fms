@@ -47,7 +47,8 @@ Starting a match takes a hold of one second. Committing, discarding and changing
 | Bracket, alliance selection, correcting a result | the FMS's page, opened signed in |
 | Teams: add, change, remove | yes |
 | Practice queue, making a match of it | yes |
-| Field devices: state, approve, name, identify, restart, faults | yes |
+| Field devices: health, what to do about it, approve, name, identify, restart | yes |
+| Moving parts of the field: keep still, let them move | yes, letting them move asks first |
 | Adding a device, changing automations | the FMS's page |
 | Cameras: state of the camera program | view only |
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |

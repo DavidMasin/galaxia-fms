@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,10 +20,36 @@ import (
 // atField is how a request made in the field computer's own browser arrives.
 var atField = map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": "http://localhost:8080"}
 
+// arriveAtField makes a request look as if it came from this computer to the port the FMS listens on.
+func arriveAtField(request *http.Request) *http.Request {
+	request.RemoteAddr = "127.0.0.1:50000"
+	listening := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8080}
+	return request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, listening))
+}
+
+// What a tunnel or proxy on the field's computer passes on is not the field's computer.
+func TestIsFieldComputer(t *testing.T) {
+	for _, test := range []struct {
+		host, header string
+		expected     bool
+	}{
+		{"localhost:8080", "", true}, {"127.0.0.1:8080", "", true}, {"localhost:9080", "", false},
+		{"localhost", "", false}, {"example.com:8080", "", false}, {"10.0.100.5:8080", "", false},
+		{"localhost:8080", "X-Forwarded-For", false}, {"localhost:8080", "X-Real-IP", false},
+	} {
+		request := arriveAtField(httptest.NewRequest("GET", "/", nil))
+		request.Host = test.host
+		if test.header != "" {
+			request.Header.Set(test.header, "10.0.100.60")
+		}
+		assert.Equal(t, test.expected, isFieldComputer(request), "%s %s", test.host, test.header)
+	}
+}
+
 func (web *Web) requestAtField(method, path, body string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
 	request, _ := http.NewRequest(method, "http://localhost:8080"+path, strings.NewReader(body))
-	request.RemoteAddr = "127.0.0.1:50000"
+	request = arriveAtField(request)
 	for key, value := range atField {
 		request.Header.Set(key, value)
 	}
@@ -96,7 +124,7 @@ func TestFirstAccountCanLeavePagesOpen(t *testing.T) {
 	request, _ := http.NewRequest(
 		"POST", "http://localhost:8080/setup/tokens", strings.NewReader("name=x&role=admin"),
 	)
-	request.RemoteAddr = "127.0.0.1:50000"
+	request = arriveAtField(request)
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Origin", "https://example.com")
 	refused := httptest.NewRecorder()

@@ -511,6 +511,32 @@ def fresh_match_with_owner(simulated):
     fresh_match(simulated)
 
 
+def still_stop_sheet(phone, simulated):
+    """Nothing in the open stop sheet moves away from under a finger when a message comes."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    phone.touch("stop.bar")
+    phone.wait("stop.match")
+    buttons = ["stop.match", *(f"stop.{station}" for station in STATIONS)]
+    places = {name: phone.by_id(name).frame for name in buttons}
+
+    def compare(when):
+        moved = [name for name in buttons if phone.by_id(name) and phone.by_id(name).frame != places[name]]
+        if moved:
+            phone.note("broken", "Stop", f"{', '.join(moved)} moved {when}.")
+
+    simulated.link(field.SILENT)
+    phone.wait("stop.lost", seconds=8)
+    compare("when the field was lost")
+    phone.shot("Stop, open while the field is lost")
+    simulated.link(field.UP)
+    phone.sleep(3)
+    phone.touch("stop.match")
+    phone.wait("stop.result", seconds=8)
+    compare("when the field confirmed the stop")
+
+
 def steady_then_silent(phone, simulated):
     """After a long steady connection the Wi-Fi goes: the stop is sent at once, without asking the field who it is."""
     enter(phone, simulated)
@@ -628,5 +654,6 @@ def secrets(phone, simulated):
         phone.note("note", "Token", "No request with a token was seen, so this check proves little.")
 
 
-SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, failed_stops, steady_then_silent, connection, scoring,
-             keyboard_and_landscape, large_text, other_field, links, roles, turned_off, secrets, wrong_passwords]
+SCENARIOS = [first_run, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops, steady_then_silent,
+             connection, scoring, keyboard_and_landscape, large_text, other_field, links, roles, turned_off, secrets,
+             wrong_passwords]

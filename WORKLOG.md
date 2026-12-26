@@ -3528,3 +3528,16 @@ namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in 
 ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
 and everything switched off again.
 **Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.
+
+## 2026-12-26, night: a rehearsal of a whole evening
+
+`go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
+devices, a moving stage, automations, driver stations and signed-in people using the app's API. Devices drop out, every
+stop is pressed, and the FMS is ended by force and started again. It lists what does not work.
+
+**Found,** both in the automations and fixed there: "Rehearse on the real field" could not start while the start button is
+required, and an automation started just after its device came back gave a wrong reason for refusing.
+**Checked:** 169 of 169 things are right with the night's pull requests together. An earlier run under the race detector
+found no data race.
+**Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
+**Not checked:** real devices, a real robot, the pages in a browser.

@@ -276,6 +276,9 @@ func (reports *cameraReports) view(viewer string) camerasView {
 					view.Problems = append(view.Problems,
 						fmt.Sprintf("Check what the camera %s sees: %s", camera.title(), camera.Check))
 				}
+				if camera.Warning != "" {
+					view.Problems = append(view.Problems, fmt.Sprintf("The camera %s: %s", camera.title(), camera.Warning))
+				}
 			} else if receiver.Live {
 				problem := fmt.Sprintf("The camera %s is off.", camera.title())
 				if camera.Problem != "" {

@@ -100,6 +100,11 @@ func TestReceiverRefuses(t *testing.T) {
 		{"no name", "POST", "/picture", "10.0.100.5", "x", good, http.StatusBadRequest},
 		{"no picture", "POST", "/picture?name=b", "10.0.100.5", "x", []byte("hello"), http.StatusBadRequest},
 		{"a huge picture", "POST", "/picture?name=b", "10.0.100.5", "x", testPicture(t, 5000), http.StatusBadRequest},
+		{"the internet's video", "POST", "/video?name=a", "8.8.8.8", "x", good, http.StatusForbidden},
+		{"the internet's report", "POST", "/computer", "8.8.8.8", "x", good, http.StatusForbidden},
+		{"a video under another's name", "POST", "/video?name=a", "10.0.100.6", "x", good, http.StatusUnsupportedMediaType},
+		{"a change from elsewhere", "POST", "/api/cameras/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
+		{"another site's change", "POST", "/api/cameras/a", "127.0.0.1", "evil.example", nil, http.StatusForbidden},
 		{"the internet", "POST", "/picture?name=b", "8.8.8.8", "x", good, http.StatusForbidden},
 		{"a name in use", "POST", "/picture?name=a", "10.0.100.6", "x", good, http.StatusConflict},
 		{"looking from elsewhere", "GET", "/picture/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
@@ -212,4 +217,20 @@ func TestReceiverPassesVideoOn(t *testing.T) {
 	writer.Close()
 	assert.Equal(t, http.StatusNoContent, <-ended)
 	assert.False(t, receiver.status().Cameras[0].Video)
+}
+
+// FuzzVideo is about senders that send something else than a video: nothing may stop the program.
+func FuzzVideo(f *testing.F) {
+	video := &fragments{}
+	start, err := video.start(640, 480, testConfiguration)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(start)
+	f.Add(append(bytes.Clone(start), video.add([]frame{{}})...))
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		stream, times := newVideoStream(), pictureTimes{}
+		stream.each = func(piece []byte) { times.newest(piece) }
+		_ = stream.readFrom(bytes.NewReader(data))
+	})
 }

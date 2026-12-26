@@ -240,24 +240,14 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := address.Addr().Unmap()
-	if r.Method == http.MethodPost && r.URL.Path == "/picture" {
+	takes := map[string]func(http.ResponseWriter, *http.Request, string){"/picture": receiver.takePicture,
+		"/video": receiver.takeVideo, "/computer": receiver.takeReport}
+	if take := takes[r.URL.Path]; take != nil && r.Method == http.MethodPost {
 		if !ip.IsLoopback() && !ip.IsPrivate() {
 			http.Error(w, "only from the field's own network", http.StatusForbidden)
 			return
 		}
-		receiver.takePicture(w, r, ip.String())
-		return
-	}
-	if r.Method == http.MethodPost && r.URL.Path == "/video" {
-		receiver.takeVideo(w, r, ip.String())
-		return
-	}
-	if r.Method == http.MethodPost && r.URL.Path == "/computer" {
-		if !ip.IsLoopback() && !ip.IsPrivate() {
-			http.Error(w, "only from the field's own network", http.StatusForbidden)
-			return
-		}
-		receiver.takeReport(w, r, ip.String())
+		take(w, r, ip.String())
 		return
 	}
 	// A page on the internet that points its own name at 127.0.0.1 must not get the pictures either.
@@ -453,7 +443,10 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		receiver.feeds[name] = current
 		receiver.saveKnown()
 	}
-	if current.Live && current.From != from {
+	// While its computer is there, a camera that is off for a moment stays that computer's: the follow program and the
+	// measured places go by the name.
+	home := receiver.computers[current.computerID]
+	if current.From != from && (current.Live || home != nil && home.from != from && receiver.isLive(home)) {
 		http.Error(w, nameTaken, http.StatusConflict)
 		return
 	}

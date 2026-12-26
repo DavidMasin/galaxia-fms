@@ -93,7 +93,7 @@ func (stream *videoStream) readFrom(source io.Reader) error {
 			return err
 		}
 		size, kind := binary.BigEndian.Uint32(header[:4]), string(header[4:])
-		if size < 8 || int(size)+len(piece) > maxBoxBytes {
+		if size < 8 || size > maxBoxBytes || int(size)+len(piece) > maxBoxBytes {
 			return errors.New("not a live video")
 		}
 		at := len(piece)

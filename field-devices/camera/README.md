@@ -82,6 +82,24 @@ the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.
 
+What the programs listen on, and what a stranger could do who is on the field's network (all other addresses, such as the
+internet's, are refused):
+
+| Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
+|------|-------------|-------------------------------------|--------------------|
+| 8791, sending pictures, video and reports | Every computer on a private network, without a password | Pretend to be a camera **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Fill the 16 places, so that no new camera fits | `TestReceiverRefuses`, `TestACameraStaysItsComputers`, `FuzzVideo` |
+| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
+| 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
+| 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
+| 8793, the camera setup page | This computer | Nothing | `TestAgentKeepsCamerasGoing` |
+| 8795, measuring (only while it runs) | This computer | Nothing | `positions/test_measure.py` |
+| 8796, phones | Phones with the key from the QR code | Get the empty page. With a photo of the QR code: send pictures as a new phone, never as another camera | `TestPhone` |
+
+A web page from the internet, open in a browser on the driver station PC, gets nothing either: the programs check which
+name the browser asked for and what it sends. Everything goes over the field's network as it is, except from phones, so
+who can listen in there can see it, also a network camera's password when it is sent to the computer that has to use it.
+So only the field's own devices belong on that network, and **a robot that follows pictures needs a person who holds its button**.
+
 ## The folder
 
 `Documents\field-cameras`:

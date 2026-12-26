@@ -223,6 +223,8 @@ func TestFind(t *testing.T) {
 		assert.Equal(t, "the-one", found[0].ID)
 		assert.Equal(t, "127.0.0.1:8791", found[0].Address)
 	}
+	assert.True(t, isLocal(&net.UDPAddr{IP: net.IPv4(10, 0, 100, 5)}))
+	assert.False(t, isLocal(&net.UDPAddr{IP: net.IPv4(8, 8, 8, 8)}), "the internet gets no answer")
 }
 
 func TestNetworkCameras(t *testing.T) {
@@ -518,4 +520,21 @@ func TestKeepRunning(t *testing.T) {
 func isFile(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+func TestACameraStaysItsComputers(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	report := Report{ID: "pc", Name: "FIELD", Cameras: []ReportCamera{{Name: "a", Kind: KindUSB,
+		SenderState: SenderState{State: StateBusy}}}}
+	good := testPicture(t, 30)
+	take := func(from string) int { return request(receiver, "POST", "/picture?name=a", from, "x", good).Code }
+	assert.Equal(t, http.StatusOK, sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", report).Code)
+	assert.Equal(t, http.StatusConflict, take("10.0.100.66"), "the camera is off, but its computer is there")
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.5"))
+	now = now.Add(computerSilentAfter + time.Second)
+	receiver.tidy()
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.6"), "its computer has another address, or there is a new one")
 }

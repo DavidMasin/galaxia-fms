@@ -184,6 +184,8 @@ def look(phone, tab, identifier, name):
             phone.note("broken", name, "The app closed by itself.")
             return
         phone.shot(name)
+        if phone.by_id("screen.broken"):
+            phone.note("broken", name, "The app says that this screen does not work.")
         if not phone.by_id("stop.bar"):
             phone.note("broken", name, "There is no stop bar on this screen.")
         else:

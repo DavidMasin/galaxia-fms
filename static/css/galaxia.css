@@ -539,3 +539,46 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
 .blue-text {
   color: color-mix(in srgb, var(--alliance-1-color, currentColor) 62%, var(--gx-text));
 }
+
+/* A short list to pick one thing from: a row per choice, wide enough for a finger. */
+.choice-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  margin: 0 -8px;
+  border-radius: var(--gx-radius-s);
+  cursor: pointer;
+}
+.choice-list label:hover {
+  background-color: var(--gx-panel-2);
+}
+.choice-list label:has(:checked) {
+  background-color: var(--gx-brand-soft);
+}
+.choice-list label:has(:disabled) {
+  color: var(--gx-faint);
+  cursor: default;
+}
+.choice-list input {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .choice-list label {
+    min-height: 44px;
+  }
+}
+
+/* The login page */
+.login-box {
+  max-width: 400px;
+  margin: 6vh auto 0;
+  text-align: center;
+}
+.login-box h1 {
+  margin: 16px 0 4px;
+  font-size: 1.75rem;
+}
+.login-box .card {
+  padding: 20px;
+}

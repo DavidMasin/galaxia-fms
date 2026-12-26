@@ -3440,3 +3440,17 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 **Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26: Setup programs and an Update button
+
+David copied .exe files by hand. Now `galaxia-field-setup.exe` and `galaxia-ds-setup.exe` install to a folder that is not
+shared, take settings and data along, and start the programs with Windows. **Version and updates** in Galaxia Field and
+Galaxia Driver Station changes the version and goes back. How it works: `docs/installing.md`.
+
+**Decided:** the older folder is copied, never changed. Nothing is updated without a press, or around a match. A version
+that does not start is taken back by itself. Going back keeps today's data.
+
+**Checked** by `tools/installer/test_update.mjs`, with real programs on Linux and on a Windows computer at GitHub: damaged
+download, match during the download, program ended in the middle, broken version, no internet, uninstall.
+**Not checked:** David's computers, a real sign-in after a restart, Windows' administrator, SmartScreen and firewall
+questions, the real field. The button works from the first release made with this workflow; v1.1.3 has no package for it.

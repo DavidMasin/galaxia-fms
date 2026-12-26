@@ -62,7 +62,7 @@ const updateCard = (() => {
       else {
         parts.push(el("div", { class: "notice info" }, "Version ", el("strong", {}, found.version), " of " + day(found.published) + " is out.",
           found.problem ? " " + found.problem : ""));
-        if (found.notes) parts.push(el("details", {}, el("summary", { class: "muted" }, "What is new"),
+        if (found.notes) parts.push(el("details", { style: "margin-bottom:12px" }, el("summary", { class: "muted" }, "What is new"),
           el("div", { class: "update-notes", style: "white-space:pre-wrap;max-height:260px;overflow:auto;padding:8px 0" }, found.notes)));
       }
     }

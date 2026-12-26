@@ -145,6 +145,10 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.
 
+Each release has a setup program for the field computer and one for the driver station computer. They keep your
+settings, start the programs with Windows, and the programs then have an Update button:
+[docs/installing.md](docs/installing.md).
+
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the
 field app without touching any hardware. Ready-built copies are on the repository's Releases page; changing the

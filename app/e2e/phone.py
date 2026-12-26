@@ -91,7 +91,8 @@ class Phone:
         simctl("openurl", self.udid, address)
         time.sleep(2)
         self.elements(deep=False)  # The question is not the app's, so it is only seen from outside.
-        yes = next((each for each in self.navigator.list_elements() if each.type == "Button" and each.label == "Open"), None)
+        yes = next((each for each in self.navigator.list_elements()
+                    if each.type == "Button" and each.label == "Open"), None)
         if yes:
             self.idb("tap", *yes.center)
             time.sleep(1.5)

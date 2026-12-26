@@ -1,0 +1,106 @@
+# The field cameras: which page is for what
+
+Several programs work with the field cameras, and each has a page. The bar at the top of the pages goes from one to the
+other. A green dot means that the program runs; click one without a dot to see how to start it.
+
+![The cameras page: three cameras, the map, and the bar at the top](images/cameras-page.jpg)
+
+## What runs where
+
+| Page | What for | On which computer | Starts |
+|------|----------|-------------------|--------|
+| **Cameras** [:8791](http://localhost:8791) | Look at the field: live, two minutes back, the map, recordings | Driver station PC | By itself |
+| **Camera setup** [:8793](http://localhost:8793) | Choose that computer's cameras; add a phone, a network camera or a Raspberry Pi | Each computer with cameras, and the driver station PC | By itself |
+| **Robot follow** [:8794](http://localhost:8794) | Find people and the robot, let it follow | Driver station PC | `start-looking.bat`, or `start-follow.bat` to drive |
+| **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | By itself, if `galaxia-stream.exe` is beside `galaxia-camera.exe` when `start-receiver.bat` runs. It never goes live by itself |
+| **Measure places** [:8795](http://localhost:8795) | Work out where the cameras hang | Driver station PC | `positions\measure.bat`, only after one was moved |
+| **FMS**, Run → Cameras | Which cameras are live, during a match | Field PC, in FMS mode | With the FMS |
+
+Each page opens only on the computer that its program runs on; the FMS is open to the field's network. "By itself" is
+when somebody signs in to Windows, once it was set up as below. A Raspberry Pi with a camera needs only power and the network.
+
+The same thing has the same name everywhere:
+
+- **The driver station PC** gets the pictures of all cameras (10.0.100.20). **The field PC** (10.0.100.5) has two of them.
+- **The camera program** is `galaxia-camera.exe`, the same one on every computer.
+- **The follow program** watches people and the robot. **The stream program** drives OBS.
+
+## The first time, in this order
+
+Do this with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
+it is for one PC at home, with pretend cameras, and must not run on the driver station PC while the real ones do.
+
+1. Turn on the field's network and the computers. An older `galaxia-cameras` folder stays as it is, for the way back: put
+   the new one beside it, and close the windows of the old camera program.
+2. **Driver station PC:** run `start-receiver.bat` in the `galaxia-cameras` folder. Windows asks once whether the other
+   computers' cameras may come in: say yes. The cameras page opens.
+3. **Field PC:** run `start-camera.bat`. Its cameras show up on the cameras page within half a minute.
+4. **Raspberry Pi:** turn it on. One that was set up before keeps working; put the new version on it later
+   ([how](../field-devices/camera/README.md#set-up)).
+5. **On the cameras page**, look at each camera: is it the one its name says? The measured places hang on the names
+   `field-pc`, `field-pc-2` and `pi`. *Settings* on a camera gives it a label for people without changing that name.
+6. Restart one computer and sign in. Its cameras have to come back without a click.
+7. If you want the map: run `start-looking.bat`. Walk around: your dot has to be where you are. Then the rest of the
+   [follow guide](../field-devices/follow/README.md).
+8. If you want to stream: the [live stream guide](live-stream.md). *Check everything* on its page tries each part without
+   going live.
+
+Later, turning the computers on and signing in is enough for the cameras. Start the follow program when you need it.
+
+## More cameras
+
+- **USB:** plug it into a computer that is set up. It shows up by itself.
+- **Phone:** press *Add a camera* on the cameras page, then *Use a phone as a camera*, and scan the code. No app is needed.
+  Its page has to stay open, so give the phone a charger.
+- **Network camera:** on the camera setup page, *Look for network cameras*, then its name and password.
+- **Raspberry Pi:** *Add a Raspberry Pi with a camera* on the camera setup page makes its card.
+
+Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](../field-devices/camera/README.md#more-cameras).
+
+## What stays off until you turn it on
+
+| What | Where |
+|------|-------|
+| **Lock exposure and focus**, so that the picture does not change when somebody walks by. USB cameras only | *Settings* on a camera, or the camera setup page |
+| **Protect the card** of a Raspberry Pi, so that a pulled plug cannot damage it | In the form that makes its card, or [on the Pi](../field-devices/camera/README.md#set-up) |
+| **A short film of each match**, up to 90 seconds | The live stream page, under *Match* |
+| **Going live** | The live stream page. It asks a second time |
+
+## What the warnings mean
+
+| It says | What it means | What to do |
+|---------|---------------|------------|
+| **Off since 14:05** | No picture has come since then. The sentence below it says why, if the program knows | Its computer, its cable, then *Settings* → *Start it again* |
+| **Has it moved?** | The camera sees something else than when its place was measured, or it is in another port. The map and the follow program may be wrong | *Compare*, below |
+| **2.5 s late**, on a dimmed picture | What it shows is not the field now. From about 3 seconds on it is not shown at all. The network, or that camera's computer, is too slow | A cable in place of Wi-Fi, fewer cameras on that computer |
+| **Starting again** | The camera program starts that camera anew, for the reason below it: it hung, or came too late | Wait half a minute. If it keeps happening, as above |
+| **Windows' firewall keeps out the cameras** | The cameras of the other computers cannot come in | *Open the setup page*, then *Let them in* |
+| **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
+| **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |
+| **The camera program has stopped** | Nothing comes to this page | It starts again by itself. If not within half a minute, `start-receiver.bat` |
+| **The camera program on ... does not report any more** (in the FMS) | The FMS has heard nothing from the driver station PC for 10 seconds | `start-receiver.bat` there, or the network between the two PCs |
+| **Stop did not arrive** | The follow program did not get the Stop | **Let go of L1**, or disable the robot |
+
+*Compare* shows the picture from before and the one of now in turn. If the floor and the walls stay still, press *It looks at the
+same place*. If they jump, turn the camera back until they fit, or measure the places again. Do not let the robot follow
+anybody before that.
+
+![Compare: the picture of now, which takes turns with the one from before](images/cameras-compare.jpg)
+
+If something else is wrong, run `check.bat` in `galaxia-cameras` on the computer that has the trouble. It goes through
+everything and says what to do.
+
+## Matches are recorded
+
+While the FMS runs a match, or the field app's practice timer runs in normal mode, every camera is recorded on the driver
+station PC, up to 50 GB; then the oldest go. What you record by hand, and clips, stay until you delete them. Tell the
+people at the field that they are recorded. How to turn it off, and how long things are kept, is in the
+[cameras guide](../field-devices/camera/README.md).
+
+## More
+
+- [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
+- [Measuring the places](../field-devices/camera/positions/README.md)
+- [Robot follow](../field-devices/follow/README.md): what it does, and its limits. It is not a safety device
+- [Live stream](live-stream.md)
+- [What the FMS computer does](field-modes.md)

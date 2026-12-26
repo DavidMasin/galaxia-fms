@@ -84,8 +84,9 @@ var windowsControls = []struct {
 type windowsCamera struct{ camera, amp *comObject }
 
 func openCameraControls(id string) (cameraControls, error) {
-	// Fails when the thread was set up in another way before, and then works all the same.
-	_ = windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED)
+	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err != nil {
+		return nil, err // The thread is new, so nothing else has set it up.
+	}
 	filter, err := findFilter(id)
 	if err != nil {
 		windows.CoUninitialize()
@@ -139,9 +140,13 @@ func findFilter(id string) (*comObject, error) {
 		err = moniker.call(bindToObject, 0, 0, uintptr(unsafe.Pointer(&baseFilter)), uintptr(unsafe.Pointer(&filter)))
 		return true
 	}); failed != nil {
-		return nil, failed
+		err = failed
 	}
-	return filter, err
+	if err != nil {
+		filter.release()
+		return nil, err
+	}
+	return filter, nil
 }
 
 func (camera *windowsCamera) close() {
@@ -169,17 +174,16 @@ func (camera *windowsCamera) with(amp bool) *comObject {
 	return camera.camera
 }
 
-func (camera *windowsCamera) lock(controls Controls) error {
-	var problems []error
+func (camera *windowsCamera) lock(controls Controls) Controls {
+	kept := Controls{}
 	for _, one := range windowsControls {
 		value, wanted := controls[one.name]
-		if object := camera.with(one.amp); wanted && object != nil {
-			if err := object.call(controlSet, one.property, uintptr(int32(value)), setManual); err != nil {
-				problems = append(problems, errors.New("the camera did not keep its "+one.name+": "+err.Error()))
-			}
+		if object := camera.with(one.amp); wanted && object != nil &&
+			object.call(controlSet, one.property, uintptr(int32(value)), setManual) == nil {
+			kept[one.name] = value
 		}
 	}
-	return errors.Join(problems...)
+	return kept
 }
 
 func (camera *windowsCamera) unlock() error {

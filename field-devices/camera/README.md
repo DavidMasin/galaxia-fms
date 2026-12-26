@@ -10,6 +10,27 @@ itself, uses every camera that is plugged in, and starts again whatever stops.
 
 All computers have to be on the field's network (`10.0.100.x`).
 
+### The first five minutes
+
+1. Copy the whole folder to the computer: first the driver station PC, then each computer with cameras.
+2. Double-click `start-receiver.bat` on the driver station PC. Say yes when Windows asks. A browser page opens and has
+   no camera yet.
+3. On a computer with cameras, plug them in and double-click `galaxia-camera.exe`. If Windows says that it does not know the
+   program: *More info*, *Run anyway*. This page opens:
+
+   ![The camera setup page with two cameras to choose from](images/choose.jpg)
+
+   Press a black picture to see what that camera sees, tick the cameras to use, and press **Use the chosen cameras**.
+   "To GALAXIA" says that the driver station PC was found.
+4. A few seconds later both say "Sending", and the cameras show on the driver station PC.
+
+   ![Both cameras are sending](images/sending.jpg)
+
+That is all: from now on they start with the computers. On the field PC, `start-camera.bat` does step 3 by itself.
+When something does not work, double-click `check.bat` on that computer; it says what.
+
+### Each computer
+
 **The driver station PC**, which gets all pictures: run `start-receiver.bat` once. Windows asks once for permission
 to let the cameras in; without it the camera setup page says so and offers it again. The cameras show at
 <http://localhost:8791>, on this computer only.
@@ -35,7 +56,13 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 - **A phone:** on the driver station PC, press "Use a phone as a camera" in the camera setup page (or open
   http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
   computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
-- **Network cameras:** add the `rtsp://` or `http://` address in the camera setup page, on any computer that is set up.
+- **Network cameras:** in the camera setup page, on any computer that is set up, open **Add a network camera** and press
+  **Look for network cameras**. It lists those on the field's network (`10.0.100.x`, no other) that speak ONVIF, as most
+  do; some want it turned on in their own page first. Type the camera's name and password and press Add: the program asks
+  the camera for its video, about 1280 wide where there is a choice. Or type its `rtsp://` or `http://` address. The
+  password stays in `settings.json` on that computer; programs there can also see it in the running ffmpeg's command.
+  H.265 works too, and so do long gaps between whole pictures: the video is made new on that computer, which took a third of
+  a processor core for a 1920 x 1080 camera in H.264 and half of one in H.265. The first picture can take 20 seconds.
 - **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
 
 The camera setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about
@@ -54,6 +81,13 @@ locked picture gets too dark in the evening. Nothing is locked by itself.
 `late_ms` in `/cameras.json` says how long after it was taken a picture of the live video comes in, without what the camera
 itself needs. With `video_zero`, other programs can tell when each picture was taken. The cameras page warns when the video
 comes much too late; the quality stays the same, as other programs measure in these pictures.
+
+## How many cameras
+
+Each sends about 4.4 Mbit/s to the driver station PC. On a 100 Mbit/s port, as most of a ProCurve 1700-24's are, 20 cameras
+still came in time in a test with simulated ones and 22 did not; the robot's connection uses that port too, so stay below
+12, or put that PC on a gigabit port. The camera program itself needs little there: 11 % of one processor core for 16
+cameras. Making the video takes about a fifth of a core for each camera on the computer it is plugged into.
 
 ## When something is wrong
 
@@ -74,6 +108,24 @@ Only the driver station PC. To let others see the live pictures, for a stream on
 the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.
+
+What the programs listen on, and what a stranger could do who is on the field's network (all other addresses, such as the
+internet's, are refused):
+
+| Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
+|------|-------------|-------------------------------------|--------------------|
+| 8791, sending pictures, video and reports | Every computer on a private network, without a password | Pretend to be a camera **while the real one's computer is off**. Its measured place goes by the name, so the follow program would believe those pictures. Fill the 16 places, so that no new camera fits | `TestReceiverRefuses`, `TestACameraStaysItsComputers`, `FuzzVideo` |
+| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
+| 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
+| 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
+| 8793, the camera setup page | This computer | Nothing | `TestAgentKeepsCamerasGoing` |
+| 8795, measuring (only while it runs) | This computer | Nothing | `positions/test_measure.py` |
+| 8796, phones | Phones with the key from the QR code | Get the empty page. With a photo of the QR code: send pictures as a new phone, never as another camera | `TestPhone` |
+
+A web page from the internet, open in a browser on the driver station PC, gets nothing either: the programs check which
+name the browser asked for and what it sends. Everything goes over the field's network as it is, except from phones, so
+who can listen in there can see it, also a network camera's password when it is sent to the computer that has to use it.
+So only the field's own devices belong on that network, and **a robot that follows pictures needs a person who holds its button**.
 
 ## The folder
 

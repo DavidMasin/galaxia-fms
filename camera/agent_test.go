@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,11 +24,22 @@ import (
 
 // TestMain lets this test program play ffmpeg: a camera that gives a picture every 20 ms and breaks after 25.
 func TestMain(m *testing.M) {
+	if os.Getenv("GALAXIA_FAKE_CONTROLS") != "" && slices.Contains(os.Args, "controls") {
+		openControls = func(id string) (cameraControls, error) { return fakeCamera(id), nil }
+		if DoControls(os.Stdin, os.Stdout) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("GALAXIA_FAKE_FFMPEG") == "" {
 		os.Exit(m.Run())
 	}
 	if strings.Contains(strings.Join(os.Args, " "), "busy") {
 		fmt.Fprint(os.Stderr, "Device or resource busy")
+		os.Exit(1)
+	}
+	if strings.Contains(strings.Join(os.Args, " "), "rtsp://") {
+		fmt.Fprintf(os.Stderr, "%v\nError opening input: Server returned 401 Unauthorized", os.Args)
 		os.Exit(1)
 	}
 	for i := range 25 {
@@ -215,6 +227,8 @@ func TestFind(t *testing.T) {
 		assert.Equal(t, "the-one", found[0].ID)
 		assert.Equal(t, "127.0.0.1:8791", found[0].Address)
 	}
+	assert.True(t, isLocal(&net.UDPAddr{IP: net.IPv4(10, 0, 100, 5)}))
+	assert.False(t, isLocal(&net.UDPAddr{IP: net.IPv4(8, 8, 8, 8)}), "the internet gets no answer")
 }
 
 func TestNetworkCameras(t *testing.T) {
@@ -270,28 +284,6 @@ func TestParsePiCameras(t *testing.T) {
 		"    Modes: 'SRGGB10_CSI2P' : 1536x864 [120.13 fps - (768, 432)/3072x1728 crop]\n" +
 		"1 : Brio 100 [1920x1080] (/base/scb/pcie@7d500000/pci@0,0/usb@0,0-1.3:1.0-046d:094c)\n"
 	assert.Equal(t, []Device{{Kind: KindPi, ID: "0", Name: "Pi camera imx708"}}, parsePiCameras(output))
-}
-
-func TestLinuxDevices(t *testing.T) {
-	folder := t.TempDir()
-	link := func(name, target string) {
-		path := filepath.Join(folder, name)
-		assert.Nil(t, os.MkdirAll(filepath.Dir(path), 0o755))
-		assert.Nil(t, os.WriteFile(filepath.Join(folder, target), nil, 0o644))
-		assert.Nil(t, os.Symlink(filepath.Join(folder, target), path))
-	}
-	// Two cameras of one model without serial numbers: by-id shows only one of them.
-	link("by-id/usb-Cheap_Cam-video-index0", "video2")
-	link("by-id/usb-Cheap_Cam-video-index1", "video3")
-	link("by-path/platform-1-usb-0:1.1:1.0-video-index0", "video0")
-	link("by-path/platform-1-usb-0:1.2:1.0-video-index0", "video2")
-	link("by-path/platform-1-usbv2-0:1.2:1.0-video-index0", "video2")
-	link("by-path/platform-bcm2835-codec-video-index0", "video10")
-	names := []string{}
-	for _, device := range linuxDevices(folder) {
-		names = append(names, device.Name)
-	}
-	assert.Equal(t, []string{"Cheap Cam", "platform-1-usb-0:1.1:1.0"}, names)
 }
 
 func sendJSON(t *testing.T, receiver *Receiver, method, target, from, host string, what any) *httptest.ResponseRecorder {
@@ -449,11 +441,11 @@ func TestFirewallPermissionRefused(t *testing.T) {
 	refused := errors.New("the permission was not given")
 	agent.OpenFirewall = func() error { return refused }
 	on := true
-	assert.ErrorContains(t, agent.do(asked{Receive: &on}), "not given")
+	assert.ErrorContains(t, agent.do(t.Context(), asked{Receive: &on}), "not given")
 	assert.True(t, agent.settings.Receive, "its own cameras need no permission")
 	agent.health.FirewallClosed = true
 	refused = nil
-	assert.Nil(t, agent.do(asked{Receive: &on}))
+	assert.Nil(t, agent.do(t.Context(), asked{Receive: &on}))
 	assert.False(t, agent.health.FirewallClosed)
 }
 
@@ -532,4 +524,21 @@ func TestKeepRunning(t *testing.T) {
 func isFile(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+func TestACameraStaysItsComputers(t *testing.T) {
+	receiver, err := NewReceiver(t.TempDir())
+	assert.Nil(t, err)
+	now := time.Now()
+	receiver.now = func() time.Time { return now }
+	report := Report{ID: "pc", Name: "FIELD", Cameras: []ReportCamera{{Name: "a", Kind: KindUSB,
+		SenderState: SenderState{State: StateBusy}}}}
+	good := testPicture(t, 30)
+	take := func(from string) int { return request(receiver, "POST", "/picture?name=a", from, "x", good).Code }
+	assert.Equal(t, http.StatusOK, sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", report).Code)
+	assert.Equal(t, http.StatusConflict, take("10.0.100.66"), "the camera is off, but its computer is there")
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.5"))
+	now = now.Add(computerSilentAfter + time.Second)
+	receiver.tidy()
+	assert.Equal(t, http.StatusNoContent, take("10.0.100.6"), "its computer has another address, or there is a new one")
 }

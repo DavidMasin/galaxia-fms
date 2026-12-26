@@ -120,7 +120,7 @@ func (sender *Sender) Run(ctx context.Context) {
 			sender.setState(state, problem)
 			// Not again and again for a camera that is away for days.
 			if problem != said || worked {
-				text := strings.ReplaceAll(err.Error(), sender.Source.ID, withoutPassword(sender.Source.ID))
+				text := hidePassword(err.Error(), sender.Source.ID)
 				log.Printf("%s: the camera stopped: %s. Trying again.", sender.Name, text)
 			}
 			said = problem
@@ -368,7 +368,9 @@ type tail []byte
 func (t *tail) Write(data []byte) (int, error) {
 	*t = append(*t, data...)
 	if extra := len(*t) - 600; extra > 0 {
-		*t = append([]byte(nil), (*t)[extra:]...)
+		// From a whole word on: half an address is no longer known for one that has a password in it.
+		_, rest, _ := bytes.Cut((*t)[extra:], []byte(" "))
+		*t = bytes.Clone(rest)
 	}
 	return len(data), nil
 }

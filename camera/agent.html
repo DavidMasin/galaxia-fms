@@ -32,7 +32,7 @@
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
   details { margin: 0 0 12px; } summary { cursor: pointer; }
-  input[type=text], select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  input[type=text], input[type=password], select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
     padding: 6px 10px; min-width: 0; }
   .wide { flex: 1 1 260px; }
   label.check { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; }
@@ -56,12 +56,17 @@
   <p id="ready" hidden><button class="button main" id="use">Use the chosen cameras</button></p>
   <label class="check" id="plugged"><input type="checkbox" id="add-plugged">
     <span>Use a camera as soon as it is plugged in here</span></label>
+  <details id="find">
+    <summary>Add a network camera</summary>
+    <p><button type="button" class="button" id="look">Look for network cameras</button> <span class="quiet" id="looked"></span></p>
+    <div id="network-cameras"></div>
+    <p class="quiet">Or type its address, which begins with rtsp:// or http://:</p>
   <form class="row" id="network">
     <input type="text" class="wide" id="address" aria-label="Address of a network camera"
       placeholder="rtsp://10.0.100.60/stream">
-    <button class="button">Add a network camera</button>
+    <button class="button">Add</button>
   </form>
-  <p class="quiet">Its address begins with rtsp:// or http://.</p>
+  </details>
   <p id="phone" hidden><a class="button" href="http://localhost:8791/phone">Use a phone as a camera</a></p>
 
   <details id="pi" hidden><summary>Add a Raspberry Pi with a camera</summary>
@@ -120,7 +125,7 @@ async function tell(what) {
     await refresh();
     return true;
   } catch (error) {
-    $("message").textContent = error.message;
+    $("message").textContent = error.message.charAt(0).toUpperCase() + error.message.slice(1);
     $("message").hidden = false;
     return false;
   }
@@ -203,9 +208,10 @@ function show() {
     card.state.textContent = words[camera.state] || camera.state;
     card.state.className = "state " + camera.state;
     card.state.hidden = !state.set_up;
-    card.problem.textContent = camera.on ? camera.problem || "" : "";
+    card.problem.textContent = !camera.on ? "" : camera.problem || (camera.lock_problem ?
+      "Its exposure and focus are not locked: " + camera.lock_problem + ". Unlock and lock them to try again." : "");
     card.ticked.hidden = state.set_up;
-    if (!chosen.has(camera.name)) chosen.set(camera.name, false);
+    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on);
     card.tick.checked = chosen.get(camera.name);
     card.onOff.hidden = !state.set_up;
     card.locked = Boolean(camera.locked);
@@ -277,6 +283,34 @@ $("open").onclick = async (event) => {
 $("network").onsubmit = async (event) => {
   event.preventDefault();
   if (await tell({add_url: $("address").value.trim()})) $("address").value = "";
+};
+$("look").onclick = async () => {
+  $("look").disabled = true;
+  $("looked").textContent = "Looking...";
+  $("network-cameras").replaceChildren();
+  try {
+    const found = await (await fetch("/network.json")).json();
+    $("looked").textContent = found.length ? "" :
+      "No new one answers. It has to be on the field's network, and some want ONVIF turned on in their own page first.";
+    for (const camera of found) {
+      const user = element("input", {type: "text", placeholder: "Name", value: "admin", autocomplete: "off"});
+      const password = element("input", {type: "password", placeholder: "Password", autocomplete: "off"});
+      user.setAttribute("aria-label", "The camera's user name");
+      password.setAttribute("aria-label", "The camera's password");
+      const add = element("button", {className: "button", textContent: "Add"});
+      const form = element("form", {className: "row"}, user, password, add);
+      const card = element("div", {className: "camera", style: "display: block"}, element("div", {},
+        element("strong", {textContent: camera.name}), element("div", {className: "quiet", textContent: camera.address}), form));
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        add.disabled = true;
+        if (await tell({found: {address: camera.address, user: user.value, password: password.value}})) card.remove();
+        add.disabled = false;
+      };
+      $("network-cameras").append(card);
+    }
+  } catch { $("looked").textContent = "That did not work. Try again."; }
+  $("look").disabled = false;
 };
 $("fixed").onsubmit = (event) => { event.preventDefault(); tell({to: $("to").value}); };
 async function findCards() {

@@ -24,6 +24,9 @@ func Set(name, command string) error {
 // Remove takes it away again.
 func Remove(name string) error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil // Nothing has ever been set to start for this user.
+	}
 	if err != nil {
 		return err
 	}

@@ -94,3 +94,20 @@ func withoutPassword(address string) string {
 	}
 	return parsed.Redacted()
 }
+
+// hidePassword takes a network camera's password out of what ffmpeg said about it.
+func hidePassword(text, address string) string {
+	text = strings.ReplaceAll(text, address, withoutPassword(address))
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.User == nil {
+		return text
+	}
+	password, _ := parsed.User.Password()
+	_, escaped, _ := strings.Cut(parsed.User.String(), ":")
+	for _, form := range []string{escaped, password} {
+		if form != "" {
+			text = strings.ReplaceAll(text, form, "xxxxx")
+		}
+	}
+	return text
+}

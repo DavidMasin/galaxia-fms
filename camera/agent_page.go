@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,8 @@ type agentCamera struct {
 	SenderState
 	Picture bool `json:"picture"`
 	CanLock bool `json:"can_lock"`
+	// LockProblem is why its exposure and focus are not locked, though they should be.
+	LockProblem string `json:"lock_problem,omitempty"`
 }
 
 type agentState struct {
@@ -63,7 +66,8 @@ func (agent *Agent) pageState() agentState {
 		state.Found = append(state.Found, foundOnPage{one, one.Address})
 	}
 	for _, camera := range settings.Cameras {
-		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera), CanLock: lockable(camera.Kind)}
+		shown := agentCamera{CameraSettings: camera, SenderState: agent.state(camera), CanLock: lockable(camera.Kind),
+			LockProblem: agent.unlocked[camera.Name].problem}
 		if !camera.On && !agent.pluggedIn(camera) {
 			shown.State = StateUnplugged
 		}
@@ -92,6 +96,12 @@ type asked struct {
 	Autostart  *bool           `json:"autostart"`
 	Card       *Card           `json:"card"`
 	Quit       bool            `json:"quit"`
+	// Found is one of /network.json.
+	Found *struct {
+		Address  string `json:"address"`
+		User     string `json:"user"`
+		Password string `json:"password"`
+	} `json:"found"`
 }
 
 // ServeHTTP is the setup page.
@@ -114,6 +124,9 @@ func (agent *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/cards.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(append([]string{}, FindCards()...))
+	case r.Method == http.MethodGet && r.URL.Path == "/network.json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(agent.LookForNetworkCameras(r.Context()))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/look/"):
 		picture, err := agent.Look(r.Context(), strings.TrimPrefix(r.URL.Path, "/look/"))
 		if err != nil {
@@ -130,7 +143,7 @@ func (agent *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "send JSON", http.StatusUnsupportedMediaType)
 			return
 		}
-		if err := agent.do(asked); err != nil {
+		if err := agent.do(r.Context(), asked); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
 		}
@@ -140,8 +153,10 @@ func (agent *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (agent *Agent) do(asked asked) error {
+func (agent *Agent) do(ctx context.Context, asked asked) error {
 	switch {
+	case asked.Found != nil:
+		return agent.AddFoundCamera(ctx, asked.Found.Address, asked.Found.User, asked.Found.Password)
 	case asked.Quit:
 		// After the answer has gone out.
 		time.AfterFunc(200*time.Millisecond, agent.Quit)

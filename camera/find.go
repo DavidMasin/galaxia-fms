@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"time"
@@ -113,6 +114,30 @@ func addFound(found []Found, answer Found, loopback bool) []Found {
 
 func broadcastAddresses() []net.IP {
 	addresses := []net.IP{net.IPv4(127, 0, 0, 1)}
+	for _, network := range privateNetworks() {
+		broadcast := make(net.IP, 4)
+		for i := range broadcast {
+			broadcast[i] = network.IP[i] | ^network.Mask[i]
+		}
+		addresses = append(addresses, broadcast)
+	}
+	return addresses
+}
+
+// fieldAddresses are this computer's own on the field's network.
+func fieldAddresses() []net.IP {
+	addresses := []net.IP{}
+	for _, network := range privateNetworks() {
+		if ip, ok := netip.AddrFromSlice(network.IP); ok && fieldNetwork.Contains(ip) {
+			addresses = append(addresses, network.IP)
+		}
+	}
+	return addresses
+}
+
+// privateNetworks are those this computer is on, each with its own address there, in 4 bytes.
+func privateNetworks() []net.IPNet {
+	result := []net.IPNet{}
 	interfaces, _ := net.Interfaces()
 	for _, one := range interfaces {
 		if one.Flags&net.FlagUp == 0 || one.Flags&net.FlagBroadcast == 0 {
@@ -128,15 +153,10 @@ func broadcastAddresses() []net.IP {
 			if len(mask) == net.IPv6len {
 				mask = mask[12:]
 			}
-			if !(ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
-				continue
+			if ip.IsPrivate() || ip.IsLinkLocalUnicast() {
+				result = append(result, net.IPNet{IP: ip, Mask: mask})
 			}
-			broadcast := make(net.IP, 4)
-			for i := range broadcast {
-				broadcast[i] = ip[i] | ^mask[i]
-			}
-			addresses = append(addresses, broadcast)
 		}
 	}
-	return addresses
+	return result
 }

@@ -63,7 +63,8 @@ type feed struct {
 	Restarts int       `json:"restarts"`
 	Kbps     int       `json:"kbps"` // What it takes of the network, evened out over a few seconds.
 	// LateMS is how long after it was taken a picture of the video comes here, in milliseconds, without what the camera
-	// itself needs before its computer has the picture; 0 without video. See lateness.
+	// itself needs before its computer has the picture. While no video comes it is how old the newest single picture is,
+	// at least. 0 for a camera that is not live. See lateness.
 	LateMS int `json:"late_ms"`
 	// VideoZero is when the picture with the time 0 in the video was taken, by this computer's clock and with the same
 	// exception: for each picture, VideoZero and its time in the video give when it was taken.
@@ -89,8 +90,9 @@ type feed struct {
 
 	video   *videoStream
 	clock   lateness
-	lateFor int // Seconds that its video has been late, or the other way round while there is a warning.
-	bytes   int // That came since the last tidy.
+	lateFor int  // Seconds that its video has been late, or the other way round while there is a warning.
+	tooOld  bool // Its newest picture is so late that it does not show the field now. It is not said to be live then.
+	bytes   int  // That came since the last tidy.
 	picture []byte
 	saved   time.Time
 }
@@ -168,14 +170,12 @@ func (receiver *Receiver) tidy() {
 	for _, feed := range receiver.feeds {
 		feed.Kbps = (feed.Kbps*3 + feed.bytes*8/1000) / 4
 		feed.bytes = 0
-		feed.LateMS, feed.VideoZero = 0, time.Time{}
+		feed.LateMS, feed.VideoZero = int(feed.late(now).Milliseconds()), time.Time{}
 		if feed.Video && !feed.clock.zero.IsZero() {
-			// When nothing comes, what comes next is late by at least that.
-			ago := now.Sub(feed.clock.zero)
-			waiting := ago - feed.clock.newest - time.Second/10
-			feed.LateMS = int((leastLate + max(feed.clock.late, waiting)).Milliseconds())
-			feed.VideoZero = now.Add(-ago - leastLate) // Right also after this computer's clock was set.
+			// This way it is right also after this computer's clock was set.
+			feed.VideoZero = now.Add(-now.Sub(feed.clock.zero) - leastLate)
 		}
+		feed.tooOld = feed.LateMS > int(tooFarBehind.Milliseconds()) || feed.tooOld && feed.LateMS > 1500
 		feed.warnWhenLate()
 		if feed.Live && now.Sub(feed.LastSeen) > staleAfter {
 			receiver.dark(feed)
@@ -193,6 +193,24 @@ func (receiver *Receiver) tidy() {
 	}
 }
 
+// late is how old the newest picture is, whichever way it came.
+func (feed *feed) late(now time.Time) time.Duration {
+	if !feed.Live {
+		return 0
+	}
+	clock := &feed.clock
+	if feed.Video && !clock.zero.IsZero() {
+		// When nothing comes, what comes next is late by at least that.
+		return leastLate + max(clock.late, now.Sub(clock.zero)-clock.newest-time.Second/10)
+	}
+	late := leastLate + now.Sub(feed.LastSeen)
+	if feed.LastSeen.Sub(clock.at) < 10*time.Second {
+		// The video just broke off. The single pictures come from the same program, so they were as late.
+		late += max(clock.late, clock.at.Sub(clock.zero)-clock.newest)
+	}
+	return late
+}
+
 // warnWhenLate says it when a video is late for some seconds, and stops saying it when it has been well for as long.
 // Nothing gets another quality because of it: the follow program measures in these pictures.
 func (feed *feed) warnWhenLate() {
@@ -201,7 +219,11 @@ func (feed *feed) warnWhenLate() {
 		feed.Warning, feed.lateFor = "", 0
 		return
 	}
-	if (feed.Warning == "") == (feed.LateMS > tooLate) && (feed.Warning == "" || feed.LateMS < wellAgain) {
+	late := feed.LateMS
+	if !feed.Video {
+		late -= 1000 // The single pictures come once a second.
+	}
+	if (feed.Warning == "") == (late > tooLate) && (feed.Warning == "" || late < wellAgain) {
 		feed.lateFor++
 	} else {
 		feed.lateFor = 0
@@ -537,7 +559,9 @@ func (receiver *Receiver) statusLocked() status {
 	result := status{Time: receiver.now(), Cameras: []feed{}, Computers: receiver.computerStatus()}
 	for _, feed := range receiver.sortedFeeds() {
 		receiver.judge(feed)
-		result.Cameras = append(result.Cameras, *feed)
+		seen := *feed
+		seen.Live = feed.Live && !feed.tooOld
+		result.Cameras = append(result.Cameras, seen)
 	}
 	return result
 }

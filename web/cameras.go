@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,6 +28,7 @@ const (
 	// And after this long it is forgotten.
 	cameraReceiverForgotten = 12 * time.Hour
 	cameraOff               = "off" // The state of a camera that somebody turned off, which is not missed.
+	cameraStarting          = "starting"
 )
 
 // What the cameras' computer reads all the time to follow the match, and where it reports.
@@ -284,8 +286,12 @@ func (reports *cameraReports) view(viewer string) camerasView {
 				}
 			} else if receiver.Live {
 				problem := fmt.Sprintf("The camera %s is off.", camera.title())
+				if camera.State == cameraStarting {
+					// It is there, but what it shows is not now, such as while it falls behind or is started again.
+					problem = fmt.Sprintf("The camera %s is not live now.", camera.title())
+				}
 				if camera.Problem != "" {
-					problem = fmt.Sprintf("The camera %s is off: %s", camera.title(), camera.Problem)
+					problem = strings.TrimSuffix(problem, ".") + ": " + camera.Problem
 				}
 				view.Problems = append(view.Problems, problem)
 			}

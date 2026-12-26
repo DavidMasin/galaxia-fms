@@ -3207,6 +3207,16 @@ degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm of
 cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
 the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
 
+## 2026-12-26: The driver station app vanished, with an empty log
+
+On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by
+reproducing both signs with the real app under Wine; that the same crash happened at home is likely, not proven. The search for windows kept what it found in one list for the whole app, so the page's
+search emptied it under the loop that keeps the windows in place, which crashed the app (`listWindows` in dsctl now
+holds a lock and returns its own list; the search for screens had the same fault). And the log went to standard error
+before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
+app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
+does not run it.
+
 ## 2026-12-26: The FMS goes ahead of other programs on Windows
 
 With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal

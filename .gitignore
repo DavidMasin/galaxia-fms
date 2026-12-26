@@ -47,3 +47,7 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 /field-devices/follow/.venv/
 /field-devices/follow/models/
 /field-devices/follow/follow.json
+
+# The cameras page test in a browser.
+node_modules/
+/camera/browser/test-results/

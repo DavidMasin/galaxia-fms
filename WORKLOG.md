@@ -3347,3 +3347,15 @@ together: half a picture apart, only 60% of pointings were read right in a simul
 `Person.pointing_arms` pairs pictures by when they were taken and waits for the latest camera, up to half a second: 99%
 or more right and none wrong, at every offset tried up to 0.2 s. Pairing each camera's newest picture instead gave more
 wrong spots while an arm still moved. Raised hands do not wait, as they stop the robot. Without the times all is as before.
+
+## 2026-12-26: The cameras page tested in a browser
+
+CI opens the cameras page in Google Chrome with simulated cameras (`camera/browser/`, Playwright). It checks that the
+video of each is on the screen and moves; that a camera whose program is ended by force shows as off, with the reason and
+without its last picture, and comes back by itself; that pausing stands still, goes to earlier moments and leads back to
+live; that a camera at a third of its speed is dimmed and marked with how late it is, hidden from about 3 seconds on and
+while it is started again, and back without a mark, with no mark on the others at any time; that Stop reaches the follow
+program, and says in red when it did not; and that Stop is refused from any other origin.
+The follow program is a stand-in that takes every order, so what is refused was refused by the receiver. Each check was seen
+to fail with that part of the page or the receiver broken on purpose. It found no fault in the page. Not covered: real
+cameras, the map, recordings, the stream, other browsers.

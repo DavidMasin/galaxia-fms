@@ -57,7 +57,6 @@ foreach ($old in $obs, $settings, "$env:APPDATA\Galaxia stream") {
     if (Test-Path $old) { Remove-Item -Recurse -Force $old }
 }
 Expand-Archive "$env:RUNNER_TEMP\obs.zip" $obs
-if ($Version -eq '32.2.2') { Remove-Item "$obs\obs-plugins\64bit\obs-browser.dll" } # TEMPORARY
 # As after its first start by a person, who closes the assistant and does not take an update.
 New-Item -ItemType Directory $settings | Out-Null
 foreach ($name in 'global.ini', 'user.ini') { # Older versions keep it in the first.

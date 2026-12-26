@@ -182,10 +182,13 @@ func TestSerialDevice(t *testing.T) {
 
 	// The manifest lets the device in, as pending: it needs no token, but it has to be approved.
 	board.send(t, serialManifest)
-	eventually(t, func() bool { return deviceOnline(h, "panel-1") }, "the device to come online")
+	// It is online a moment before what its manifest says is taken over.
+	eventually(t, func() bool {
+		info, _ := h.m.Device("panel-1")
+		return deviceOnline(h, "panel-1") && info.Name == "Panel"
+	}, "the device to come online with its name")
 	info, _ := h.m.Device("panel-1")
 	assert.Equal(t, "pending", info.State)
-	assert.Equal(t, "Panel", info.Name)
 	assert.Equal(t, "COM3", info.Presence[SerialTransportName].Remote)
 	assert.False(t, info.HasToken)
 	state := portState(transport, "COM3")

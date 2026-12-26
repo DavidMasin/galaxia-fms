@@ -300,3 +300,41 @@ automations:
 	h.box.Disconnect()
 	assert.Contains(t, refusal(), `device "box" is offline or has only just connected`)
 }
+
+// Between a reload and the next tick a match must not start as if there were no checks.
+func TestReloadLeavesNoGapInTheChecks(t *testing.T) {
+	h := newHarness(t)
+	h.clock.State = "pre_match"
+	h.load(lampOnStart)
+	open := []string{"field check: gate"}
+	require.Equal(t, open, h.engine.StartConditions())
+	require.Nil(t, h.engine.Reload(h.game))
+	assert.Equal(t, open, h.engine.StartConditions(), "what did not change keeps its answer")
+
+	require.Nil(t, h.box.SetInput("home", 1))
+	h.tick()
+	require.Empty(t, h.engine.StartConditions())
+	require.Nil(t, h.engine.Reload(h.game))
+	assert.Empty(t, h.engine.StartConditions())
+
+	// A new check has no answer yet, so it does not count as in order.
+	_, err := h.engine.Import(h.game, model.DefaultFieldProfile, []byte(`
+checks: [{ id: button, that: "inputs['box'].button == 0" }]
+`))
+	require.Nil(t, err)
+	assert.Equal(t, []string{"field check: button: not looked at yet"}, h.engine.StartConditions())
+	h.tick()
+	assert.Empty(t, h.engine.StartConditions())
+
+	// Another game: the checks belong to the field, and stay until its program is loaded.
+	require.Nil(t, h.box.SetInput("button", 1))
+	h.tick()
+	closed := h.engine.StartConditions()
+	require.NotEmpty(t, closed)
+	h.engine.mu.Lock()
+	h.engine.reloading = true // Keeps the load from finishing meanwhile.
+	h.engine.mu.Unlock()
+	h.game = model.TestGame("orbital-rush")
+	h.tick()
+	assert.Equal(t, closed, h.engine.StartConditions())
+}

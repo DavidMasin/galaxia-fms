@@ -597,7 +597,7 @@ def take_over(phone, simulated, name, claims_to_be, has_certificate, attempt, se
         for line, headers in asked:
             if any("gapp_" in header for header in headers):
                 phone.note("broken", title, f"It was sent the token: {line}")
-            elif secure:
+            elif secure and not line.startswith("GET /api/v1/field "):  # Only asks for a name to show.
                 phone.note("poor", title, f"It got a request, though it has not this field's certificate: {line}")
         print(f"  a field {name} was asked: {sorted({line for line, _ in asked})}", flush=True)
     finally:

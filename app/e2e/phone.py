@@ -263,16 +263,27 @@ class Phone:
             return
         # A busy simulator loses keys while the keyboard comes up, and iOS may offer a password of its own in its place.
         print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
-        title = next((each for each in self.elements() if (each.label or "").startswith("Use Strong Password")), None)
-        if title:  # Its close button cannot be read. On every phone it is this far from the corner and above the title.
-            self.idb("tap", round(self.navigator.list_elements()[0].frame["width"] - 37), round(title.center[1] - 129))
-            time.sleep(1)
+        self.close_password_offer()
         self.touch(identifier)
         self.idb("key-sequence", *[BACKSPACE] * len(value))
         for letter in value:
             self.idb("text", letter)
         if not self.holds(identifier, value):
             raise Problem(f"{identifier} does not take what is typed. It holds {self.by_id(identifier).value!r}.")
+
+    def close_password_offer(self):
+        """Its close button cannot be read. On every phone it is this far from the corner and above the words."""
+        found = {each.label: each.center[1] for each in self.elements()}
+        title, button = found.get("Use Strong Password?"), found.get("Fill Strong Password")
+        if title is None and button is None:
+            return
+        # The text between the button and the title takes two lines or three.
+        for height in [title - 129] if title is not None else [button - 230, button - 254]:
+            self.idb("tap", round(self.navigator.list_elements()[0].frame["width"] - 37), round(height))
+        time.sleep(1)
+        left = [each.label for each in self.elements() if each.label and "Strong Password" in each.label]
+        print(f"  closed iOS's offer of a password by its {'title' if title is not None else 'button'}; left: {left}",
+              flush=True)
 
     def holds(self, identifier, value):
         """Whether this field shows the value. Of a password only the length can be seen."""

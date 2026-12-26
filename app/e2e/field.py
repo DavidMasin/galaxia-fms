@@ -50,6 +50,7 @@ class Link:
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
         self.requests = []  # What the phone asked for: (request line, headers).
+        self.history = []  # Each connection and how far it came, to tell a phone that never asks from a field that hangs.
         self.connections = set()
         self.lock = threading.Lock()
         self.listener = None
@@ -76,24 +77,30 @@ class Link:
 
     def connect(self, phone):
         ends = [phone]
+        self.tell("accepted")
         try:
             program = socket.create_connection(("127.0.0.1", self.target), timeout=5)
             ends.append(program)
             with self.lock:
                 self.connections.update(ends)
             if self.certificate and phone.recv(1, socket.MSG_PEEK) == TLS_HANDSHAKE:
+                self.tell("wants HTTPS")
                 phone, program = self.unlock(phone, program)
+                self.tell("has HTTPS")
                 with self.lock:
                     self.connections.difference_update(ends)
                     ends = [phone, program]
                     self.connections.update(ends)
             self.carry(phone, program)
-        except (OSError, ValueError):  # ValueError: closed from outside while waiting.
-            pass
+        except (OSError, ValueError) as problem:  # ValueError: closed from outside while waiting.
+            self.tell(f"ended by {type(problem).__name__}: {problem}")
         for end in ends:
             close(end)
         with self.lock:
             self.connections.difference_update(ends)
+
+    def tell(self, what):
+        self.history.append(f"{time.strftime('%H:%M:%S')} {threading.current_thread().name} {what}")
 
     def unlock(self, phone, program):
         """HTTPS is taken apart here with the field's own certificate, and made again behind it, to see the requests."""

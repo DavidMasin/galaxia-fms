@@ -536,12 +536,10 @@ def other_field(phone, simulated):
     enter(phone, simulated)
     phone.touch("tab.field")
     stranger = field.OtherField()
-    mine = simulated.fms.target
-    simulated.link(field.DOWN)
-    simulated.fms.target = stranger.server_port
-    simulated.fms.requests.clear()
     try:
-        simulated.link(field.UP)
+        simulated.link(field.DOWN)
+        simulated.fms.requests.clear()
+        simulated.give_address_to(stranger)
         phone.wait("connection.lost", seconds=10)
         phone.sleep(5)
         phone.shot("Another field at this address")
@@ -558,9 +556,7 @@ def other_field(phone, simulated):
                 phone.note("broken", "Another field at this address", f"The other field was sent the token: {line}")
         print(f"  the other field was asked: {sorted({line for line, _ in simulated.fms.requests})}", flush=True)
     finally:
-        simulated.link(field.DOWN)
-        simulated.fms.target = mine
-        simulated.link(field.UP)
+        simulated.give_address_to(None)
         stranger.shutdown()
     deadline = time.monotonic() + 20
     while phone.elements() and phone.by_id("connection.lost"):

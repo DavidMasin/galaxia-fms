@@ -4,7 +4,9 @@ import http.cookiejar
 import http.server
 import json
 import re
+import select
 import socket
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -20,6 +22,7 @@ FMS_PORT = 18080
 FIELD_APP_PORT = 18770
 
 UP, DOWN, SILENT = "up", "down", "silent"
+TLS_HANDSHAKE = b"\x16"  # The first byte of an HTTPS connection.
 REQUEST = re.compile(rb"[A-Z]+ /\S* HTTP/1\.1\r\n")
 
 
@@ -40,6 +43,8 @@ class Link:
 
     def __init__(self, port, target):
         self.port, self.target = port, target
+        self.certificate = None  # A file with a certificate and its key, to take HTTPS apart. Without one it passes whole.
+        self.target_is_secure = True
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
@@ -69,33 +74,59 @@ class Link:
             threading.Thread(target=self.connect, args=(phone,), daemon=True).start()
 
     def connect(self, phone):
+        ends = [phone]
         try:
             program = socket.create_connection(("127.0.0.1", self.target), timeout=5)
-        except OSError:
-            phone.close()
-            return
-        program.settimeout(None)
+            ends.append(program)
+            with self.lock:
+                self.connections.update(ends)
+            if self.certificate and phone.recv(1, socket.MSG_PEEK) == TLS_HANDSHAKE:
+                phone, program = self.unlock(phone, program)
+                with self.lock:
+                    self.connections.difference_update(ends)
+                    ends = [phone, program]
+                    self.connections.update(ends)
+            self.carry(phone, program)
+        except (OSError, ValueError):  # ValueError: closed from outside while waiting.
+            pass
+        for end in ends:
+            close(end)
         with self.lock:
-            self.connections.update((phone, program))
-        threading.Thread(target=self.copy, args=(phone, program, True), daemon=True).start()
-        self.copy(program, phone)
+            self.connections.difference_update(ends)
 
-    def copy(self, source, destination, from_phone=False):
-        try:
-            while data := source.recv(65536):
-                if from_phone and REQUEST.match(data) and not self.pass_on(data, source):
-                    break
+    def unlock(self, phone, program):
+        """HTTPS is taken apart here with the field's own certificate, and made again behind it, to see the requests."""
+        ours = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ours.load_cert_chain(self.certificate)
+        phone = ours.wrap_socket(phone, server_side=True)
+        if self.target_is_secure:
+            theirs = ssl.create_default_context()
+            theirs.check_hostname, theirs.verify_mode = False, ssl.CERT_NONE  # It is this computer's own program.
+            program = theirs.wrap_socket(program)
+        return phone, program
+
+    def carry(self, phone, program):
+        """Both ways in one thread, as a TLS connection cannot be read and written at the same time."""
+        phone.settimeout(None)
+        program.settimeout(None)
+        other = {phone: program, program: phone}
+        while True:
+            waiting = [end for end in other if isinstance(end, ssl.SSLSocket) and end.pending()]
+            for source in waiting or select.select(list(other), [], [])[0]:
+                source.setblocking(False)
+                try:
+                    data = source.recv(65536)
+                except (ssl.SSLWantReadError, BlockingIOError):
+                    continue  # Only TLS's own housekeeping.
+                finally:
+                    source.setblocking(True)
+                if not data or source is phone and REQUEST.match(data) and not self.pass_on(data, source):
+                    return
                 while self.state == SILENT:
                     time.sleep(0.05)
                 if self.delay:
                     time.sleep(self.delay)
-                destination.sendall(data)
-        except OSError:
-            pass
-        for end in (source, destination):
-            close(end)
-            with self.lock:
-                self.connections.discard(end)
+                other[source].sendall(data)
 
     def pass_on(self, data, phone):
         """Notes a request and applies the fault that is set for it. False: it was answered here."""
@@ -141,6 +172,15 @@ class OtherField(http.server.ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), Stranger)
         threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+def own_certificate(folder):
+    """A certificate as anybody can make one: right in form, and not the field's."""
+    path = Path(folder) / "stranger.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj",
+                    "/CN=Galaxia field", "-keyout", path, "-out", f"{path}.part"], check=True, capture_output=True)
+    path.write_text(path.read_text() + Path(f"{path}.part").read_text())
+    return path
 
 
 class Stranger(http.server.BaseHTTPRequestHandler):
@@ -190,6 +230,7 @@ class Field:
                  "-profile", str(self.folder / "galaxia-field.yaml"))
         for address in (self.address, self.field_app_address):
             self.wait(address)
+        self.give_address_to(None)
         self.post("/setup/schedule/generate?matchType=qualification", numScheduleBlocks=1,
                   startTime0="2026-12-27 09:00:00 AM", numMatches0=10, matchSpacingSec0=480)
         self.post("/setup/schedule/save?matchType=qualification")
@@ -234,6 +275,16 @@ class Field:
         except urllib.error.HTTPError as error:
             text, status = error.read(), error.code
         return status, json.loads(text) if text else None
+
+    def give_address_to(self, stranger):
+        """Another field's computer answers at this one's address from now on; None brings this field back."""
+        own = self.folder / "field-certificate.pem"
+        self.link(DOWN)
+        self.fms.target = stranger.server_port if stranger else FMS_PORT
+        self.fms.target_is_secure = not stranger
+        if own.exists():
+            self.fms.certificate = own_certificate(self.folder) if stranger else own
+        self.link(UP)
 
     def link(self, state):
         self.fms.set(state)

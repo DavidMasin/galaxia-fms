@@ -70,7 +70,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/Galaxia.app
-          key: iphone-app-${{ hashFiles('app/package-lock.json', 'app/app.json', 'app/assets/**', 'app/e2e/build_app.sh') }}
+          key: iphone-app-${{ hashFiles('app/package-lock.json', 'app/app.json', 'app/assets/**', 'app/modules/**', 'app/e2e/build_app.sh') }}
       - name: Build the app
         if: steps.native.outputs.cache-hit != 'true'
         run: app/e2e/build_app.sh build

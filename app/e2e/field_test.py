@@ -1,6 +1,7 @@
 """python3 field_test.py <folder with galaxia-fms and galaxia-field>: the simulated field works and its link can fail."""
 
 import json
+import ssl
 import sys
 import time
 import unittest
@@ -69,6 +70,32 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(len(self.ask(timeout=5)), 10)
         self.assertGreaterEqual(time.monotonic() - start, 1)
         self.assertEqual(len(self.field.fms.asked("GET " + path)), 2)
+
+    def test_reads_https_too(self):
+        if not self.field.fms.certificate:
+            self.skipTest("This FMS has no HTTPS.")
+        self.field.fms.requests.clear()
+        trusted = ssl.create_default_context(cafile=self.field.fms.certificate)  # The field's own, which the app pins.
+        address = f"https://127.0.0.1:{self.field.fms.port}/api/matches/qualification"
+        with urllib.request.urlopen(address, timeout=5, context=trusted) as answer:
+            self.assertEqual(len(json.load(answer)), 10)
+        self.assertEqual(len(self.field.fms.asked("GET /api/matches/qualification")), 1)
+
+    def test_another_field_has_another_certificate(self):
+        stranger = field.OtherField()
+        self.addCleanup(stranger.server_close)
+        self.addCleanup(stranger.shutdown)
+        trusted = self.field.fms.certificate and ssl.create_default_context(cafile=self.field.fms.certificate)
+        self.field.give_address_to(stranger)
+        try:
+            with urllib.request.urlopen(self.field.address + "/api/v1/field", timeout=5) as answer:
+                self.assertEqual(json.load(answer)["id"], "another-field")
+            if trusted:
+                with self.assertRaises(urllib.error.URLError):
+                    urllib.request.urlopen(self.field.address.replace("http:", "https:"), timeout=5, context=trusted)
+        finally:
+            self.field.give_address_to(None)
+        self.assertEqual(len(self.ask()), 10)
 
 
 if __name__ == "__main__":

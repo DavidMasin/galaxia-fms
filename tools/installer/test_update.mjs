@@ -71,17 +71,20 @@ for (const version of ["9.1.0", "9.2.0"]) {
 
 // ---- GitHub
 const release = { version: "9.2.0", damage: false, slow: false };
-const packageFile = (version) => path.join(builds, `galaxia-field-pc.v${version}.zip`);
+const packageFile = (version, kind = "field") => path.join(builds, `galaxia-${kind}-pc.v${version}.zip`);
 const server = http.createServer(async (request, response) => {
-  const name = `galaxia-field-pc.v${release.version}.zip`;
+  const kinds = ["field", "ds"].filter((kind) => fs.existsSync(packageFile(release.version, kind)));
+  const nameOf = (kind) => path.basename(packageFile(release.version, kind));
   if (request.url === "/latest") {
     const file = (one, size) => ({ name: one, browser_download_url: `${github}/files/v${release.version}/${one}`, size });
     response.end(JSON.stringify({ tag_name: "v" + release.version, body: "What is new", html_url: github,
-      published_at: "2026-12-26T12:00:00Z", assets: [file(name, fs.statSync(packageFile(release.version)).size), file("SHA256SUMS.txt", 100)] }));
+      published_at: "2026-12-26T12:00:00Z", 
+      assets: [...kinds.map((kind) => file(nameOf(kind), fs.statSync(packageFile(release.version, kind)).size)), file("SHA256SUMS.txt", 200)] }));
   } else if (request.url.endsWith("SHA256SUMS.txt")) {
-    response.end(createHash("sha256").update(fs.readFileSync(packageFile(release.version))).digest("hex") + "  " + name + "\n");
+    response.end(kinds.map((kind) => createHash("sha256").update(fs.readFileSync(packageFile(release.version, kind))).digest("hex") +
+      "  " + nameOf(kind) + "\n").join(""));
   } else {
-    const bytes = fs.readFileSync(packageFile(release.version));
+    const bytes = fs.readFileSync(path.join(builds, path.basename(request.url)));
     if (release.damage) bytes[bytes.length >> 1] ^= 1;
     response.setHeader("Content-Length", bytes.length);
     if (!release.slow) { response.end(bytes); return; }
@@ -147,6 +150,17 @@ try {
     check("keeps the data from other users", !/\\Users:|Everyone:|CREATOR OWNER/.test(rights), rights);
     const programs = run("icacls", path.join(root, "versions", "9.1.0")).text;
     check("lets users run the programs but not change them", /\\Users:.*\(RX\)/.test(programs) && !/\\Users:.*\((F|M|W)\)/.test(programs), programs);
+  }
+
+  // ---- the start at sign-in, asked of Windows by hand
+  if (windows) {
+    const start = run("schtasks", "/Run", "/TN", "Galaxia\\Start the field programs");
+    check("Windows runs the start at sign-in", start.ok, start.text);
+    await until("it starts Galaxia Field", () => runs(field + "/api/state"));
+    await sleep(2000);
+    await post(field + "/api/quit");
+    await until("it closes again", async () => !(await runs(field)));
+    await sleep(1000);
   }
 
   // ---- both programs run
@@ -235,6 +249,36 @@ try {
   const after = await update();
   check("9.1.0 is in use and says why", after.version === "9.1.0" && !after.last.ok && /Galaxia FMS closed as it started/.test(after.last.message), after.last);
   check("Galaxia FMS runs again", await runs(fms + "/api/v1/games"));
+
+  // ---- the driver station computer, which needs no administrator
+  release.version = "9.2.0";
+  const dsRoot = windows ? path.join(process.env.LOCALAPPDATA, "Programs", "Galaxia") : path.join(work, "ds-programs");
+  const dsData = windows ? path.join(process.env.LOCALAPPDATA, "Galaxia") : path.join(work, "ds-data");
+  const dsSetup = path.join(dsRoot, "galaxia-setup" + exe);
+  const ds = "http://localhost:8780";
+  const dsUpdate = async () => (await ask(ds + "/api/update")).body;
+  const dsInstalled = () => JSON.parse(read(path.join(dsRoot, "installed.json")));
+  const olderDs = path.join(work, "older-ds");
+  fs.mkdirSync(olderDs);
+  fs.writeFileSync(path.join(olderDs, "galaxia-ds.yaml"), "arrange_on_start: false\n");
+  answer = run(path.join(builds, "ds-setup-9.1.0" + exe), "-quiet", "-open=false", "-from", olderDs, ...(windows ? [] : ["-root", dsRoot, "-data", dsData]));
+  check("the driver station's setup installs", answer.ok && dsInstalled().current === "9.1.0", answer.text);
+  check("with its settings", /arrange_on_start: false/.test(read(path.join(dsData, "galaxia-ds.yaml"))));
+  if (windows) check("it starts at sign-in", run("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run").text.includes(dsSetup));
+  spawn(dsSetup, ["start", "ds", "-no-window"], { detached: true, stdio: "ignore" }).unref();
+  await until("Galaxia Driver Station runs", async () => (await dsUpdate()).version === "9.1.0");
+  check("it finds 9.2.0", (await post(ds + "/api/update/check")).body.newer === true);
+  answer = await post(ds + "/api/update/install");
+  check("its update begins", answer.status === 200, answer.body);
+  await until("9.2.0 of it is in use", async () => (await dsUpdate()).version === "9.2.0" && dsInstalled().last?.ok, 120);
+  check("its way back begins", (await post(ds + "/api/update/back")).status === 200);
+  await until("9.1.0 of it is in use again", async () => (await dsUpdate()).version === "9.1.0" && dsInstalled().last?.to === "9.1.0", 120);
+  run(windows ? "taskkill" : "pkill", ...(windows ? ["/F", "/IM", "galaxia-ds.exe"] : ["-9", "-x", "galaxia-ds"]));
+  await until("it is closed too", async () => !(await runs(ds)));
+  await sleep(1000);
+  answer = run(dsSetup, "uninstall", "-quiet");
+  check("it uninstalls and leaves the data", answer.ok && !fs.existsSync(path.join(dsRoot, "versions")) && fs.existsSync(path.join(dsData, "galaxia-ds.yaml")), answer.text);
+  check("the field programs were left alone", await runs(fms) && await runs(field));
 
   // ---- a newer setup program from a thumb drive, without the internet
   server.close(); server.closeAllConnections();

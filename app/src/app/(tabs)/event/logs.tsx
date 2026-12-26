@@ -7,7 +7,7 @@ import { t } from '@/strings';
 export default function Logs() {
   const [team, setTeam] = useState('');
   const openTeam = () => router.push({
-    pathname: '/more/web', params: { path: `/match_logs/team/${Number(team)}`, title: t.logs.ofTeam(team) },
+    pathname: '/more/web', params: { path: `/match_logs/team/${Number(team)}` },
   });
   return (
     <Screen id="logs">

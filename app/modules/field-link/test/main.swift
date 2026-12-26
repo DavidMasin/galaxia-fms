@@ -1,0 +1,106 @@
+// Tries PinnedLink.swift on a Mac against a running Galaxia: run.sh builds and starts both.
+
+import Foundation
+
+let host = CommandLine.arguments[1] // Galaxia, with HTTPS.
+let hash = CommandLine.arguments[2]
+let plainHost = CommandLine.arguments[3] // Something that only speaks HTTP.
+let silentHost = CommandLine.arguments[4] // Something that takes connections and says nothing.
+let wrongHash = String(repeating: "A", count: 43)
+let queue = DispatchQueue(label: "test")
+var failed = 0
+
+func check(_ what: String, _ right: Bool, _ detail: Any = "") {
+  print(right ? "ok    " : "WRONG ", what, detail)
+  failed += right ? 0 : 1
+}
+
+func wait<T>(_ start: (@escaping (T) -> Void) -> Void) -> T? {
+  let done = DispatchSemaphore(value: 0)
+  var result: T?
+  start { result = $0; done.signal() }
+  return done.wait(timeout: .now() + 20) == .success ? result : nil
+}
+
+func ask(_ host: String, _ timeout: TimeInterval = 4) -> Result<String, LinkError>? {
+  wait { askCertificate(host: host, timeout: timeout, done: $0) }
+}
+
+func get(_ link: PinnedLink, _ host: String, _ path: String = "/api/v1/field", timeout: TimeInterval = 4)
+  -> Result<LinkAnswer, LinkError>? {
+  wait { done in
+    queue.async {
+      link.request(url: fieldAddress("https", host, path)!, method: "GET", headers: [:], body: nil, timeout: timeout, done: done)
+    }
+  }
+}
+
+func seconds(_ work: () -> Void) -> Double {
+  let start = Date()
+  work()
+  return Date().timeIntervalSince(start)
+}
+
+check("a computer shows its certificate", ask(host) == .success(hash))
+var answer: Result<String, LinkError>?
+var took = seconds { answer = ask(plainHost) }
+check("plain HTTP has none, said soon", answer == .failure(.noAnswer) && took < 3, took)
+took = seconds { answer = ask(silentHost, 1) }
+check("nobody waits for a silent computer", answer == .failure(.noAnswer) && took < 3, took)
+check("nor for one that is not there", ask("127.0.0.1:9") == .failure(.noAnswer))
+
+// Having been asked for its certificate must not make any other be taken.
+let wrong = PinnedLink(certificateHash: wrongHash, queue: queue)
+if case .failure(.otherCertificate)? = get(wrong, host) {
+  check("another certificate is refused", true)
+} else {
+  check("another certificate is refused", false)
+}
+let right = PinnedLink(certificateHash: hash, queue: queue)
+for turn in 1...2 {
+  if case .success(let answer)? = get(right, host) {
+    check("the right one is taken, time \(turn)", answer.status == 200 && answer.type.contains("json"))
+  } else {
+    check("the right one is taken, time \(turn)", false)
+  }
+}
+check("the certificate is kept for the web views", queue.sync { right.certificate.map(certificateHash) } == hash)
+if case .failure(.otherCertificate)? = get(wrong, host) {
+  check("the wrong one is still refused after that", true)
+} else {
+  check("the wrong one is still refused after that", false)
+}
+var silent: Result<LinkAnswer, LinkError>?
+took = seconds { silent = get(right, silentHost, timeout: 1) }
+if case .failure(.noAnswer)? = silent {
+  check("a request ends when its time is up", took < 2, took)
+} else {
+  check("a request ends when its time is up", false, took)
+}
+
+func socket(_ link: PinnedLink, id: Int, until: @escaping (SocketEvent) -> Bool) -> [String] {
+  let done = DispatchSemaphore(value: 0)
+  var seen: [String] = []
+  queue.async {
+    link.openSocket(id: id, url: fieldAddress("wss", host, "/api/arena/websocket")!, headers: [:]) { event in
+      switch event {
+      case .open: seen.append("open")
+      case .message: seen.append("message")
+      case .close: seen.append("close")
+      }
+      if until(event) {
+        done.signal()
+      }
+    }
+  }
+  _ = done.wait(timeout: .now() + 10)
+  return queue.sync { seen }
+}
+
+let seen = socket(right, id: 1) { if case .message = $0 { return true } else { return false } }
+check("a websocket opens and hears the field", seen.starts(with: ["open", "message"]), seen)
+queue.async { right.closeSocket(id: 1) }
+let refused = socket(wrong, id: 2) { if case .close = $0 { return true } else { return false } }
+check("a websocket with another certificate only closes", refused == ["close"], refused)
+
+exit(failed == 0 ? 0 : 1)

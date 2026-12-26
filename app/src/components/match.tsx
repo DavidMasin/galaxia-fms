@@ -35,8 +35,8 @@ export function ClockPanel({ compact = false }: { compact?: boolean }) {
       testID="match.clock" style={[styles.clock, { backgroundColor: colors.panel, borderColor: colors.line }]}
     >
       <View style={styles.clockHead}>
-        <Txt variant="heading" style={{ flex: 1 }}>{matchTitle(load?.Match.LongName)}</Txt>
-        <Txt variant="small" tone={state === 'running' ? 'good' : 'muted'} style={{ fontWeight: '600' }} testID="match.state">
+        <Txt variant="heading" maxFontSizeMultiplier={1.8} style={{ flexGrow: 1 }}>{matchTitle(load?.Match.LongName)}</Txt>
+        <Txt variant="small" maxFontSizeMultiplier={1.8} tone={state === 'running' ? 'good' : 'muted'} style={{ fontWeight: '600' }} testID="match.state">
           {state === 'running' ? robots : t.match.states[state]}
         </Txt>
       </View>
@@ -46,7 +46,7 @@ export function ClockPanel({ compact = false }: { compact?: boolean }) {
           <Figure size={compact || narrow ? 40 : 52} testID="match.time" label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}>
             {clockText(seconds)}
           </Figure>
-          {phase !== null && phase.name !== robots && <Txt variant="tiny" tone="muted">{phase.name}</Txt>}
+          {phase !== null && phase.name !== robots && <Txt variant="tiny" tone="muted" maxFontSizeMultiplier={1.5}>{phase.name}</Txt>}
         </View>
         <Score game={game} index={0} points={score?.alliances} size={compact ? 30 : 38} />
       </View>
@@ -65,7 +65,7 @@ function Score({ game, index, points, size }: {
       style={[styles.score, { backgroundColor: alliance?.color ?? '#637983' }]}
     >
       <Figure size={size} color="#ffffff">{score}</Figure>
-      <Txt variant="tiny" style={{ color: '#ffffff', fontWeight: '600' }}>{alliance?.name ?? ''}</Txt>
+      <Txt variant="tiny" maxFontSizeMultiplier={1.5} style={{ color: '#ffffff', fontWeight: '600' }}>{alliance?.name ?? ''}</Txt>
     </View>
   );
 }
@@ -113,6 +113,9 @@ export function stationLabel(status: ArenaStatus | undefined, game: GameView | u
   ].filter(Boolean).join(', ');
 }
 
+// The team, its place and its state grow alike, so that the team stays the biggest.
+const stationGrowth = 1.8;
+
 export function StationLine({ id }: { id: string }) {
   const colors = useColors();
   const game = useLive('game');
@@ -129,10 +132,10 @@ export function StationLine({ id }: { id: string }) {
       <View style={[styles.stripe, { backgroundColor: alliance?.color ?? colors.line2 }]} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.stationHead}>
-          <Figure size={20} style={{ flexShrink: 0 }}>{station?.Team?.Id ?? '–'}</Figure>
-          <Txt variant="tiny" tone="muted">{t.stop.position(alliance?.name ?? '', id.slice(1))}</Txt>
+          <Figure size={20} maxGrowth={stationGrowth} style={{ flexShrink: 0 }}>{station?.Team?.Id ?? '–'}</Figure>
+          <Txt variant="tiny" tone="muted" maxFontSizeMultiplier={stationGrowth}>{t.stop.position(alliance?.name ?? '', id.slice(1))}</Txt>
         </View>
-        <Txt variant="small" tone={summary.tone}>{summary.text}</Txt>
+        <Txt variant="small" tone={summary.tone} maxFontSizeMultiplier={stationGrowth}>{summary.text}</Txt>
       </View>
       <View style={styles.links}>
         <Link icon="computer" on={conn?.DsLinked} wanted={wanted} />
@@ -141,8 +144,8 @@ export function StationLine({ id }: { id: string }) {
       </View>
       {volts !== '' && (
         <Txt
-          variant="small" tone={conn!.BatteryVoltage < 11.5 ? 'warn' : 'muted'}
-          style={{ width: 52, textAlign: 'right', fontVariant: ['tabular-nums'] }}
+          variant="small" tone={conn!.BatteryVoltage < 11.5 ? 'warn' : 'muted'} maxFontSizeMultiplier={1.4}
+          style={{ minWidth: 52, textAlign: 'right', fontVariant: ['tabular-nums'] }}
         >
           {volts}
         </Txt>
@@ -170,7 +173,7 @@ function Link({ icon, on, wanted }: { icon: IconName; on: boolean | undefined; w
 
 const styles = StyleSheet.create({
   clock: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: space.l, gap: space.m },
-  clockHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  clockHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.s },
   scores: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   score: { flex: 1, borderRadius: 8, alignItems: 'center', paddingVertical: space.s, paddingHorizontal: space.xs },
   station: {

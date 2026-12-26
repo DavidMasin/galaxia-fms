@@ -294,3 +294,13 @@ func TestCameraPicture(t *testing.T) {
 	answer, jpeg = http.StatusOK, "<html>"
 	assert.Equal(t, 502, look("pi", token).Code)
 }
+
+// iOS keeps an answer that may be kept in a file, together with the token of its request.
+func TestAnAnswerToATokenIsNotKept(t *testing.T) {
+	web := setupTestWeb(t)
+	token := appToken(t, web, model.RoleAdmin)
+	for _, path := range []string{"/api/v1/match", "/api/v1/devices", "/api/v1/cameras", "/api/v1/auth", "/api/v1/none"} {
+		headers := map[string]string{"Authorization": "Bearer " + token}
+		assert.Equal(t, "no-store", web.request("GET", path, "", headers).Header().Get("Cache-Control"), path)
+	}
+}

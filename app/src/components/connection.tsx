@@ -36,7 +36,7 @@ export function ConnectionBanner() {
           {otherField === null ? t.connection.lost(field.name) : t.connection.other(otherField.name)}
         </Txt>
         <Txt variant="tiny" tone="muted">
-          {otherField !== null ? t.connection.otherHint(field.name) : everOnline ? t.connection.old : t.connection.wifi}
+          {otherField !== null ? (otherField.id === field.id ? t.errors.otherCertificate : t.connection.otherHint(field.name)) : everOnline ? t.connection.old : t.connection.wifi}
         </Txt>
       </View>
       <Button small title={t.connection.fields} onPress={() => router.push('/fields')} testID="connection.fields" />

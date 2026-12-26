@@ -58,3 +58,4 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/automation/[id].tsx` | `screen.automation` | `automation.end`, `automation.error`, `automation.run`, `automation.state`, `automation.switch` |
 | `components/sessions.tsx` |  | `session.<id>` |
 | `components/field-line.tsx` |  | `field.line` |
+| `components/alerts.tsx` |  | `alert`, `alert.close` |

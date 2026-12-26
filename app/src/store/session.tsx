@@ -9,6 +9,8 @@ import { FieldClient, FieldError } from '@/api/client';
 import { fieldLink } from '@modules/field-link';
 import type { Account, FieldInfo, LiveMessages } from '@/api/types';
 import { may, type Permission } from '@/lib/permissions';
+import { SameField } from '@/lib/same-field';
+import { stopTimeoutMs } from '@/lib/stop';
 import { t } from '@/strings';
 import { freeColor } from '@/theme/field-colors';
 import { LiveField, type LiveKey } from './live';
@@ -71,8 +73,7 @@ export async function askField(host: string, known = '', timeoutMs = 4000): Prom
       throw error;
     }
   }
-  // A Galaxia from before accounts: it can be used if it asks nobody to sign in.
-  // It has nothing to hide, and no HTTPS.
+  // A Galaxia from before accounts has no HTTPS. It can be used if it asks nobody to sign in.
   if (cert !== '') {
     throw new FieldError(404, t.errors.notGalaxia);
   }
@@ -137,18 +138,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const open = field !== null && isOpen(field);
   const active = field !== null && (open || token !== null);
 
-  const client = useMemo(() => (field === null ? null : new FieldClient(field.host, token, field.cert ?? '')), [field, token]);
-
-  // The token goes only to the field it is from: whoever has the address now is asked first.
-  const sameField = useCallback(async (): Promise<boolean> => {
+  const client = useMemo(() => {
     if (field === null) {
-      return false;
+      return null;
     }
-    const info = await askField(field.host, field.cert);
-    const same = info.id === field.id;
-    setOtherField(same ? null : info);
-    return same;
-  }, [field]);
+    const made = new FieldClient(field.host, token, field.cert ?? '');
+    // The token goes only to the field it is from: whoever has the address now is asked first.
+    made.sameField = new SameField(async () => {
+      let info: FoundField;
+      try {
+        info = await askField(field.host, field.cert, stopTimeoutMs);
+      } catch (error) {
+        if (!(error instanceof FieldError) || !error.otherCertificate) {
+          throw error;
+        }
+        // Somebody else has the address: who that says to be is only for the screen.
+        info = await askField(field.host, '', stopTimeoutMs);
+      }
+      const same = info.id === field.id && info.cert === (field.cert ?? '');
+      setOtherField(same ? null : info);
+      return same;
+    });
+    return made;
+  }, [field, token]);
 
   const signOutHere = useCallback(async (of: SavedField, byField: boolean) => {
     await writeToken(of.id, null);
@@ -162,7 +174,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [field, keep]);
 
   const refreshAccount = useCallback(async () => {
-    if (client === null || client.token === null || !(await sameField())) {
+    if (client === null || client.token === null) {
       return;
     }
     const answer = await client.get<{ account: Account | null }>('/api/v1/auth');
@@ -170,10 +182,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount(answer.account);
       await keepPermissions(answer.account.permissions);
     }
-  }, [client, sameField, keepPermissions]);
+  }, [client, keepPermissions]);
 
   const live = useMemo(
-    () => (client !== null && active ? new LiveField(client, sameField) : null), [client, active, sameField],
+    () => (client !== null && active ? new LiveField(client) : null), [client, active],
   );
 
   useEffect(() => {

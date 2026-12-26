@@ -14,7 +14,8 @@ field's computer, and each field has its own [accounts](accounts.md).
    else joins with an invitation, or asks for an account.
 
 The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
-the app says so and does not send it the account of the first. A phone that knows more than one field shows the name and
+the app says so and sends it nothing of the first one's account. It asks for the id before the first request and after each
+break in the connection. A phone that knows more than one field shows the name and
 colour of the one it is on above the stop. A field whose Galaxia is from before accounts lets everybody in, as its pages do.
 
 ## The stop
@@ -40,6 +41,7 @@ Starting a match takes a hold of one second. Committing, discarding and changing
 | E-stop, A-stop, release of an A-stop before a match | yes |
 | Commit or discard, let volunteers or teams enter | yes |
 | Timeout | yes |
+| Alerts while the app is open: a robot lost its link in a match, a device failed, your team is next in the queue | yes; none while the phone is locked |
 | Audience and station displays | yes, choosing what they show |
 | Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
 | Head referee and line referee: fouls, rules, cards | yes |

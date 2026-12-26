@@ -9,7 +9,7 @@ export default function Alliances() {
   const { data, error, loading, reload } = useRequest<{ alliances: { number: number; teams: number[] }[] }>(
     (client) => client.get('/api/v1/alliances'), 'alliances', 10000,
   );
-  const web = (path: string, title: string) => () => router.push({ pathname: '/more/web', params: { path, title } });
+  const web = (path: string) => () => router.push({ pathname: '/more/web', params: { path } });
   return (
     <Screen id="alliances" onRefresh={reload}>
       {data === undefined || data.alliances.length === 0
@@ -21,9 +21,9 @@ export default function Alliances() {
             ))}
           </List>
         )}
-      <Button title={t.event.bracket} icon="trophy" onPress={web('/displays/bracket', t.event.bracket)} testID="alliances.bracket" />
+      <Button title={t.event.bracket} icon="trophy" onPress={web('/displays/bracket')} testID="alliances.bracket" />
       {maySet && (
-        <Button title={t.event.selection} icon="web" onPress={web('/alliance_selection', t.event.selection)} testID="alliances.selection" />
+        <Button title={t.event.selection} icon="web" onPress={web('/alliance_selection')} testID="alliances.selection" />
       )}
     </Screen>
   );

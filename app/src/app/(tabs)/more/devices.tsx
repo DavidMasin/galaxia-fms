@@ -41,7 +41,7 @@ export default function Devices() {
       {mayDevices && (
         <Button
           title={t.devices.add} icon="plus" testID="devices.add"
-          onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices', title: t.devices.add } })}
+          onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices' } })}
         />
       )}
     </Screen>

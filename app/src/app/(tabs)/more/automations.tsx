@@ -135,7 +135,7 @@ export default function Automations() {
           <Bound />
           <Button
             title={t.automations.change} icon="web" testID="automations.change"
-            onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/automation', title: t.titles.more.automations } })}
+            onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/automation' } })}
           />
         </>
       )}
@@ -177,7 +177,7 @@ function Bound() {
       )}
       <Button
         title={t.automations.changeBound} icon="web" testID="automations.changeBound"
-        onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/bindings', title: t.automations.inputsTitle } })}
+        onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/bindings' } })}
       />
     </>
   );

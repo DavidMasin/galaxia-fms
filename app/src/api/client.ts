@@ -5,13 +5,14 @@
 
 import { Platform } from 'react-native';
 import { fieldLink, otherCertificateCode } from '@modules/field-link';
+import { SameField } from '@/lib/same-field';
 import type { StopAnswer, StopKind } from '@/lib/stop';
 import { stopTimeoutMs } from '@/lib/stop';
 import { t } from '@/strings';
 
 export class FieldError extends Error {
   // status is 0 when nothing answered.
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly otherCertificate = false) {
     super(message);
   }
 }
@@ -33,6 +34,7 @@ interface RequestOptions {
   body?: unknown;
   form?: Record<string, string>;
   timeoutMs?: number;
+  isStop?: boolean;
 }
 
 // React Native's websocket takes headers as a third argument, which the browser's does not have.
@@ -42,6 +44,8 @@ type SocketConstructor = new (
 
 export class FieldClient {
   onSignedOut: () => void = () => undefined;
+  // Without one, as while signing in, the client is for one request to an address that was just asked.
+  sameField: SameField | null = null;
 
   // cert is the hash of the field's certificate, or '' to talk to it without one.
   constructor(readonly host: string, readonly token: string | null, readonly cert: string) {}
@@ -67,8 +71,9 @@ export class FieldClient {
       try {
         return await fieldLink.request(this.host, this.cert, method, path, headers, body ?? null, timeoutMs);
       } catch (error) {
+        this.sameField?.unsure();
         const other = (error as { code?: string } | null)?.code === otherCertificateCode;
-        throw new FieldError(0, other ? t.errors.otherCertificate : t.errors.noAnswer);
+        throw new FieldError(0, other ? t.errors.otherCertificate : t.errors.noAnswer, other);
       }
     }
     const abort = new AbortController();
@@ -81,6 +86,7 @@ export class FieldClient {
       const text = type.startsWith('image/') ? await asBase64(await response.blob()) : await response.text();
       return { status: response.status, type, text };
     } catch {
+      this.sameField?.unsure();
       throw new FieldError(0, t.errors.noAnswer);
     } finally {
       clearTimeout(timer);
@@ -104,11 +110,21 @@ export class FieldClient {
     return answer;
   }
 
+  private async mayTell(isStop = false): Promise<void> {
+    if (isStop && this.cert !== '') {
+      return; // Only the field itself has this certificate, so a stop need not wait for another question.
+    }
+    if (this.token !== null && this.sameField !== null && !(await this.sameField.mayTell(isStop))) {
+      throw new FieldError(0, t.errors.otherField);
+    }
+  }
+
   private headers(): Record<string, string> {
     return this.token === null ? {} : { Authorization: `Bearer ${this.token}` };
   }
 
   async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
+    await this.mayTell(options.isStop);
     const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
     let body: string | undefined;
     if (options.form) {
@@ -141,6 +157,7 @@ export class FieldClient {
   // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
   // there is none can be shown, and the picture before stays until the next one is there.
   async picture(path: string): Promise<string> {
+    await this.mayTell();
     const response = await this.exchange(path, 'GET', this.headers(), undefined, 8000);
     if (response.status !== 200 || !response.type.startsWith('image/')) {
       this.check(response);
@@ -156,7 +173,7 @@ export class FieldClient {
   }
 
   stop(target: string, kind: StopKind): Promise<StopAnswer> {
-    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs });
+    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs, isStop: true });
   }
 
   socket(path: string): FieldSocket {

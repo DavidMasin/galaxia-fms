@@ -25,8 +25,7 @@ export class LiveField {
   // Whether anything has arrived since the app was opened: until then there is nothing old to show.
   everOnline = false;
 
-  // check is asked before each connection, so that a token never goes to another field that got this address.
-  constructor(private client: FieldClient, private check: () => Promise<boolean>) {}
+  constructor(private client: FieldClient) {}
 
   start(): void {
     this.running = true;
@@ -75,6 +74,9 @@ export class LiveField {
 
   private setOnline(online: boolean): void {
     if (online !== this.online) {
+      if (!online) {
+        this.client.sameField?.unsure();
+      }
       this.online = online;
       this.everOnline ||= online;
       this.notify();
@@ -111,7 +113,8 @@ export class LiveField {
       return;
     }
     this.close();
-    const allowed = await this.check().catch(() => false);
+    // Before each connection, so that a token never goes to another field that got this address.
+    const allowed = await (this.client.sameField?.confirm() ?? Promise.resolve(true)).catch(() => false);
     if (!this.running || this.socket !== null) {
       return;
     }

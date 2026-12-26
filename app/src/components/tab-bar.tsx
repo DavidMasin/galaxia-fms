@@ -5,6 +5,7 @@ import { t } from '@/strings';
 import { space, useColors } from '@/theme';
 import { haptics } from './haptics';
 import { Icon, type IconName } from './icon';
+import { Mark } from './mark';
 
 export const tabs = ['field', 'match', 'score', 'event', 'more'] as const satisfies readonly IconName[];
 
@@ -24,6 +25,7 @@ export function TabBar({ side }: { side: boolean }) {
           : [styles.bottom, { paddingBottom: insets.bottom }],
       ]}
     >
+      {side && <View style={{ alignItems: 'center', paddingBottom: space.m }}><Mark size={48} /></View>}
       {tabs.map((tab) => {
         const on = tab === current;
         const color = on ? colors.brandText : colors.muted;
@@ -41,8 +43,8 @@ export function TabBar({ side }: { side: boolean }) {
             }}
             style={side ? styles.sideTab : styles.tab}
           >
-            <Icon name={tab} color={color} size={24} />
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.label, { color, fontWeight: on ? '600' : '500' }]}>
+            <Icon name={tab} color={color} size={side ? 28 : 24} />
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[side ? styles.sideLabel : styles.label, { color, fontWeight: on ? '600' : '500' }]}>
               {t.tabs[tab]}
             </Text>
           </Pressable>
@@ -54,8 +56,9 @@ export function TabBar({ side }: { side: boolean }) {
 
 const styles = StyleSheet.create({
   bottom: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  side: { borderRightWidth: StyleSheet.hairlineWidth, width: 96, gap: space.s },
+  side: { borderRightWidth: StyleSheet.hairlineWidth, width: 104, gap: space.s },
   tab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingTop: 6 },
-  sideTab: { minHeight: 68, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sideTab: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
   label: { fontSize: 11 },
+  sideLabel: { fontSize: 14 },
 });

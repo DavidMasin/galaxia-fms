@@ -111,6 +111,10 @@ func isLoopback(address string) bool {
 // addressGuard turns blocked addresses away and notes who asks for pages.
 func (web *Web) addressGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			// iOS keeps an answer that may be kept in a file of the app, together with the request and its token.
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		address := clientAddress(r)
 		if isLoopback(address) {
 			next.ServeHTTP(w, r)

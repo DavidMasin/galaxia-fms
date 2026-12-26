@@ -56,7 +56,13 @@ On a Pi that runs already: `scp -r pi pi@its-name.local:galaxia-camera`, then on
 - **A phone:** on the driver station PC, press "Use a phone as a camera" in the camera setup page (or open
   http://localhost:8791/phone) and scan the code with the phone. The phone warns once about the certificate, which this
   computer made itself. The page has to stay open, so give the phone a charger. No app is needed.
-- **Network cameras:** add the `rtsp://` or `http://` address in the camera setup page, on any computer that is set up.
+- **Network cameras:** in the camera setup page, on any computer that is set up, open **Add a network camera** and press
+  **Look for network cameras**. It lists those on the field's network (`10.0.100.x`, no other) that speak ONVIF, as most
+  do; some want it turned on in their own page first. Type the camera's name and password and press Add: the program asks
+  the camera for its video, about 1280 wide where there is a choice. Or type its `rtsp://` or `http://` address. The
+  password stays in `settings.json` on that computer; programs there can also see it in the running ffmpeg's command.
+  H.265 works too, and so do long gaps between whole pictures: the video is made new on that computer, which took a third of
+  a processor core for a 1920 x 1080 camera in H.264 and half of one in H.265. The first picture can take 20 seconds.
 - **The Raspberry Pi's own camera connector:** plug it in and turn the Pi on.
 
 The camera setup page is <http://localhost:8793> on each computer with cameras. There can be 16 cameras; each takes about

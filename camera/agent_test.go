@@ -38,6 +38,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprint(os.Stderr, "Device or resource busy")
 		os.Exit(1)
 	}
+	if strings.Contains(strings.Join(os.Args, " "), "rtsp://") {
+		fmt.Fprintf(os.Stderr, "%v\nError opening input: Server returned 401 Unauthorized", os.Args)
+		os.Exit(1)
+	}
 	for i := range 25 {
 		picture := image.NewGray(image.Rect(0, 0, 32, 32))
 		picture.SetGray(i, i, color.Gray{Y: 255})
@@ -437,11 +441,11 @@ func TestFirewallPermissionRefused(t *testing.T) {
 	refused := errors.New("the permission was not given")
 	agent.OpenFirewall = func() error { return refused }
 	on := true
-	assert.ErrorContains(t, agent.do(asked{Receive: &on}), "not given")
+	assert.ErrorContains(t, agent.do(t.Context(), asked{Receive: &on}), "not given")
 	assert.True(t, agent.settings.Receive, "its own cameras need no permission")
 	agent.health.FirewallClosed = true
 	refused = nil
-	assert.Nil(t, agent.do(asked{Receive: &on}))
+	assert.Nil(t, agent.do(t.Context(), asked{Receive: &on}))
 	assert.False(t, agent.health.FirewallClosed)
 }
 

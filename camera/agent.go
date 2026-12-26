@@ -71,7 +71,10 @@ type Agent struct {
 	quit     context.CancelFunc
 	wake     chan struct{}
 	listing  func() []Device
-	looking  sync.Mutex
+	// networkCameras are those that were found last, and findCameras finds them.
+	networkCameras []NetworkCamera
+	findCameras    func(context.Context) []NetworkCamera
+	looking        sync.Mutex
 }
 
 type runningCamera struct {
@@ -83,7 +86,8 @@ type runningCamera struct {
 
 // NewAgent reads the settings.
 func NewAgent(ffmpeg, folder string) (*Agent, error) {
-	agent := &Agent{FFmpeg: ffmpeg, Folder: folder, running: map[string]*runningCamera{}, unlocked: map[string]failedLock{}, wake: make(chan struct{}, 1),
+	agent := &Agent{FFmpeg: ffmpeg, Folder: folder, running: map[string]*runningCamera{}, unlocked: map[string]failedLock{},
+		findCameras: FindNetworkCameras, wake: make(chan struct{}, 1),
 		relist: 1}
 	agent.listing = func() []Device { return Devices(ffmpeg) }
 	settings, err := LoadSettings(agent.settingsPath())
@@ -588,6 +592,10 @@ func (agent *Agent) began(name string) {
 
 // AddNetworkCamera adds a camera that is reached by an address. The name is optional.
 func (agent *Agent) AddNetworkCamera(address, name string) error {
+	return agent.addNetworkCamera(address, name, withoutPassword(address))
+}
+
+func (agent *Agent) addNetworkCamera(address, name, device string) error {
 	if err := CheckNetworkAddress(address); err != nil {
 		return err
 	}
@@ -606,7 +614,7 @@ func (agent *Agent) AddNetworkCamera(address, name string) error {
 			return errors.New("a camera is already called " + name)
 		}
 		settings.Cameras = append(settings.Cameras, CameraSettings{Name: name, Kind: KindNetwork, ID: address,
-			Device: withoutPassword(address), On: true, Allowed: true})
+			Device: device, On: true, Allowed: true})
 		return nil
 	})
 }

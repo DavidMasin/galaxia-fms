@@ -60,7 +60,7 @@ export default function MoreScreen() {
             {pages.map((page) => (
               <Row
                 key={page.path} title={page.name} testID={`page.${page.path.split('/').pop()}`}
-                onPress={() => router.push({ pathname: '/more/web', params: { path: page.path, title: page.name } })}
+                onPress={() => router.push({ pathname: '/more/web', params: { path: page.path } })}
               />
             ))}
           </List>

@@ -43,6 +43,7 @@ export function Txt({ variant = 'body', tone = 'normal', style, children, ...res
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   numberOfLines?: number;
+  maxFontSizeMultiplier?: number;
   testID?: string;
   accessibilityRole?: 'header' | 'text' | 'alert';
   accessibilityLabel?: string;
@@ -53,13 +54,13 @@ export function Txt({ variant = 'body', tone = 'normal', style, children, ...res
 }
 
 // Big digits: the clock, a score. They do not grow without end with the phone's text size, or they would not fit.
-export function Figure({ size, children, color, style, testID, label }: {
-  size: number; children: ReactNode; color?: string; style?: StyleProp<TextStyle>; testID?: string; label?: string;
+export function Figure({ size, children, color, style, testID, label, maxGrowth = 1.2 }: {
+  size: number; maxGrowth?: number; children: ReactNode; color?: string; style?: StyleProp<TextStyle>; testID?: string; label?: string;
 }) {
   const colors = useColors();
   return (
     <Text
-      testID={testID} accessibilityLabel={label} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit
+      testID={testID} accessibilityLabel={label} maxFontSizeMultiplier={maxGrowth} numberOfLines={1} adjustsFontSizeToFit
       style={[
         { fontFamily: 'Rubik', fontWeight: '600', fontVariant: ['tabular-nums'] },
         { fontSize: size, lineHeight: size * 1.15, color: color ?? colors.text }, style,

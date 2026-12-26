@@ -20,12 +20,25 @@ export const webPages: { path: string; name: string; needs: Permission }[] = [
 ];
 
 // Pages that other screens lead to.
-const otherPages = ['/setup/devices', '/setup/bindings', '/setup/automation', '/field_control', '/displays/bracket', '/alliance_selection', '/match_review'];
+const otherPages: Record<string, string> = {
+  '/setup/devices': t.titles.more.devices, '/setup/bindings': t.automations.inputsTitle,
+  '/setup/automation': t.titles.more.automations, '/field_control': t.more.pages.fieldControl,
+  '/displays/bracket': t.event.bracket, '/alliance_selection': t.event.selection, '/match_review': t.event.review,
+};
+const teamLogs = /^\/match_logs\/team\/(\d+)$/;
 
 // Any app or web page can send the phone to galaxia://more/web, and some addresses of the FMS do something as soon as
 // they are opened, so only the pages that the app itself leads to are opened signed in.
 export function isWebPage(path: string | undefined): path is string {
-  return path !== undefined && (
-    webPages.some((page) => page.path === path) || otherPages.includes(path) || /^\/match_logs\/team\/\d+$/.test(path)
-  );
+  return webPageTitle(path) !== undefined;
+}
+
+// A page's title, which is the app's and not one that a link could give it.
+export function webPageTitle(path: string | undefined): string | undefined {
+  if (path === undefined) {
+    return undefined;
+  }
+  const team = teamLogs.exec(path)?.[1];
+  return webPages.find((page) => page.path === path)?.name ?? (Object.hasOwn(otherPages, path) ? otherPages[path] : undefined)
+    ?? (team !== undefined ? t.logs.ofTeam(team) : undefined);
 }

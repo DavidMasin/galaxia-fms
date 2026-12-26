@@ -7,7 +7,7 @@ import type { DeviceList, FieldAppState } from '@/api/types';
 import { Mark } from '@/components/mark';
 import { ClockPanel, stationLabel, StationLine } from '@/components/match';
 import { Motion } from '@/components/motion';
-import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
+import { Button, List, Notice, Row, Screen, Section, useAction, useWide } from '@/components/ui';
 import { matchState } from '@/lib/clock';
 import { count, sentence } from '@/lib/words';
 import { useClient, useLive, useMay, useOnline, useSession } from '@/store/session';
@@ -19,6 +19,7 @@ interface Cameras { total: number; live: number; recording: boolean; problems: u
 
 export default function FieldScreen() {
   const { field, open } = useSession();
+  const wide = useWide();
   const { everOnline } = useOnline();
   const client = useClient();
   const game = useLive('game');
@@ -44,7 +45,7 @@ export default function FieldScreen() {
 
   return (
     <Screen id="home">
-      <Stack.Screen options={{ title: field?.name ?? t.tabs.field, headerLeft: () => <Mark size={32} /> }} />
+      <Stack.Screen options={{ title: field?.name ?? t.tabs.field, headerLeft: wide ? undefined : () => <Mark size={32} /> }} />
       {mayStop && !stopRead && (
         <Notice tone="warn" title={t.home.stopTitle} text={t.home.stopText} testID="home.stopNote">
           <Button

@@ -88,7 +88,7 @@ export default function TeamScreen() {
       </Section>
       <Button
         title={t.logs.openTeam} icon="log"
-        onPress={() => router.push({ pathname: '/more/web', params: { path: `/match_logs/team/${team.id}`, title: t.logs.ofTeam(String(team.id)) } })}
+        onPress={() => router.push({ pathname: '/more/web', params: { path: `/match_logs/team/${team.id}` } })}
       />
       {maySet && <Button title={t.teams.edit} onPress={() => setChanges({})} testID="team.edit" />}
       {maySet && (

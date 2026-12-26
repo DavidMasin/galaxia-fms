@@ -8,11 +8,11 @@ import { WebView } from 'react-native-webview';
 import { messageOf } from '@/api/client';
 import { Empty, Screen } from '@/components/ui';
 import { useClient, useSession } from '@/store/session';
-import { isWebPage } from '@/lib/web-pages';
+import { isWebPage, webPageTitle } from '@/lib/web-pages';
 import { t } from '@/strings';
 
 export default function WebPage() {
-  const { path, title } = useLocalSearchParams<{ path: string; title?: string }>();
+  const { path } = useLocalSearchParams<{ path: string }>();
   const client = useClient();
   const { open } = useSession();
   const [url, setUrl] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export default function WebPage() {
     load();
   }, [load]);
 
-  const header = <Stack.Screen options={{ title: title ?? '' }} />;
+  const header = <Stack.Screen options={{ title: webPageTitle(path) ?? '' }} />;
   if (url === null || error !== null || Platform.OS === 'web') {
     return <Screen id="web">{header}<Empty text={url ?? ''} loading={error === null && url === null} error={error} onRetry={load} /></Screen>;
   }

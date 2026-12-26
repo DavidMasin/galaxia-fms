@@ -13,6 +13,7 @@ export const t = {
   yes: 'Yes',
 
   errors: {
+    otherField: 'Another field answers at this address. Nothing is sent to it.',
     noAnswer: 'The field does not answer. Is the phone on the field’s Wi-Fi?',
     notAllowed: 'Your account may not do this.',
     notGalaxia: 'Something answers at this address, but it is not a Galaxia field.',
@@ -129,7 +130,7 @@ export const t = {
   stop: {
     bar: 'Stop',
     barHint: 'Opens the stop screen',
-    barLost: 'The field does not hear this phone. Use the stop button at the field.',
+    barLost: 'The field does not hear this app. Use the stop button at the field.',
     barDriverStations: 'Robots listen to their own driver stations now, not to this.',
     title: 'Stop',
     match: 'STOP THE MATCH',
@@ -159,11 +160,10 @@ export const t = {
     whyNoAnswer: 'The field did not confirm the stop.',
     whyDriverStations: 'In this mode the driver stations control their robots. Disable the robot there.',
     again: 'Try again',
-    other: 'Back',
   },
 
   home: {
-    stopTitle: 'This phone is only a second stop button',
+    stopTitle: 'This app is only a second stop button',
     stopText: 'The red Stop bar asks the field’s computer over Wi-Fi to stop robots. Without Wi-Fi it does nothing. ' +
       'Somebody always has to stand at the stop button of the field.',
     understood: 'I understand',
@@ -416,7 +416,7 @@ export const t = {
     setUpNote: 'These open the field’s own pages, signed in as you.',
     pages: {
       settings: 'Event settings', games: 'Games', schedule: 'Make a schedule', breaks: 'Breaks', displays: 'All displays',
-      lowerThirds: 'Lower thirds', sponsors: 'Sponsors', awards: 'Awards', judging: 'Judging', fieldTesting: 'Field testing',
+      lowerThirds: 'Lower thirds', sponsors: 'Sponsors', awards: 'Awards', judging: 'Judging', fieldTesting: 'Field testing', fieldControl: 'Field control',
       lighting: 'Lighting', obs: 'Stream (OBS)', webhooks: 'Webhooks',
     },
   },

@@ -1,6 +1,7 @@
 // Talks to one field's computer. The token goes only into the Authorization header, and never into a log.
 
 import { Platform } from 'react-native';
+import { SameField } from '@/lib/same-field';
 import type { StopAnswer, StopKind } from '@/lib/stop';
 import { stopTimeoutMs } from '@/lib/stop';
 import { t } from '@/strings';
@@ -17,6 +18,7 @@ interface RequestOptions {
   body?: unknown;
   form?: Record<string, string>;
   timeoutMs?: number;
+  isStop?: boolean;
 }
 
 // React Native's websocket takes headers as a third argument, which the browser's does not have.
@@ -26,6 +28,8 @@ type SocketConstructor = new (
 
 export class FieldClient {
   onSignedOut: () => void = () => undefined;
+  // Without one, as while signing in, the client is for one request to an address that was just asked.
+  sameField: SameField | null = null;
 
   constructor(readonly host: string, readonly token: string | null) {}
 
@@ -33,11 +37,18 @@ export class FieldClient {
     return `http://${this.host}`;
   }
 
+  private async mayTell(isStop = false): Promise<void> {
+    if (this.token !== null && this.sameField !== null && !(await this.sameField.mayTell(isStop))) {
+      throw new FieldError(0, t.errors.otherField);
+    }
+  }
+
   private headers(): Record<string, string> {
     return this.token === null ? {} : { Authorization: `Bearer ${this.token}` };
   }
 
   async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
+    await this.mayTell(options.isStop);
     const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
     let body: string | undefined;
     if (options.form) {
@@ -60,6 +71,7 @@ export class FieldClient {
       });
       text = await response.text();
     } catch {
+      this.sameField?.unsure();
       throw new FieldError(0, t.errors.noAnswer);
     } finally {
       clearTimeout(timer);
@@ -94,6 +106,7 @@ export class FieldClient {
   // A picture as something an Image shows. It is loaded here and not by the Image, so that the field's words about why
   // there is none can be shown, and the picture before stays until the next one is there.
   async picture(path: string): Promise<string> {
+    await this.mayTell();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 8000);
     try {
@@ -106,7 +119,11 @@ export class FieldClient {
       }
       return await asDataUrl(await response.blob());
     } catch (error) {
-      throw error instanceof FieldError ? error : new FieldError(0, t.errors.noAnswer);
+      if (error instanceof FieldError) {
+        throw error;
+      }
+      this.sameField?.unsure();
+      throw new FieldError(0, t.errors.noAnswer);
     } finally {
       clearTimeout(timer);
     }
@@ -119,7 +136,7 @@ export class FieldClient {
   }
 
   stop(target: string, kind: StopKind): Promise<StopAnswer> {
-    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs });
+    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs, isStop: true });
   }
 
   socket(path: string): WebSocket {

@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { type StyleProp, useWindowDimensions, type ViewStyle } from 'react-native';
 
 // Each icon's SF Symbol, and the Material one that stands in for it in the browser.
 const names = {
@@ -8,7 +8,7 @@ const names = {
   score: ['plusminus.circle', 'scoreboard'],
   event: ['calendar', 'calendar_month'],
   more: ['ellipsis.circle', 'more_horiz'],
-  stop: ['octagon.fill', 'dangerous'],
+  stop: ['xmark.octagon.fill', 'dangerous'],
   check: ['checkmark.circle.fill', 'check_circle'],
   cross: ['xmark.circle.fill', 'cancel'],
   close: ['xmark', 'close'],
@@ -59,10 +59,12 @@ export function Icon({ name, size = 22, color, style }: {
   name: IconName; size?: number; color: string; style?: StyleProp<ViewStyle>;
 }) {
   const [ios, web] = names[name];
+  // Icons grow with the text beside them, but not so far that they push it away.
+  const scale = Math.min(1.8, Math.max(1, useWindowDimensions().fontScale));
   const symbol = { ios, android: web, web } as SymbolViewProps['name'];
   return (
     <SymbolView
-      name={symbol} size={size} tintColor={color} style={style} accessibilityElementsHidden
+      name={symbol} size={size * scale} tintColor={color} style={style} accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
   );

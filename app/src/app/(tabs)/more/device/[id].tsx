@@ -112,7 +112,7 @@ export default function DeviceScreen() {
           {mayDevices && (
             <Button
               title={t.devices.test} icon="web"
-              onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices', title: t.titles.more.devices } })}
+              onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices' } })}
             />
           )}
         </Section>

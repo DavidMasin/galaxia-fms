@@ -48,7 +48,7 @@ export function StopBar() {
     >
       <Icon name="stop" color="#ffffff" size={24} />
       <View style={{ flexShrink: 1 }}>
-        <Text style={styles.barTitle}>{t.stop.bar}</Text>
+        <Text style={styles.barTitle} maxFontSizeMultiplier={1.6}>{t.stop.bar}</Text>
         {text !== null && <Text testID="stop.barWarning" style={styles.barText}>{text}</Text>}
       </View>
     </Pressable>
@@ -98,7 +98,7 @@ function OpenSheet() {
   const failed = shown !== null && shown.result !== null && shown.result.outcome !== 'stopped' &&
     shown.result.outcome !== 'released';
   if (failed) {
-    return <NotStopped shown={shown!} onAgain={() => stop(shown!.target, shown!.kind)} onBack={() => setShown(null)} />;
+    return <NotStopped shown={shown!} onAgain={() => stop(shown!.target, shown!.kind)} />;
   }
 
   const phase = game?.phases[time?.PhaseIndex ?? -1];
@@ -123,7 +123,7 @@ function OpenSheet() {
             style={({ pressed }) => [styles.match, pressed && { opacity: 0.75 }]}
           >
             <Text style={styles.matchText} maxFontSizeMultiplier={1.3}>{t.stop.match}</Text>
-            <Text style={styles.matchDetail}>{t.stop.matchDetail}</Text>
+            <Text style={styles.matchDetail} maxFontSizeMultiplier={1.6}>{t.stop.matchDetail}</Text>
           </Pressable>
         )}
         {ordered.length > 0 && (
@@ -151,10 +151,10 @@ function OpenSheet() {
                     ]}
                   >
                     <View style={[styles.side, { backgroundColor: alliance?.color ?? colors.line2 }]} />
-                    <Text style={[styles.stationTeam, { color: colors.text }]} maxFontSizeMultiplier={1.3}>
+                    <Text style={[styles.stationTeam, { color: colors.text }]} maxFontSizeMultiplier={1.6}>
                       {teams[station] || station}
                     </Text>
-                    <Txt variant="tiny" tone={done ? 'bad' : 'muted'}>
+                    <Txt variant="tiny" tone={done ? 'bad' : 'muted'} maxFontSizeMultiplier={1.6}>
                       {done ? t.stop.isStopped : t.stop.position(alliance?.name ?? '', station.slice(1))}
                     </Txt>
                   </Pressable>
@@ -202,7 +202,7 @@ function Outcome({ shown }: { shown: Shown }) {
   );
 }
 
-function NotStopped({ shown, onAgain, onBack }: { shown: NonNullable<Shown>; onAgain: () => void; onBack: () => void }) {
+function NotStopped({ shown, onAgain }: { shown: NonNullable<Shown>; onAgain: () => void }) {
   const insets = useSafeAreaInsets();
   const { hide } = useStopSheet();
   const result = shown.result!;
@@ -222,14 +222,9 @@ function NotStopped({ shown, onAgain, onBack }: { shown: NonNullable<Shown>; onA
       <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
         <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
       </Pressable>
-      <View style={{ flexDirection: 'row', gap: space.m }}>
-        <Pressable accessibilityRole="button" onPress={onBack} style={[styles.again, styles.outline, { flex: 1 }]}>
-          <Text style={styles.againText}>{t.stop.other}</Text>
-        </Pressable>
-        <Pressable testID="stop.close" accessibilityRole="button" onPress={hide} style={[styles.again, styles.outline, { flex: 1 }]}>
-          <Text style={styles.againText}>{t.close}</Text>
-        </Pressable>
-      </View>
+      <Pressable testID="stop.close" accessibilityRole="button" onPress={hide} style={[styles.again, styles.outline]}>
+        <Text style={styles.againText}>{t.close}</Text>
+      </Pressable>
     </View>
   );
 }

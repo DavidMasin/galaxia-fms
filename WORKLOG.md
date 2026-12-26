@@ -3457,6 +3457,9 @@ Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) expla
 - Restoring a backup keeps the accounts of the field.
 - The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
 
+- What is secret and not in the database lies in the user's own folder (`secrets`), as Galaxia's folder may be shared on
+  the network. The Accounts page warns when the database itself is in a shared folder.
+
 **Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
 have to be told to trust each field.
 

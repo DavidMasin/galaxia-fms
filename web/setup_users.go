@@ -6,6 +6,7 @@ package web
 import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -14,6 +15,9 @@ import (
 
 // usersPageLogEntries is how much of the activity log the page shows.
 const usersPageLogEntries = 50
+
+// sharedAs says whether a file can be opened over the network; tests put their own here.
+var sharedAs = secrets.SharedAs
 
 // usersPageUser is an account as the page lists it.
 type usersPageUser struct {
@@ -34,7 +38,8 @@ type usersPage struct {
 	Log           []model.AuditEntry
 	Field         *model.FieldInfo
 	AuthEnabled   bool
-	CanSetUp      bool // There is no account yet, so the page only makes the first one.
+	SharedAs      string // What the database's folder is shared as on the network, or "".
+	CanSetUp      bool   // There is no account yet, so the page only makes the first one.
 	FieldComputer bool
 	SetupCode     string // Shown on the field's own computer while there is no account.
 	SetupLink     string
@@ -67,6 +72,7 @@ func (web *Web) renderUsers(w http.ResponseWriter, r *http.Request, page usersPa
 	page.AdminPassword = web.arena.EventSettings.AdminPassword != ""
 	page.CanSetUp = !web.hasLogin()
 	page.FieldComputer = isFieldComputer(r)
+	page.SharedAs = sharedAs(web.arena.Database.Path)
 	page.Address = fieldHost(r)
 	page.AppLink = web.joinLink(r, "", "")
 	if page.CanSetUp && page.FieldComputer {

@@ -7,6 +7,7 @@ package fieldctl
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"go.yaml.in/yaml/v3"
 	"maps"
 	"net"
@@ -449,17 +450,15 @@ func (profile *Profile) Resolve(path string) string {
 	return filepath.Join(filepath.Dir(profile.path), path)
 }
 
-// fmsTokenFile is where Galaxia leaves an API token for the field app, beside its program, when its pages start to need
-// a login (see giveFieldAppToken in web/accounts.go).
-const fmsTokenFile = "field-app.token"
-
-// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none.
+// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none (see giveFieldAppToken
+// in web/accounts.go). Galaxia keeps its database beside its program.
 func (profile *Profile) FmsAccess() FmsSettings {
 	settings := profile.Fms
 	if settings.Token == "" {
-		path := filepath.Join(filepath.Dir(profile.Resolve(settings.Exe)), fmsTokenFile)
-		if data, err := os.ReadFile(path); err == nil {
-			settings.Token = strings.TrimSpace(string(data))
+		if path, err := secrets.FieldAppTokenPath(filepath.Dir(profile.Resolve(settings.Exe))); err == nil {
+			if data, err := os.ReadFile(path); err == nil {
+				settings.Token = strings.TrimSpace(string(data))
+			}
 		}
 	}
 	return settings

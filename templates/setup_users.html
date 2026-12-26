@@ -18,6 +18,13 @@ for programs, and who did what.
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>{{html .Message}}
     </div>
     {{end}}
+    {{if .SharedAs}}
+    <div class="alert alert-danger" role="alert">
+      The accounts lie in a folder that is shared on the network as {{html .SharedAs}}. Whoever can open it can copy them
+      and try passwords, and whoever can write to it can make themselves an admin. Share a folder of its own instead:
+      in the field app, Network, Shared folder.
+    </div>
+    {{end}}
     {{if .CanSetUp}}{{template "first_account" .}}{{else}}{{template "accounts" .}}{{end}}
   </div>
 </div>

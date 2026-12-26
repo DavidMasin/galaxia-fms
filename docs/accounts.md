@@ -15,8 +15,9 @@ Until there is one, every page is open to everybody on the field's network, and 
 
 ![The first account, on the field's computer](images/accounts-first.png)
 
-The field app on the same computer keeps working: the FMS leaves it an API token in `field-app.token` beside the
-database. If the FMS's database is not beside its program, put a token in the field app's Setup instead.
+The field app on the same computer keeps working: the FMS leaves it an API token in this user's own folder
+(`%LOCALAPPDATA%\Galaxia\private` on Windows), where no shared folder reaches. If the FMS's database is not
+beside its program, put a token in the field app's Setup instead.
 
 ## Letting people in
 
@@ -64,6 +65,10 @@ they are. A field without any takes those in the backup.
 
 Passwords and tokens travel over plain HTTP inside the field's network. The Wi-Fi's own password is what keeps others
 from reading them, so do not use a password here that you use elsewhere.
+
+The database holds the accounts. If its folder is shared on the network, whoever can open the share can copy them, so
+the Accounts page warns about it: share another folder than the one Galaxia runs from. The backups beside the database hold
+the accounts too.
 
 A program on the field's own computer that passes requests on from elsewhere, such as a tunnel, must add
 `X-Forwarded-For` to them. One that hides it and asks for `localhost:8080` looks like somebody sitting at the field.

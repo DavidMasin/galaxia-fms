@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"log"
 	"net"
 	"net/http"
@@ -26,9 +27,9 @@ const (
 	passwordChecksAtOnce = 2
 	// How long a login waits for its turn to be checked.
 	passwordCheckWait = 10 * time.Second
-	// FieldAppTokenFile holds the API token of the field app on the same computer, beside the database.
-	FieldAppTokenFile = "field-app.token"
 	fieldAppTokenName = "field app"
+	// Where the field app's token was at first, beside the database.
+	oldFieldAppTokenFile = "field-app.token"
 )
 
 var passwordChecks = make(chan struct{}, passwordChecksAtOnce)
@@ -148,7 +149,9 @@ func (web *Web) checkAuthPassword(username, password string) (string, error) {
 	case current == nil || current.PasswordHash != user.PasswordHash:
 		return "", errWrongLogin
 	case current.Pending:
-		return "", &accountError{http.StatusForbidden, "This account is waiting for an admin of the field to approve it."}
+		return "", &accountError{
+			http.StatusForbidden, "This account is waiting for an admin of the field to approve it.",
+		}
 	case current.Disabled:
 		return "", &accountError{http.StatusForbidden, "This account is turned off. Ask an admin of the field."}
 	}
@@ -177,9 +180,9 @@ func (web *Web) requestAddress(r *http.Request) string {
 }
 
 // isFieldComputer reports whether the request was made on this computer itself, by its own browser or a program on
-// it, and to an address only this computer has: a page of some other site says so. A tunnel or proxy on this computer also
-// asks from here, but for another name or port, or says that it passes something on; one that hides all of that cannot be
-// told apart, which docs/accounts.md warns about.
+// it, and to an address only this computer has: a page of some other site says so. A tunnel or proxy on this computer
+// also asks from here, but for another name or port, or says that it passes something on; one that hides all of that
+// cannot be told apart, which docs/accounts.md warns about.
 func isFieldComputer(r *http.Request) bool {
 	if !isLoopback(clientAddress(r)) || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" ||
 		r.Header.Get("X-Real-Ip") != "" || r.Header.Get(deviceAddressHeader) != "" {
@@ -382,10 +385,16 @@ func (web *Web) setUpAccess(name string, pagesOpen bool) error {
 	return nil
 }
 
-// giveFieldAppToken leaves an API token for the field app beside the database, so that it keeps working once the
-// FMS's pages need a login. Only programs on this computer can read it.
+// giveFieldAppToken leaves an API token for the field app in this user's own folder, so that it keeps working once the
+// FMS's pages need a login. It is not beside the database, as that folder may be shared on the network.
 func (web *Web) giveFieldAppToken() {
-	path := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldAppTokenFile)
+	folder := filepath.Dir(web.arena.Database.Path)
+	web.withdrawOldFieldAppToken(filepath.Join(folder, oldFieldAppTokenFile))
+	path, err := secrets.FieldAppTokenPath(folder)
+	if err != nil {
+		log.Printf("There is no place to leave the field app an API token, so give it one in its Setup: %v", err)
+		return
+	}
 	if data, err := os.ReadFile(path); err == nil {
 		if record, err := web.arena.Database.GetApiTokenByToken(strings.TrimSpace(string(data))); err == nil &&
 			record != nil && record.Role == model.RoleAdmin {
@@ -397,12 +406,38 @@ func (web *Web) giveFieldAppToken() {
 		log.Printf("Failed to make an API token for the field app: %v", err)
 		return
 	}
-	// Written anew, so that the file's permissions are these and not those of an older file.
-	_ = os.Remove(path)
-	if err = os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+	if err = secrets.Write(path, []byte(token+"\n")); err != nil {
 		log.Printf("Failed to leave the field app its API token: %v", err)
 		_ = web.arena.Database.DeleteApiToken(record.Id)
 	}
+}
+
+// withdrawOldFieldAppToken revokes the token that builds from before 2026-12-27 left beside the database.
+func (web *Web) withdrawOldFieldAppToken(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	record, err := web.arena.Database.GetApiTokenByToken(strings.TrimSpace(string(data)))
+	if err == nil && record != nil && record.Name == fieldAppTokenName {
+		err = web.arena.Database.DeleteApiToken(record.Id)
+	}
+	if err == nil {
+		err = os.Remove(path)
+	}
+	if err != nil {
+		log.Printf("Failed to withdraw the field app's old API token in %s: %v", path, err)
+	}
+}
+
+// renewFieldAppToken gives the field app its token at the start of the FMS, for a field whose folder was moved to
+// another place or computer since its accounts were made.
+func (web *Web) renewFieldAppToken() {
+	web.arena.Do(func() {
+		if users, err := web.arena.Database.GetAllUsers(); err == nil && len(users) > 0 && web.authEnabled() {
+			web.giveFieldAppToken()
+		}
+	})
 }
 
 // keepAccounts puts the field's accounts and its record into a database about to be restored. The admin password goes

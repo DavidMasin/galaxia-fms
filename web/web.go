@@ -129,6 +129,7 @@ func (web *Web) ServeWebInterface(port int) {
 	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(http.Dir("static/")))))
 	http.Handle("/", web.newHandler())
 	log.Printf("Serving HTTP requests on port %d", port)
+	web.renewFieldAppToken()
 	go web.announceField(context.Background(), port)
 
 	// Start Server

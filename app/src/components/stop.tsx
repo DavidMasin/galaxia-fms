@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
 import { may, stoppableStations } from '@/lib/permissions';
-import { sendStop, type StopKind, type StopResult } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, type StopKind, type StopResult } from '@/lib/stop';
 import { matchState } from '@/lib/clock';
 import { useClient, useLive, useOnline, useSession } from '@/store/session';
 import { useStopSheet } from '@/store/stop';
@@ -75,8 +75,12 @@ function OpenSheet() {
   const [kind, setKind] = useState<'estop' | 'astop'>('estop');
   const [shown, setShown] = useState<Shown>(null);
   const turn = useRef(0);
+  const [openedAt] = useState(() => Date.now());
 
   const stop = async (what: string, how: StopKind) => {
+    if (!sheetTakesPresses(openedAt, Date.now())) {
+      return;
+    }
     const mine = ++turn.current;
     haptics.heavy();
     setShown({ target: what, kind: how, result: null });
@@ -178,7 +182,10 @@ function Outcome({ shown }: { shown: Shown }) {
     return null;
   }
   const done = shown.result !== null;
-  const idle = shown.result?.outcome === 'stopped' && shown.target === 'match' && shown.result.state === 'pre_match';
+  // A match that was just stopped is over too; a robot is only stopped by itself while a match runs.
+  const idle = shown.result?.outcome === 'stopped' && (
+    shown.result.state === 'pre_match' || (shown.target !== 'match' && !['countdown', 'in_match'].includes(shown.result.state))
+  );
   return (
     <View
       testID={done ? 'stop.result' : 'stop.sending'} accessibilityLiveRegion="assertive" accessibilityRole="alert"

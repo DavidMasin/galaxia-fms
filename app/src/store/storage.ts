@@ -9,6 +9,8 @@ export interface SavedField {
   name: string;
   host: string;
   usedAt: number;
+  // What the account signed in here could do when the field last said so; the stop is there before it says so again.
+  permissions?: string[];
 }
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };

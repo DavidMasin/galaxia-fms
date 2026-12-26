@@ -1,4 +1,4 @@
-import { sendStop, stopTries } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopTries } from '@/lib/stop';
 
 const answer = (stopped: boolean, driverStationsInControl = false) => (
   { stopped, state: 'post_match', driverStationsInControl }
@@ -11,7 +11,7 @@ test('a stop is only done when the field says so', async () => {
   expect(await sendStop('estop', async () => ({}) as never)).toEqual({ outcome: 'no_answer' });
 });
 
-test('a stop that did not arrive is sent again, at once', async () => {
+test('a stop that did not arrive is sent again', async () => {
   const send = jest.fn().mockRejectedValueOnce(new Error('timed out')).mockResolvedValue(answer(true));
   expect((await sendStop('estop', send)).outcome).toBe('stopped');
   expect(send).toHaveBeenCalledTimes(2);
@@ -29,4 +29,10 @@ test('a refusal is not repeated, a broken server is', async () => {
   const broken = jest.fn().mockRejectedValue({ status: 502, message: 'bad gateway' });
   expect((await sendStop('estop', broken)).outcome).toBe('no_answer');
   expect(broken).toHaveBeenCalledTimes(stopTries);
+});
+
+test('the second of two quick taps on the bar stops nothing', () => {
+  expect(sheetTakesPresses(1000, 1100)).toBe(false);
+  expect(sheetTakesPresses(1000, 1399)).toBe(false);
+  expect(sheetTakesPresses(1000, 1400)).toBe(true);
 });

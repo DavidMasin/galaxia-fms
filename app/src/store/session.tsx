@@ -130,6 +130,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSignedOut(byField);
   }, []);
 
+  const keepPermissions = useCallback(async (permissions: string[]) => {
+    await keep(known.current.map((other) => (other.id === field?.id ? { ...other, permissions } : other)));
+  }, [field, keep]);
+
   const refreshAccount = useCallback(async () => {
     if (client === null || client.token === null || !(await sameField())) {
       return;
@@ -137,8 +141,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const answer = await client.get<{ account: Account | null }>('/api/v1/auth');
     if (answer.account) {
       setAccount(answer.account);
+      await keepPermissions(answer.account.permissions);
     }
-  }, [client, sameField]);
+  }, [client, sameField, keepPermissions]);
 
   const live = useMemo(
     () => (client !== null && active ? new LiveField(client, sameField) : null), [client, active, sameField],
@@ -167,9 +172,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [client, field, live, refreshAccount, signOutHere]);
 
+  const keptPermissions = token === null ? null : fields.find((other) => other.id === field?.id)?.permissions;
   const value: Session = {
     ready, fields, field, client, live, account, open, otherField, signedOut,
-    permissions: open ? everything : (account?.permissions ?? null),
+    permissions: open ? everything : (account?.permissions ?? keptPermissions ?? null),
     addField: async (host, info) => {
       const added = { id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now() };
       await keep([added, ...known.current.filter((other) => other.id !== added.id && other.host !== host)]);
@@ -187,7 +193,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signedIn: async (of, newToken, newAccount) => {
       await writeToken(of.id, newToken);
-      await enter(of);
+      await enter({ ...of, permissions: newAccount.permissions });
       setAccount(newAccount);
     },
     signOut: async () => {

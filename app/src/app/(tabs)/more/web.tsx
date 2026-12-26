@@ -8,6 +8,7 @@ import { WebView } from 'react-native-webview';
 import { messageOf } from '@/api/client';
 import { Empty, Screen } from '@/components/ui';
 import { useClient, useSession } from '@/store/session';
+import { isWebPage } from '@/lib/web-pages';
 import { t } from '@/strings';
 
 export default function WebPage() {
@@ -19,8 +20,7 @@ export default function WebPage() {
 
   const load = useCallback(async () => {
     setError(null);
-    // A link can open this screen, so only a path on the field itself will do.
-    if (!/^\/[^/\\]/.test(path ?? '')) {
+    if (!isWebPage(path)) {
       setError(t.errors.notThere);
       return;
     }

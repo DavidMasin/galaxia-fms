@@ -3462,3 +3462,23 @@ have to be told to trust each field.
 
 **Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
 from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
+
+## 2026-12-26: The iPhone app
+
+David asked for an iOS app that can do everything, looks official, is clean and practical, uses the accounts of the field,
+and goes to TestFlight on the account of FRCBOM and Cheesefork. It is in `app/`; [docs/app.md](docs/app.md) has the table
+of what it does and what stays on the field's computer.
+
+**Decided:**
+- Expo and React Native, like FRCBOM. Bundle id `com.frcbom.galaxiafms`, Expo project `@davidmasin/galaxia-fms`.
+- A red stop bar on every screen; the first tap opens a sheet, the second stops. "Stopped" is only said on the answer of
+  the field. It is a second stop, and the app says so before anything else.
+- Pages that are used once per event open as the FMS's own pages, signed in.
+- A field from before accounts can be used without signing in, as its pages can.
+- The WPA keys of teams are no longer in the messages that every display gets.
+- `/api/v1/stop` and `/api/v1/match/{command}` are requests with an answer, so that the app never says that something
+  happened because it was sent. Each is written to the activity log.
+
+**Checked:** the tests of the FMS and of the app; the app's browser version against a running FMS with accounts and a
+simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, and an FMS that
+goes away during a match. **Not checked:** a real iPhone, the real field, a real robot.

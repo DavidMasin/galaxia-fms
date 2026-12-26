@@ -1,0 +1,102 @@
+# The iPhone app
+
+Galaxia FMS on an iPhone or iPad: watch and run matches, score, referee, see the field's devices, change its mode, and
+manage who may do what. It is in `app/` (Expo and React Native). It has no server of its own: it talks only to the
+field's computer, and each field has its own [accounts](accounts.md).
+
+![The app during a match](images/app-phone.png)
+
+## Connecting to a field
+
+1. Put the phone on the field's Wi-Fi. When iOS asks whether Galaxia may find devices on the local network, allow it.
+1. Scan the code on Setup → Accounts of the FMS, or type the address of the field's computer (usually `10.0.100.5:8080`).
+1. The first person makes the field's admin account, with the setup code shown on the field's own computer. Everybody
+   else joins with an invitation, or asks for an account.
+
+The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
+the app says so and does not send it the account of the first. A field whose Galaxia is from before accounts lets
+everybody in, as its pages do.
+
+## The stop
+
+The red bar is on every screen while an account may stop robots. The first tap opens the stop sheet, the second one stops:
+the match, or one robot (E-stop, or A-stop for the autonomous period). A team account sees only its own robot.
+
+- It says "Stopped" only when the field's computer has answered that it is so. It tries four times, for two seconds each,
+  and then fills the screen with NOT STOPPED.
+- After two seconds without a word from the field, the bar says that the field does not hear the phone.
+- **It is a second stop, never the only one.** It needs Wi-Fi. Somebody has to stand at the stop button of the field.
+- With the driver stations in control, Galaxia's stops reach no robot, and the app says that too.
+
+Starting a match takes a hold of one second. Committing, discarding and changing the field's mode ask first or are held.
+
+## What the app does
+
+| Function | In the app |
+|---|---|
+| Clock, score, phase, what is missing before a match | yes |
+| Station, robot, radio and battery state, why a robot is not ready | yes |
+| Load, start and stop a match, bypass, change teams, test match | yes |
+| E-stop, A-stop, release of an A-stop before a match | yes |
+| Commit or discard, let volunteers or teams enter | yes |
+| Timeout | yes |
+| Audience and station displays | yes, choosing what they show |
+| Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
+| Head referee and line referee: fouls, rules, cards | yes |
+| Schedule, results, rankings, alliances | yes |
+| Bracket, alliance selection, correcting a result | the FMS's page, opened signed in |
+| Teams: add, change, remove | yes |
+| Practice queue, making a match of it | yes |
+| Field devices: state, approve, name, identify, restart, faults | yes |
+| Adding a device, changing automations | the FMS's page |
+| Cameras: state of the camera program | view only |
+| Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |
+| Practice timer | yes, through the field app |
+| Match logs of a team | the FMS's page |
+| Accounts, invitations, approvals, activity log, own password and devices | yes |
+| Event settings, games, making a schedule, breaks, displays, lower thirds, sponsors, awards, judging, lights, OBS, webhooks | the FMS's pages |
+| Radio firmware, switch ports, network map, share, profile of the field app | not in the app: on the field's computer |
+| Printing, backups, restoring the database | not in the app: on the field's computer |
+| Driver station app: windows, layouts, driving | not in the app: it belongs on the driver station |
+| Live camera pictures, the live stream | not in the app |
+
+A role sees only what it may do. The field checks each request itself; what the app hides is only a courtesy.
+
+## What is kept on the phone
+
+The fields it knows and one token for each, in the keychain, for that phone only. Never a password. Signing out removes
+the token on the phone and on the field. The field's Wi-Fi is not encrypted between app and computer (plain HTTP), so
+use a password that is used nowhere else.
+
+## Working on it
+
+```
+cd app
+npm ci
+npx expo start        # a development build or a simulator; `w` opens it in a browser
+npx tsc --noEmit && npx eslint . && npx jest
+```
+
+Start an FMS to try it against with `./galaxia-fms -dev -no-window -port 8080`, and a pretend field app with
+`go run ./cmd/galaxia-field -simulate -no-window`.
+
+- `src/api` is the client and the messages, `src/store` the session, the live connection and the stop sheet, `src/lib`
+  the rules without a screen, `src/components` what screens are made of, and `src/app` the screens by address.
+- All words are in `src/strings.ts`, all colours in `src/theme/colors.ts`. Nothing names a game: controls come from the
+  game's definition.
+- `e2e-ids.md` lists what a test on a simulator can press. Add to it with a new control.
+- What the FMS adds for the app is in `web/api_app.go`: the live connection `/api/v1/app/live`, `/api/v1/stop`,
+  `/api/v1/match/{command}` and the team list. [openapi.yaml](openapi.yaml) describes them.
+
+## TestFlight
+
+The Expo project is `@davidmasin/galaxia-fms`, on the same Apple team as FRCBOM, with the bundle id
+`com.frcbom.galaxiafms`. Certificates and the App Store Connect key are kept by Expo, not here.
+
+```
+cd app
+npx eas-cli build --platform ios --profile production --auto-submit
+```
+
+The build number goes up by itself. Raise `version` in `app.json` for a new version. This only sends to TestFlight;
+nothing is released in the App Store.

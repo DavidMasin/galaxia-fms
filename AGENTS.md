@@ -24,6 +24,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
+| `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.

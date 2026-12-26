@@ -235,10 +235,7 @@ func (e *Engine) reload(game *gamedef.Game) error {
 func (e *Engine) use(config *Config, key configKey) {
 	environment := e.environment(key.game)
 	prog := compile(config, environment)
-	words := Describer{Game: key.game, Manifests: environment.Manifests, DeviceNames: map[string]string{}}
-	for _, info := range e.devices.Devices() {
-		words.DeviceNames[info.ID] = info.Name
-	}
+	words := e.Words(key.game)
 	e.devices.SetMovingParts(prog.parts)
 	e.devices.WatchInputs(prog.watch)
 

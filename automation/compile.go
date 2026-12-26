@@ -21,6 +21,7 @@ const (
 
 var (
 	idPattern    = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+	eventPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,80}$`)
 	soundPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	// The inputs an expression reads: inputs["gate-1"].closed, or inputs.gate.closed.
 	inputsPattern = regexp.MustCompile(
@@ -266,7 +267,9 @@ func (c *compiler) expression(what, src string, perAlliance bool) *expression {
 	if src == "" {
 		return nil
 	}
-	compiled, err := rules.Compile(src, device.OutputRoots(c.env.Game, c.env.Stations, perAlliance), rules.Options{})
+	roots := device.OutputRoots(c.env.Game, c.env.Stations, perAlliance)
+	roots["stopped"] = rules.BoolShape // Whether any emergency stop or field stop is pressed.
+	compiled, err := rules.Compile(src, roots, rules.Options{})
 	if err != nil {
 		c.fail("%s %q: %v", what, src, err)
 		return nil

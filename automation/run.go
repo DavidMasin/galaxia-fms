@@ -91,6 +91,7 @@ type tick struct {
 func (t *tick) run() {
 	e := t.engine
 	t.roots = e.devices.OutputExtraRoots(t.snapshot)
+	t.roots["stopped"] = t.info.Stop != ""
 	t.offline = make(map[string]bool)
 	t.edges = make(map[device.ChannelRef][]device.InputEdge)
 	for _, edge := range e.devices.TakeInputEdges() {

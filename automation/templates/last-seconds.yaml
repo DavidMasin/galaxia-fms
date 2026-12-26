@@ -1,0 +1,13 @@
+title: Warning in the last seconds
+group: Lights and sounds
+description: Blinks a lamp in the last seconds of the match, until it ends.
+fields:
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm] }
+  - { id: seconds, kind: number, label: Seconds before the end, default: 10, min: 1, max: 120 }
+config:
+automations:
+  - id: last-seconds
+    name: "{{name .output}}: last {{.seconds}} seconds"
+    when: { becomes: "match_state == 'running' && match_remaining <= {{.seconds}}" }
+    while: "match_state == 'running'"
+    steps: [{ output: "{{.output}}", level: "1", look: { p: blink, ms: 500 }, stay: true }]

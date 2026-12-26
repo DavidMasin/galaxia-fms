@@ -1,0 +1,15 @@
+title: Flash when an alliance scores
+group: Lights and sounds
+description: Turns a lamp on for a moment every time the alliance's score goes up. For LED strips, use the Lighting page or edit the step afterwards.
+fields:
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm] }
+  - { id: alliance, kind: alliance, label: Alliance }
+  - { id: seconds, kind: number, label: How many seconds, default: 0.5, min: 0.1, max: 10 }
+config:
+automations:
+  - id: score-{{.alliance}}
+    name: "{{name .output}}: {{.alliance}} scores"
+    alliance: "{{.alliance}}"
+    when: { changes: own.score, to: up }
+    if: "match_state == 'running'"
+    steps: [{ output: "{{.output}}", level: "1", for: {{.seconds}} }]

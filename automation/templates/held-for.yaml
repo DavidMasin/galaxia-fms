@@ -1,0 +1,17 @@
+title: Reward for holding something for some seconds
+group: During the match
+description: When a sensor stays on for long enough, a lamp lights and a sound plays. Counting it in the score is a binding (Bindings page).
+fields:
+  - { id: input, kind: input, label: Sensor, types: [digital] }
+  - { id: hold, kind: number, label: Seconds it must stay on, default: 3, min: 0.5, max: 120 }
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm] }
+  - { id: sound, kind: sound, label: Sound }
+config:
+automations:
+  - id: held
+    name: "{{name .input}} held for {{.hold}} seconds"
+    when: { input: "{{.input}}", is: pressed, for: {{.hold}} }
+    if: "match_state == 'running'"
+    steps:
+      - { sound: "{{.sound}}" }
+      - { output: "{{.output}}", level: "1", for: 2 }

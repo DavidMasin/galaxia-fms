@@ -1,0 +1,14 @@
+title: Warning light while a stop is pressed
+group: Watching over it
+description: Blinks a lamp as long as any emergency stop or field stop is pressed. It is a sign only; the stops work without it.
+fields:
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm] }
+config:
+automations:
+  - id: stop-light
+    name: "{{name .output}}: a stop is pressed"
+    every_game: true
+    during_stop: true
+    when: { event: stop.pressed }
+    while: "stopped"
+    steps: [{ output: "{{.output}}", level: "1", look: { p: blink, ms: 600 }, stay: true }]

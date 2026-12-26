@@ -3243,5 +3243,10 @@ speed go by that time, also with cameras that are not equally late, and the map 
 then only what the camera itself needs. Gestures, the stops and "is this camera still there" go by when pictures come,
 as before. In a browser, with somebody pretended who walks 1.2 m/s and pictures 0.25 s late, the dot was 0.02 m off
 instead of 0.49 m; when they stop at once it runs on by up to 0.6 m for half a second. Tried with simulated cameras
-only. Seen on the way, not changed: arms are read from the pictures that come together, so with one camera 0.1 to 0.2 s
-later than the other, pointing is missed more often.
+only. For the robot's distance to people the last measured place counts too (`Brain.step`), as somebody who stops is not
+where the map shows them: tried with people who walk 1.5 m/s towards it or away and stop at once. Pictures taken more than
+a second ago are not used, and a camera that sends only such counts as silent, so the robot stands.
+
+Known fault, there before and not changed: arms are read from the pictures that come together. In a simulation with ten
+pictures a second from two cameras, all pointings were read right when the pictures came together; when they came half a
+picture apart, 22% were missed and 5% gave a wrong spot. Pairing pictures by when they were taken is the likely next step.

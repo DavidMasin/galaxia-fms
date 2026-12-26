@@ -6,6 +6,10 @@ the robot over NetworkTables. The robot needs no marker, and nothing leaves the 
 **It is not a safety device.** It can be wrong, and it sees only what the cameras see. Somebody must hold the
 controller, watch the robot and be ready to let go or disable it.
 
+**Not tried yet:** counting pictures from when they were taken (see *Field map* below) was only ever tried with simulated
+cameras, never with the real ones or the robot. It also changes the places the robot drives by. Do not install this
+version before the follow test with the version from before it is done.
+
 ## What it does
 
 The robot moves only **while L1 on the driver's controller is held**, in teleop. Letting go stops it, and pressing
@@ -42,7 +46,8 @@ stops when it loses the person, the robot, a camera or the connection. It stays 
    people where they are by now, at the speed they walk. So a dot runs on for about half a second when somebody stops
    at once. `late` in `http://localhost:8794/status.json` has how late each camera's pictures are, in seconds, without
    what the camera itself needs; a camera that is missing there counts from when its pictures came, as it is with an
-   older camera program.
+   older camera program. Pictures that are more than a second old are not used, and the robot stands while a camera sends
+   only such.
 4. **Mark the area.** Press *Mark the area* and click its corners in the pictures. What already stood on the floor when
    the program started is **not** seen as being in the way, so leave it out. What is put down later is in the way for as
    long as it is there. After you clear something off the floor, start the program again, so that it learns the floor.

@@ -62,12 +62,12 @@ class Times(threading.Thread):
     """When the pictures were taken. The receiver works out for each camera when the time 0 in its video was. An older
     receiver does not say it; then nothing is known here, and a picture counts from when it came."""
 
-    OLDEST = 5.0  # Seconds. A picture that seems older belongs to another video than the 0 that is known.
+    SURE = 1.5  # Seconds after a video began here until what the receiver says is about this video, not the one before.
 
     def __init__(self, server):
         super().__init__(daemon=True)
         self.address = f"http://{server}/cameras.json"
-        self.zeros = {}  # Camera -> when the time 0 in its video was, on this computer's monotonic clock.
+        self.zeros = {}  # Camera -> (when the time 0 in its video was, when that was learned), both monotonic.
 
     def run(self):
         # The receiver is on this computer, so a proxy that Windows knows of has no part in it.
@@ -84,15 +84,15 @@ class Times(threading.Thread):
         """now and clock: the same moment on the monotonic clock and on the one that people read."""
         for camera in answer["cameras"]:
             if zero := camera.get("video_zero"):
-                self.zeros[camera["name"]] = now - (clock - datetime.datetime.fromisoformat(zero).timestamp())
+                self.zeros[camera["name"]] = now - (clock - datetime.datetime.fromisoformat(zero).timestamp()), now
 
-    def taken(self, name, came, at):
-        """When a picture was taken that came just now and has the time at in its video. Without knowing: when it came."""
-        zero = self.zeros.get(name)
-        if zero is None or at is None:
+    def taken(self, name, began, came, at):
+        """When a picture was taken that came just now and has the time at in its video. Without knowing: when it came.
+        began: when this video began to come."""
+        zero, learned = self.zeros.get(name, (0, -float("inf")))
+        if at is None or learned < began + self.SURE:
             return came
-        # After a camera began again, the old 0 is here for up to two seconds more.
-        return zero + at if 0 <= came - (zero + at) <= self.OLDEST else came
+        return min(zero + at, came)
 
 
 class Video(threading.Thread):
@@ -112,6 +112,7 @@ class Video(threading.Thread):
         import av
         while True:
             try:
+                began = time.monotonic()
                 # Without these, the reader first collects seconds of video to look at.
                 with av.open(self.address, format="mp4", timeout=5,
                              options={"fflags": "nobuffer", "probesize": "4096", "analyzeduration": "0"}) as video:
@@ -121,7 +122,7 @@ class Video(threading.Thread):
                         picture = frame.to_ndarray(format="bgr24")
                         came = time.monotonic()
                         with self.lock:
-                            self.newest = (came, picture, self.times.taken(self.name_, came, frame.time))
+                            self.newest = (came, picture, self.times.taken(self.name_, began, came, frame.time))
             except (av.error.FFmpegError, OSError, IndexError):
                 pass
             time.sleep(1)

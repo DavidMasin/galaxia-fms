@@ -357,7 +357,8 @@ class Person:
         return self.speed * np.clip((fast - 0.15) / 0.25, 0, 1)
 
     def at(self, now):
-        """Where they are now, a little ahead of the last picture, or where they were a moment before it."""
+        """Where they should be now, ahead of the last picture, or where they were a moment before it. Somebody who stops
+        at once is not there yet or never will be, so the robot's distance to people goes by place too."""
         return self.place + self.pace * np.clip(now - self.taken, -0.5, 0.5)
 
     def hand_up(self, now, hold=0.8):

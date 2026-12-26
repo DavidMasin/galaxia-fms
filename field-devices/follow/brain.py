@@ -11,6 +11,9 @@ from robot import Finder
 ELEVATOR = {"elevator high": "high", "elevator mid": "mid", "elevator close": "close"}
 
 
+TOO_OLD = 1.0  # Seconds. A picture that was taken longer ago says nothing about now.
+
+
 class Brain:
     """Everything here is told the time, so that the tests can run on a pretend clock."""
 
@@ -36,12 +39,17 @@ class Brain:
         -> when its picture was taken, where that is known. Gestures, and whether a camera or a person is still there,
         go by now, when the pictures came. Only places go by when they were taken."""
         taken = taken or {}
+        self.late.update({name: now - when for name, when in taken.items()})
+        old = {name for name, when in taken.items() if now - when > TOO_OLD}
+        for name in old:
+            self.pictures.setdefault(name, taken[name])  # From then on it is a camera that has gone quiet: a blind spot.
+        found = [one for one in found if one[0].name not in old]
+        things = {name: those for name, those in things.items() if name not in old}
         self.people.update(now, found, taken)
         for name, those in things.items():
             self.pictures[name] = now
-            self.late.pop(name, None)
-            if name in taken:
-                self.late[name] = now - taken[name]
+            if name not in taken:
+                self.late.pop(name, None)
             self.things[name] = self.finder.things(now, name, those, taken.get(name))
         self.gestures(now)
 
@@ -136,8 +144,8 @@ class Brain:
         eye, way = eye[:2], place - eye[:2]
         for person in self.people.all:
             if now - person.seen < 1:
-                along = np.clip((person.at(now) - eye) @ way / (way @ way), 0, 1)
-                if np.linalg.norm(eye + way * along - person.at(now)) < 1.0:
+                along = np.clip((person.place - eye) @ way / (way @ way), 0, 1)
+                if np.linalg.norm(eye + way * along - person.place) < 1.0:
                     return True
         return False
 
@@ -166,7 +174,9 @@ class Brain:
         velocity = self.driver.step(now, drive.World(
             pose=self.finder.pose(), held=self.held, odometry_age=now - self.odometry_at, unseen_time=unseen_time,
             unseen_way=unseen_way, silent=silent,
-            people=[(person.at(now), person.speed) for person in self.people.all if now - person.seen < 2],
+            # The place they were last seen at counts as much as where they should be by now: they may have stopped.
+            people=[(place, person.speed) for person in self.people.all if now - person.seen < 2
+                    for place in (person.place, person.at(now))],
             things=[thing[:2] for name, things in self.things.items() for thing in things
                     if not self.is_hand(now, name, *thing)], leader=self.leader_place))
         if mode == drive.GO and self.driver.goal.mode == drive.WAIT and self.driver.says == "I am there.":

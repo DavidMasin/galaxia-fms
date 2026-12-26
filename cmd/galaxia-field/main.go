@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -40,7 +39,7 @@ func main() {
 	}
 	// The log is named after the profile, so that the simulated field's (galaxia-field-simulated.log) stays out of
 	// the real field's galaxia-field.log.
-	startLog(strings.TrimSuffix(*profilePath, filepath.Ext(*profilePath)) + ".log")
+	desktop.StartLog(strings.TrimSuffix(*profilePath, filepath.Ext(*profilePath)) + ".log")
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	// A second start only brings up the window of the first, unless it asks for the other field (real or
@@ -176,15 +175,6 @@ func closeQuestion(state fieldctl.FieldState) string {
 	}
 	return "Close Galaxia Field?\n\nThe driver station apps and the phones on the field lose the field app until " +
 		"you start it again. The field stays in the mode it is in."
-}
-
-// startLog writes the log to a file as well, since the Windows app has no console.
-func startLog(path string) {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	log.SetOutput(io.MultiWriter(os.Stderr, file))
 }
 
 func fail(err error) {

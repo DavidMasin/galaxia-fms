@@ -93,6 +93,12 @@ def sign_out(phone):
     phone.touch("more.account")
     phone.touch("account.signOut")
     phone.touch("dialog.confirm")
+    try:
+        phone.wait("login.username", "fields.address")
+    except Problem as problem:
+        phone.note("broken", "Sign out", str(problem))
+        phone.shot("Sign out went wrong", check=False)
+        phone.launch()
 
 
 # The scenarios.
@@ -165,7 +171,7 @@ def every_screen(phone, simulated):
 def look(phone, tab, identifier, name):
     """One screen. A broken one is noted, and the walk goes on."""
     try:
-        if phone.sees("Fields") and not phone.by_id(f"tab.{tab}"):
+        if not phone.is_running() or phone.elements() and not phone.by_id(f"tab.{tab}"):
             phone.launch()
             phone.wait("tab.field", seconds=30)
         phone.touch(f"tab.{tab}")
@@ -174,6 +180,9 @@ def look(phone, tab, identifier, name):
         if identifier:
             phone.touch(identifier)
             time.sleep(1)
+        if not phone.is_running():
+            phone.note("broken", name, "The app closed by itself.")
+            return
         phone.shot(name)
         if not phone.by_id("stop.bar"):
             phone.note("broken", name, "There is no stop bar on this screen.")
@@ -284,6 +293,7 @@ def failed_stops(phone, simulated):
                 phone.note("broken", f"Stop, {name}", "The app says stopped, and the match runs.")
         except Problem as problem:
             phone.note("broken", f"Stop, {name}", str(problem))
+            phone.shot(f"Stop, {name}, went wrong", check=False)
         simulated.well()
         phone.touch("stop.again") if phone.by_id("stop.again") else None
         try:

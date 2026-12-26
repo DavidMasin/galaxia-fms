@@ -50,6 +50,7 @@ def main():
                     phone.shot(f"{name} went wrong", check=False)
                 finally:
                     simulated.well()
+                    phone.save()
         (output / "app.log").write_text(phone.log())
     finally:
         if phone:

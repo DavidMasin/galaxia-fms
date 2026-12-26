@@ -225,29 +225,34 @@ class Phone:
                 raise Problem(f"{identifier} went away while scrolling to it.")
             top, bottom = self.view()
             middle = element.center[1]
-            if element.identifier.startswith(("tab.", "stop.")) or 60 <= middle <= bottom - 4:
+            if element.identifier.startswith(("tab.", "stop.")) or top <= middle <= bottom - 4:
                 return element
             width = self.navigator.list_elements()[0].frame["width"]
             step = max(-0.7, min(0.7, (middle - (top + bottom) / 2) / (bottom - top))) * (bottom - top)
             x, start = round(width * 0.6), round((top + bottom) / 2 + step / 2)
-            self.idb("swipe", x, start, x, round(start - step), "--duration", "0.3")
+            self.idb("swipe", *self.glass(x, start), *self.glass(x, round(start - step)), "--duration", "0.3")
             time.sleep(0.6)
             before, _ = middle, self.elements()
             after = self.by_id(identifier)
             if after and abs(after.center[1] - before) < 2:
+                if 60 <= middle < top:
+                    return after  # At the top of its screen, just under the title.
                 raise Problem(f"{identifier} is at {middle} points and cannot be scrolled into reach (view ends at "
                               f"{bottom:.0f}).")
         raise Problem(f"{identifier} could not be scrolled into reach.")
 
     def touch(self, identifier, seconds=10):
         """A finger on the element with this testID. What lies over it gets the touch, as on a real phone."""
-        x, y = self.reach(identifier, seconds).center
-        self.idb("tap", x, y)
+        self.idb("tap", *self.glass(*self.reach(identifier, seconds).center))
         time.sleep(0.6)
 
     def hold(self, identifier, seconds=1.6):
-        x, y = self.reach(identifier).center
-        self.idb("tap", x, y, "--duration", seconds)
+        self.idb("tap", *self.glass(*self.reach(identifier).center), "--duration", seconds)
+
+    def glass(self, x, y):
+        """Where a point of the app is on the glass. idb always counts from the top of the upright phone."""
+        size = self.navigator.list_elements()[0].frame
+        return (y, round(size["width"] - x)) if size["width"] > size["height"] else (x, y)
 
     def write(self, value, identifier):
         self.touch(identifier)
@@ -340,12 +345,16 @@ class Phone:
         return subprocess.run(["defaults", "read", f"{container}/Info", "CFBundleExecutable"], check=True,
                               capture_output=True, text=True).stdout.strip()
 
+    def save(self):
+        """What was found so far. Called after each part, as a run can be cut short."""
+        (self.output / "result.json").write_text(json.dumps(
+            {"findings": [asdict(each) for each in self.findings], "shots": self.shots}, indent=1))
+
     def finish(self):
         for kind, times in self.reads.items():
             if times:
                 print(f"{len(times)} {kind} looks at the screen, {sum(times) / len(times):.1f} s each", flush=True)
-        (self.output / "result.json").write_text(json.dumps(
-            {"findings": [asdict(each) for each in self.findings], "shots": self.shots}, indent=1))
+        self.save()
         simctl("shutdown", self.udid, check=False)
         simctl("delete", self.udid, check=False)
 

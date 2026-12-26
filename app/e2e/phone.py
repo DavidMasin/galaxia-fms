@@ -98,27 +98,44 @@ class Phone:
 
     # What is on the screen.
 
-    def elements(self):
-        for _ in range(3):
+    def elements(self, deep=False):
+        """Everything on the screen, as VoiceOver finds it. Deep also finds what is inside the app's tab bar.
+
+        The deep read looks from inside the app. It is the way out too when the plain one finds an empty screen, which
+        happens after the app is started again (facebook/idb#964).
+        """
+        from navigator import is_stuck_tree
+
+        for attempt in range(4):
             try:
-                return self.navigator.list_elements(force_refresh=True)
+                tree = self.read_screen(deep or attempt > 0)
             except SystemExit:  # The skill leaves this way when idb does not answer.
-                time.sleep(1)
+                tree = {}
+            if tree and not is_stuck_tree(tree):
+                self.navigator._tree_cache = tree
+                return self.navigator.list_elements()
+            time.sleep(0.5)
         raise Problem("The screen could not be read.")
+
+    def read_screen(self, deep):
+        from common import get_accessibility_tree
+
+        return get_accessibility_tree(self.udid, api="axbridge" if deep else None)
 
     def words(self):
         return [part for element in self.elements() for part in (element.label, element.value) if part]
 
     def find(self, text=None, seconds=10, **how):
         deadline = time.monotonic() + seconds
+        deep = False
         while True:
-            self.elements()
+            self.elements(deep)
             element = self.navigator.find_element(text, **how)
             if element:
                 return element
-            if time.monotonic() > deadline:
+            if deep and time.monotonic() > deadline:
                 raise Problem(f"Waited {seconds} s for {text or how}. The screen says: {' | '.join(self.words())[:500]}")
-            time.sleep(0.4)
+            deep = not deep
 
     def sees(self, text, seconds=0):
         try:
@@ -211,8 +228,12 @@ def layout_problems(elements):
         return ["The screen is empty."]
     screen = elements[0].frame
     problems = []
+    # The keyboard is Apple's, and starts a row above its letters.
+    keyboard = next((each.frame["y"] - 60 for each in elements if (each.label or "").lower() == "q"), float("inf"))
     for element in elements[1:]:
         frame = element.frame
+        if frame.get("y", 0) >= keyboard:
+            continue
         if element.type not in CONTROLS or not frame.get("width") or not frame.get("height"):
             continue
         name = element.label or element.value or element.identifier or "unnamed"

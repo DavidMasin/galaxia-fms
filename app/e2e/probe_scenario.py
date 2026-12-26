@@ -10,7 +10,7 @@ def tour(phone, simulated):
     phone.launch()
     phone.find("Connected", 30)
     phone.shot("Status")
-    phone.tap("Matches", element_type=None)
+    phone.tap("Matches")
     phone.find("Q1")
     phone.shot("Matches")
     phone.tap("Q3")

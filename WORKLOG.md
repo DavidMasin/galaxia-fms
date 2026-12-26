@@ -3289,3 +3289,14 @@ cameras now stand beside the canvas in every scene.
 **Decided:** OBS records each match only when that is turned on, as the camera program records every camera anyway;
 those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
 **Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.
+
+## 2026-12-26: The livestream is tried with each new OBS
+
+`galaxia-stream` hangs on details of OBS's versions, so `.github/workflows/obs.yml` runs the newest release on Windows
+every day and with each change to the livestream or the cameras. `stream/test_obs.ps1` starts three simulated cameras,
+lets `galaxia-stream` open OBS, sets it up, and wants every line of **Check everything** and every layout. If it fails,
+`KNOWN_GOOD` in the workflow is tried too, which tells a change in OBS from one here; raise it when a newer one passes.
+Nothing goes live. The runner has no graphics card: OBS draws with Windows' software renderer there, so this says
+nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
+processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.
+Web tests now wait up to 20 seconds for a websocket message, as a slow race run gave up after 2.

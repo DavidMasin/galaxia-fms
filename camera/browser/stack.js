@@ -86,9 +86,10 @@ class Stack {
     this.gate = this.computer(this.program, DROPS, 2, SETUP_PORT);
   }
 
-  // Starts a computer that has too much to do: its camera's video comes at a third of its speed, so it falls behind by
-  // two seconds in every three. The camera program notices and starts it again. That takes this computer 12 seconds,
-  // and by then it has time enough. The speed is set and not made by load, so that it is the same on any machine.
+  // Starts a computer that works well for 6 seconds and then has too much to do: its camera's video comes at a third of
+  // its speed, so it falls behind by two seconds in every three. The camera program notices and starts it again. That
+  // takes this computer 12 seconds, and by then it has time enough. The speed is set and not made by load, so that it is
+  // the same on any machine. It has to work well at first, as lateness is counted from what came fastest.
   plugInSlow() {
     const folder = path.join(this.folder, "slow-program");
     fs.mkdirSync(folder);
@@ -100,7 +101,8 @@ if [ -e "$0.began" ]; then sleep 12; exec "${ffmpeg}" "$@"; fi
 : > "$0.began"
 for option; do
   shift
-  if [ "$option" = -re ]; then set -- "$@" -readrate 0.33; else set -- "$@" "$option"; fi
+  case "$option" in testsrc2=*) option="$option,sendcmd=c='6 realtime speed 0.33',realtime" ;; esac
+  set -- "$@" "$option"
 done
 exec "${ffmpeg}" "$@"
 `, { mode: 0o755 });

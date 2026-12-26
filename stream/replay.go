@@ -74,6 +74,7 @@ func (studio *Studio) Replay() error {
 	}
 	studio.lock.Lock()
 	studio.replayFile = saved.Path
+	studio.own(saved.Path)
 	studio.lock.Unlock()
 	call := studio.director.Call
 	err = studio.act(func(ctx context.Context) error {

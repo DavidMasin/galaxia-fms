@@ -116,8 +116,15 @@ Only one program changes OBS's scenes and records matches. The FMS can do it too
 the FMS** off. If it is on for the same OBS, `galaxia-stream` leaves the match recordings to the FMS when the receiver
 reports that, and the page says so.
 
-`galaxia-stream` records each match to a file of its own, named after the match, in OBS's recording folder: the finished
-programme with everything drawn on it. The receiver records each camera as it is.
+With **Record each match to its own file** (under **Match**, off at first) `galaxia-stream` also records the finished
+programme of each match, with everything drawn on it, in OBS's recording folder. The camera program records every camera
+of every match anyway, without the drawings, so turn this on only when you want both.
+
+These recordings and the replays may take 20 GB, which can be changed under **Match**. Beyond that, or when less than
+5 GB are free on the disk, the oldest are deleted. Only files that this program had OBS make for a match or a replay are
+ever deleted: not what **Record** or a person in OBS records, not a file that somebody has changed, and nothing else in
+the folder. To keep one for good, move it to another folder. Below 20 GB of free space the page and **Check everything**
+say so.
 
 ## How it fits together
 
@@ -144,7 +151,7 @@ None of this has been tried with the real cameras yet. In this order, as each st
 4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
    change **Overlay later by**.
 5. A practice match with the FMS and a robot, with **Record each match to its own file**: the score, the clock and the
-   robot's values are right on the recording. If the robot's values stop when the match starts, its DogLog needs
+   robot's values are right on the recording (turn that on for this test). If the robot's values stop when the match starts, its DogLog needs
    `withNtPublish(true)`.
 6. A minute of driving with **Choose cameras by itself**: it follows the robot and is not nervous.
 7. The driver station while OBS records: nothing about driving feels slower. If it does, stream from another computer.

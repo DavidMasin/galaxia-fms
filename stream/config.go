@@ -43,6 +43,8 @@ type Config struct {
 	Title   TitleConfig   `json:"title"`
 	Quality string        `json:"quality"`
 	Films   bool          `json:"films"` // Make a short film of each match.
+	// How much the recordings of matches and the replays may take before the oldest are deleted.
+	KeepGB int `json:"keep_gb"`
 	// How much later the overlay is shown, so that the clock and the score fit the picture, which takes this long to
 	// come from the camera.
 	OverlayDelayMs int `json:"overlay_delay_ms"`
@@ -126,12 +128,13 @@ func DefaultConfig() Config {
 	return Config{
 		Obs:     ObsConfig{Address: "localhost:4455"},
 		Cameras: CamerasConfig{Address: "http://localhost:8791"},
-		Fms:     FmsConfig{Show: MatchFms, Sound: true, RecordMatches: true},
+		Fms:     FmsConfig{Show: MatchFms, Sound: true},
 		Robot:   RobotConfig{Show: true, Tiles: []Tile{}},
 		Auto:    AutoConfig{HoldSec: 6, LongSec: 25},
 		Replay:  ReplayConfig{Seconds: 8, Speed: 50},
 		Title:   TitleConfig{Heading: "Starting soon"},
 		Quality: "720p",
+		KeepGB:  20,
 
 		OverlayDelayMs: 400,
 	}
@@ -236,6 +239,10 @@ func (config *Config) check() error {
 	config.Auto.LongSec = max(config.Auto.HoldSec, min(600, config.Auto.LongSec))
 	config.Replay.Seconds = max(3, min(replayBufferSec, config.Replay.Seconds))
 	config.Replay.Speed = max(20, min(100, config.Replay.Speed))
+	if config.KeepGB == 0 { // Settings from before there was this one.
+		config.KeepGB = DefaultConfig().KeepGB
+	}
+	config.KeepGB = max(5, min(5000, config.KeepGB))
 	config.OverlayDelayMs = max(0, min(maxDelayMs, config.OverlayDelayMs))
 	config.Title.Heading = short(config.Title.Heading, maxTextLength)
 	config.Title.Text = short(config.Title.Text, maxTextLength)

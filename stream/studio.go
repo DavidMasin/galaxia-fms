@@ -67,8 +67,12 @@ type Studio struct {
 	health        health
 	chapters      streamChapters // Of the stream that runs, or of the last one.
 	test          selfTest
-	replayFile    string       // The last one that OBS saved.
-	removedFile   string       // The recording of the last test, which is gone.
+	replayFile    string    // The last one that OBS saved.
+	removedFile   string    // The recording of the last test, which is gone.
+	ownFiles      []ownFile // What OBS made for this program, the oldest first.
+	recorded      obs.Status
+	diskFree      uint64
+	diskKnown     bool
 	overlays      atomic.Int32 // The overlay pages that OBS has open.
 	activity      activityLog
 	follow        *receiver
@@ -113,6 +117,7 @@ func NewStudio(path string) (*Studio, error) {
 		motions: map[string]*motion{}, chapters: readChapters(path),
 		test: selfTest{Results: []check{}}, activity: activityLog{}, follow: newReceiver(followAddress),
 		pictures: map[string][]byte{}, cameras: []camera{}, sound: []soundInput{}}
+	studio.readOwnFiles()
 	studio.receiver = newReceiver(config.Cameras.Address)
 	studio.fms = newFmsLink(studio.matchEvent)
 	studio.director = obs.NewDirector(studio.fms.bus)
@@ -137,6 +142,7 @@ func (studio *Studio) Run(ctx context.Context) {
 	running.Go(func() { every(ctx, 500*time.Millisecond, func() { studio.watchMatch(ctx) }) })
 	running.Go(func() { every(ctx, 5*time.Second, func() { studio.watchFilms(ctx) }) })
 	running.Go(func() { every(ctx, time.Second, func() { studio.watchFollow(ctx) }) })
+	running.Go(func() { every(ctx, time.Minute, func() { studio.tidy(ctx) }) })
 	running.Go(func() {
 		count := 0
 		every(ctx, time.Second, func() {
@@ -751,6 +757,10 @@ func (studio *Studio) checks() []check {
 		result := judgeUpload(studio.uploadRates, studio.config.Quality)
 		add(result.Enough, "note", result.Text, result.Text)
 	}
+	if studio.diskKnown && studio.diskFree < littleSpace {
+		checks = append(checks, check{"note", fmt.Sprintf("Only %d GB are free on the disk that OBS records to.",
+			studio.diskFree>>30)})
+	}
 	for _, input := range studio.sound {
 		if !input.Muted {
 			checks = append(checks, check{"note", "Viewers hear " + input.Name + "."})
@@ -763,6 +773,7 @@ func (studio *Studio) checks() []check {
 func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	status := studio.director.Status()
 	studio.lock.Lock()
+	studio.noteRecording(status)
 	was := studio.wasConnected
 	studio.wasConnected = status.Connected
 	if status.Connected {

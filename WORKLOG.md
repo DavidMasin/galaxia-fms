@@ -3236,5 +3236,6 @@ program knows where it is. Any camera can be kept off the stream; one that joins
 starts out kept off. **Check everything** tries the pictures, a recording, a replay, the disk and the internet. It found
 that OBS puts the page of a camera that is not on air to sleep, so each cut began with up to a second of black: all
 cameras now stand beside the canvas in every scene.
-**Decided:** only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
+**Decided:** OBS records each match only when that is turned on, as the camera program records every camera anyway;
+those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
 **Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.

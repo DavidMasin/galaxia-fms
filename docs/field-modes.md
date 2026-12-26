@@ -143,7 +143,7 @@ password), and the change waits for **Switch anyway**.
 
 **The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
 and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
-is not locked out. Add scorer and referee logins on Galaxia's Setup → Users and API Tokens.
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Accounts.
 
 **The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
 1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).

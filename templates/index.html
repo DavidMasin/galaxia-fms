@@ -8,6 +8,12 @@ The home page: what the field is doing now, what comes next, and the pages used 
 {{define "body"}}
 <link href="/static/css/home.css" rel="stylesheet">
 <h1 class="home-title">{{.EventSettings.Name}}</h1>
+{{if .NoAccounts}}
+<div class="alert alert-warning">
+  Nobody has an account on this field yet, so everybody on its network can control it.
+  <a href="/setup/users" class="alert-link">Make the first account</a>
+</div>
+{{end}}
 <div class="home-columns">
   <section class="card card-body home-field">
     <div class="home-now">

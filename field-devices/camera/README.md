@@ -222,7 +222,7 @@ Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** f
 
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
-of the read-only role in it (Setup, Users and API Tokens) and give it with `-fms-token`. These options go after
+of the read-only role in it (Setup, Accounts) and give it with `-fms-token`. These options go after
 `receive`.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was

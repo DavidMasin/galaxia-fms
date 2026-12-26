@@ -1,6 +1,7 @@
 """A simulated field for the iPhone app: the FMS, the field app, and a link to them that can be made to fail."""
 
 import http.cookiejar
+import re
 import socket
 import subprocess
 import tempfile
@@ -9,6 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -17,6 +19,15 @@ FIELD_APP_PORT = 18770
 TEAMS = [5987, 5990, 1690, 2630, 3339, 4590, 5951, 1577, 3075, 3316, 4320, 5635]
 
 UP, DOWN, SILENT = "up", "down", "silent"
+REQUEST = re.compile(rb"[A-Z]+ /\S* HTTP/1\.1\r\n")
+
+
+@dataclass
+class Fault:
+    """What happens to a request: it arrives late, or is answered with an error and never arrives."""
+
+    delay: float = 0.0
+    status: int = 0
 
 
 class Link:
@@ -30,6 +41,8 @@ class Link:
         self.port, self.target = port, target
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
+        self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
+        self.requests = []  # What the phone asked for: (request line, headers).
         self.connections = set()
         self.lock = threading.Lock()
         self.listener = None
@@ -63,12 +76,14 @@ class Link:
         program.settimeout(None)
         with self.lock:
             self.connections.update((phone, program))
-        threading.Thread(target=self.copy, args=(phone, program), daemon=True).start()
+        threading.Thread(target=self.copy, args=(phone, program, True), daemon=True).start()
         self.copy(program, phone)
 
-    def copy(self, source, destination):
+    def copy(self, source, destination, from_phone=False):
         try:
             while data := source.recv(65536):
+                if from_phone and REQUEST.match(data) and not self.pass_on(data, source):
+                    break
                 while self.state == SILENT:
                     time.sleep(0.05)
                 if self.delay:
@@ -80,6 +95,29 @@ class Link:
             close(end)
             with self.lock:
                 self.connections.discard(end)
+
+    def pass_on(self, data, phone):
+        """Notes a request and applies the fault that is set for it. False: it was answered here."""
+        line, *headers = data.split(b"\r\n\r\n")[0].decode("latin-1").split("\r\n")
+        self.requests.append((line, headers))
+        # A request starts a piece of data of its own: iOS sends the next one only after the answer.
+        fault = next((each for start, each in self.faults.items() if line.startswith(start)), None)
+        if fault:
+            time.sleep(fault.delay)
+            if fault.status:
+                body = b'{"error": "The test made this fail."}'
+                phone.sendall(f"HTTP/1.1 {fault.status} Fault\r\nContent-Type: application/json\r\nContent-Length: "
+                              f"{len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+                return False
+        return True
+
+    def asked(self, start):
+        return [line for line, _ in self.requests if line.startswith(start)]
+
+    def well(self):
+        """No fault, no delay, and up."""
+        self.faults, self.delay = {}, 0.0
+        self.set(UP)
 
     def set(self, state):
         previous, self.state = self.state, state
@@ -159,11 +197,12 @@ class Field:
         self.fms.set(state)
         self.field_app.set(state)
 
+    def well(self):
+        self.fms.well()
+        self.field_app.well()
+
     def stop(self):
+        # Nothing here is worth a tidy end: the database is this run's own.
         for program in self.running:
-            program.terminate()
-        for program in self.running:
-            try:
-                program.wait(10)
-            except subprocess.TimeoutExpired:
-                program.kill()
+            program.kill()
+            program.wait()

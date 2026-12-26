@@ -4,6 +4,7 @@ import json
 import sys
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 import field
@@ -17,8 +18,7 @@ class FieldTest(unittest.TestCase):
         cls.field.start()
 
     def tearDown(self):
-        self.field.fms.delay = 0
-        self.field.link(field.UP)
+        self.field.well()
 
     def ask(self, timeout=2):
         with urllib.request.urlopen(self.field.address + "/api/matches/qualification", timeout=timeout) as answer:
@@ -55,6 +55,20 @@ class FieldTest(unittest.TestCase):
         start = time.monotonic()
         self.ask(timeout=10)
         self.assertGreater(time.monotonic() - start, 0.5)
+
+    def test_faults(self):
+        path = "/api/matches/qualification"
+        self.field.fms.requests.clear()
+        self.field.fms.faults["GET " + path] = field.Fault(status=500)
+        with self.assertRaises(urllib.error.HTTPError) as answer:
+            self.ask()
+        self.assertEqual(answer.exception.code, 500)
+        answer.exception.close()
+        self.field.fms.faults["GET " + path] = field.Fault(delay=1)
+        start = time.monotonic()
+        self.assertEqual(len(self.ask(timeout=5)), 10)
+        self.assertGreaterEqual(time.monotonic() - start, 1)
+        self.assertEqual(len(self.field.fms.asked("GET " + path)), 2)
 
 
 if __name__ == "__main__":

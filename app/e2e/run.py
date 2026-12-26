@@ -49,8 +49,7 @@ def main():
                     phone.note("broken", name, str(problem))
                     phone.shot(f"{name} went wrong", check=False)
                 finally:
-                    simulated.fms.delay = simulated.field_app.delay = 0
-                    simulated.link(field.UP)
+                    simulated.well()
         (output / "app.log").write_text(phone.log())
     finally:
         if phone:

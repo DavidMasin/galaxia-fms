@@ -56,7 +56,7 @@ func (arrivals *mochiArrivals) close() {
 	arrivals.closed = true
 }
 
-// countedListener is a listener whose connections go through mochiArrivals.
+// countedListener is a listener whose connections go through mochiArrivals, and that closes without the library's hang.
 type countedListener struct {
 	listeners.Listener
 	broker *mochiBroker
@@ -70,6 +70,19 @@ func (listener countedListener) Serve(establish listeners.EstablishFn) {
 		}
 		defer connections.Done()
 		return establish(id, conn)
+	})
+}
+
+// Close closes the listener and disconnects its clients. It does not use the function the library gives for that: it
+// takes the lock of the list of clients twice, and hangs for good when a client leaves the list in between.
+func (listener countedListener) Close(listeners.CloseFn) {
+	server := listener.broker.server
+	listener.Listener.Close(func(id string) {
+		for _, client := range server.Clients.GetAll() {
+			if client.Net.Listener == id && !client.Closed() {
+				_ = server.DisconnectClient(client, packets.ErrServerShuttingDown)
+			}
+		}
 	})
 }
 

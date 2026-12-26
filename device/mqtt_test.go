@@ -485,6 +485,38 @@ func TestTheBrokerClosesWhileConnectionsComeAndGo(t *testing.T) {
 	}
 }
 
+// A broker that closes just as devices leave its list of clients closes all the same.
+func TestTheBrokerClosesWhileItsClientsLeave(t *testing.T) {
+	for range 20 {
+		b, err := startMochiBroker(MqttConfig{TCPAddress: "127.0.0.1:0", WSAddress: "127.0.0.1:0"}, nil)
+		require.Nil(t, err)
+		clients := b.(*mochiBroker).server.Clients
+		closed := make(chan struct{})
+		for range 4 {
+			go func() {
+				for {
+					select {
+					case <-closed:
+						return
+					default:
+						// What the library does at the end of a connection.
+						clients.Delete("a device that left")
+					}
+				}
+			}()
+		}
+		go func() {
+			b.Close()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the broker did not close")
+		}
+	}
+}
+
 // An approved device that comes back with another token (flashed again, say) is refused, and its row on the Devices
 // page says why until it connects with the right one.
 func TestADeviceWithTheWrongTokenSaysWhyOnItsRow(t *testing.T) {

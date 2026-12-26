@@ -3214,3 +3214,8 @@ when its own goroutine runs, which can be while Close already waits for the coun
 worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
 are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
 TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.
+
+Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 minutes). The library lists a listener's
+clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
+wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
+TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.

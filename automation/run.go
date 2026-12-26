@@ -168,10 +168,8 @@ func (t *tick) takeFieldEvents() {
 	)
 	e.started, e.stop = true, t.info.Stop
 	e.fieldReset, e.volunteers = t.snapshot.FieldReset, t.snapshot.Volunteers
-	for _, event := range t.events {
-		if event == EventMatchLoaded || event == device.EventMatchEnd || event == device.EventMatchAbort {
-			clear(e.ignored)
-		}
+	if newMatch(t.events) {
+		clear(e.ignored)
 	}
 }
 
@@ -634,6 +632,11 @@ func (t *tick) runChecks() {
 			continue
 		}
 		status := CheckStatus{ID: def.ID, Name: def.Title(), OnlyWarn: def.OnlyWarn, Ignored: e.ignored[def.ID]}
+		if compiled.that == nil {
+			status.Problem = def.Title() + ": this check has a mistake to correct (Setup > Automation)"
+			checks = append(checks, status)
+			continue
+		}
 		value, known, err := t.eval(compiled.that, "")
 		status.OK = known && rules.Truthy(value)
 		if !status.OK {
@@ -647,5 +650,5 @@ func (t *tick) runChecks() {
 		}
 		checks = append(checks, status)
 	}
-	e.checks = checks
+	e.checks = append(checks, e.lostChecks()...)
 }

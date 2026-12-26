@@ -17,6 +17,7 @@ import (
 // arenaAutomation is embedded in Arena, so that the engine is reached as arena.Automation.
 type arenaAutomation struct {
 	Automation *automation.Engine
+	rehearsing bool // The match that is running was started as a rehearsal: no robot is to be enabled in it.
 }
 
 // newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
@@ -144,5 +145,6 @@ func (arena *Arena) StartRehearsal() error {
 	if err := arena.StartMatch(); err != nil {
 		return fmt.Errorf("the test match is loaded, but: %w", err)
 	}
+	arena.rehearsing = true
 	return nil
 }

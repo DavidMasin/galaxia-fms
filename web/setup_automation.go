@@ -225,7 +225,31 @@ type automationRequest struct {
 	Automation *automation.Automation `json:"automation"`
 	Part       *automation.MovingPart `json:"part"`
 	Check      *automation.Check      `json:"check"`
-	Answers    map[string]string      `json:"answers"`
+	Answers    templateAnswers        `json:"answers"`
+}
+
+// templateAnswers are the answers to the questions of a ready-made automation. An app may send a number or a yes as
+// such, and does not have to make text of it.
+type templateAnswers map[string]string
+
+func (answers *templateAnswers) UnmarshalJSON(data []byte) error {
+	var values map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&values); err != nil {
+		return err
+	}
+	*answers = make(templateAnswers, len(values))
+	for id, value := range values {
+		switch value := value.(type) {
+		case nil:
+		case string, bool, json.Number:
+			(*answers)[id] = fmt.Sprint(value)
+		default:
+			return fmt.Errorf("the answer %q must be text, a number or true or false", id)
+		}
+	}
+	return nil
 }
 
 // automationChange is the shape of the page's changing requests: admin only, one JSON body, answered with the problems

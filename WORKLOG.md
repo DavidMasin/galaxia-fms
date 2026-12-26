@@ -3490,8 +3490,9 @@ sensors and moving parts do; Run → Field Control is for the person beside the 
 
 **Decided:**
 - An automation cannot start a match, press the start button, commit a score or let locked parts move. Only a person can.
-- A failing field check keeps a match from starting and can be ignored for that match. If the automations themselves
-  break, no check holds a match back.
+- A failing field check keeps a match from starting and can be ignored for that match. If the checks themselves cannot
+  run, that holds a match back in the same way, rather than letting it start with the gate open.
+- In a rehearsal no station can be taken out of bypass, so no robot is enabled by a click.
 - Moving parts and checks belong to the field and count in every game; automations belong to their game.
 - A part on a board that does not turn itself off without the FMS moves only while a person holds its button.
 - The dry run takes the engine's own code with virtual devices, so that what it shows is what will happen.

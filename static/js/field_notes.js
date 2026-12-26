@@ -37,6 +37,7 @@ $(function () {
       may: may, notices: status.notices, broken: status.broken, off: status.outputsOff, paused: status.paused,
       checks: status.checks.filter(function (check) { return !check.ok && !check.ignored; }),
       lock: status.movingParts.length > 0 ? status.lock : null,
+      waiting: status.automations.filter(function (rule) { return rule.moves && !rule.off && !rule.broken; }).length,
       state: status.matchState,
     };
     const key = JSON.stringify(notes);
@@ -57,7 +58,8 @@ $(function () {
       });
     }
     if (notes.lock) {
-      line("warning", "Moving parts are kept still: " + notes.lock.reason + ".",
+      line("warning", "Moving parts are kept still: " + notes.lock.reason + "." + (notes.waiting === 0 ? "" :
+        " The automations that move something will not work in the match until you let them move."),
         may.run && !notes.lock.active ? "Let them move" : "", function () { post("device-motion/allow"); });
     }
     if (status.matchState === "pre_match" || status.matchState === "countdown") {

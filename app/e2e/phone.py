@@ -14,6 +14,7 @@ SCRIPTS = SKILL / "ios-simulator-skill/skills/ios-simulator-skill/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 CONTROLS = {"Button", "Link", "Cell", "Switch", "CheckBox", "Tab", "TextField", "SecureTextField", "SearchField"}
+BACKSPACE = 42  # The key's number in the USB standard, which idb takes.
 SMALLEST_TARGET = 44  # Points, from Apple's Human Interface Guidelines.
 
 
@@ -207,9 +208,11 @@ class Phone:
     def view(self):
         """The top and bottom of what a finger can reach on this screen, in points."""
         elements = self.navigator.list_elements()
-        bottom = elements[0].frame["height"] - 8
+        height = elements[0].frame["height"]
+        bottom = height - 8
         for each in elements:
-            if each.identifier in ("stop.bar", "tab.field") and each.frame["width"] > each.frame["height"]:
+            # On an iPad the tabs are at the side.
+            if each.identifier in ("stop.bar", "tab.field") and each.frame["y"] > height / 2:
                 bottom = min(bottom, each.frame["y"])
         return 100, min(bottom, keyboard_top(elements))
 
@@ -249,6 +252,29 @@ class Phone:
     def write(self, value, identifier):
         self.touch(identifier)
         self.idb("text", value)
+        if self.holds(identifier, value):
+            return
+        # A busy simulator loses keys while the keyboard comes up, and iOS may offer a password of its own in its place.
+        print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
+        if any(each.label == "Fill Strong Password" for each in self.elements()):
+            self.tap("Close", element_type="Button")
+        self.touch(identifier)
+        self.idb("key-sequence", *[BACKSPACE] * len(value))
+        for letter in value:
+            self.idb("text", letter)
+        if not self.holds(identifier, value):
+            raise Problem(f"{identifier} does not take what is typed. It holds {self.by_id(identifier).value!r}.")
+
+    def holds(self, identifier, value):
+        """Whether this field shows the value. Of a password only the length can be seen."""
+        for _ in range(4):
+            time.sleep(0.5)
+            self.elements()
+            field = self.by_id(identifier)
+            shown = (field and field.value) or ""
+            if shown == value or field and field.type == "SecureTextField" and len(shown) == len(value):
+                return True
+        return False
 
     def idb(self, *arguments):
         from common import run_idb

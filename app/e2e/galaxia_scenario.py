@@ -570,8 +570,10 @@ def secrets(phone, simulated):
     enter(phone, simulated)
     phone.sleep(1)
     folder = simctl("get_app_container", phone.udid, BUNDLE, "data").strip()
-    if subprocess.run(["grep", "-rlE", "gapp_[A-Za-z0-9]", folder], capture_output=True, text=True).stdout.strip():
-        phone.note("broken", "Token", "The sign-in token is in a file of the app, outside the Keychain.")
+    files = subprocess.run(["grep", "-rlE", "gapp_[A-Za-z0-9]", "."], cwd=folder, capture_output=True,
+                           text=True).stdout.splitlines()
+    if files:
+        phone.note("broken", "Token", f"The sign-in token is in a file of the app, outside the Keychain: {', '.join(files)}")
     if re.search(r"gapp_\w", phone.log()):
         phone.note("broken", "Token", "The sign-in token is in the log.")
     if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):

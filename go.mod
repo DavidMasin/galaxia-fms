@@ -23,6 +23,7 @@ require (
 	golang.org/x/crypto v0.56.0
 	golang.org/x/sys v0.47.0
 	golang.org/x/text v0.41.0
+	tinygo.org/x/espflasher v0.10.0
 )
 
 require (

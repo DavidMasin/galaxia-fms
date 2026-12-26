@@ -29,6 +29,10 @@ extern "C" void attachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void* ar
   handlerArgs[pin] = arg;
 }
 
+// QEMU does not have the part of the chip that sends an LED strip its data, and waiting for it would never end. The
+// linker puts this in its place (platformio.ini).
+extern "C" void __wrap_espShow(uint16_t, uint8_t*, uint32_t, bool) {}
+
 bool simulatedRequest(JsonObjectConst request) {
   if (request["hang"] | false) {
     disableLoopWDT();

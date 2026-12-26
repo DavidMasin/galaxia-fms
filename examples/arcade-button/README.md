@@ -3,6 +3,8 @@
 A big button at the scorer's table that starts the match. The FMS still checks every start condition (stations
 ready, no faults) before it starts anything, exactly as for the Start Match button.
 
+Without programming: the ready-made device "Start button" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

@@ -19,7 +19,7 @@ build:
   - This is never the only stop. The driver station's own stop, and the robot's main breaker, always stay.
   - Use the board with the network cable. A Wi-Fi stop works, but Wi-Fi can be crowded in a full hall.
   - Use both contacts of each button. The closed one stops when a wire breaks, the open one when the closed one jams.
-  - Test every button before each event day - press it, look at the match page, twist it back, clear the fault.
+  - 'Test every button before each event day: press it, look at the match page, twist it back, clear the fault.'
   - A cut wire, a pulled network cable or a dead board also stops the robot. That is meant to be so.
 without_fms: >-
   The FMS counts a stop button it does not hear for one second as pressed. While the FMS itself is off, this box stops

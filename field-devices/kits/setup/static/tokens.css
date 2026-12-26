@@ -1,0 +1,45 @@
+/* Galaxia: the shared look of the FMS, the field and driver station apps, the camera and stream pages and the phone app.
+   Taken from team 5987's logo: ink and one blue on white, round-ended strokes, one tilted orbit. Names match
+   fieldctl/ui/base.css where one existed, so a page can take this file in place of its own :root. */
+@font-face {
+  font-family: "Rubik"; src: url("rubik.woff2") format("woff2"); font-weight: 300 900; font-display: swap;
+}
+:root {
+  /* Brand */
+  --brand: #2999ba;         /* The team's blue. Marks, big shapes, focus rings. Not small text on white. */
+  --brand-text: #4fb9d8;    /* Links and selected text. */
+  --brand-fill: #1a7690;    /* Main button, white text on it. */
+  --brand-fill-hover: #166479;
+  --brand-soft: #12303a;    /* Selected row, selected tab. */
+  --ink: #0b1013;
+  /* Surfaces, back to front. Flat: no gradients, glass or glow. */
+  --bg: #0b1013; --bg-2: #10171b; --panel: #151e23; --panel-solid: #151e23; --panel-2: #1d282e;
+  --line: #29363d; --line-2: #637983;      /* line-2 is for the edge of an input or a button. */
+  --text: #edf3f5; --muted: #a3b4bc; --faint: #80939c;
+  /* State. Always with a word or a shape as well, never colour alone. */
+  --green: #45c986; --amber: #f2b233; --red: #ff6b66;
+  --stop: #cf2a2a;          /* Emergency stop and other fills with white text. Nothing else may look like it. */
+  /* Alliances: only for alliances. The FMS sets its own from the active game. */
+  --alliance-red: #d9363c; --alliance-blue: #2f5fe0;
+  /* Type */
+  --font: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --t-small: 13px; --t-body: 15px; --t-lead: 18px; --t-title: 24px; --t-big: 40px;
+  --w-body: 400; --w-strong: 500; --w-title: 600;
+  /* Shape and space */
+  --radius-s: 6px; --radius: 10px; --radius-l: 16px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .4);  /* Only for what floats: menus and dialogs. */
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --brand-text: #14677f; --brand-fill: #1a7690; --brand-fill-hover: #14677f; --brand-soft: #dceff5;
+  --bg: #f3f6f7; --bg-2: #e9eef0; --panel: #ffffff; --panel-solid: #ffffff; --panel-2: #f3f6f7;
+  --line: #d5dee2; --line-2: #738690;
+  --text: #0b1013; --muted: #4b5d66; --faint: #586b74;
+  --green: #14764a; --amber: #8a5a00; --red: #bb2323;
+  --shadow: 0 8px 24px rgba(11, 16, 19, .16);
+  color-scheme: light;
+}
+/* Clocks, scores, voltages: digits that keep their width while they change. */
+.num { font-variant-numeric: tabular-nums; }

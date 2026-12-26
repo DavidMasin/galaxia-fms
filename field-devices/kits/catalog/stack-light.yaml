@@ -1,6 +1,6 @@
 title: Stack light
 group: Lights, clocks and signs
-summary: The tower light of the scoring table - red, blue, amber and green, with a buzzer.
+summary: The tower light of the scoring table, red, blue, amber and green, with a buzzer.
 place: field
 boards: [devkit]
 volts: 24
@@ -13,5 +13,6 @@ parts:
   - { t: relay, id: buzzer, name: Buzzer, job: sound, via: mosfet, load: Its buzzer, max: 5000, rest: 200, optional: true, pins: { devkit: [22] } }
 build:
   - Buy a stack light whose lamps share the + wire. The switches here switch the - side.
-  - The voltage has to match - most stack lights are 24 V, some 12 V.
+  - 'The voltage has to match: most stack lights are 24 V, some 12 V.'
 without_fms: All lamps and the buzzer go off within about two seconds.
+recipes: [stop-light, safe-to-enter-light, lamp-follows-sensor]

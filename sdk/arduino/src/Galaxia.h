@@ -107,6 +107,7 @@ class Channel {
   // Called every 10 ms from a timer of its own, so that a part that moves stops even if the sketch hangs.
   virtual void guard(uint32_t now) { (void)now; }
   virtual OutputLimits* limits() { return nullptr; }
+  virtual bool canHold() const { return false; }  // it is told a position, not on or off
   // A command of a test, which must not replace what the FMS wants; and its end.
   virtual void attempt(JsonObjectConst command) { (void)command; }
   virtual void endAttempt() {}
@@ -318,6 +319,7 @@ struct Level {
 
 class PwmChannel : public OutputChannel<Level> {
  public:
+  bool canHold() const override { return true; }
   PwmChannel(GalaxiaDevice* device, const char* id, const char* name);
   void begin() override;
   void tick(uint32_t now) override;
@@ -640,7 +642,7 @@ class GalaxiaDevice {
   // Marks a digital, relay or pwm output that moves something. It goes off by itself when the FMS stops asking for it
   // (the command's "ttl"), at once when the connection is lost, and stays off after a restart until asked again.
   void moving(const char* channel);
-  // The same for a servo or anything else that is told a position: without the FMS it stops where it is, because going
+  // The same for a servo or anything else on a pwm output that is told a position: without the FMS it stops where it is, because going
   // back to 0 would be a move nobody asked for. It does not move after a restart either, until the first command.
   void holdsPlace(const char* channel);
   // The longest an output may stay on, and how long it then rests at least, whatever the FMS asks: for a horn or a

@@ -395,8 +395,11 @@ void OutputChannel<T>::endAttempt() {
   bool again = hasLast_ && !safe_ && (limit == nullptr || (!limit->moving && limit->maxOnMs == 0));
   if (again) {
     apply(last_, false, 0);
-  } else {
+  } else if (safe_) {
     applySafe();
+  } else {
+    T off;
+    apply(off, false, 0);
   }
 }
 
@@ -876,9 +879,15 @@ void GalaxiaDevice::moving(const char* channel) {
 }
 
 void GalaxiaDevice::holdsPlace(const char* channel) {
-  moving(channel);
   Channel* found = find(channel);
-  if (found == nullptr || found->limits() == nullptr) return;
+  if (found == nullptr) return;
+  if (!found->canHold()) {
+    // A relay has no position: held, it would leave a motor running with nobody there to stop it.
+    logf("galaxia: only a pwm output can hold its place, so \"%s\" goes off without the FMS", channel);
+    moving(channel);
+    return;
+  }
+  moving(channel);
   found->limits()->holds = true;
   found->keepOffline = true;
 }

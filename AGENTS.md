@@ -23,6 +23,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
+| `field-devices/kits/`, `cmd/galaxia-device-setup` | Ready-made field devices: the catalog, their one ESP32 firmware, wiring, cases, and the program that loads and tries them. After a change to `firmware/` or `sdk/arduino/src`, run `firmware/build.py` |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 

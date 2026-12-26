@@ -6,7 +6,7 @@
 //   counter   counts each time `pin` is pulled to ground, such as a beam-break sensor. `us`: dead time
 //   lamp      a light on `pin`. `low`: the board it drives switches on with a low pin
 //   relay     anything switched on `pin`. `moving`, `max` (longest ms on), `rest` (shortest ms off), `until` (the id of a
-//             button part that stops it while pressed), `never` (the id of a relay part it never runs together with)
+//             button part with `open` that stops it once reached), `never` (the id of a relay part it never runs together with)
 //   servo     a hobby servo on `pin`, from `min` to `max` microseconds; it holds its place without the FMS
 //   strip     `n` WS2812B LEDs on `pin`. `limit`: brightness cap, 0 to 1
 //   matrix    `n` MAX7219 blocks of 8 x 8 LEDs on DIN 23, CLK 18 and CS `pin`. `show`: clock or text
@@ -204,10 +204,16 @@ String checkParts(JsonArrayConst parts, const String& board, const String& net) 
     for (const char* key : {"until", "never"}) {
       const char* other = part[key] | "";
       if (other[0] == '\0') continue;
-      const char* wanted = strcmp(key, "until") == 0 ? "button" : "relay";
+      bool until = strcmp(key, "until") == 0;
+      const char* wanted = until ? "button" : "relay";
       bool found = false;
       for (JsonObjectConst one : parts) {
         found |= strcmp(one["id"] | "", other) == 0 && strcmp(one["t"] | "", wanted) == 0;
+        // On its open contact the switch would hold the part back until it is pressed, and a broken wire would not stop
+        // it.
+        if (until && strcmp(one["id"] | "", other) == 0 && !(one["open"] | false)) {
+          return where + "the switch that stops it has to be on its closed contact (\"open\": true)";
+        }
       }
       if (!found || strcmp(other, id) == 0) return where + "there is no " + wanted + " called \"" + other + "\"";
     }

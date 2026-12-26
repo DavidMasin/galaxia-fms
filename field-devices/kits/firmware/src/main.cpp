@@ -24,7 +24,7 @@ static String server;
 static IPAddress ethAddress() { return ETH.localIP(); }
 
 #ifdef GALAXIA_SIMULATED
-// Two bytes of the simulated board's second serial port carry one connection: see test/run_qemu.py.
+// Two bytes of the simulated board's second serial port carry one connection: see test/board.py.
 #include "simulated_client.h"
 static SimulatedClient simulatedClient;
 #endif

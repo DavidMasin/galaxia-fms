@@ -3440,3 +3440,19 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 **Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26: Ready-made field devices
+
+David asked for electronics that are easy to add to the field. `field-devices/kits/` has 22 devices (stops, lights, clocks,
+sensors, a horn, gates), each with a parts list, a wiring drawing and mostly a printable case. One firmware runs on all of
+them; `cmd/galaxia-device-setup` loads it over USB, gives the board its job and tries it, also without hardware.
+
+The three SDKs (now 0.2.0) switch outputs off when the FMS is gone. Before, a relay stayed on when the FMS closed.
+
+**Decided for David:** one firmware rather than one for each device; only the original ESP32 (DevKit) and the WT32-ETH01;
+settings change only over USB or on the board's own page; both stops have two contacts; a servo stays where it is without the
+FMS; nothing loud or moving at the start.
+**Checked:** the firmware on a simulated ESP32 against a real FMS, loading through the simulated chip's boot loader, the page
+in a browser.
+**Not checked:** any real board, Wi-Fi, network cable, LEDs, displays, sensors, motors, the cases. The list is in
+`field-devices/kits/README.md`. The firmware image in `firmware/images` adds 0.9 MB each time it is built again.

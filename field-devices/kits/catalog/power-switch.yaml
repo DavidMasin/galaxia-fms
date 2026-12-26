@@ -13,3 +13,4 @@ build:
   - Never switch mains voltage with these modules. Use a finished, closed switch box for that.
   - Put a cover where a hand could be squeezed.
 without_fms: Both go off at once when the connection is lost, and within one second when the FMS goes silent.
+recipes: [move-at-moment, button-moves]

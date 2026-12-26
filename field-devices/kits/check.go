@@ -124,7 +124,14 @@ func (config *Config) Check() error {
 			return fmt.Errorf("%s: the number has to be 1 to %d", label, kind.maxN)
 		}
 	}
+	open := make(map[string]bool)
 	for _, part := range config.Parts {
+		open[part.ID] = part.Open
+	}
+	for _, part := range config.Parts {
+		if part.Until != "" && ids[part.Until] == "button" && !open[part.Until] {
+			return fmt.Errorf("%s: the switch that stops it has to be on its closed contact", part.ID)
+		}
 		if part.Until != "" && ids[part.Until] != "button" {
 			return fmt.Errorf("%s: there is no button or switch called %q", part.ID, part.Until)
 		}

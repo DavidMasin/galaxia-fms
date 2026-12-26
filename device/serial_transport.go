@@ -45,6 +45,9 @@ type SerialPortInfo struct {
 	Product      string `json:"product,omitempty"`
 }
 
+// ListSerialPorts lists the serial ports of this computer.
+func ListSerialPorts() ([]SerialPortInfo, error) { return listSerialPorts() }
+
 // SerialPortState is how one of the ports the transport is configured to open is doing.
 type SerialPortState struct {
 	Name    string    `json:"name"`

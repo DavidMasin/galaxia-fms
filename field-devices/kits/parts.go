@@ -77,7 +77,7 @@ func twoOutputPins(board string, part Part) error {
 var mosfet = Item{
 	Name: "MOSFET switch module that turns on with 3.3 V (LR7843 or AOD4184 with a screw terminal)", Count: 1, Price: 2,
 	Note: "Not an IRF520 module: it needs 10 V on its gate. A relay board works too if it has VCC and JD-VCC apart: " +
-		"VCC on 3.3 V, JD-VCC on 5 V.",
+		"VCC on 3.3 V, JD-VCC on 5 V. Tick \"turns on with a low signal\" for it.",
 }
 
 var shifter = Item{

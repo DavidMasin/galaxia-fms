@@ -10,7 +10,7 @@ parts:
   - { t: button, id: four, name: Switch 4, job: mark, load: Roller limit switch, optional: true, pins: { devkit: [14], eth: [33] } }
 case: node_base
 build:
-  - Anything that closes a contact works - a limit switch, a magnet contact, a pressure mat.
+  - 'Anything that closes a contact works: a limit switch, a magnet contact, a pressure mat.'
   - For climbing or parking time, give a switch the job "Time while held".
 without_fms: Nothing is scored. When the FMS is back it sees how the switches stand then.
-recipes: [toggle, hold-timer]
+recipes: [toggle, hold-timer, held-for]

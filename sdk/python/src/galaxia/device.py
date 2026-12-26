@@ -246,10 +246,10 @@ class Device:
             channel.keep_offline = channel.limits.holds
 
     def holds_place(self, channel_id):
-        """A moving part that goes to a position and stays there, such as a servo. Without the FMS it does not
-        move."""
+        """A moving part on a pwm output that goes to a position and stays there, such as a servo. Without the FMS it
+        does not move. A relay has no position, so it cannot hold one: a motor would run on with nobody to stop it."""
         with self._lock:
-            channel = self._limited(channel_id)
+            channel = self._find(channel_id, ch.PwmOut, "a pwm output, so it cannot hold a position")
             channel.limits.moving = True
             channel.limits.holds = True
             channel.keep_offline = True

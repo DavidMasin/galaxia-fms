@@ -1,6 +1,7 @@
 """Runs the real firmware on simulated ESP32s against a real FMS and pulls cables, freezes the FMS and hangs the board.
 
     python test_firmware.py --qemu <qemu-system-xtensa> --fms <galaxia-fms> [--build <folder with firmware.bin>]
+                            [--kits <file>]
 
 QEMU is Espressif's (https://github.com/espressif/qemu/releases). What this cannot show: Wi-Fi, the network cable, the
 pins' electrical side, displays, LED strips and sensors, updates over the network, and the chip's own watchdog."""
@@ -8,11 +9,13 @@ pins' electrical side, displays, LED strips and sensors, updates over the networ
 import argparse
 import json
 import os
+import queue
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -300,12 +303,75 @@ def test_moving_parts(options):
         board.power_off()
 
 
+def test_every_kit(options):
+    """The firmware takes the settings of every kit in the file, starts with them, and tells the FMS the channels the
+    kit says it has. The file is a list of {"id", "board", "config", "manifest"}; "manifest" may be left out."""
+    if not options.kits:
+        print("  skipped: no --kits file")
+        return
+    with open(options.kits, encoding="utf-8") as listed:
+        kits = [kit for kit in json.load(listed) if kit["config"].get("parts")]
+    fms = Fms(options.fms, 8096)
+    waiting, problems = queue.Queue(), []
+    for kit in kits:
+        waiting.put(kit)
+
+    def one(board, kit):
+        wanted = dict(kit["config"], id="%s-%s" % (kit["id"], kit["board"]), fms="127.0.0.1", port=1883)
+        answer = board.set_up(wanted)
+        assert answer["ok"], answer
+        hello = board.hello()
+        for key, value in wanted.items():
+            if key != "pass":  # the board never says it
+                assert hello["config"].get(key) == value, (key, value, hello["config"].get(key))
+        board.wait("pending", 30)
+        until(lambda: fms.device(wanted["id"]), 5, "the FMS knows it")
+        if not kit.get("manifest"):
+            return
+        shown = {channel["id"]: channel for channel in fms.device(wanted["id"])["manifest"]["channels"]}
+        said = {channel["id"]: channel for channel in kit["manifest"]["channels"]}
+        assert list(shown) == list(said), (list(shown), list(said))
+        for ident, channel in said.items():
+            for key, value in channel.items():
+                if key in shown[ident] or key in ("id", "dir", "type", "safety", "pixels"):  # an older FMS drops others
+                    assert shown[ident].get(key) == value, (ident, key, value, shown[ident].get(key))
+
+    def work():
+        board = Board(options.qemu, options.build, options.boot_app0)
+        while True:
+            try:
+                kit = waiting.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                one(board, kit)
+                passed("%s on %s" % (kit["id"], kit["board"]))
+            except Exception as error:  # noqa: BLE001 - go on with the next kit
+                last = [text for _, text in board.log if not text.startswith("{")][-3:]
+                problems.append("%s on %s: %s: %s; %s" % (kit["id"], kit["board"], type(error).__name__, error, last))
+                board.power_off()
+                board = Board(options.qemu, options.build, options.boot_app0)
+        board.power_off()
+
+    try:
+        workers = [threading.Thread(target=work) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+    finally:
+        fms.stop()
+    assert waiting.empty(), "some kits were not tried"
+    assert not problems, "\n    ".join(problems)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--qemu", default=shutil.which("qemu-system-xtensa"))
     parser.add_argument("--fms", required=True)
     parser.add_argument("--build", default=os.path.join(HERE, "..", ".pio", "build", "simulated"))
     parser.add_argument("--boot-app0", default=BOOT_APP0)
+    parser.add_argument("--kits", help="settings of every kit, as a JSON file, for test_every_kit")
     parser.add_argument("only", nargs="*")
     options = parser.parse_args()
     failed = 0

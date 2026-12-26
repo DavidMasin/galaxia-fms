@@ -12,3 +12,4 @@ build:
   - The board itself ends every blast after three seconds, whatever the FMS says.
   - Keep it away from ears. A car horn makes about 110 dB at one metre.
 without_fms: It goes silent within a second.
+recipes: [horn-start-end, last-seconds]

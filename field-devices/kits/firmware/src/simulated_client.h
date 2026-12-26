@@ -1,5 +1,5 @@
 // Only for tests with a simulated board, which has no network: carries the one connection to the FMS over the second
-// serial port. The other end is test/run_qemu.py. Each frame is a type, a length (two bytes, low first) and that many
+// serial port. The other end is test/board.py. Each frame is a type, a length (two bytes, low first) and that many
 // bytes: O open, C close, D data, both ways; the other end answers O with O or C.
 #pragma once
 

@@ -16,6 +16,8 @@ case: node_base
 build:
   - Put a fence or a cover where a hand could be squeezed. Software is not a guard.
   - Wire the end switches to their closed (NC) contact, as drawn. Then a broken wire stops the motor.
+  - Do not use these two switches to let a match start. A broken wire reads as "reached". Use the gate switch kit.
   - Pull the 12 V fuse before you reach in.
   - Wire a stop button that cuts the 12 V by hand where a person stands next to it.
 without_fms: The motor stops at once when the connection is lost, and within one second when the FMS goes silent.
+recipes: [move-at-moment, button-moves, part-at-start-check]

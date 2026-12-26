@@ -10,3 +10,4 @@ build:
   - Set how far it turns with the shortest and longest pulse. Start with 1300 and 1700 and widen from there.
   - It stays without power until the first command, so it does not jump when the board starts.
 without_fms: It stays where it is.
+recipes: [move-at-moment, button-moves, back-to-start]

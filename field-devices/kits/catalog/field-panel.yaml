@@ -1,6 +1,6 @@
 title: Field crew panel
 group: Stops and buttons
-summary: Four buttons for the crew - field is safe, volunteers may enter, post the score, load the next match.
+summary: 'Four buttons for the crew: field is safe, volunteers may enter, post the score, load the next match.'
 place: field
 boards: [devkit, eth]
 parts:
@@ -12,3 +12,4 @@ case: panel_base with panel_lid_4x22
 build:
   - Label the buttons. The printed lid has room above each hole.
 without_fms: Pressing does nothing. A press is not kept for later.
+recipes: [next-match, call-volunteers]

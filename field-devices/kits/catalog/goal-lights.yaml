@@ -10,3 +10,4 @@ build:
   - Make the wires of the supply 1.5 mm2 or thicker.
   - Choose what it shows on the FMS's Lighting page.
 without_fms: Two amber LEDs blink slowly and the rest is dark.
+recipes: [flash-on-score]

@@ -16,6 +16,9 @@ the FMS. New to this? Start with [the first sensor tutorial](../docs/tutorial-fi
 | [load-cell](load-cell/) | `analog` | Weighs a payload; kilograms come from the binding's scale and offset | no |
 | [rfid-reader](rfid-reader/) | `text` | Sets an enum element from an RFID tag | no |
 
+These are for learning and for changing. To put a stop button, a light, a clock or a sensor on the field without
+programming, take a [ready-made device](../field-devices/kits/) instead.
+
 ## Before you flash
 
 Every sketch has the same three lines to change:

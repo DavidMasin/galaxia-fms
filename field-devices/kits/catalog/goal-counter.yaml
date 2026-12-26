@@ -16,4 +16,4 @@ build:
 without_fms: >-
   It goes on counting. What it counted while the FMS was gone is added when it comes back, unless the board itself
   restarted.
-recipes: [count]
+recipes: [count, flash-on-score]

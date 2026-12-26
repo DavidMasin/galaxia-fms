@@ -92,7 +92,7 @@ type Kit struct {
 	Build []string  `json:"build" yaml:"build"`         // What to look out for.
 	// WithoutFMS is what it does while the FMS is off, asleep or out of reach.
 	WithoutFMS string `json:"withoutFms" yaml:"without_fms"`
-	// Recipes of the field app (fieldctl/recipes) that give it its job, for a game without a job of its own.
+	// Recipes are the ready-made jobs and automations that fit: files of fieldctl/recipes and of automation/templates.
 	Recipes []string `json:"recipes,omitempty" yaml:"recipes"`
 }
 

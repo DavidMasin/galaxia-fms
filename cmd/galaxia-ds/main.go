@@ -12,7 +12,6 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -28,7 +27,7 @@ func main() {
 	port := flag.Int("port", fieldctl.DriverStationPort, "The port the app's pages listen on")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
 	flag.Parse()
-	startLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
+	desktop.StartLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port)); err != nil {
@@ -94,12 +93,4 @@ func mainWindow(url string) desktop.Options {
 			return "Close Galaxia Driver Station?\n\nThe stop panel closes with it, and windows are no longer kept " +
 				"in place."
 		}}
-}
-
-func startLog(path string) {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	log.SetOutput(io.MultiWriter(os.Stderr, file))
 }

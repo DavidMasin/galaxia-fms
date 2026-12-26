@@ -42,6 +42,10 @@ class Camera:
         depth = local[:, 2]
         return local[:, :2] / np.maximum(depth, 1e-3)[:, None] * self.focal + np.array(self.size) / 2, depth
 
+    def moved(self, way):
+        """The same camera, moved over the floor."""
+        return Camera(self.name, self.position + [*way, 0.0], self.rotation, self.focal, self.size)
+
     def scaled(self, size):
         """The same camera for pictures of another size."""
         if tuple(size) == self.size:

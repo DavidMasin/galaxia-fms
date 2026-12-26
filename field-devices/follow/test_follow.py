@@ -552,16 +552,6 @@ class WholeWithTimes(Whole):
             patch.start()
             self.addCleanup(patch.stop)
 
-    # A known fault, with or without the times: an arm is measured from the pictures that came together, so with cameras
-    # that are not equally late pointing is missed more often.
-    @unittest.mock.patch.object(Field, "LAG", {"one": 0.25, "two": 0.25})
-    def test_follow_point_stop(self):
-        super().test_follow_point_stop()
-
-    @unittest.mock.patch.object(Field, "LAG", {"one": 0.25, "two": 0.25})
-    def test_stop_beats_an_arm_that_still_points(self):
-        super().test_stop_beats_an_arm_that_still_points()
-
     def test_learns_what_the_camera_itself_needs(self):
         field = Field()
         field.find_robot()
@@ -711,6 +701,70 @@ class LatePictures(unittest.TestCase):
         person = p.Person(1, 10.0, np.zeros(2), 6.0)
         person.speed = np.array([1.5, 0.0])
         self.assertLess(person.at(10.0)[0], 0.8)
+
+
+class Apart(unittest.TestCase):
+    """People who point, for cameras whose pictures do not come together."""
+
+    def aims(self, times, lag, phase, pace=0.0, tries=60):
+        """(right, wrong, missed) of the first spots that were read. lag, phase: how much later the second camera's
+        pictures come, and are taken."""
+        random, right, wrong, count = np.random.default_rng(3), 0, 0, 0
+        while count < tries:
+            place, spot = random.uniform([-1.5, -0.8], [1.5, 0.8]), random.uniform([-4, -3], [4, 3])
+            way, turn = spot - place, random.uniform(0, math.tau)
+            if not 1.3 < np.linalg.norm(way) < 3.5:
+                continue
+            count += 1
+            looks, pictures = math.atan2(way[1], way[0]) + random.normal(0, 0.3), {}
+            for i in range(25):
+                for k, (name, camera) in enumerate(pretend.CAMERAS.items()):
+                    taken = i * 0.1 + k * phase
+                    body = pretend.Body(place + pace * (taken - 1.5) * np.array([math.cos(turn), math.sin(turn)]), looks)
+                    body.right = spot if taken > 0.8 else "hang"
+                    if seen := body.seen_by(camera, 1.5, random):
+                        pictures.setdefault(round(taken + 0.25 + k * lag, 3), []).append((taken, camera, seen))
+            people, aim = p.People(), None
+            for came, those in sorted(pictures.items()):
+                people.update(came, [(camera, *seen) for _, camera, seen in those],
+                              {camera.name: taken for taken, camera, _ in those} if times else None)
+                if aim is None and people.all:
+                    aim = people.all[0].pointing(came)
+            if aim is not None:
+                good = np.linalg.norm(aim - spot) < 0.6
+                right, wrong = right + good, wrong + (not good)
+        return right / tries, wrong / tries, 1 - (right + wrong) / tries
+
+    def test_pointing_is_read_all_the_same(self):
+        for pace in 0.0, 0.5:
+            for lag, phase in (0, 0), (0.05, 0), (0.1, 0), (0.2, 0), (0, 0.05), (0.12, 0.03):
+                right, wrong, missed = self.aims(True, lag, phase, pace)
+                self.assertGreater(right, 0.93, (pace, lag, phase))
+                self.assertEqual(wrong, 0, (pace, lag, phase))
+
+    def test_without_the_times_nothing_is_paired(self):
+        person = p.Person(1, 0.0, np.zeros(2))
+        for i, camera in enumerate(pretend.CAMERAS.values()):
+            view = camera, *pretend.Body((0, 0)).seen_by(camera)
+            sight = p.Sight(np.zeros(2), [view], i * 0.05)
+            person.update(i * 0.05, sight)
+            self.assertIs(person.pointing_arms(sight), sight.arms)
+        self.assertEqual(person.views, {})
+
+    def test_an_old_picture_of_an_arm_is_dropped(self):
+        person = p.Person(1, 0.0, np.zeros(2))
+        for (name, camera), taken, left in zip(pretend.CAMERAS.items(), (0.0, 0.6), ({"one"}, {"two"})):
+            view = camera, *pretend.Body((0, 0)).seen_by(camera)
+            person.update(taken, p.Sight(np.zeros(2), [view], taken, {name: taken}))
+            self.assertEqual(set(person.views), left)
+
+    def test_a_raised_hand_does_not_wait(self):
+        """The other camera's last picture still shows it hanging."""
+        body, person = pretend.Body((0, 0)), p.Person(1, 0.0, np.zeros(2))
+        for i, (name, camera) in enumerate(pretend.CAMERAS.items()):
+            body.right = "up" if i else "hang"
+            person.update(i * 0.05, p.Sight(np.zeros(2), [(camera, *body.seen_by(camera))], i * 0.05, {name: i * 0.05}))
+        self.assertEqual(person.ups[-1][1], 1)
 
 
 class PictureTimes(unittest.TestCase):

@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"io/fs"
 	"log"
 	"math/big"
@@ -26,15 +27,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	// FieldCertificateFile holds the field's certificate and its private key. It is not in the database because backups of
-	// that are passed around.
+	// FieldCertificateFile holds the field's certificate and its private key, beside the database, where the user who runs
+	// Galaxia has no folder for secrets. They are not in the database because backups of that are passed around.
 	FieldCertificateFile = "field-certificate.pem"
 	// How long a new connection may take to say its first byte, by which HTTPS is told from HTTP.
 	firstByteTimeout = 10 * time.Second
@@ -42,31 +42,27 @@ const (
 	tlsHandshakeByte = 0x16
 )
 
-// certificatePath is where the certificate is kept: beside the database, where only the user who runs Galaxia may read
-// it. Windows has no such permission for one file and Galaxia's folder there may be shared on the network, so there it is
-// in privateFolder, the user's own application data, named after the field as a computer may run several.
-func (web *Web) certificatePath(windows bool, privateFolder string) (string, error) {
-	beside := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile)
-	if !windows {
-		return beside, nil
-	}
-	if privateFolder == "" {
-		log.Printf("Windows names no folder for application data, so the field's private key is in %s: do not share that "+
-			"folder.", beside)
+// certificatePath is where the certificate is kept: in the user's own folder, as Galaxia's may be shared on the network,
+// and named after the field, as a computer may run several.
+func (web *Web) certificatePath() (string, error) {
+	folder, err := secrets.Folder()
+	if err != nil {
+		// A service on Linux may have no such folder.
+		beside := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile)
+		log.Printf("No folder for secrets, so the key of the field's certificate is in %s: %v", beside, err)
 		return beside, nil
 	}
 	info, err := web.arena.Database.GetFieldInfo()
 	if err != nil {
 		return "", err
 	}
-	folder := filepath.Join(privateFolder, "Galaxia", "private")
-	return filepath.Join(folder, "https-"+filepath.Base(info.FieldId)+".key"), os.MkdirAll(folder, 0o700)
+	return filepath.Join(folder, "https-"+filepath.Base(info.FieldId)+".key"), nil
 }
 
 // loadCertificate reads the field's certificate, making it the first time. It stays the same from then on: phones that
 // know it would refuse another one.
 func (web *Web) loadCertificate() error {
-	path, err := web.certificatePath(runtime.GOOS == "windows", os.Getenv("LOCALAPPDATA"))
+	path, err := web.certificatePath()
 	if err != nil {
 		return err
 	}

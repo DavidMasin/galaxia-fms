@@ -53,8 +53,5 @@ node_modules/
 /camera/browser/test-results/
 /firmware/
 
-# The API token Galaxia leaves for the field app, beside the database.
-field-app.token
-
-# The certificate the field proves itself with to the app, and its private key.
+# The certificate the field proves itself with to the app, and its private key, when it is not in the user's own folder.
 field-certificate.pem*

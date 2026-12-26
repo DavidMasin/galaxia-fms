@@ -3,20 +3,26 @@ package web
 import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
 )
 
-// The real work factor makes every login in these tests take a noticeable part of a second.
 func init() {
+	// Not the folder of whoever runs the tests.
+	secrets.Base, _ = os.MkdirTemp("", "galaxia-secrets")
+	// The real work factor makes every login in these tests take a noticeable part of a second.
 	model.PasswordIterations = 1000
+	// Nothing answers here, so that no test reaches a field app that runs on this computer.
+	fieldAppUrl = "http://127.0.0.1:1"
 }
 
 // request sends a request with a form or JSON body and the given headers.

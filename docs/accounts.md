@@ -15,8 +15,9 @@ Until there is one, every page is open to everybody on the field's network, and 
 
 ![The first account, on the field's computer](images/accounts-first.png)
 
-The field app on the same computer keeps working: the FMS leaves it an API token in `field-app.token` beside the
-database. If the FMS's database is not beside its program, put a token in the field app's Setup instead.
+The field app on the same computer keeps working: the FMS leaves it an API token in this user's own folder
+(`%LOCALAPPDATA%\Galaxia\private` on Windows), where no shared folder reaches. If the FMS's database is not
+beside its program, put a token in the field app's Setup instead.
 
 ## Letting people in
 
@@ -75,21 +76,24 @@ itself:
   whoever answered, so first compare the certificate the browser shows with the check code on Setup → Accounts: its
   SHA-256 fingerprint starts with the same 16 characters. Displays, field devices and scripts go on with plain HTTP.
 
-The certificate and its private key are in one file, and in no backup. On Windows it is
-`%LOCALAPPDATA%\Galaxia\private\https-<the field's id>.key`, away from Galaxia's own folder, which may be shared on the
-network. On Linux and macOS it is `field-certificate.pem` beside the database, readable only for the user who runs
-Galaxia. Keep the file when you move Galaxia to another computer, or on Linux and macOS to another folder. Without it the
-field makes a new one, and every phone has to scan the code again and sign in; delete it on purpose if somebody may have
-copied it.
+The certificate and its private key are in one file, `https-<the field's id>.key`, and in no backup. It is in the folder of
+the user who runs Galaxia, not in Galaxia's own, which may be shared on the network: `%LOCALAPPDATA%\Galaxia\private` on
+Windows, `~/.config/galaxia/private` on Linux and `~/Library/Application Support/galaxia/private` on a Mac. A service on
+Linux without a home folder keeps it as `field-certificate.pem` beside the database.
+
+Galaxia may move to another folder without it, but take the file along to another computer or user. Without it the field
+makes a new one, and every phone has to scan the code again and sign in; delete it on purpose if somebody may have copied
+it.
 
 ## What it does not protect against
-
-Whoever can open Galaxia's folder can read the database, with the accounts in it. Do not share that folder on the network
-with people who may not have it.
 
 Somebody who logs in with a browser over plain HTTP sends the password readable to others on the same Wi-Fi, and so does
 the sign-in page of the field's Wi-Fi, if it is used. Use the app or the HTTPS address, and no password here that you use
 elsewhere.
+
+The database holds the accounts. If its folder is shared on the network, whoever can open the share can copy them, so
+the Accounts page warns about it: share another folder than the one Galaxia runs from. The backups beside the database hold
+the accounts too.
 
 A program on the field's own computer that passes requests on from elsewhere, such as a tunnel, must add
 `X-Forwarded-For` to them. One that hides it and asks for `localhost:8080` looks like somebody sitting at the field.

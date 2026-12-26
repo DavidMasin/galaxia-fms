@@ -3476,6 +3476,9 @@ Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) expla
 - Restoring a backup keeps the accounts of the field.
 - The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
 
+- What is secret and not in the database lies in the user's own folder (`secrets`), as Galaxia's folder may be shared on
+  the network. The Accounts page warns when the database itself is in a shared folder.
+
 **Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
 have to be told to trust each field.
 
@@ -3555,6 +3558,5 @@ no other, for requests, websockets and the FMS's pages it shows, through a nativ
   old token is thrown away.
 - A stop does not first ask who is there: the certificate alone keeps it from another field.
 - Browsers cannot know the certificate, so they warn. The login page offers the HTTPS address and does not force it.
-- The key is not in the database, whose backups are passed around, and on Windows not beside it either, as that folder may
-  be shared on the network: there it is in the user's own application data.
+- The key is not in the database, whose backups are passed around, but in `secrets`, named after the field's id.
 - After a typed address the password field says that the check code is still to be compared, until a code is scanned.

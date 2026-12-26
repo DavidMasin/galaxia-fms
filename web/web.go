@@ -138,6 +138,7 @@ func (web *Web) ServeWebInterface(port int) {
 		// The pages and field devices work without it; only the app cannot sign in.
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
+	web.renewFieldAppToken()
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.

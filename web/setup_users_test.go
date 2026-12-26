@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net"
@@ -98,14 +99,38 @@ func TestFirstAccountOnTheFieldComputer(t *testing.T) {
 	assert.NotContains(t, web.getHttpResponse("/").Body.String(), "Nobody has an account")
 
 	// The field app on the same computer finds a token of its own.
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(web.arena.Database.Path), FieldAppTokenFile))
+	folder := filepath.Dir(web.arena.Database.Path)
+	path, err := secrets.FieldAppTokenPath(folder)
+	require.Nil(t, err)
+	data, err := os.ReadFile(path)
 	require.Nil(t, err)
 	token := bearer(strings.TrimSpace(string(data)))
 	assert.Equal(t, 200, web.request("GET", "/setup/settings", "", token).Code)
+	// It stays the same when the FMS starts again, and is made anew if it is gone.
+	web.renewFieldAppToken()
+	again, _ := os.ReadFile(path)
+	assert.Equal(t, data, again)
+	require.Nil(t, os.Remove(path))
+	// One that an earlier build left beside the database, which may be shared, no longer works.
+	old := filepath.Join(folder, oldFieldAppTokenFile)
+	require.Nil(t, os.WriteFile(old, data, 0o600))
+	web.renewFieldAppToken()
+	again, _ = os.ReadFile(path)
+	assert.Equal(t, 200, web.request("GET", "/setup/settings", "", bearer(strings.TrimSpace(string(again)))).Code)
+	assert.Equal(t, 401, web.request("GET", "/setup/settings", "", token).Code)
+	assert.NoFileExists(t, old)
 
 	// A second first account is refused, with the code too.
 	assert.Equal(t, 307, web.postHttpResponse("/setup/users", account+"&code="+web.setupCode).Code)
 	assert.Equal(t, 307, web.requestAtField("POST", "/setup/users", account).Code)
+}
+
+func TestAccountsPageWarnsOfASharedDatabase(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.NotContains(t, web.getHttpResponse("/setup/users").Body.String(), "shared on the network")
+	defer func(original func(string) string) { sharedAs = original }(sharedAs)
+	sharedAs = func(string) string { return "Galaxia<" }
+	assert.Contains(t, web.getHttpResponse("/setup/users").Body.String(), "shared on the network as Galaxia&lt;")
 }
 
 func TestFirstAccountCanLeavePagesOpen(t *testing.T) {

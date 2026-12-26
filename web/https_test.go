@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -118,7 +118,7 @@ func TestCertificateStaysTheSame(t *testing.T) {
 	assert.True(t, strings.HasPrefix(link(), "galaxia://join?cert="+hash+"&code=K7QM4TXB&"), link())
 
 	// A file that cannot be read is put aside, not lost.
-	path, err := web.certificatePath(runtime.GOOS == "windows", os.Getenv("LOCALAPPDATA"))
+	path, err := web.certificatePath()
 	require.Nil(t, err)
 	require.Nil(t, os.WriteFile(path, []byte("half a file"), 0o600))
 	require.Nil(t, web.loadCertificate())
@@ -128,22 +128,21 @@ func TestCertificateStaysTheSame(t *testing.T) {
 	assert.Equal(t, "half a file", string(kept))
 }
 
-func TestCertificateIsNotInAFolderWindowsMayShare(t *testing.T) {
+func TestCertificateIsKeptWithTheSecrets(t *testing.T) {
 	web := setupTestWeb(t)
-	beside := filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile)
-	path, err := web.certificatePath(false, "")
+	base := secrets.Base
+	defer func() { secrets.Base = base }()
+	secrets.Base = t.TempDir()
+	path, err := web.certificatePath()
 	require.Nil(t, err)
-	assert.Equal(t, beside, path)
+	assert.Equal(t, filepath.Join(secrets.Base, "private", "https-"+web.fieldInfo().FieldId+".key"), path)
 
-	private := t.TempDir()
-	path, err = web.certificatePath(true, private)
+	// Without such a folder there still is HTTPS.
+	secrets.Base = filepath.Join(secrets.Base, "file")
+	require.Nil(t, os.WriteFile(secrets.Base, nil, 0o600))
+	path, err = web.certificatePath()
 	require.Nil(t, err)
-	assert.Equal(t, filepath.Join(private, "Galaxia", "private", "https-"+web.fieldInfo().FieldId+".key"), path)
-	assert.DirExists(t, filepath.Dir(path))
-
-	path, err = web.certificatePath(true, "")
-	require.Nil(t, err)
-	assert.Equal(t, beside, path)
+	assert.Equal(t, filepath.Join(filepath.Dir(web.arena.Database.Path), FieldCertificateFile), path)
 }
 
 func TestLoginOverHttpsHasACookieOfItsOwn(t *testing.T) {

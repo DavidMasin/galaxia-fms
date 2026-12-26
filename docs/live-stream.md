@@ -86,6 +86,7 @@ robot. This only reads the follow program's status, and never sends it anything.
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
   the names begin with `/Robot/`, and a unit given in the robot's code is taken over. A value that has not arrived, or a
   robot that is off, leaves no empty box.
+  With all cameras shown, the values have a column of their own at the left, and the cameras stand beside it.
 
   **DogLog stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
   go as soon as a match is run from the FMS. The last ones would stay on NetworkTables and look alive, so they are taken

@@ -3239,3 +3239,8 @@ cameras now stand beside the canvas in every scene.
 **Decided:** OBS records each match only when that is turned on, as the camera program records every camera anyway;
 those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
 **Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.
+
+**2026-12-26, midday: the robot's values no longer lie over a camera.** With all cameras shown they covered part of the
+first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
+of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
+as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.

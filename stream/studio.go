@@ -418,21 +418,22 @@ func (studio *Studio) build(ctx context.Context) error {
 	cameras := onStream(studio.cameras)
 	address := studio.receiver.address
 	large, delayMs := studio.large, studio.config.OverlayDelayMs
+	free, strip := studio.config.beside()
 	studio.lock.Unlock()
 	builder := &builder{call: studio.director.Call, ctx: ctx, cameras: address, delayMs: delayMs,
-		overlay: fmt.Sprintf("http://localhost:%d", DefaultPort)}
+		free: free, strip: strip, overlay: fmt.Sprintf("http://localhost:%d", DefaultPort)}
 	if err := builder.build(cameras, large); err != nil {
 		return err
 	}
 	studio.lock.Lock()
-	studio.built, studio.arranged = buildKey(address, delayMs, cameras), ""
+	studio.built, studio.arranged = buildKey(address, delayMs, free, strip, cameras), ""
 	studio.lock.Unlock()
 	return nil
 }
 
 // buildKey changes when the scenes have to be made again.
-func buildKey(address string, delayMs int, cameras []camera) string {
-	key := fmt.Sprint(address, " ", delayMs)
+func buildKey(address string, delayMs int, free float64, strip bool, cameras []camera) string {
+	key := fmt.Sprint(address, " ", delayMs, " ", free, strip)
 	for _, camera := range cameras {
 		key += " " + camera.Name + camera.View
 	}
@@ -832,8 +833,9 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 
 	studio.lock.Lock()
 	ready := studio.ready
+	free, strip := studio.config.beside()
 	rebuild := ready && len(studio.cameras) > 0 && studio.built !=
-		buildKey(studio.receiver.address, studio.config.OverlayDelayMs, onStream(studio.cameras))
+		buildKey(studio.receiver.address, studio.config.OverlayDelayMs, free, strip, onStream(studio.cameras))
 	studio.lock.Unlock()
 	if !ready {
 		return

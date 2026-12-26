@@ -41,6 +41,10 @@ const (
 	// OBS keeps this much of the programme to play again.
 	replayBufferSec = 30
 	maxInsets       = 4
+	// Where the overlay draws the robot's values, with a margin on both sides. See #robot in overlay.css.
+	valuesWidth, valuesTop = 380, 32
+	// Where the overlay's score strip ends, with the match's name below it.
+	stripBottom = 160
 )
 
 // caller sends OBS a request. Director.Call is one.
@@ -51,23 +55,33 @@ type object = map[string]any
 // box is a place on the canvas.
 type box struct{ x, y, width, height float64 }
 
-// grid gives equal boxes of the canvas's shape for count cameras.
-func grid(count int) []box {
+// grid gives equal boxes of the canvas's shape for count cameras, and leaves this much of the left side free.
+// Beside that free side they also stay clear of the match: the strip at the top, or the FMS's display at the bottom.
+func grid(count int, free float64, strip bool) []box {
 	if count == 0 {
 		return nil
 	}
 	columns := int(math.Ceil(math.Sqrt(float64(count))))
 	rows := (count + columns - 1) / columns
-	width := float64(canvasWidth) / float64(columns)
+	width := (canvasWidth - free) / float64(columns)
 	height := width * canvasHeight / canvasWidth
-	top := (canvasHeight - height*float64(rows)) / 2
+	start, end := 0.0, float64(canvasHeight)
+	if free > 0 {
+		// The room of the largest grid, below the strip or above the FMS's display.
+		start = valuesTop
+		if strip {
+			start = stripBottom
+		}
+		end = start + (canvasWidth-free)*canvasHeight/canvasWidth
+	}
+	top := start + (end-start-height*float64(rows))/2
 	boxes := []box{}
 	for i := range count {
 		row, column := i/columns, i%columns
-		left := 0.0
+		left := free
 		if row == rows-1 {
 			// The last row may be short; it stands in the middle.
-			left = (canvasWidth - width*float64(count-row*columns)) / 2
+			left += (canvasWidth - free - width*float64(count-row*columns)) / 2
 		}
 		boxes = append(boxes, box{left + width*float64(column), top + height*float64(row), width, height})
 	}
@@ -121,6 +135,9 @@ type builder struct {
 	overlay string // The addresses of this program and of the camera receiver.
 	cameras string
 	delayMs int
+	// What stays free of cameras at the left when all are shown.
+	free  float64
+	strip bool // The match is shown as the strip at the top.
 }
 
 func (builder *builder) look() error {
@@ -241,7 +258,7 @@ func (builder *builder) build(cameras []camera, large string) error {
 	if _, err := builder.place(replayScene, replayInput, "ffmpeg_source", replay, nil); err != nil {
 		return err
 	}
-	boxes := grid(len(cameras))
+	boxes := grid(len(cameras), builder.free, builder.strip)
 	for i, camera := range cameras {
 		scene := cameraScene + camera.Name
 		if err := builder.scene(scene); err != nil {

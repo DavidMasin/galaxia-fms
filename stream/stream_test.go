@@ -158,14 +158,19 @@ func TestInsetsShowTheLargeCameraAndOnlyLiveOnesBesideIt(t *testing.T) {
 }
 
 func TestGridStaysOnTheCanvas(t *testing.T) {
-	assert.Empty(t, grid(0))
-	for count := 1; count <= 16; count++ {
-		boxes := grid(count)
+	assert.Empty(t, grid(0, 0, false))
+	for i := range 64 {
+		// Each number with and without the robot's values, and with and without the strip.
+		count, free, strip := i/4+1, float64(i%2*valuesWidth), i%4 > 1
+		boxes := grid(count, free, strip)
 		require.Len(t, boxes, count)
 		for i, one := range boxes {
 			assert.InDelta(t, 16.0/9, one.width/one.height, 0.001)
-			assert.True(t, one.x >= -0.01 && one.y >= -0.01 && one.x+one.width <= canvasWidth+0.01 &&
+			assert.True(t, one.x >= free-0.01 && one.y >= -0.01 && one.x+one.width <= canvasWidth+0.01 &&
 				one.y+one.height <= canvasHeight+0.01, "%d of %d: %v", i, count, one)
+			if free > 0 && strip {
+				assert.True(t, one.y >= stripBottom-0.01, "%d of %d lies under the strip", i, count)
+			}
 			for _, other := range boxes[:i] {
 				apart := one.x+0.01 >= other.x+other.width || other.x+0.01 >= one.x+one.width ||
 					one.y+0.01 >= other.y+other.height || other.y+0.01 >= one.y+one.height

@@ -14,9 +14,11 @@ import (
 	"time"
 )
 
-// The real work factor makes every login in these tests take a noticeable part of a second.
 func init() {
+	// The real work factor makes every login in these tests take a noticeable part of a second.
 	model.PasswordIterations = 1000
+	// Nothing answers here, so that no test reaches a field app that runs on this computer.
+	fieldAppUrl = "http://127.0.0.1:1"
 }
 
 // request sends a request with a form or JSON body and the given headers.

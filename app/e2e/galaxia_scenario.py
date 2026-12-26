@@ -3,6 +3,7 @@
 import re
 import subprocess
 import time
+from pathlib import Path
 import urllib.request
 
 import field
@@ -648,6 +649,10 @@ def secrets(phone, simulated):
                            text=True).stdout.splitlines()
     if files:
         phone.note("broken", "Token", f"The sign-in token is in a file outside the Keychain: {', '.join(files)}")
+        for cache in Path(folder).glob("Library/Caches/*/Cache.db"):  # Which requests iOS kept says how it got there.
+            kept = subprocess.run(["sqlite3", cache, "SELECT time_stamp, request_key FROM cfurl_cache_response"],
+                                  capture_output=True, text=True)
+            print(f"  iOS kept: {kept.stdout.splitlines() or kept.stderr}", flush=True)
     if re.search(r"gapp_\w", phone.log()):
         phone.note("broken", "Token", "The sign-in token is in the log.")
     if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):

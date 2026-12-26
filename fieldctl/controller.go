@@ -399,6 +399,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	}
 	controller.trackField(profile.Modes[mode], radio, failures, fms)
 	controller.trackDevices(clients)
+	controller.trackCameras(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()

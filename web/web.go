@@ -30,6 +30,8 @@ type Web struct {
 	templateHelpers template.FuncMap
 	// Access by address, set by the field app; see address_access.go.
 	access addressAccess
+	// What the cameras' computers report; see cameras.go.
+	cameras cameraReports
 	// Set when the game selection was changed while a match was on the field. The settings are reloaded, which
 	// is what takes the selection into use, once that match has been reset.
 	gameChangePending atomic.Bool
@@ -315,6 +317,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addLightingRoutes(mux)
 	web.addWebhookRoutes(mux)
 	web.addObsRoutes(mux)
+	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	return mux
 }

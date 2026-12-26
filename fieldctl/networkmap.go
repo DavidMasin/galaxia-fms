@@ -73,7 +73,7 @@ type MapPort struct {
 // MapNode is one thing on the map.
 type MapNode struct {
 	Id string `json:"id"`
-	// fms, switch, radio, robot, ds, device, phone, router, computer.
+	// fms, switch, radio, robot, ds, device, phone, router, camera (a computer with field cameras), computer.
 	Kind     string `json:"kind"`
 	Name     string `json:"name"`
 	Detail   string `json:"detail"`
@@ -92,6 +92,9 @@ type MapNode struct {
 	// Its own rule (by MAC), and what it may do once its port's rule is added in.
 	Rule      *Access `json:"rule"`
 	Effective Access  `json:"effective"`
+	// The field cameras plugged into it, and whether it collects all cameras' pictures.
+	Cameras         []string `json:"cameras,omitempty"`
+	CollectsCameras bool     `json:"collectsCameras,omitempty"`
 	// Its rules need an address the app does not know yet.
 	NoAddress bool `json:"noAddress,omitempty"`
 	// Whether the field is reaching it, and how that is going, for what the field keeps trying to reach.
@@ -102,7 +105,7 @@ type MapNode struct {
 type Flow struct {
 	From string `json:"from"`
 	To   string `json:"to"`
-	// control (driver station and FMS), drive (driver station and robot), device, web, config (FMS and radio).
+	// control (driver station and FMS), drive (driver station and robot), device, web, config (FMS and radio), camera.
 	Kind   string   `json:"kind"`
 	Label  string   `json:"label"`
 	Active bool     `json:"active"`
@@ -410,6 +413,58 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		}
 	}
 
+	// The cameras: the computers they are plugged into, and the one that collects their pictures.
+	type cameraFlow struct {
+		from, to string
+		live     bool
+	}
+	var cameraFlows []cameraFlow
+	if in.clients != nil {
+		at := func(address string) *MapNode {
+			if address == "" || isLoopbackText(address) {
+				return nodes["fms"]
+			}
+			node := nodeAt(address)
+			if node == nil {
+				node = add(&MapNode{Id: "ip:" + address, Kind: "computer", Ip: address})
+				byIp[address] = node
+			}
+			return node
+		}
+		for _, receiver := range in.clients.Cameras.Receivers {
+			collector := at(receiver.Address)
+			collector.CollectsCameras = true
+			collector.Online = collector.Online || receiver.Live
+			index := map[string]int{}
+			for _, camera := range receiver.Cameras {
+				if camera.From == "" {
+					continue
+				}
+				// A camera on the collecting computer itself comes from its own loopback address.
+				node := collector
+				if !isLoopbackText(camera.From) {
+					node = at(camera.From)
+				}
+				node.Cameras = append(node.Cameras, nonEmpty(camera.Label, camera.Name))
+				if camera.Live && receiver.Live {
+					node.Online = true
+				}
+				if node.Kind == "computer" && node != collector {
+					node.Kind = "camera"
+				}
+				if node == collector {
+					continue
+				}
+				if known, ok := index[node.Id]; ok {
+					cameraFlows[known].live = cameraFlows[known].live || camera.Live && receiver.Live
+					continue
+				}
+				index[node.Id] = len(cameraFlows)
+				cameraFlows = append(cameraFlows, cameraFlow{node.Id, collector.Id, camera.Live && receiver.Live})
+			}
+		}
+	}
+
 	// Robots, from the stations' health; in a mode for one team, that team's robot.
 	for _, station := range in.health {
 		if station.Team == 0 {
@@ -480,6 +535,8 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		node.Effective.Name = node.Name
 		if node.Name == "" {
 			switch {
+			case node.Kind == "camera":
+				node.Name = "Camera " + strings.Join(node.Cameras, ", ")
 			case node.Vendor != "" && !strings.HasPrefix(node.Vendor, "private"):
 				node.Name = node.Vendor
 			case node.Kind == "phone" || strings.HasPrefix(node.Vendor, "private"):
@@ -614,6 +671,9 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		if node.Page != "" && node.Kind != "fms" {
 			flow(id, "fms", "web", "Galaxia in a browser: "+node.Page, node.Online)
 		}
+	}
+	for _, cameras := range cameraFlows {
+		flow(cameras.from, cameras.to, "camera", "Field cameras: live video", cameras.live)
 	}
 	if nodes["radio"] != nil && in.fmsRunning && mode != nil && mode.Radio.TeamAccessPoint == nil {
 		flow("fms", "radio", "config", "FMS and field radio: each match's team networks", true)

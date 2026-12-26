@@ -114,6 +114,14 @@ func receive(ctx context.Context, arguments []string) error {
 	folder := flags.String("folder", "field-cameras", "where the pictures go")
 	port := flags.Int("port", camera.DefaultPort, "port to listen on")
 	address := flags.String("address", "", "listen only on this address of this computer, such as 127.0.0.1")
+	fms := flags.String("fms", camera.DefaultFms, "the FMS's address, to follow its matches; \"\" for no FMS")
+	fmsToken := flags.String("fms-token", "", "an API token of the FMS, when it wants logins")
+	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
+		"FMS's computer)")
+	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
+	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all")
+	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, and practice by the field "+
+		"app's timer")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
@@ -141,6 +149,31 @@ func receive(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
+	if *recordings == "" {
+		*recordings = filepath.Join(*folder, "recordings")
+	}
+	if receiver.Recorder, err = camera.NewRecorder(*recordings, *keepGb<<30); err != nil {
+		return err
+	}
+	if *fms != "" {
+		receiver.Fms, err = camera.NewFmsFollower(*fms, *fmsToken, receiver, receiver.Recorder, *recordMatches)
+		if err != nil {
+			return err
+		}
+		go receiver.Fms.Run(ctx)
+		if *recordMatches {
+			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
+			if err != nil {
+				return err
+			}
+			go receiver.Practice.Run(ctx)
+		}
+	}
+	recorded := make(chan struct{})
+	go func() {
+		receiver.Recorder.Run(ctx.Done())
+		close(recorded)
+	}()
 	receiver.Viewers = mayLook
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
@@ -162,10 +195,12 @@ func receive(ctx context.Context, arguments []string) error {
 	}()
 	log.Printf("Waiting for cameras. See them on this computer at http://localhost:%d", *port)
 	log.Printf("Pictures are in %s. Ctrl+C stops and deletes them.", *folder)
+	log.Printf("Recordings are in %s, and stay there.", *recordings)
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	receiver.Clear()
+	<-recorded
 	return nil
 }
 

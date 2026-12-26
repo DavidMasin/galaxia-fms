@@ -53,6 +53,8 @@ Every match one team has a log for, newest first, with how its robot's connectio
       {{end}}
       {{end}}
       <td class="text-nowrap text-end">
+        {{if .VideoUrl}}<a href="{{.VideoUrl}}" class="btn btn-secondary btn-sm"><i class="bi bi-camera-video"></i>
+          Video</a>{{end}}
         <a href="{{.ViewUrl}}" class="btn btn-outline-primary btn-sm">View</a>
         <a href="{{.ExportUrl}}" class="btn btn-primary btn-sm">Download</a>
       </td>

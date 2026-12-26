@@ -1,0 +1,105 @@
+package camera
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// patientWriter gives each part of a long answer its own time limit, where the server's is for whole answers.
+type patientWriter struct {
+	http.ResponseWriter
+	control *http.ResponseController
+}
+
+func (writer patientWriter) Write(data []byte) (int, error) {
+	_ = writer.control.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	return writer.ResponseWriter.Write(data)
+}
+
+// ServeHTTP answers what is under /recordings, for pages on this computer. The receiver has checked that.
+func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/recordings.json" {
+		answerJson(w, http.StatusOK, recorder.List())
+		return
+	}
+	path := strings.TrimPrefix(r.URL.Path, "/recordings/")
+	if r.Method == http.MethodPost {
+		// Others may be let in to look, and only that.
+		if host, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(host).IsLoopback() {
+			http.Error(w, "recordings can only be changed on the computer that has them", http.StatusForbidden)
+			return
+		}
+		// A browser asks this server first before another site's page may send this type, and it does not agree.
+		if r.Header.Get("Content-Type") != "application/json" {
+			http.Error(w, "send application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		recorder.command(w, r, path)
+		return
+	}
+	id, file, _ := strings.Cut(path, "/")
+	recorder.mutex.Lock()
+	found := false
+	if recording := recorder.find(id); recording != nil {
+		for _, camera := range recording.Cameras {
+			found = found || camera.File != "" && camera.base+".mp4" == file
+		}
+	}
+	recorder.mutex.Unlock()
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "video/mp4")
+	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
+}
+
+func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path string) {
+	var request struct {
+		Name    string  `json:"name"`
+		Seconds float64 `json:"seconds"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil &&
+		!errors.Is(err, io.EOF) {
+		answerJson(w, http.StatusBadRequest, map[string]string{"error": "the request could not be read"})
+		return
+	}
+	var err error
+	var answer any = map[string]bool{"ok": true}
+	switch id, isDelete := strings.CutSuffix(path, "/delete"); {
+	case path == "start":
+		answer, err = recorder.StartByHand(request.Name)
+	case path == "stop":
+		err = recorder.StopByHand()
+	case path == "clip":
+		if request.Seconds == 0 {
+			request.Seconds = 30
+		}
+		answer, err = recorder.Clip(time.Duration(request.Seconds*float64(time.Second)), request.Name)
+	case isDelete:
+		err = recorder.Delete(id)
+	default:
+		err = os.ErrNotExist
+	}
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		answerJson(w, http.StatusNotFound, map[string]string{"error": "there is no such recording"})
+	case err != nil:
+		answerJson(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	default:
+		answerJson(w, http.StatusOK, answer)
+	}
+}
+
+func answerJson(w http.ResponseWriter, code int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(value)
+}

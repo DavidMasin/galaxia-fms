@@ -3531,3 +3531,12 @@ of what it does and what stays on the field's computer.
 simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, automations with
 virtual devices, pretend cameras, and an FMS that goes away during a match. **Not checked:** a real iPhone, the real
 field, a real robot, a real camera.
+
+## 2026-12-26, evening: two tests that failed by chance
+
+Two of the day's failed runs on main were tests, not the program. `TestSerialDevice` went on once the board was
+online, a moment before its manifest was taken, so the lamp had no channel yet and its line never came; and its wait
+began again with every clock line, so it hung for ten minutes instead of failing. It now waits for the manifest and has
+one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
+
+**Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.

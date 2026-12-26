@@ -62,7 +62,8 @@ def test_pending_then_approved_with_real_paho(broker, fast):
         assert json.loads(statuses[-1])["ip"] == "127.0.0.1"
     finally:
         dev.disconnect()
-    assert broker.retained["galaxia/v1/dev/estop-box-red/status"] == b'{"online":false}'
+    # The broker takes the goodbye a moment after disconnect() returns.
+    assert wait_for(lambda: broker.retained["galaxia/v1/dev/estop-box-red/status"] == b'{"online":false}')
 
 
 def test_last_will_and_reconnect_with_real_paho(broker, fast):

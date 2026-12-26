@@ -105,6 +105,8 @@ func (b *fakeBoard) send(t *testing.T, line string) {
 // until returns the next line of the given kind from the FMS, skipping the clock unless that is what is asked for.
 func (b *fakeBoard) until(t *testing.T, kind string) map[string]any {
 	t.Helper()
+	// One limit for the whole wait: the clock line comes every second and must not start it again.
+	timeout := time.After(wait)
 	for {
 		select {
 		case message, ok := <-b.lines:
@@ -117,7 +119,7 @@ func (b *fakeBoard) until(t *testing.T, kind string) map[string]any {
 			if message["t"] != "clock" {
 				t.Fatalf("expected a %s line, got %v", kind, message)
 			}
-		case <-time.After(wait):
+		case <-timeout:
 			t.Fatalf("no %s line came", kind)
 		}
 	}
@@ -182,13 +184,14 @@ func TestSerialDevice(t *testing.T) {
 
 	// The manifest lets the device in, as pending: it needs no token, but it has to be approved.
 	board.send(t, serialManifest)
-	// It is online a moment before what its manifest says is taken over.
+	// The device is online a moment before its manifest is taken, and the outputs below need its channels.
 	eventually(t, func() bool {
 		info, _ := h.m.Device("panel-1")
-		return deviceOnline(h, "panel-1") && info.Name == "Panel"
-	}, "the device to come online with its name")
+		return info.Online && info.Name == "Panel"
+	}, "the device to come online with its manifest")
 	info, _ := h.m.Device("panel-1")
 	assert.Equal(t, "pending", info.State)
+	assert.Equal(t, "Panel", info.Name)
 	assert.Equal(t, "COM3", info.Presence[SerialTransportName].Remote)
 	assert.False(t, info.HasToken)
 	state := portState(transport, "COM3")

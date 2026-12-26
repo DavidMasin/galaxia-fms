@@ -201,10 +201,48 @@ func TestPanicIsContained(t *testing.T) {
 	h.tick()
 	assert.False(t, h.on("lamp"))
 	assert.Contains(t, h.engine.Status().Broken, "a mistake in the FMS")
-	assert.Empty(t, h.engine.StartConditions(), "it keeps no match from starting")
 	assert.NotNil(t, h.engine.Run("lamp", "David"))
 	require.Nil(t, h.engine.Reload(h.game))
 	assert.Empty(t, h.engine.Status().Broken)
+}
+
+// When the checks cannot be worked out, a match does not start as if they were fine; a person can set that aside once.
+func TestLostChecksKeepAMatchFromStarting(t *testing.T) {
+	h := newHarness(t)
+	h.load(lampOnStart)
+	h.tick(device.EventMatchStart)
+	h.engine.rules["lamp"].run.borrows[0].step = nil
+	h.engine.program.rules[0].groups[0][0].show = nil
+	h.tick()
+	require.NotEmpty(t, h.engine.Status().Broken)
+	lost := []string{"field check: the field checks are not running: the automations stopped working"}
+	assert.Equal(t, lost, h.engine.StartConditions())
+	require.Nil(t, h.engine.IgnoreCheck(lostChecksID, "David", true))
+	h.tick()
+	assert.Empty(t, h.engine.StartConditions())
+	h.tick(EventMatchLoaded)
+	assert.Equal(t, lost, h.engine.StartConditions(), "it counts again for the next match")
+
+	require.Nil(t, h.engine.Reload(h.game))
+	h.clock.State = "pre_match"
+	h.engine.mu.Lock()
+	h.engine.loadError = "the database is gone"
+	h.engine.mu.Unlock()
+	h.tick()
+	assert.Contains(t, h.engine.StartConditions(), "field check: the field checks are not running: they could not be read")
+}
+
+// A check with a mistake fails; it is not forgotten.
+func TestBrokenCheckKeepsAMatchFromStarting(t *testing.T) {
+	h := newHarness(t)
+	h.clock.State = "pre_match"
+	h.load(lampOnStart)
+	h.engine.use(&Config{Checks: []*Check{{ID: "gate", That: "nonsense ("}}}, h.engine.requested)
+	require.NotEmpty(t, h.engine.program.problems)
+	h.tick()
+	assert.Equal(t, []string{
+		"field check: gate: this check has a mistake to correct (Setup > Automation)",
+	}, h.engine.StartConditions())
 }
 
 func TestRestoredDatabase(t *testing.T) {

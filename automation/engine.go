@@ -340,7 +340,7 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 			}
 			clear(e.borrows)
 			clear(e.dirty)
-			e.checks, e.after = nil, nil
+			e.checks, e.after = e.lostChecks(), nil
 			after = nil
 		}
 	}()
@@ -352,6 +352,10 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 	}
 	e.takeEventsLocked()
 	if e.broken != "" {
+		if newMatch(snapshot.Events) {
+			clear(e.ignored)
+		}
+		e.checks = e.lostChecks()
 		return nil
 	}
 	if e.program == nil || e.program.game != snapshot.Game || e.program.game == nil {
@@ -362,6 +366,10 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 			}
 		}
 		e.flush(snapshot.Time)
+		if newMatch(snapshot.Events) {
+			clear(e.ignored)
+		}
+		e.checks = e.lostChecks()
 		return e.takeAfter()
 	}
 	t := &tick{engine: e, snapshot: snapshot, now: snapshot.Time, info: info}
@@ -500,8 +508,39 @@ func (e *Engine) NotePerson(text string) {
 	e.note(LogPerson, nil, text, nil)
 }
 
-// StartConditions are the field checks that keep a match from starting. With the automations broken there are none:
-// a mistake here must not keep a field from playing.
+// lostChecksID is the check that stands for all the others when they cannot be worked out. No check of a person's own
+// can have this id.
+const lostChecksID = "~checks"
+
+// lostChecks is what stands in for the field checks when they do not run: nobody would know that the gate is open. A
+// person can set it aside for one match, like any check, so that a mistake in the FMS does not end the event. There is
+// none if no check that keeps a match from starting was set up. The caller holds mu.
+func (e *Engine) lostChecks() []CheckStatus {
+	reason := ""
+	switch {
+	case e.loadError != "":
+		reason = "they could not be read"
+	case e.broken != "" && e.program != nil && slices.ContainsFunc(e.program.checks, func(one *check) bool {
+		return !one.def.Off && !one.def.OnlyWarn
+	}):
+		reason = "the automations stopped working"
+	default:
+		return nil
+	}
+	return []CheckStatus{{
+		ID: lostChecksID, Name: "Field checks", Problem: "the field checks are not running: " + reason,
+		Ignored: e.ignored[lostChecksID],
+	}}
+}
+
+// newMatch reports whether what was ignored for a match counts again.
+func newMatch(events []string) bool {
+	return slices.ContainsFunc(events, func(event string) bool {
+		return event == EventMatchLoaded || event == device.EventMatchEnd || event == device.EventMatchAbort
+	})
+}
+
+// StartConditions are the field checks that keep a match from starting.
 func (e *Engine) StartConditions() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()

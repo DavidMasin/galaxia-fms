@@ -137,5 +137,9 @@ func TestRehearsalEnablesNoRobot(t *testing.T) {
 	for id, station := range arena.AllianceStations {
 		assert.True(t, station.Bypass, id)
 	}
+	for id, station := range arena.AllianceStations {
+		assert.ErrorContains(t, arena.ToggleBypass(id), "rehearsal without robots")
+		assert.True(t, station.Bypass, id)
+	}
 	assert.NotNil(t, arena.StartRehearsal(), "not in the middle of a match")
 }

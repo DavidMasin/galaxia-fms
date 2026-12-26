@@ -86,6 +86,7 @@ export const t = {
     codeHint: '8 letters and numbers.',
     invitedAs: (role: string, team: number) => `You are invited as ${role}${team > 0 ? ` of team ${team}` : ''}.`,
     addField: 'Add this field',
+    otherCertificate: 'The computer at this address is not the one this code is from. Nothing was sent. Reload the code on the field’s own screen and scan it again.',
     newCertificate: 'This phone knows this field with another certificate. Go on only if you have just scanned the code on the field’s own screen, or somebody else may get your password.',
     join: 'Create my account',
     otherField: (wanted: string, found: string) =>
@@ -133,6 +134,7 @@ export const t = {
     lost: (field: string) => `No connection to ${field}`,
     old: 'What you see is from before. Nothing you press arrives.',
     wifi: 'Is the phone on the field’s Wi-Fi?',
+    unproven: (name: string) => `This may not be ${name}`,
     other: (name: string) => `Another field is here: ${name || 'without a name'}`,
     otherHint: (name: string) => `You are signed in to ${name}, so nothing is sent to this one.`,
     fields: 'Fields',

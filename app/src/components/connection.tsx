@@ -33,7 +33,7 @@ export function ConnectionBanner() {
       <Icon name="noWifi" color={colors.amber} />
       <View style={{ flex: 1 }}>
         <Txt variant="small" style={{ fontWeight: '600' }}>
-          {otherField === null ? t.connection.lost(field.name) : t.connection.other(otherField.name)}
+          {otherField === null ? t.connection.lost(field.name) : (otherField.id === field.id ? t.connection.unproven(field.name) : t.connection.other(otherField.name))}
         </Txt>
         <Txt variant="tiny" tone="muted">
           {otherField !== null ? (otherField.id === field.id ? t.errors.otherCertificate : t.connection.otherHint(field.name)) : everOnline ? t.connection.old : t.connection.wifi}

@@ -150,11 +150,23 @@ func (web *Web) serve(listener net.Listener, handler http.Handler) error {
 		// Not HTTP/2, which has no websockets here.
 		NextProtos: []string{"http/1.1"},
 	}
+	secureServer.ErrorLog = log.New(handshakeSilencer{}, "", 0)
 	secureServer.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
 	failed := make(chan error, 2)
 	go func() { failed <- secureServer.ServeTLS(secure, "", "") }()
 	go func() { failed <- newServer().Serve(plain) }()
 	return <-failed
+}
+
+// handshakeSilencer passes the HTTPS server's messages on to the log, but for the connections that ended before they were
+// secure: a phone asking for the certificate does that, and so does each browser before somebody accepts it.
+type handshakeSilencer struct{}
+
+func (handshakeSilencer) Write(message []byte) (int, error) {
+	if !bytes.Contains(message, []byte("TLS handshake error")) {
+		log.Print(string(message))
+	}
+	return len(message), nil
 }
 
 // splitListener shares a listener's connections out between HTTP and HTTPS by their first byte.

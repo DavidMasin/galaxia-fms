@@ -3,7 +3,7 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FieldClient, messageOf } from '@/api/client';
+import { FieldClient, FieldError, messageOf } from '@/api/client';
 import type { Account } from '@/api/types';
 import { Button, Empty, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { CheckCode } from '@/components/check-code';
@@ -38,15 +38,15 @@ export default function Join() {
       setError(t.connect.badAddress);
       return;
     }
+    // A code says whom to expect at its own address; another address is one that was typed.
+    const scanned = typed === params.host && params.cert ? params.cert : '';
+    if (scanned !== '' && !isCertificate(scanned)) {
+      setError(t.scan.wrong);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      // A code says whom to expect at its own address; another address is one that was typed.
-      const scanned = typed === params.host && params.cert ? params.cert : '';
-      if (scanned !== '' && !isCertificate(scanned)) {
-        setError(t.scan.wrong);
-        return;
-      }
       const info = await askField(host, scanned);
       if (params.field && params.field !== info.id) {
         setError(t.join.otherField(params.name || t.connect.unnamedField, info.name));
@@ -69,7 +69,8 @@ export default function Join() {
       }
       setFound({ host, info, invite });
     } catch (failure) {
-      setError(messageOf(failure));
+      const other = scanned !== '' && failure instanceof FieldError && failure.otherCertificate;
+      setError(other ? t.join.otherCertificate : messageOf(failure));
     } finally {
       setBusy(false);
     }

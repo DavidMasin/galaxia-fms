@@ -35,6 +35,8 @@ func (arena *Arena) newDevices() error {
 	if err != nil {
 		return err
 	}
+	// Nothing moves because the FMS was started: a person looks at the field first.
+	arena.Devices.StopMotion("Galaxia has just started")
 	arena.DeviceVirtual = device.NewVirtualTransport()
 	arena.DeviceMqtt = device.NewMqttTransport(device.MqttConfig{})
 	if err = arena.Devices.AddTransport(arena.DeviceVirtual); err != nil {
@@ -112,6 +114,9 @@ func (arena *Arena) deviceMatchInfo() device.MatchInfo {
 // here, on the arena goroutine: the score changes of their inputs, which the manager keeps until now so that it never
 // calls back into the arena from another goroutine or from under the arena's lock, and their field actions.
 func (arena *Arena) updateDevices() {
+	if arena.MatchState == Countdown || arena.MatchState == InMatch {
+		arena.Devices.PrepareForMatch()
+	}
 	arena.Devices.SetMatch(arena.deviceMatchInfo())
 	arena.Devices.Tick(time.Now())
 	arena.Devices.ApplyScoreChanges()

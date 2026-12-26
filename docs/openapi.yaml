@@ -17,8 +17,9 @@ info:
     /roles are always open. See docs/accounts.md.
 
 
-    The device routes under /devices are for field devices, which send their own device token instead; see
-    docs/devices.md.
+    Field devices use /devices/ws, /devices/{id}/manifest, /devices/{id}/in/{ch} and /devices/{id}/out, and send
+    their own device token instead; see docs/devices.md. The other device routes are for people and programs, and
+    changing anything about a device needs the devices permission.
 servers:
   - url: http://10.0.100.5:8080
     description: The field's FMS at its usual address
@@ -1040,6 +1041,516 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices:
+    get:
+      summary: Every field device and how it is doing
+      description: >
+        For people and programs. health says in plain words what is wrong with a device and what to do about it.
+      responses:
+        "200":
+          description: The devices, and how many need a look
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceList"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      summary: One device, with what happened to it lately
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Change what people say about a device
+      description: >
+        Fields left out keep their value. mapX and mapY go together, from 0 to 1; onMap false takes the device off the
+        map.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                place: {type: string, description: "Where it is, in words: Station R1, Red side"}
+                notes: {type: string}
+                required: {type: boolean, description: No match starts while it is not connected}
+                mapX: {type: number, minimum: 0, maximum: 1}
+                mapY: {type: number, minimum: 0, maximum: 1}
+                onMap: {type: boolean}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take a device's jobs away and forget it
+      description: >
+        If it connects again it is a new device. Refused during a match.
+      responses:
+        "204": {description: It is gone}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Let a waiting device in
+      description: >
+        Only after a person has recognised the device: from then on what it sends counts.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/block:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Refuse a device from now on
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/unblock:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Let a blocked device wait to be let in again
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/identify:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Make a device blink
+      description: >
+        Only one that was let in: a device without a job does nothing, so letting it in first is harmless.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/restart:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Restart a device
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/clear-faults:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Clear the faults of a stop device
+      description: >
+        Refused while the stop is still pressed or the device is away.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/accept-key:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Accept the new key of a device that was erased
+      description: >
+        Only when a person knows that it is the same board.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/update:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Ask a device to load a firmware file
+      description: >
+        The file has to be stored first. Only for a device with canUpdate, and never during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [file], properties: {file: {type: string}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/copy:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Give a device the jobs of another one
+      description: >
+        With mirror, alliances and stations are those of the other side of the field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [from], properties: {from: {type: string}, mirror: {type: boolean}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/replacement/{new}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/NewDeviceId"
+    get:
+      summary: Which channel of a new device would take over from which one of this device
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, name, type, to, choices]
+                      properties:
+                        channel: {type: string}
+                        name: {type: string}
+                        type: {type: string}
+                        to: {type: string, description: Empty if nothing fits}
+                        choices: {type: array, items: {type: string}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Let a new device take over from this one, which is then forgotten
+      description: >
+        The new device gets the name, the place and the jobs in every game and field profile. Refused during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                channels:
+                  type: object
+                  description: The channel of the new device for a channel of the old one, where the plan is not right
+                  additionalProperties: {type: string}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/jobs:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    get:
+      summary: The jobs a channel can have in the active game
+      responses:
+        "200":
+          description: The jobs, the one the channel is made for first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs: {type: array, items: {$ref: "#/components/schemas/DeviceJob"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/job:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    put:
+      summary: Give a channel a job, in place of the one it has
+      description: >
+        answers holds an answer for each question of the job, by the question's id. Refused during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job]
+              properties:
+                job: {type: string}
+                answers: {type: object}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take a channel's job away
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/show:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Make an output show itself for four seconds
+      description: >
+        Refused during a match, and for an output that moves something.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/move:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Move a moving part while a person holds a button
+      description: >
+        Send it four times a second for as long as the button is held, and once with level 0 when it is let go: after
+        0.7 seconds of silence the part stops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [level], properties: {level: {type: number, minimum: 0, maximum: 1}}}
+      responses:
+        "204": {description: It was told to move}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/checked:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Store whether a channel worked when a person tried it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [ok], properties: {ok: {type: boolean}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/device-check:
+    post:
+      summary: Start trying devices by hand
+      description: >
+        Until it ends, the buttons of these devices do nothing to the field; stops and aborting a match always work.
+        checking of each channel says how far it is. It ends when a match begins, or after ten quiet minutes. No
+        devices means all of them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {devices: {type: array, items: {type: string}}}}
+      responses:
+        "200":
+          description: The devices that are being tried
+          content:
+            application/json:
+              schema: {type: object, required: [devices], properties: {devices: {type: array, items: {type: string}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: End it
+      responses:
+        "204": {description: It ended}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/allow:
+    post:
+      summary: Let the moving parts move again
+      description: >
+        After a stop, and after each start of the FMS. A person has looked at the field first. Needs the devices or
+        the run_matches permission.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/stop:
+    post:
+      summary: Stop every moving part
+      description: >
+        They stay still until somebody allows them to move. Needs the stop permission. It does not stop robots.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-firmware:
+    get:
+      summary: The stored firmware files
+      responses:
+        "200":
+          description: The files, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files: {type: array, items: {$ref: "#/components/schemas/FirmwareFile"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/device-firmware/{file}:
+    parameters:
+      - $ref: "#/components/parameters/FirmwareFile"
+    get:
+      summary: A firmware file, as a device fetches it
+      description: Open to anyone on the field network, because a board has no login.
+      security:
+        - {}
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream: {}
+        "206":
+          description: A part of it
+          content:
+            application/octet-stream: {}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    put:
+      summary: Store a firmware file
+      description: The body is the program of an ESP32 board, at most 8 MB.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: {}
+      responses:
+        "200":
+          description: It is stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FirmwareFile"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete a firmware file
+      responses:
+        "204": {description: It is gone}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
   /api/v1/field:
     get:
       summary: Which field this is
@@ -1921,6 +2432,24 @@ components:
       scheme: bearer
       description: The own token of a field device (docs/devices.md), only for the routes under /devices.
   parameters:
+    DeviceChannel:
+      name: channel
+      in: path
+      required: true
+      description: The id of one of the channels of the device
+      schema: {type: string}
+    NewDeviceId:
+      name: new
+      in: path
+      required: true
+      description: The id of the device that takes over
+      schema: {type: string}
+    FirmwareFile:
+      name: file
+      in: path
+      required: true
+      description: A name of letters, digits, dashes and dots that ends in .bin
+      schema: {type: string}
     DeviceId:
       name: id
       in: path
@@ -2275,3 +2804,161 @@ components:
         line: {type: integer}
         column: {type: integer}
         message: {type: string}
+    DeviceList:
+      type: object
+      required: [summary, devices, motion]
+      properties:
+        summary:
+          type: object
+          required: [total, online, attention, waiting]
+          properties:
+            total: {type: integer, description: Devices that were let in}
+            online: {type: integer, description: Those that are connected}
+            attention: {type: integer, description: Those with a problem or a warning}
+            waiting: {type: integer, description: Devices that wait to be let in}
+        devices: {type: array, items: {$ref: "#/components/schemas/Device"}}
+        motion: {$ref: "#/components/schemas/DeviceMotion"}
+    DeviceMotion:
+      type: object
+      description: Whether the parts that move something may move
+      required: [parts, lock]
+      properties:
+        parts: {type: integer, description: How many moving parts there are}
+        lock:
+          type: [object, "null"]
+          description: Why all of them are kept still until somebody allows them to move, or null
+          required: [reason, since, active]
+          properties:
+            reason: {type: string}
+            since: {type: string, format: date-time}
+            active: {type: boolean, description: The cause is still there, so that they cannot be allowed to move yet}
+    DeviceAnswer:
+      type: object
+      required: [device, history]
+      properties:
+        device: {$ref: "#/components/schemas/Device"}
+        history:
+          type: array
+          description: What happened to it since the FMS started, oldest first
+          items:
+            type: object
+            required: [time, kind, text]
+            properties:
+              time: {type: string, format: date-time}
+              kind: {type: string}
+              text: {type: string}
+    Device:
+      type: object
+      required: [id, name, place, notes, state, online, required, builtIn, virtual, kind, board, firmware, canUpdate,
+        lastSeen, mapX, mapY, health, channels]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        place: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [pending, approved, blocked]}
+        online: {type: boolean}
+        required: {type: boolean}
+        builtIn: {type: boolean, description: The PLC}
+        virtual: {type: boolean, description: It is simulated by the FMS}
+        kind: {type: string, description: The ready-made design it is built from}
+        board: {type: string}
+        firmware: {type: string}
+        canUpdate: {type: boolean, description: It can load firmware over the network}
+        lastSeen: {type: [string, "null"], format: date-time}
+        mapX: {type: [number, "null"]}
+        mapY: {type: [number, "null"]}
+        health:
+          type: object
+          required: [level, items]
+          properties:
+            level: {$ref: "#/components/schemas/HealthLevel"}
+            items:
+              type: array
+              description: What to know about it, the worst first
+              items:
+                type: object
+                required: [level, code, text]
+                properties:
+                  level: {$ref: "#/components/schemas/HealthLevel"}
+                  code: {type: string}
+                  text: {type: string}
+                  fix: {type: string, description: What to do about it}
+        channels:
+          type: array
+          items:
+            type: object
+            required: [id, name, dir, type, unit, safety, moving, value, showing, job, check, checking]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              dir: {type: string, enum: [in, out]}
+              type: {type: string}
+              unit: {type: string}
+              safety: {type: boolean, description: It is a stop circuit}
+              moving: {type: boolean, description: It moves something}
+              value: {description: The last reading of an input, or null}
+              showing: {type: [object, "null"], description: The command an output shows}
+              job:
+                type: [object, "null"]
+                required: [channel, job, text, answers, bindings]
+                properties:
+                  channel: {type: string}
+                  job: {type: string, description: "custom for rules written by hand on the Bindings page"}
+                  text: {type: string, description: What it does, as a sentence}
+                  answers: {type: object}
+                  bindings: {type: array, items: {type: string}}
+                  problems: {type: array, items: {type: string}}
+              check:
+                type: [object, "null"]
+                required: [ok, time]
+                properties:
+                  ok: {type: boolean}
+                  time: {type: string, format: date-time}
+              checking: {type: string, enum: ["", waiting, half, ok, failed]}
+    HealthLevel: {type: string, enum: [good, note, warning, problem]}
+    DeviceJob:
+      type: object
+      required: [id, group, icon, title, about, suggested, questions]
+      properties:
+        id: {type: string}
+        group: {type: string, enum: [score, match, stop, show]}
+        icon: {type: string, description: The name of a Bootstrap icon}
+        title: {type: string}
+        about: {type: string}
+        warning: {type: string}
+        suggested: {type: boolean, description: The device says that the channel is made for it}
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, kind, label]
+            properties:
+              id: {type: string}
+              kind:
+                type: string
+                enum: [choice, many, number, text, yes_no, calibrate]
+                description: calibrate gives the answers scale and offset
+              label: {type: string}
+              help: {type: string}
+              optional: {type: boolean}
+              default: {}
+              onDemand: {type: boolean, description: Asked only if a chosen option lists it in needs}
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    needs: {type: array, items: {type: string}}
+    FirmwareFile:
+      type: object
+      required: [name, size, added, version, project]
+      properties:
+        name: {type: string}
+        size: {type: integer}
+        added: {type: string, format: date-time}
+        version: {type: string}
+        project: {type: string}

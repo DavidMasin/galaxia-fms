@@ -527,6 +527,11 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
   background-color: color-mix(in srgb, var(--state) 20%, var(--gx-panel)) !important;
   box-shadow: inset 0 0 0 1px var(--state);
 }
+.text-bg-secondary {
+  color: var(--gx-text) !important;
+  background-color: var(--gx-panel-2) !important;
+  box-shadow: inset 0 0 0 1px var(--gx-line-2);
+}
 .text-bg-success {
   --state: var(--gx-green);
 }
@@ -535,6 +540,11 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
 }
 .text-bg-danger {
   --state: var(--gx-red);
+}
+/* A badge with an icon has its shape already. */
+.badge.text-bg-success:has(.bi)::before, .badge.text-bg-warning:has(.bi)::before,
+.badge.text-bg-danger:has(.bi)::before {
+  display: none;
 }
 .badge.text-bg-success::before, .badge.text-bg-warning::before, .badge.text-bg-danger::before {
   content: "";
@@ -660,4 +670,18 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
 }
 .bg-green {
   background-color: color-mix(in srgb, var(--gx-green) 22%, var(--gx-panel)) !important;
+}
+
+/* A wide menu opens from the right edge of the page where it would not fit under its own name. */
+@media (min-width: 992px) and (max-width: 1439.98px) {
+  .topbar .container {
+    position: relative;
+  }
+  .topbar .dropdown:has(.menu-group:nth-child(3)) {
+    position: static;
+  }
+  .topbar .dropdown .dropdown-menu:has(.menu-group:nth-child(3)) {
+    left: auto;
+    right: 12px;
+  }
 }

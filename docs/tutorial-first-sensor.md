@@ -72,9 +72,12 @@ In the FMS, open **Setup → Devices**. `beam-red-1` ("Red goal beam break") is 
 channel. Approve it. The FMS drops the device's connection so that it can reconnect with its new rights; the board
 does that by itself within a second or two, and the monitor shows it connect again, this time without "waiting".
 
-## 5. Bind it to the score
+## 5. Give it its job
 
-Open **Setup → Bindings** and click **Add input binding**. The new card starts with the newest approved device that
+Open **Setup → Field electronics**, click the device and choose what "Balls through goal" does: count, for red. Then
+**Check** it: pass a hand through the beam and the page ticks it off. That is all.
+
+The same thing by hand, with every setting: open **Setup → Bindings** and click **Add input binding**. The new card starts with the newest approved device that
 is online and its first input, and reads "When beam-red-1.count counts, add the count to Balls for Red". Check the
 alliance and the phases (autonomous and teleop), then click **Save**. The FMS checks the set on every change, and a
 set with problems cannot be saved. As YAML (the YAML tab, Export and Import):

@@ -343,8 +343,11 @@ func (d *VirtualDevice) receive(channel string, command *Command) {
 	defer d.mu.Unlock()
 	if command == nil {
 		delete(d.outputs, channel)
-	} else if !command.Transient {
-		d.outputs[channel] = command.Clone()
+	} else if command.Play == "" {
+		// A moving part's command is transient so that nothing replays it, but it is what the output shows.
+		kept := command.Clone()
+		kept.Transient = false
+		d.outputs[channel] = kept
 	}
 	d.history = append(d.history, OutputCommand{Device: d.id, Channel: channel, Command: command.Clone()})
 	if len(d.history) > virtualHistorySize {

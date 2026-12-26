@@ -119,13 +119,22 @@ func (m *Manager) saveBindings(set *BindingSet) (Problems, deferredWork, error) 
 	if err := problems.Err(); err != nil {
 		return problems, deferredWork{}, err
 	}
+	work, err := m.storeBindings(db, game, profile, set)
+	return problems, work, err
+}
+
+// storeBindings writes a binding set that has been checked and puts it in force. The caller holds storeMu, and
+// carries out the work returned once it has released it.
+func (m *Manager) storeBindings(
+	db *model.Database, game *gamedef.Game, profile string, set *BindingSet,
+) (deferredWork, error) {
 	data, err := set.YAML()
 	if err != nil {
-		return problems, deferredWork{}, err
+		return deferredWork{}, err
 	}
 	if db != nil {
 		if err = db.SaveBindingSet(game.ID, profile, string(data)); err != nil {
-			return problems, deferredWork{}, err
+			return deferredWork{}, err
 		}
 	}
 
@@ -137,7 +146,7 @@ func (m *Manager) saveBindings(set *BindingSet) (Problems, deferredWork, error) 
 	work := m.work
 	m.work = deferredWork{}
 	m.mu.Unlock()
-	return problems, work, nil
+	return work, nil
 }
 
 // ExportBindings returns the binding set in force as YAML.

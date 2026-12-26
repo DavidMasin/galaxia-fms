@@ -181,6 +181,16 @@ The fields the payloads above leave open (added; this is what the FMS and all th
 | `channels[].pixels` | `led_strip` | Number of LEDs, 1 or more; not allowed on other types |
 | `channels[].unit`, `min`, `max` | no | For `analog` inputs and `pwm` outputs only: shown in the editors |
 
+Added: optional hints for the person who sets the device up. A value the FMS does not know is ignored, never a reason
+to refuse the manifest.
+
+| Field | Notes |
+|-------|-------|
+| `kind` | The ready-made design it is built from, such as `goal-counter`: lowercase letters, digits and dashes, at most 40 |
+| `place` | Where it is meant for: a station (`R1` to `B3`), an alliance or `field`. It chooses the station or alliance of the device's jobs. |
+| `ota` | `true` when the device takes the [`update` command](#updating-firmware-over-the-network) |
+| `channels[].job` | The [job](#field-electronics) the channel is made for, offered first |
+
 A manifest that breaks any of these rules is refused as a whole, with every problem listed, and shows as the
 device's last refusal on the Devices page (added: the "only" rules above are checked).
 
@@ -359,6 +369,9 @@ stops answering.
 
 ## The device pages
 
+Most people need only [Field electronics](#field-electronics). The pages below show everything a device sends and is
+told.
+
 **Setup → Devices** lists the devices waiting for approval first, with a large Approve button, then every device:
 - its connection and health;
 - its channels, with inputs live and outputs as they show now;
@@ -366,7 +379,8 @@ stops answering.
 
 **Add device** creates an approved device and shows its token once, with a snippet for each SDK and the command
 line. An output can be tested by hand from its card unless a binding or the Lighting page drives it, and the page
-says which. While a test lasts, neither can take the channel. A Connections card lists each transport with its
+says which. While a test lasts, neither can take the channel. A test ends by itself after 30 seconds, and is refused
+while a match runs. A Connections card lists each transport with its
 addresses and how many devices use it, and the PLC.
 
 **Setup → Bindings** edits the binding set of the active game and field profile, as cards that read as sentences or
@@ -389,14 +403,83 @@ MQTT. It reads commands from standard input:
 - `hb on|off`;
 - `status`, `help` and `quit`.
 
-The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`, admin only;
-`/api/v1/devices/...` belongs to the devices. Match Play shows a "Device faults" panel while any fault is latched,
-with a button that clears the faults of devices that are back.
+The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`;
+`/api/v1/devices/{id}/...` with a device's own token belongs to the devices ([HTTP](#http)), and the rest of
+`/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
+while any fault is latched, with a button that clears the faults of devices that are back.
 
 Field actions (added):
 - `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
+
+## Field electronics
+
+**Setup → Field electronics** (`/setup/electronics`) is where a device is added and looked after, on a computer or a
+phone. It needs an account that may set up devices: an admin or a technician
+([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
+whatever is set up here can be refined there.
+
+**Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
+place, choose what each part does, then try each part. Nothing is let in by itself. A device that has just been let in
+does nothing until one of its parts has a job.
+
+**Jobs** say what one input or output is for. The choice depends on the type of the channel and on the game: only the
+elements that devices may change are offered.
+
+| Id | For | What it does |
+|----|-----|--------------|
+| `count`, `mark`, `follow`, `toggle`, `choose`, `timer`, `measure`, `read_option` | Inputs | Changes an element of the game's score |
+| `start_match`, `start_gate`, `abort_match`, `field_reset`, `volunteers`, `commit`, `next_match` | Inputs | Runs the field |
+| `estop`, `astop`, `field_stop` | Inputs | Stops a robot or the field |
+| `lights`, `lamp`, `pulse`, `clock`, `score`, `team`, `sound` | Outputs | Shows something |
+
+Jobs cannot be changed in a match. A phone can never be given a job that starts or stops anything. A stop on an
+ordinary button works, with a warning: only a [safety channel](#safety) notices a cut wire.
+
+**Health** is one sentence for each problem and what to do about it: gone, a cut stop circuit, weak Wi-Fi (under
+-75 dBm), a low battery (under 20 %), connections that keep dropping (3 in half an hour), restarts and their reason
+(2 in half an hour), an input that has not let go for 2 minutes, a part without a job, a part not checked. A stop that nobody has tried counts as a problem to look at. The device
+says the rest in its status message, all optional:
+
+| Field in `status` | Notes |
+|-------------------|-------|
+| `batt` | Battery left, 0 to 100 |
+| `reset` | Why the board last started: `power`, `brownout`, `crash`, `watchdog`, `software`; anything else is shown as it is |
+| `update` | How a firmware update is going, in words, during one and after one that failed |
+
+**The field check** walks past every part before an event. An input is ticked off when it has been seen to change both
+ways; an output is shown for 4 seconds and the person says whether it was right. A part that moves does so only while
+its button on the page is held. While the check runs, start and other field buttons do nothing; **stops and aborts
+always work**. It ends when a match begins, when the page is left, or after 10 minutes without a sign of life.
+
+**Replacing a broken device**: connect the new one, open the old one and choose **Replace**. The new device takes the
+name, place, jobs and lights, and the old one is forgotten; it is refused if a part has no equal on the new one. A part
+matches one of the same type, a stop circuit only a stop circuit, and something that moves only something that moves.
+Automations and moving-part settings name a device by its id: look at them after replacing one that has them. **Copy**
+gives a second device the same jobs, for another station or alliance.
+
+**The map** shows where each device is, and **labels** prints a QR code for each that opens its page.
+
+### Updating firmware over the network
+
+A person puts a firmware file on the device's page and starts it. The device must be approved and connected, must
+have said `ota`, and no match may be running. It gets on `dev/{id}/cmd`:
+
+```json
+{"do":"update","url":"http://10.0.100.5:8080/api/v1/device-firmware/counter.bin","size":912345,"sha256":"<hex>","version":"1.3.0"}
+```
+
+It downloads the file, checks `size` and `sha256` **before** changing over to it, restarts, and announces the new `fw`.
+If anything is wrong it keeps the old firmware and says so in `update`. The file is served without a login, as boards
+have none: never build a password into firmware that is updated this way. Files are kept in the folder `firmware`
+beside the FMS, not in its backups.
+
+### For apps
+
+`GET /api/v1/devices` lists the devices with their health, parts and jobs for any login; everything that changes
+something needs an account that may set up devices. Approving, blinking, jobs, showing, checking, copying, replacing and firmware all have
+an address, described in [openapi.yaml](openapi.yaml).
 
 ## Bindings
 
@@ -532,6 +615,9 @@ outputs:
   `estop`, `astop`, `bypass`), `field_reset`, `volunteers`, `fault`, and `start_gate` (`on`: the start button is
   required; `pressed`: it has been pressed for the loaded match), so that a lamp in the button can show
   `start_gate.on && !start_gate.pressed`.
+- `inputs["<device>"].<channel>` is the latest value of any device's input, so that a lamp can follow a sensor directly:
+  `when: "inputs['beam-red-1'].beam == 1"`. An input that has said nothing yet, or whose device is offline, reads 0
+  (`""` for text).
 - `alliance` sets `own`. The colour `"alliance"` means that alliance's colour from the game.
 - `on` fires a pulse on an event instead: `match.start`, `match.end`, `match.abort`, `phase.<id>.start`,
   `phase.<id>.end`, `cue.<id>`, `score.posted`, and from the countdown to a match `countdown.start`,
@@ -682,6 +768,50 @@ Added:
   E-stop display: while it is pressed the display cannot release the A-stop, and letting go of it releases one
   made from the display too (see [architecture.md](architecture.md#match-state-machine-m3b)).
 
+### Moving parts
+
+An output that moves something (a motor, a gate, a solenoid, a servo) is not a lamp. The manifest marks it with
+`"moving": true`, on a `digital`, `relay` or `pwm` output, and people can mark any such output on the Automation page.
+Every command to a marked output passes one guard in the FMS, whoever sends it: a binding, the Lighting page, an
+automation or a person's button.
+
+A moving part is kept still:
+
+- while an emergency stop, the field stop or a stop device's fault is active, and after an aborted match. **It stays
+  still until a person presses "Let them move" on the Field electronics page**, and even then a command that was in force has to be given anew;
+- after each start of the FMS, until a person lets it move in the same way;
+- outside a match, unless it is set to move at any time. A person holding its button may move it between matches;
+- while the field is marked safe to enter;
+- after its longest time without a break (`max_on_ms`, 10 seconds if nobody says otherwise), until it is let go of;
+- during its rest between two movements (`min_off_ms`), and while a part it must never move together with is moving;
+- when its device drops out. It does not start by itself when the device comes back.
+
+The stops reach the guard from the arena's loop, in the same pass that handles the stop. They do not depend on the
+automations.
+
+On the wire:
+
+| Where | Field | Meaning |
+|-------|-------|---------|
+| Manifest, output channel | `moving` | It moves something, **and the device obeys `ttl`**. Do not set it otherwise. |
+| Manifest, output channel | `max_on_ms`, `min_off_ms` | Optional: what the maker allows. |
+| Command | `ttl` | Milliseconds after which the device turns the output off by itself unless it hears the command again. |
+
+- While a part moves, the FMS repeats its command every 250 ms with `"ttl":1000`. An FMS that stops, a sleeping PC, a
+  lost Wi-Fi or a pulled cable therefore stops the motor within a second.
+- A command that moves something is never retained, and never sent to a device because it connects. A board must start
+  with its moving outputs off.
+- Turning a part off clears the output (an empty message).
+- A part set to **hold** when it must stop (a servo, whose 0 is a position; only a `pwm` output can be) stays at its level, gets no `ttl` and no
+  longest time, and is sent a command only when it changes.
+- An output of the type `digital`, `relay` or `pwm` that people marked, on a device that does not say `moving` itself,
+  is guarded by the FMS but has no timeout of its own. The pages say so.
+- A moving part is not tested by hand on the Devices page: it moves while its button is held (`HoldMoving`, repeated by
+  the page; 0.7 seconds of silence stop it).
+
+**All outputs off** (`Manager.SetOutputsOff`) switches every output of every device off until it is lifted. Stops are
+inputs and go on working.
+
 ## Field profiles
 
 A field profile is a named physical setup, such as "tent" or "school gym". Bindings and lighting scenes are kept
@@ -724,6 +854,8 @@ Devices publish on the event bus:
 | `device.output` | `id`, `channel`, the command |
 | `device.fault`, `device.fault_cleared` | `id`, `binding`, `reason` |
 | `device.refused` | `id`, `binding`, `reason`: an input the FMS would not apply |
+| `device.checking` (added) | `id`, `channel`: the field check saw the first half of an input's change |
+| `device.checked` (added) | `id`, `channel`, `ok`: a part was tried in the field check |
 
 Added: `device.pending` is published when an unknown device first connects, with its id as its name (the manifest
 comes later), and when restoring a backup makes a connected device pending again. `device.input` is published for every input message, and for a heartbeat's channel only when its

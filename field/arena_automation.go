@@ -21,7 +21,7 @@ type arenaAutomation struct {
 }
 
 // newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
-// shows goes on top of the lighting. It loads by itself once the first tick says which game is active.
+// shows goes on top of the lighting. applyAutomationDatabase loads it.
 func (arena *Arena) newAutomation() {
 	sounds := filepath.Join(model.BaseDir, "static", "audio")
 	arena.Automation = automation.NewEngine(automation.Options{

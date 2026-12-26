@@ -192,6 +192,7 @@ result.
 | `match.started` | The match started | yes |
 | `match.phase_changed` | A new phase of the match began | yes |
 | `match.cue` | A timed cue of the game fired | |
+| `match.marked` | A referee marked a moment, to look at it again in the cameras' film | |
 | `match.ended` | The match ran to its end | yes |
 | `match.aborted` | The match was stopped early | yes |
 | `match.committed` | The score was committed: the official result | yes |

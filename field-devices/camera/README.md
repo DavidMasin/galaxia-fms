@@ -155,6 +155,8 @@ three minutes takes about 90 MB a camera. A start that is called off leaves noth
   hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded,
   and the pages warn from 10 GB.
 - After a power cut, a recording that was cut off is finished at the next start.
+- While a camera program records, the referee panel has **Mark this moment in the film**. The mark is set 3 seconds
+  before the press, as somebody has seen it by then. It changes nothing in the match.
 - The marks are about when something happened, also when a camera's video came late over a full network. What a camera
   itself needs for a picture is not known, so a mark can be early by a fraction of a second.
 

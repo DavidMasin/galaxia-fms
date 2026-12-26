@@ -28,6 +28,7 @@ func TestCameras(t *testing.T) {
 	web.cameras.now = func() time.Time { return now }
 	assert.Empty(t, seeCameras(t, web).Receivers)
 
+	assert.NotContains(t, web.getHttpResponse("/panels/referee").Body.String(), "markMoment")
 	both := `{"computer":"GALAXIA","recorder":true,"recording":true,"cameras":[
 		{"name":"field-pc","live":true,"from":"10.0.100.5"},{"name":"pi","label":"Bench","live":true},
 		{"name":"spare","live":false,"state":"off"}],
@@ -38,6 +39,7 @@ func TestCameras(t *testing.T) {
 	assert.True(t, view.Recording)
 	assert.Empty(t, view.Problems)
 	assert.True(t, view.Receivers[0].Here)
+	assert.Contains(t, web.getHttpResponse("/panels/referee").Body.String(), "markMoment")
 
 	// One goes away and comes back: it is said, and published once each way.
 	since := web.arena.Bus.LastSeq()

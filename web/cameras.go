@@ -291,6 +291,18 @@ func (reports *cameraReports) view(viewer string) camerasView {
 	return view
 }
 
+// record says whether a computer that records matches has its cameras here now.
+func (reports *cameraReports) record() bool {
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	for _, receiver := range reports.receivers {
+		if receiver.Recorder && reports.time().Sub(receiver.LastSeen) <= cameraReceiverSilent {
+			return true
+		}
+	}
+	return false
+}
+
 // recordingOf finds the recording of the match that ran at a time.
 func (reports *cameraReports) recordingOf(started time.Time) (reportedRecording, bool) {
 	reports.mutex.Lock()

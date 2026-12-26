@@ -3249,4 +3249,7 @@ camera).
 A film's beginning is when its first picture was taken (`taken` in `recorder.go`, by `late.go`), so the cameras are in step
 and the marks are right also when a video comes late.
 
+"Mark this moment in the film" on the referee panel is the event `match.marked`; the camera program sets the mark 3 seconds
+earlier.
+
 Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.

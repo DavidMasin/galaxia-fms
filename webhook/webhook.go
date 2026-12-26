@@ -96,6 +96,7 @@ var EventTypes = []EventType{
 	{Type: "match.started", Group: "Match", Description: "The match started.", Default: true},
 	{Type: "match.phase_changed", Group: "Match", Description: "A new phase of the match began.", Default: true},
 	{Type: "match.cue", Group: "Match", Description: "A timed cue of the game fired."},
+	{Type: "match.marked", Group: "Match", Description: "A referee marked a moment, to look at it again in the film."},
 	{Type: "match.ended", Group: "Match", Description: "The match ran to its end.", Default: true},
 	{Type: "match.aborted", Group: "Match", Description: "The match was stopped early.", Default: true},
 	{Type: "match.committed", Group: "Match", Description: "The score was committed: the official result.",

@@ -660,7 +660,8 @@ func TestMatchesAreRecorded(t *testing.T) {
 	camera.send(10)
 	fms.happen("in_match", "one", scoreChange("things", "increment", nil), scoreChange("things", "increment", 2),
 		scoreChange("level", "set", "hi"), scoreChange("foul", "add", "bad"), scoreChange("foul", "remove", 4),
-		scoreChange("bypassed", "set", true))
+		scoreChange("bypassed", "set", true),
+		map[string]any{"type": "match.marked", "data": map[string]any{"by": "North side"}})
 	fms.score = 9
 	ask()
 	fms.lost = true
@@ -692,6 +693,7 @@ func TestMatchesAreRecorded(t *testing.T) {
 	assert.Equal(t, []RecordedAlliance{{Id: "north", Name: "North", Color: "#123456", Teams: []int{5951}, Score: 11}},
 		recording.Alliances)
 	assert.Equal(t, []Mark{
+		{At: -2.01, Kind: "marked", Text: "Marked by North side"}, // Before the button was pressed.
 		{At: 0.33, Kind: "phase", Text: "First part"}, {At: 0.99, Kind: "score", Text: "North: Things +3"},
 		{At: 0.99, Kind: "score", Text: "North: Level: High"}, {At: 0.99, Kind: "foul", Text: "North: Bad foul"},
 		{At: 1.32, Kind: "robot", Text: "5951 lost its connection"},

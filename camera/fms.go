@@ -31,6 +31,8 @@ const (
 	recordAfterEnd = 10 * time.Second
 	// With the FMS gone during a match there is nobody to say that it is over.
 	recordWithoutFms = 3 * time.Minute
+	// Somebody who marks a moment has seen it before pressing the button.
+	markedLate = 3 * time.Second
 	// Counts that come one after another are one mark.
 	joinMarks = 3 * time.Second
 	// How many recordings the FMS is told of.
@@ -531,6 +533,9 @@ func (follower *FmsFollower) mark(event fmsEvent, game *fmsGame) {
 		return
 	}
 	at := event.Time.Add(-follower.clockAhead)
+	if event.Type == "match.marked" {
+		at = at.Add(-markedLate)
+	}
 	mark := Mark{At: math.Round(at.Sub(session.Started).Seconds()*100) / 100}
 	if mark.At < -recordBefore.Seconds() {
 		return
@@ -541,6 +546,7 @@ func (follower *FmsFollower) mark(event fmsEvent, game *fmsGame) {
 		Element  string `json:"element"`
 		Op       string `json:"op"`
 		Value    any    `json:"value"`
+		By       string `json:"by"`
 	}
 	_ = json.Unmarshal(event.Data, &data)
 	switch event.Type {
@@ -550,6 +556,8 @@ func (follower *FmsFollower) mark(event fmsEvent, game *fmsGame) {
 		mark.Kind, mark.Text = "end", "End"
 	case "match.aborted":
 		mark.Kind, mark.Text = "end", "Stopped by the FMS"
+	case "match.marked":
+		mark.Kind, mark.Text = "marked", "Marked by "+data.By
 	case "score.changed":
 		count := 0.0
 		mark.Kind, mark.Text, count = describeChange(game, data.Element, data.Op, data.Value)

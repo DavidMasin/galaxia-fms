@@ -19,7 +19,8 @@ type Card struct {
 	Name         string   `json:"name"`  // Of its first camera.
 	WiFi         string   `json:"wifi"`  // Empty for a cable.
 	WiFiPassword string   `json:"wifi_password"`
-	Country      string   `json:"-"` // For the Wi-Fi's channels, such as IL.
+	Protect      bool     `json:"protect"` // Nothing but the settings is written on it later (see pi/check.sh).
+	Country      string   `json:"-"`       // For the Wi-Fi's channels, such as IL.
 	Timezone     string   `json:"-"`
 	Keys         []string `json:"-"` // Public SSH keys that may sign in as pi.
 }
@@ -75,6 +76,9 @@ func (card Card) Write(from string) error {
 			return fmt.Errorf("the files for the Raspberry Pi: %w", err)
 		}
 	}
+	if err := card.reset(); err != nil {
+		return err
+	}
 	files := map[string]any{
 		"network-config": card.network(),
 		"user-data":      card.userData(),
@@ -94,6 +98,19 @@ func (card Card) Write(from string) error {
 		}
 	}
 	return nil
+}
+
+// reset makes a card that was in a Raspberry Pi before start as a new one: not protected, without its old settings.
+func (card Card) reset() error {
+	if err := os.Remove(filepath.Join(card.Drive, "galaxia-settings.json")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	path := filepath.Join(card.Drive, "cmdline.txt")
+	line, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(line), "overlayroot=tmpfs") {
+		return err
+	}
+	return writeThrough(path, []byte(strings.ReplaceAll(string(line), "overlayroot=tmpfs ", "")))
 }
 
 func (card Card) network() any {
@@ -132,14 +149,21 @@ func (card Card) userData() any {
 	if len(card.Keys) > 0 {
 		user["ssh_authorized_keys"] = card.Keys
 	}
+	options := card.Name
+	if card.Protect {
+		options = "--protect " + options
+	}
 	return map[string]any{
 		// A name of its own on the network for each Pi.
 		"hostname": "galaxia-camera-" + card.Name, "manage_etc_hosts": true, "timezone": card.Timezone,
 		"enable_ssh": len(card.Keys) > 0, "ssh_pwauth": false,
 		"users": []any{user},
 		"write_files": []any{map[string]any{"path": "/etc/systemd/system/galaxia-camera-setup.service",
-			"content": fmt.Sprintf(cardUnit, card.Name)}},
-		"runcmd": [][]string{{"systemctl", "daemon-reload"}, {"systemctl", "enable", "galaxia-camera-setup.service"},
+			"content": fmt.Sprintf(cardUnit, options)}},
+		// On a card that ran before, the old name and settings would stay otherwise.
+		"runcmd": [][]string{{"systemctl", "stop", "galaxia-camera"},
+			{"rm", "-rf", "/usr/local/bin/galaxia-camera", "/var/lib/private/galaxia-camera"},
+			{"systemctl", "daemon-reload"}, {"systemctl", "enable", "galaxia-camera-setup.service"},
 			{"systemctl", "start", "--no-block", "galaxia-camera-setup.service"}},
 	}
 }

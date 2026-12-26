@@ -82,6 +82,7 @@
       <input type="text" id="card-name" aria-label="The camera's name" placeholder="Name, such as pi-2" required>
       <input type="text" id="wifi" aria-label="Wi-Fi name" placeholder="Wi-Fi name (not with a cable)">
       <input type="text" id="wifi-password" aria-label="Wi-Fi password" placeholder="Wi-Fi password" autocomplete="off">
+      <label><input type="checkbox" id="protect"> Protect the card, so that pulling the plug does not damage it</label>
       <button class="button">Make the card</button>
     </form>
     <p id="card-said" role="status"></p>
@@ -326,7 +327,7 @@ $("card").onsubmit = async (event) => {
   button.disabled = true;
   $("card-said").textContent = "Writing. Leave the card in.";
   const made = await tell({card: {drive: $("drive").value, name: $("card-name").value.trim(), wifi: $("wifi").value,
-    wifi_password: $("wifi-password").value}});
+    wifi_password: $("wifi-password").value, protect: $("protect").checked}});
   $("card-said").textContent = made ? "The card is ready. Take it out and put it in the Raspberry Pi." : "";
   button.disabled = false;
 };

@@ -498,6 +498,18 @@ func replaceFile(path string, data []byte) error {
 	if err := os.WriteFile(path+".new", data, 0o644); err != nil {
 		return err
 	}
+	return moveOver(path)
+}
+
+// keepFile is replaceFile for what has to be there after a power cut: the old file goes only when the disk has the new one.
+func keepFile(path string, data []byte) error {
+	if err := writeThrough(path+".new", data); err != nil {
+		return err
+	}
+	return moveOver(path)
+}
+
+func moveOver(path string) error {
 	var err error
 	// Windows refuses while someone is reading the old one.
 	for range 5 {

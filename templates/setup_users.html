@@ -21,8 +21,8 @@ for programs, and who did what.
     {{if .SharedAs}}
     <div class="alert alert-danger" role="alert">
       The accounts lie in a folder that is shared on the network as {{html .SharedAs}}. Whoever can open it can copy them
-      and try passwords, and whoever can write to it can make themselves an admin. Share a folder of its own instead:
-      in the field app, Network, Shared folder.
+      and try passwords, and whoever can write to it can make themselves an admin or replace Galaxia itself. Share another
+      folder instead: in the field app, Network, Shared folder. Until then, share this one read-only.
     </div>
     {{end}}
     {{if .CanSetUp}}{{template "first_account" .}}{{else}}{{template "accounts" .}}{{end}}

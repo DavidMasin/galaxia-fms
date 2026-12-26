@@ -133,6 +133,9 @@ func (m *Manager) observeCheck(dev *device, channel *Channel, value any) {
 	case TypeDigital:
 		// It has to have been both on and off: a wire that hangs loose often shows only one of them.
 		if value != first {
+			if state != CheckHalf {
+				m.emit("device.checking", map[string]any{"id": dev.record.DeviceId, "channel": channel.ID})
+			}
 			check.pressed[channel.ID], check.channels[channel.ID] = true, CheckHalf
 		} else {
 			passed = check.pressed[channel.ID]

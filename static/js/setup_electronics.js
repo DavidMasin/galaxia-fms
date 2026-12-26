@@ -319,8 +319,6 @@ const Electronics = {
       e(info.name) + "</b> <span class='text-body-secondary'>" + e(info.id) + "</span><div class='small " +
       "text-body-secondary'>" + (info.online ? "Connected now" : "Was here " + e(this.day(info.lastSeen))) +
       (channels ? ". It has: " + e(channels) : "") + "</div></div>" +
-      (info.online ? "<button type='button' class='btn btn-secondary' data-do='identify' data-id='" + e(info.id) +
-      "'>Blink</button>" : "") +
       "<a class='btn btn-primary' href='#add/" + encodeURIComponent(info.id) + "/name'>Set it up</a>" +
       "<button type='button' class='btn btn-outline-danger' data-do='block' data-id='" + e(info.id) +
       "'>Not ours</button></div>";
@@ -613,7 +611,8 @@ const Electronics = {
     const e = DevicePages.escape;
     const replacing = this.replacing;
     const candidates = DevicePages.state.devices.filter(function (other) {
-      return other.id !== info.id && !other.builtIn && other.state !== "blocked" && other.manifest &&
+      return other.id !== info.id && !other.builtIn && other.state !== "blocked" && other.online &&
+        other.manifest &&
         Electronics.jobsOf(other.id).length === 0;
     });
     let html = "<h6>Replace " + e(info.name) + "</h6><p>Switch the new board on. It takes over the name, the place " +
@@ -829,9 +828,11 @@ const Electronics = {
     const draft = this.draft[info.id] || {};
     const name = draft.name !== undefined ? draft.name : info.name;
     const place = draft.place !== undefined ? draft.place : info.place || this.suggestedPlace(info);
+    // Only a device that was let in takes commands. Letting it in is harmless: it does nothing without a job.
     this.section("step", "<div class='card card-body'><p>Is this the one in your hand? " + (info.online ?
-      "<button type='button' class='btn btn-secondary ms-2' data-do='identify' data-id='" + e(info.id) +
-      "'><i class='bi bi-lightbulb'></i> Make it blink</button>" : "It is not connected now.") + "</p>" +
+      "<button type='button' class='btn btn-secondary ms-2' data-do='meet' data-id='" + e(info.id) +
+      "'><i class='bi bi-lightbulb'></i> " + (info.state === "pending" ? "Let it in and make it blink" :
+      "Make it blink") + "</button>" : "It is not connected now.") + "</p>" +
       "<div class='mb-3'><label class='form-label' for='newName'>Name</label><input type='text' class='form-control' " +
       "id='newName' maxlength='60' value='" + e(name) + "' data-draft='name' data-id='" + e(info.id) + "'>" +
       "<div class='form-text'>What you would call it on the radio, such as Red goal sensor.</div></div>" +
@@ -1181,7 +1182,26 @@ Electronics.actions = {
     this.draw(true);
   },
 
-  // The one step that lets a device in: a person says that it is theirs, and names it.
+  // A device that is let in connects again with its new rights, so blinking has to wait until it is back.
+  meet: function (id) {
+    const blink = function (tries) {
+      return Electronics.post(id, "identify").catch(function (error) {
+        if (tries === 0) {
+          throw error;
+        }
+        return new Promise(function (resolve) { setTimeout(resolve, 700); }).then(function () {
+          return blink(tries - 1);
+        });
+      });
+    };
+    const letIn = DevicePages.device(id).state === "pending" ? this.post(id, "approve") : Promise.resolve();
+    letIn.then(function () { return blink(12); }).then(function () {
+      DevicePages.notify("It blinks for five seconds. If it is another one that blinks, go back and choose again.",
+        "success");
+    }).catch(DevicePages.fail);
+  },
+
+  // Lets a device in, if that was not done yet: a person says that it is theirs, and names it.
   accept: function (id) {
     const info = DevicePages.device(id);
     const changes = {name: $("#newName").val().trim(), place: $("#devicePlace").val().trim()};

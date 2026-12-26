@@ -340,10 +340,11 @@ func (m *Manager) CopyJobs(from, to string, mirror *Mirror) ([]string, error) {
 	return copied, err
 }
 
-// channelsMatch reports whether one channel can do what the other does: the same kind, and a stop circuit only for a
-// stop circuit.
+// channelsMatch reports whether one channel can do what the other does: the same kind, a stop circuit only for a stop
+// circuit, and something that moves only for something that moves.
 func channelsMatch(a, b *Channel) bool {
-	return a != nil && b != nil && a.Dir == b.Dir && a.Type == b.Type && a.Safety == b.Safety
+	return a != nil && b != nil && a.Dir == b.Dir && a.Type == b.Type && a.Safety == b.Safety &&
+		a.Moving == b.Moving
 }
 
 // ChannelSwap is one channel of a device that is being replaced, and the channel of the new one that takes over.

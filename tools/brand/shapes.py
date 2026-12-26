@@ -5,6 +5,8 @@ at the lower left and fine at the upper right. The FMS and the phone app have th
 something else takes the planet's place, and the orbit stays the same.
 """
 
+import math
+
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -48,19 +50,30 @@ def planet(bold):
     return middle.buffer(radius + width / 2, 128).difference(middle.buffer(radius - width / 2, 128))
 
 
-def stack_light(bold):
-    """The field app: the signal tower beside a field. The orbit takes the place of its lowest light."""
-    gap = 17 if bold else 12
-    dome = Point(128, 58).buffer(48, 64).intersection(box(0, 0, 256, 58)).union(box(80, 57, 176, 78))
-    lights = [dome.buffer(-5).buffer(5, 32), box(80, 78 + gap, 176, 158).buffer(-5).buffer(5, 32)]
-    return unary_union(lights + [rounded(48, 176 + gap, 160, 238 - 176 - gap, 11)])
+def arc(middle, radius, start, end, width):
+    points = [(middle[0] + radius * math.cos(math.radians(degrees)), middle[1] + radius * math.sin(math.radians(degrees)))
+              for degrees in range(start, end + 1, 2)]
+    return LineString(points).buffer(width / 2, 32)
+
+
+def radio_mast(bold):
+    """The field app: it runs the field's radio and network."""
+    top, foot, width = (128, 78) if bold else (128, 56), 222 if bold else 214, 24 if bold else 15
+    parts = [Point(top).buffer(24 if bold else 22, 64)]
+    parts += [LineString([top, (x, foot)]).buffer(width / 2, 32) for x in (72, 184)]
+    if not bold:
+        parts.append(LineString([(94, 151), (162, 151)]).buffer(width / 2, 32))
+    for radius in (60,) if bold else (48, 80):
+        parts += [arc(top, radius, middle - 38, middle + 38, width) for middle in (0, 180)]
+    return unary_union(parts)
 
 
 def joystick(bold):
-    """The driver station app."""
-    stem = 16 if bold else 13
-    base = rounded(44, 164, 168, 54, 18)
-    return fillet(unary_union([Point(128, 60).buffer(43, 64), box(128 - stem, 70, 128 + stem, 180), base]), 10)
+    """The driver station app. The stick leans, or it would be a rubber stamp."""
+    stick = LineString([(92, 68), (136, 172)]).buffer(17 if bold else 13)
+    socket = Point(136, 176).buffer(38, 64).intersection(box(0, 0, 256, 180))
+    base = fillet(unary_union([rounded(30, 170, 196, 46, 18), socket]), 6)
+    return unary_union([Point(92, 68).buffer(40, 64), stick, base])
 
 
 def camera(bold):
@@ -71,13 +84,13 @@ def camera(bold):
 
 def play(bold):
     """The live stream."""
-    return Polygon([(58, 28), (58, 228), (228, 128)]).buffer(-16).buffer(16, 32)
+    return Polygon([(58, 28), (58, 216), (224, 122)]).buffer(-16).buffer(16, 32)
 
 
-def mark(body, bold=False):
-    """A body cut by the orbit, and the orbit. Bold is for pictures of 32 pixels and less."""
-    ring = orbit(30, 13) if bold else orbit(25, 10)
+def mark(body, bold=False, lower=0):
+    """A body cut by the orbit, and the orbit, which can hang lower. Bold is for small pictures."""
+    ring = affinity.translate(orbit(30, 13) if bold else orbit(25, 10), 0, lower)
     left = body(bold).difference(ring.buffer(10 if bold else 8, 32))
-    left = left.buffer(-4, 32).buffer(4, 32)  # Round ends where the orbit cut, as in the team's logo.
+    left = left.buffer(-3.5, 32).buffer(3.5, 32)  # Round ends where the orbit cut, as in the team's logo.
     pieces = left.geoms if hasattr(left, "geoms") else [left]
     return unary_union([piece for piece in pieces if piece.area > 400]), ring

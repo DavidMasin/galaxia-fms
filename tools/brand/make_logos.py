@@ -26,12 +26,13 @@ EDGE_ON_DARK, EDGE_ON_LIGHT = "#2b3a42", "#c3ced3"
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Rubik.ttf")
 IMAGES = os.path.join("static", "img")
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
-BOLD_UP_TO = 40  # And without the letters, which nobody could read.
+BOLD_UP_TO = 40  # Pixels. Up to here only the FMS keeps its orbit: across the other shapes it would be noise.
+LETTERS_FROM = 64
 
 # Name: what takes the planet's place, the tile, the body, the orbit, and a thin edge where the tile could vanish.
 ICONS = {
     "fms": (shapes.planet, INK, WHITE, BLUE, EDGE_ON_DARK),
-    "field": (shapes.stack_light, BLUE, WHITE, INK, None),
+    "field": (shapes.radio_mast, BLUE, WHITE, INK, None),
     "ds": (shapes.joystick, WHITE, INK, BLUE, EDGE_ON_LIGHT),
     "camera": (shapes.camera, DEEP, WHITE, LIGHT_BLUE, None),
     "stream": (shapes.play, WHITE, BLUE, INK, EDGE_ON_LIGHT),
@@ -60,15 +61,21 @@ def fms_mark(ring_colour, orbit_colour):
     return mark(shapes.planet, ring_colour, orbit_colour) + [(ring_colour, letters)]
 
 
-def tile(name, bold):
+def tile(name, bold, letters=False):
     body, ground, body_colour, orbit_colour, edge = ICONS[name]
     outline = shapes.rounded(0, 0, 256, 256, 56)
     picture = [(ground, outline)]
     if edge:
-        picture = [(edge, outline), (ground, outline.buffer(-6 if bold else -3, 32))]
-    if name == "fms" and not bold:
-        return picture + place(fms_mark(body_colour, orbit_colour), 0.94, 128, 128)
-    return picture + place(mark(body, body_colour, orbit_colour, bold), 0.98 if bold else 0.88, 128, 128)
+        picture = [(edge, outline), (ground, outline.buffer(-10 if bold else -3, 32))]
+    if name == "fms":
+        content = fms_mark(body_colour, orbit_colour) if letters else mark(body, body_colour, orbit_colour, bold)
+        return picture + place(content, 0.98 if bold else 0.94, 128, 128)
+    if bold:
+        return picture + place([(body_colour, body(True))], 0.9, 128, 128)
+    if name == "field":  # The mast is tall, so the orbit passes its foot.
+        cut, ring = shapes.mark(body, lower=30)
+        return picture + place([(body_colour, cut), (orbit_colour, ring)], 0.85, 128, 129)
+    return picture + place(mark(body, body_colour, orbit_colour), 0.88, 128, 128)
 
 
 def text(words, weight, size, colour):
@@ -139,7 +146,7 @@ def svg(picture, width, height, label):
 
 
 def icon_image(name, size):
-    return render(place(tile(name, size <= BOLD_UP_TO), size / 256, size / 2, size / 2), size, size)
+    return render(place(tile(name, size <= BOLD_UP_TO, size >= LETTERS_FROM), size / 256, size / 2, size / 2), size, size)
 
 
 def save_ico(name, path):
@@ -248,7 +255,7 @@ def loose_files(folder, phone):
         render(place(picture, 4, 512, 512), 1024, 1024, ground).save(os.path.join(folder, name), optimize=True)
         print("wrote", os.path.join(folder, name))
     for name in ICONS:
-        write_svg(os.path.join(folder, name + ".svg"), tile(name, False), 256, 256, "")
+        write_svg(os.path.join(folder, name + ".svg"), tile(name, False, True), 256, 256, "")
         write_svg(os.path.join(folder, name + "-small.svg"), tile(name, True), 256, 256, "")
         icon_image(name, 512).save(os.path.join(folder, name + "-512.png"), optimize=True)
 

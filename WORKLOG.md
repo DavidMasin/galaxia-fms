@@ -3446,8 +3446,8 @@ within 0.3 degrees in the tests, up to 14 degrees.
 David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
 now a planet drawn as one ring, cut by a tilted orbit, in ink, white and the team's blue (#2999BA, the average of the blue in
 the logo on the team's GitHub account). Each program keeps the orbit and has something else in the planet's place: a
-signal light (field app), a joystick (driver station), a camera and a play sign. Pictures of 40 pixels and less are
-drawn bolder and without letters.
+radio mast (field app), a joystick (driver station), a camera and a play sign. Pictures of 40 pixels and less are drawn
+bolder, and only the FMS keeps the orbit there. Its letters start at 64 pixels.
 
 - `tools/brand/shapes.py` holds the shapes and `make_logos.py` draws everything: the `.ico` files, `icon.svg` of each
   program, the logos in `static/img`, the favicon, the phone app's icons. It needs no Windows font any more: Rubik

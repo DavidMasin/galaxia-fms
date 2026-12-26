@@ -304,6 +304,8 @@ class DigitalOutChannel : public OutputChannel<OnOff> {
 
  private:
   void write(bool on);
+  void settle(uint32_t now);
+  volatile bool held_ = false;  // guard() switched it off because it was not allowed any more
   OutputLimits limits_;
   bool on_ = false;
   bool applied_ = false;
@@ -334,6 +336,7 @@ class PwmChannel : public OutputChannel<Level> {
 
  private:
   void write(float level);
+  void settle(uint32_t now);
   OutputLimits limits_;
   float level_ = -1;
 };
@@ -367,6 +370,7 @@ struct SoundCommand {
 class SoundChannel : public OutputChannel<SoundCommand> {
  public:
   SoundChannel(GalaxiaDevice* device, const char* id, const char* name);
+  void fmsBack() override {}  // a sound is an event: it is not played again
   TextHandler handler;
 
  protected:

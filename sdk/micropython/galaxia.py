@@ -15,12 +15,13 @@ import math
 import sys
 import time
 
+import machine
 import network
 from machine import PWM, Pin, reset
 from mqtt_as import MQTTClient as _MQTTClient
 from mqtt_as import config as _mqtt_defaults
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SDK = "galaxia-micropython/" + VERSION
 PREFIX = "galaxia/v1/"
 KEEPALIVE_S = 15
@@ -33,6 +34,13 @@ IDENTIFY_MS = 5000
 RENDER_MS = 20
 SCHEDULE_SIZE = 8
 OUTBOX_SIZE = 32
+LOST_MS = 1000  # without a connection for this long, the FMS is gone
+SILENT_MS = 2500  # the FMS tells the time every second; silent for this long, it is gone too
+DEAD_MS = 8000  # and then for this long, the connection is dropped and made again
+CONFIRM_MS = 1500  # how long the FMS has to send an output again on a new connection
+GUARD_MS = 10  # how often the timer looks after the pins of moving parts
+LONGEST_TTL_MS = 3600000
+LONGEST_LIMIT_MS = 86400000
 BLACK = (0, 0, 0)
 DEFAULT_PERIODS = {"blink": 500, "pulse": 1500, "chase": 1000, "rainbow": 3000}
 ANIMATED = ("blink", "pulse", "chase", "rainbow")
@@ -43,6 +51,7 @@ OFFLINE = b'{"online":false}'
 
 _ticks_ms = getattr(time, "ticks_ms", None) or (lambda: int(time.monotonic() * 1000))
 _ticks_diff = getattr(time, "ticks_diff", None) or (lambda a, b: a - b)
+_ticks_add = getattr(time, "ticks_add", None) or (lambda a, b: a + b)
 
 
 async def _sleep_ms(ms):
@@ -84,6 +93,19 @@ def _wlan_info():
     except (AttributeError, OSError, ValueError, TypeError):
         pass
     return info
+
+
+def _reset_reason():
+    """Why the board last started, as docs/devices.md names it, or None. The Pico restarts itself with its watchdog, so
+    there a crash that the watchdog ended looks like a reboot the FMS asked for: that is not reported."""
+    cause = getattr(machine, "reset_cause", None)
+    if cause is None:
+        return None
+    cause = cause()
+    for name, reason in (("PWRON_RESET", "power"), ("WDT_RESET", "watchdog"), ("SOFT_RESET", "software")):
+        if cause == getattr(machine, name, None):
+            return None if reason == "watchdog" and sys.platform == "rp2" else reason
+    return None
 
 
 def _free_heap():
@@ -347,6 +369,7 @@ class Channel:
         self._device = device
         self.id = channel_id
         self.name = name
+        self.job = None
         self._extra = {}
         for key, value in (extra or {}).items():
             if value is not None:
@@ -356,6 +379,8 @@ class Channel:
         entry = {"id": self.id, "dir": self.direction, "type": self.type}
         if self.name:
             entry["name"] = self.name
+        if self.job:
+            entry["job"] = self.job
         entry.update(self._extra)
         return entry
 
@@ -471,6 +496,7 @@ class SafetyStop(Input):
         self._candidate = None
         self._since = 0
         self._pin = None
+        self._open_pin = None
         self._invert = False
 
     @property
@@ -503,7 +529,8 @@ class SafetyStop(Input):
         if self._pin is not None:
             # With the pull-up, a closed contact to ground reads 0: that is safe.
             closed = self._pin.value() == 0
-            self.set(closed != self._invert)
+            contradicts = self._open_pin is not None and self._open_pin.value() == 0
+            self.set(closed != self._invert and not contradicts)
         else:
             self._promote(now)
 
@@ -559,32 +586,181 @@ class Text(Input):
         self._send(str(text), conf)
 
 
+class OutputLimits:
+    """What keeps an output from staying on: a command's time to live, a longest time on and a shortest rest. The same
+    rules as OutputLimits in the Arduino SDK (sdk/arduino/src/GalaxiaGuard.h)."""
+
+    def __init__(self):
+        self.moving = False
+        self.holds = False  # a position, such as a servo's: without the FMS it stays where it is
+        self.max_on_ms = 0  # the longest time on; 0: no limit
+        self.min_off_ms = 0  # the shortest rest after having been on
+        self._armed = False
+        self._off_at = 0  # in ticks_ms, which the timer can read at any moment
+        self._spends = False
+        self._on = False
+        self._spent = False
+        self._on_since = 0
+        self._off_since = None  # None: it has not been on yet
+
+    def restless(self):
+        """A part that must not be switched on again by itself, only by a new command."""
+        return self.moving or self.max_on_ms > 0
+
+    def manifest(self, entry):
+        if self.moving:
+            entry["moving"] = True
+        if self.max_on_ms > 0:
+            entry["max_on_ms"] = self.max_on_ms
+        if self.min_off_ms > 0:
+            entry["min_off_ms"] = self.min_off_ms
+
+    def ask(self, on, ttl, now):
+        """A command to be on or off, with the time the command is good for (0: until the next one). Returns whether the
+        output is to be on."""
+        if not on:
+            if self._on:
+                self._off_since = now
+            self._on = False
+            self._spent = False
+            self._armed = False
+            return False
+        if self.holds:
+            ttl = 0
+        if self._spent:
+            return False  # used up its time: the FMS has to switch it off once first
+        if not self._on:
+            if self._off_since is not None and now - self._off_since < self.min_off_ms:
+                return False
+            self._on = True
+            self._on_since = now
+        # Which comes first: the end of this command, or the longest time on.
+        limited = self.max_on_ms > 0
+        left = max(0, self.max_on_ms - (now - self._on_since)) if limited else 0
+        by_command = ttl > 0 and (not limited or ttl < left)
+        self._armed = False  # the timer must not see half of the change
+        self._off_at = _ticks_add(_ticks_ms(), ttl if by_command else left)
+        self._spends = not by_command
+        self._armed = limited or ttl > 0
+        return True
+
+    def expired(self):
+        """Whether the time is up. Safe to call from the timer."""
+        return self._armed and _ticks_diff(_ticks_ms(), self._off_at) >= 0
+
+    def cut(self, now):
+        """True once, when the time is up: the output is off from now on."""
+        if not self.expired():
+            return False
+        self._armed = False
+        self._on = False
+        self._off_since = now
+        self._spent = self._spends
+        return True
+
+
 class Output(Channel):
+    """Keeps a schedule of commands waiting for their "at" time, and goes to its safe state (off) when the FMS is
+    gone."""
+
     direction = "out"
     ignore_retained = False
+    repeats = True  # shows its last command again when the FMS is heard again
 
     def __init__(self, device, channel_id, name=None, extra=None):
         Channel.__init__(self, device, channel_id, name, extra)
         self._schedule = Schedule(SCHEDULE_SIZE)
+        self.keep_offline = False
+        self.limits = None  # an OutputLimits for what can be switched on and off
+        self._last = None
+        self._safe = False  # it shows the safe state, not what the FMS last asked for
+        self._unconfirmed = False
+
+    def manifest(self):
+        entry = Channel.manifest(self)
+        if self.keep_offline:
+            entry["offline"] = "keep"
+        if self.limits is not None:
+            self.limits.manifest(entry)
+        return entry
+
+    def _restless(self):
+        return self.limits is not None and self.limits.restless()
+
+    def _holds(self):
+        return self.limits is not None and self.limits.holds
 
     def handle(self, payload, retained, field_ms):
         if payload is None:
-            self._schedule.pending = []
-            self.apply(None, None)
+            self._clear()
             return
         if retained and self.ignore_retained:
             return
+        self._unconfirmed = False
         at = _number(payload.get("at"))
         at = int(at) if at is not None else None
         if self._schedule.offer(at, field_ms, payload):
-            self.apply(payload, at)
+            self._use(payload, at)
+
+    def _use(self, payload, at):
+        self._last = payload
+        self._safe = False
+        self.apply(payload, at)
+
+    def _clear(self):
+        self._schedule.pending = []
+        self._unconfirmed = False
+        self._last = None
+        self._safe = False
+        # Nobody wants a part that holds its place to be anywhere: it stays where it is.
+        if not self._holds():
+            self.apply(None, None)
 
     def tick(self, now, field_ms):
         for at, payload in self._schedule.due(field_ms):
-            self.apply(payload, at)
+            self._use(payload, at)
 
     def apply(self, payload, at):
         pass
+
+    def _apply_safe(self):
+        self.apply(None, None)
+
+    # Without the FMS
+
+    def _link_lost(self):
+        """What moves, or may not stay on for long, does not wait to see whether the connection comes back."""
+        if not self._restless() or self._holds():
+            return
+        self._schedule.pending = []
+        self._last = None
+        self._apply_safe()
+
+    def _fms_gone(self):
+        if self.keep_offline:
+            return
+        self._schedule.pending = []
+        self._safe = True
+        self._apply_safe()
+
+    def _fms_back(self):
+        # On a new connection the last command may be out of date ("the field is safe"), so wait for the FMS to repeat
+        # it.
+        if not self._safe or self._unconfirmed:
+            return
+        self._safe = False
+        if self._restless() or not self.repeats:
+            self._last = None
+        self.apply(self._last, None)
+
+    def _drop_unconfirmed(self):
+        if self._unconfirmed:
+            self._clear()
+
+
+def _ttl(payload):
+    ttl = _number(payload.get("ttl"), 0) if payload else 0
+    return int(min(ttl, LONGEST_TTL_MS)) if ttl > 0 else 0
 
 
 class DigitalOut(Output):
@@ -594,15 +770,55 @@ class DigitalOut(Output):
         self.on_change = on_change
         self.active_low = active_low
         self.value = None
+        self.limits = OutputLimits()
+        self.allowed = None  # see Device.only_while
+        self._held = False  # the timer held it back, and tick() has not seen that yet
         self._pin = Pin(pin, Pin.OUT, value=1 if active_low else 0) if pin is not None else None
 
+    def _may_be_on(self):
+        if self.allowed is None:
+            return True
+        try:
+            return bool(self.allowed())
+        except Exception as error:  # an interlock that fails holds the part back
+            print("galaxia: error in an only_while callback:", repr(error))
+            return False
+
+    def _write(self, on):
+        if self._pin is not None:
+            self._pin.value(1 if on != self.active_low else 0)
+
     def apply(self, payload, at):
-        on = bool(payload) and bool(_number(payload.get("v"), 0))
+        now = self._device._now()
+        self._guard(now)  # a command that comes after its time was up is a new one
+        on = bool(payload) and bool(_number(payload.get("v"), 0)) and self._may_be_on()
+        self._set(self.limits.ask(on, _ttl(payload), now))
+
+    def _guard(self, now):
+        stop = self._held or (bool(self.value) and not self._may_be_on())
+        self._held = False
+        if stop:
+            self.limits.ask(False, 0, now)
+        if self.limits.cut(now) or stop:
+            self._set(False)
+
+    def _guard_pin(self):
+        """From the timer: only the pin, and tick() does the rest."""
+        if self.value and not self._may_be_on():
+            self._held = True
+            self._write(False)
+        elif self.limits.expired():
+            self._write(False)
+
+    def _set(self, on):
         if on != self.value:
             self.value = on
-            if self._pin is not None:
-                self._pin.value(1 if on != self.active_low else 0)
+            self._write(on)
             _call(self.on_change, on)
+
+    def tick(self, now, field_ms):
+        Output.tick(self, now, field_ms)
+        self._guard(now)
 
 
 class PwmOut(Output):
@@ -613,20 +829,41 @@ class PwmOut(Output):
         Output.__init__(self, device, channel_id, name, {"unit": unit, "min": min, "max": max})
         self.on_change = on_change
         self.value = None
+        self.limits = OutputLimits()
         self._pwm = None
         if pin is not None:
             self._pwm = PWM(Pin(pin))
             self._pwm.freq(freq)
             self._pwm.duty_u16(0)
 
+    def _write(self, level):
+        if self._pwm is not None:
+            self._pwm.duty_u16(int(level * 65535 + 0.5))
+
     def apply(self, payload, at):
+        now = self._device._now()
+        self._guard(now)
         level = float(_number(payload.get("v"), 0)) if payload else 0.0
         level = 0.0 if level < 0 else 1.0 if level > 1 else level
+        self._set(level if self.limits.ask(level > 0, _ttl(payload), now) else 0.0)
+
+    def _guard(self, now):
+        if self.limits.cut(now):
+            self._set(0.0)
+
+    def _guard_pin(self):
+        if self.limits.expired():
+            self._write(0.0)
+
+    def _set(self, level):
         if level != self.value:
             self.value = level
-            if self._pwm is not None:
-                self._pwm.duty_u16(int(level * 65535 + 0.5))
+            self._write(level)
             _call(self.on_change, level)
+
+    def tick(self, now, field_ms):
+        Output.tick(self, now, field_ms)
+        self._guard(now)
 
 
 class Display(Output):
@@ -655,6 +892,7 @@ class Display(Output):
 class Sound(Output):
     type = "sound"
     ignore_retained = True
+    repeats = False
 
     def __init__(self, device, channel_id, name=None, on_play=None):
         Output.__init__(self, device, channel_id, name)
@@ -676,6 +914,7 @@ class LedStrip(Output):
         self.limit = limit
         self.on_frame = on_frame
         self.command = {"p": "off"}
+        self.offline_look = None
         self.frame = None
         self._identify_until = None
         self._identify_start = 0
@@ -688,6 +927,17 @@ class LedStrip(Output):
         # the command starts to show.
         self.command = payload if payload else {"p": "off"}
         self._render(self._device._now(), self._device._clock.now())
+
+    def when_offline(self, look):
+        """What the strip shows while there is no FMS, also before the first connection: a command as the FMS sends
+        them, such as {"p":"blink","c":["#ff6e00"],"ms":2000,"br":0.4}. Without one it is dark."""
+        self.offline_look = look
+        if not self._device.fms_heard:
+            self._fms_gone()
+        return self
+
+    def _apply_safe(self):
+        self.apply(self.offline_look, None)
 
     def identify(self, now):
         self._identify_start = now
@@ -824,6 +1074,9 @@ class Device:
         self.name = name
         self.fw = fw
         self.board = board if board is not None else _board()
+        self.kind = None  # what it is, such as "stack-light" (see docs/devices.md)
+        self.place = None  # where it stands: "R1" to "B3", "red", "blue" or "field"
+        self.ota = False  # set it only if the program handles the update command (on_command)
         self._now = _Monotonic()
         self._clock = FieldClock(self._now)
         self._channels = []
@@ -835,6 +1088,18 @@ class Device:
         self._client = None
         self._connected = False
         self._approved = False
+        self._pending = False
+        # Whether the FMS is there. _gone starts true: outputs show their safe state until the first connection.
+        self._gone = True
+        self._lost_at = 0
+        self._heard_at = 0
+        self._next_drop = 0
+        self._confirm_at = None
+        self._battery = None
+        self._update = None
+        self._reset = _reset_reason()
+        self._guarded = []
+        self._guard_timer = None
         self._seq = 0
         self._hb_seq = 0
         self._outbox = []
@@ -898,13 +1163,18 @@ class Device:
     def text(self, channel_id, name=None):
         return self._add(Text(self, channel_id, name))
 
-    def safety_stop(self, channel_id, pin=None, name=None, pull="up", invert=False, recover_ms=50):
+    def safety_stop(self, channel_id, pin=None, name=None, pull="up", invert=False, recover_ms=50,
+                    open_pin=None):
         """A normally-closed stop circuit. With a pin, wire the contact between the pin and ground: closed reads
-        safe (1), open (pressed, or a broken wire) reads stop (0). Without a pin, call set(safe) yourself."""
+        safe (1), open (pressed, or a broken wire) reads stop (0). Without a pin, call set(safe) yourself.
+        For a button with a second, normally-open contact, wire that one between open_pin and ground: both closed (a
+        contact that is stuck, or wires that touch) is a stop too."""
         channel = SafetyStop(self, channel_id, name, recover_ms)
         if pin is not None:
             channel._pin = _input_pin(pin, pull)
             channel._invert = invert
+            if open_pin is not None:
+                channel._open_pin = _input_pin(open_pin, pull)
         return self._add(channel)
 
     def digital_out(self, channel_id, pin=None, name=None, on_change=None, active_low=False):
@@ -925,6 +1195,70 @@ class Device:
 
     def sound(self, channel_id, name=None, on_play=None):
         return self._add(Sound(self, channel_id, name, on_play))
+
+    # What the outputs may do
+
+    def _find(self, channel_id, kind, what):
+        for channel in self._channels:
+            if channel.id == channel_id:
+                if not isinstance(channel, kind):
+                    raise ValueError(channel_id + " is not " + what)
+                return channel
+        raise ValueError("there is no channel " + repr(channel_id))
+
+    def _limited(self, channel_id):
+        return self._find(channel_id, (DigitalOut, PwmOut), "a digital, relay or pwm output")
+
+    def job(self, channel_id, job):
+        """What a channel is for, such as "count" or "lamp" (see docs/devices.md)."""
+        self._find(channel_id, Channel, "a channel").job = job
+
+    def moving(self, channel_id):
+        """The output moves something (a motor, a solenoid). It goes off as soon as the connection is lost, and when the
+        FMS stops repeating its command."""
+        channel = self._limited(channel_id)
+        channel.limits.moving = True
+        channel.keep_offline = channel.limits.holds
+
+    def holds_place(self, channel_id):
+        """A moving part that goes to a position and stays there, such as a servo. Without the FMS it does not move."""
+        channel = self._limited(channel_id)
+        channel.limits.moving = True
+        channel.limits.holds = True
+        channel.keep_offline = True
+
+    def on_limits(self, channel_id, max_on_ms=0, min_off_ms=0):
+        """The longest time the output may be on (0: no limit; at most a day), after which the FMS has to switch it off
+        before it goes on again, and the shortest rest in between."""
+        channel = self._limited(channel_id)
+        channel.limits.max_on_ms = min(int(max_on_ms), LONGEST_LIMIT_MS)
+        channel.limits.min_off_ms = int(min_off_ms)
+        if max_on_ms > 0:
+            channel.keep_offline = False
+
+    def keep_when_offline(self, channel_id):
+        """Every output goes off about a second after the FMS is gone. A lamp may keep its last command instead."""
+        channel = self._find(channel_id, Output, "an output")
+        if channel._restless() and not channel._holds():
+            raise ValueError(channel_id + " moves or may not stay on, so it cannot keep its command without the FMS")
+        channel.keep_offline = True
+
+    def only_while(self, channel_id, allowed):
+        """The output is on only while allowed() returns True, whatever the FMS says. It is asked before switching on
+        and every few ms while on, also from a timer: keep it short, such as reading a pin. Once it was held back,
+        the output waits for a new command."""
+        self._find(channel_id, DigitalOut, "a digital or relay output").allowed = allowed
+
+    # Status
+
+    def battery(self, percent):
+        """The battery's charge, 0 to 100, for the Devices page. None: no battery."""
+        self._battery = None if percent is None else max(0, min(100, int(percent + 0.5)))
+
+    def update_status(self, text):
+        """How an update is going, such as "37%" or "failed: no space". Sent at once; None when there is none."""
+        self._update = text or None
+        self._next_status = self._now()
 
     def on_field_state(self, callback):
         self._field_callbacks.append(callback)
@@ -949,6 +1283,11 @@ class Device:
         return self._approved
 
     @property
+    def fms_heard(self):
+        """True while the FMS is really heard, and not only the connection still open."""
+        return not self._gone
+
+    @property
     def field_state(self):
         return self._field_state
 
@@ -971,6 +1310,12 @@ class Device:
         manifest["sdk"] = SDK
         if self.board:
             manifest["board"] = self.board
+        if self.kind:
+            manifest["kind"] = self.kind
+        if self.place:
+            manifest["place"] = self.place
+        if self.ota:
+            manifest["ota"] = True
         manifest["channels"] = [channel.manifest() for channel in self._channels]
         return manifest
 
@@ -980,6 +1325,12 @@ class Device:
         heap = _free_heap()
         if heap is not None:
             status["heap"] = heap
+        if self._battery is not None:
+            status["batt"] = self._battery
+        if self._reset is not None:
+            status["reset"] = self._reset
+        if self._update:
+            status["update"] = self._update
         return status
 
     # Running
@@ -1017,6 +1368,7 @@ class Device:
         config["queue_len"] = 16
         self._client = _Client(config)
         self._client.on_refused = self._refused
+        self._start_guard()
         asyncio.create_task(self._connect_with_backoff())
         asyncio.create_task(self._up_events())
         asyncio.create_task(self._down_events())
@@ -1035,6 +1387,23 @@ class Device:
                     print("galaxia: cannot reach the FMS yet:", repr(error))
             await _sleep_ms(delay + (self._now() % 500))
             delay = min(delay * 2, 30000)
+
+    def _start_guard(self):
+        """The limits hold also while the program is busy: a timer switches the pins of limited parts off by itself."""
+        for channel in self._channels:
+            if isinstance(channel, (DigitalOut, PwmOut)):
+                if channel._restless() or getattr(channel, "allowed", None) is not None:
+                    self._guarded.append(channel)
+        if not self._guarded:
+            return
+        try:
+            self._guard_timer = machine.Timer(period=GUARD_MS, mode=machine.Timer.PERIODIC, callback=self._guard_pins)
+        except (AttributeError, TypeError, ValueError, OSError) as error:
+            print("galaxia: no timer to look after the moving parts, so keep the program from blocking:", repr(error))
+
+    def _guard_pins(self, _timer):
+        for channel in self._guarded:
+            channel._guard_pin()
 
     def _refused(self, code):
         """The broker refused the connection: 2 (id invalid or reserved), 4 (wrong token) or 5 (blocked)."""
@@ -1072,6 +1441,12 @@ class Device:
         client = self._client
         self._connected = True
         self._approved = False
+        self._pending = False
+        self._heard_at = self._now()
+        self._next_drop = self._heard_at + DEAD_MS
+        for channel in self._channels:
+            if isinstance(channel, Output):
+                channel._unconfirmed = True
         self._outbox = []
         self.refusal = None
         await client.publish(self._topic("manifest"), _dumps(self.manifest()), True, 0)
@@ -1092,11 +1467,13 @@ class Device:
             self._subscribe_task = asyncio.create_task(self._subscribe_outputs())
         else:
             self._next_resubscribe = self._probe_after
+            self._pending = True
         print("galaxia: connected to the FMS as", self.id)
 
     def _on_down(self):
         self._connected = False
         self._approved = False
+        self._link_lost()
         self._outbox = []
         # A publish that was waiting for the connection must not go out late (a start button pressed during an
         # outage, say), so the tasks that publish are cancelled; the inputs are sent again after reconnecting.
@@ -1122,9 +1499,57 @@ class Device:
             await client.subscribe(self._topic("cmd"), 0)
         self._subscribe_task = None
         if client.refused:
+            self._pending = True
             print("galaxia: waiting for approval on the FMS Devices page")
             return
+        self._pending = False
         self._approved = True
+        self._confirm_at = self._now() + CONFIRM_MS
+
+    # Without the FMS
+
+    def _link_lost(self):
+        self._lost_at = self._now()
+        self._confirm_at = None
+        for channel in self._channels:
+            if isinstance(channel, Output):
+                channel._link_lost()
+                if self._gone and channel._last is not None:
+                    channel._fms_gone()  # it may show a command that came while the FMS did not tell the time
+
+    def _set_gone(self, gone):
+        if gone == self._gone:
+            return
+        self._gone = gone
+        for channel in self._channels:
+            if isinstance(channel, Output):
+                if gone:
+                    channel._fms_gone()
+                else:
+                    channel._fms_back()
+
+    def _watch_fms(self, now):
+        """Notices that the FMS is gone, and that it is back. A connection can stay open for many seconds after the FMS
+        computer went to sleep or a cable was pulled, so what counts is whether the FMS still tells the time."""
+        silent = now - self._heard_at > SILENT_MS
+        if self._connected and self._approved:
+            self._set_gone(silent)
+        elif self._connected and (self._pending or silent):
+            # A device that waits for approval gets no outputs, so for them there is no FMS yet.
+            self._set_gone(True)
+        else:
+            self._set_gone(self._gone or now - self._lost_at >= LOST_MS)
+        # Outputs the FMS no longer wants are not mentioned on a new connection, so those it does not send again go
+        # off.
+        if self._confirm_at is not None and now >= self._confirm_at and not self._gone:
+            self._confirm_at = None
+            for channel in self._channels:
+                if isinstance(channel, Output):
+                    channel._drop_unconfirmed()
+        if self._connected and now - self._heard_at > DEAD_MS and now >= self._next_drop:
+            self._next_drop = now + DEAD_MS
+            print("galaxia: nothing heard from the FMS for", DEAD_MS // 1000, "s")
+            self._client._reconnect()  # what mqtt_as does itself when it finds the connection broken
 
     async def _sender(self):
         client = self._client
@@ -1174,6 +1599,7 @@ class Device:
         for channel in self._channels:
             channel.tick(now, field_ms)
         self._tick_identify(now)
+        self._watch_fms(now)
         if not self._connected:
             return
         if now >= self._next_status:
@@ -1202,6 +1628,7 @@ class Device:
             if not isinstance(payload, dict):
                 return
         if topic.startswith(PREFIX + "field/"):
+            self._heard_at = self._now()
             self._field_message(topic[len(PREFIX) + 6:], payload)
             return
         out = self._topic("out/")
@@ -1266,6 +1693,8 @@ class Device:
 
     async def _reboot(self):
         print("galaxia: restarting, as the FMS asked")
+        self._link_lost()
+        self._set_gone(True)
         try:
             await self._client.publish(self._topic("status"), OFFLINE, True, 0)
             await self._client.disconnect()

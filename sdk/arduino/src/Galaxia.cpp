@@ -478,7 +478,20 @@ void DigitalOutChannel::write(bool on) {
   if (pin >= 0) digitalWrite(pin, (on != activeLow) ? HIGH : LOW);
 }
 
+// Takes note of what guard() switched off, before anything else changes the output.
+void DigitalOutChannel::settle(uint32_t now) {
+  bool stop = on_ && (held_ || (allowed && !allowed()));
+  held_ = false;
+  if (stop) limits_.ask(false, 0, now);
+  if (!limits_.cut(now) && !stop) return;
+  write(false);
+  if (!on_) return;
+  on_ = false;
+  if (handler) handler(false);
+}
+
 void DigitalOutChannel::apply(const OnOff& command, bool, int64_t) {
+  settle(millis());
   bool on = limits_.ask(command.on && (!allowed || allowed()), command.ttl, millis());
   if (applied_ && on == on_) return;
   applied_ = true;
@@ -488,18 +501,13 @@ void DigitalOutChannel::apply(const OnOff& command, bool, int64_t) {
 }
 
 void DigitalOutChannel::guard(uint32_t now) {
-  if (limits_.expired(now) || (on_ && allowed && !allowed())) write(false);
+  if (on_ && allowed && !allowed()) held_ = true;
+  if (held_ || limits_.expired(now)) write(false);
 }
 
 void DigitalOutChannel::tick(uint32_t now) {
   OutputChannel<OnOff>::tick(now);
-  bool stop = on_ && allowed && !allowed();
-  if (stop) limits_.ask(false, 0, now);
-  if (!limits_.cut(now) && !stop) return;
-  write(false);
-  if (!on_) return;
-  on_ = false;
-  if (handler) handler(false);
+  settle(now);
 }
 
 PwmChannel::PwmChannel(GalaxiaDevice* device, const char* id, const char* name)
@@ -524,7 +532,16 @@ void PwmChannel::write(float level) {
   if (pin >= 0) ledcWrite(pin, (uint32_t)(level * 1023 + 0.5f));
 }
 
+void PwmChannel::settle(uint32_t now) {
+  if (!limits_.cut(now)) return;
+  write(0);
+  if (level_ <= 0) return;
+  level_ = 0;
+  if (handler) handler(0);
+}
+
 void PwmChannel::apply(const Level& command, bool, int64_t) {
+  settle(millis());
   float level = limits_.ask(command.level > 0, command.ttl, millis()) ? command.level : 0;
   if (level == level_) return;
   level_ = level;
@@ -538,11 +555,7 @@ void PwmChannel::guard(uint32_t now) {
 
 void PwmChannel::tick(uint32_t now) {
   OutputChannel<Level>::tick(now);
-  if (!limits_.cut(now)) return;
-  write(0);
-  if (level_ <= 0) return;
-  level_ = 0;
-  if (handler) handler(0);
+  settle(now);
 }
 
 DisplayChannel::DisplayChannel(GalaxiaDevice* device, const char* id, const char* name)
@@ -998,7 +1011,10 @@ void GalaxiaDevice::watchFms(uint32_t now) {
     lost_ = true;
     lostAt_ = now;
     confirming_ = false;
-    for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->linkLost();
+    for (uint8_t i = 0; i < channelCount_; i++) {
+      channels_[i]->linkLost();
+      if (gone_) channels_[i]->fmsGone();  // again, for what came in after a silence
+    }
   } else if (up && lost_) {
     lost_ = false;
     heardAt_ = now;
@@ -1016,7 +1032,8 @@ void GalaxiaDevice::watchFms(uint32_t now) {
     }
   }
   // Outputs the FMS no longer wants are not mentioned on a new connection, so those it does not send again go off.
-  if (confirming_ && after(now, confirmAt_)) {
+  // A device that still waits for approval is sent nothing at all, so it goes on showing that it waits.
+  if (confirming_ && !gone_ && after(now, confirmAt_)) {
     confirming_ = false;
     for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->dropUnconfirmed();
   }

@@ -61,8 +61,14 @@ func (stream *videoStream) send(piece []byte) {
 		select {
 		case pieces <- piece:
 		default:
-			// A gap would break the video, so this one has to begin again.
+			// A gap would break the video, so this one has to begin again, at now: what still waits for it is old.
 			delete(stream.watchers, pieces)
+			for range len(pieces) {
+				select {
+				case <-pieces:
+				default:
+				}
+			}
 			close(pieces)
 		}
 	}

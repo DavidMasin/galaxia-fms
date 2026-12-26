@@ -3252,5 +3252,7 @@ kills it and goes back to the version from before (`pi/test_install.sh`). A Wind
 the whole program there (`test_start.ps1`). A Pi's card can be protected (`pi/check.sh protect`, Raspberry Pi OS' own
 overlayroot), so that a pulled plug finds nothing half written; the settings are kept on its first partition.
 `TestBadDay` breaks the network and the receiver in every way at once. It showed that the video waited for a connection
-that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds.
+that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
+the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
+now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
 Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.

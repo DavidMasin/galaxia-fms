@@ -3877,6 +3877,15 @@ presses. How it works: `docs/running-matches.md`.
 **Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
 **Not checked:** the real field, its access point and switch, real tablets and station screens.
 
+**Later the same night:** what happens when a tablet's Wi-Fi drops in a match, tried in Chromium through a proxy that
+goes silent. The tablet used to notice late, lose the presses, and come back as a second panel that had not committed.
+Now it notices within about five seconds, keeps score presses and new fouls, and sends each once when it is back in the
+same phase; otherwise it names them. The station screens say what the drive team waits for, and fit screens that are not
+1080 pixels high.
+
+**Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
+corrections and commits are never sent late.
+
 ## 2026-12-27, night: The apps say what is wrong and what to do
 
 The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it

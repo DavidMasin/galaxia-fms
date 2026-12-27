@@ -120,6 +120,13 @@ const handleMatchLoad = function (data) {
 const handleMatchTime = function (data) {
   lastMatchTime = data;
   DisplayShared.handleMatchTime(data);
+  $("#matchWait").text(matchWaitTexts[matchStates[data.MatchState]] || "");
+};
+
+// What the audience waits for while no match runs, shown beside the match's name.
+const matchWaitTexts = {
+  PRE_MATCH: " \u00b7 Starting soon",
+  POST_MATCH: " \u00b7 Score being checked",
 };
 
 // Handles a websocket message to update the match score.

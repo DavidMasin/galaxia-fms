@@ -3933,3 +3933,15 @@ guarded computer, the commands for the next match, and the check against pages o
 measure when an order arrives, so a stop that waits for the next regular packet fails.
 **Checked:** every step was seen failing with its feature broken; the list is in the pull request. **Not checked:** Windows, a real
 switch, access point, radio or robot, a real browser, and the iPhone app.
+
+## 2026-12-27: One handbook for a field evening
+
+`docs/handbook.md` goes from installing the two computers to an evening of matches and closing up, in simple words. The FMS shows
+it under **Handbook**, without a login and without internet: the page and its pictures are in the program (`web/handbook.go`,
+`docs/docs.go`; goldmark turns the Markdown into HTML).
+
+**Decided:** it describes main; a table at the end says what each open pull request changes, and whoever merges one moves its
+line into the text. The other guides are links to GitHub, so they need internet.
+
+**Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
+Windows' own questions, a real radio.

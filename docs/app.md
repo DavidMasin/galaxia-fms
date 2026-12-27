@@ -90,6 +90,10 @@ so `modules/field-link` makes the connections: a small native module that compar
 code. The app never falls back to plain HTTP with a password or token. It uses plain HTTP only to ask an address without
 HTTPS what is there, and for a Galaxia from before accounts, where there is nothing to hide.
 
+`modules/field-link` speaks HTTP over iOS's Network.framework itself. `URLSession`, the usual way, asks iOS's certificate
+service about every new connection, and while that service updates its lists (seen for minutes on new simulators) nothing
+gets through, stops included. The FMS's own pages in the app still go through that service.
+
 The app keeps no cache of what it loads, as iOS would write the token beside it (`app/plugins/with-no-url-cache.js`),
 and the FMS's pages open without keeping their sign-in on the phone.
 Another field that got the address sees no request, as the phone checks the certificate before it sends anything. In a

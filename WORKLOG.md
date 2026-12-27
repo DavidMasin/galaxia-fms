@@ -3560,3 +3560,5 @@ no other, for requests, websockets and the FMS's pages it shows, through a nativ
 - Browsers cannot know the certificate, so they warn. The login page offers the HTTPS address and does not force it.
 - The key is not in the database, whose backups are passed around, but in `secrets`, named after the field's id.
 - After a typed address the password field says that the check code is still to be compared, until a code is scanned.
+- The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
+  certificate service, which stood still for three minutes on a new simulator.

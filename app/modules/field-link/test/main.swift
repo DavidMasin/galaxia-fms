@@ -6,6 +6,7 @@ let host = CommandLine.arguments[1] // Galaxia, with HTTPS.
 let hash = CommandLine.arguments[2]
 let plainHost = CommandLine.arguments[3] // Something that only speaks HTTP.
 let silentHost = CommandLine.arguments[4] // Something that takes connections and says nothing.
+let forgetfulHost = CommandLine.arguments[5] // Has the field's certificate, and drops a connection at its second request.
 let wrongHash = String(repeating: "A", count: 43)
 let queue = DispatchQueue(label: "test")
 var failed = 0
@@ -26,12 +27,28 @@ func ask(_ host: String, _ timeout: TimeInterval = 4) -> Result<String, LinkErro
   wait { askCertificate(host: host, timeout: timeout, done: $0) }
 }
 
-func get(_ link: PinnedLink, _ host: String, _ path: String = "/api/v1/field", timeout: TimeInterval = 4)
-  -> Result<LinkAnswer, LinkError>? {
+func request(
+  _ link: PinnedLink, _ host: String, _ method: String, _ path: String, headers: [String: String] = [:],
+  body: String? = nil, timeout: TimeInterval = 4
+) -> Result<LinkAnswer, LinkError>? {
   wait { done in
     queue.async {
-      link.request(url: fieldAddress("https", host, path)!, method: "GET", headers: [:], body: nil, timeout: timeout, done: done)
+      link.request(
+        url: fieldAddress("https", host, path)!, method: method, headers: headers, body: body, timeout: timeout, done: done)
     }
+  }
+}
+
+func get(_ link: PinnedLink, _ host: String, _ path: String = "/api/v1/field", timeout: TimeInterval = 4)
+  -> Result<LinkAnswer, LinkError>? {
+  request(link, host, "GET", path, timeout: timeout)
+}
+
+func text(_ result: Result<LinkAnswer, LinkError>?) -> String {
+  switch result {
+  case .success(let answer)?: return String(decoding: answer.body, as: UTF8.self)
+  case .failure(let error)?: return error.rawValue
+  case nil: return "nothing"
   }
 }
 
@@ -41,6 +58,7 @@ func seconds(_ work: () -> Void) -> Double {
   return Date().timeIntervalSince(start)
 }
 
+checkReader()
 check("a computer shows its certificate", ask(host) == .success(hash))
 var answer: Result<String, LinkError>?
 var took = seconds { answer = ask(plainHost) }
@@ -70,6 +88,36 @@ if case .failure(.otherCertificate)? = get(wrong, host) {
 } else {
   check("the wrong one is still refused after that", false)
 }
+let page = text(get(right, host, "/api/v1/openapi.yaml"))
+check("a long answer comes whole", page.count > 50000 && page.hasPrefix("openapi"), page.count)
+let json = ["Content-Type": "application/json"]
+let login = request(right, host, "POST", "/api/v1/auth/login", headers: json, body: #"{"username": "nobody", "password": "ä"}"#)
+if case .success(let answer)? = login {
+  check("a body is sent", (400..<500).contains(answer.status) && text(login).contains("error"), text(login))
+} else {
+  check("a body is sent", false, text(login))
+}
+check("a header cannot hold another", text(request(right, host, "GET", "/", headers: ["A": "b\r\nC: d"])) == "ERR_BAD_ADDRESS")
+check("a first connection", text(get(right, forgetfulHost)) == "1")
+check("a question goes out again if an idle connection was dropped", text(get(right, forgetfulHost)) == "2")
+check("a command does not", text(request(right, forgetfulHost, "POST", "/", body: "{}")) == "ERR_NO_ANSWER")
+check("and the next request has a new connection", text(get(right, forgetfulHost)) == "3")
+let many = DispatchGroup()
+var good = 0
+queue.async {
+  for _ in 0..<12 {
+    many.enter()
+    right.request(
+      url: fieldAddress("https", host, "/api/v1/field")!, method: "GET", headers: [:], body: nil, timeout: 8
+    ) { result in
+      good += text(result).contains("id") ? 1 : 0
+      many.leave()
+    }
+  }
+}
+queue.sync {}
+_ = many.wait(timeout: .now() + 10)
+check("many requests at once", queue.sync { good } == 12)
 var silent: Result<LinkAnswer, LinkError>?
 took = seconds { silent = get(right, silentHost, timeout: 1) }
 if case .failure(.noAnswer)? = silent {

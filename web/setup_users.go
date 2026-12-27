@@ -272,6 +272,9 @@ func (web *Web) userChangePostHandler(w http.ResponseWriter, r *http.Request) {
 		web.usersError(w, r, err)
 		return
 	}
+	if changed.Role == model.RoleAdmin {
+		changed.Withheld = nil
+	}
 	who := web.requestIdentity(r)
 	err = web.changeUser(user, &changed)
 	web.auditFrom(r, who, "accounts.change", describeAccountChange(user, &changed), err)
@@ -294,6 +297,9 @@ func (web *Web) userApprovePostHandler(w http.ResponseWriter, r *http.Request) {
 	if changed.Role, changed.Team, changed.Extra, err = accessFromForm(r); err != nil {
 		web.usersError(w, r, err)
 		return
+	}
+	if changed.Role == model.RoleAdmin {
+		changed.Withheld = nil
 	}
 	who := web.requestIdentity(r)
 	err = web.changeUser(user, &changed)

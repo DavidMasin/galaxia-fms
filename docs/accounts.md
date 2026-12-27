@@ -40,7 +40,9 @@ beside its program, put a token in the field app's Setup instead.
 | Team | Join the practice queue; stop and reach its own robot |
 | Viewer | Watch |
 
-An admin can add single permissions to one account. `model/permission.go` is the list that decides.
+An admin can add single permissions to one account, or take single ones of its role away, on Setup → Who can reach what
+([access.md](access.md)). `model/permission.go` is the list that decides. The internet, the shared folder and the field's
+computers are decided for each device instead.
 
 A phone on Wi-Fi is never the only emergency stop: keep a wired button or the driver stations' own stop at hand.
 

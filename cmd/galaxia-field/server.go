@@ -105,6 +105,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("GET /api/access/overview", s.local(s.accessOverviewHandler))
+	mux.HandleFunc("PUT /api/access/device/{mac}", s.local(s.accessDeviceHandler))
+	mux.HandleFunc("PUT /api/access/asking/{key}", s.local(s.accessAskingHandler))
 	mux.HandleFunc("GET /api/match", s.matchHandler)
 	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
 	mux.HandleFunc("GET /api/computers", s.local(s.computersHandler))
@@ -925,6 +928,32 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	s.saveNetwork(w, r)
 }
 
+// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer.
+func (s *server) accessOverviewHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.AccessOverview(ctx))
+}
+
+// accessDeviceHandler changes what one device may do, and says what changed, for Galaxia's activity log.
+func (s *server) accessDeviceHandler(w http.ResponseWriter, r *http.Request) {
+	var change fieldctl.AccessChange
+	if err := readJson(r, &change); err != nil {
+		writeError(w, http.StatusBadRequest, "the change does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	overview, said, err := s.controller.ChangeAccess(ctx, r.PathValue("mac"), change)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+}
+
 func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	if err := s.profile.Save(); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -933,6 +962,25 @@ func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
+}
+
+// accessAskingHandler lets the guard of another computer in, or takes it off the list.
+func (s *server) accessAskingHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ LetIn bool }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	overview, said, err := s.controller.AnswerGuard(ctx, r.PathValue("key"), request.LetIn)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
 }
 
 // guardReportHandler answers the guard of another computer (package guard), which signs what it says.

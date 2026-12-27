@@ -1,0 +1,42 @@
+/* The page Who can reach what. A line is a row of a table on a computer; on a phone it is the name with what it reaches
+   under it, so that nothing goes past the side. */
+
+.access-search { max-width: 22rem; }
+.access-head, .access-line { display: grid; align-items: center; gap: 0 var(--gx-s3); width: 100%;
+  grid-template-columns: minmax(11rem, 1.7fr) repeat(var(--columns), minmax(0, 1fr)); }
+.access-head { padding: var(--gx-s1) var(--gx-s2); font-size: var(--gx-t-small); color: var(--gx-muted); }
+.access-line { min-height: 3.25rem; padding: var(--gx-s2); text-align: left; color: inherit; background: none; border: 0;
+  border-top: 1px solid var(--gx-line); }
+button.access-line:hover { background: var(--gx-panel-2); }
+button.access-line:focus-visible { outline: 2px solid var(--gx-brand); outline-offset: -2px; }
+.access-who { min-width: 0; overflow-wrap: anywhere; }
+.access-who small, .access-off { color: var(--gx-muted); }
+.access-who small { display: block; }
+.access-cell { display: flex; align-items: baseline; gap: 0.35rem; min-width: 0; font-size: var(--gx-t-small);
+  overflow-wrap: anywhere; }
+.access-cell .bi { flex: none; }
+.access-label { display: none; }
+.access-yes .bi { color: var(--gx-green); }
+.access-no { color: var(--gx-faint); }
+.access-open .bi { color: var(--gx-amber); }
+.access-asks .bi { color: var(--gx-brand-text); }
+.access-more summary { cursor: pointer; padding: var(--gx-s3) var(--gx-s2); border-top: 1px solid var(--gx-line); }
+
+@media (max-width: 991px) {
+  .access-head { display: none; }
+  .access-line { display: flex; flex-wrap: wrap; gap: var(--gx-s1) var(--gx-s3); }
+  .access-who { flex: 1 0 100%; }
+  .access-label { display: inline; }
+  .access-value { display: none; }
+  .access-line .access-quiet { display: none; }
+}
+
+#panel { --bs-offcanvas-width: min(27rem, 100vw); }
+.access-presets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gx-s2); }
+.access-presets .btn { min-height: 2.75rem; }
+.access-choice { padding: var(--gx-s3) 0; border-top: 1px solid var(--gx-line); }
+.access-choice .form-select, .access-choice .form-control { min-height: 2.75rem; }
+.access-choice .form-switch { min-height: 1.75rem; }
+.access-said { min-height: 2.75rem; padding: var(--gx-s2) var(--gx-s4); border-top: 1px solid var(--gx-line);
+  color: var(--gx-muted); }
+.access-said.failed { color: var(--gx-red); }

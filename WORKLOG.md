@@ -3804,6 +3804,18 @@ results of a long event held the arena loop for seconds. **For later:** work tha
 under the arena's lock (`web/arena_lock.go`); `The arena was held` in the log names who did it.
 
 **Checked** with the rehearsal, simulated driver stations and boards. **Not checked:** the real field, Windows.
+
+## 2026-12-27, night: Who can reach what
+
+David wants it to be easy to say who can have access to what, also between computers. Setup, "Who can reach what" has every
+person, computer, phone and device with what each reaches, and changes it with a press. How it works: `docs/access.md`.
+
+**Decided:** no new store: people stay accounts, devices stay the field app's rules, and the rules there are taken over.
+Single permissions can be taken from an account, but never watching or stopping. Being an admin or changing the field's
+mode without signing in is not newly given to a device. What cannot be blocked is called "Not blocked".
+**Checked** in a browser at computer and phone width against the simulated field, with a played guard.
+**Not checked:** the real field, its switch and its computers.
+
 ## 2026-12-27: Which computers can open which
 
 David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one

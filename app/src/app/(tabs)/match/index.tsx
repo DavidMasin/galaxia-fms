@@ -103,6 +103,12 @@ export default function MatchScreen() {
 
       <List>
         {mayRun && (
+          <Row
+            title={t.titles.match.practice} icon="play" iconTone="brand" detail={t.practice.detail} testID="match.practice"
+            onPress={() => router.push('/match/practice')}
+          />
+        )}
+        {mayRun && (
           <Row title={t.titles.match.load} icon="list" testID="match.load" onPress={() => router.push('/match/load')} />
         )}
         {mayRun && (

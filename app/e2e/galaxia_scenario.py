@@ -817,3 +817,7 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
              still_stop_sheet, failed_stops, slow_after_a_break, steady_then_silent, stop_at_another_access_point,
              quiet_then_stop, connection, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets,
              wrong_passwords]
+
+import more_scenarios  # noqa: E402  It uses the names above.
+
+SCENARIOS += more_scenarios.SCENARIOS

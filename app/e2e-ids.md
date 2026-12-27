@@ -5,32 +5,41 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | File | Screen | IDs |
 |---|---|---|
 | `app/(tabs)/event/alliances.tsx` | `screen.alliances` | `alliances.bracket`, `alliances.selection` |
+| `app/(tabs)/event/correct/[id].tsx` | `screen.correct` | `correct.before`, `correct.error`, `correct.foul.<alliance>.<type>`, `correct.foul.<id>.remove`, `correct.page`, `correct.problem`, `correct.save`, `correct.score`, `correct.startOver`, and those of `components/score-controls.tsx` |
 | `app/(tabs)/event/index.tsx` | `screen.event` | `event.alliances`, `event.last`, `event.logs`, `event.matches`, `event.queue`, `event.rankings`, `event.review`, `event.teams` |
-| `app/(tabs)/event/logs.tsx` | `screen.logs` | `logs.open`, `logs.team` |
-| `app/(tabs)/event/match/[id].tsx` | `screen.matchDetail` | `matchDetail.show` |
+| `app/(tabs)/event/logs.tsx` | `screen.logs` | `log.<station>.<team>`, `logs.day.<now, today, yesterday>`, `logs.none`, `logs.open`, `logs.team` |
+| `app/(tabs)/event/match/[id].tsx` | `screen.matchDetail` | `matchDetail.correct`, `matchDetail.log.<station>`, `matchDetail.show` |
 | `app/(tabs)/event/matches.tsx` | `screen.matches` |  |
 | `app/(tabs)/event/queue.tsx` | `screen.queue` | `queue.<TeamId>`, `queue.error`, `queue.join`, `queue.make`, `queue.note`, `queue.team` |
 | `app/(tabs)/event/rankings.tsx` | `screen.rankings` | `rank.<team>` |
-| `app/(tabs)/event/robot.tsx` | `screen.robotLog` |  |
-| `app/(tabs)/event/team/[id].tsx` | `screen.team`, `screen.team.edit` | `team.<key>`, `team.delete`, `team.edit`, `team.save` |
+| `app/(tabs)/event/robot.tsx` | `screen.robotLog` | `robot.verdict` |
+| `components/robot-chart.tsx` |  | `robot.chart`, `robot.chart.value` |
+| `app/(tabs)/event/review.tsx` | `screen.review` |  |
+| `app/(tabs)/event/team/[id].tsx` | `screen.team`, `screen.team.edit` | `team.<key>`, `team.delete`, `team.edit`, `team.logs`, `team.save` |
 | `app/(tabs)/event/teams.tsx` | `screen.teams` | `team.<id>`, `teams.add`, `teams.search` |
 | `app/(tabs)/field/[station].tsx` | `screen.station` | `station.bypass`, `station.release`, `station.stop` |
 | `app/(tabs)/field/index.tsx` | `screen.home` | `home.cameras`, `home.clearFaults`, `home.devices`, `home.fieldStop`, `home.mode`, `home.notReady`, `home.ready`, `home.stations`, `home.stopNote`, `home.stopNote.ok`, `station.<id>` |
 | `app/(tabs)/match/displays.tsx` | `screen.match.displays` | `displays.audience`, `displays.stations` |
-| `app/(tabs)/match/index.tsx` | `screen.match` | `match.commit`, `match.discard`, `match.displays`, `match.endTimeout`, `match.error`, `match.load`, `match.logs`, `match.notReady`, `match.signalReset`, `match.signalVolunteers`, `match.start`, `match.teams`, `match.timeout` |
-| `app/(tabs)/match/load.tsx` | `screen.match.load` | `match.loadTest` |
+| `app/(tabs)/match/index.tsx` | `screen.match` | `match.commit`, `match.discard`, `match.displays`, `match.endTimeout`, `match.error`, `match.load`, `match.logs`, `match.notReady`, `match.practice`, `match.signalReset`, `match.signalVolunteers`, `match.start`, `match.teams`, `match.timeout` |
+| `app/(tabs)/match/load.tsx` | `screen.match.load` | `load.notNow`, `match.loadTest` |
+| `app/(tabs)/match/practice.tsx` | `screen.match.practice` | `practice.<station>`, `practice.clear`, `practice.error`, `practice.load`, `practice.notNow`, `practice.twice` |
 | `app/(tabs)/match/teams.tsx` | `screen.match.teams` | `teams.<station>`, `teams.error`, `teams.save` |
 | `app/(tabs)/match/timeout.tsx` | `screen.match.timeout` | `timeout.minutes`, `timeout.preset`, `timeout.start` |
 | `app/(tabs)/more/about.tsx` | `screen.about` |  |
 | `app/(tabs)/more/account.tsx` | `screen.account` | `account.current`, `account.error`, `account.name`, `account.password`, `account.saveName`, `account.savePassword`, `account.signOut` |
-| `app/(tabs)/more/accounts/[id].tsx` | `screen.accountEdit` | `accountEdit.approve`, `accountEdit.delete`, `accountEdit.disable`, `accountEdit.error`, `accountEdit.name`, `accountEdit.password`, `accountEdit.role`, `accountEdit.save`, `accountEdit.team`, `accountEdit.username` |
+| `app/(tabs)/more/accounts/[id].tsx` | `screen.accountEdit` | `accountEdit.approve`, `accountEdit.delete`, `accountEdit.disable`, `accountEdit.error`, `accountEdit.name`, `accountEdit.password`, `accountEdit.right.<permission>`, `accountEdit.rights`, `accountEdit.role`, `accountEdit.save`, `accountEdit.team`, `accountEdit.username` |
+| `app/(tabs)/more/access/index.tsx` | `screen.access` | `access.asking.<key>`, `access.asking.<key>.no`, `access.asking.<key>.yes`, `access.device.<mac>`, `access.error`, `access.noNetwork`, `access.older`, `access.open`, `access.person.<username>` |
+| `app/(tabs)/more/access/[mac].tsx` | `screen.accessDevice` | `accessDevice.<thing>`, `accessDevice.choose.<thing>.<choice>`, `accessDevice.error`, `accessDevice.fixed`, `accessDevice.name`, `accessDevice.needed`, `accessDevice.preset.<id>`, `accessDevice.save`, `accessDevice.signOut` |
+| `app/(tabs)/more/add-device.tsx` | `screen.addDevice`, `screen.addDevice.name` | `addDevice.<id>`, `addDevice.error`, `addDevice.identify`, `addDevice.name`, `addDevice.place`, `addDevice.save`, `addDevice.waiting`, `addDevice.web` |
+| `app/(tabs)/more/channel.tsx` | `screen.channel`, `screen.channel.job` | `channel.change`, `channel.clear`, `channel.does`, `channel.error`, `channel.failed`, `channel.show`, `channel.value`, `channel.worked`, `job.<id>`, `job.answer.<question>`, `job.answer.<question>.<choice>`, `job.cancel`, `job.error`, `job.other`, `job.save` |
+| `app/(tabs)/more/check.tsx` | `screen.check` | `check.<device>.<channel>`, `check.<device>.<channel>.<show, worked, failed>`, `check.end`, `check.ended`, `check.error`, `check.left`, `check.start` |
 | `app/(tabs)/more/accounts/index.tsx` | `screen.accounts` | `account.<username>`, `accounts.add`, `accounts.invite` |
 | `app/(tabs)/more/audit.tsx` | `screen.audit` |  |
 | `app/(tabs)/more/automations.tsx` | `screen.automations` | `automation.<id>`, `automations.change`, `automations.changeBound`, `automations.error`, `automations.outputsOff`, `automations.outputsOn`, `automations.pause`, `automations.paused`, `automations.resume`, `check.<id>` |
 | `app/(tabs)/more/cameras.tsx` | `screen.cameras` | `camera.<name>`, `camera.<name>.picture` |
-| `app/(tabs)/more/device/[id].tsx` | `screen.device` | `device.approve`, `device.clearFaults`, `device.delete`, `device.identify`, `device.name`, `device.required`, `device.restart`, `device.save` |
-| `app/(tabs)/more/devices.tsx` | `screen.devices` | `device.<id>`, `devices.add` |
-| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `page.<pop>` |
+| `app/(tabs)/more/device/[id].tsx` | `screen.device` | `device.approve`, `device.channel.<channel>`, `device.clearFaults`, `device.delete`, `device.identify`, `device.name`, `device.required`, `device.restart`, `device.save` |
+| `app/(tabs)/more/devices.tsx` | `screen.devices` | `device.<id>`, `devices.add`, `devices.check` |
+| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.access`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `page.<pop>` |
 | `app/(tabs)/more/invites.tsx` | `screen.invite`, `screen.invites` | `invite.another`, `invite.code`, `invite.make`, `invite.name`, `invite.role` |
 | `app/(tabs)/more/mode.tsx` | `screen.mode` | `mode.<id>`, `mode.<id>.switch`, `mode.cancel`, `mode.confirm`, `mode.undo` |
 | `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.reset`, `timer.start` |

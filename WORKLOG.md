@@ -3787,3 +3787,15 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: More in the iPhone app
+
+David asked for more in the app. New: a practice match typed on the phone, robot logs with the battery through a match
+(test matches too), correcting a result, adding a field device and choosing what it does, trying all devices by hand,
+single permissions for an account, and "Who can reach what" for admins.
+
+**Decided:** nothing here needs a newer Galaxia. The access screen shows only what `/api/v1/access` answers, and its row is
+hidden where there is no such answer. A practice match is a test match, so its score is not kept, and empty stations are
+bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
+not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
+**Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.

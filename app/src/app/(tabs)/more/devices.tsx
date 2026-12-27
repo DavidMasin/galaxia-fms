@@ -38,10 +38,15 @@ export default function Devices() {
           </List>
         </Section>
       ))}
+      {mayDevices && devices.some((device) => device.state === 'approved') && (
+        <List>
+          <Row title={t.titles.more.check} detail={t.check.detail} icon="check" testID="devices.check" onPress={() => router.push('/more/check')} />
+        </List>
+      )}
       {mayDevices && (
         <Button
           title={t.devices.add} icon="plus" testID="devices.add"
-          onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices' } })}
+          onPress={() => router.push('/more/add-device')}
         />
       )}
     </Screen>

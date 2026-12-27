@@ -46,8 +46,8 @@ export default function EventScreen() {
           <Row title={t.titles.event.logs} icon="log" testID="event.logs" onPress={() => router.push('/event/logs')} />
           {mayReview && (
             <Row
-              title={t.event.review} icon="web" testID="event.review"
-              onPress={() => router.push({ pathname: '/more/web', params: { path: '/match_review' } })}
+              title={t.event.review} icon="score" testID="event.review"
+              onPress={() => router.push('/event/review')}
             />
           )}
         </List>

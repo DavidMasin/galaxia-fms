@@ -22,6 +22,7 @@ export default function MatchDetail() {
   const client = useClient();
   const game = useLive('game');
   const mayRun = useMay('run_matches');
+  const mayReview = useMay('review');
   const { run, busy, error } = useAction();
   const { data, error: loadError, loading, reload } = useRequest<Detail>((c) => c.get(`/api/v1/matches/${id}`), `match-${id}`);
   if (data === undefined || game === undefined) {
@@ -83,6 +84,12 @@ export default function MatchDetail() {
           onPress={() => run('show', () => client.match('show_result', { MatchId: match.id }))}
         />
       )}
+      {mayReview && match.result !== null && (
+        <Button
+          title={t.correct.open} icon="score" testID="matchDetail.correct"
+          onPress={() => router.push({ pathname: '/event/correct/[id]', params: { id: match.id } })}
+        />
+      )}
       {match.result !== null && (
         <Section title={t.event.robotLogs}>
           <List>
@@ -90,7 +97,7 @@ export default function MatchDetail() {
               const station = stationId(game, alliance.id, index + 1);
               return team > 0 && (
                 <Row
-                  key={station} title={String(team)} detail={t.stop.position(alliance.name, String(index + 1))} icon="log"
+                  key={station} title={String(team)} detail={t.stop.position(alliance.name, String(index + 1))} icon="log" testID={`matchDetail.log.${station}`}
                   onPress={() => router.push({ pathname: '/event/robot', params: { match: match.id, station, team } })}
                 />
               );

@@ -1,0 +1,76 @@
+import type { FieldClient } from '@/api/client';
+import type { Access, AccessDevice, AccessReach, AccessThing, Account, Role } from '@/api/types';
+
+// Who can reach what, or null when the field's computer runs a Galaxia that cannot say yet.
+export async function loadAccess(client: FieldClient): Promise<Access | null> {
+  try {
+    return await client.get<Access>('/api/v1/access');
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+// No account is asked for these: the field decides them for a device. A switch for them would do nothing.
+const notAsked = ['network', 'internet', 'share'];
+
+// What nobody can lose: everyone who is signed in may watch, and whoever may stop a robot keeps the stop.
+const kept = ['view', 'stop', 'stop_own'];
+
+export interface Right { id: string; name: string; on: boolean; fromRole: boolean; fixed: boolean }
+
+// What an account of this kind may do. canTake: this Galaxia can also take away what comes with the kind.
+export function rightsOf(
+  names: { id: string; name: string }[], role: Role | undefined, account: Pick<Account, 'extra' | 'withheld'> | undefined,
+  changed: Record<string, boolean>, canTake: boolean,
+): Right[] {
+  return names.filter(({ id }) => !notAsked.includes(id)).map(({ id, name }) => {
+    const fromRole = role?.permissions.includes(id) ?? false;
+    const now = (fromRole || (account?.extra ?? []).includes(id)) && !(account?.withheld ?? []).includes(id);
+    return { id, name, fromRole, on: changed[id] ?? now, fixed: fromRole && (!canTake || kept.includes(id)) };
+  });
+}
+
+// The added permissions as an older Galaxia takes them: the whole list. What the app does not show stays as it is.
+export function extraAfter(extra: string[] | null | undefined, changed: Record<string, boolean>): string[] {
+  const added = new Set(extra ?? []);
+  for (const [id, on] of Object.entries(changed)) {
+    if (on) {
+      added.add(id);
+    } else {
+      added.delete(id);
+    }
+  }
+  return [...added];
+}
+
+export function reachOf(device: AccessDevice, thing: string): AccessReach | undefined {
+  return (device.reach ?? []).find((reach) => reach.thing === thing);
+}
+
+// The choices somebody can still make. Closing Galaxia or the field to a computer the field needs is refused there.
+export function choicesFor(device: AccessDevice, thing: AccessThing): { value: string; name: string; closes?: boolean }[] {
+  if (device.fixed) {
+    return [];
+  }
+  const guarded = Boolean(device.needed) && ['galaxia', 'field'].includes(thing.id);
+  return (thing.choices ?? []).filter((choice) => !(guarded && choice.closes));
+}
+
+// Devices that are there now first, then by name.
+export function inOrder(devices: AccessDevice[]): AccessDevice[] {
+  return [...devices].sort((a, b) => Number(b.online) - Number(a.online) || deviceName(a).localeCompare(deviceName(b)));
+}
+
+export function deviceName(device: AccessDevice): string {
+  return device.name || device.vendor || device.ip || device.mac;
+}
+
+// Names come from the devices themselves, so a long one must not push everything else off the screen.
+export function short(text: string, most = 48): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  const letters = [...line];
+  return letters.length > most ? `${letters.slice(0, most - 1).join('')}…` : line;
+}

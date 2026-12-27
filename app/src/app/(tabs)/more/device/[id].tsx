@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { DeviceInfo, DeviceSummary } from '@/api/types';
+import type { DeviceDetail, DeviceInfo } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Pill, Row, Screen, Section, Txt, useAction } from '@/components/ui';
+import { readingText } from '@/lib/channel';
 import { matchState } from '@/lib/clock';
 import { deviceStatus, healthTones } from '@/lib/device-status';
 import { ago, sentence } from '@/lib/words';
@@ -14,10 +15,6 @@ import { space } from '@/theme';
 
 interface DevicesState { devices: DeviceInfo[] }
 
-const plain = (value: unknown): string => (
-  value === true ? t.devices.on : value === false ? t.devices.off : value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
-);
-
 export default function DeviceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const client = useClient();
@@ -27,7 +24,7 @@ export default function DeviceScreen() {
   const { run, busy, error: actionError } = useAction();
   const [name, setName] = useState<string | null>(null);
   const { data, error, loading, reload } = useRequest<DevicesState>((c) => c.get('/setup/devices/state'), 'devices', 1500);
-  const summary = useRequest<{ device: DeviceSummary }>(
+  const summary = useRequest<{ device: DeviceDetail }>(
     (c) => c.get(`/api/v1/devices/${encodeURIComponent(id)}`), `device-${id}`, 1500,
   ).data?.device;
   const device = data?.devices.find((candidate) => candidate.id === id);
@@ -45,9 +42,10 @@ export default function DeviceScreen() {
     await client.post(`${path}/${action}`, body);
     await reload();
   });
-  const channels = device.manifest?.channels ?? [];
-  const inputs = channels.filter((channel) => channel.dir === 'in');
-  const outputs = channels.filter((channel) => channel.dir === 'out');
+  const parts = [
+    { title: t.devices.inputs, channels: summary.channels.filter((channel) => channel.dir === 'in') },
+    { title: t.devices.outputs, channels: summary.channels.filter((channel) => channel.dir === 'out') },
+  ];
   return (
     <Screen id="device" onRefresh={reload}>
       <Stack.Screen options={{ title: device.name || device.id }} />
@@ -55,7 +53,7 @@ export default function DeviceScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
           <View style={{ flex: 1 }}>
             <Txt variant="title">{device.name || device.id}</Txt>
-            <Txt variant="small" tone="muted">{device.id}</Txt>
+            <Txt variant="small" tone="muted">{[device.id, summary.place].filter(Boolean).join(' · ')}</Txt>
           </View>
           <Pill text={status.text} tone={status.tone} />
         </View>
@@ -92,31 +90,20 @@ export default function DeviceScreen() {
         )}
         {device.status?.update !== undefined && <Row title={t.devices.update} value={device.status.update} />}
       </List>
-      {inputs.length > 0 && (
-        <Section title={t.devices.inputs}>
+      {parts.map(({ title, channels }) => channels.length > 0 && (
+        <Section key={title} title={title}>
           <List>
-            {inputs.map((channel) => (
+            {channels.map((channel) => (
               <Row
-                key={channel.id} title={channel.name || channel.id} detail={channel.safety ? t.devices.safety : channel.type}
-                value={`${plain(device.inputs?.[channel.id]?.value)} ${channel.unit ?? ''}`.trim()} valueTone="normal"
+                key={channel.id} title={channel.name || channel.id} testID={`device.channel.${channel.id}`}
+                detail={[channel.safety ? t.devices.safety : '', channel.job === null ? t.jobs.nothing : sentence(channel.job.text)].filter(Boolean).join('. ')}
+                value={channel.dir === 'in' ? readingText(channel) : ''} valueTone="normal"
+                onPress={device.state === 'pending' ? undefined : () => router.push({ pathname: '/more/channel', params: { device: device.id, channel: channel.id } })}
               />
             ))}
           </List>
         </Section>
-      )}
-      {outputs.length > 0 && (
-        <Section title={t.devices.outputs}>
-          <List>
-            {outputs.map((channel) => <Row key={channel.id} title={channel.name || channel.id} detail={channel.type} />)}
-          </List>
-          {mayDevices && (
-            <Button
-              title={t.devices.test} icon="web"
-              onPress={() => router.push({ pathname: '/more/web', params: { path: '/setup/devices' } })}
-            />
-          )}
-        </Section>
-      )}
+      ))}
       {mayDevices && device.state !== 'pending' && (
         <Section title={t.devices.settings}>
           <Field label={t.devices.name} value={name ?? device.name} onChangeText={setName} testID="device.name" />

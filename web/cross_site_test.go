@@ -3,6 +3,7 @@ package web
 import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net/http"
 	"strings"
 	"testing"
@@ -136,6 +137,12 @@ func TestHostGuard(t *testing.T) {
 	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/devices/pad/in/stop", nil))
 	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/ws", nil))
 	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/pad/out", nil))
-	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/match/start",
-		map[string]string{"Authorization": "Bearer gfms_x"}))
+	_, token, err := web.arena.Database.CreateApiToken("Script", model.RoleOperator)
+	require.NoError(t, err)
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/match/start", bearer(token)))
+	// Such a page can send any header it likes, so a token that is not the field's says nothing.
+	for _, made := range []string{"x", "Basic eA==", "Bearer junk", "Bearer gfms_junk", "Bearer " + model.AppTokenPrefix} {
+		assert.True(t, refused("POST", "evil.example:8080", "/api/v1/match/start",
+			map[string]string{"Authorization": made}), made)
+	}
 }

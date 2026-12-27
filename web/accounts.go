@@ -232,13 +232,13 @@ func crossSiteGuard(next http.Handler) http.Handler {
 }
 
 // hostGuard refuses pages of a website whose name was made to lead to this computer (DNS rebinding): to the browser they
-// are the FMS's own, so crossSiteGuard cannot tell. What brings a token of its own cannot be such a page's doing.
-func hostGuard(next http.Handler) http.Handler {
+// are the FMS's own, so crossSiteGuard cannot tell. Such a page can send any header, so only a token that the field gave out
+// speaks for a request.
+func (web *Web) hostGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		device := r.URL.Path == "/api/v1/devices/ws" || strings.HasPrefix(r.URL.Path, "/api/v1/devices/") &&
 			strings.HasSuffix(r.URL.Path, "/out")
-		if !network.IsWebsiteName(r.Host) || r.Header.Get("Authorization") != "" || device ||
-			isStopOrInput(r.URL.Path) {
+		if !network.IsWebsiteName(r.Host) || device || isStopOrInput(r.URL.Path) || web.bringsToken(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -246,6 +246,15 @@ func hostGuard(next http.Handler) http.Handler {
 		writeJsonError(w, http.StatusMisdirectedRequest, "open Galaxia by its address, such as http://10.0.100.5:8080, or "+
 			"as galaxiafms.local: "+r.Host+" is not a name of this field")
 	})
+}
+
+// bringsToken reports whether a request has a token of this field: a program's, or the app's sign-in. A cookie or the
+// address does not count, as a browser brings those along by itself.
+func (web *Web) bringsToken(r *http.Request) (known bool) {
+	if _, ok := bearerToken(r); ok {
+		web.arena.Do(func() { known = web.requestIdentity(r) != nil })
+	}
+	return known
 }
 
 // isStopOrInput reports whether a path stops a robot or is a field device's own, such as a stop button made as a web

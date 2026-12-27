@@ -20,8 +20,11 @@ package fieldctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/gosnmp/gosnmp"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -103,9 +106,14 @@ func (driver *HP1700) Commands(modeId string) []string {
 // Apply sets the VLANs through the switch's web page (hp1700web.go), then checks them over SNMP. When the page
 // cannot be driven, it says why and falls back to the steps done by hand.
 func (driver *HP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
-	want := hp1700Layout(driver.profile, modeId)
-	if len(want) == 0 {
+	if len(hp1700Layout(driver.profile, modeId)) == 0 {
 		return ErrManualStep
+	}
+	// Both the page and SNMP are asked which ports are somebody else's, and either one's word is enough.
+	overSnmp, _ := driver.ReadVlans(ctx)
+	plan := func(current *SwitchVlans) (hp1700Plan, error) {
+		plan := planHP1700(driver.profile, modeId, current.and(overSnmp))
+		return plan, plan.refusal(driver.profile)
 	}
 	var keep []int
 	if port, ok := driver.profile.Switch.Ports["fms"]; ok && port > 0 {
@@ -118,7 +126,13 @@ func (driver *HP1700) Apply(ctx context.Context, modeId string, log func(string)
 		web.log = log
 	}
 	log(fmt.Sprintf("Setting the VLANs on the switch's page at %s.", driver.profile.Switch.Address))
-	if err := applyHP1700(ctx, web, want, keep); err != nil {
+	if err := applyHP1700(ctx, web, plan, keep); err != nil {
+		if errors.Is(err, errPortsTaken) {
+			return err
+		}
+		if _, refusal := plan(&SwitchVlans{}); refusal != nil {
+			return refusal
+		}
 		log(fmt.Sprintf("Could not set them on the switch's page: %v. Showing the steps to do by hand.", err))
 		return ErrManualStep
 	}
@@ -148,7 +162,7 @@ func (driver *HP1700) Verify(ctx context.Context, modeId string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	return current.differences(hp1700Layout(driver.profile, modeId)), nil
+	return current.differencesFrom(driver.profile, modeId), nil
 }
 
 func (driver *HP1700) Identify(ctx context.Context) (*SwitchIdentity, error) {
@@ -421,6 +435,155 @@ func hp1700Layout(profile *Profile, modeId string) map[int]hp1700Port {
 	return layout
 }
 
+// hp1700Plan is what a mode change does to a 1700 whose VLANs were read. The app shares the switch with whatever else
+// somebody has set up on it, as the internet of a school in a VLAN of its own, and joining two networks is worse than
+// a field that is not ready. So a port in a VLAN that is not the app's own is never moved.
+type hp1700Plan struct {
+	// The ports to set.
+	want map[int]hp1700Port
+	// The ports that stay as they are, by the VLAN that is not the app's.
+	left map[int][]int
+	// The ports that the mode needs, and the VLANs they are in that are not the app's: nothing may be changed.
+	taken map[int][]int
+}
+
+// errPortsTaken stops a change because of hp1700Plan.taken.
+var errPortsTaken = errors.New("the switch was left as it is")
+
+// knownVlans is every VLAN the app puts ports in, in any mode.
+func (profile *Profile) knownVlans() map[int]bool {
+	known := map[int]bool{1: true, profile.Network.isolatedVlan(): true}
+	for _, mode := range profile.Modes {
+		for _, vlans := range profile.portLayout(mode) {
+			known[vlans.Untagged] = true
+			for _, vlan := range vlans.Tagged {
+				known[vlan] = true
+			}
+		}
+	}
+	return known
+}
+
+func planHP1700(profile *Profile, modeId string, current *SwitchVlans) hp1700Plan {
+	plan := hp1700Plan{want: hp1700Layout(profile, modeId), left: map[int][]int{}, taken: map[int][]int{}}
+	mode := profile.Modes[modeId]
+	if mode == nil {
+		return plan
+	}
+	placed, known := profile.portLayout(mode), profile.knownVlans()
+	for port := 1; port <= HP1700PortCount; port++ {
+		_, needed := placed[port]
+		var others []int
+		for _, vlan := range current.vlansOf(port) {
+			// A port nobody told the app about may carry the venue's network, even in the VLAN the app knows for it.
+			if !known[vlan] || !needed && vlan == profile.Internet.vlan() {
+				others = append(others, vlan)
+			}
+		}
+		switch {
+		case len(others) == 0:
+		case needed:
+			plan.taken[port] = others
+		default:
+			delete(plan.want, port)
+			for _, vlan := range others {
+				plan.left[vlan] = append(plan.left[vlan], port)
+			}
+		}
+	}
+	return plan
+}
+
+// vlansOf is every VLAN a port is in, its PVID's too.
+func (vlans *SwitchVlans) vlansOf(port int) []int {
+	var in []int
+	for vlan, ports := range vlans.Members {
+		if containsInt(ports, port) {
+			in = append(in, vlan)
+		}
+	}
+	if pvid := vlans.Pvid[port]; pvid > 0 && !containsInt(in, pvid) {
+		in = append(in, pvid)
+	}
+	sort.Ints(in)
+	return in
+}
+
+// and is every VLAN that either of two reads has a port in.
+func (vlans *SwitchVlans) and(other *SwitchVlans) *SwitchVlans {
+	both := &SwitchVlans{Members: map[int][]int{}}
+	for port := 1; port <= HP1700PortCount; port++ {
+		in := vlans.vlansOf(port)
+		if other != nil {
+			in = append(in, other.vlansOf(port)...)
+		}
+		slices.Sort(in)
+		for _, vlan := range slices.Compact(in) {
+			both.Members[vlan] = append(both.Members[vlan], port)
+		}
+	}
+	return both
+}
+
+// notes says in words which ports stay as they are.
+func (plan hp1700Plan) notes() []string {
+	var notes []string
+	for _, vlan := range slices.Sorted(maps.Keys(plan.left)) {
+		ports := plan.left[vlan]
+		are, stay := "is", "stays"
+		if len(ports) > 1 {
+			are, stay = "are", "stay"
+		}
+		notes = append(notes, fmt.Sprintf("Port%s %s %s in VLAN %d, which Galaxia did not set up for %s, and %s there.",
+			plural(ports), PortList(ports), are, vlan, map[bool]string{true: "them", false: "it"}[len(ports) > 1], stay))
+	}
+	return notes
+}
+
+// refusal says why nothing may be changed, or nil.
+func (plan hp1700Plan) refusal(profile *Profile) error {
+	if len(plan.taken) == 0 {
+		return nil
+	}
+	var ports []string
+	for _, port := range slices.Sorted(maps.Keys(plan.taken)) {
+		var vlans []string
+		for _, vlan := range plan.taken[port] {
+			vlans = append(vlans, strconv.Itoa(vlan))
+		}
+		ports = append(ports, fmt.Sprintf("port %d (%s) is in VLAN %s", port, profile.portUse(port),
+			strings.Join(vlans, " and ")))
+	}
+	return fmt.Errorf("%w: %s, which Galaxia did not set up. Moving it could join another network, such as the "+
+		"school's, to the field's. Does something else use it? Then choose another port for the field, on Setup or the "+
+		"Network tab. If nothing does, put it back in VLAN 1 on the switch's page (VLANs, VLAN Setup). Then try again",
+		errPortsTaken, strings.Join(ports, "; "))
+}
+
+// portUse is what the field uses a port for.
+func (profile *Profile) portUse(port int) string {
+	role := profile.roleOfPort(port)
+	switch role {
+	case "":
+		if containsInt(profile.Internet.ports(), port) {
+			return "the internet"
+		}
+		return "set on the Network tab"
+	case "ap":
+		return "the field radio"
+	case "fms":
+		return "this computer"
+	case "devices":
+		return "the field devices' Wi-Fi"
+	}
+	return StationTitle(role)
+}
+
+// differencesFrom says what a mode change would still set, leaving out the ports it leaves alone.
+func (vlans *SwitchVlans) differencesFrom(profile *Profile, modeId string) string {
+	return vlans.differences(planHP1700(profile, modeId, vlans).want)
+}
+
 func (vlans *SwitchVlans) differences(want map[int]hp1700Port) string {
 	var problems []string
 	members := map[int]map[int]bool{}
@@ -475,11 +638,20 @@ func (vlans *SwitchVlans) differences(want map[int]hp1700Port) string {
 
 // HP1700Steps is the clicks on a 1700's page that put it in a mode, in an order the page allows. With what the
 // switch has now (current, read over SNMP), only what differs; without it, everything, which does no harm where
-// it is already so.
+// it is already so, for the ports the mode has a use for: what the others are in is not known then.
 func HP1700Steps(profile *Profile, modeId string, current *SwitchVlans) []string {
 	want := hp1700Layout(profile, modeId)
 	if len(want) == 0 {
 		return nil
+	}
+	var leave []string
+	if current != nil {
+		plan := planHP1700(profile, modeId, current)
+		want, leave = plan.want, plan.notes()
+	} else {
+		placed := profile.portLayout(profile.Modes[modeId])
+		maps.DeleteFunc(want, func(port int, _ hp1700Port) bool { _, ok := placed[port]; return !ok })
+		leave = []string{"Leave every port that is not named here as it is: it may carry another network."}
 	}
 	isMember := func(vlan, port int) bool {
 		if current == nil {
@@ -568,6 +740,9 @@ func HP1700Steps(profile *Profile, modeId string, current *SwitchVlans) []string
 	for _, vlan := range vlanIds(known) {
 		var remove []int
 		for port := 1; port <= HP1700PortCount; port++ {
+			if _, set := want[port]; !set {
+				continue
+			}
 			inWanted := false
 			for _, wanted := range want[port].members {
 				inWanted = inWanted || wanted == vlan
@@ -582,17 +757,13 @@ func HP1700Steps(profile *Profile, modeId string, current *SwitchVlans) []string
 		if len(remove) == 0 {
 			continue
 		}
-		if current == nil {
-			steps = append(steps, fmt.Sprintf("VLANs → VLAN Setup: Modify VLAN %d (%s): its ports are exactly %s; "+
-				"untick any other. Apply.", vlan, vlanName(profile, vlan), nonEmpty(PortList(wantedIn[vlan]), "none")))
-		} else {
-			steps = append(steps, fmt.Sprintf("VLANs → VLAN Setup: Modify VLAN %d (%s): untick port%s %s. Apply.",
-				vlan, vlanName(profile, vlan), plural(remove), PortList(remove)))
-		}
+		steps = append(steps, fmt.Sprintf("VLANs → VLAN Setup: Modify VLAN %d (%s): untick port%s %s. Apply.",
+			vlan, vlanName(profile, vlan), plural(remove), PortList(remove)))
 	}
 	if len(steps) == 1 {
 		return nil
 	}
+	steps = append(steps, leave...)
 	return append(steps, "The switch keeps what is applied; nothing else to save. The app reads the switch and "+
 		"goes on by itself once it matches.")
 }

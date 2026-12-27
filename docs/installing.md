@@ -65,8 +65,11 @@ If the power goes in the middle, the computer has one whole version afterwards: 
 The programs are away for about half a minute. On the driver station, disable the robot first: the stop panel closes too.
 Until it is back, the space bar stops the robot.
 
-**Versions of the other computers** are shown in the same place, so you see from either one whether both were updated.
-Each computer is updated at that computer: only the person there can see that the robot is disabled.
+**Every computer of the field and its version** is listed in the same place in Galaxia Field: Galaxia FMS and each driver
+station that has found the field, also those that are off now (kept for 30 days, or until you press **Forget**). When a
+computer that runs has another version, a line on the first page of both programs says so. Old and new work together, but
+give them the same version before an event. Each computer is updated at that computer: only the person there can see that the
+robot is disabled. The camera computers have their own list, on the cameras page of the driver station computer.
 
 **It is refused** while a match is running or not committed, while the field changes its mode, or while the practice timer
 runs. A match that starts during the download stops the download. Galaxia Driver Station also refuses when it lost

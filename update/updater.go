@@ -34,6 +34,8 @@ type Updater struct {
 	Quit func()
 	// Others are the programs on other computers whose versions the page compares with this one; nil for none.
 	Others func() []Other
+	// Forget takes a computer off that list, or is nil.
+	Forget func(address string)
 	// Warning is what only the person here can know before a change of version, or "".
 	Warning func() string
 
@@ -310,6 +312,12 @@ func (updater *Updater) Register(mux *http.ServeMux, guard func(http.HandlerFunc
 	}))
 	mux.HandleFunc("POST /api/update/back", guard(func(w http.ResponseWriter, r *http.Request) {
 		updater.answer(w, updater.Back(r.Context(), r.URL.Query().Get("data") == "before"))
+	}))
+	mux.HandleFunc("POST /api/update/forget", guard(func(w http.ResponseWriter, r *http.Request) {
+		if updater.Forget != nil {
+			updater.Forget(r.URL.Query().Get("address"))
+		}
+		updater.answer(w, nil)
 	}))
 	mux.HandleFunc("POST /api/update/use", guard(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {

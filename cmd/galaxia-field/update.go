@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // withFmsFlag is what galaxia-setup starts this app with after the computer has started.
@@ -69,7 +70,8 @@ func (s *server) newUpdater(installation *update.Installation, version string, p
 			release()
 		},
 		Quit:   func() { quit(0) },
-		Others: s.others.List,
+		Others: s.computers,
+		Forget: s.others.Forget,
 	}
 }
 
@@ -97,4 +99,37 @@ func (s *server) matchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJson(w, http.StatusOK, fieldctl.Interruption{})
+}
+
+// computers are the other programs of the field and their versions: Galaxia FMS, which runs on this computer too, and
+// the driver stations.
+func (s *server) computers() []update.Other {
+	list := s.others.List()
+	if version := s.fmsVersion.Load(); version != nil {
+		list = append([]update.Other{{Title: "Galaxia FMS on this computer", Version: *version, Seen: time.Now()}}, list...)
+	}
+	return list
+}
+
+// watchFms asks Galaxia FMS for its version now and then. It can be another one than this app's: an older copy that was
+// started by hand, or one that was not started again.
+func (s *server) watchFms(ctx context.Context) {
+	for {
+		asking, cancel := context.WithTimeout(ctx, 5*time.Second)
+		if s.controller.Hardware.FmsRunning(asking) && !s.controller.Simulated {
+			version := s.fms().Version(asking)
+			if !update.ValidVersion(version) {
+				version = ""
+			}
+			s.fmsVersion.Store(&version)
+		} else {
+			s.fmsVersion.Store(nil)
+		}
+		cancel()
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
 }

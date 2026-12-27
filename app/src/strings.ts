@@ -4,28 +4,43 @@ export const t = {
   appName: 'Galaxia FMS',
   cancel: 'Cancel',
   close: 'Close',
+  hidePassword: 'Hide the password',
   hold: 'Hold for one second',
   loading: 'Loading',
   next: 'Next',
   no: 'No',
   remove: 'Remove',
   save: 'Save',
+  showPassword: 'Show the password',
   tryAgain: 'Try again',
   yes: 'Yes',
 
   errors: {
-    notEncrypted: 'The app only signs in to a field over an encrypted connection. Update Galaxia on the field’s computer first.',
+    notEncrypted: 'The Galaxia on the field’s computer is too old for this app: it has no encrypted sign-in. Update Galaxia there, and try again.',
     otherCertificate: 'This is not the field you joined, or it has a new certificate. Nothing was sent. If you trust it, scan the code on its Setup, Accounts page.',
     otherField: 'Another field answers at this address. Nothing is sent to it.',
     noAnswer: 'The field does not answer. Is the phone on the field’s Wi-Fi?',
     notAllowed: 'Your account may not do this.',
     notGalaxia: 'Something answers at this address, but it is not a Galaxia field.',
     notThere: 'The field does not know this. Its Galaxia may be older than the app.',
-    oldGalaxia: 'This field runs a Galaxia from before accounts. Update it on the field’s computer first.',
+    oldGalaxia: 'The Galaxia on the field’s computer is too old for this app: it has no accounts. Update Galaxia there, and try again.',
     fieldAppOff: 'The field app is not running on the field’s computer.',
     signInAgain: 'Sign in again.',
     status: (status: number) => `The field’s computer had a problem (${status}).`,
     tooMany: 'Too many tries. Wait a minute.',
+  },
+
+  // Why nothing answers, as far as the phone can tell, and what to do about it.
+  noAnswer: {
+    older: 'The Galaxia that is running on the field’s computer is too old for this app. Start the newer one there.',
+    noWifi: 'The field does not answer. The phone is on no Wi-Fi: join the field’s Wi-Fi in Settings, then come back.',
+    denied: 'The field does not answer. Galaxia may not use the local network: open Settings and turn on Local Network.',
+    vpn: 'The field does not answer. A VPN is on on this phone, and may lead away from the field: turn it off and try again.',
+    otherNetwork: (own: string) =>
+      `The field does not answer. This phone may be on another Wi-Fi than the field’s (its own address is ${own}).`,
+    silent: 'The field does not answer. Is Galaxia running on the field’s computer, and is the phone on the field’s Wi-Fi?',
+    settings: 'Open Settings',
+    trying: 'The app keeps trying.',
   },
 
   broken: {
@@ -61,6 +76,7 @@ export const t = {
     address: 'Address',
     addressHint: 'The address of the field’s computer.',
     looking: 'Looking for a field on this Wi-Fi…',
+    nothingFound: 'No field found on this Wi-Fi yet. The app keeps looking.',
     badAddress: 'This is not an address. It looks like 10.0.100.5:8080.',
     connect: 'Connect',
     haveCode: 'I have an invitation code',
@@ -96,7 +112,7 @@ export const t = {
     title: 'Sign in',
     username: 'User name',
     password: 'Password',
-    newPassword: 'New password',
+    newPassword: 'New password (at least 8 characters)',
     encrypted: 'It goes to the field encrypted.',
     encryptedUnchecked: 'It goes encrypted to the computer at this address. That it is the field is not checked yet: compare the check code with the one on the field’s Setup, Accounts page, or scan the code there.',
     checkCode: (code: string) => `Check code ${code}`,
@@ -139,6 +155,9 @@ export const t = {
     other: (name: string) => `Another field is here: ${name || 'without a name'}`,
     otherHint: (name: string) => `You are signed in to ${name}, so nothing is sent to this one.`,
     fields: 'Fields',
+    accountsNow: (name: string) => `${name || 'This field'} has accounts now`,
+    accountsHint: 'Galaxia was updated on the field’s computer. Sign in to go on.',
+    signIn: 'Sign in',
   },
 
   stop: {

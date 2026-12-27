@@ -25,10 +25,10 @@ interface Session {
   live: LiveField | null;
   account: Account | null;
   permissions: string[] | null;
-  // The field runs a Galaxia from before accounts, and lets everybody in.
+  // See isOpen.
   open: boolean;
   // Another field answered at the address of this one.
-  otherField: FieldInfo | null;
+  otherField: FoundField | null;
   signedOut: boolean;
   // scanned says that the certificate comes from the field's own screen. Another one than before is only taken then.
   addField: (host: string, info: FoundField, scanned?: boolean) => Promise<SavedField>;
@@ -59,13 +59,16 @@ export async function askField(host: string, known = '', limitMs?: number): Prom
   const timeoutMs = limitMs ?? 4000;
   let cert = known;
   let timeLeft = limitMs ?? 8000;
+  let slow = false;
   if (cert === '' && Platform.OS !== 'web') {
     const start = Date.now();
     // Something that does not speak HTTPS may still be a Galaxia from before accounts. That says so at once, so a computer
     // that let the time pass is not given as much again.
     cert = await orAfter(timeoutMs, '', fieldLink?.askCertificate(host, timeoutMs).catch(() => '') ?? Promise.resolve(''));
     if (cert === '') {
-      timeLeft = Math.max(500, timeoutMs - (Date.now() - start));
+      const took = Date.now() - start;
+      timeLeft = Math.max(500, timeoutMs - took);
+      slow = took >= timeoutMs - 100;
     }
   }
   const client = new FieldClient(host, null, cert);
@@ -75,7 +78,8 @@ export async function askField(host: string, known = '', limitMs?: number): Prom
       throw new FieldError(200, t.errors.notGalaxia);
     }
     if (cert === '' && Platform.OS !== 'web') {
-      throw new FieldError(0, t.errors.notEncrypted);
+      // Only a computer that refuses HTTPS at once has none. On a bad Wi-Fi the way there may just have taken too long.
+      throw new FieldError(0, slow ? t.errors.noAnswer : t.errors.notEncrypted);
     }
     return { ...info, cert };
   } catch (error) {
@@ -83,22 +87,15 @@ export async function askField(host: string, known = '', limitMs?: number): Prom
       throw error;
     }
   }
-  // A Galaxia from before accounts has no HTTPS. It can be used if it asks nobody to sign in.
-  if (cert !== '') {
+  // A Galaxia from before accounts knows nothing of the app either: every screen would stay empty.
+  if (cert !== '' || !(await client.get('/api/v1/auth', timeLeft).then(() => true, () => false))) {
     throw new FieldError(404, t.errors.notGalaxia);
   }
-  const auth = await client.get<{ required: boolean }>('/api/v1/auth', timeLeft).catch((error: FieldError) => {
-    throw error.status === 0 ? error : new FieldError(error.status, t.errors.notGalaxia);
-  });
-  if (auth?.required !== false) {
-    throw new FieldError(404, t.errors.oldGalaxia);
-  }
-  return {
-    id: `open:${host}`, name: t.connect.unnamedField, hasAccounts: false, canSetUp: false, canRequest: false, cert: '',
-  };
+  throw new FieldError(404, t.errors.oldGalaxia);
 }
 
-const isOpen = (field: SavedField) => field.id.startsWith('open:');
+// Saved by an earlier build of the app, which took a Galaxia from before accounts for a field that lets everybody in.
+export const isOpen = (field: { id: string }) => field.id.startsWith('open:');
 
 // A field saved by an app from before HTTPS: anybody on the Wi-Fi may have seen its token, so it is not used again.
 const isUnproven = (field: SavedField) => !field.cert && !isOpen(field) && Platform.OS !== 'web';
@@ -109,7 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [field, setField] = useState<SavedField | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
-  const [otherField, setOtherField] = useState<FieldInfo | null>(null);
+  const [otherField, setOtherField] = useState<FoundField | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const known = useRef<SavedField[]>([]);
 
@@ -136,12 +133,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      known.current = await readFields();
-      setFields(known.current);
-      if (known.current.length > 0) {
-        await enter(known.current[0]);
+      try {
+        known.current = await readFields();
+        setFields(known.current);
+        if (known.current.length > 0) {
+          await enter(known.current[0]);
+        }
+      } finally {
+        // Whatever the keychain says: without this the app would show nothing but its first picture for ever.
+        setReady(true);
       }
-      setReady(true);
     })();
   }, [enter]);
 

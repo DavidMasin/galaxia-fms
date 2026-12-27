@@ -12,13 +12,26 @@ field's computer, and each field has its own [accounts](accounts.md).
 1. Scan the code on Setup → Accounts of the FMS, or type the address of the field's computer (usually `10.0.100.5:8080`).
    With the code the phone knows the field for certain. After typing, compare the check code on the screen with the one
    beside the code on Setup → Accounts.
+   A field that is on the same Wi-Fi is mostly in the list by itself after a few seconds.
 1. The first person makes the field's admin account, with the setup code shown on the field's own computer. Everybody
    else joins with an invitation, or asks for an account.
 
 The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
 the app says so and sends it nothing of the first one's account. It asks for the id before the first request and after each
 break in the connection. A phone that knows more than one field shows the name and
-colour of the one it is on above the stop. A field whose Galaxia is from before accounts lets everybody in, as its pages do.
+colour of the one it is on above the stop.
+
+When nothing answers, the app says why as far as the phone can tell, and goes on trying, so nothing has to be pressed
+again once it is put right:
+
+| The app says | What to do |
+|---|---|
+| The phone is on no Wi-Fi | Join the field's Wi-Fi. |
+| Galaxia may not use the local network | Press Open Settings and turn on Local Network. iOS asks only once. |
+| A VPN is on | Turn it off, or let it leave the field's network alone. |
+| The phone may be on another Wi-Fi | Join the field's. The phone's own address there begins like the field's. |
+| The Galaxia there is too old | Update it on the field's computer. The app needs one from 2026-12-27 or later. |
+| Is Galaxia running? | Look at the field's computer: Galaxia has to be open, and Windows must let it answer on private networks. |
 
 ## The stop
 
@@ -88,7 +101,7 @@ Between the phone and the field everything is encrypted, and the app accepts onl
 ([accounts.md](accounts.md#encrypted-sign-in)). iOS and React Native would refuse a certificate that no authority vouches for,
 so `modules/field-link` makes the connections: a small native module that compares the certificate with the one from the
 code. The app never falls back to plain HTTP with a password or token. It uses plain HTTP only to ask an address without
-HTTPS what is there, and for a Galaxia from before accounts, where there is nothing to hide.
+HTTPS what is there, to tell a Galaxia that is too old for the app from a field that does not answer.
 
 `modules/field-link` speaks HTTP over iOS's Network.framework itself. `URLSession`, the usual way, asks iOS's certificate
 service about every new connection, and while that service updates its lists (seen for minutes on new simulators) nothing

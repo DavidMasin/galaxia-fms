@@ -3919,3 +3919,18 @@ line into the text. The other guides are links to GitHub, so they need internet.
 
 **Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
 Windows' own questions, a real radio.
+## 2026-12-27 (night): The iPhone app's first minutes
+
+David asked to check that the app works the first time. No simulator shows what a real iPhone does first, so the way in
+was gone through by reading and trying, and each bad moment now ends in words that say what to do.
+
+- The app finds the field by itself (Bonjour, which the FMS already announces) and goes on looking. Before, it looked once,
+  while iOS was still asking whether it may use the local network.
+- When nothing answers it says why, as far as the phone can tell: no Wi-Fi, no permission (with the way to Settings), a
+  VPN, another Wi-Fi, or a Galaxia that is too old. It goes on by itself once that is put right.
+- With a Galaxia from before accounts, such as 1.1.3, it opened a field whose screens stayed empty. It says now that
+  Galaxia has to be updated there.
+- A password can be looked at while it is typed. A screen opened by a scanned code has a way back.
+- A code on a page opened as galaxiafms.local holds the address, as not every access point passes names on.
+
+**Not checked:** a real iPhone. Simulators do not ask about the local network and have no camera.

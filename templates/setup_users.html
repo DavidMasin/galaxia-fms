@@ -90,7 +90,8 @@ for programs, and who did what.
     <div class="card card-body bg-body-tertiary h-100">
       <h5>Or use your phone</h5>
       <p class="small text-secondary">
-        On the field's Wi-Fi, scan this with the Galaxia app, or type the address and the code. Anybody who has the
+        Install the Galaxia app first (from TestFlight): without it the phone's camera can do nothing with this code.
+        Then, on the field's Wi-Fi, scan it, or type the address and the code. Anybody who has the
         code can take this field, so do not show it around. It changes when Galaxia starts again.
       </p>
       <div class="qr-code bg-white rounded p-2 mb-3" data-link="{{html .SetupLink}}" role="img"
@@ -121,7 +122,7 @@ for programs, and who did what.
     <div class="col">
       <h5>Invite: {{html .NewInvite.RoleName}}{{if .NewInvite.Team}} {{.NewInvite.Team}}{{end}}</h5>
       <p>
-        They connect to the field's Wi-Fi and scan this with the Galaxia app, or type the address
+        They need the Galaxia app first (from TestFlight). They connect to the field's Wi-Fi and scan this, or type the address
         <code>{{html .Address}}</code> and this code:
       </p>
       <div class="fs-3 font-monospace">{{.NewCode}}</div>

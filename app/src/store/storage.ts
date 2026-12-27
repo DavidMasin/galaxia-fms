@@ -42,9 +42,25 @@ async function write(key: string, value: string | null): Promise<void> {
 
 const tokenKey = (fieldId: string) => `token.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 
+// The keychain can be shut for a moment when iOS starts the app while the phone is still being unlocked. Taking that for
+// "no fields" would forget them all with the next one that is added.
+async function readPatiently(key: string): Promise<string | null> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await read(key);
+    } catch (error) {
+      if (tries === 10) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+}
+
 export async function readFields(): Promise<SavedField[]> {
+  const text = (await readPatiently('fields')) ?? '[]';
   try {
-    const fields = JSON.parse((await read('fields')) ?? '[]') as SavedField[];
+    const fields = JSON.parse(text) as SavedField[];
     return fields.filter((field) => field.id && field.host).sort((a, b) => b.usedAt - a.usedAt);
   } catch {
     return [];

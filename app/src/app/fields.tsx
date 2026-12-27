@@ -1,21 +1,23 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
 import { Mark } from '@/components/mark';
+import { TroubleNotice } from '@/components/trouble';
 import { Button, Field, Figure, List, Notice, Row, Screen, Section, Txt } from '@/components/ui';
 import { parseAddress, usualAddress } from '@/lib/address';
+import { useAgain } from '@/lib/use-again';
 import { ago } from '@/lib/words';
+import { explain, type FieldNearby, lookAround, type Trouble } from '@/store/find';
 import { askField, type FoundField, useSession } from '@/store/session';
 import { enterField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
 import { fieldColor } from '@/theme/field-colors';
 
-// Where a field's computer is when nobody changed anything. The name works where the phone may ask for names.
-const likelyAddresses = [usualAddress, 'galaxiafms.local:8080'];
+const failureOf = (failure: unknown): Trouble => ({ text: messageOf(failure), settings: false, waiting: false });
 
 const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login'));
 
@@ -24,28 +26,26 @@ export default function Fields() {
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [found, setFound] = useState<{ host: string; info: FoundField } | null>(null);
-  const [looking, setLooking] = useState(true);
+  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [around, setAround] = useState<Awaited<ReturnType<typeof lookAround>> | null>(null);
   const mounted = useRef(true);
 
+  const look = useCallback(async () => {
+    const now = await lookAround();
+    if (mounted.current) {
+      setAround(now);
+    }
+  }, []);
   useEffect(() => {
     mounted.current = true;
-    let waiting = likelyAddresses.length;
-    for (const host of likelyAddresses) {
-      askField(host, '', 3000)
-        .then((info) => mounted.current && setFound((before) => before ?? { host, info }))
-        .catch(() => undefined)
-        .finally(() => {
-          waiting--;
-          if (waiting === 0 && mounted.current) {
-            setLooking(false);
-          }
-        });
-    }
+    look();
     return () => {
       mounted.current = false;
     };
-  }, []);
+  }, [look]);
+  // The first round often finds nothing: iOS is still asking whether the app may use the local network, or the phone is
+  // not on the field's Wi-Fi yet.
+  useAgain(look, 4000, useIsFocused());
 
   const open = async (host: string, info: FoundField) => {
     const added = await addField(host, info);
@@ -60,15 +60,18 @@ export default function Fields() {
     }
     setBusy(true);
     setError(undefined);
+    setTrouble(null);
     try {
       await open(host, await askField(host));
     } catch (failure) {
-      setError(messageOf(failure));
+      setTrouble(await explain(failure, host));
     } finally {
       setBusy(false);
     }
   };
-  const isNew = found !== null && !fields.some((known) => known.id === found.info.id && known.host === found.host);
+  const isNew = ({ host, info }: FieldNearby) => !fields.some((known) => known.id === info.id && known.host === host);
+  const found = (around?.found ?? []).filter(isNew);
+  const lookingHint = around === null ? t.connect.looking : around.found.length === 0 ? t.connect.nothingFound : t.connect.addressHint;
 
   return (
     <Screen id="fields">
@@ -95,20 +98,26 @@ export default function Fields() {
       )}
 
       <Section title={t.connect.add}>
-        {isNew && (
+        {found.length > 0 && (
           <List>
-            <Row
-              testID="field.found" icon="radio" iconTone="good" title={found.info.name || t.connect.unnamedField}
-              detail={t.connect.foundAt(found.host)} onPress={() => open(found.host, found.info).catch((failure) => setError(messageOf(failure)))}
-            />
+            {found.map(({ host, info }) => (
+              <Row
+                key={info.id} testID="field.found" icon="radio" iconTone="good" title={info.name || t.connect.unnamedField}
+                detail={t.connect.foundAt(host)} onPress={() => open(host, info).catch((failure) => setTrouble(failureOf(failure)))}
+              />
+            ))}
           </List>
+        )}
+        {around !== null && around.trouble !== null && trouble === null && (
+          <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
         )}
         <Button title={t.connect.scan} icon="scan" kind="primary" onPress={() => router.push('/scan')} testID="fields.scan" />
         <Field
           label={t.connect.address} testID="fields.address" value={address} onChangeText={setAddress}
           placeholder={usualAddress} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go"
-          onSubmitEditing={connect} error={error} hint={looking ? t.connect.looking : t.connect.addressHint}
+          onSubmitEditing={connect} error={error} hint={lookingHint}
         />
+        {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.connect} onPress={connect} busy={busy} disabled={address.trim() === ''} testID="fields.connect" />
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>

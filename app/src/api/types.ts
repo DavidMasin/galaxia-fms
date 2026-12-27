@@ -217,6 +217,8 @@ export interface Account {
   roleName: string;
   team: number;
   extra?: string[] | null;
+  // What comes with the role and was taken away from this account. Not there before the Galaxia of 2026-12-28.
+  withheld?: string[] | null;
   permissions: string[];
   disabled?: boolean;
   pending?: boolean;
@@ -224,6 +226,55 @@ export interface Account {
   lastSeenAt?: string;
 }
 export interface Role { id: string; name: string; description: string; permissions: string[] }
+export interface Roles { roles: Role[]; permissions: { id: string; name: string }[] }
+
+// What a person or a device of the field can reach. Not there before the Galaxia of 2026-12-28.
+export interface AccessPerson extends Account { rolePermissions?: string[] | null; devices?: string[] | null }
+export interface AccessReach { thing: string; level: 'yes' | 'no' | 'asks' | 'open'; text: string; choice?: string; limit?: string }
+export interface AccessDevice {
+  mac: string;
+  ip: string;
+  name: string;
+  kind: string;
+  detail?: string;
+  vendor?: string;
+  port?: number;
+  wireless?: boolean;
+  online: boolean;
+  person?: string;
+  changed?: boolean;
+  fixed?: string;
+  needed?: string;
+  reach: AccessReach[] | null;
+  wifiOnly?: boolean;
+  // Who may open this computer. The computer keeps the others out itself, with a small program that is its guard.
+  openedBy?: {
+    from: string[] | null; why: string; setup: string; guarded: boolean; asking: boolean; key: string;
+    tried?: { name: string; in: boolean; should: boolean }[] | null;
+  } | null;
+  keptOutBy?: string[] | null;
+}
+// An old choice is only kept where a device has it already.
+export interface AccessChoice { value: string; name: string; closes?: boolean; old?: boolean }
+export interface AccessThing { id: string; name: string; choices?: AccessChoice[] | null }
+export interface Access {
+  signInRequired: boolean;
+  address?: string;
+  columns: { id: string; name: string }[];
+  people: AccessPerson[] | null;
+  programs?: { id: number; name: string; role: string; roleName: string; lastUsedAt: string | null }[] | null;
+  notes?: { text: string; link?: string }[] | null;
+  devicesError?: string;
+  network: {
+    things: AccessThing[] | null;
+    presets: { id: string; name: string; text?: string; things?: Record<string, string> | null; closes?: boolean }[] | null;
+    devices: AccessDevice[] | null;
+    asking?: { key: string; name: string; code?: string; address?: string }[] | null;
+    problems?: string[] | null;
+    simulated?: boolean;
+    signInPage?: boolean;
+  } | null;
+}
 
 export interface DeviceInfo {
   id: string;
@@ -258,7 +309,21 @@ export interface DeviceSummary {
   lastSeen: string | null;
   health: DeviceHealth;
 }
-export interface DeviceList { devices: DeviceSummary[]; motion: DeviceMotion }
+export interface DeviceChannel {
+  id: string;
+  name: string;
+  dir: 'in' | 'out';
+  type: string;
+  unit: string;
+  safety: boolean;
+  moving: boolean;
+  value: unknown;
+  job: { job: string; text: string; answers: Record<string, unknown> | null; problems?: string[] | null } | null;
+  check: { ok: boolean; time: string } | null;
+  checking: '' | 'waiting' | 'half' | 'ok' | 'failed';
+}
+export interface DeviceDetail extends DeviceSummary { builtIn: boolean; notes: string; channels: DeviceChannel[] }
+export interface DeviceList { devices: DeviceDetail[]; motion: DeviceMotion }
 
 export interface ModeView {
   id: string;

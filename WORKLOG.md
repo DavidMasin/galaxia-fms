@@ -3803,3 +3803,15 @@ was gone through by reading and trying, and each bad moment now ends in words th
 - A code on a page opened as galaxiafms.local holds the address, as not every access point passes names on.
 
 **Not checked:** a real iPhone. Simulators do not ask about the local network and have no camera.
+
+## 2026-12-27: More in the iPhone app
+
+David asked for more in the app. New: a practice match typed on the phone, robot logs with the battery through a match
+(test matches too), correcting a result, adding a field device and choosing what it does, trying all devices by hand,
+single permissions for an account, and "Who can reach what" for admins.
+
+**Decided:** nothing here needs a newer Galaxia. The access screen shows only what `/api/v1/access` answers, and its row is
+hidden where there is no such answer. A practice match is a test match, so its score is not kept, and empty stations are
+bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
+not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
+**Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.

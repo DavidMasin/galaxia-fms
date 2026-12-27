@@ -19,7 +19,9 @@ type apiRoute struct {
 }
 
 // unlockedApiPaths are answered without the arena's lock, because they read nothing of the arena.
-var unlockedApiPaths = map[string]bool{"/api/v1/time": true}
+var unlockedApiPaths = map[string]bool{
+	"/api/v1/time": true, "/api/v1/openapi.yaml": true, "/api/v1/openapi.json": true,
+}
 
 // publicApiPaths are open to anyone even while logins are needed: the clock (displays and devices measure their
 // offset with it), health, the description, and who am I.

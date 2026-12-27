@@ -229,3 +229,25 @@ func TestListsOfResultsLeaveTheArenaFree(t *testing.T) {
 		assert.True(t, <-tookOver, path)
 	}
 }
+
+// The API's description is large and says nothing of the arena, so nobody waits for the other.
+func TestApiDescriptionIsAnsweredWhileTheArenaIsBusy(t *testing.T) {
+	web := setupTestWeb(t)
+	handler := web.newHandler()
+	for _, path := range []string{"/api/v1/openapi.yaml", "/api/v1/openapi.json"} {
+		answered := make(chan int, 1)
+		web.arena.Do(func() {
+			go func() {
+				recorder := httptest.NewRecorder()
+				handler.ServeHTTP(recorder, httptest.NewRequest("GET", path, nil))
+				answered <- recorder.Code
+			}()
+			select {
+			case code := <-answered:
+				assert.Equal(t, http.StatusOK, code, path)
+			case <-time.After(5 * time.Second):
+				t.Errorf("%s waited for the arena", path)
+			}
+		})
+	}
+}

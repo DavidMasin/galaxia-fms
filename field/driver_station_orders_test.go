@@ -103,3 +103,16 @@ func TestStopsReachTheRobotsAtOnce(t *testing.T) {
 		})
 	}
 }
+
+// When the field's network goes away, packets cannot be sent at all; the robots must not go on looking connected.
+func TestLinksAreLostWhenPacketsCannotBeSent(t *testing.T) {
+	arena := setupTestArena(t)
+	readyAllStations(arena)
+	listeningDriverStation(t, arena, "R1", 254)
+	dsConn := arena.AllianceStations["R1"].DsConn
+	dsConn.DsLinked, dsConn.lastPacketTime = true, time.Now().Add(-2*time.Second)
+	arena.DriverStationUdpSocket.Close()
+	assert.NotNil(t, dsConn.update(arena, ""))
+	assert.False(t, dsConn.DsLinked)
+	assert.False(t, dsConn.RobotLinked)
+}

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
 import { may, stoppableStations } from '@/lib/permissions';
-import { sendStop, sheetTakesPresses, type StopKind, type StopResult } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult } from '@/lib/stop';
 import { matchState } from '@/lib/clock';
 import { useClient, useLive, useOnline, useSession } from '@/store/session';
 import { useStopSheet } from '@/store/stop';
@@ -201,6 +201,14 @@ function targetName(what: string): string {
 function SheetHead({ shown }: { shown: Shown }) {
   const colors = useColors();
   const { online } = useOnline();
+  // The stop for which the first try got no answer. Nobody is to wait for the other tries without knowing that.
+  const [late, setLate] = useState<Shown>(null);
+  useEffect(() => {
+    if (shown !== null && shown.result === null && shown.kind !== 'astop_release') {
+      const timer = setTimeout(() => setLate(shown), stopTimeoutMs);
+      return () => clearTimeout(timer);
+    }
+  }, [shown]);
   if (shown === null) {
     return online
       ? <Txt variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{t.stop.title}</Txt>
@@ -221,6 +229,7 @@ function SheetHead({ shown }: { shown: Shown }) {
   const idle = shown.result?.outcome === 'stopped' && (
     shown.result.state === 'pre_match' || (shown.target !== 'match' && !['countdown', 'in_match'].includes(shown.result.state))
   );
+  const isLate = !done && late === shown;
   const text = !done ? t.stop.sending
     : shown.result?.outcome === 'released' ? t.stop.released : idle ? t.stop.nothingRuns : t.stop.stopped;
   return (
@@ -228,12 +237,13 @@ function SheetHead({ shown }: { shown: Shown }) {
       testID={done ? 'stop.result' : 'stop.sending'} accessibilityLiveRegion="assertive" accessibilityRole="alert"
       style={styles.message}
     >
-      {done ? <Icon name="check" color={colors.green} size={28} /> : <ActivityIndicator color={colors.text} />}
+      {done ? <Icon name="check" color={colors.green} size={28} />
+        : isLate ? <Icon name="warning" color={colors.red} size={28} /> : <ActivityIndicator color={colors.text} />}
       <Text
         style={[styles.messageText, { color: colors.text }]} numberOfLines={3} adjustsFontSizeToFit
         maxFontSizeMultiplier={1.2}
       >
-        {idle ? text : `${targetName(shown.target)}. ${text}`}
+        {isLate ? t.stop.noAnswerYet : idle ? text : `${targetName(shown.target)}. ${text}`}
       </Text>
     </View>
   );

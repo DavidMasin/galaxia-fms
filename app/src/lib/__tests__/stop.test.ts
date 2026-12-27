@@ -56,6 +56,16 @@ describe('on a Wi-Fi where each connection is slow', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  test('a refusal that comes late still ends it with its reason', async () => {
+    // Such as an A-stop that arrives after the autonomous period.
+    const send = jest.fn(() => new Promise<never>((_, reject) => {
+      setTimeout(() => reject({ status: 409, message: 'autonomous is over' }), 3000);
+    }));
+    const result = sendStop('astop', send);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(await result).toEqual({ outcome: 'refused', reason: 'autonomous is over' });
+  });
+
   test('it ends as not stopped after its time', async () => {
     const send = slow(Infinity);
     const done = jest.fn();

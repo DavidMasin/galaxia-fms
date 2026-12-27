@@ -11,6 +11,9 @@ export type LiveKey = keyof LiveMessages;
 const silentAfterMs = 2000;
 const pingEveryMs = 700;
 const longestWaitMs = 4000;
+// How often something is asked so that a connection for requests stays open too. A stop then does not have to wait for a
+// new one, which can take seconds with HTTPS on a bad Wi-Fi. iOS closes one that is idle for a while.
+const keepWarmEveryMs = 15000;
 
 export class LiveField {
   private data: Partial<LiveMessages> = {};
@@ -18,6 +21,7 @@ export class LiveField {
   private socket: FieldSocket | null = null;
   private lastHeard = 0;
   private wait = 300;
+  private warmedAt = 0;
   private reconnect: ReturnType<typeof setTimeout> | null = null;
   private pulse: ReturnType<typeof setInterval> | null = null;
   private appState: { remove: () => void } | null = null;
@@ -66,6 +70,10 @@ export class LiveField {
       this.socket.send('{"type":"ping"}');
     }
     this.setOnline(Date.now() - this.lastHeard < silentAfterMs);
+    if (this.online && this.socket !== null && Date.now() - this.warmedAt >= keepWarmEveryMs) {
+      this.warmedAt = Date.now();
+      this.client.get('/api/v1/field').catch(() => undefined);
+    }
     // A phone that changed networks keeps a dead socket open for minutes.
     if (this.socket !== null && this.lastHeard > 0 && Date.now() - this.lastHeard > 3 * silentAfterMs) {
       this.close();

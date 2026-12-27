@@ -27,7 +27,8 @@ the match, or one robot (E-stop, or A-stop for the autonomous period). A team ac
 
 - It says "Stopped" only when the field's computer has answered that it is so. Without an answer it sends the stop
   again every two seconds, four times in all, and leaves the earlier ones open, as on a bad Wi-Fi a connection alone can
-  take longer. After 9 seconds it fills the screen with NOT STOPPED.
+  take longer. After two seconds it says that there is no answer yet and to use the stop button at the field, and after 9
+  seconds it fills the screen with NOT STOPPED.
 - After two seconds without a word from the field, the bar says that the field does not hear the phone.
 - **It is a second stop, never the only one.** It needs Wi-Fi. Somebody has to stand at the stop button of the field.
 - Nothing in the open sheet moves: what it has to say stands in the place of its title, so no button slips away from

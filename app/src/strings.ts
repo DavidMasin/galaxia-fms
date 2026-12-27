@@ -165,6 +165,7 @@ export const t = {
     theMatch: 'The whole match',
     robotAt: (station: string) => `Robot at ${station}`,
     sending: 'Stopping…',
+    noAnswerYet: 'No answer yet. Use the stop button at the field now.',
     stopped: 'Stopped. The field confirmed it.',
     released: 'The A-stop is released.',
     nothingRuns: 'No match is running. The field confirmed it.',

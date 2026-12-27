@@ -954,6 +954,9 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	if before := s.profile.NetworkRules().Devices[fieldctl.NormalizeMac(r.PathValue("mac"))]; before != nil {
+		rule.Until = before.Until // The map does not know ends; Galaxia's page of who can reach what does.
+	}
 	if err := s.profile.SetDeviceAccess(r.PathValue("mac"), &rule); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1008,7 +1011,7 @@ func (s *server) accessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	overview, said, err := s.controller.AnswerGuard(ctx, r.PathValue("key"), request.LetIn)
+	overview, said, err := s.controller.AnswerAsking(ctx, r.PathValue("key"), request.LetIn)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

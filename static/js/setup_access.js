@@ -66,10 +66,11 @@ $(function () {
 
   const personLine = function (person) {
     const cells = view.columns.map(function (column) {
-      const may = !person.disabled && !person.pending && person.permissions.includes(column.id);
+      const may = !person.disabled && !person.pending && !person.ended && person.permissions.includes(column.id);
       return cell(shortName(column), may ? "yes" : "no", may ? "Yes" : "No");
     });
-    const state = person.pending ? "waits for your answer" : person.disabled ? "turned off" : "";
+    const state = person.pending ? "waits for your answer" : person.disabled ? "turned off" :
+      person.ended ? "ended" : person.endsAt ? "until " + when(person.endsAt) : "";
     const details = [person.roleName + (person.team ? " " + person.team : ""), state,
       [...new Set(person.devices)].join(", ")];
     return line(person.name, details.filter(Boolean).join(" · "), cells, () => show({person: person.id}));
@@ -84,7 +85,7 @@ $(function () {
   const deviceDetails = (device) => [
     device.person || (device.wifiOnly ? "Wi-Fi only" : ""), device.ip,
     device.port ? (device.wireless ? "Wi-Fi" : "port " + device.port) : "",
-    device.ip === view.address ? "this is you" : "",
+    device.ip === view.address ? "this is you" : "", device.endsAt ? "until " + when(device.endsAt) : "",
   ].filter(Boolean).join(" · ");
 
   const deviceLine = function (device) {
@@ -105,22 +106,34 @@ $(function () {
     // A computer that asks to be guarded is answered here, after a look at its screen.
     $("#notes").append((view.network ? view.network.asking : []).map((asking) =>
       make("div", "alert alert-info py-2 d-flex flex-wrap align-items-center gap-2").append(
-        make("span", "me-auto", asking.name + " (" + asking.address + ") asks to be guarded. Let it in only if its " +
-          "screen shows the code " + asking.code + ", then answer Yes on it."),
+        make("span", "me-auto", asking.name + " (" + asking.address + ") " + (asking.kind === "station" ?
+          "asks to change the field from its driver station app. Let it in only if the app there shows the code " +
+          asking.code + "." : "asks to be guarded. Let it in only if its screen shows the code " + asking.code +
+          ", then answer Yes on it.")),
         make("button", "btn btn-sm btn-secondary", "Let it in").attr("type", "button")
-          .on("click", () => answerGuard(asking.key, true)))));
+          .on("click", () => answerAsking(asking.key, true)))));
 
     $("#watching").text(!view.signInRequired ? "" : view.openReading ?
       "Without an account, everybody on the field's network can watch: displays, results, reports, and what happened. " +
       "Accounts has the switch." : "Without an account, nobody sees anything.");
     const reaches = $("#reaches").val();
     const people = view.people.filter((person) => wanted([person.name, person.username, person.roleName]) &&
-      (!reaches || !person.disabled && !person.pending && person.permissions.includes(permissionOf[reaches])));
+      (!reaches || !person.disabled && !person.pending && !person.ended &&
+        person.permissions.includes(permissionOf[reaches])));
     $("#people").empty().append(people.length ? [head("", view.columns.map(shortName)), ...people.map(personLine)] :
       make("p", "text-secondary mb-0", view.people.length ? "Nobody." : "Nobody has an account yet."));
     $("#people").closest("section").toggleClass("d-none", !!reaches && !permissionOf[reaches]);
 
     drawDevices(reaches);
+
+    const stations = view.network && !reaches ? view.network.stations : [];
+    $("#stationsPart").toggleClass("d-none", !stations.length);
+    $("#stations").empty().append(stations.map((station) => line(station.name,
+      [station.nameNow ? "now called " + station.nameNow : "", station.address, station.here ? "" : "not running now",
+        station.byAddress ? "also let in by its address, which another computer can copy" : ""]
+        .filter(Boolean).join(" · "),
+      [make("button", "btn btn-sm btn-secondary", "Take it off").attr({type: "button",
+        "aria-label": "Take " + station.name + " off"}).on("click", () => answerAsking(station.key, false))], null)));
 
     $("#programsPart").toggleClass("d-none", !view.programs.length || !!reaches);
     $("#programs").empty().append(view.programs.map((program) => line(program.name,
@@ -205,7 +218,7 @@ $(function () {
   const changeDevice = (device, body) => change(() =>
     ask("PATCH", "/api/v1/access/devices/" + encodeURIComponent(device.mac), body));
 
-  const answerGuard = (key, letIn) => change(() =>
+  const answerAsking = (key, letIn) => change(() =>
     ask("POST", "/api/v1/access/asking/" + encodeURIComponent(key), {letIn: letIn}));
 
   const toggle = function (label, on, help, press) {
@@ -224,6 +237,17 @@ $(function () {
     input.val(value).on("change", function () { press(this.value); });
     return make("div", "access-choice").append(make("label", "form-label mb-1", label).attr("for", id), input,
       help.filter(Boolean).map((text) => make("div", "form-text", text)));
+  };
+
+  // How long somebody or something has what is chosen; the FMS's clock decides what tonight is.
+  const howLong = function (endsAt, help, press) {
+    const options = [{value: "", name: "Until somebody changes it"}, {value: "tonight", name: "Tonight, until 5:00"},
+      {value: "week", name: "A week"}];
+    if (endsAt) {
+      options.splice(1, 0, {value: "now", name: "Until " + when(endsAt)});
+    }
+    return select("For how long", options, endsAt ? "now" : "",
+      [help, "It goes by the field computer's clock, which shows " + view.clock + "."], (value) => value !== "now" && press(value));
   };
 
   const drawPanel = function () {
@@ -253,7 +277,8 @@ $(function () {
 
   const drawPerson = function (body, person) {
     $("#panelTitle").text(person.name);
-    body.empty().append(make("p", "text-secondary", person.username));
+    body.empty().append(make("p", "text-secondary mb-2", person.username),
+      make("p", "", person.can));
     if (person.pending) {
       body.append(make("p", "", "This person asked for an account. Choose a role for them on the Accounts page."),
         make("a", "btn btn-primary", "Answer").attr("href", "/setup/users"));
@@ -270,6 +295,8 @@ $(function () {
         "An admin can do everything. Choose another role to choose single things."));
       return;
     }
+    body.append(howLong(person.endsAt, person.ended ? "That time is over: choose another to let them in again." :
+      "Then the account stops by itself. It stays in the list.", (ends) => changePerson(person, {ends: ends})));
     // Nothing asks an account for these: the first three are decided for a device, and anybody may join the queue.
     const byDevice = ["network", "internet", "share", "queue_own"];
     body.append(make("p", "access-choice mb-0 form-text",
@@ -292,6 +319,9 @@ $(function () {
     if (device.person) {
       body.append(make("p", "mb-2", device.person + " is signed in on it."));
     }
+    if (device.can) {
+      body.append(make("p", "mb-2", device.can));
+    }
     if (device.keptOutBy.length) {
       body.append(make("p", "mb-2", "It cannot open " + device.keptOutBy.join(", ") + "."));
     }
@@ -300,6 +330,10 @@ $(function () {
         .prop("disabled", preset.closes && !!device.needed)
         .on("click", () => changeDevice(device, {preset: preset.id}))));
     body.append(presets, device.needed ? make("p", "form-text", "It cannot be kept out. " + device.needed) : "");
+    if (device.changed) {
+      body.append(howLong(device.endsAt, "Then it is as everybody again. Its name and who may open it stay.",
+        (ends) => changeDevice(device, {ends: ends})));
+    }
 
     device.reach.forEach(function (reach) {
       const known = thing(reach.thing);
@@ -362,9 +396,45 @@ $(function () {
       " tried and did not get in."))));
     if (opened.guarded) {
       part.append(make("button", "btn btn-sm btn-secondary mt-2", "Stop guarding it").attr("type", "button")
-        .on("click", () => answerGuard(opened.key, false)));
+        .on("click", () => answerAsking(opened.key, false)));
     }
-    body.append(part);
+    body.append(part, drawTry(device));
+  };
+
+  // Whether one computer can open another now. The panel is drawn again every few seconds and a try takes longer, so
+  // what was chosen and answered is kept here, by the computer to open.
+  const tries = {};
+  const drawTry = function (device) {
+    const trying = tries[device.mac] = tries[device.mac] || {from: "", busy: false, failed: false, text: ""};
+    const id = "tryFrom" + toggle.count++;
+    const from = make("select", "form-select").attr("id", id).append(
+      make("option", "", "The field's computer").val(""),
+      view.network.devices.filter((other) => !other.fixed && other.online && other.mac !== device.mac &&
+        ["computer", "ds"].includes(other.kind)).map((other) => make("option", "",
+        [other.name, other.ip].filter(Boolean).join(" · ")).val(other.mac)));
+    from.val(trying.from).prop("disabled", trying.busy).on("change", function () {
+      Object.assign(trying, {from: this.value, text: "", failed: false});
+      this.blur();
+      drawPanel();
+    });
+    const press = async function () {
+      Object.assign(trying, {busy: true, failed: false, text: "Trying. This takes up to half a minute…"});
+      drawPanel();
+      try {
+        const result = await ask("POST", "/api/v1/access/try", {from: trying.from, to: device.mac});
+        const answer = {yes: "Yes. ", no: "No. ", unknown: "Not known. "}[result.answer] || "";
+        Object.assign(trying, {failed: !result.asChosen, text: (result.tried ? answer : "Not tried. ") + result.text});
+      } catch (error) {
+        Object.assign(trying, {failed: true, text: error.message});
+      }
+      trying.busy = false;
+      drawPanel();
+    };
+    return make("div", "access-choice").append(
+      make("label", "form-label mb-1", "Can another computer open it now?").attr("for", id),
+      make("div", "input-group").append(from, make("button", "btn btn-secondary", "Try it").attr("type", "button")
+        .prop("disabled", trying.busy).on("click", press)),
+      make("div", "form-text" + (trying.failed ? " access-failed" : ""), trying.text).attr("role", "status"));
   };
 
   // --- Reading ---

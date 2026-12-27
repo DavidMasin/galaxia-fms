@@ -245,7 +245,7 @@ func TestApiDescriptionIsAnsweredWhileTheArenaIsBusy(t *testing.T) {
 		web.arena.Do(func() {
 			go func() {
 				recorder := httptest.NewRecorder()
-				handler.ServeHTTP(recorder, httptest.NewRequest("GET", path, nil))
+				handler.ServeHTTP(recorder, httptest.NewRequest("GET", "http://10.0.100.5:8080"+path, nil))
 				answered <- recorder.Code
 			}()
 			select {

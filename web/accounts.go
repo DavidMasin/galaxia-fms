@@ -155,6 +155,10 @@ func (web *Web) checkAuthPassword(username, password string) (string, error) {
 		}
 	case current.Disabled:
 		return "", &accountError{http.StatusForbidden, "This account is turned off. Ask an admin of the field."}
+	case !current.Active():
+		return "", &accountError{
+			http.StatusForbidden, "This account was for a time that is over. Ask an admin of the field.",
+		}
 	}
 	return current.Username, nil
 }
@@ -345,6 +349,9 @@ func (web *Web) changeUser(user *model.User, changed *model.User) error {
 	if err := model.CheckWithheld(changed.Role, changed.Withheld); err != nil {
 		return err
 	}
+	if err := model.CheckEnd(changed.Role, changed.EndsAt); err != nil {
+		return err
+	}
 	if err := web.checkAdminRemainsAfter(user, changed); err != nil {
 		return err
 	}
@@ -404,6 +411,9 @@ func (web *Web) addUser(user *model.User, password string, allow func() error) e
 		return err
 	}
 	if err := model.CheckAccess(user.Role, user.Team, user.Extra); err != nil {
+		return err
+	}
+	if err := model.CheckEnd(user.Role, user.EndsAt); err != nil {
 		return err
 	}
 	if err := allow(); err != nil {

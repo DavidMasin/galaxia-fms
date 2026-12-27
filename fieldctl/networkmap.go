@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"sort"
@@ -1022,8 +1023,14 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 		controller.mutex.Lock()
 		wanted := time.Since(controller.network.wanted) < time.Minute
 		controller.mutex.Unlock()
+		ended := controller.Profile.endRules(time.Now())
+		if ended {
+			if err := controller.Profile.Save(); err != nil {
+				log.Printf("Failed to save that a device's rule is over: %v", err)
+			}
+		}
 		rules := controller.Profile.NetworkRules()
-		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
+		if ended || wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
 			controller.Profile.ShareSettings().On {
 			controller.RefreshNetwork(ctx)
 		}

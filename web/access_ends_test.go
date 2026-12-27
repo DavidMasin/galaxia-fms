@@ -86,6 +86,22 @@ func TestAccountEndsByItself(t *testing.T) {
 	assert.Equal(t, 200, web.request("GET", "/api/v1/auth/sessions", "", bearer(scorer)).Code)
 }
 
+func TestAccountMadeForOneEvening(t *testing.T) {
+	web := setupTestWeb(t)
+	addTestUsers(t, web, false)
+	admin := web.appLogin(t, personOf(model.RoleAdmin), "password-of-person")
+	account := fields{"username": "guest", "password": "password-of-guest", "role": "admin", "ends": "tonight"}
+	code, _ := web.callApi(t, "POST", "/api/v1/accounts", admin, account)
+	assert.Equal(t, 400, code)
+	account["role"], account["ends"] = "scorer", "some day"
+	code, _ = web.callApi(t, "POST", "/api/v1/accounts", admin, account)
+	assert.Equal(t, 400, code)
+	account["ends"] = "tonight"
+	code, answer := web.callApi(t, "POST", "/api/v1/accounts", admin, account)
+	require.Equal(t, http.StatusCreated, code, answer)
+	assert.NotNil(t, answer["account"].(fields)["endsAt"])
+}
+
 func TestInviteForOneEvening(t *testing.T) {
 	web := setupTestWeb(t)
 	addTestUsers(t, web, false)

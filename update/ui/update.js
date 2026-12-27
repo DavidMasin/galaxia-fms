@@ -70,8 +70,8 @@ const updateCard = (() => {
       const share = status.total > 0 ? Math.round(100 * status.done / status.total) : 0;
       const text = status.total > 0 && status.done >= status.total ? "Checking and unpacking"
         : "Downloading: " + megabytes(status.done) + (status.total > 0 ? " of " + megabytes(status.total) : "");
-      parts.push(el("p", {}, text), el("div", { style: "height:8px;border-radius:9px;background:rgba(128,128,128,.25);overflow:hidden;margin-bottom:12px" },
-        el("div", { style: "height:100%;background:var(--blue, #4f8cff);width:" + share + "%" })));
+      parts.push(el("p", {}, text), el("div", { class: "bar", style: "margin-bottom:12px" },
+        el("div", { style: "width:" + share + "%" })));
     } else if (status.phase === "checking") parts.push(el("p", { class: "muted" }, "Asking GitHub…"));
     else if (busy) parts.push(el("p", {}, "Changing the version. The programs come back by themselves."));
 

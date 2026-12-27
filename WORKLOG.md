@@ -3741,6 +3741,19 @@ no other, for requests, websockets and the FMS's pages it shows, through a nativ
 - After a typed address the password field says that the check code is still to be compared, until a code is scanned.
 - The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
   certificate service, which stood still for three minutes on a new simulator.
+
+## 2026-12-26 and 27, night: the iPhone app tested on simulators
+
+`.github/workflows/iphone.yml` builds the iPhone app on GitHub's Macs and drives it on an iPhone SE, 17, 17 Pro Max and an
+iPad, in light and dark, against the real FMS program and a simulated field. It uses the simulator skill David named,
+fetched at one commit that was read first. How it works: [app/e2e/README.md](app/e2e/README.md).
+
+**Found by it, and fixed in the app:** a token could reach another field at the same address; the first account was once
+stored as "f" for "fta"; "Stopped" went away again after a stop on a slow link; on a new phone nothing connected for
+minutes while iOS updated its lists of certificates. For the last one the tests now pause that service on purpose.
+**Decided:** it runs only when something in `app/` changes, as it takes about 90 minutes. A failed test fails the run.
+**Not checked:** a real iPhone, a real field Wi-Fi, the camera's QR code scan.
+
 ## 2026-12-26: Setup programs and an Update button
 
 David copied .exe files by hand. Now `galaxia-field-setup.exe` and `galaxia-ds-setup.exe` install to a folder that is not
@@ -3762,3 +3775,15 @@ iOS's refusal of the certificate, which the app only wanted to see, and the end 
 the field came after it. The app now drops that connection without refusing.
 
 **Checked:** the native half on a Mac. **Not checked:** the cause itself, which was read from the log and not reproduced.
+
+## 2026-12-27: The Update button takes only signed releases
+
+David said yes to signing before the first release. `galaxia-sign` makes a key on David's computer and signs a release's list
+of checksums there, so getting into the GitHub account is not enough to put a program on the field computers. The
+programs carry the public key (`update/signing_keys.txt`). Steps: "Signing a release" in `docs/installing.md`.
+
+**Decided:** the key stays with David, protected by a password (typed, or made up and kept by Windows), and not in GitHub's secrets, which the same account can
+use. Without a key in the file the release workflow stops.
+David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
+**Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
+Windows with a real release, as there is none with the packages yet.

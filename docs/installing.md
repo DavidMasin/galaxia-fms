@@ -42,7 +42,8 @@ Press **Look for a new version**, then **Update to ...**, under **Version and up
 Field, and at the bottom of Galaxia Driver Station. Nothing is looked for or installed without a press. Update the field
 computer first, as the driver station asks it whether a match is running.
 
-1. The release is downloaded from GitHub and its checksum compared. A damaged one is thrown away.
+1. The release is downloaded from GitHub, and its signature and checksum are checked. One that is damaged, or not signed
+   with Galaxia's own key, is thrown away.
 2. It is unpacked beside the version in use, and each file is checked.
 3. The programs close, the data is copied to `before updates` in the data folder (the last 5 copies are kept), and the
    new version starts.
@@ -70,12 +71,47 @@ Close the programs, then use Windows' **Installed apps**. Settings and data stay
 - Running the setup program of the installed version again checks every file and repairs shortcuts and the start with
   Windows.
 
-## What the checksum does and does not do
+## Signing a release
 
-It finds a damaged or incomplete download. It is not a signature, as it comes from the same GitHub release as the
-programs. **Whoever can publish a release in the repository gets administrator rights on every field computer where Update
-is pressed**, so keep the GitHub accounts that can do so well protected. A signing key kept away from GitHub would close
-that gap; there is none yet.
+GitHub builds the releases, so somebody who got into the GitHub account could put their own program there, and on the
+field computer it would run as administrator. That is why the Update button takes only a release that was signed with a
+key that is not on GitHub. Without the signature it says "not signed yet" and installs nothing.
+
+`galaxia-sign.exe` does this on the computer of the person who releases. It is not part of a release, and
+must not come from one: a changed copy could take the key and the password. Keep your copy, or build it from code you
+know.
+
+**Once, to make the key:**
+
+1. Run `galaxia-sign.exe` and choose a password.
+2. Copy `Galaxia signing\galaxia-signing-key.json` from your user folder to a thumb drive, and keep the password safe.
+3. Add the public line it shows to `update/signing_keys.txt`. That line is not a secret. The file and the password are:
+   they never go to GitHub, into a chat or to anybody else.
+
+With `galaxia-sign.exe -keep-password` there is nothing to type: the program makes up the password and Windows keeps it, for
+whoever is signed in to Windows as you. Signing then asks only for the version. Everything that runs as you on that computer can
+read the password, so it guards against somebody in the GitHub account, not against somebody at your computer. A copy of the
+key file is of no use without the password: look it up in Windows' **Credential Manager**, under **Windows Credentials**, "Galaxia
+signing key", and write it down apart from the copy.
+
+Until a key is in that file, the release workflow stops before it makes anything.
+
+**For each release:**
+
+1. Change `VERSION` on main and wait until the release is on GitHub.
+2. Run `galaxia-sign.exe`. It shows the release and the last change it was made from. If both are yours, type the version
+   and your password. This is the moment to look: the signature says that you want this release, and nothing checks after.
+3. It opens the release's page. Drag `SHA256SUMS.txt.sig` there from your Downloads folder and press **Update release**.
+
+It refuses a release in which a file was put by hand, or in which a file does not match the list of checksums.
+
+**If the key or the password is lost,** no release can be signed for the programs that are installed. Make a new key, put
+it in `update/signing_keys.txt` in place of the old one, make a release, and run its setup program once on each computer.
+**If somebody else may have the key,** do the same soon: until then the installed programs still trust them.
+
+**What it does not cover:** the setup program itself, which you download and run by hand, and a change somebody put into
+the code before you made and signed the release. Look at what changed before signing. Run setup programs only from a
+release you signed.
 
 ## For developers
 
@@ -83,4 +119,5 @@ that gap; there is none yet.
   does the same and adds `SHA256SUMS.txt`; the button finds the files by name.
 - `node tools/installer/test_update.mjs` tries installing, updating, going back and removing with real programs and a
   stand-in for GitHub. CI runs it on Windows. On your own Windows computer it refuses to run, as it installs for real.
+- `go build -o galaxia-sign.exe ./cmd/galaxia-sign` (with `GOOS=windows`) builds the signing program.
 - The code is in `update/` (versions, download, change, way back) and `cmd/galaxia-setup/` (the setup program).

@@ -1,189 +1,475 @@
 {{/*
-The Users and API Tokens page: logins with a role, and tokens that let programs use the API with a role.
+The Accounts page: the people who use this field, invites for new ones, how the FMS's pages are protected, API tokens
+for programs, and who did what.
 */}}
-{{define "title"}}Users and API Tokens{{end}}
+{{define "title"}}Accounts{{end}}
 {{define "body"}}
 <div class="row justify-content-center">
   <div class="col-xl-10">
-    <h3 class="mb-3">Users and API Tokens</h3>
+    <h3 class="mb-1">Accounts</h3>
+    <p class="text-secondary">
+      Accounts belong to this field, {{html .Field.Name}}. They are kept on this computer and work without internet.
+    </p>
     {{if .ErrorMessage}}
-    <div class="alert alert-danger">{{html .ErrorMessage}}</div>
+    <div class="alert alert-danger" role="alert">{{html .ErrorMessage}}</div>
     {{end}}
     {{if .Message}}
-    <div class="alert alert-success alert-dismissible">
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>{{html .Message}}
+    <div class="alert alert-success alert-dismissible" role="status">
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>{{html .Message}}
     </div>
     {{end}}
-    {{if .NewToken}}
-    <div class="alert alert-warning">
-      <div class="mb-2">
-        The token <strong>{{html .NewTokenName}}</strong>. Copy it now: it is shown only this once, and the FMS keeps
-        only a hash of it.
-      </div>
-      <div class="input-group">
-        <input type="text" class="form-control font-monospace" id="newToken" value="{{html .NewToken}}" readonly>
-        <button type="button" class="btn btn-outline-light" id="copyToken"><i class="bi bi-clipboard"></i> Copy</button>
-      </div>
-      <div class="small mt-2">Programs send it as <code>Authorization: Bearer &lt;token&gt;</code>.</div>
+    {{if .SharedAs}}
+    <div class="alert alert-danger" role="alert">
+      The accounts lie in a folder that is shared on the network as {{html .SharedAs}}. Whoever can open it can copy them
+      and try passwords, and whoever can write to it can make themselves an admin or replace Galaxia itself. Share another
+      folder instead: in the field app, Network, Shared folder. Until then, share this one read-only.
     </div>
     {{end}}
+    {{if .CanSetUp}}{{template "first_account" .}}{{else}}{{template "accounts" .}}{{end}}
+  </div>
+</div>
+{{end}}
 
-    <div class="card card-body bg-body-tertiary mb-4">
-      {{if .AuthEnabled}}
-      <p class="mb-2">
-        Logins are <strong>on</strong>.
-        {{if .Me}}You are logged in as <strong>{{html .Me.Name}}</strong> ({{.Me.Role}}).{{end}}
-        {{if .AdminPassword}}The admin password in Setup &rarr; Settings also logs in, as <code>admin</code>.{{end}}
-      </p>
-      {{else}}
-      <p class="mb-2">
-        Logins are <strong>off</strong>: every page and the whole API are open, as on a practice field nobody else
-        joins. They turn on with an admin password in Setup &rarr; Settings, or with the first user below, which must
-        then be an admin.
-      </p>
-      {{end}}
-      <table class="table table-sm mb-0 small">
-        <thead><tr><th>Role</th><th>Can</th></tr></thead>
-        <tbody>
-          <tr><td>admin</td><td>Everything, including settings, users, devices and games.</td></tr>
-          <tr><td>scorer</td><td>Scoring panels, and match review with its edits.</td></tr>
-          <tr><td>referee</td><td>The referee panel: fouls, cards, and committing the referee's score.</td></tr>
-          <tr><td>read-only</td><td>Every API read. No changes.</td></tr>
-        </tbody>
-      </table>
-      <div class="small text-secondary mt-2">
-        Displays, rankings, reports, match logs and the match review list stay open to everyone, so a TV or a team's
-        phone needs no login.
-      </div>
-    </div>
-
-    <div class="card card-body bg-body-tertiary mb-4">
-      <legend>Users</legend>
-      {{if .Users}}
-      <table class="table table-sm align-middle">
-        <thead><tr><th>Username</th><th>Role</th><th>New password</th><th>Added</th><th></th></tr></thead>
-        <tbody>
-          {{range $user := .Users}}
-          <tr>
-            <td>{{$user.Username}}</td>
-            <td>
-              <form method="POST" action="/setup/users/{{$user.Id}}/role" class="d-flex gap-1">
-                <select name="role" class="form-select form-select-sm w-auto" aria-label="Role of {{$user.Username}}">
-                  {{range $role := $.Roles}}
-                  <option value="{{$role}}" {{if eq $role $user.Role}}selected{{end}}>{{$role}}</option>
-                  {{end}}
-                </select>
-                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
-              </form>
-            </td>
-            <td>
-              <form method="POST" action="/setup/users/{{$user.Id}}/password" class="d-flex gap-1">
-                <input type="password" name="password" class="form-control form-control-sm" minlength="8"
-                  autocomplete="new-password" placeholder="At least 8 characters" required
-                  aria-label="New password for {{$user.Username}}">
-                <button type="submit" class="btn btn-sm btn-outline-primary">Set</button>
-              </form>
-            </td>
-            <td class="small text-secondary">{{$user.CreatedAt.Format "2006-01-02 15:04"}}</td>
-            <td class="text-end">
-              <form method="POST" action="/setup/users/{{$user.Id}}/delete"
-                onsubmit="return confirm('Delete this user? They are logged out everywhere.');">
-                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-              </form>
-            </td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
-      {{else}}
-      <p class="text-secondary">No users yet.</p>
-      {{end}}
-      <form method="POST" action="/setup/users" class="row g-2 align-items-end">
-        <div class="col-md-4">
-          <label class="form-label small">Username</label>
-          <input type="text" name="username" class="form-control" pattern="[A-Za-z0-9._\-]{1,40}" required
-            autocomplete="off" placeholder="head-scorer">
-        </div>
-        <div class="col-md-4">
-          <label class="form-label small">Password</label>
-          <input type="password" name="password" class="form-control" minlength="8" required
-            autocomplete="new-password" placeholder="At least 8 characters">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label small">Role</label>
-          <select name="role" class="form-select">
-            {{range $role := .Roles}}<option value="{{$role}}">{{$role}}</option>{{end}}
-          </select>
-        </div>
-        <div class="col-md-2">
-          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-person-plus"></i> Add user</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="card card-body bg-body-tertiary mb-4">
-      <legend>API tokens</legend>
+{{define "first_account"}}
+<div class="row g-4">
+  <div class="{{if .SetupCode}}col-lg-7{{else}}col-lg-8{{end}}">
+    <form method="POST" action="/setup/users" class="card card-body bg-body-tertiary">
+      <h5>Make the first account</h5>
       <p class="small text-secondary">
-        A token lets a program (a stream overlay, a scoreboard, a script) use <code>/api/v1</code> with a role and no
-        login, while logins are on. Give each program its own token, so that one can be revoked without the others.
+        It is an admin: it can do everything on this field and add everybody else.
       </p>
-      {{if .Tokens}}
-      <table class="table table-sm align-middle">
-        <thead>
-          <tr><th>Name</th><th>Role</th><th>Starts with</th><th>Created</th><th>Last used</th><th></th></tr>
-        </thead>
-        <tbody>
-          {{range $token := .Tokens}}
-          <tr>
-            <td>{{html $token.Name}}</td>
-            <td>{{$token.Role}}</td>
-            <td><code>{{$token.Prefix}}&hellip;</code></td>
-            <td class="small text-secondary">{{$token.CreatedAt.Format "2006-01-02 15:04"}}</td>
-            <td class="small text-secondary">
-              {{if $token.LastUsedAt.IsZero}}never{{else}}{{$token.LastUsedAt.Format "2006-01-02 15:04"}}{{end}}
-            </td>
-            <td class="text-end">
-              <form method="POST" action="/setup/tokens/{{$token.Id}}/delete"
-                onsubmit="return confirm('Revoke this token? Programs using it stop working.');">
-                <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
-              </form>
-            </td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+      {{if not .FieldComputer}}
+      <div class="mb-3">
+        <label class="form-label" for="setupCode">Setup code</label>
+        <input type="text" name="code" id="setupCode" class="form-control font-monospace" required autocomplete="off"
+          autocapitalize="characters">
+        <div class="form-text">
+          Open <code>http://localhost:8080/setup/users</code> on the field's own computer to see it. It proves that you
+          are at the field, and are not just on its Wi-Fi.
+        </div>
+      </div>
       {{end}}
-      <form method="POST" action="/setup/tokens" class="row g-2 align-items-end">
+      <div class="row g-3 mb-3">
         <div class="col-md-6">
-          <label class="form-label small">Name</label>
-          <input type="text" name="name" class="form-control" maxlength="60" required placeholder="Stream overlay">
+          <label class="form-label" for="setupName">Your name</label>
+          <input type="text" name="name" id="setupName" class="form-control" maxlength="60" autocomplete="name">
         </div>
-        <div class="col-md-3">
-          <label class="form-label small">Role</label>
-          <select name="role" class="form-select">
-            {{range $role := .Roles}}
-            <option value="{{$role}}" {{if eq $role "read-only"}}selected{{end}}>{{$role}}</option>
-            {{end}}
-          </select>
+        <div class="col-md-6">
+          <label class="form-label" for="setupUsername">Username</label>
+          <input type="text" name="username" id="setupUsername" class="form-control" pattern="[A-Za-z0-9._\-]{1,40}"
+            title="Letters, digits, dots, dashes and underscores" required autocomplete="username"
+            autocapitalize="none">
         </div>
-        <div class="col-md-3">
-          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-key"></i> Create token</button>
+        <div class="col-md-6">
+          <label class="form-label" for="setupPassword">Password</label>
+          <input type="password" name="password" id="setupPassword" class="form-control" minlength="8" required
+            autocomplete="new-password">
+          <div class="form-text">At least 8 characters.</div>
         </div>
-      </form>
+        <div class="col-md-6">
+          <label class="form-label" for="setupFieldName">Name of this field</label>
+          <input type="text" name="field_name" id="setupFieldName" class="form-control" maxlength="40"
+            value="{{html .Field.Name}}">
+          <div class="form-text">What people see in the app.</div>
+        </div>
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" name="sign_in" id="setupSignIn" checked>
+        <label class="form-check-label" for="setupSignIn">Ask for a login to control the field</label>
+        <div class="form-text">
+          Displays, results and cameras stay open to everybody on the network. Starting matches, scoring and setup need
+          an account. If this is off, every page stays open as today and only the app asks who you are.
+        </div>
+      </div>
+      <div><button type="submit" class="btn btn-primary">Make the account</button></div>
+    </form>
+  </div>
+  {{if .SetupCode}}
+  <div class="col-lg-5">
+    <div class="card card-body bg-body-tertiary h-100">
+      <h5>Or use your phone</h5>
+      <p class="small text-secondary">
+        On the field's Wi-Fi, scan this with the Galaxia app, or type the address and the code. Anybody who has the
+        code can take this field, so do not show it around. It changes when Galaxia starts again.
+      </p>
+      <div class="qr-code bg-white rounded p-2 mb-3" data-link="{{html .SetupLink}}" role="img"
+        aria-label="QR code to set up this field from a phone"></div>
+      <div>Address <code>{{html .Address}}</code></div>
+      <div>Setup code <code class="fs-5">{{.SetupCode}}</code></div>
+    </div>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "role_options"}}{{range .}}<option value="{{.Id}}" title="{{.Description}}">{{.Name}}</option>{{end}}{{end}}
+
+{{define "accounts"}}
+{{if .NewInvite}}
+<div class="card card-body bg-body-tertiary border-warning mb-4">
+  <div class="row g-4 align-items-center">
+    <div class="col-auto">
+      <div class="qr-code bg-white rounded p-2" data-link="{{html .NewLink}}" role="img" aria-label="QR code of the invite">
+      </div>
+    </div>
+    <div class="col">
+      <h5>Invite: {{html .NewInvite.RoleName}}{{if .NewInvite.Team}} {{.NewInvite.Team}}{{end}}</h5>
+      <p>
+        They connect to the field's Wi-Fi and scan this with the Galaxia app, or type the address
+        <code>{{html .Address}}</code> and this code:
+      </p>
+      <div class="fs-3 font-monospace">{{.NewCode}}</div>
+      <p class="small text-secondary mb-0">
+        It is shown only this once. It makes {{.NewInvite.MaxUses}}
+        account{{if ne .NewInvite.MaxUses 1}}s{{end}}, until {{.NewInvite.ExpiresAt.Local.Format "Jan 2, 15:04"}}.
+      </p>
     </div>
   </div>
 </div>
 {{end}}
+{{if .NewToken}}
+<div class="alert alert-warning">
+  <div class="mb-2">
+    The token <strong>{{html .NewTokenName}}</strong>. Copy it now: it is shown only this once, and the FMS keeps
+    only a hash of it.
+  </div>
+  <div class="input-group">
+    <input type="text" class="form-control font-monospace" id="newToken" value="{{html .NewToken}}" readonly
+      aria-label="The new token">
+    <button type="button" class="btn btn-secondary" id="copyToken"><i class="bi bi-clipboard"></i> Copy</button>
+  </div>
+  <div class="small mt-2">Programs send it as <code>Authorization: Bearer &lt;token&gt;</code>.</div>
+</div>
+{{end}}
+
+{{if .Pending}}
+<div class="card card-body bg-body-tertiary mb-4">
+  <h5>Waiting for you <span class="badge text-bg-warning">{{len .Pending}}</span></h5>
+  <p class="small text-secondary">These people asked for an account. They cannot do anything until you let them in.</p>
+  {{range $user := .Pending}}
+  <div class="d-flex flex-wrap gap-2 align-items-center border-top py-2">
+    <div class="me-auto">
+      {{html $user.DisplayName}} <span class="text-secondary">{{$user.Username}}{{if $user.Team}}, says team
+        {{$user.Team}}{{end}}</span>
+    </div>
+    <form method="POST" action="/setup/users/{{$user.Id}}/approve" class="d-flex gap-2">
+      <input type="number" name="team" class="form-control form-control-sm" style="width: 6rem;" min="0"
+        value="{{if $user.Team}}{{$user.Team}}{{end}}" placeholder="Team" aria-label="Team of {{$user.Username}}">
+      <select name="role" class="form-select form-select-sm w-auto" aria-label="Role of {{$user.Username}}">
+        {{range $role := $.Roles}}
+        <option value="{{$role.Id}}" {{if eq $role.Id $user.Role}}selected{{end}}>{{$role.Name}}</option>
+        {{end}}
+      </select>
+      <button type="submit" class="btn btn-sm btn-secondary">Let in</button>
+    </form>
+    <form method="POST" action="/setup/users/{{$user.Id}}/delete">
+      <button type="submit" class="btn btn-sm btn-outline-danger">Refuse</button>
+    </form>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+<form method="POST" action="/setup/invites" class="card card-body bg-body-tertiary mb-4">
+  <h5>Invite someone</h5>
+  <p class="small text-secondary">
+    You get a QR code. They scan it with the app and choose their own username and password.
+  </p>
+  <div class="row g-3 align-items-end">
+    <div class="col-sm-6 col-lg-3">
+      <label class="form-label small" for="inviteRole">Role</label>
+      <select name="role" id="inviteRole" class="form-select role-select">{{template "role_options" .Roles}}</select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label class="form-label small" for="inviteTeam">Team number</label>
+      <input type="number" name="team" id="inviteTeam" class="form-control" min="0">
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label class="form-label small" for="inviteUses">People</label>
+      <input type="number" name="max_uses" id="inviteUses" class="form-control" min="1" max="100" value="1">
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label class="form-label small" for="inviteHours">Works for</label>
+      <select name="hours" id="inviteHours" class="form-select">
+        <option value="1">1 hour</option>
+        <option value="24" selected>1 day</option>
+        <option value="72">3 days</option>
+        <option value="168">1 week</option>
+      </select>
+    </div>
+    <div class="col-lg-3">
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-qr-code"></i> Make an invite</button>
+    </div>
+  </div>
+  <div class="form-text role-description" data-for="inviteRole"></div>
+</form>
+
+{{if .Invites}}
+<div class="card card-body bg-body-tertiary mb-4">
+  <h5>Open invites</h5>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Role</th><th>Used</th><th>Until</th><th>By</th><th></th></tr></thead>
+    <tbody>
+      {{range .Invites}}
+      <tr>
+        <td>{{.RoleName}}{{if .Team}} {{.Team}}{{end}}</td>
+        <td>{{.Uses}} of {{.MaxUses}}</td>
+        <td>{{.ExpiresAt.Local.Format "Jan 2, 15:04"}}</td>
+        <td>{{html .CreatedBy}}</td>
+        <td class="text-end">
+          <form method="POST" action="/setup/invites/{{.Id}}/delete">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Withdraw</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+</div>
+{{end}}
+
+<div class="card card-body bg-body-tertiary mb-4">
+  <h5>People</h5>
+  {{if .AdminPassword}}
+  <p class="small text-secondary">
+    The admin password in Setup, Settings also logs in, as <code>admin</code>.
+  </p>
+  {{end}}
+  {{range $user := .Users}}
+  <div class="border-top py-2">
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <div class="me-auto">
+        {{html $user.DisplayName}}
+        {{if ne $user.DisplayName $user.Username}}<span class="text-secondary">{{$user.Username}}</span>{{end}}
+        <span class="badge text-bg-secondary">{{$user.RoleName}}{{if $user.Team}} {{$user.Team}}{{end}}</span>
+        {{if $user.Disabled}}<span class="badge text-bg-danger">Turned off</span>{{end}}
+        <div class="small text-secondary">
+          {{if $user.LastSeenAt.IsZero}}Not seen yet{{else}}Last here
+          {{$user.LastSeenAt.Local.Format "Jan 2, 15:04"}}{{end}}{{if $user.Sessions}}, signed in on
+          {{range $i, $session := $user.Sessions}}{{if $i}}, {{end}}{{html $session.Device}}{{end}}{{end}}
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="collapse"
+        data-bs-target="#user{{$user.Id}}" aria-expanded="false" aria-controls="user{{$user.Id}}">Change</button>
+    </div>
+    <div class="collapse" id="user{{$user.Id}}">
+      <form method="POST" action="/setup/users/{{$user.Id}}/change" class="row g-3 pt-3">
+        <div class="col-md-5">
+          <label class="form-label small" for="name{{$user.Id}}">Name</label>
+          <input type="text" name="name" id="name{{$user.Id}}" class="form-control" maxlength="60"
+            value="{{html $user.Name}}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="role{{$user.Id}}">Role</label>
+          <select name="role" id="role{{$user.Id}}" class="form-select">
+            {{range $role := $.Roles}}
+            <option value="{{$role.Id}}" {{if eq $role.Id $user.Role}}selected{{end}}>{{$role.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small" for="team{{$user.Id}}">Team number</label>
+          <input type="number" name="team" id="team{{$user.Id}}" class="form-control" min="0"
+            value="{{if $user.Team}}{{$user.Team}}{{end}}">
+        </div>
+        <fieldset class="col-12">
+          <legend class="form-label small">May also, whatever the role</legend>
+          <div class="row">
+            {{range $permission := $.Permissions}}
+            <div class="col-sm-6 col-lg-4">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="extra" value="{{$permission.Id}}"
+                  id="extra{{$user.Id}}{{$permission.Id}}" {{if $user.HasExtra $permission.Id}}checked{{end}}>
+                <label class="form-check-label" for="extra{{$user.Id}}{{$permission.Id}}">{{$permission.Name}}</label>
+              </div>
+            </div>
+            {{end}}
+          </div>
+        </fieldset>
+        <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" name="active" id="active{{$user.Id}}"
+              {{if not $user.Disabled}}checked{{end}}>
+            <label class="form-check-label" for="active{{$user.Id}}">Can sign in</label>
+          </div>
+          <button type="submit" class="btn btn-sm btn-secondary">Save</button>
+        </div>
+      </form>
+      <div class="d-flex flex-wrap gap-2 pt-3 pb-2">
+        <form method="POST" action="/setup/users/{{$user.Id}}/password" class="d-flex gap-2 me-auto">
+          <input type="password" name="password" class="form-control form-control-sm" minlength="8"
+            autocomplete="new-password" placeholder="New password" required
+            aria-label="New password for {{$user.Username}}">
+          <button type="submit" class="btn btn-sm btn-secondary text-nowrap">Set password</button>
+        </form>
+        {{if $user.Sessions}}
+        <form method="POST" action="/setup/users/{{$user.Id}}/sign_out">
+          <button type="submit" class="btn btn-sm btn-secondary">Sign out everywhere</button>
+        </form>
+        {{end}}
+        <form method="POST" action="/setup/users/{{$user.Id}}/delete"
+          onsubmit="return confirm('Delete this account? They are signed out everywhere.');">
+          <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {{else}}
+  <p class="text-secondary">Nobody has an account yet.</p>
+  {{end}}
+  <details class="border-top pt-3">
+    <summary>Add an account by hand</summary>
+    <form method="POST" action="/setup/users" class="row g-3 align-items-end pt-3">
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="newUsername">Username</label>
+        <input type="text" name="username" id="newUsername" class="form-control" pattern="[A-Za-z0-9._\-]{1,40}"
+          title="Letters, digits, dots, dashes and underscores" required autocomplete="off" autocapitalize="none">
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="newPassword">Password</label>
+        <input type="password" name="password" id="newPassword" class="form-control" minlength="8" required
+          autocomplete="new-password" placeholder="At least 8 characters">
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="newRole">Role</label>
+        <select name="role" id="newRole" class="form-select role-select">{{template "role_options" .Roles}}</select>
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="newTeam">Team number</label>
+        <input type="number" name="team" id="newTeam" class="form-control" min="0">
+      </div>
+      <div class="col-lg-2">
+        <button type="submit" class="btn btn-secondary w-100">Add</button>
+      </div>
+      <div class="form-text role-description" data-for="newRole"></div>
+    </form>
+  </details>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <form method="POST" action="/setup/field_access" class="card card-body bg-body-tertiary h-100">
+      <h5>This field</h5>
+      <div class="mb-3">
+        <label class="form-label" for="fieldName">Name</label>
+        <input type="text" name="name" id="fieldName" class="form-control" maxlength="40" required
+          value="{{html .Field.Name}}">
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" name="sign_in" id="signIn"
+          {{if .AuthEnabled}}checked{{end}}>
+        <label class="form-check-label" for="signIn">Ask for a login to control the field</label>
+        <div class="form-text">
+          {{if .AuthEnabled}}Match Play, the panels and Setup need an account.{{else}}Every page is open to everybody on
+          the network. Only the app asks who you are.{{end}}
+        </div>
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" name="open_reading" id="openReading"
+          {{if .Field.OpenReading}}checked{{end}}>
+        <label class="form-check-label" for="openReading">Let everybody watch without a login</label>
+        <div class="form-text">Displays, overlays, cameras and results. It never lets anybody change something.</div>
+      </div>
+      <div><button type="submit" class="btn btn-secondary">Save</button></div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card card-body bg-body-tertiary h-100">
+      <h5>Add this field to the app</h5>
+      <p class="small text-secondary">
+        On the field's Wi-Fi the app finds it by itself. If it does not, scan this. It gives no access: they still sign
+        in, or ask you for an account.
+      </p>
+      <div class="qr-code bg-white rounded p-2 mb-2" data-link="{{html .AppLink}}" role="img"
+        aria-label="QR code that adds this field to the app"></div>
+      <div>Address <code>{{html .Address}}</code></div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-body bg-body-tertiary mb-4">
+  <h5>What each role can do</h5>
+  <table class="table table-sm mb-0">
+    <tbody>
+      {{range .Roles}}<tr><td class="text-nowrap pe-4">{{.Name}}</td><td>{{.Description}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+
+<div class="card card-body bg-body-tertiary mb-4">
+  <h5>API tokens</h5>
+  <p class="small text-secondary">
+    A token lets a program (a stream overlay, a scoreboard, a script) use <code>/api/v1</code> with a role and no
+    login. Give each program its own, so that one can be revoked without the others.
+  </p>
+  {{if .Tokens}}
+  <div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr><th>Name</th><th>Role</th><th>Starts with</th><th>Created</th><th>Last used</th><th></th></tr>
+    </thead>
+    <tbody>
+      {{range $token := .Tokens}}
+      <tr>
+        <td>{{html $token.Name}}</td>
+        <td>{{$token.Role.Info.Name}}</td>
+        <td><code>{{$token.Prefix}}&hellip;</code></td>
+        <td class="small text-secondary">{{$token.CreatedAt.Local.Format "2006-01-02 15:04"}}</td>
+        <td class="small text-secondary">
+          {{if $token.LastUsedAt.IsZero}}never{{else}}{{$token.LastUsedAt.Local.Format "2006-01-02 15:04"}}{{end}}
+        </td>
+        <td class="text-end">
+          <form method="POST" action="/setup/tokens/{{$token.Id}}/delete"
+            onsubmit="return confirm('Revoke this token? Programs using it stop working.');">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{end}}
+  <form method="POST" action="/setup/tokens" class="row g-3 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small" for="tokenName">Name</label>
+      <input type="text" name="name" id="tokenName" class="form-control" maxlength="60" required
+        placeholder="Stream overlay">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="tokenRole">Role</label>
+      <select name="role" id="tokenRole" class="form-select role-select">{{template "role_options" .Roles}}</select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-secondary w-100"><i class="bi bi-key"></i> Create token</button>
+    </div>
+  </form>
+</div>
+
+<details class="card card-body bg-body-tertiary mb-4">
+  <summary>Who did what</summary>
+  <div class="table-responsive pt-3">
+  <table class="table table-sm small mb-0">
+    <thead><tr><th>When</th><th>Who</th><th>From</th><th>What</th><th></th></tr></thead>
+    <tbody>
+      {{range .Log}}
+      <tr>
+        <td class="text-nowrap">{{.At.Local.Format "Jan 2, 15:04:05"}}</td>
+        <td>{{html .Who}}</td>
+        <td>{{html .Device}} <span class="text-secondary">{{html .Address}}</span></td>
+        <td><code>{{html .Action}}</code> {{html .Detail}}</td>
+        <td>{{if not .Ok}}<span class="badge text-bg-danger">Refused</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  </div>
+</details>
+{{end}}
+
 {{define "script"}}
-<script>
-  $("#copyToken").on("click", function () {
-    const input = document.getElementById("newToken");
-    input.select();
-    navigator.clipboard.writeText(input.value).then(function () {
-      $("#copyToken").html('<i class="bi bi-check2"></i> Copied');
-    }, function () {
-      document.execCommand("copy");
-    });
-  });
-</script>
+<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+<script src="/static/js/setup_users.js"></script>
 {{end}}

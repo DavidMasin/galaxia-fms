@@ -7,6 +7,7 @@ package fieldctl
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"go.yaml.in/yaml/v3"
 	"maps"
 	"net"
@@ -447,6 +448,20 @@ func (profile *Profile) Resolve(path string) string {
 		return path
 	}
 	return filepath.Join(filepath.Dir(profile.path), path)
+}
+
+// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none (see giveFieldAppToken
+// in web/accounts.go). Galaxia keeps its database beside its program.
+func (profile *Profile) FmsAccess() FmsSettings {
+	settings := profile.Fms
+	if settings.Token == "" {
+		if path, err := secrets.FieldAppTokenPath(filepath.Dir(profile.Resolve(settings.Exe))); err == nil {
+			if data, err := os.ReadFile(path); err == nil {
+				settings.Token = strings.TrimSpace(string(data))
+			}
+		}
+	}
+	return settings
 }
 
 var modeIdPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)

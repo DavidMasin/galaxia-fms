@@ -3449,3 +3449,27 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+## 2026-12-26: Accounts of each field, and the API the app signs in with
+
+David asked for accounts that the field manages, different on each field, for the iPhone app to do everything with.
+Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) explains them.
+
+**Decided:**
+- The first account is made on the field's own computer, or with a code shown there. Anybody on the Wi-Fi could otherwise
+  take the field.
+- It turns logins on for control and leaves watching open, with a switch to leave everything open as before. Fields that
+  have users or an admin password already keep working as they did.
+- Seven roles made of permissions. Every role that works on the field may stop robots; a scorer could not before.
+- What is open closes when an account loses its access. Nobody is signed out by time during a match.
+- The app reaches the field app through the FMS, from a written list of routes, so there is one sign-in.
+- Restoring a backup keeps the accounts of the field.
+- The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
+
+- What is secret and not in the database lies in the user's own folder (`secrets`), as Galaxia's folder may be shared on
+  the network. The Accounts page warns when the database itself is in a shared folder.
+
+**Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
+have to be told to trust each field.
+
+**Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
+from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.

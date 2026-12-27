@@ -108,6 +108,7 @@ type Account struct {
 	Disabled  bool               `json:"disabled,omitempty"`
 	Pending   bool               `json:"pending,omitempty"` // Only in the copy that stays on the computer.
 	CreatedAt time.Time          `json:"createdAt"`
+	EndsAt    time.Time          `json:"endsAt,omitzero"`
 }
 
 // Device is one field device, without what it proves itself with.

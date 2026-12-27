@@ -15,6 +15,12 @@ There is one rule for each side, and the page puts them together:
 
 - A device has four quick choices (**As everybody**, **Trusted computer**, **Internet only**, **Keep out**) and one
   choice for each thing below them.
+- **For how long**: an account, or what is chosen for a device, can be for tonight (until 5:00) or for a week. An account
+  that ended cannot sign in and loses what it has open within seconds; it stays in the list, to be let in again. A
+  device is as everybody again, and keeps its name and who may open it. An admin's account never ends by itself. The
+  time goes by the clock of the field's computer. An older Galaxia does not know ends, so after going back to one,
+  what was for a time stays.
+- The panel starts with what the person or device can do in a sentence or two.
 - **Asks who they are** means that whoever uses it signs in, and their account decides. That is the safe choice: a
   device is only known by its MAC address, which another one can copy. So being an admin, or changing the field's mode,
   without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.

@@ -29,6 +29,8 @@ type apiAccessPerson struct {
 	RolePermissions []model.Permission `json:"rolePermissions"`
 	// The devices the person is signed in on.
 	Devices []string `json:"devices"`
+	// All of it in words.
+	Can string `json:"can"`
 }
 
 // apiAccessProgram is an API token: a program that is let in without a person.
@@ -131,7 +133,7 @@ func (web *Web) accessView(r *http.Request, overview *fieldctl.AccessOverview) (
 	for i := range users {
 		person := apiAccessPerson{
 			apiAccount: describeAccount(&users[i]), RolePermissions: users[i].Role.Info().Permissions,
-			Devices: []string{},
+			Devices: []string{}, Can: personCan(&users[i], view.SignInRequired, time.Now()),
 		}
 		sessions, err := web.sessionsOf(users[i].Username, 0)
 		if err != nil {
@@ -203,7 +205,7 @@ func accessNotes(view *apiAccess, now time.Time) []apiAccessNote {
 		switch {
 		case person.Pending:
 			note(accounts, "%s asked for an account and waits for your answer.", person.Name)
-		case person.Disabled:
+		case person.Disabled || person.Ended:
 		case person.LastSeenAt == nil && person.CreatedAt != nil && now.Sub(*person.CreatedAt) > accountForgotten:
 			note("", "%s never used their account. Turn it off if they do not need it.", person.Name)
 		case person.LastSeenAt != nil && now.Sub(*person.LastSeenAt) > accountForgotten:
@@ -225,10 +227,25 @@ func accessNotes(view *apiAccess, now time.Time) []apiAccessNote {
 }
 
 func (web *Web) apiAccessDeviceHandler(w http.ResponseWriter, r *http.Request) {
-	var change fieldctl.AccessChange
+	var change struct {
+		fieldctl.AccessChange
+		Ends *string `json:"ends"` // See endTime.
+	}
 	mac := r.PathValue("mac")
-	web.changeAccess(w, r, "access.device", "/api/access/device/"+url.PathEscape(mac), mac, &change, func() {
-		change.Asker = web.requestAddress(r)
+	web.changeAccess(w, r, "access.device", "/api/access/device/"+url.PathEscape(mac), mac, &change, func() (err error) {
+		change.Asker, change.EndsAt = web.requestAddress(r), nil
+		if change.Ends != nil {
+			var at time.Time
+			if at, err = endTime(*change.Ends, time.Now()); err != nil {
+				return err
+			}
+			text := ""
+			if !at.IsZero() {
+				text = at.UTC().Format(time.RFC3339)
+			}
+			change.EndsAt = &text
+		}
+		return nil
 	})
 }
 
@@ -238,20 +255,23 @@ func (web *Web) apiAccessAskingHandler(w http.ResponseWriter, r *http.Request) {
 		LetIn bool `json:"letIn"`
 	}
 	key := r.PathValue("key")
-	web.changeAccess(w, r, "access.guard", "/api/access/asking/"+url.PathEscape(key), key, &answer, func() {})
+	web.changeAccess(w, r, "access.guard", "/api/access/asking/"+url.PathEscape(key), key, &answer, func() error { return nil })
 }
 
 // changeAccess reads a change, passes it on to the field app, writes it down, and answers with everything as it is
 // then.
 func (web *Web) changeAccess(
-	w http.ResponseWriter, r *http.Request, action, path, about string, change any, complete func(),
+	w http.ResponseWriter, r *http.Request, action, path, about string, change any, complete func() error,
 ) {
 	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
 		return web.userMayManageAccounts(w, r) && readApiJson(w, r, change)
 	}) {
 		return
 	}
-	complete()
+	if err := complete(); err != nil {
+		writeJsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	var answer struct {

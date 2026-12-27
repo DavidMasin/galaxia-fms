@@ -23,6 +23,8 @@ beside its program, put a token in the field app's Setup instead.
 
 - **Invite** (Setup → Accounts): choose a role and get a QR code. They scan it with the app, or type the address and the
   code, and choose their own username and password. An invite makes as many accounts as you say, for as long as you say.
+  **For an evening**, one of the buttons above the form fills it in for volunteers, a team or visitors: their accounts
+  then stop by themselves at 5:00, and nobody has to remember to remove them.
 - **They ask**: in the app somebody can ask for an account. It can do nothing until an admin lets it in.
 - **By hand**: with a username and a first password.
 

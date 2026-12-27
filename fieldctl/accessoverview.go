@@ -106,6 +106,8 @@ type DeviceReach struct {
 	WifiOnly bool   `json:"wifiOnly"`
 	// It has choices of its own.
 	Changed bool `json:"changed"`
+	// When those end by themselves, or "" for never.
+	EndsAt string `json:"endsAt"`
 	// It is never sent to the sign-in page.
 	SkipsSignIn bool `json:"skipsSignIn"`
 	// Why it cannot be changed here, or "".
@@ -113,6 +115,8 @@ type DeviceReach struct {
 	// Why the field needs it, so that it cannot be kept out of Galaxia or the field app here; or "".
 	Needed string  `json:"needed"`
 	Reach  []Reach `json:"reach"`
+	// All of it in words, or "" for the field's own.
+	Can string `json:"can"`
 	// Who may open it and whether that holds, or null for what nobody opens.
 	OpenedBy *ComputerReach `json:"openedBy"`
 	// The names of the computers that keep this one out.
@@ -142,7 +146,9 @@ type AccessChange struct {
 	// A preset: its choices in place of all the device has.
 	Preset      string `json:"preset"`
 	SkipsSignIn *bool  `json:"skipsSignIn"`
-	SignOut     bool   `json:"signOut"`
+	// When what is chosen for the device ends, as 2027-01-31T18:00:00Z, or "" for never.
+	EndsAt  *string `json:"endsAt"`
+	SignOut bool    `json:"signOut"`
 	// The address of whoever asks, who is not to lock themselves out.
 	Asker string `json:"asker"`
 }
@@ -313,7 +319,7 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 			own = *rule
 			device.Name = cmp.Or(own.Name, device.Name)
 		}
-		device.Changed = own != Access{} && own != Access{Name: own.Name}
+		device.Changed, device.EndsAt = own.forever() != Access{Name: own.Name}, own.Until
 		if computer, there := computers[node.Mac]; there && node.Mac != "" {
 			device.OpenedBy = &computer
 		}
@@ -367,6 +373,9 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 	}
 	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac, b.Mac) })
 	keptOut(overview.Devices)
+	for i := range overview.Devices {
+		overview.Devices[i].Can = overview.Devices[i].can()
+	}
 	slices.SortStableFunc(overview.Devices, func(a, b DeviceReach) int {
 		rank := func(device DeviceReach) int {
 			switch {
@@ -621,6 +630,9 @@ func (controller *Controller) ChangeAccess(ctx context.Context, mac string, chan
 			return nil, "", fmt.Errorf("there is no preset %q", change.Preset)
 		}
 		things = map[string]string{}
+		if change.EndsAt == nil {
+			rule.Until = "" // It would end what was not chosen for a time.
+		}
 		for _, thing := range accessThings {
 			// Who may open it is no part of a preset: that is about what the computer itself keeps closed.
 			if len(thing.Choices) > 0 && thing.Id != ReachComputers {
@@ -677,6 +689,16 @@ func (controller *Controller) ChangeAccess(ctx context.Context, mac string, chan
 	for thing := range things {
 		if !slices.ContainsFunc(accessThings, func(known AccessThing) bool { return known.Id == thing }) {
 			return nil, "", fmt.Errorf("there is nothing called %q to reach", thing)
+		}
+	}
+	if change.EndsAt != nil && rule.forever() == rule.lasting() && *change.EndsAt != "" {
+		return nil, "", errors.New("nothing is chosen for this device that could end")
+	}
+	if change.EndsAt != nil && rule.Until != *change.EndsAt {
+		if rule.Until = *change.EndsAt; rule.Until == "" {
+			said = append(said, "without an end")
+		} else if until, err := time.Parse(time.RFC3339, rule.Until); err == nil {
+			said = append(said, "until "+until.Local().Format("January 2, 15:04"))
 		}
 	}
 	if change.Name != nil {

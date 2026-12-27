@@ -141,6 +141,7 @@ func (web *Web) ServeWebInterface(port int) {
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
 	web.renewFieldAppToken()
+	go web.watchEnds(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 

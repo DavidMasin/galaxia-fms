@@ -5,6 +5,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"slices"
 	"testing"
+	"time"
 )
 
 func overviewDevice(t *testing.T, overview *AccessOverview, mac string) DeviceReach {
@@ -199,4 +200,57 @@ func TestOneComputerKeepsAnotherOut(t *testing.T) {
 	assert.Empty(t, controller.Profile.NetworkRules().Devices[dsMac].ComputersFrom)
 	_, _, err = controller.AnswerGuard(ctx, ds.id(), false)
 	assert.NoError(t, err)
+}
+
+func TestRuleEndsByItself(t *testing.T) {
+	controller := newComputersField(t)
+	ctx := t.Context()
+	profile := controller.Profile
+	name, end := "Visitor", time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	_, _, err := controller.ChangeAccess(ctx, laptopMac, AccessChange{Name: &name, EndsAt: &end})
+	assert.ErrorContains(t, err, "nothing is chosen")
+	overview, said, err := controller.ChangeAccess(ctx, laptopMac,
+		AccessChange{Name: &name, Preset: "trusted", EndsAt: &end})
+	require.NoError(t, err)
+	assert.Contains(t, said, "until ")
+	laptop := overviewDevice(t, overview, laptopMac)
+	assert.Equal(t, end, laptop.EndsAt)
+	assert.Contains(t, laptop.Can, "and then it is as everybody again")
+
+	// The end is kept over a restart, and nothing of the rule counts after it but the name.
+	kept, err := LoadProfile(profile.Path())
+	require.NoError(t, err)
+	rule := *kept.NetworkRules().Devices[laptopMac]
+	assert.Equal(t, end, rule.Until)
+	assert.Equal(t, Access{Name: name}, rule.at(time.Now().Add(2*time.Hour)))
+	assert.False(t, profile.endRules(time.Now()))
+	networkMutex.Lock()
+	profile.Network.Devices[laptopMac].Until = time.Now().Add(-time.Second).UTC().Format(time.RFC3339)
+	networkMutex.Unlock()
+	assert.Equal(t, Access{Name: name}, *profile.NetworkRules().Devices[laptopMac])
+	assert.True(t, profile.endRules(time.Now()))
+	assert.False(t, profile.endRules(time.Now()))
+
+	// A choice made afresh does not end with the old one.
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{Preset: "trusted", EndsAt: &end})
+	require.NoError(t, err)
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{Preset: "out"})
+	require.NoError(t, err)
+	assert.Empty(t, profile.NetworkRules().Devices[laptopMac].Until)
+	broken := "soon"
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{EndsAt: &broken})
+	assert.Error(t, err)
+}
+
+func TestDeviceInWords(t *testing.T) {
+	controller := newComputersField(t)
+	laptop := overviewDevice(t, controller.AccessOverview(t.Context()), laptopMac)
+	assert.Contains(t, laptop.Can, "For Galaxia and the field's mode it asks who they are first.")
+	assert.Contains(t, laptop.Can, "reach the robot")
+	overview, _, err := controller.ChangeAccess(t.Context(), laptopMac, AccessChange{Preset: "out"})
+	require.NoError(t, err)
+	assert.Contains(t, overviewDevice(t, overview, laptopMac).Can, "It is kept out of Galaxia and the field's mode")
+	for _, device := range overview.Devices {
+		assert.Equal(t, device.Fixed == "", device.Can != "", device.Name)
+	}
 }

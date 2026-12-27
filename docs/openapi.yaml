@@ -1971,6 +1971,11 @@ paths:
                 preset: {type: string, description: A set of choices in place of what the device has}
                 skipsSignIn: {type: boolean, description: Never ask it to sign in on the Wi-Fi}
                 signOut: {type: boolean}
+                ends:
+                  type: string
+                  description: >
+                    When what is chosen for it ends by itself, and it is as everybody again: "", "tonight", "week" or a
+                    time, as for an account. A preset without it lasts until somebody changes it
       responses:
         "200": {$ref: "#/components/responses/Access"}
         "400": {$ref: "#/components/responses/Error"}
@@ -2096,6 +2101,11 @@ paths:
                     account always keeps view, stop and stop_own if its role has them, and an admin has everything.
                 disabled: {type: boolean}
                 pending: {type: boolean, description: false approves the account}
+                ends:
+                  type: string
+                  description: >
+                    When the account stops by itself: "" for never, "tonight" for 5:00 at the end of this evening, "week" for a week
+                    after that, or a time such as 2027-01-31T18:00:00Z. Not for an admin
       responses:
         "200":
           description: The account
@@ -2207,7 +2217,12 @@ paths:
                 team: {type: integer, description: Needed for the team role}
                 extra: {$ref: "#/components/schemas/Permissions"}
                 maxUses: {type: integer, default: 1}
-                hours: {type: integer, default: 24}
+                hours: {type: integer, default: 24, description: How long the code works}
+                ends:
+                  type: string
+                  description: >
+                    When each account made with it stops by itself: "" for never, "tonight" for 5:00 at the end of this evening, "week" for a week
+                    after that, or a time such as 2027-01-31T18:00:00Z. Not for an admin
       responses:
         "201":
           description: The invite; its code and link are shown this once
@@ -3029,7 +3044,8 @@ components:
       description: What may be done; /roles describes each
     Account:
       type: object
-      required: [id, username, name, role, roleName, team, extra, withheld, permissions, disabled, pending, createdAt, lastSeenAt]
+      required: [id, username, name, role, roleName, team, extra, withheld, permissions, disabled, pending, createdAt,
+        lastSeenAt, endsAt, ended]
       properties:
         id: {type: integer, description: 0 for the login of the admin password in the settings}
         username: {type: string}
@@ -3047,6 +3063,8 @@ components:
         pending: {type: boolean, description: Waits for an admin to approve it}
         createdAt: {type: [string, "null"], format: date-time}
         lastSeenAt: {type: [string, "null"], format: date-time}
+        endsAt: {type: [string, "null"], format: date-time, description: When it stops by itself}
+        ended: {type: boolean, description: "That time is over, so nobody can sign in with it"}
     Access:
       type: object
       required:
@@ -3062,10 +3080,11 @@ components:
             allOf:
               - {$ref: "#/components/schemas/Account"}
               - type: object
-                required: [rolePermissions, devices]
+                required: [rolePermissions, devices, can]
                 properties:
                   rolePermissions: {$ref: "#/components/schemas/Permissions"}
                   devices: {type: array, items: {type: string}, description: Signed in on}
+                  can: {type: string, description: "What the account can do, in words"}
         programs:
           type: array
           description: API tokens
@@ -3144,7 +3163,7 @@ components:
         problems: {type: [array, "null"], items: {type: string}}
     AccessDevice:
       type: object
-      required: [mac, ip, name, kind, online, fixed, needed, reach, openedBy, keptOutBy]
+      required: [mac, ip, name, kind, online, fixed, needed, reach, openedBy, keptOutBy, endsAt, can]
       properties:
         mac: {type: string}
         ip: {type: string}
@@ -3158,6 +3177,8 @@ components:
         person: {type: string, description: Who is signed in on it}
         wifiOnly: {type: boolean}
         changed: {type: boolean, description: It has choices of its own}
+        endsAt: {type: string, description: "When those end by themselves, or empty for never"}
+        can: {type: string, description: "All of it in words, or empty for the field's own"}
         skipsSignIn: {type: boolean}
         fixed: {type: string, description: Why nothing can be chosen about it, or empty}
         needed: {type: string, description: Why it cannot be kept out of Galaxia and the field app, or empty}
@@ -3239,7 +3260,7 @@ components:
         lastSeenAt: {type: [string, "null"], format: date-time}
     Invite:
       type: object
-      required: [id, role, roleName, team, extra, name, uses, maxUses, createdBy, expiresAt]
+      required: [id, role, roleName, team, extra, name, uses, maxUses, createdBy, expiresAt, endsAt]
       properties:
         id: {type: integer}
         role: {$ref: "#/components/schemas/Role"}
@@ -3251,6 +3272,7 @@ components:
         maxUses: {type: integer}
         createdBy: {type: string}
         expiresAt: {type: string, format: date-time}
+        endsAt: {type: [string, "null"], format: date-time, description: When the accounts made with it stop}
     AuditEntry:
       type: object
       required: [id, at, who, role, device, address, action, detail, ok]

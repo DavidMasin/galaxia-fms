@@ -119,11 +119,13 @@ type shortcut struct {
 func shortcuts(kind update.Kind) []shortcut {
 	if kind == update.DriverStationPc {
 		return []shortcut{{name: "Galaxia Driver Station", app: "ds", icon: "ds.ico"},
+			{name: "Galaxia Guard", app: "guard", icon: "ds.ico", menuOnly: true},
 			{name: goBackTitle, icon: "ds.ico", menuOnly: true, command: "back"}}
 	}
 	return []shortcut{{name: "Galaxia Field", app: "field", icon: "field.ico"},
 		{name: "Galaxia FMS", app: "fms", icon: "fms.ico"},
 		{name: "Galaxia Device Setup", app: "devices", icon: "fms.ico", menuOnly: true},
+		{name: "Galaxia Guard", app: "guard", icon: "field.ico", menuOnly: true},
 		{name: goBackTitle, icon: "field.ico", menuOnly: true, command: "back"}}
 }
 

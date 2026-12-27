@@ -36,6 +36,8 @@ build "$work/field/galaxia-fms" .
 build "$work/field/galaxia-field" ./cmd/galaxia-field "$window"
 build "$work/field/galaxia-device-setup" ./cmd/galaxia-device-setup
 build "$work/ds/galaxia-ds" ./cmd/galaxia-ds "$window"
+build "$work/ds/galaxia-guard" ./cmd/galaxia-guard # With its console, for its commands.
+cp "$work/ds/galaxia-guard$ext" "$work/field/"
 cp -r LICENSE NOTICE.md README.md font schedules static switch_config.txt templates "$work/field/"
 echo "$version" > "$work/field/VERSION"
 mkdir -p "$work/field/docs"

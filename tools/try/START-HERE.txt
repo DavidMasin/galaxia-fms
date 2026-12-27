@@ -1,0 +1,16 @@
+NOT MERGED. To try only.
+========================
+
+This is the work of the night of 27 to 28 December 2026, all put together. None of it is in main. COMMITS.txt has the
+exact versions. It was started on a Windows computer at GitHub with a simulated field. It has not met the real field, a
+real robot or a real iPhone.
+
+One PC, without the field. Nothing is installed:
+1. Unpack this zip into a new folder.
+2. Double-click start-simulation.bat. Windows may ask two things:
+   - "Do you want to allow this app to make changes?": only for linking a real Driver Station. No is fine.
+   - The firewall: Cancel is fine on one PC.
+3. Go on with step 1 of what-to-try-first.md, which you find beside the zip.
+
+Do not start this on the field PC or the driver station PC. It pretends to be the field.
+To stop, close all the windows. Deleting the folder removes everything. simulation.db holds what you did.

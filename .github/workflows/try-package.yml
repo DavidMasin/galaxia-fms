@@ -1,0 +1,112 @@
+# Builds the package to try from this branch, and starts it on Windows. Only on this branch, which is never merged.
+name: Package to try
+on:
+  push:
+    branches: [claude/project-thread-8d8tba]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-package
+  cancel-in-progress: true
+
+env:
+  TRY_VERSION: 0.2026.1228
+
+jobs:
+  build:
+    name: Build the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: bash tools/try/build.sh "$TRY_VERSION" package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: package
+          retention-days: 2
+      - name: Build the programs of 2026-12-26, which were copied by hand
+        run: |
+          older="$GITHUB_WORKSPACE/olders/main-12-26"
+          mkdir -p "$older"
+          git worktree add "$RUNNER_TEMP/older" f2c49ff
+          cd "$RUNNER_TEMP/older"
+          GOOS=windows go build -o "$older/" .
+          GOOS=windows go build -ldflags -H=windowsgui -o "$older/" ./cmd/galaxia-field ./cmd/galaxia-ds
+          cp -r font games schedules static switch_config.txt templates "$older/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: olders
+          path: olders
+          retention-days: 1
+
+  home:
+    name: At home, on Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: package
+          path: package
+      - name: Follow the guide
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock --prefix tools/try playwright-core@1.56
+          mv package/galaxia-try-at-home-NOT-MERGED "$RUNNER_TEMP/Galaxia to try"
+          PICTURES=pictures node tools/try/test_home.mjs "$RUNNER_TEMP/Galaxia to try"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-home
+          path: pictures
+          retention-days: 2
+
+  field:
+    name: Setup programs over ${{ matrix.older }}, on Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        older: [v1.1.3, main-12-26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: package
+          path: package
+      - uses: actions/download-artifact@v7
+        with:
+          name: olders
+          path: olders
+      - name: Get the older release
+        if: startsWith(matrix.older, 'v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ matrix.older }}" -p '*windows.x64.zip' -O older.zip
+          7z x -y -oolder older.zip > /dev/null
+          mv older/galaxia-fms "olders/${{ matrix.older }}"
+      - name: Install, play, go back
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock --prefix tools/installer playwright-core@1.56
+          PICTURES=pictures node tools/installer/test_move.mjs package/for-the-field-NOT-MERGED "olders/${{ matrix.older }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-field-${{ matrix.older }}
+          path: pictures
+          retention-days: 2

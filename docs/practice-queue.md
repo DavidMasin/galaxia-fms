@@ -35,6 +35,12 @@ many teams as chosen, or fewer if fewer wait. On an empty field a match is loade
 A test match with teams in it is never replaced, and matches of the practice schedule come first. With **Send them to
 the back of the line afterwards** a group rotates all evening without touching the queue.
 
+Anyone on the field's network can join the line, so with this on, a phone that is not signed in can cause a match to be
+loaded on an empty field, and team numbers that are not in the team list are loaded too. Loading sets up the access point
+and the switch for those teams, as any load does. Turn it off if the line is open to people you do not know.
+
+If a match is loaded while somebody types teams into Match Play, a note there repeats the numbers that were not set.
+
 It only loads. The robots have to connect and the match is started on Match Play, by a person. The three choices are
 stored with the event, so they are the same on every computer.
 

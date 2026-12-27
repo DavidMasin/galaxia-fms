@@ -26,6 +26,7 @@ let lastRealtimeScore = null;
 let lastScoringStatus = null;
 let lastMatchType = null;
 let lastArenaStatus = null;
+let lastTeams = {}; // The team number that the field has in each station, 0 for none.
 
 // Sends a websocket message to load the specified match.
 const loadMatch = function (matchId) {
@@ -481,9 +482,22 @@ const handleArenaStatus = function (data) {
   $("#startGateStatus").text(data.StartGatePressed ? "Pressed" : "Not pressed");
 };
 
+// Returns what was typed into the stations and not set yet, as "254 in R1", where the match being loaded has another
+// team. The practice queue or another computer can load a match while somebody types.
+const unsentTeams = function (teams) {
+  if ($("#substituteTeams").prop("disabled")) {
+    return [];
+  }
+  return Object.keys(teams).filter(station => {
+    const typed = getTeamNumber(station);
+    return typed > 0 && typed !== lastTeams[station] && typed !== (teams[station] ? teams[station].Id : 0);
+  }).map(station => `${getTeamNumber(station)} in ${station}`);
+};
+
 // Handles a websocket message to update the teams for the current match.
 const handleMatchLoad = function (data) {
   isReplay = data.IsReplay;
+  const typedTeams = unsentTeams(data.Teams);
 
   fetch("/match_play/match_load")
     .then(pageText)
@@ -501,9 +515,13 @@ const handleMatchLoad = function (data) {
   hideNotice();
   $.each(data.Teams, function (station, team) {
     const teamId = $(`#status${station} .team-number`);
+    lastTeams[station] = team ? team.Id : 0;
     teamId.val(team ? team.Id : "");
     teamId.prop("disabled", !data.AllowSubstitution);
   });
+  if (typedTeams.length > 0) {
+    showNotice(`${data.Match.LongName} was loaded before these typed teams were set: ${typedTeams.join(", ")}.`);
+  }
   $("#playoffRedAllianceInfo").html(formatPlayoffAllianceInfo(data.Match.PlayoffRedAlliance, data.RedOffFieldTeams));
   $("#playoffBlueAllianceInfo").html(formatPlayoffAllianceInfo(data.Match.PlayoffBlueAlliance, data.BlueOffFieldTeams));
 

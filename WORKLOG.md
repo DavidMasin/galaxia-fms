@@ -3931,8 +3931,9 @@ guarded computer, the commands for the next match, and the check against pages o
 
 **Decided:** it is a second evening beside the first one, since it needs root and Linux; it skips nothing of the first. Its robots
 measure when an order arrives, so a stop that waits for the next regular packet fails.
-**Checked:** every step was seen failing with its feature broken; the list is in the pull request. **Not checked:** Windows, a real
-switch, access point, radio or robot, a real browser, and the iPhone app.
+**Checked** by breaking the programs in 49 ways, one at a time: 48 made the evening fail, and the list is in the pull request. The one
+that got past it is a stream program that is deaf to the match's events, which only OBS would show. **Not checked:** Windows, a real
+switch, access point, radio or robot, a real browser, OBS, and the iPhone app.
 
 ## 2026-12-27: One handbook for a field evening
 

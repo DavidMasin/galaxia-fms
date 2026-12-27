@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { MatchList } from '@/components/match-list';
 import { Button, Notice, Screen, useAction } from '@/components/ui';
-import { useAsk } from '@/store/dialog';
+import { backToMatch } from '@/lib/back-to-match';
 import { matchState } from '@/lib/clock';
+import { useAsk } from '@/store/dialog';
 import { useClient, useLive } from '@/store/session';
 import { t } from '@/strings';
 
@@ -17,13 +17,17 @@ export default function LoadMatch() {
   const load = async (id: number) => {
     setBusyId(id);
     if (await run('load', () => client.match('load', { MatchId: id }))) {
-      router.dismissTo('/match');
+      backToMatch();
     }
     setBusyId(undefined);
   };
   return (
     <Screen id="match.load">
-      {waits && <Notice tone="warn" text={t.practice.notNow} testID="load.notNow" />}
+      {waits && (
+        <Notice tone="warn" text={t.practice.notNow} testID="load.notNow">
+          <Button small title={t.practice.toMatch} onPress={backToMatch} style={{ alignSelf: 'flex-start' }} testID="load.toMatch" />
+        </Notice>
+      )}
       {error !== null && <Notice text={error} />}
       <Button title={t.match.loadTest} disabled={waits} onPress={() => load(0)} testID="match.loadTest" />
       <MatchList

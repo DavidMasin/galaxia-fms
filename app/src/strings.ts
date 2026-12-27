@@ -725,6 +725,7 @@ export const t = {
     clear: 'Empty all',
     load: 'Put it on the field',
     notNow: 'Finish the match on the field first: commit or discard it.',
+    toMatch: 'Go to the match',
     timeout: 'End the timeout first.',
     replaces: (name: string) => `It takes the place of ${name}, which stays in the schedule.`,
   },

@@ -21,8 +21,8 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/field/index.tsx` | `screen.home` | `home.cameras`, `home.clearFaults`, `home.devices`, `home.fieldStop`, `home.mode`, `home.notReady`, `home.ready`, `home.stations`, `home.stopNote`, `home.stopNote.ok`, `station.<id>` |
 | `app/(tabs)/match/displays.tsx` | `screen.match.displays` | `displays.audience`, `displays.stations` |
 | `app/(tabs)/match/index.tsx` | `screen.match` | `match.commit`, `match.discard`, `match.displays`, `match.endTimeout`, `match.error`, `match.load`, `match.logs`, `match.notReady`, `match.practice`, `match.signalReset`, `match.signalVolunteers`, `match.start`, `match.teams`, `match.timeout` |
-| `app/(tabs)/match/load.tsx` | `screen.match.load` | `load.notNow`, `match.loadTest` |
-| `app/(tabs)/match/practice.tsx` | `screen.match.practice` | `practice.<station>`, `practice.clear`, `practice.error`, `practice.load`, `practice.notNow`, `practice.twice` |
+| `app/(tabs)/match/load.tsx` | `screen.match.load` | `load.notNow`, `load.toMatch`, `match.loadTest` |
+| `app/(tabs)/match/practice.tsx` | `screen.match.practice` | `practice.<station>`, `practice.clear`, `practice.error`, `practice.load`, `practice.notNow`, `practice.toMatch`, `practice.twice` |
 | `app/(tabs)/match/teams.tsx` | `screen.match.teams` | `teams.<station>`, `teams.error`, `teams.save` |
 | `app/(tabs)/match/timeout.tsx` | `screen.match.timeout` | `timeout.minutes`, `timeout.preset`, `timeout.start` |
 | `app/(tabs)/more/about.tsx` | `screen.about` |  |

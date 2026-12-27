@@ -1,11 +1,11 @@
 // A practice match in one screen: who stands where, and on the field with it.
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { FieldError, messageOf } from '@/api/client';
 import type { ApiTeam } from '@/api/types';
 import { Button, Field, Notice, Screen, Section, useAction } from '@/components/ui';
+import { backToMatch } from '@/lib/back-to-match';
 import { matchState } from '@/lib/clock';
 import { loadPractice, repeated, teamNumber, teamsNow, UnknownTeams } from '@/lib/practice';
 import { leftToRight } from '@/lib/scoring';
@@ -65,13 +65,15 @@ export default function PracticeMatch() {
       throw failure instanceof UnknownTeams
         ? new FieldError(0, t.practice.unknown(failure.teams.join(', '))) : new Error(messageOf(failure));
     }
-    router.dismissTo('/match');
+    backToMatch();
   });
 
   return (
     <Screen id="match.practice">
       {state !== 'pre' && (
-        <Notice tone="warn" text={state === 'timeout' || state === 'after_timeout' ? t.practice.timeout : t.practice.notNow} testID="practice.notNow" />
+        <Notice tone="warn" text={state === 'timeout' || state === 'after_timeout' ? t.practice.timeout : t.practice.notNow} testID="practice.notNow">
+          <Button small title={t.practice.toMatch} onPress={backToMatch} style={{ alignSelf: 'flex-start' }} testID="practice.toMatch" />
+        </Notice>
       )}
       {error !== null && <Notice text={error} testID="practice.error" />}
       <View style={{ flexDirection: 'row', gap: space.m }}>

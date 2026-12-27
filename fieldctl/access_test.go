@@ -534,11 +534,17 @@ func startKeyDevice(t *testing.T, config string) *netstack.Net {
 }
 
 func TestRobotKey(t *testing.T) {
+	assert.Equal(t, 51820, robotTunnelPort)
+	free, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	robotTunnelPort = free.LocalAddr().(*net.UDPAddr).Port
+	require.NoError(t, free.Close())
+	t.Cleanup(func() { robotTunnelPort = 51820 })
 	_, _, access := newAccessField(t)
 	cookie := signIn(t, access, accessPhone, "noa")
 	_, config, err := access.RobotKey(accessPhone, cookie, "Mac")
 	require.NoError(t, err)
-	assert.Contains(t, config, "Endpoint = 10.0.100.5:51820\n")
+	assert.Contains(t, config, fmt.Sprintf("Endpoint = 10.0.100.5:%d\n", robotTunnelPort))
 	assert.NotContains(t, access.relay.keys.private+fmt.Sprint(access.relay.keys.all()), "PrivateKey")
 	tunnel, err := startRobotTunnel(access.relay, "127.0.0.1")
 	require.NoError(t, err)

@@ -43,9 +43,11 @@ import (
 	"time"
 )
 
+// robotTunnelPort is WireGuard's own port. Only the tests use another: Windows sets ports aside, now and then this one.
+var robotTunnelPort = 51820
+
 const (
-	robotTunnelPort = 51820
-	robotTunnelMtu  = 1380
+	robotTunnelMtu = 1380
 	// Each account's keys, and all of them: one address each in robotKeyNetwork.
 	maxKeysEach = 5
 	maxKeys     = 200

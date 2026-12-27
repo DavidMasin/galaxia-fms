@@ -20,8 +20,11 @@ func certificateHash(_ certificate: SecCertificate) -> String {
     .replacingOccurrences(of: "=", with: "")
 }
 
+// The certificate the computer itself showed. The newer SecTrustCopyCertificateChain first has iOS judge the certificate,
+// which nobody needs here and which can take many seconds on a phone that was just started. Asking for the first one does
+// not (SecTrust.c in Apple's published Security sources).
 private func ownCertificate(of trust: SecTrust) -> SecCertificate? {
-  (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
+  SecTrustGetCertificateAtIndex(trust, 0)
 }
 
 func fieldAddress(_ scheme: String, _ host: String, _ path: String) -> URL? {

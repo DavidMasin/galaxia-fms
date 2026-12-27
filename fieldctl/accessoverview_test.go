@@ -5,6 +5,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"slices"
 	"testing"
+	"time"
 )
 
 func overviewDevice(t *testing.T, overview *AccessOverview, mac string) DeviceReach {
@@ -176,9 +177,9 @@ func TestOneComputerKeepsAnotherOut(t *testing.T) {
 	require.Len(t, overview.Asking, 1)
 	assert.Equal(t, ds.id(), overview.Asking[0].Key)
 	assert.NotEmpty(t, overview.Asking[0].Code)
-	_, _, err = controller.AnswerGuard(ctx, "nobody", true)
+	_, _, err = controller.AnswerAsking(ctx, "nobody", true)
 	assert.Error(t, err)
-	_, _, err = controller.AnswerGuard(ctx, ds.id(), true)
+	_, _, err = controller.AnswerAsking(ctx, ds.id(), true)
 	require.NoError(t, err)
 	ds.ask()
 	ds.ask()
@@ -197,6 +198,96 @@ func TestOneComputerKeepsAnotherOut(t *testing.T) {
 	_, _, err = controller.ChangeAccess(ctx, dsMac, AccessChange{Things: map[string]string{ReachComputers: ""}})
 	require.NoError(t, err)
 	assert.Empty(t, controller.Profile.NetworkRules().Devices[dsMac].ComputersFrom)
-	_, _, err = controller.AnswerGuard(ctx, ds.id(), false)
+	_, _, err = controller.AnswerAsking(ctx, ds.id(), false)
 	assert.NoError(t, err)
+}
+
+func TestRuleEndsByItself(t *testing.T) {
+	controller := newComputersField(t)
+	ctx := t.Context()
+	profile := controller.Profile
+	name, end := "Visitor", time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	_, _, err := controller.ChangeAccess(ctx, laptopMac, AccessChange{Name: &name, EndsAt: &end})
+	assert.ErrorContains(t, err, "nothing is chosen")
+	overview, said, err := controller.ChangeAccess(ctx, laptopMac,
+		AccessChange{Name: &name, Preset: "trusted", EndsAt: &end})
+	require.NoError(t, err)
+	assert.Contains(t, said, "until ")
+	laptop := overviewDevice(t, overview, laptopMac)
+	assert.Equal(t, end, laptop.EndsAt)
+	assert.Contains(t, laptop.Can, "and then it is as everybody again")
+
+	// The end is kept over a restart, and nothing of the rule counts after it but the name.
+	kept, err := LoadProfile(profile.Path())
+	require.NoError(t, err)
+	rule := *kept.NetworkRules().Devices[laptopMac]
+	assert.Equal(t, end, rule.Until)
+	assert.Equal(t, Access{Name: name}, rule.at(time.Now().Add(2*time.Hour)))
+	assert.False(t, profile.endRules(time.Now()))
+	networkMutex.Lock()
+	profile.Network.Devices[laptopMac].Until = time.Now().Add(-time.Second).UTC().Format(time.RFC3339)
+	networkMutex.Unlock()
+	assert.Equal(t, Access{Name: name}, *profile.NetworkRules().Devices[laptopMac])
+	assert.True(t, profile.endRules(time.Now()))
+	assert.False(t, profile.endRules(time.Now()))
+
+	// A choice made afresh does not end with the old one.
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{Preset: "trusted", EndsAt: &end})
+	require.NoError(t, err)
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{Preset: "out"})
+	require.NoError(t, err)
+	assert.Empty(t, profile.NetworkRules().Devices[laptopMac].Until)
+	broken := "soon"
+	_, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{EndsAt: &broken})
+	assert.Error(t, err)
+}
+
+func TestDeviceInWords(t *testing.T) {
+	controller, _ := newRobotListField(t)
+	laptop := overviewDevice(t, controller.AccessOverview(t.Context()), laptopMac)
+	assert.Contains(t, laptop.Can, "Whether it can get to the robot is not known now.")
+	_, _, err := controller.ChangeRobotList(t.Context(), RobotListRequest{Action: "prepare"})
+	require.NoError(t, err)
+	laptop = overviewDevice(t, controller.AccessOverview(t.Context()), laptopMac)
+	assert.Contains(t, laptop.Can, "For Galaxia and the field's mode it asks who they are first.")
+	assert.Contains(t, laptop.Can, "reach the robot")
+	overview, _, err := controller.ChangeAccess(t.Context(), laptopMac, AccessChange{Preset: "out"})
+	require.NoError(t, err)
+	assert.Contains(t, overviewDevice(t, overview, laptopMac).Can, "It is kept out of Galaxia and the field's mode")
+	for _, device := range overview.Devices {
+		assert.Equal(t, device.Fixed == "", device.Can != "", device.Name)
+	}
+}
+
+func TestDriverStationIsLetInOnTheAccessPage(t *testing.T) {
+	controller := newComputersField(t)
+	ctx := t.Context()
+	key := stationKeyIn(t, t.TempDir())
+	_, code := sayHello(t, controller, key, "DS-PC", "10.0.100.20")
+	overview := controller.AccessOverview(ctx)
+	require.Len(t, overview.Asking, 1)
+	asking := overview.Asking[0]
+	assert.Equal(t, AskingComputer{Kind: AskingStation, Key: asking.Key, Name: "DS-PC", Mac: dsMac,
+		Address: "10.0.100.20", Code: code}, asking)
+	assert.Empty(t, overview.Stations)
+	assert.Equal(t, LevelAsks, overviewDevice(t, overview, dsMac).to(ReachFieldApp).Level)
+
+	overview, said, err := controller.AnswerAsking(ctx, asking.Key, true)
+	require.NoError(t, err)
+	assert.Equal(t, "DS-PC: driver station let in", said)
+	assert.Empty(t, overview.Asking)
+	require.Len(t, overview.Stations, 1)
+	ds := overviewDevice(t, overview, dsMac)
+	assert.Equal(t, LevelYes, ds.to(ReachFieldApp).Level)
+	assert.Contains(t, ds.Can, "change the field's mode with the driver station app")
+
+	// A computer that is kept out stays out, whatever key it has.
+	require.NoError(t, controller.Profile.SetDeviceAccess(dsMac, &Access{FieldApp: AddressBlocked}))
+	assert.Equal(t, LevelNo, overviewDevice(t, controller.AccessOverview(ctx), dsMac).to(ReachFieldApp).Level)
+
+	overview, _, err = controller.AnswerAsking(ctx, asking.Key, false)
+	require.NoError(t, err)
+	assert.Empty(t, overview.Stations)
+	_, _, err = controller.AnswerAsking(ctx, "nobody", true)
+	assert.Error(t, err)
 }

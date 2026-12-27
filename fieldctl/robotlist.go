@@ -25,6 +25,8 @@ const (
 	robotListWait  = 40 * time.Second
 	// robotListed is the choice that puts a device on the robot's list.
 	robotListed = "listed"
+	// robotNotKnown is what the Robot column says when nobody can tell.
+	robotNotKnown = "Not known"
 )
 
 // RobotList is how the robot's list stands, for a page.
@@ -256,7 +258,7 @@ func (controller *Controller) joinRobotList(overview *AccessOverview, list *Robo
 func robotListReach(reach *Reach, mac string, list *RobotList, view *RobotAccessView, mayAsk bool) {
 	if view == nil {
 		if reach.Level == LevelOpen {
-			reach.Text, reach.Limit = "Not known", list.Text
+			reach.Text, reach.Limit = robotNotKnown, list.Text
 		}
 		return
 	}
@@ -289,6 +291,13 @@ func robotListReach(reach *Reach, mac string, list *RobotList, view *RobotAccess
 		reach.Limit = "It goes by MAC address: a device that copies one on the list gets in. A USB cable to the robot " +
 			"always works."
 	}
+}
+
+// onRobotList says whether the device is on the robot's list, on or off.
+func (device *DeviceReach) onRobotList() bool {
+	return slices.ContainsFunc(device.Reach, func(reach Reach) bool {
+		return reach.Thing == ReachRobot && reach.Choice == robotListed
+	})
 }
 
 // madeUpMac says whether a device made its MAC address up, as phones and new laptops do for each Wi-Fi.
@@ -359,7 +368,7 @@ func (controller *Controller) ChangeRobotDevice(ctx context.Context, mac string,
 	case wanted != "" && wanted != robotListed:
 		return nil, "", fmt.Errorf("Robot: %q cannot be chosen", wanted)
 	case len(change.Things) != 1 || change.Name != nil || change.ComputersFrom != nil || change.Preset != "" ||
-		change.SkipsSignIn != nil || change.SignOut:
+		change.SkipsSignIn != nil || change.EndsAt != nil || change.SignOut:
 		return nil, "", errors.New("the robot's list is changed by itself, with nothing else in the same change")
 	case slices.Contains(controller.Hardware.OwnMacs(), mac):
 		return nil, "", errors.New("the field's own computer always reaches the robot: the list is changed through it")

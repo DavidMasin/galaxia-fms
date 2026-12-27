@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/secrets"
 	"log"
 	"net"
@@ -154,6 +155,10 @@ func (web *Web) checkAuthPassword(username, password string) (string, error) {
 		}
 	case current.Disabled:
 		return "", &accountError{http.StatusForbidden, "This account is turned off. Ask an admin of the field."}
+	case !current.Active():
+		return "", &accountError{
+			http.StatusForbidden, "This account was for a time that is over. Ask an admin of the field.",
+		}
 	}
 	return current.Username, nil
 }
@@ -228,6 +233,32 @@ func crossSiteGuard(next http.Handler) http.Handler {
 		log.Printf("Refused %s %s: a page of %q asked for it", r.Method, r.URL.Path, r.Header.Get("Origin"))
 		writeJsonError(w, http.StatusForbidden, "requests from other sites' pages are refused")
 	})
+}
+
+// hostGuard refuses pages of a website whose name was made to lead to this computer (DNS rebinding): to the browser they
+// are the FMS's own, so crossSiteGuard cannot tell. Such a page can send any header, so only a token that the field gave out
+// speaks for a request.
+func (web *Web) hostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		device := r.URL.Path == "/api/v1/devices/ws" || strings.HasPrefix(r.URL.Path, "/api/v1/devices/") &&
+			strings.HasSuffix(r.URL.Path, "/out")
+		if !network.IsWebsiteName(r.Host) || device || isStopOrInput(r.URL.Path) || web.bringsToken(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		log.Printf("Refused %s %s: %q is not a name of this field", r.Method, r.URL.Path, r.Host)
+		writeJsonError(w, http.StatusMisdirectedRequest, "open Galaxia by its address, such as http://10.0.100.5:8080, or "+
+			"as galaxiafms.local: "+r.Host+" is not a name of this field")
+	})
+}
+
+// bringsToken reports whether a request has a token of this field: a program's, or the app's sign-in. A cookie or the
+// address does not count, as a browser brings those along by itself.
+func (web *Web) bringsToken(r *http.Request) (known bool) {
+	if _, ok := bearerToken(r); ok {
+		web.arena.Do(func() { known = web.requestIdentity(r) != nil })
+	}
+	return known
 }
 
 // isStopOrInput reports whether a path stops a robot or is a field device's own, such as a stop button made as a web
@@ -318,6 +349,9 @@ func (web *Web) changeUser(user *model.User, changed *model.User) error {
 	if err := model.CheckWithheld(changed.Role, changed.Withheld); err != nil {
 		return err
 	}
+	if err := model.CheckEnd(changed.Role, changed.EndsAt); err != nil {
+		return err
+	}
 	if err := web.checkAdminRemainsAfter(user, changed); err != nil {
 		return err
 	}
@@ -377,6 +411,9 @@ func (web *Web) addUser(user *model.User, password string, allow func() error) e
 		return err
 	}
 	if err := model.CheckAccess(user.Role, user.Team, user.Extra); err != nil {
+		return err
+	}
+	if err := model.CheckEnd(user.Role, user.EndsAt); err != nil {
 		return err
 	}
 	if err := allow(); err != nil {

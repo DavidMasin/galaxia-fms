@@ -19,7 +19,7 @@ import (
 func appRequest(
 	t *testing.T, web *Web, description *apiDescription, method, path, describedPath, body, token string,
 ) *httptest.ResponseRecorder {
-	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request := httptest.NewRequest(method, "http://10.0.100.5:8080"+path, strings.NewReader(body))
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}

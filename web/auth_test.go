@@ -278,11 +278,11 @@ func TestLoginAndLogout(t *testing.T) {
 	}
 
 	// Logging out ends the session on the server, not only in the browser.
-	recorder = web.request("GET", "/logout", "", session)
+	recorder = web.request("POST", "/logout", "", session)
 	assert.Equal(t, 303, recorder.Code)
 	assert.Contains(t, recorder.Header().Get("Set-Cookie"), "Max-Age=0")
 	assert.Equal(t, 307, web.request("GET", adminPage, "", session).Code)
-	assert.Equal(t, 303, web.getHttpResponse("/logout").Code)
+	assert.Equal(t, 303, web.postHttpResponse("/logout", "").Code)
 }
 
 func TestLoginThrottle(t *testing.T) {

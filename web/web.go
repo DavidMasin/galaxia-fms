@@ -112,6 +112,7 @@ func NewWeb(arena *field.Arena) *Web {
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
 		},
+		"diskWarning": func() string { return arena.DiskWarning },
 		// The name of the form input holding the event's override of a game parameter.
 		"gameParamInputName": gameParamInputName,
 
@@ -141,6 +142,7 @@ func (web *Web) ServeWebInterface(port int) {
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
 	web.renewFieldAppToken()
+	go web.watchEnds(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -194,7 +196,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.addressGuard(crossSiteGuard(web.newRoutes()))
+	return web.hostGuard(web.addressGuard(crossSiteGuard(web.newRoutes())))
 }
 
 // newRoutes registers every route of the server.
@@ -256,7 +258,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /displays/youtube/websocket", web.youtubeDisplayWebsocketHandler)
 	mux.HandleFunc("GET /login", web.loginHandler)
 	mux.HandleFunc("POST /login", web.loginPostHandler)
-	mux.HandleFunc("GET /logout", web.logoutHandler)
+	mux.HandleFunc("POST /logout", web.logoutHandler)
 	mux.HandleFunc("GET /match_play", web.matchPlayHandler)
 	mux.HandleFunc("GET /match_play/match_load", web.matchPlayMatchLoadHandler)
 	mux.HandleFunc("GET /match_play/websocket", web.matchPlayWebsocketHandler)
@@ -325,11 +327,11 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("POST /setup/schedule/save", web.scheduleSavePostHandler)
 	mux.HandleFunc("GET /setup/settings", web.settingsGetHandler)
 	mux.HandleFunc("POST /setup/settings", web.settingsPostHandler)
-	mux.HandleFunc("GET /setup/settings/publish_alliances", web.settingsPublishAlliancesHandler)
-	mux.HandleFunc("GET /setup/settings/publish_awards", web.settingsPublishAwardsHandler)
-	mux.HandleFunc("GET /setup/settings/publish_matches", web.settingsPublishMatchesHandler)
-	mux.HandleFunc("GET /setup/settings/publish_rankings", web.settingsPublishRankingsHandler)
-	mux.HandleFunc("GET /setup/settings/publish_teams", web.settingsPublishTeamsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_alliances", web.settingsPublishAlliancesHandler)
+	mux.HandleFunc("POST /setup/settings/publish_awards", web.settingsPublishAwardsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_matches", web.settingsPublishMatchesHandler)
+	mux.HandleFunc("POST /setup/settings/publish_rankings", web.settingsPublishRankingsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_teams", web.settingsPublishTeamsHandler)
 	mux.HandleFunc("GET /setup/sponsor_slides", web.sponsorSlidesGetHandler)
 	mux.HandleFunc("POST /setup/sponsor_slides", web.sponsorSlidesPostHandler)
 	mux.HandleFunc("GET /setup/teams", web.teamsGetHandler)
@@ -338,9 +340,8 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/{id}/edit", web.teamEditGetHandler)
 	mux.HandleFunc("POST /setup/teams/{id}/edit", web.teamEditPostHandler)
 	mux.HandleFunc("POST /setup/teams/clear", web.teamsClearHandler)
-	mux.HandleFunc("GET /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
-	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
-	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
+	mux.HandleFunc("POST /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
+	mux.HandleFunc("POST /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
 	web.addDeviceApiRoutes(mux)
 	web.addDeviceRoutes(mux)

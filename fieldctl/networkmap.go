@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"sort"
@@ -891,7 +892,10 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 	controller.mutex.Lock()
 	controller.network.current = networkMap
 	controller.network.fieldApp = fieldApp
-	push := running && (string(encoded) != controller.network.pushed || time.Since(controller.network.pushedAt) > time.Minute)
+	// Galaxia keeps the rules in memory, so one that has started again has none until they are sent.
+	forgotten := clients != nil && clients.AccessSet != nil && !*clients.AccessSet
+	push := running && (forgotten || string(encoded) != controller.network.pushed ||
+		time.Since(controller.network.pushedAt) > time.Minute)
 	controller.mutex.Unlock()
 	if push {
 		if err := controller.Hardware.SetFmsAccess(ctx, grants); err != nil {
@@ -1019,8 +1023,14 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 		controller.mutex.Lock()
 		wanted := time.Since(controller.network.wanted) < time.Minute
 		controller.mutex.Unlock()
+		ended := controller.Profile.endRules(time.Now())
+		if ended {
+			if err := controller.Profile.Save(); err != nil {
+				log.Printf("Failed to save that a device's rule is over: %v", err)
+			}
+		}
 		rules := controller.Profile.NetworkRules()
-		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
+		if ended || wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
 			controller.Profile.ShareSettings().On {
 			controller.RefreshNetwork(ctx)
 		}

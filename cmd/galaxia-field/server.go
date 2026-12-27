@@ -14,6 +14,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/guard"
 	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/update"
 	"go.yaml.in/yaml/v3"
 	"io"
@@ -115,10 +116,14 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
 	mux.HandleFunc("GET /api/computers", s.local(s.computersHandler))
 	mux.HandleFunc("POST /api/computers/guard", s.local(s.computersGuardHandler))
+	mux.HandleFunc("POST /api/computers/test", s.local(s.computersTestHandler))
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
-	rules := s.addressRules(mux)
+	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
+	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
+	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
+	rules := s.addressRules(s.stationKeys(mux))
 	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
 			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
@@ -131,9 +136,14 @@ func (s *server) routes() http.Handler {
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
 // cannot switch the field. The app's own page sends its own origin; the driver station app calls from its program,
-// which sends none.
+// which sends none. A website whose name was made to lead to this computer (DNS rebinding) has the app's own origin, and
+// is told by its name.
 func sameOrigin(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if network.IsWebsiteName(r.Host) {
+			writeError(w, http.StatusForbidden, "open this app by its address: "+r.Host+" is not a name of this field")
+			return
+		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
 			writeError(w, http.StatusForbidden, "requests from other pages are refused")
 			return
@@ -172,10 +182,10 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 		host, _, _ := net.SplitHostPort(r.Host)
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1") ||
-			s.controller.FieldAppAccess(remote) == "control"
+			s.controller.FieldAppAccess(remote) == "control" || stationOf(r).In
 		if !local && key != "" &&
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Field-Key")), []byte(key)) != 1 {
-			writeError(w, http.StatusForbidden, "this field has a key: enter it in the driver station app")
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "this field has a key: enter it in the driver station app"))
 			return
 		}
 		handler(w, r)
@@ -183,17 +193,17 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 // control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
-// the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
+// the field's mode, on that computer, unless the network map lets the computer or its driver station app was let in. Stop panels (ds/join) never need it.
 func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
 	return s.guard(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.Host)
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		// With a key, guard has asked for it.
 		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
-			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote,
+			s.controller.FieldAppAccess(remote) != "control" && !stationOf(r).In && !s.controller.Access.MayChangeField(r.Context(), remote,
 			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
-			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
-				"account that may, or allow this computer on the field computer: field app, Access")
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "to change the field from this computer, sign in to Galaxia "+
+				"on it with an account that may, or allow this computer on the field computer: field app, Access"))
 			return
 		}
 		handler(w, r)
@@ -284,7 +294,7 @@ func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
-	log.Printf("Mode change to %s asked for by %s", request.Mode, r.RemoteAddr)
+	log.Printf("Mode change to %s asked for by %s%s", request.Mode, r.RemoteAddr, s.stationName(r))
 	if err := s.controller.Start(request.Mode); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, fieldctl.ErrBusy) {
@@ -923,6 +933,9 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	if before := s.profile.NetworkRules().Devices[fieldctl.NormalizeMac(r.PathValue("mac"))]; before != nil {
+		rule.Until = before.Until // The map does not know ends; Galaxia's page of who can reach what does.
+	}
 	if err := s.profile.SetDeviceAccess(r.PathValue("mac"), &rule); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1011,7 +1024,7 @@ func (s *server) accessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	overview, said, err := s.controller.AnswerGuard(ctx, r.PathValue("key"), request.LetIn)
+	overview, said, err := s.controller.AnswerAsking(ctx, r.PathValue("key"), request.LetIn)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1066,6 +1079,24 @@ func (s *server) computersGuardHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.computersHandler(w, r)
+}
+
+// computersTestHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}.
+// No from is this computer. It can take half a minute.
+func (s *server) computersTestHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ From, To string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	result, err := s.controller.TestComputers(ctx, fieldctl.NormalizeMac(request.From), fieldctl.NormalizeMac(request.To))
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, result)
 }
 
 func (s *server) networkApplyHandler(w http.ResponseWriter, r *http.Request) {

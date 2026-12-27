@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/model"
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -187,4 +188,72 @@ func TestMatchFlowIsNotEnteredTwice(t *testing.T) {
 	web.endMatchFlow()
 	assert.Nil(t, web.resetAndLoadNextMatch())
 	assert.False(t, web.matchFlowBusy, "the flow is left when it is done")
+}
+
+// The lists that compute every result of an event take long enough to delay the arena loop, and with it a stop on its
+// way to the robots, so they are built with the arena let go.
+func TestListsOfResultsLeaveTheArenaFree(t *testing.T) {
+	web := setupTestWeb(t)
+	for i := 1; i <= 40; i++ {
+		match := model.Match{Type: model.Qualification, TypeOrder: i, ShortName: fmt.Sprintf("Q%d", i)}
+		require.Nil(t, web.arena.Database.CreateMatch(&match))
+		require.Nil(t, web.arena.Database.CreateMatchResult(model.BuildTestMatchResult(web.arena.Database, match.Id, 1)))
+	}
+	for path, handler := range map[string]http.HandlerFunc{
+		"/match_review":              web.matchReviewHandler,
+		"/api/matches/qualification": web.matchesApiHandler,
+		"/api/v1/matches":            web.apiMatchesHandler,
+		"/api/v1/exports/scores.csv": web.apiExportHandler,
+	} {
+		// Whether the one who waits gets its turn at the first chance is up to the computer, which may be busy. A
+		// handler that keeps the arena gives none at all.
+		tookOver := false
+		for try := 0; try < 50 && !tookOver; try++ {
+			handled := make(chan struct{})
+			turn := make(chan bool, 1)
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest("GET", path, nil)
+			request.SetPathValue("type", "qualification")
+			request.SetPathValue("file", "scores.csv")
+			web.lockedHandler(func(w http.ResponseWriter, r *http.Request) {
+				// Somebody waits for the arena, as its loop does, from before the list is built.
+				go web.arena.Do(func() {
+					select {
+					case <-handled:
+						turn <- false
+					default:
+						turn <- true
+					}
+				})
+				time.Sleep(20 * time.Millisecond)
+				handler(w, r)
+				close(handled)
+			})(recorder, request)
+			assert.Equal(t, http.StatusOK, recorder.Code, path)
+			tookOver = <-turn
+		}
+		assert.True(t, tookOver, path)
+	}
+}
+
+// The API's description is large and says nothing of the arena, so nobody waits for the other.
+func TestApiDescriptionIsAnsweredWhileTheArenaIsBusy(t *testing.T) {
+	web := setupTestWeb(t)
+	handler := web.newHandler()
+	for _, path := range []string{"/api/v1/openapi.yaml", "/api/v1/openapi.json"} {
+		answered := make(chan int, 1)
+		web.arena.Do(func() {
+			go func() {
+				recorder := httptest.NewRecorder()
+				handler.ServeHTTP(recorder, httptest.NewRequest("GET", "http://10.0.100.5:8080"+path, nil))
+				answered <- recorder.Code
+			}()
+			select {
+			case code := <-answered:
+				assert.Equal(t, http.StatusOK, code, path)
+			case <-time.After(5 * time.Second):
+				t.Errorf("%s waited for the arena", path)
+			}
+		})
+	}
 }

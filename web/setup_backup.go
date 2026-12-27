@@ -609,8 +609,7 @@ func askFieldApp(ctx context.Context, method, path string, body, answer any) err
 	}
 	client := *fieldAppClient
 	if _, limited := ctx.Deadline(); limited {
-		// Whoever set one knows how long it may take: the field app may have to wait on the robot.
-		client.Timeout = 0
+		client.Timeout = 0 // Whoever asks says how long it may take.
 	}
 	response, err := client.Do(request)
 	if err != nil {

@@ -19,7 +19,7 @@ func TestFieldClose(t *testing.T) {
 	t.Cleanup(func() { closeProgram = original })
 	origin := ""
 	ask := func(remote string) int {
-		request := httptest.NewRequest("POST", "/setup/field/close", nil)
+		request := httptest.NewRequest("POST", "http://localhost:8080/setup/field/close", nil)
 		request.RemoteAddr = remote
 		if origin != "" {
 			request.Header.Set("Origin", origin)
@@ -53,7 +53,7 @@ func TestStaticFilesFromTheDataFolder(t *testing.T) {
 	handler := http.FileServer(staticFiles())
 	get := func(path string) *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
-		handler.ServeHTTP(recorder, httptest.NewRequest("GET", path, nil))
+		handler.ServeHTTP(recorder, httptest.NewRequest("GET", "http://10.0.100.5:8080"+path, nil))
 		return recorder
 	}
 	assert.Equal(t, "ours", get("/img/sponsors/ours.png").Body.String())

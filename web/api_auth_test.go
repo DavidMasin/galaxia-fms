@@ -439,6 +439,8 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 	}
 	assert.Greater(t, checked, 100)
 	assert.ElementsMatch(t, []string{
+		// Ends the session of whoever sends it, if there is one.
+		"POST /logout",
 		// A team's phone, without an account, and devices, which send a token of their own.
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
 		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",
@@ -446,7 +448,7 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 		"GET /api/v1/device-firmware/{file}",
 		// What the displays show, open since before there were logins.
 		"GET /api/alliances", "GET /api/arena/websocket", "GET /api/bracket/svg", "GET /api/matches/{type}",
-		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar", "GET /setup/teams/progress",
+		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar",
 		// How somebody comes in; /api/v1/auth/login says 401 to an empty one.
 		"POST /login", "POST /api/v1/auth/setup", "POST /api/v1/auth/invite",
 		"POST /api/v1/auth/join", "POST /api/v1/auth/request",

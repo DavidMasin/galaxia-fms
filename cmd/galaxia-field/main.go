@@ -69,6 +69,9 @@ func main() {
 	if !*simulate && relaunchElevated() {
 		return
 	}
+	if !*simulate && !mayRunFrom(*profilePath, !*noWindow) {
+		return
+	}
 
 	profile, err := fieldctl.LoadProfile(*profilePath)
 	if err != nil {

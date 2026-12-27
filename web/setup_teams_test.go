@@ -122,8 +122,9 @@ func TestSetupTeams(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Teh Chezy Pofs")
 
 	// Re-download team info from TBA.
-	recorder = web.getHttpResponse("/setup/teams/refresh")
+	recorder = web.postHttpResponse("/setup/teams/refresh", "")
 	assert.Equal(t, 303, recorder.Code)
+	waitForTeamInfo(t, web)
 	recorder = web.getHttpResponse("/setup/teams")
 	assert.Contains(t, recorder.Body.String(), "The Cheesy Poofs")
 	assert.NotContains(t, recorder.Body.String(), "Teh Chezy Pofs")
@@ -198,14 +199,14 @@ func TestSetupTeamsWpaKeys(t *testing.T) {
 	web.arena.Database.CreateTeam(team1)
 	web.arena.Database.CreateTeam(team2)
 
-	recorder := web.getHttpResponse("/setup/teams/generate_wpa_keys?all=false")
+	recorder := web.postHttpResponse("/setup/teams/generate_wpa_keys?all=false", "")
 	assert.Equal(t, 303, recorder.Code)
 	team1, _ = web.arena.Database.GetTeamById(254)
 	team2, _ = web.arena.Database.GetTeamById(1114)
 	assert.Equal(t, "aaaaaaaa", team1.WpaKey)
 	assert.Equal(t, 8, len(team2.WpaKey))
 
-	recorder = web.getHttpResponse("/setup/teams/generate_wpa_keys?all=true")
+	recorder = web.postHttpResponse("/setup/teams/generate_wpa_keys?all=true", "")
 	assert.Equal(t, 303, recorder.Code)
 	team1, _ = web.arena.Database.GetTeamById(254)
 	team3, _ := web.arena.Database.GetTeamById(1114)
@@ -218,13 +219,4 @@ func TestSetupTeamsWpaKeys(t *testing.T) {
 	recorder = web.postHttpResponse("/setup/teams/254/edit", "wpa_key=1234567")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "WPA key must be between 8 and 63 characters")
-}
-
-func TestSetupTeamsProgress(t *testing.T) {
-	web := setupTestWeb(t)
-	progressPercentage = 25.4
-
-	recorder := web.getHttpResponse("/setup/teams/progress")
-	assert.Equal(t, 200, recorder.Code)
-	assert.Equal(t, "25", recorder.Body.String())
 }

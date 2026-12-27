@@ -524,6 +524,11 @@ func TestSetupSettingsBackupRestoreDb(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Could not read uploaded database backup file")
 	assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
 
+	half := bytes.NewBuffer(bytes.Clone(backupBody.Bytes()[:backupBody.Len()/2]))
+	recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", half)
+	assert.Contains(t, recorder.Body.String(), "Could not read uploaded database backup file")
+	assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
+
 	// Check restoring with the backup retrieved before.
 	recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", backupBody)
 	assert.Equal(t, "Chezy Champs", web.arena.EventSettings.Name)
@@ -656,36 +661,45 @@ func TestSetupSettingsPublishToTba(t *testing.T) {
 	web.arena.TbaClient.BaseUrl = tbaServer.URL
 	web.arena.EventSettings.TbaPublishingEnabled = true
 
-	recorder := web.getHttpResponse("/setup/settings/publish_teams")
+	recorder := web.postHttpResponse("/setup/settings/publish_teams", "")
 	assert.Equal(t, 303, recorder.Code)
 	assert.Equal(t, "/setup/settings#publishing", recorder.Header().Get("Location"))
 
 	web.arena.TbaClient.BaseUrl = "fakeurl"
 
-	recorder = web.getHttpResponse("/setup/settings/publish_alliances")
-	assert.Equal(t, 500, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings/publish_alliances", "")
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish alliances")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_awards")
-	assert.Equal(t, 500, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings/publish_awards", "")
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish awards")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_matches")
-	assert.Equal(t, 500, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings/publish_matches", "")
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to delete published matches")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_rankings")
-	assert.Equal(t, 500, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings/publish_rankings", "")
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish rankings")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_teams")
-	assert.Equal(t, 500, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings/publish_teams", "")
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish teams")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
+
+	// Turned off is a setting, and not a fault of the server.
+	web.arena.EventSettings.TbaPublishingEnabled = false
+	for _, what := range []string{"teams", "matches", "rankings", "alliances", "awards"} {
+		recorder = web.postHttpResponse("/setup/settings/publish_"+what, "")
+		assert.Equal(t, 409, recorder.Code)
+		assert.Contains(t, recorder.Body.String(), "Publishing to The Blue Alliance is turned off")
+		assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
+	}
 }
 
 func (web *Web) postFileHttpResponse(path string, paramName string, file *bytes.Buffer) *httptest.ResponseRecorder {

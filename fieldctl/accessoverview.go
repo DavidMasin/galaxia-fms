@@ -44,10 +44,12 @@ type AccessOverview struct {
 	Things  []AccessThing  `json:"things"`
 	Presets []AccessPreset `json:"presets"`
 	Devices []DeviceReach  `json:"devices"`
-	// Computers whose guard waits to be let in; see computers.go.
+	// Computers that wait to be let in: a guard, see computers.go, or a driver station app, see driverstations.go.
 	Asking []AskingComputer `json:"asking"`
 	// The robot's own list; see robotlist.go.
 	Robot *RobotList `json:"robot"`
+	// The driver station apps that were let in, by their own key.
+	Stations []StationView `json:"stations"`
 	// The sign-in page on the field's Wi-Fi is on.
 	SignInPage bool `json:"signInPage"`
 	Simulated  bool `json:"simulated"`
@@ -55,8 +57,15 @@ type AccessOverview struct {
 	Problems []string `json:"problems"`
 }
 
-// AskingComputer is a computer whose guard waits to be let in, after comparing the code with the one on it.
+// What asks to be let in.
+const (
+	AskingGuard   = "guard"
+	AskingStation = "station"
+)
+
+// AskingComputer is a computer that waits to be let in, after comparing the code with the one on its screen.
 type AskingComputer struct {
+	Kind    string `json:"kind"`
 	Key     string `json:"key"`
 	Name    string `json:"name"`
 	Mac     string `json:"mac"`
@@ -108,6 +117,8 @@ type DeviceReach struct {
 	WifiOnly bool   `json:"wifiOnly"`
 	// It has choices of its own.
 	Changed bool `json:"changed"`
+	// When those end by themselves, or "" for never.
+	EndsAt string `json:"endsAt"`
 	// It is never sent to the sign-in page.
 	SkipsSignIn bool `json:"skipsSignIn"`
 	// Why it cannot be changed here, or "".
@@ -115,6 +126,8 @@ type DeviceReach struct {
 	// Why the field needs it, so that it cannot be kept out of Galaxia or the field app here; or "".
 	Needed string  `json:"needed"`
 	Reach  []Reach `json:"reach"`
+	// All of it in words, or "" for the field's own.
+	Can string `json:"can"`
 	// Who may open it and whether that holds, or null for what nobody opens.
 	OpenedBy *ComputerReach `json:"openedBy"`
 	// The names of the computers that keep this one out.
@@ -144,7 +157,9 @@ type AccessChange struct {
 	// A preset: its choices in place of all the device has.
 	Preset      string `json:"preset"`
 	SkipsSignIn *bool  `json:"skipsSignIn"`
-	SignOut     bool   `json:"signOut"`
+	// When what is chosen for the device ends, as 2027-01-31T18:00:00Z, or "" for never.
+	EndsAt  *string `json:"endsAt"`
+	SignOut bool    `json:"signOut"`
 	// Whoever asks knows that the device loses the robot; see ChangeRobotDevice.
 	Confirm bool `json:"confirm"`
 	// The address of whoever asks, who is not to lock themselves out.
@@ -292,11 +307,27 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 	profile := controller.Profile
 	rules, settings := profile.NetworkRules(), profile.AccessSettings()
 	overview := &AccessOverview{Things: accessThings, Presets: accessPresets, Devices: []DeviceReach{},
-		Asking: []AskingComputer{}, SignInPage: settings.On, Simulated: networkMap.Simulated,
+		Asking: []AskingComputer{}, Stations: []StationView{}, SignInPage: settings.On, Simulated: networkMap.Simulated,
 		Problems: slices.Clone(networkMap.Problems)}
 	people := map[string]*accessPass{}
 	for _, pass := range controller.Access.all() {
 		people[pass.address] = pass
+	}
+	stations, err := controller.DriverStations()
+	if err != nil {
+		overview.Problems = append(overview.Problems, "The driver stations' keys cannot be read: "+err.Error())
+	}
+	keyed := map[string]bool{}
+	for _, station := range stations {
+		if station.State == StationAsking {
+			overview.Asking = append(overview.Asking, AskingComputer{Kind: AskingStation, Key: station.Key,
+				Name: station.Name, Mac: station.Mac, Address: station.Address, Code: station.Code})
+			continue
+		}
+		overview.Stations = append(overview.Stations, station)
+		if station.Here && station.Mac != "" {
+			keyed[station.Mac] = true
+		}
 	}
 	computers := controller.ComputerReach(networkMap)
 	seen := map[string]bool{}
@@ -317,7 +348,7 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 			own = *rule
 			device.Name = cmp.Or(own.Name, device.Name)
 		}
-		device.Changed = own != Access{} && own != Access{Name: own.Name}
+		device.Changed, device.EndsAt = own.forever() != Access{Name: own.Name}, own.Until
 		if computer, there := computers[node.Mac]; there && node.Mac != "" {
 			device.OpenedBy = &computer
 		}
@@ -339,7 +370,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 						profile.Network.isolatedVlan()))
 					continue
 				}
-				device.Reach = append(device.Reach, controller.reachOf(networkMap, node, thing.Id, own, *port, pass))
+				reach := controller.reachOf(networkMap, node, thing.Id, own, *port, pass)
+				if thing.Id == ReachFieldApp && reach.Level == LevelAsks && keyed[node.Mac] {
+					reach.Level, reach.Text = LevelYes, "Its driver station app, by its key"
+				}
+				device.Reach = append(device.Reach, reach)
 			}
 		}
 		overview.Devices = append(overview.Devices, device)
@@ -365,8 +400,8 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 			add(&MapNode{Kind: "computer", Mac: mac, Vendor: Vendor(mac), Name: computer.Name})
 		}
 		if computer.Asking {
-			overview.Asking = append(overview.Asking, AskingComputer{Key: computer.Key, Name: computer.Name, Mac: mac,
-				Address: computer.Address, Code: computer.Code})
+			overview.Asking = append(overview.Asking, AskingComputer{Kind: AskingGuard, Key: computer.Key,
+				Name: computer.Name, Mac: mac, Address: computer.Address, Code: computer.Code})
 		}
 	}
 	robotList, robotView := controller.robotListNow()
@@ -374,8 +409,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 		add(&node)
 	}
 	controller.joinRobotList(overview, robotList, robotView)
-	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac, b.Mac) })
+	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac+a.Key, b.Mac+b.Key) })
 	keptOut(overview.Devices)
+	for i := range overview.Devices {
+		overview.Devices[i].Can = overview.Devices[i].can()
+	}
 	slices.SortStableFunc(overview.Devices, func(a, b DeviceReach) int {
 		rank := func(device DeviceReach) int {
 			switch {
@@ -529,7 +567,7 @@ func (controller *Controller) robotReach(reach *Reach, networkMap *NetworkMap, n
 	mode := controller.Profile.Modes[networkMap.Mode]
 	switch {
 	case mode == nil:
-		reach.Level, reach.Text = LevelOpen, "Not known"
+		reach.Level, reach.Text = LevelOpen, robotNotKnown
 		reach.Limit = "The field's mode is not known, so nobody can say what reaches the robot."
 		return
 	case mode.Radio.TeamAccessPoint == nil:
@@ -564,8 +602,16 @@ func (controller *Controller) cameraReach(reach *Reach, networkMap *NetworkMap, 
 	if len(node.Cameras) > 0 {
 		reach.Text = "Sends its own"
 	}
+	rules := controller.Profile.NetworkRules()
 	for _, other := range networkMap.Nodes {
 		if other.CollectsCameras {
+			if rule := rules.Devices[other.Mac]; rule != nil && node.Mac != "" &&
+				slices.Contains(splitMacs(rule.CamerasFrom), node.Mac) {
+				reach.Level, reach.Text = LevelYes, "Looks at the pictures"
+				reach.Limit = "It was chosen on the field app's Network tab, and counts once " + other.Name +
+					" has galaxia-guard and has taken the list."
+				return
+			}
 			reach.Limit = "The pictures stay on " + other.Name + ", unless its camera program was started with a list " +
 				"of computers that may watch."
 			return
@@ -630,6 +676,9 @@ func (controller *Controller) ChangeAccess(ctx context.Context, mac string, chan
 			return nil, "", fmt.Errorf("there is no preset %q", change.Preset)
 		}
 		things = map[string]string{}
+		if change.EndsAt == nil {
+			rule.Until = "" // It would end what was not chosen for a time.
+		}
 		for _, thing := range accessThings {
 			// Who may open it is no part of a preset: that is about what the computer itself keeps closed.
 			if len(thing.Choices) > 0 && thing.Id != ReachComputers {
@@ -686,6 +735,16 @@ func (controller *Controller) ChangeAccess(ctx context.Context, mac string, chan
 	for thing := range things {
 		if !slices.ContainsFunc(accessThings, func(known AccessThing) bool { return known.Id == thing }) {
 			return nil, "", fmt.Errorf("there is nothing called %q to reach", thing)
+		}
+	}
+	if change.EndsAt != nil && rule.forever() == rule.lasting() && *change.EndsAt != "" {
+		return nil, "", errors.New("nothing is chosen for this device that could end")
+	}
+	if change.EndsAt != nil && rule.Until != *change.EndsAt {
+		if rule.Until = *change.EndsAt; rule.Until == "" {
+			said = append(said, "without an end")
+		} else if until, err := time.Parse(time.RFC3339, rule.Until); err == nil {
+			said = append(said, "until "+until.Local().Format("January 2, 15:04"))
 		}
 	}
 	if change.Name != nil {
@@ -752,9 +811,24 @@ func (controller *Controller) namesOf(networkMap *NetworkMap, macs []string) str
 	return strings.Join(names, ", ")
 }
 
-// AnswerGuard lets a computer's guard in, or takes one off the list, and gives the list as it is then.
-func (controller *Controller) AnswerGuard(ctx context.Context, key string, letIn bool) (*AccessOverview, string,
+// AnswerAsking lets a computer's guard or driver station app in, or takes one off the list, and gives the list as it is
+// then. Each has a key of its own, which says which of the two it is.
+func (controller *Controller) AnswerAsking(ctx context.Context, key string, letIn bool) (*AccessOverview, string,
 	error) {
+	stations, err := controller.DriverStations()
+	if err != nil {
+		return nil, "", err
+	}
+	if at := slices.IndexFunc(stations, func(station StationView) bool { return station.Key == key }); at >= 0 {
+		answer, said := controller.LetStationIn, "driver station let in"
+		if !letIn {
+			answer, said = controller.RemoveStation, "driver station taken off the list"
+		}
+		if err = answer(key); err != nil {
+			return nil, "", err
+		}
+		return controller.accessOverview(controller.recentMap(ctx)), stations[at].Name + ": " + said, nil
+	}
 	name, said := "", "guard let in"
 	for _, computer := range controller.ComputerReach(controller.recentMap(ctx)) {
 		if computer.Key == key {

@@ -65,6 +65,7 @@ type User struct {
 	Disabled     bool         // Cannot sign in.
 	Pending      bool         // Asked for on a phone, and cannot sign in until an admin approves it.
 	LastSeenAt   time.Time
+	EndsAt       time.Time // When the account stops by itself, such as after one evening; zero for never.
 }
 
 // DisplayName is what to call the person.
@@ -77,7 +78,21 @@ func (user *User) DisplayName() string {
 
 // Active reports whether the account can be used.
 func (user *User) Active() bool {
-	return !user.Disabled && !user.Pending
+	return !user.Disabled && !user.Pending && !user.Ended(time.Now())
+}
+
+// Ended reports whether the account was made or left on for a time that is over. It stays in the list, where somebody
+// can let it go on.
+func (user *User) Ended(now time.Time) bool {
+	return !user.EndsAt.IsZero() && !now.Before(user.EndsAt)
+}
+
+// CheckEnd refuses an account's end that would leave a field with nobody to manage it.
+func CheckEnd(role Role, endsAt time.Time) error {
+	if role == RoleAdmin && !endsAt.IsZero() {
+		return fmt.Errorf("an admin's account cannot end by itself: there might be nobody left to manage the field")
+	}
+	return nil
 }
 
 // Permissions lists what the account may do, in the order of Permissions.

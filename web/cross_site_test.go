@@ -3,7 +3,9 @@ package web
 import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -49,6 +51,21 @@ func TestCrossSiteGuard(t *testing.T) {
 	assert.Empty(t, users)
 }
 
+// A link or a picture on another site's page is a GET, which the guard lets through: it must not change anything.
+func TestLinksChangeNothing(t *testing.T) {
+	web := setupTestWeb(t)
+	for _, path := range []string{
+		"/logout", "/setup/teams/generate_wpa_keys?all=true", "/setup/teams/refresh", "/setup/settings/publish_teams",
+		"/setup/settings/publish_matches", "/setup/settings/publish_rankings", "/setup/settings/publish_alliances",
+		"/setup/settings/publish_awards",
+	} {
+		route, _, _ := strings.Cut(path, "?")
+		assert.NotContains(t, web.newRoutes().patterns, "GET "+route)
+		assert.Equal(t, http.StatusForbidden,
+			web.request("POST", path, "", map[string]string{"Origin": "https://evil.example"}).Code, path)
+	}
+}
+
 // An address is easily taken, so it never gives what would outlast it: accounts, tokens, invites, the sign-in settings
 // and a restore.
 func TestAddressNeverManagesAccounts(t *testing.T) {
@@ -89,4 +106,43 @@ func TestAddressNeverManagesAccounts(t *testing.T) {
 	tokens, _ := web.arena.Database.GetAllApiTokens()
 	assert.Empty(t, tokens)
 	assert.Empty(t, web.arena.EventSettings.AdminPassword)
+}
+
+// A website can let its name lead to this computer after its page has loaded, and is then of the same origin.
+func TestHostGuard(t *testing.T) {
+	web := setupTestWeb(t)
+	refused := func(method, host, path string, headers map[string]string) bool {
+		recorder := web.requestFrom(method, "http://"+host+path, "127.0.0.1", "{}", headers)
+		return recorder.Code == http.StatusMisdirectedRequest
+	}
+	own := map[string]string{"Origin": "http://evil.example:8080", "Sec-Fetch-Site": "same-origin"}
+	assert.True(t, refused("POST", "evil.example:8080", "/api/v1/match/start", own))
+	assert.True(t, refused("GET", "evil.example:8080", "/setup/settings", nil))
+	assert.True(t, refused("GET", "evil.example:8080", "/match_play/websocket", own))
+
+	// How the field's own programs, pages, devices and the phone come: by an address, or a name of the field.
+	for _, host := range []string{
+		"localhost:8080", "127.0.0.1:8080", "10.0.100.5:8080", "10.0.100.5:8443", "galaxiafms.local:8080",
+		"galaxiafms.internal:8080", "field-pc:8080", "field-pc.tail1234.ts.net:8080",
+	} {
+		for _, path := range []string{
+			"/", "/api/v1/field", "/api/v1/match", "/setup/field/clients", "/displays/audience", "/setup/settings",
+		} {
+			assert.False(t, refused("GET", host, path, nil), "%s %s", host, path)
+		}
+		assert.False(t, refused("POST", host, "/api/v1/cameras", map[string]string{"User-Agent": cameraUserAgent}), host)
+	}
+	// A stop, a device and a token are never held up by a name.
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/stop", nil))
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/devices/pad/in/stop", nil))
+	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/ws", nil))
+	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/pad/out", nil))
+	_, token, err := web.arena.Database.CreateApiToken("Script", model.RoleOperator)
+	require.NoError(t, err)
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/match/start", bearer(token)))
+	// Such a page can send any header it likes, so a token that is not the field's says nothing.
+	for _, made := range []string{"x", "Basic eA==", "Bearer junk", "Bearer gfms_junk", "Bearer " + model.AppTokenPrefix} {
+		assert.True(t, refused("POST", "evil.example:8080", "/api/v1/match/start",
+			map[string]string{"Authorization": made}), made)
+	}
 }

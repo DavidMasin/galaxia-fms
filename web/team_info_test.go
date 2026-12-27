@@ -84,8 +84,10 @@ func TestAddTeamsWithoutInternet(t *testing.T) {
 
 func TestAddTeamsWithSlowInternet(t *testing.T) {
 	web := setupTestWeb(t)
+	asked := make(chan struct{}, 10)
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked <- struct{}{}
 		<-release
 		fmt.Fprint(w, `{"team_number": 254, "nickname": "Late"}`)
 	}))
@@ -97,6 +99,12 @@ func TestAddTeamsWithSlowInternet(t *testing.T) {
 	assert.Equal(t, 303, recorder.Code)
 	recorder = web.getHttpResponse("/setup/teams")
 	assert.Contains(t, recorder.Body.String(), "Fetching the names of 1 team from")
+	// Deleted before it is asked about, the team would be given up without an attempt.
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("The Blue Alliance was not asked about the team")
+	}
 	recorder = web.postHttpResponse("/setup/teams/254/delete", "")
 	assert.Equal(t, 303, recorder.Code)
 	close(release)
@@ -106,6 +114,41 @@ func TestAddTeamsWithSlowInternet(t *testing.T) {
 	team, err := web.arena.Database.GetTeamById(254)
 	assert.Nil(t, err)
 	assert.Nil(t, team)
+}
+
+// A refresh without internet answers at once, and is carried out when there is internet again.
+func TestRefreshTeamsWithoutInternet(t *testing.T) {
+	web := setupTestWeb(t)
+	var online atomic.Bool
+	startFakeTba(t, web, &online)
+	for _, id := range []int{254, 1114} {
+		team := model.Team{Id: id, Nickname: "Old", RobotName: "Ours", WpaKey: "12345678"}
+		assert.Nil(t, web.arena.Database.CreateTeam(&team))
+	}
+
+	recorder := web.postHttpResponse("/setup/teams/refresh", "")
+	assert.Equal(t, 303, recorder.Code)
+	assert.Eventually(
+		t, locked(web, func() bool { return web.teamInfo.lastError != "" }), 5*time.Second, time.Millisecond,
+	)
+	assert.Contains(t, web.getHttpResponse("/setup/teams").Body.String(), "can't be reached")
+	recorder = web.postHttpResponse("/setup/teams/1114/edit", "nickname=Typed")
+	assert.Equal(t, 303, recorder.Code)
+
+	online.Store(true)
+	retryTeamInfo(t, web)
+	waitForTeamInfo(t, web)
+	team, _ := web.arena.Database.GetTeamById(254)
+	assert.Equal(t, [3]string{"Nickname 254", "Ours", "12345678"}, [3]string{team.Nickname, team.RobotName, team.WpaKey})
+	team, _ = web.arena.Database.GetTeamById(1114)
+	assert.Equal(t, "Typed", team.Nickname)
+
+	// A team that is deleted before its turn is not refreshed when it is added again.
+	web.arena.Do(func() {
+		web.teamInfo.pending, web.teamInfo.overwrite = []int{7777}, map[int]bool{7777: true}
+		assert.Equal(t, 0, web.nextTeamInfo())
+		assert.Empty(t, web.teamInfo.overwrite)
+	})
 }
 
 func TestFetchMissingTeamInfo(t *testing.T) {

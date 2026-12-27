@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // usersPageLogEntries is how much of the activity log the page shows.
@@ -24,6 +25,7 @@ type usersPageUser struct {
 	model.User
 	RoleName string
 	Sessions []apiSession
+	HasEnded bool // It was for a time that is over.
 }
 
 // usersPage is what the Accounts page shows.
@@ -108,7 +110,7 @@ func (web *Web) fillUsersPage(page *usersPage) error {
 		return err
 	}
 	for _, user := range users {
-		listed := usersPageUser{User: user, RoleName: user.Role.Info().Name}
+		listed := usersPageUser{User: user, RoleName: user.Role.Info().Name, HasEnded: user.Ended(time.Now())}
 		if user.Pending {
 			page.Pending = append(page.Pending, listed)
 			continue
@@ -373,6 +375,10 @@ func (web *Web) inviteCreatePostHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	invite.MaxUses, _ = strconv.Atoi(r.PostFormValue("max_uses"))
 	hours, _ := strconv.Atoi(r.PostFormValue("hours"))
+	if invite.EndsAt, err = endTime(r.PostFormValue("ends"), time.Now()); err != nil {
+		web.usersError(w, r, err)
+		return
+	}
 	code, err := web.createInvite(r, &invite, hours)
 	if err != nil {
 		web.usersError(w, r, err)

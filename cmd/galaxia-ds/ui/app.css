@@ -59,3 +59,8 @@
 .check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .programs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--s4) var(--s5); border-top: 1px solid var(--line); padding-top: var(--s4); }
 .program-name { font-weight: var(--w-strong); display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+
+/* Letting this computer in at the field (renderLetIn). */
+.let-in { margin: var(--s3) 0; }
+.let-in p { margin: 0 0 var(--s1, 4px); }
+.let-in .code { font-family: var(--mono); white-space: nowrap; }

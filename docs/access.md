@@ -15,6 +15,12 @@ There is one rule for each side, and the page puts them together:
 
 - A device has four quick choices (**As everybody**, **Trusted computer**, **Internet only**, **Keep out**) and one
   choice for each thing below them.
+- **For how long**: an account, or what is chosen for a device, can be for tonight (until 5:00) or for a week. An account
+  that ended cannot sign in and loses what it has open within seconds; it stays in the list, to be let in again. A
+  device is as everybody again, and keeps its name and who may open it. An admin's account never ends by itself. The
+  time goes by the clock of the field's computer. An older Galaxia does not know ends, so after going back to one,
+  what was for a time stays.
+- The panel starts with what the person or device can do in a sentence or two.
 - **Asks who they are** means that whoever uses it signs in, and their account decides. That is the safe choice: a
   device is only known by its MAC address, which another one can copy. So being an admin, or changing the field's mode,
   without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.
@@ -22,13 +28,16 @@ There is one rule for each side, and the page puts them together:
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
   code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page
   says that everybody still can.
+- **Can another computer open it now?** tries it, from the field's computer or from one that has a guard, and says what came
+  of it. For a computer without a guard it says what the rules make of it, and that it was not tried.
 - **Robot** is the robot's own list, the same one as on the field app's Network tab
   ([field-modes.md](field-modes.md#who-can-reach-the-robot)). The line above the devices says whether the list is on, and
   switches it; a device is put on it or taken off in its panel. The robot is asked in normal mode only, and not while a
   match runs. Taking a device off, or switching the list on, asks once more, since it may cut off a robot that drives;
   the field app itself refuses it without that second answer, so the phone app or a script asks too. The page says when
   the robot was last read: what changes on the robot after that is not on it yet.
-  The field's own computer is always on the list. **Keep out** does not touch the robot's list. When the robot does not
+  The field's own computer is always on the list. **Keep out** does not touch the robot's list, and neither does an
+  end time: a device on the list stays there until somebody takes it off. When the robot does not
   answer, or wants a password, the page says so; the password is typed on the field's computer.
 
   ![The robot's list, switched on](images/access-robot.png)
@@ -101,8 +110,9 @@ device. Both can be changed in `galaxia-field.yaml` (`access:`, `robot_door` and
 Changing the mode, undoing, confirming, cancelling and the practice timer from another computer (the driver station
 app's Field page) needs one of these:
 
+- the driver station app let in once, by its own key: see below. This is the one to use for a driver station;
 - somebody signed in to Galaxia on that computer, with an account that may change the field's mode. A browser proves
-  that with its own sign-in. The driver station app has none, so the field app looks whether somebody used Galaxia on
+  that with its own sign-in. For a driver station app that was not let in, the field app looks whether somebody used Galaxia on
   that computer in the last five minutes, by its address and MAC address. That does not work from a station's port in FMS mode,
   where a router stands between; use the key there;
 - the computer allowed by name: it then shows under "Asked to change the field, and may not" on the Access tab, with a
@@ -112,13 +122,41 @@ app's Field page) needs one of these:
 This holds with the sign-in page off as well. Watching the mode, and a stop panel joining, need nothing. The
 Network and Health tabs take the same as changing the field, since they list every device.
 
+### Letting a driver station in, once
+
+1. Start Galaxia Driver Station on that computer. Under **Field** it shows a code.
+2. On the field computer, open Galaxia Field, **Access**. The computer is under **Driver stations**. If the code is the
+   same, press **Let it in**. Read the code on that computer's own screen: any program on the network can ask under any name,
+   and only the code tells them apart. Galaxia's page Who can reach what asks the same, for whoever manages accounts, and
+   lists the driver stations that were let in.
+
+From then on that app may switch the field's mode, whatever address or network port the computer has, also after
+restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's
+setup. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
+keeps out stays out.
+
+- **Take it off** ends it at once. The driver station app then says that it must be let in again.
+- **Stops never need it.** The stop panel, the Driver Station's space bar and matches work the same for a driver station that
+  was not let in.
+- **What worked before goes on:** an older driver station app, a computer allowed by its address, the field key, a sign-in.
+  A computer that is let in and also allowed by its address has **Stop going by its address**, since an address can be
+  copied. It appears once the key has been seen to work.
+- **The practice timer opens in the browser**, which does not have the app's key. It still needs a sign-in, the field key, or the
+  computer allowed by its address.
+
+The key is `driver-station.key` in the private folder of the Windows user (`%LOCALAPPDATA%\Galaxia\private`). It is not in
+Galaxia's own folder, so copying that folder to another computer, or a thumb drive with it, does not copy the key: the other
+computer asks for itself. Another Windows user on the same computer asks for itself, too. Do not copy the key file: two computers
+with one key are one driver station to the field.
+
 ## What it enforces, and what it cannot
 
 | | How sure |
 |---|---|
 | Galaxia's pages and controls | Enforced by Galaxia, by account. A sign-in on the Wi-Fi page never gives a device a role there |
 | Changing the field from another computer, in a browser | Enforced by the field app, by the browser's own sign-in |
-| The same from the driver station app | Enforced by address and MAC address |
+| The same from a driver station app that was let in | Enforced by the app's own key |
+| The same from one that was not | Enforced by address and MAC address, which can be copied |
 | The way to the robot through the field computer | Enforced for each connection, by device address and MAC address |
 | The robot, for a device that gives itself a `10.TE.AM.x` address | **Not enforced.** In normal mode the whole field is one network, and a ProCurve 1700-24 cannot filter one device from another. The robot's own list of allowed devices is what stops it |
 | The internet, for a device that has not chosen | **A courtesy.** The router is the way out, and a device with another DNS server typed in does not meet the page |
@@ -138,6 +176,11 @@ between the VLANs. The Archer C80's guest network keeps guests from the field, b
 - `fieldctl/access.go`: sign-ins and the page's port. `robotrelay.go`: the way to the robot and every check on it.
   `robottunnel.go`: robot keys (WireGuard and gVisor's TCP stack, inside the app). `fieldcontrol.go`: who may change
   the field. `cmd/galaxia-field/welcome.go`: the page.
-- Sign-ins are kept in memory. Robot keys are in a file beside the profile, without their private halves.
+- `driverstations.go`: the driver station apps' keys. Each request is signed (`X-Galaxia-Station`: key, word, number,
+  Ed25519 signature of these with the method, path and body). The app gets the word from `POST /api/ds/hello`; it counts for
+  30 seconds, so clocks do not matter, and a number counts once. The let-in keys are `network.driver_stations` in the profile. A
+  field app from before the keys drops them when it saves the profile, and the driver stations then have to be let in again.
+- Sign-ins are kept in memory. Robot keys are kept with this user's secrets
+  (`%LOCALAPPDATA%\Galaxia\private`), without their private halves, since the profile's folder may be shared.
 - Never switch on forwarding, Internet Connection Sharing or NAT on the field computer: it would join the teams'
   networks. The way to the robot refuses to open when forwarding is on.

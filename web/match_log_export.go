@@ -169,7 +169,7 @@ func (web *Web) loadPlayExport(play loggedPlay) (*playExport, error) {
 	}
 	if match != nil {
 		export.Match = match
-		if export.Summary, _, _, err = web.summarizeMatch(match); err != nil {
+		if export.Summary, _, _, err = web.newMatchSummarizer().summarize(match); err != nil {
 			return nil, err
 		}
 	}

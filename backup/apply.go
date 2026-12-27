@@ -190,6 +190,7 @@ func applyAccounts(
 			Extra:    account.Extra,
 			Withheld: account.Withheld,
 			Disabled: account.Disabled, Pending: account.Pending, CreatedAt: account.CreatedAt,
+			EndsAt: account.EndsAt,
 		}
 		if hash := secrets.Accounts[account.Username]; hash != "" {
 			if !model.ValidPasswordHash(hash) {

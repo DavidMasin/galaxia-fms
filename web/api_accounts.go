@@ -111,6 +111,7 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 		Permissions map[model.Permission]bool `json:"permissions"`
 		Disabled    *bool                     `json:"disabled"`
 		Pending     *bool                     `json:"pending"`
+		Ends        *string                   `json:"ends"` // See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
@@ -147,6 +148,13 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 		// An account is only ever approved; one that is not wanted is turned off or deleted.
 		changed.Pending = changed.Pending && *request.Pending
 	}
+	if request.Ends != nil {
+		var err error
+		if changed.EndsAt, err = endTime(*request.Ends, time.Now()); err != nil {
+			writeAccountError(w, err)
+			return
+		}
+	}
 	who := web.requestIdentity(r)
 	err := web.changeUser(user, &changed)
 	web.auditFrom(r, who, "accounts.change", describeAccountChange(user, &changed), err)
@@ -173,6 +181,7 @@ func describeAccountChange(before, after *model.User) string {
 	add(before.Pending && !after.Pending, "approved")
 	add(!before.Disabled && after.Disabled, "turned off")
 	add(before.Disabled && !after.Disabled, "turned on")
+	add(!before.EndsAt.Equal(after.EndsAt), "%s", describeEnd(after.EndsAt))
 	return before.Username + ": " + strings.Join(changes, "; ")
 }
 
@@ -291,6 +300,7 @@ func (web *Web) apiInviteCreateHandler(w http.ResponseWriter, r *http.Request) {
 		Name    string             `json:"name"`
 		MaxUses int                `json:"maxUses"`
 		Hours   int                `json:"hours"`
+		Ends    string             `json:"ends"` // When the accounts made with it stop. See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
@@ -298,6 +308,11 @@ func (web *Web) apiInviteCreateHandler(w http.ResponseWriter, r *http.Request) {
 	invite := model.Invite{
 		Role: request.Role, Team: request.Team, Extra: request.Extra, Name: strings.TrimSpace(request.Name),
 		MaxUses: request.MaxUses,
+	}
+	var err error
+	if invite.EndsAt, err = endTime(request.Ends, time.Now()); err != nil {
+		writeAccountError(w, err)
+		return
 	}
 	code, err := web.createInvite(r, &invite, request.Hours)
 	if err != nil {
@@ -326,11 +341,14 @@ func (web *Web) createInvite(r *http.Request, invite *model.Invite, hours int) (
 	}
 	invite.CreatedAt = time.Now()
 	invite.ExpiresAt = invite.CreatedAt.Add(time.Duration(hours) * time.Hour)
+	if !invite.EndsAt.IsZero() && invite.EndsAt.Before(invite.ExpiresAt) {
+		invite.ExpiresAt = invite.EndsAt
+	}
 	if who := web.requestIdentity(r); who != nil {
 		invite.CreatedBy = who.Name
 	}
 	code, err := web.arena.Database.CreateInvite(invite)
-	web.audit(r, "invites.create", fmt.Sprintf("%s, for %d", invite.Role, invite.MaxUses), err)
+	web.audit(r, "invites.create", fmt.Sprintf("%s, for %d, %s", invite.Role, invite.MaxUses, describeEnd(invite.EndsAt)), err)
 	return code, err
 }
 

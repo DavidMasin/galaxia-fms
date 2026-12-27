@@ -240,3 +240,29 @@ func TestComputersTries(t *testing.T) {
 	assert.Equal(t, ReachWaiting, reach.State)
 	assert.Contains(t, reach.Why, "still got in")
 }
+
+func TestCameraViewers(t *testing.T) {
+	controller := newComputersField(t)
+	profile, ctx := controller.Profile, context.Background()
+	assert.Error(t, profile.SetDeviceAccess(dsMac, &Access{CamerasFrom: "laptop"}))
+	assert.Error(t, profile.SetPortAccess(12, &PortAccess{Access: Access{CamerasFrom: laptopMac}}))
+	require.NoError(t, profile.SetDeviceAccess(dsMac, &Access{CamerasFrom: "field, " + laptopMac}))
+	reach := func() ComputerReach { return controller.ComputerReach(controller.RefreshNetwork(ctx))[dsMac] }
+	assert.Contains(t, reach().CamerasWhy, "needs galaxia-guard")
+	assert.Equal(t, []string{laptopMac, "field"}, reach().Cameras)
+
+	ds := newPretendGuard(t, controller, "DS", "10.0.100.20", dsMac)
+	assert.Nil(t, ds.ask().Viewers)
+	require.NoError(t, controller.LetGuardIn(ds.id()))
+	verdict := ds.ask()
+	assert.Equal(t, []string{"10.0.100.30", "10.0.100.5"}, verdict.Viewers)
+	assert.Equal(t, guard.Policy{}, *verdict.Policy, "looking at the cameras opens nothing else, and closes nothing")
+	assert.Contains(t, reach().CamerasWhy, "is taking")
+	ds.report.Viewers = verdict.Viewers
+	ds.ask()
+	assert.Contains(t, reach().CamerasWhy, "has the list")
+
+	require.NoError(t, profile.SetDeviceAccess(dsMac, nil))
+	assert.Equal(t, []string{}, ds.ask().Viewers)
+	assert.Empty(t, reach().CamerasWhy)
+}

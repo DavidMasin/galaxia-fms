@@ -40,6 +40,8 @@ def test_pending_then_approved_with_real_paho(broker, fast):
     dev.connect("127.0.0.1", "tok", port=broker.port)
     try:
         assert wait_for(lambda: dev.connected)
+        # The device is connected a moment before the broker has its manifest.
+        assert wait_for(lambda: "galaxia/v1/dev/estop-box-red/manifest" in broker.retained)
         manifest = json.loads(broker.retained["galaxia/v1/dev/estop-box-red/manifest"])
         assert manifest["channels"][0] == {"id": "stop", "dir": "in", "type": "digital", "safety": True}
         time.sleep(0.5)

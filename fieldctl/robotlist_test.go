@@ -67,6 +67,15 @@ func TestRobotListInTheOverview(t *testing.T) {
 	assert.Equal(t, LevelYes, reach(overview, laptopMac).Level)
 	assert.Equal(t, LevelNo, reach(overview, dsMac).Level)
 
+	// An end time is the rule's: the robot does not know it, and the words say so.
+	ends := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	overview, _, err = controller.ChangeAccess(ctx, laptopMac,
+		AccessChange{Things: map[string]string{ReachGalaxia: "scorer"}, EndsAt: &ends})
+	require.NoError(t, err)
+	assert.Contains(t, overviewDevice(t, overview, laptopMac).Can, "reach the robot")
+	assert.Contains(t, overviewDevice(t, overview, laptopMac).Can, "The robot's list does not end by itself")
+	assert.Contains(t, overviewDevice(t, overview, dsMac).Can, "kept out of the robot")
+
 	// Keeping a device out of the rest leaves the robot's list, and the column goes on saying so.
 	overview, _, err = controller.ChangeAccess(ctx, laptopMac, AccessChange{Preset: "out"})
 	require.NoError(t, err)
@@ -100,6 +109,7 @@ func TestRobotListInTheOverview(t *testing.T) {
 	assert.Equal(t, "unreachable", overview.Robot.State)
 	assert.Equal(t, "Not known", reach(overview, laptopMac).Text)
 	assert.Zero(t, choices(overview))
+	assert.NotContains(t, overviewDevice(t, overview, laptopMac).Can, "reach the robot")
 }
 
 func TestTheRobotListRefuses(t *testing.T) {

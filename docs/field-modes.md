@@ -393,7 +393,8 @@ where it shows after the first try. Or set a field key on the field app's Setup 
 The top of the page goes through everything between this computer and the robot, in the order it has to work: the network
 cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's computer, the robot
 code, and where the E-stop button goes. The first that is not right says what to do; the ones behind it wait. The stop panel
-shows the same next step under its buttons. On a first start the app asks for the station.
+shows the same next step under its buttons. On a first start the app asks for the station;
+until one is chosen, its stops act for Red 1.
 
 Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
 
@@ -402,6 +403,9 @@ Some have a button. Those that change this computer's network ask first, then Wi
   fixed address is kept in `galaxia-ds.yaml`.
 - **Put ... back:** puts that fixed address back in normal mode.
 - **Add an address for the robot:** in normal mode, adds a free address on the robot's network (10.TE.AM.x).
+
+The last three are refused while the field app says that a match is running, or answers without saying so. If the field app
+does not answer at all they still work, because a wrong address is often why.
 
 Nothing is changed without a press. An older field app does not say which team normal mode is for; the robot's address,
 computer and code are then not looked at.

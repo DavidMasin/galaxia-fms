@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/stretchr/testify/assert"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 // readyFacts is a driver station at Red 1 with everything right, in a mode.
@@ -214,6 +217,30 @@ func TestFixesOnlyWhatIsOffered(t *testing.T) {
 	assert.Equal(t, "B2", a.settings.Station)
 	assert.False(t, a.settings.StationUnchosen)
 	assert.Equal(t, http.StatusConflict, press(fixAutoAddress))
+}
+
+func TestAddressStaysDuringAMatch(t *testing.T) {
+	answer, status := `{"busy":true,"why":"a match is running"}`, http.StatusOK
+	field := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		fmt.Fprint(w, answer)
+	}))
+	defer field.Close()
+	a := testApp(t)
+	a.field = fieldView{Found: true, Address: strings.TrimPrefix(field.URL, "http://")}
+	for _, fix := range []string{fixAutoAddress, fixRobotAddress, fixPutBack} {
+		a.ready = readiness{Checks: []*fieldctl.Check{{Id: "address", Fix: fix}}}
+		assert.ErrorContains(t, a.fixCheck(t.Context(), fix), "a match is running", fix)
+	}
+	assert.Nil(t, a.settings.FixedAddress)
+
+	answer, status = `{}`, http.StatusNotFound
+	assert.ErrorContains(t, a.mayChangeAddress(t.Context()), "does not say whether a match is running")
+	answer, status = `{"busy":false}`, http.StatusOK
+	assert.NoError(t, a.mayChangeAddress(t.Context()))
+	// A wrong address is often why the field does not answer.
+	a.field, a.lastFound = fieldView{}, time.Now()
+	assert.NoError(t, a.mayChangeAddress(t.Context()))
 }
 
 func TestFirstStartAsksForTheStation(t *testing.T) {

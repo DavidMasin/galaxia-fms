@@ -171,7 +171,8 @@ func checkReadiness(facts checkFacts) readiness {
 	}
 	if facts.settings.StationUnchosen {
 		add(&fieldctl.Check{Id: "station", Title: "Station", State: fieldctl.CheckWarn,
-			Detail: "Choose the station this computer plays at, below. Its E-stop stops the robot of that station."},
+			Detail: "Choose the station this computer plays at, below. Until then its stop buttons act for " +
+				stationName(facts.settings.Station) + "."},
 			false)
 	}
 	blocked := false
@@ -259,7 +260,8 @@ func (facts checkFacts) checkAddress() *fieldctl.Check {
 	check.Detail = strings.Join(own, ", ")
 	fieldNetwork, mode, team := facts.fieldNetwork(), facts.mode(), facts.team()
 	onField := slices.ContainsFunc(usable, func(address string) bool { return strings.HasPrefix(address, fieldNetwork) })
-	hasTeam := team > 0 && slices.ContainsFunc(all, func(address string) bool { return teamOf(address, fieldNetwork) == team })
+	hasTeam := team > 0 && slices.ContainsFunc(all,
+		func(address string) bool { return teamOf(address, fieldNetwork) == team })
 
 	switch {
 	case len(facts.adapters) == 0:
@@ -602,6 +604,12 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 	if !offered {
 		return errors.New("this is not wrong any more: look at the list again")
 	}
+	switch fix {
+	case fixAutoAddress, fixRobotAddress, fixPutBack:
+		if err := a.mayChangeAddress(ctx); err != nil {
+			return err
+		}
+	}
 	facts := a.checkFacts(ctx)
 	log.Printf("Fixing %s from the checks", fix)
 	if station, ok := strings.CutPrefix(fix, fixStation); ok {
@@ -660,6 +668,22 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 			func(now dsctl.Adapter) bool { return hasAll(now.Addresses, []string{address}) })
 	}
 	return fmt.Errorf("there is no fix %q", fix)
+}
+
+// mayChangeAddress keeps this computer's address as it is while the field says that a match runs, or answers but does
+// not say: the driver station would lose its robot. A field that does not answer at all does not refuse it, as an
+// update does (interruptible), because a wrong address is often why it does not.
+func (a *app) mayChangeAddress(ctx context.Context) error {
+	a.mutex.Lock()
+	found := a.field.Found
+	a.mutex.Unlock()
+	if !found {
+		return nil
+	}
+	if err := a.interruptible(ctx); err != nil {
+		return fmt.Errorf("the address was not changed: %w", err)
+	}
+	return nil
 }
 
 func hasAll(have, want []string) bool {

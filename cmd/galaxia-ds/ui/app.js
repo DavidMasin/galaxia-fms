@@ -175,7 +175,7 @@ function renderStations() {
   const fieldState = state.field && state.field.found && state.field.state;
   const role = (key[0] === "R" ? "red" : "blue") + key.slice(1);
   const port = fieldState && fieldState.stationPorts && fieldState.stationPorts[role];
-  $("#station-port").textContent = port
+  $("#station-port").textContent = unchosen ? `No station is chosen yet. Until then the stops act for ${key}.` : port
     ? `Plug this computer's network cable into switch port ${port}, the ${key} driver station port.` : "";
   const panel = state.panel;
   const route = $("#route");

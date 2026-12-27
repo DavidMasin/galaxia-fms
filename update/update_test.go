@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -160,18 +162,34 @@ type github struct {
 	tag, sums, digest string
 	data              []byte
 	slow              bool
+	signature         string // Instead of a good one; "none" for a release without one.
 }
 
+// testSigningKey is the key of the test's releases.
+var testSigningKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, ed25519.SeedSize))
+
 func (hub *github) serve(t *testing.T) {
+	testKey = base64.StdEncoding.EncodeToString(testSigningKey.Public().(ed25519.PublicKey))
+	t.Cleanup(func() { testKey = "" })
+	signed := ""
+	if hub.signature != "none" {
+		signed = `,{"name":"SHA256SUMS.txt.sig","browser_download_url":"http://%[3]s/f/SHA256SUMS.txt.sig"}`
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch filepath.Base(r.URL.Path) {
 		case "latest":
 			name := PackageName(FieldPc, strings.TrimPrefix(hub.tag, "v"))
-			fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":%q,"browser_download_url":"http://%s/f/%s","digest":%q},
-				{"name":"SHA256SUMS.txt","browser_download_url":"http://%s/f/SHA256SUMS.txt"}]}`, hub.tag, name, r.Host, name,
-				hub.digest, r.Host)
+			fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":%q,"browser_download_url":"http://%s/f/%s","digest":%[5]q},
+				{"name":"SHA256SUMS.txt","browser_download_url":"http://%[3]s/f/SHA256SUMS.txt"}`+signed+`]}`, hub.tag, name,
+				r.Host, name, hub.digest)
 		case "SHA256SUMS.txt":
 			fmt.Fprint(w, hub.sums)
+		case SignatureFile:
+			if hub.signature != "" {
+				fmt.Fprint(w, hub.signature)
+				return
+			}
+			_, _ = w.Write(Sign(testSigningKey, []byte(hub.sums)))
 		default:
 			if hub.slow {
 				w.(http.Flusher).Flush()
@@ -202,6 +220,8 @@ func TestFetch(t *testing.T) {
 	data := packageOf(t, FieldPc, "1.1.0", map[string]string{"a.txt": "new"})
 	name, right := PackageName(FieldPc, "1.1.0"), sumOf(t, data)
 	other := strings.Repeat("ab", 32)
+	stranger := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{8}, ed25519.SeedSize))
+	good := right + "  " + name + "\n"
 	for title, test := range map[string]struct {
 		hub  github
 		want string
@@ -212,6 +232,11 @@ func TestFetch(t *testing.T) {
 		"no checksum":                 {github{tag: "v1.1.0", data: data, sums: other + "  other.zip"}, "does not have"},
 		"no checksum but text":        {github{tag: "v1.1.0", data: data, sums: "hello  " + name}, "does not have"},
 		"GitHub counted another":      {github{tag: "v1.1.0", data: data, sums: right + "  " + name, digest: "sha256:" + other}, "different checksums"},
+		"no signature":                {github{tag: "v1.1.0", data: data, sums: good, signature: "none"}, "not signed yet"},
+		"a stranger's signature":      {github{tag: "v1.1.0", data: data, sums: good, signature: string(Sign(stranger, []byte(good)))}, "not signed with Galaxia's own key"},
+		"an older list's signature":   {github{tag: "v1.1.0", data: data, sums: good, signature: string(Sign(testSigningKey, []byte(other+"  "+name+"\n")))}, "not signed with Galaxia's own key"},
+		"a bare signature":            {github{tag: "v1.1.0", data: data, sums: good, signature: base64.StdEncoding.EncodeToString(ed25519.Sign(testSigningKey, []byte(good)))}, "not signed with Galaxia's own key"},
+		"text for a signature":        {github{tag: "v1.1.0", data: data, sums: good, signature: "hello"}, "not signed with Galaxia's own key"},
 		"half a download":             {github{tag: "v1.1.0", data: data[:len(data)/2], sums: right + "  " + name}, "checksum is wrong"},
 		"another version in the file": {github{tag: "v1.2.0", data: data, sums: right + "  " + PackageName(FieldPc, "1.2.0")}, "holds version 1.1.0"},
 	} {
@@ -351,4 +376,24 @@ func TestCloseFms(t *testing.T) {
 		body = "" // An older Galaxia FMS, or one that wants a login.
 		assert.ErrorContains(t, CloseFms(t.Context(), server.URL, "secret"), "close its window")
 	}
+}
+
+// Without a key a program accepts no release, whatever its signature.
+func TestNoSigningKey(t *testing.T) {
+	keys, file := testKey, signingKeysFile
+	testKey, signingKeysFile = "", "# only a comment\n"
+	t.Cleanup(func() { testKey, signingKeysFile = keys, file })
+	assert.Empty(t, SigningKeys())
+	assert.Error(t, CheckSignature(SigningKeys(), []byte("list"), Sign(testSigningKey, []byte("list"))))
+}
+
+// A line that is no key and no comment would be passed over in silence, and with it every update.
+func TestSigningKeysRead(t *testing.T) {
+	lines := 0
+	for line := range strings.Lines(signingKeysFile) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			lines++
+		}
+	}
+	assert.Len(t, SigningKeys(), lines)
 }

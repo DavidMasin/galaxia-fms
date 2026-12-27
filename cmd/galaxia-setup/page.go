@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	style "github.com/DavidMasin/galaxia-fms/look"
 	"github.com/DavidMasin/galaxia-fms/update"
 	"io"
 	"log"
@@ -102,6 +103,7 @@ func (win *window) routes(secret, host string, closed chan struct{}) http.Handle
 		_, _ = w.Write(page)
 	})
 	mux.HandleFunc("GET "+secret+"/base.css", fieldctl.BaseCssHandler)
+	style.Handle(mux, secret+"/")
 	mux.HandleFunc("GET "+secret+"/state", func(w http.ResponseWriter, r *http.Request) { reply(w, win.view()) })
 	mux.HandleFunc("POST "+secret+"/look", func(w http.ResponseWriter, r *http.Request) {
 		var request struct {

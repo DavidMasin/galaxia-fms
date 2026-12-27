@@ -7,10 +7,10 @@
 <link rel="stylesheet" href="base.css">
 <style>
   main { max-width: 700px; padding: 26px 30px; }
-  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.01em; }
+  h1 { margin: 0 0 4px; font-size: var(--t-title); }
   h2 { font-size: 15px; margin: 24px 0 8px; }
-  .choice { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 11px; margin-bottom: 8px; cursor: pointer; }
-  .choice:has(input:checked) { border-color: var(--blue); }
+  .choice { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: var(--radius); margin-bottom: 8px; cursor: pointer; }
+  .choice:has(input:checked) { border-color: var(--brand); }
   .choice input { width: auto; margin: 3px 0 0; }
   .choice strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; }
@@ -19,7 +19,6 @@
 </style>
 </head>
 <body>
-<div class="backdrop"></div>
 <main>
   <h1 id="title">Galaxia</h1>
   <p class="muted" id="where"></p>

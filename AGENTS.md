@@ -21,7 +21,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `look/` | The colours, sizes and font that the field, driver station, camera and stream programs' pages share |
 | `desktop/`, `tools/winres/` | The apps' own windows on Windows (WebView2), and the icons and names in the .exe files |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
-| `update/`, `cmd/galaxia-setup/`, `tools/installer/` | Installing on Windows, the Update button and the way back ([docs/installing.md](docs/installing.md)) |
+| `update/`, `cmd/galaxia-setup/`, `cmd/galaxia-sign/`, `tools/installer/` | Installing on Windows, the Update button, the way back, and signing releases ([docs/installing.md](docs/installing.md)) |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
 | `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |

@@ -43,7 +43,7 @@ const PracticeQueue = {
   matchTeamsHtml: function (match) {
     return match.Alliances.map(function (teams, index) {
       const names = teams.filter(team => team > 0).join(", ") || "&ndash;";
-      return `<span class="queue-alliance" style="color: var(--alliance-${index}-color)">${names}</span>`;
+      return `<span class="queue-alliance" data-side="${index}">${names}</span>`;
     }).join(" <span class=\"queue-vs\">vs</span> ");
   },
 

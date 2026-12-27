@@ -10,6 +10,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"io"
 	"io/fs"
 	"log"
@@ -653,6 +654,7 @@ func (a *app) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
 	})

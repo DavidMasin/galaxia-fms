@@ -70,3 +70,18 @@ def test_outputs_drive_pins(env, pins):
     assert pins.pin(6).state == 0  # active low relay board: on means a low pin
     assert pins.pin(13).state == pytest.approx(0.25)
     assert dev.manifest()["channels"][1]["type"] == "relay"
+
+
+def test_safety_input_with_a_second_contact(env, pins):
+    dev = env.device("estop-box-red", "E-stop box")
+    stop = gpio.safety_input(dev, "stop", 22, open_pin=23)
+    closed, opened = pins.pin(22), pins.pin(23)
+    closed.drive_low()
+    env.start(dev)
+    env.step(dev, 60)
+    assert stop.safe
+    opened.drive_low()  # both closed: a stuck contact or a short circuit
+    assert not stop.safe
+    opened.drive_high()
+    env.step(dev, 60)
+    assert stop.safe

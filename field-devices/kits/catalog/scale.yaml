@@ -1,0 +1,13 @@
+title: Scale
+group: Scoring sensors
+summary: Weighs what lies in a basket or on a platform and turns it into a number of game pieces.
+place: alliance
+boards: [devkit, eth]
+parts:
+  - { t: scale, id: weight, name: Weight, job: measure, pins: { devkit: [32, 33], eth: [32, 33] } }
+case: node_base
+build:
+  - Fix one end of the load cell and let the other end hang free. It has an arrow that points the way the load pushes.
+  - Set zero and one known weight on the FMS's page. Do it again when it was moved.
+  - Set the amplifier board to 80 readings a second if it has a jumper for it.
+without_fms: Nothing is scored. The FMS gets the weight again when it is back.

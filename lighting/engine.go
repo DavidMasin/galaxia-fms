@@ -37,6 +37,7 @@ type Options struct {
 	Bus      *bus.Bus         // For the winner of each posted match and new manifests. May be nil.
 	Field    func() FieldInfo // Called on the arena goroutine on every output tick. May be nil.
 	Now      func() time.Time // The clock for Test and Identify; time.Now if nil. Tests replace it.
+	Fixed    *Config          // Lighting that is not in a database, for a dry run. Database is nil then.
 }
 
 // Engine runs the lighting of the active field profile.
@@ -49,6 +50,7 @@ type Options struct {
 type Engine struct {
 	devices *device.Manager
 	db      *model.Database // Guarded by storeMu: restoring a backup replaces it (SetDatabase).
+	fixed   *Config
 	field   func() FieldInfo
 	now     func() time.Time
 	events  *bus.Subscription
@@ -149,7 +151,7 @@ type Status struct {
 // says which game is active, or Reload is called.
 func NewEngine(options Options) *Engine {
 	e := &Engine{
-		devices: options.Devices, db: options.Database, field: options.Field, now: options.Now,
+		devices: options.Devices, db: options.Database, fixed: options.Fixed, field: options.Field, now: options.Now,
 		claimed: map[string]bool{}, conflicts: map[string]string{}, identify: map[string]time.Time{},
 	}
 	if e.now == nil {
@@ -203,6 +205,9 @@ func (e *Engine) SetDatabase(db *model.Database, game *gamedef.Game) error {
 func (e *Engine) reload(game *gamedef.Game) error {
 	profile := e.devices.Profile()
 	config, loadErr := &Config{Profile: profile, Scenes: Scenes{}}, error(nil)
+	if e.fixed != nil {
+		config = e.fixed.Clone()
+	}
 	if game != nil && e.db != nil {
 		var profileId int
 		if profileId, loadErr = e.db.GetLightingProfileId(profile); loadErr == nil && profileId != 0 {

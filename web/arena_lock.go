@@ -20,6 +20,7 @@ package web
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -49,6 +50,11 @@ type lockedResponse struct {
 	// Set once there is nothing left for the wrapper to send when the handler returns: the connection was taken
 	// over, or the handler writes to the client itself.
 	handedOver bool
+	// The request, and how to end it, for a handler that goes on after the lock was released.
+	request *http.Request
+	cancel  context.CancelFunc
+	// What the connection is remembered under while it stays open.
+	connection any
 }
 
 func (response *lockedResponse) Header() http.Header {
@@ -77,8 +83,17 @@ func (response *lockedResponse) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 		return nil, nil, err
 	}
 	response.handedOver = true
+	response.track(conn, func() { conn.Close() })
 	response.release()
 	return conn, buffer, nil
+}
+
+// track remembers what stays open, so that it can be closed when its sender's access changes.
+func (response *lockedResponse) track(connection any, closeConnection func()) {
+	if response.request != nil && !response.released {
+		response.connection = connection
+		response.web.trackConnection(connection, response.request, closeConnection)
+	}
 }
 
 func (response *lockedResponse) release() {
@@ -114,13 +129,34 @@ func (web *Web) lockedHandler(handler http.HandlerFunc) http.HandlerFunc {
 		if !bufferRequestBody(w, r) {
 			return
 		}
-		response := &lockedResponse{web: web, writer: w, header: make(http.Header)}
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		ctx, note := withAuditNote(ctx)
+		r = r.WithContext(ctx)
+		response := &lockedResponse{web: web, writer: w, header: make(http.Header), request: r, cancel: cancel}
+		defer func() {
+			if response.connection != nil {
+				web.forgetConnection(response.connection)
+			}
+		}()
 		func() {
 			web.arena.LockAs(r.Method + " " + r.URL.Path)
 			// Deferred, so that a handler that panics does not leave the arena locked: the server survives a
 			// panicking handler, and the field must too.
 			defer response.release()
+			var who *identity
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				who = web.requestIdentity(r)
+			}
 			handler(response, r)
+			if who != nil && !who.Token && !note.done && !response.released {
+				// A change by somebody, whose handler has said nothing about it.
+				var err error
+				if response.status >= 400 {
+					err = fmt.Errorf("answered %d", response.status)
+				}
+				web.auditAs(r, who.Name, who, "request", r.Method+" "+r.URL.Path, err)
+			}
 		}()
 		if !response.handedOver {
 			response.send()
@@ -163,6 +199,9 @@ func streamResponse(w http.ResponseWriter) http.ResponseWriter {
 		return w
 	}
 	response.handedOver = true
+	if response.cancel != nil {
+		response.track(response, response.cancel)
+	}
 	response.release()
 	response.send()
 	return response.writer
@@ -176,6 +215,10 @@ func (web *Web) withArena(ws *websocket.Websocket, fn func()) {
 	defer ws.Release()
 	web.arena.LockAs("a websocket command")
 	defer web.arena.Unlock()
+	// Looked at again for each command, as a sign-in may also have run out by time, which nobody announces.
+	if web.connectionEnded(ws.NetConn()) || !web.connectionStands(ws.NetConn()) {
+		return
+	}
 	fn()
 }
 

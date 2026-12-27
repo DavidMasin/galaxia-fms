@@ -3,6 +3,8 @@
 A platform on a load cell, read through an HX711 amplifier. The device sends raw readings; the binding turns them
 into kilograms, so you calibrate in the FMS without touching the firmware.
 
+Without programming: the ready-made device "Scale" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

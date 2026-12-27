@@ -3,8 +3,13 @@
 Code you put on a board as it is: it joins the field, finds the FMS and shows up on the FMS's **Devices** page.
 Approve it there once, bind its channels to your game, and it is part of the field.
 
+**Start with the [ready-made devices](kits/).** Stop buttons, team lights, clocks, goal counters, sensors, a horn and
+more: each with a parts list, a wiring drawing, a case to print, and a program that loads the board over USB. No
+programming, and each can be tried without any hardware. The folders below are for writing your own.
+
 | Folder | For | Put it on the board |
 |--------|-----|---------------------|
+| [kits/](kits/) | Ready-made devices on an ESP32, with Wi-Fi or a network cable | Loaded by `galaxia-device-setup` |
 | [arduino/](arduino/) | An ESP32 (any ESP32 DevKit, programmed like an Arduino) | Flash it with PlatformIO or the Arduino IDE |
 | [raspberry-pi/](raspberry-pi/) | A Raspberry Pi 3, 4, 5 or Zero 2 W | Copy the folder and run `install.sh` |
 | [camera/](camera/) | A USB camera on a Windows PC or a Raspberry Pi | Pictures of the field, collected on one computer; it does not show up on the Devices page |
@@ -15,7 +20,7 @@ FMS computer's USB (see [USB serial](../docs/devices.md#usb-serial)).
 
 ## How the field is set up for them
 
-Both expect the field as the field app sets it up, so nothing needs changing in the code:
+They expect the field as the field app sets it up, so nothing needs changing in the code:
 
 1. **A Wi-Fi access point for devices.** Any 2.4 GHz Wi-Fi router, set to access point mode, plugged into **switch
    port 9**. Name its network `galaxia-devices`, password `galaxia-field`. Turn its DHCP on, handing out
@@ -29,8 +34,8 @@ To use another Wi-Fi name, password or FMS address, change the settings at the t
 
 ## What each device has
 
-The same three channels on both, so the field's recipes work with either. Use what you need, leave the rest
-unwired.
+This is what the programs in `arduino/` and `raspberry-pi/` have; a kit has what its page says. The same three
+channels on both, so the field's recipes work with either. Use what you need, leave the rest unwired.
 
 | Channel | Kind | ESP32 pin | Pi pin (BCM) | Wire |
 |---------|------|-----------|--------------|------|
@@ -48,7 +53,7 @@ the same code, and each one shows up on its own.
    Monitor and the Pi's log say so too). Press **Approve**. The device reconnects by itself, now approved.
 2. Bind it. In the field app, **Automation** turns a channel into game logic in a couple of clicks ("count game
    pieces" for `count`, "start button" for `button`, and so on). Or bind by hand on the FMS at **Setup → Bindings**.
-3. **Identify** on the Devices page blinks the ESP32's own LED (a Pi writes it in its log), so you know which
+3. **Setup → Field electronics** adds it step by step and gives each part its job. **Identify** on the Devices page blinks the ESP32's own LED (a Pi writes it in its log), so you know which
    board is which.
 
 ## ESP32
@@ -105,7 +110,7 @@ Add your own channels in `galaxia_device.py` (a vision program's counter, more b
 | The FMS refused it: wrong token | The device was approved before with another token (for example the Pi's `token.txt` was deleted). Delete the device on Setup → Devices, and approve it again when it reappears. |
 | The FMS refused it: blocked | Someone pressed Block on Setup → Devices. Unblock it there. |
 
-For more ready-made devices (a stack light, an LED strip, a wireless E-stop box and others), see
+For small programs to start your own device from (a stack light, an LED strip, a wireless E-stop box and others), see
 [examples/](../examples/).
 
 This folder's code is MIT licensed, like the [SDKs](../sdk/LICENSE).

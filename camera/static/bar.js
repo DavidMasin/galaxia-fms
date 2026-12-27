@@ -14,17 +14,17 @@
   ];
 
   const style = `
-    :host { display: block; background: #05070b; color: #9aa4ba; font: 13px/1.4 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif; }
+    :host { display: block; background: #0b1013; color: #a3b4bc; font: 13px/1.4 Rubik, "Segoe UI", system-ui, sans-serif; }
     nav { display: flex; align-items: center; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
     a, button { display: flex; align-items: center; gap: 7px; flex: none; padding: 6px 10px; font: inherit; color: inherit;
       background: none; border: 0; text-decoration: none; cursor: pointer; }
-    a { color: #e8ecf5; }
-    a:hover, button:hover { background: #1e2637; }
-    :focus-visible { outline: 2px solid #4f8cff; outline-offset: -2px; }
-    [aria-current] { background: #1e2637; font-weight: 650; }
-    i { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid #667089; }
-    .runs i { background: #22c55e; border-color: #22c55e; }
-    p { margin: 0; padding: 4px 20px 8px; color: #e8ecf5; }
+    a { color: #edf3f5; }
+    a:hover, button:hover { background: #1d282e; }
+    :focus-visible { outline: 2px solid #2999ba; outline-offset: -2px; }
+    [aria-current] { background: #1d282e; font-weight: 500; }
+    i { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid #80939c; }
+    .runs i { background: #45c986; border-color: #45c986; }
+    p { margin: 0; padding: 4px 20px 8px; color: #edf3f5; }
     p[hidden] { display: none; }`;
 
   class Bar extends HTMLElement {

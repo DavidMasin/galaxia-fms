@@ -194,6 +194,33 @@ const updateStartMatchTooltip = function (conditions) {
   }
 }
 
+// Says under the match controls what to do next, or why the match cannot be started yet.
+const updateMatchHint = function (matchState, conditions) {
+  let hint = "";
+  switch (matchState) {
+    case "PRE_MATCH":
+      hint = !conditions || conditions.length === 0 ? "Ready to start." : "Not ready to start: " + conditions.join(" · ");
+      break;
+    case "COUNTDOWN":
+    case "IN_MATCH":
+      hint = "The match is running.";
+      break;
+    case "POST_MATCH":
+      hint = "The match is over. Commit the score, or discard it to play the match again.";
+      break;
+    case "TIMEOUT_ACTIVE":
+      hint = "A timeout is running. Abort ends it.";
+      break;
+    case "POST_TIMEOUT":
+      hint = "The timeout is over. The next match can be started in a moment.";
+      break;
+  }
+  if ($("#matchHint").text() !== hint) {
+    $("#matchHint").text(hint).attr("title", hint);
+  }
+  $("#matchHint").attr("data-ready", matchState === "PRE_MATCH" && (!conditions || conditions.length === 0));
+};
+
 // Shows a station's pre-match check: its position turns green or red before a match, and says why when hovered.
 const updateStationCheck = function (station, check, isPreMatch) {
   const light = $(`#status${station} .station-check`);
@@ -220,7 +247,6 @@ const handleArenaStatus = function (data) {
   // Update the team status view.
   $.each(data.AllianceStations, function (station, stationStatus) {
     const wifiStatus = stationStatus.WifiStatus;
-    $("#status" + station + " .radio-status").text(wifiStatus.TeamId);
 
     if (stationStatus.DsConn) {
       // Format the driver station status box.
@@ -231,20 +257,21 @@ const handleArenaStatus = function (data) {
       if (dsConn.DsLinked) {
         $("#status" + station + " .ds-status").text(wifiStatus.MBits.toFixed(2) + "Mb");
       } else {
-        $("#status" + station + " .ds-status").text("");
+        $("#status" + station + " .ds-status").text("No link");
       }
 
       // Format the robot status box.
       const robotOkay = dsConn.BatteryVoltage > lowBatteryThreshold && dsConn.RobotLinked;
       $("#status" + station + " .robot-status").attr("data-status-ok", robotOkay);
       if (stationStatus.DsConn.SecondsSinceLastRobotLink > 1 && stationStatus.DsConn.SecondsSinceLastRobotLink < 1000) {
-        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed());
+        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed() + " s");
       } else {
         // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
-        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" : "-");
+        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" :
+          dsConn.RobotLinked ? "-" : "No link");
       }
     } else {
-      $("#status" + station + " .ds-status").attr("data-status-ok", "");
+      $("#status" + station + " .ds-status").attr("data-status-ok", "").text("");
       $("#status" + station + " .robot-status").attr("data-status-ok", "");
       $("#status" + station + " .robot-status").text("");
     }
@@ -260,20 +287,22 @@ const handleArenaStatus = function (data) {
         radioStatus = 1;
       }
     }
-    $(`#status${station} .radio-status`).attr("data-status-ternary", radioStatus);
+    $(`#status${station} .radio-status`).attr("data-status-ternary", radioStatus)
+      .text(wifiStatus.TeamId || (expectedTeamId > 0 ? "Not set" : ""));
 
+    $("#status" + station + " .bypass-status").attr("data-bypassed", stationStatus.Bypass && !stationStatus.EStop);
     if (stationStatus.EStop) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", false);
-      $("#status" + station + " .bypass-status").text("ES");
+      $("#status" + station + " .bypass-status").text("E-stop");
     } else if (stationStatus.AStop) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", true);
-      $("#status" + station + " .bypass-status").text("AS");
+      $("#status" + station + " .bypass-status").text("A-stop");
     } else if (stationStatus.Bypass) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", false);
-      $("#status" + station + " .bypass-status").text("B");
+      $("#status" + station + " .bypass-status").text("Bypassed");
     } else {
       $("#status" + station + " .bypass-status").attr("data-status-ok", true);
-      $("#status" + station + " .bypass-status").text("");
+      $("#status" + station + " .bypass-status").text("Bypass");
     }
   });
 
@@ -348,7 +377,8 @@ const handleArenaStatus = function (data) {
       $("#startTimeout").prop("disabled", true);
       break;
   }
-  updateStartMatchTooltip(data.StartMatchConditions);
+  updateStartMatchTooltip(isPreMatch ? data.StartMatchConditions : []);
+  updateMatchHint(matchStates[data.MatchState], data.StartMatchConditions);
 
   $("#accessPointStatus").attr("data-status", data.AccessPointStatus);
   $("#switchStatus").attr("data-status", data.SwitchStatus);
@@ -409,7 +439,8 @@ const handleMatchTime = function (data) {
   lastMatchTime = data;
   translateMatchTime(data, function (matchState, matchStateText, countdownSec, phase) {
     // While a phase is running, say which one: a game may split a stretch of the match into several.
-    $("#matchState").text(phase === null ? matchStateText : matchStateText + " \u2013 " + phase.name);
+    const samePhase = phase === null || phase.name.toLowerCase() === matchStateText.toLowerCase();
+    $("#matchState").text(samePhase ? matchStateText : matchStateText + " \u2013 " + phase.name);
     $("#matchTime").text(countdownSec);
   });
 };
@@ -461,10 +492,10 @@ const renderScoreSummary = function () {
         const value = score === null ? undefined : (score.rp || {})[rankingPoint.id];
         addRow(rankingPoint.name, value === undefined ? "" : GameView.formatNumber(value));
       });
-      addRow("Ranking Points", score === null ? "" : GameView.formatNumber(score.rpTotal), "score-summary-total");
+      addRow("Ranking points", score === null ? "" : GameView.formatNumber(score.rpTotal), "score-summary-total");
     }
-    const card = $("<div class='card card-body mb-2'></div>").addClass("bg-" + slot);
-    card.append($("<h6></h6>").text(alliance.name + " Score Summary"), table);
+    const card = $("<div class='card card-body'></div>").attr("data-side", GameView.alliances().indexOf(alliance));
+    card.append($("<h6></h6>").text(alliance.name + " score"), table);
     container.append($("<div class='col-lg-6'></div>").append(card));
   });
 };
@@ -472,7 +503,7 @@ const renderScoreSummary = function () {
 // Fills in everything on the page that the game names, and draws again what depends on it.
 const renderGame = function () {
   GameView.alliances().forEach(function (alliance, index) {
-    $(`[data-alliance-label=${index}]`).text(alliance.name + " Teams");
+    $(`[data-alliance-label=${index}]`).text(alliance.name);
   });
   if (lastMatchTime !== null) {
     handleMatchTime(lastMatchTime);
@@ -528,12 +559,12 @@ const handleScoringStatus = function (data) {
     const badge = $("<span class='badge badge-scoring'></span>")
       .text(`${names[position] || position} ${status.NumPanelsReady}/${status.NumPanels}`)
       .attr("data-present", status.NumPanels > 0).attr("data-ready", status.Ready);
-    container.append("<br/>", badge);
+    container.append(" ", badge);
   });
   // The line referees' tablets, shown only when there are any; they do not hold up the commit.
   const lineReferees = data.LineReferees;
   if (lineReferees && lineReferees.NumPanels > 0) {
-    container.append("<br/>", $("<span class='badge badge-scoring'></span>")
+    container.append(" ", $("<span class='badge badge-scoring'></span>")
       .text(`Line referees ${lineReferees.NumPanelsReady}/${lineReferees.NumPanels}`)
       .attr("data-present", true).attr("data-ready", lineReferees.Ready));
   }

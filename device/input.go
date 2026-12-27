@@ -32,6 +32,7 @@ func (m *Manager) process(dev *device, channel *Channel, value any, conf *float6
 			}
 		}
 	}
+	m.noteEdge(dev, channel, value, delta, now)
 	for _, binding := range m.set.byChannel[ChannelRef{Device: id, Channel: channel.ID}] {
 		if binding.channelType == channel.Type {
 			m.feed(binding, dev, channel, value, delta, conf, now)
@@ -138,6 +139,9 @@ func (m *Manager) commit(
 		if action.Field == ActionStartMatch && dev.manifest != nil && dev.manifest.SDK == PhoneSDK {
 			return // A phone never starts a match (see PhoneSDK).
 		}
+		if dev.check != nil && action.Field != ActionAbortMatch {
+			return // It is being checked: the press was seen, and does nothing to the field.
+		}
 		if edgeFires(binding.def.Edge, level) && m.passes(binding, now) {
 			m.fieldActions = append(
 				m.fieldActions, FieldAction{Action: action.Field, Device: id, Binding: binding.def.ID, Time: now},
@@ -242,11 +246,13 @@ func (m *Manager) Tick(now time.Time) {
 		m.commit(binding, dev, dev.manifest.Channel(binding.ref.Channel), state.pendingLevel, nil, now)
 	}
 	m.watchdog(now)
+	m.tickChecks(now)
 }
 
 // releaseInputs forgets the levels of a device's bindings when it disconnects, without acting on them: nothing it
 // reported can be trusted to still hold. A timer it was holding is stopped. The caller holds mu.
 func (m *Manager) releaseInputs(deviceID string, now time.Time) {
+	m.forgetWatched(deviceID)
 	dev := m.devices[deviceID]
 	for _, binding := range m.set.inputs {
 		if binding.ref.Device != deviceID {

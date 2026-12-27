@@ -55,18 +55,26 @@ def counter_input(device, channel_id, pin, name=None, pull_up=True, edge="presse
     return _keep(channel, button)
 
 
-def safety_input(device, channel_id, pin, name=None, pull_up=True, recover_ms=50):
+def safety_input(device, channel_id, pin, name=None, pull_up=True, recover_ms=50, open_pin=None):
     """A normally-closed stop circuit between the pin and ground: closed is safe, open (pressed, or a broken
-    wire) is a stop."""
+    wire) is a stop.
+
+    For a button with a second, normally-open contact, wire that one between open_pin and ground. The two always
+    disagree in a working button, so both closed (a contact that is stuck, or wires that touch) is a stop too.
+    """
     button = _gpiozero().Button(pin, pull_up=pull_up)
+    opposite = _gpiozero().Button(open_pin, pull_up=pull_up) if open_pin is not None else None
     channel = device.safety_stop(channel_id, name, recover_ms=recover_ms)
 
     def update():
-        channel.set(button.is_pressed)
+        channel.set(button.is_pressed and not (opposite is not None and opposite.is_pressed))
 
-    button.when_pressed = update
-    button.when_released = update
+    for contact in (button, opposite):
+        if contact is not None:
+            contact.when_pressed = update
+            contact.when_released = update
     update()
+    channel.gpio_open = opposite
     return _keep(channel, button)
 
 

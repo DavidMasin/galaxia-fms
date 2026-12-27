@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxia device</title>
+<style>
+:root { color-scheme: light dark; --line: #8884; --accent: #6b3fd4; }
+* { box-sizing: border-box; }
+body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 34rem; padding: 1rem; }
+h1 { font-size: 1.35rem; margin: .2rem 0; } h2 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+p { margin: .3rem 0; } .soft { opacity: .7; font-size: .92rem; }
+label { display: block; margin: .7rem 0 .2rem; }
+input { font: inherit; width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; background: none;
+  color: inherit; }
+button { font: inherit; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: none;
+  color: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; margin-top: 1rem; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .55rem 0;
+  border-bottom: 1px solid var(--line); }
+.value { font-variant-numeric: tabular-nums; font-weight: 600; }
+#problem { color: #c62828; } #networks button { margin: .2rem .3rem .2rem 0; padding: .35rem .7rem; }
+</style>
+</head>
+<body>
+<h1 id="title">Galaxia device</h1>
+<p class="soft" id="about"></p>
+<p id="problem" role="alert"></p>
+<div id="ready" hidden>
+  <h2>Try the parts</h2>
+  <p class="soft">Press the buttons and break the beams: the numbers follow. Something that moves runs only while you
+    hold its button. Keep hands clear.</p>
+  <div id="parts"></div>
+  <h2>Network</h2>
+  <form id="form">
+    <div id="wifi">
+      <label for="ssid">Wi-Fi name (2.4 GHz)</label>
+      <input id="ssid" maxlength="32" autocapitalize="none" autocorrect="off">
+      <div id="networks"><button type="button" id="look">Look for networks</button></div>
+      <label for="pass">Wi-Fi password</label>
+      <input id="pass" type="password" maxlength="63" placeholder="unchanged">
+    </div>
+    <label for="fms">Address of the FMS computer</label>
+    <input id="fms" maxlength="60" inputmode="decimal">
+    <label for="name">Name of this device</label>
+    <input id="name" maxlength="60">
+    <button class="main">Save and join the field</button>
+  </form>
+</div>
+<p id="empty" hidden>This board has no job yet. Plug it into a computer with a USB cable and start
+  galaxia-device-setup there: it asks what the board is to be.</p>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let config = null;
+
+async function ask(request) {
+  const answer = await fetch("/api", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(request)});
+  const data = await answer.json();
+  if (!data.ok) throw new Error(data.error || "the board said no");
+  return data;
+}
+function say(error) { $("problem").textContent = error ? "That did not work: " + error.message : ""; }
+
+const INPUTS = {stop: v => v ? "safe" : "STOP", button: v => v ? "pressed" : "not pressed", counter: v => v,
+  scale: v => v ?? "nothing yet", tag: v => v || "hold a tag to it", distance: v => v == null ? "nothing yet" : v + " mm"};
+const TESTS = {lamp: {v: 1}, relay: {v: 1}, servo: {v: 1}, strip: {p: "rainbow"}, matrix: {text: "12:34"},
+  digits: {text: "12:34"}};
+
+function drawParts() {
+  const list = $("parts");
+  for (const part of config.parts) {
+    if (part.t === "battery") continue;
+    const row = document.createElement("div");
+    row.className = "row";
+    const name = document.createElement("span");
+    name.textContent = part.name || part.id;
+    row.append(name);
+    if (TESTS[part.t]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      const moves = part.t === "relay" || part.t === "servo";
+      button.textContent = moves ? "Hold to run" : "Test";
+      const send = v => ask({galaxia: "test", ch: part.id, ...TESTS[part.t], ...v}).then(() => say(), say);
+      if (moves) {
+        let timer = 0;
+        const stop = () => {
+          if (!timer) return;
+          clearInterval(timer);
+          timer = 0;
+          send({v: 0});
+        };
+        button.addEventListener("pointerdown", () => { stop(); send({}); timer = setInterval(() => send({}), 250); });
+        for (const event of ["pointerup", "pointercancel", "pointerleave", "blur"]) button.addEventListener(event, stop);
+        addEventListener("visibilitychange", stop);
+      } else {
+        button.addEventListener("click", () => send({}));
+      }
+      row.append(button);
+    } else {
+      const value = document.createElement("span");
+      value.className = "value";
+      value.dataset.channel = part.id;
+      value.dataset.type = part.t;
+      row.append(value);
+    }
+    list.append(row);
+  }
+}
+async function follow() {
+  try {
+    const {values} = await ask({galaxia: "values"});
+    for (const cell of document.querySelectorAll(".value")) {
+      cell.textContent = INPUTS[cell.dataset.type](values[cell.dataset.channel]);
+    }
+  } catch (error) { /* the next one may get through */ }
+  setTimeout(follow, 300);
+}
+$("look").addEventListener("click", async () => {
+  $("look").textContent = "Looking...";
+  try {
+    const {networks} = await ask({galaxia: "networks"});
+    for (const old of [...$("networks").children].slice(1)) old.remove();
+    for (const name of new Set(networks.map(one => one.ssid).filter(Boolean))) {
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.textContent = name;
+      pick.addEventListener("click", () => { $("ssid").value = name; $("pass").focus(); });
+      $("networks").append(pick);
+    }
+    say();
+  } catch (error) { say(error); }
+  $("look").textContent = "Look for networks";
+});
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const next = {...config, fms: $("fms").value.trim(), name: $("name").value.trim()};
+  if (config.net === "wifi") {
+    next.ssid = $("ssid").value.trim();
+    if ($("pass").value || next.ssid !== config.ssid) next.pass = $("pass").value;
+  }
+  try {
+    await ask({galaxia: "set", config: next});
+    document.body.textContent = "Saved. The board restarts and joins the field. You can close this page.";
+  } catch (error) { say(error); }
+});
+ask({galaxia: "hello"}).then(hello => {
+  config = hello.config;
+  $("about").textContent = "Board " + hello.board_id + ", firmware " + hello.fw;
+  if (!config) { $("empty").hidden = false; return; }
+  $("title").textContent = config.name;
+  $("wifi").hidden = config.net !== "wifi";
+  $("ssid").value = config.ssid || "";
+  $("fms").value = config.fms || "";
+  $("name").value = config.name;
+  $("ready").hidden = false;
+  drawParts();
+  follow();
+}).catch(say);
+</script>
+</body>
+</html>

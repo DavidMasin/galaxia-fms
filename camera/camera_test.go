@@ -40,6 +40,7 @@ func TestReceiverKeepsTheNewestPicture(t *testing.T) {
 	assert.Nil(t, os.WriteFile(filepath.Join(folder, "mine.jpg"), []byte("not ours"), 0o644))
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "pi")
 	assert.NoFileExists(t, latest)
 	assert.FileExists(t, filepath.Join(folder, "mine.jpg"))
 
@@ -74,6 +75,7 @@ func TestReceiverSavesOnePictureASecond(t *testing.T) {
 	folder := t.TempDir()
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "pi")
 	now := time.Now()
 	receiver.now = func() time.Time { return now }
 	for i := range 21 {
@@ -89,6 +91,7 @@ func TestReceiverSavesOnePictureASecond(t *testing.T) {
 func TestReceiverRefuses(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "a", "b")
 	good := testPicture(t, 30)
 	assert.Equal(t, http.StatusNoContent, request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", good).Code)
 	for _, test := range []struct {
@@ -107,6 +110,7 @@ func TestReceiverRefuses(t *testing.T) {
 		{"another site's change", "POST", "/api/cameras/a", "127.0.0.1", "evil.example", nil, http.StatusForbidden},
 		{"the internet", "POST", "/picture?name=b", "8.8.8.8", "x", good, http.StatusForbidden},
 		{"a name in use", "POST", "/picture?name=a", "10.0.100.6", "x", good, http.StatusConflict},
+		{"a camera nobody let in", "POST", "/picture?name=c", "10.0.100.5", "x", good, http.StatusForbidden},
 		{"looking from elsewhere", "GET", "/picture/a", "10.0.100.5", "localhost:8791", nil, http.StatusForbidden},
 		{"another site's name", "GET", "/picture/a", "127.0.0.1", "evil.example:8791", nil, http.StatusForbidden},
 	} {

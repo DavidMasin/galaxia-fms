@@ -4,13 +4,9 @@
 
 /* Declared here as well as in cheesy-arena.css, so the countdown looks the same on pages that load only this file. */
 @font-face {
-  font-family: "FuturaLTBold";
-  src: url("fonts/futura-lt-bold.otf") format("opentype");
-}
-
-@font-face {
-  font-family: "FuturaLT";
-  src: url("fonts/futura-lt.otf") format("opentype");
+  font-family: "Rubik";
+  src: url("fonts/rubik.woff2") format("woff2");
+  font-weight: 300 900;
 }
 
 /* What a display gives the countdown to cover: the whole screen, above everything else on it. */
@@ -32,7 +28,8 @@
   opacity: 1;
   z-index: 1000;
   contain: strict;
-  font-family: "FuturaLTBold", "Futura", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Rubik", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
   --gc-unit: 10px;
   --gc-a: #d32f2f;
   --gc-b: #1565c0;
@@ -110,7 +107,8 @@
 
 .gc-subtitle {
   display: block;
-  font-family: "FuturaLT", "Futura", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Rubik", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 400;
   font-size: calc(var(--gc-unit) * 2.6);
   line-height: calc(var(--gc-unit) * 4);
   letter-spacing: 0.3em;

@@ -1,10 +1,12 @@
 package camera
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -41,19 +43,27 @@ func (receiver *Receiver) takeReport(w http.ResponseWriter, r *http.Request, fro
 		return
 	}
 	var report Report
-	if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&report) != nil || report.ID == "" ||
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+	if err != nil || json.Unmarshal(body, &report) != nil || report.ID == "" ||
 		len(report.ID) > 64 || len(report.Name) > 100 || len(report.Cameras) > maxCameras {
 		http.Error(w, "not a report this can use", http.StatusBadRequest)
 		return
 	}
+	names := []string{}
 	for _, camera := range report.Cameras {
+		names = append(names, camera.Name)
 		if !ValidName(camera.Name) || len(camera.Problem) > 1000 || len(camera.Device) > 500 {
 			http.Error(w, "not a report this can use", http.StatusBadRequest)
 			return
 		}
 	}
+	if !receiver.admit(w, r, from, body, &report, names...) {
+		return
+	}
 	receiver.mutex.Lock()
 	defer receiver.mutex.Unlock()
+	_, hasKey := receiver.trusted[report.ID]
+	open := !hasKey && !isThisComputer(from)
 	known := receiver.computers[report.ID]
 	if known == nil {
 		if len(receiver.computers) >= maxComputers {
@@ -81,8 +91,12 @@ func (receiver *Receiver) takeReport(w http.ResponseWriter, r *http.Request, fro
 			if len(receiver.feeds) >= maxCameras {
 				continue
 			}
-			one = &feed{Name: camera.Name}
+			one = &feed{Name: camera.Name, open: open}
 			receiver.feeds[camera.Name] = one
+		}
+		// Without a key nobody gets the name of a camera that has one, nor of one on this computer.
+		if open && !one.open {
+			continue
 		}
 		// Another computer's camera of the same name keeps it while its computer is there.
 		if other := receiver.computers[one.computerID]; other != nil && one.computerID != report.ID &&
@@ -99,7 +113,8 @@ func (receiver *Receiver) takeReport(w http.ResponseWriter, r *http.Request, fro
 			changed = true
 		}
 		changed = changed || one.computerID != report.ID || one.Kind != camera.Kind || one.Device != camera.Device ||
-			(one.reported.State == StateOff) != (camera.State == StateOff)
+			(one.reported.State == StateOff) != (camera.State == StateOff) || one.open != open
+		one.open = open
 		one.computerID, one.Computer = report.ID, report.Name
 		one.Kind, one.Device = camera.Kind, camera.Device
 		one.reported = camera.SenderState
@@ -192,6 +207,9 @@ func (receiver *Receiver) computerStatus() []computerStatus {
 type known struct {
 	ID      string        `json:"id"`
 	Cameras []knownCamera `json:"cameras"`
+	// Keys is true once there are keys. In a list from before, all cameras are open.
+	Keys      bool      `json:"keys"`
+	Computers []trusted `json:"computers"` // Those with a key.
 }
 
 type knownCamera struct {
@@ -204,6 +222,7 @@ type knownCamera struct {
 	// ComputerID tells whose camera it is after a restart, before anything reported.
 	ComputerID string `json:"computer_id,omitempty"`
 	Off        bool   `json:"off,omitempty"`
+	Open       bool   `json:"open,omitempty"` // Taken without a key.
 
 	Check   string    `json:"check,omitempty"`
 	Moved   bool      `json:"moved,omitempty"` // Check is from a comparison of pictures.
@@ -216,8 +235,16 @@ func (receiver *Receiver) knownPath() string {
 
 func (receiver *Receiver) loadKnown() {
 	var known known
-	if data, err := os.ReadFile(receiver.knownPath()); err == nil && json.Unmarshal(data, &known) != nil {
+	data, err := os.ReadFile(receiver.knownPath())
+	if errors.Is(err, os.ErrNotExist) {
+		known.Cameras = receiver.camerasFromBefore()
+	} else if err == nil && json.Unmarshal(data, &known) != nil {
 		log.Print("The list of known cameras could not be read, so a new one is begun.")
+	}
+	for _, one := range known.Computers {
+		if len(one.Key) == ed25519.PublicKeySize {
+			receiver.trusted[one.ID] = one
+		}
 	}
 	if receiver.id = known.ID; receiver.id == "" {
 		receiver.id = newID()
@@ -226,7 +253,8 @@ func (receiver *Receiver) loadKnown() {
 		if ValidName(one.Name) && len(receiver.feeds) < maxCameras {
 			feed := &feed{Name: one.Name, Label: one.Label, Order: one.Order, Kind: one.Kind,
 				Device: one.Device, Computer: one.Computer, computerID: one.ComputerID,
-				Check: one.Check, movedAt: one.MovedAt, movedInPicture: one.Moved}
+				Check: one.Check, movedAt: one.MovedAt, movedInPicture: one.Moved,
+				open: one.Open || !known.Keys && one.Kind != KindPhone}
 			if one.Off {
 				feed.reported.State = StateOff
 			}
@@ -236,13 +264,34 @@ func (receiver *Receiver) loadKnown() {
 	receiver.saveKnown()
 }
 
+// camerasFromBefore are those of the first camera program, which had no list of them but wrote its status. They are set
+// up and have to go on working.
+func (receiver *Receiver) camerasFromBefore() []knownCamera {
+	var before struct {
+		Cameras   []knownCamera   `json:"cameras"`
+		Computers json.RawMessage `json:"computers"` // That program did not know any.
+	}
+	data, err := os.ReadFile(filepath.Join(receiver.folder, "status.json"))
+	if err != nil || json.Unmarshal(data, &before) != nil || before.Computers != nil {
+		return nil
+	}
+	cameras := []knownCamera{}
+	for _, one := range before.Cameras {
+		cameras = append(cameras, knownCamera{Name: one.Name})
+	}
+	return cameras
+}
+
 // saveKnown needs the lock.
 func (receiver *Receiver) saveKnown() {
-	known := known{ID: receiver.id}
+	known := known{ID: receiver.id, Keys: true, Computers: []trusted{}}
+	for _, id := range slices.Sorted(maps.Keys(receiver.trusted)) {
+		known.Computers = append(known.Computers, receiver.trusted[id])
+	}
 	for _, one := range receiver.sortedFeeds() {
 		known.Cameras = append(known.Cameras, knownCamera{Name: one.Name, Label: one.Label, Order: one.Order,
 			Kind: one.Kind, Device: one.Device, Computer: one.Computer, ComputerID: one.computerID,
-			Off: one.reported.State == StateOff, Check: one.Check, MovedAt: one.movedAt,
+			Off: one.reported.State == StateOff, Open: one.open, Check: one.Check, MovedAt: one.movedAt,
 			Moved: one.movedInPicture})
 	}
 	data, err := json.MarshalIndent(known, "", "  ")
@@ -283,7 +332,8 @@ func (receiver *Receiver) cameraList() any {
 	for _, one := range status.Cameras {
 		cameras = append(cameras, listed{one, "/picture/" + one.Name, "/video/" + one.Name, "/view/" + one.Name})
 	}
-	return map[string]any{"version": 1, "time": status.Time, "cameras": cameras, "computers": status.Computers}
+	return map[string]any{"version": 1, "time": status.Time, "cameras": cameras, "computers": status.Computers,
+		"asking": status.Asking}
 }
 
 // change is what the page asks for.
@@ -331,6 +381,36 @@ func (receiver *Receiver) serveChanges(w http.ResponseWriter, r *http.Request) {
 		err = receiver.remove(name)
 	default:
 		err = receiver.change(receiver.feeds[name], asked)
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// changeComputer lets a computer in that asks, POST with "let_in", or takes a computer's key back, DELETE. For this
+// computer only.
+func (receiver *Receiver) changeComputer(w http.ResponseWriter, r *http.Request, id string) {
+	receiver.mutex.Lock()
+	defer receiver.mutex.Unlock()
+	var err error
+	if r.Method == http.MethodDelete {
+		err = receiver.takeKeyBack(id)
+	} else {
+		var asked struct {
+			LetIn *bool `json:"let_in"`
+		}
+		// See takeReport.
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+			http.Error(w, "send JSON with POST", http.StatusUnsupportedMediaType)
+			return
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&asked) != nil || asked.LetIn == nil {
+			http.Error(w, "say whether to let it in", http.StatusBadRequest)
+			return
+		}
+		err = receiver.answerAsking(id, *asked.LetIn)
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxia device setup</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a href="#" class="home">Galaxia device setup</a>
+  <span class="muted" id="version"></span>
+</header>
+<p id="problem" role="alert" hidden></p>
+<main id="choose">
+  <h1>What do you want to build?</h1>
+  <p class="muted">Pick a device. You see what to buy and how to wire it, then this program loads the board over USB.
+    You can also try each device here without any hardware.</p>
+  <div id="groups"></div>
+</main>
+<main id="kit" hidden>
+  <p><a href="#">All devices</a></p>
+  <h1 id="title"></h1>
+  <p id="summary" class="lead"></p>
+  <div class="columns">
+    <div>
+      <section>
+        <h2>1. Choose</h2>
+        <fieldset id="boards"><legend>Board</legend></fieldset>
+        <div id="parts"></div>
+        <div id="add"></div>
+        <p id="planProblem" class="bad" role="status"></p>
+      </section>
+      <section>
+        <h2>2. Buy</h2>
+        <table id="buy"></table>
+        <p class="muted">Prices are rough and only there to plan with.</p>
+      </section>
+      <section>
+        <h2>3. Wire</h2>
+        <p class="muted">Do this with all power off. Lines that cross without a dot do not touch. Pin numbers are the ones
+          printed on the board.</p>
+        <a id="big" target="_blank" title="Open the drawing on its own"><img id="wiring" alt="Wiring drawing"></a>
+        <h3>Look out for</h3>
+        <ul id="build"></ul>
+        <h3>When the FMS is off or out of reach</h3>
+        <p id="without"></p>
+      </section>
+    </div>
+    <div>
+      <section id="settings">
+        <h2>4. Where it goes</h2>
+        <label for="place">Place on the field</label>
+        <select id="place"></select>
+        <label for="name">Name</label>
+        <input id="name" maxlength="60">
+        <label for="net">How it reaches the FMS</label>
+        <select id="net"></select>
+        <div id="wifi">
+          <label for="ssid">Wi-Fi name (2.4 GHz)</label>
+          <input id="ssid" maxlength="32" list="found" autocapitalize="none" spellcheck="false">
+          <datalist id="found"></datalist>
+          <p class="muted">Exactly as a phone shows it. Capital letters count.</p>
+          <label for="pass">Wi-Fi password</label>
+          <input id="pass" maxlength="63" autocapitalize="none" spellcheck="false" autocomplete="off">
+        </div>
+        <div id="address">
+          <label for="fms">Address of the FMS computer</label>
+          <input id="fms" maxlength="60" spellcheck="false">
+        </div>
+      </section>
+      <section>
+        <h2>5. Load and try</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tabReal">On a board</button>
+          <button type="button" role="tab" id="tabPretend">Without hardware</button>
+        </div>
+        <div id="real">
+          <p id="ethSteps" hidden>This board has no USB socket. Join the adapter's TX to RXD0, RX to TXD0 and GND to GND, join
+            IO0 to GND, and then give the board 5 V. After loading, take the wire off IO0 and switch the power off and on.</p>
+          <label for="port">USB port</label>
+          <select id="port"></select>
+          <div class="buttons">
+            <button type="button" class="main" id="load">Load this board</button>
+            <button type="button" id="send">Only send the settings</button>
+          </div>
+          <progress id="bar" max="100" hidden></progress>
+          <p id="loadText" role="status"></p>
+        </div>
+        <div id="pretend" hidden>
+          <p class="muted">This program acts as the device and talks to a real FMS, for example one on this computer. Approve
+            it there once.</p>
+          <label for="pretendFms">Address of the FMS</label>
+          <input id="pretendFms" maxlength="60" spellcheck="false">
+          <div class="buttons">
+            <button type="button" class="main" id="startPretend">Start</button>
+            <button type="button" id="stopPretend">Stop</button>
+          </div>
+          <div class="buttons" id="faults" hidden>
+            <button type="button" data-fault="network" aria-pressed="false">Pull the network cable</button>
+            <button type="button" data-fault="power" aria-pressed="false">Cut the power</button>
+            <button type="button" data-fault="hang" aria-pressed="false">Freeze its program</button>
+          </div>
+        </div>
+        <div id="live" hidden>
+          <p id="state" class="state" role="status"></p>
+          <div id="channels"></div>
+          <p class="muted" id="liveNote"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

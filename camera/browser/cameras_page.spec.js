@@ -280,3 +280,29 @@ test("the measured places are given in the page, and each camera then says what 
   await expect(says).toBeHidden();
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test("a new camera computer is let in by a press", async ({ cameras: page }) => {
+  // Computers on this machine need no key, so the receiver's answers are changed on their way to the page.
+  let asking = [{ id: "abc", name: "TENT-PC", from: "10.0.100.7", code: "ABCD-EF23", cameras: ["tent"], sending: false, replaces: "", elsewhere: "" }];
+  const said = [];
+  await page.route("**/cameras.json", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), asking } });
+  });
+  await page.route("**/api/computers/*", async route => {
+    said.push([route.request().method(), new URL(route.request().url()).pathname, route.request().postDataJSON()]);
+    asking = [];
+    await route.fulfill({ status: 204 });
+  });
+  const question = page.locator("#asking");
+  await expect(question).toContainText("TENT-PC (10.0.100.7) wants to send pictures: tent.");
+  await expect(question.locator("output")).toHaveText("ABCD-EF23");
+  // Somebody who uses the name of a computer that is let in already does not get the ordinary button.
+  asking = [{ ...asking[0], replaces: "TENT-PC" }];
+  await expect(question).toContainText("TENT-PC is already let in with another key");
+  await expect(question.getByRole("button", { name: "Replace the key" })).toHaveClass("danger");
+  asking = [{ ...asking[0], replaces: "" }];
+  await question.getByRole("button", { name: "Let it in" }).click();
+  await expect(question).toBeHidden();
+  expect(said).toEqual([["POST", "/api/computers/abc", { let_in: true }]]);
+});

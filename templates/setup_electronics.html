@@ -1,0 +1,23 @@
+{{/*
+The Field electronics page: adding a device step by step, how every device is doing in plain words, what each one
+does, checking the whole field by hand, the field map and labels to print. Everything on it arrives over the device
+feed; setup_electronics.js draws one view at a time, by the address's hash.
+*/}}
+{{define "title"}}Field electronics{{end}}
+{{define "body"}}
+<link href="/static/css/devices.css" rel="stylesheet">
+<link href="/static/css/electronics.css" rel="stylesheet">
+<div id="electronicsPage">
+  <div id="feedStatus" class="alert alert-warning">Connecting to the FMS&hellip;</div>
+  <div id="messages" aria-live="polite"></div>
+  <div id="view"></div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+<script src="/static/js/led_patterns.js"></script>
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/virtual_templates.js"></script>
+<script src="/static/js/device_jobs.js"></script>
+<script src="/static/js/setup_electronics.js"></script>
+{{end}}

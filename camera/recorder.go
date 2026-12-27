@@ -676,6 +676,8 @@ func (recorder *Recorder) Close() {
 	}
 	recorder.mutex.Unlock()
 	recorder.finishing.Wait()
+	// What was changed in a finished recording, as when the robots' data came, may still be on its way to the disk.
+	recorder.disk.flush()
 }
 
 // StartByHand begins a recording that goes on until StopByHand.

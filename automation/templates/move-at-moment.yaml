@@ -1,0 +1,18 @@
+title: Move something at a moment in the match
+group: Moving parts
+description: Opens a gate or drops something at a moment in the match, for as long as you say or until a switch says it is there. It stops at once on any stop.
+moving: output
+fields:
+  - { id: event, kind: event, label: When }
+  - { id: output, kind: output, label: Motor or solenoid, types: [digital, relay, pwm] }
+  - { id: seconds, kind: number, label: Seconds at most, default: 3, min: 0.1, max: 60 }
+  - { id: switch, kind: input, label: Switch that says it is there, types: [digital], optional: true }
+config:
+automations:
+  - id: move
+    name: "{{name .output}} moves by itself"
+    when: { event: "{{.event}}" }
+    steps:
+      - { output: "{{.output}}", level: "1", for: {{.seconds}}{{if .switch}}, until: "{{on .switch}}"{{end}} }
+moving_parts:
+  - { output: "{{.output}}", name: "{{name .output}}", max_on: {{.seconds}} }

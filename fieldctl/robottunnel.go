@@ -79,9 +79,13 @@ type robotKeysFile struct {
 	Keys    []robotKey `json:"keys"`
 }
 
+// sharedAs says as what a file's folder is shared on the network; the tests replace it.
+var sharedAs = secrets.SharedAs
+
 // robotKeysPath is where the keys of the field whose state is in the file are kept: with this user's secrets, since
 // whoever has the app's own key can pass for the field, and the folder of the state may be shared on the network.
-// They were beside the state before, and are moved from there.
+// They were beside the state before, and are taken from there. That file stays for an older version to go back to,
+// unless its folder is shared.
 func robotKeysPath(statePath string) string {
 	before := statePath + ".robot-keys"
 	folder, err := secrets.Folder()
@@ -90,19 +94,25 @@ func robotKeysPath(statePath string) string {
 		return before
 	}
 	path := filepath.Join(folder, filepath.Base(before))
-	if _, err = os.Stat(path); err == nil {
-		return path
-	}
-	data, err := os.ReadFile(before)
+	old, err := os.Stat(before)
 	if err != nil {
 		return path
 	}
-	if err = WriteFileAtomic(path, data, 0o600); err != nil {
-		log.Printf("Keeping the robot keys beside the profile: %v", err)
-		return before
+	// Newer than ours, it was written by an older version that somebody went back to.
+	if ours, err := os.Stat(path); err != nil || old.ModTime().After(ours.ModTime()) {
+		data, err := os.ReadFile(before)
+		if err == nil {
+			err = WriteFileAtomic(path, data, 0o600)
+		}
+		if err != nil {
+			log.Printf("Keeping the robot keys beside the profile: %v", err)
+			return before
+		}
 	}
-	if err = os.Remove(before); err != nil {
-		log.Printf("The robot keys were moved to %s, but the old file could not be removed: %v", path, err)
+	if share := sharedAs(before); share != "" {
+		if err = os.Remove(before); err != nil {
+			log.Printf("The robot keys are in the shared folder %s too, and could not be removed there: %v", share, err)
+		}
 	}
 	return path
 }

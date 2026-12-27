@@ -56,7 +56,9 @@ runs. A match that starts during the download stops the download. Galaxia Driver
 the field in the last 10 minutes, since nobody can then say whether a match is running.
 
 **Going back:** press **Go back to ...** in the same place. The version before the last update is kept. Settings and data
-stay as they are now. If they are the problem, the copy from before the update is in `before updates`.
+stay as they are now. If they are the problem, the copy from before the update is in `before updates`. A version that
+keeps the robot keys beside the settings goes on with those it had; keys made since the update are not in it, and if the
+folder was shared on the network, none are. People then make their key again.
 
 **Without the internet:** take the newer setup program there on a thumb drive and run it. The same rules hold.
 

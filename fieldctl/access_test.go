@@ -593,9 +593,10 @@ func TestRobotKey(t *testing.T) {
 }
 
 func TestRobotKeysMoveOutOfTheProfilesFolder(t *testing.T) {
-	base := secrets.Base
+	base, share := secrets.Base, ""
 	secrets.Base = t.TempDir()
-	defer func() { secrets.Base = base }()
+	sharedAs = func(string) string { return share }
+	defer func() { secrets.Base, sharedAs = base, secrets.SharedAs }()
 	statePath := filepath.Join(t.TempDir(), "galaxia-field.state")
 	before := statePath + ".robot-keys"
 	var old robotKeys
@@ -603,17 +604,32 @@ func TestRobotKeysMoveOutOfTheProfilesFolder(t *testing.T) {
 	key, _, server, err := old.make("dana", "laptop")
 	require.NoError(t, err)
 
-	// The keys, and the field's own, go on working from the folder which is not shared.
+	// The keys, and the field's own, go on working from the folder which is never shared. The older file stays for an
+	// older version to go back to.
 	path := robotKeysPath(statePath)
 	assert.Equal(t, filepath.Join(secrets.Base, "private", "galaxia-field.state.robot-keys"), path)
-	assert.NoFileExists(t, before)
+	assert.FileExists(t, before)
 	var moved robotKeys
 	moved.load(path)
 	assert.True(t, moved.owned(key.Public, "dana"))
-	_, _, again, err := moved.make("dana", "phone")
+	phone, _, again, err := moved.make("dana", "phone")
 	require.NoError(t, err)
 	assert.Equal(t, server, again)
+	require.NoError(t, os.Chtimes(before, time.Time{}, time.Now().Add(-time.Hour)))
+	moved.load(robotKeysPath(statePath))
+	assert.True(t, moved.owned(phone.Public, "dana"))
+
+	// What the older version made meanwhile counts after the next update.
+	made, _, _, err := old.make("noa", "tablet")
+	require.NoError(t, err)
+	require.NoError(t, os.Chtimes(before, time.Time{}, time.Now().Add(time.Hour)))
+	moved.load(robotKeysPath(statePath))
+	assert.True(t, moved.owned(made.Public, "noa"))
+
+	// In a folder that is shared, the older file goes.
+	share = "Galaxia"
 	assert.Equal(t, path, robotKeysPath(statePath))
+	assert.NoFileExists(t, before)
 
 	// Without a folder for secrets they stay where they are.
 	secrets.Base = filepath.Join(secrets.Base, "file")

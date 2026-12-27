@@ -362,3 +362,66 @@ outputs:
 		assert.True(t, moved())
 	}
 }
+
+// A person can read which outputs are held and why, whatever holds them.
+func TestHeldOutputsAreNamedWithTheReason(t *testing.T) {
+	h := newHarness(t)
+	h.m.AwaitMovingParts()
+	h.connect("gate", motor("open"))
+	board := h.connect("board", horn("horn"), output("lamp", TypeDigital), output("dark", TypeDigital))
+	h.bind(alwaysOpen + `
+  - { id: horn, device: board, channel: horn, when: "true" }
+  - { id: lamp, device: board, channel: lamp, when: "true" }
+  - { id: dark, device: board, channel: dark, when: "false" }
+`)
+	reasons := func() map[string]string {
+		found := map[string]string{}
+		for _, one := range h.m.HeldOutputs() {
+			found[one.Device+"/"+one.Channel] = one.Reason
+		}
+		return found
+	}
+	h.tick(50*time.Millisecond, "auto")
+	found := reasons()
+	assert.Contains(t, found["board/lamp"], "does not know yet")
+	assert.NotContains(t, found, "board/dark", "nothing asks for it")
+	h.m.SetMovingParts(nil)
+	h.tick(50*time.Millisecond, "auto")
+	assert.Equal(t, 1.0, level(board, "lamp"))
+	assert.Empty(t, reasons())
+
+	for range 40 {
+		h.tick(100*time.Millisecond, "auto")
+	}
+	found = reasons()
+	require.Len(t, found, 1)
+	assert.Contains(t, found["board/horn"], "it was on for 3 seconds")
+	assert.Equal(t, "Horn", h.m.HeldOutputs()[0].Name)
+
+	h.m.StopMotion("somebody pressed Stop moving parts")
+	assert.Contains(t, reasons()["gate/open"], "somebody pressed")
+
+	h.m.SetOutputsOff(true)
+	found = reasons()
+	assert.Len(t, found, 3)
+	for ref, reason := range found {
+		if ref != "gate/open" {
+			assert.Equal(t, "all outputs are switched off", reason, ref)
+		}
+	}
+	h.m.SetOutputsOff(false)
+}
+
+func TestShows(t *testing.T) {
+	text, red, black := "GO", []string{"#ff0000"}, []string{"#000000"}
+	for _, command := range []*Command{
+		{V: number(0.2)}, {P: "solid", C: red}, {P: "rainbow"}, {Text: &text}, {Play: "horn"},
+		{Seg: []Segment{{P: "solid", C: black}, {P: "solid", C: red}}},
+	} {
+		assert.True(t, shows(command), "%+v", command)
+	}
+	for _, command := range []*Command{nil, {}, {V: number(0)}, {P: "solid", C: black},
+		{Seg: []Segment{{P: "solid", C: black}}}} {
+		assert.False(t, shows(command), "%+v", command)
+	}
+}

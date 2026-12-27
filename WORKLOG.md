@@ -3804,3 +3804,4 @@ again a movement that it ended. This needs the devices' new programs (firmware 1
 **Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
 real boards, and
 the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
+Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).

@@ -6,6 +6,8 @@
 #   sudo galaxia-sc team 5987   change the team number (and so the address) now
 #   galaxia-sc internet         whether the robot is online; sudo ... internet on|off switches it
 #   galaxia-sc download URL     download a file to this folder over the field's internet
+#   sudo galaxia-sc remote on   let someone drive from home for two hours; off, status (see the README)
+#   galaxia-sc access           which devices can reach the robot; add, remove, on, off (see the README)
 #   sudo galaxia-sc apply       restart the kit's services after editing /etc/galaxia-systemcore.conf
 #   galaxia-sc voltage          where the battery voltage comes from right now
 #   galaxia-sc logs             what the kit's services wrote since boot
@@ -365,6 +367,14 @@ case "${1:-}" in
   internet)
     exec "$SBIN/galaxia-sc-internet" "${2:-status}"
     ;;
+  access)
+    shift
+    exec "$SBIN/galaxia-sc-access" "$@"
+    ;;
+  remote)
+    shift
+    exec "$SBIN/galaxia-sc-remote" "$@"
+    ;;
   download)
     shift
     exec "$SBIN/galaxia-sc-internet" download "$@"
@@ -404,7 +414,7 @@ case "${1:-}" in
     journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-internet -u galaxia-sc-voltage
     ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

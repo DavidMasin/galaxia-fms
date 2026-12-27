@@ -36,6 +36,11 @@ galaxia-fms
 /data/
 .claude/
 cmd/galaxia-sc-setup/agent/galaxia-sc-agent
+
+# drive-from-home.cmd keeps these beside itself
+mock-systemcore/drive-from-home.team.txt
+mock-systemcore/tailscale_*.tgz
+
 /galaxia-device-setup
 
 # The field camera program, built into its folder.

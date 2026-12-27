@@ -32,8 +32,8 @@ var secretProfileName = regexp.MustCompile(`(?i)password|token|secret|community|
 // Backup returns the profile for a backup. whole is for a copy that stays on this computer, which has everything.
 func (profile *Profile) Backup(whole bool) (*ProfileBackup, error) {
 	copied := *profile
-	copied.Network, copied.Share, copied.Access =
-		profile.NetworkRules(), profile.ShareSettings(), profile.AccessSettings()
+	copied.Network, copied.Share, copied.Access, copied.RobotLogin =
+		profile.NetworkRules(), profile.ShareSettings(), profile.AccessSettings(), profile.RobotLoginSettings()
 	if !whole {
 		copied.keepComputer(&Profile{})
 	}

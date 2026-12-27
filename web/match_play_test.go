@@ -560,17 +560,17 @@ func TestMatchPlayWebsocketCommands(t *testing.T) {
 	readWebsocketTypes(t, ws, 6, "matchLoad", "realtimeScore", "allianceStationDisplayMode", "scoringStatus")
 	assert.Equal(t, field.PreMatch, web.arena.MatchState)
 
-	// Test changing the displays.
+	// Test changing the displays. A score sent while the results were discarded can still be on its way.
 	ws.Write("setAudienceDisplay", "logo")
-	readWebsocketType(t, ws, "audienceDisplayMode")
+	readWebsocketUntil(t, ws, "audienceDisplayMode")
 	assert.Equal(t, "logo", web.arena.AudienceDisplayMode)
 	ws.Write("setAllianceStationDisplay", "logo")
-	readWebsocketType(t, ws, "allianceStationDisplayMode")
+	readWebsocketUntil(t, ws, "allianceStationDisplayMode")
 	assert.Equal(t, "logo", web.arena.AllianceStationDisplayMode)
 
 	// Test changing timeout display text.
 	ws.Write("setTimeoutDisplay", map[string]string{"Description": "Lunch Break", "NextMatchName": "Practice 2"})
-	message := readWebsocketType(t, ws, "matchLoad").(map[string]any)
+	message := readWebsocketUntil(t, ws, "matchLoad").(map[string]any)
 	assert.Equal(t, "Lunch Break", message["BreakDescription"])
 	assert.Equal(t, "Practice 2", message["BreakNextMatchName"])
 

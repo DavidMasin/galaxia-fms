@@ -12,7 +12,10 @@ import (
 )
 
 func TestADamagedEventIsToldAndNotAPanic(t *testing.T) {
-	folder := t.TempDir()
+	// Windows keeps a file that failed to open locked until the program ends, so it cannot be cleaned up or used again.
+	folder, err := os.MkdirTemp("", "galaxia-damaged")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
 	path := filepath.Join(folder, "event.db")
 	arena, err := openArena(path)
 	require.NoError(t, err)
@@ -27,10 +30,11 @@ func TestADamagedEventIsToldAndNotAPanic(t *testing.T) {
 		"another file": []byte("this is no event"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, os.WriteFile(path, damaged, 0o600))
-			_, err := openArena(path)
+			damagedPath := filepath.Join(folder, name+".db")
+			require.NoError(t, os.WriteFile(damagedPath, damaged, 0o600))
+			_, err := openArena(damagedPath)
 			require.Error(t, err)
-			assert.NotContains(t, cannotStart(path, err), "Earlier ones are in")
+			assert.NotContains(t, cannotStart(damagedPath, err), "Earlier ones are in")
 		})
 	}
 	require.NoError(t, os.MkdirAll(filepath.Join(folder, "before updates", "2026-12-27 20-00-00 to 1.2.0"), 0o700))

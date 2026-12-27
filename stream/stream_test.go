@@ -430,7 +430,7 @@ func TestFmsEventsReachTheBus(t *testing.T) {
 	link := newFmsLink(func(kind string) { heard <- kind })
 	subscription := link.bus.Subscribe([]string{"match"}, 4)
 	defer subscription.Close()
-	link.setAddress(server.URL)
+	link.setAddress(server.URL, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go link.run(ctx)
@@ -438,6 +438,54 @@ func TestFmsEventsReachTheBus(t *testing.T) {
 	assert.Equal(t, "match.started", event.Type)
 	assert.Equal(t, "P3", event.Match, "recordings are named after it")
 	assert.Equal(t, "match.started", <-heard)
+}
+
+// With watching closed the FMS answers only who signs in, and the camera program passes on what it hears.
+func TestEventsOfAnFmsThatWantsASignIn(t *testing.T) {
+	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer closed.Close()
+	hold := make(chan struct{})
+	cameras := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/fms/events", r.URL.Path)
+		_, _ = w.Write([]byte(`data: {"seq": 4, "type": "match.started", "match": "P3"}` + "\n\n"))
+		_ = http.NewResponseController(w).Flush()
+		<-hold
+	}))
+	defer cameras.Close()
+	defer close(hold)
+
+	studio := newTestStudio(t)
+	texts := func() string {
+		all := ""
+		for _, check := range studio.checks() {
+			all += check.Text + "\n"
+		}
+		return all
+	}
+	studio.receiver = newReceiver(cameras.URL)
+	studio.config.Fms.Show, studio.config.Fms.Address = MatchFms, closed.URL
+	studio.applyConfig()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go studio.fms.run(ctx)
+	require.Eventually(t, studio.fms.wantsSignIn, 5*time.Second, time.Millisecond)
+	assert.Contains(t, texts(), "give it to the camera program")
+
+	studio.lock.Lock()
+	studio.match = &matchState{Connected: true, Address: closed.URL}
+	studio.lock.Unlock()
+	studio.applyConfig()
+	require.Eventually(t, func() bool {
+		_, connected := studio.fms.state()
+		return connected && studio.fms.now() == "P3"
+	}, 10*time.Second, time.Millisecond)
+	assert.Contains(t, texts(), "The FMS answers at")
+	assert.Contains(t, texts(), "score strip in its place")
+	overlay := studio.overlay()
+	assert.Empty(t, overlay.Fms, "its display would be a sign-in page")
+	assert.NotNil(t, overlay.Match)
 }
 
 func TestHealth(t *testing.T) {

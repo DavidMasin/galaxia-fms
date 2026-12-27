@@ -3798,6 +3798,8 @@ scanner took away, which said "not plugged in" until now.
 
 **Decided:** on a new computer all cameras are ticked and shown, except a laptop's own, which stays off until somebody presses it.
 A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
+When the FMS wants a sign-in also for watching, the stream program gets the match through the camera program, which has
+the token; it lost the chapters, the title scene and the replay before.
 **Checked** with simulated cameras: the new program with the one from main, either of them on the driver station PC, up to letting
 the computers in; `camera/browser/` (now with the setup page and the live stream page, whose programs are stood in for).
 **Not checked:** real cameras, Windows, a real OBS with these pages, and the new sentences on faults of a real camera.

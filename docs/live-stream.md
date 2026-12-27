@@ -83,6 +83,8 @@ robot. This only reads the follow program's status, and never sends it anything.
 
 - **The match**: the FMS's own audience display, or a small score strip, or nothing. In the field's normal mode, where
   the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
+  When the FMS wants a sign-in also for watching, its display cannot be shown, and the strip stands in for it. The camera
+  program needs an API token then ([how](../field-devices/camera/README.md#recordings-and-the-fms)).
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
   the names begin with `/Robot/`, and a unit given in the robot's code is taken over. A value that has not arrived, or a
@@ -136,7 +138,7 @@ say so.
 | Cameras kept ready | A scene with every camera, beside the canvas in the other scenes. It keeps OBS from putting a camera's page to sleep, which made each change begin with a second of black |
 | Overlay | `http://localhost:8792/overlay`, a transparent browser source |
 | OBS | Its WebSocket server, port 4455, through `obs/` |
-| Match | `http://localhost:8791/fms.json` and the FMS's event stream |
+| Match | `http://localhost:8791/fms.json` and the FMS's event stream. When the FMS wants a sign-in also for watching, the camera program passes the events on (`/fms/events`), as it has the token |
 | Robot | NetworkTables 4, port 5810, through `nt4/` |
 | Settings | `Galaxia stream\stream.json` in `%APPDATA%`; the stream key is not in it |
 

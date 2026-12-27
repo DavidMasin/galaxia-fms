@@ -255,7 +255,8 @@ Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** f
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
 of the read-only role in it (Setup, Accounts) and give it with `-fms-token`. These options go after
-`receive`.
+`receive`. The live stream program on the same computer gets the match's events through this program then, and never the
+token.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
 recorded. It is told names and times only. The videos can be seen only on the driver station PC, also when others may

@@ -265,6 +265,7 @@ type obsState struct {
 type fmsState struct {
 	Address   string      `json:"address"`
 	Connected bool        `json:"connected"`
+	SignIn    bool        `json:"sign_in"` // It wants one.
 	DrivesObs bool        `json:"drives_obs"`
 	Match     *matchState `json:"match,omitempty"`
 }
@@ -293,7 +294,7 @@ func (studio *Studio) State() State {
 		Sound: append([]soundInput{}, studio.sound...), Service: studio.service, Health: studio.health, Checks: checks,
 		Chapters: chapterText(studio.chapters.List), LastFilm: studio.lastFilm,
 		FilmProblem: studio.filmProblem, Test: studio.test,
-		Fms:   fmsState{Address: fms, Connected: fmsThere, Match: studio.match},
+		Fms:   fmsState{Address: fms, Connected: fmsThere, SignIn: studio.fms.wantsSignIn(), Match: studio.match},
 		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
 	}
 	if status.LastFile == studio.removedFile {
@@ -351,6 +352,9 @@ func (studio *Studio) overlay() overlayState {
 	practice := studio.match != nil && studio.match.Practice
 	if practice && state.Show == MatchFms {
 		state.Show = MatchStrip // The FMS's display knows nothing of the practice timer.
+	}
+	if state.Show == MatchFms && studio.fms.wantsSignIn() {
+		state.Show = MatchStrip // Its display would be a sign-in page.
 	}
 	if state.Show == MatchFms && fmsThere {
 		state.Fms = fms + "/displays/audience?" + url.Values{"displayId": {"galaxia-stream"},

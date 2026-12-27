@@ -274,6 +274,23 @@ func closeFirewall() {
 	_ = command("netsh.exe", nil, "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
 }
 
+// tidyFirewall takes away the rules of versions that are gone. The others stay as they are, since Galaxia runs: without
+// its rule nobody would reach it, be it for a moment.
+func tidyFirewall(installation *update.Installation) {
+	if installation.Kind != update.FieldPc {
+		return
+	}
+	show := exec.Command(system("netsh.exe"), "advfirewall", "firewall", "show", "rule", "name="+firewallRule, "verbose")
+	show.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	rules, err := show.Output()
+	if err != nil {
+		return
+	}
+	for _, program := range strangeRules(string(rules), installation.Root(), listeningPrograms(installation, "")) {
+		_ = command("netsh.exe", nil, "advfirewall", "firewall", "delete", "rule", "name="+firewallRule, "program="+program)
+	}
+}
+
 func showMessage(title, text string, problem bool) {
 	style := uint32(windows.MB_ICONINFORMATION)
 	if problem {

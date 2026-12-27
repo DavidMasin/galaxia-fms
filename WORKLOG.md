@@ -3787,3 +3787,15 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27, night: Moving the field computers to the new programs
+
+The first move from a copied Galaxia to the installed one was tried with the real older programs on a Windows computer at
+GitHub (`tools/installer/test_move.mjs`): version 1.1.3 and the programs of 2026-12-26, old and new together, and back.
+
+**Found and fixed:** Windows' firewall asks again for every version, as each has a folder of its own, so the setup program now
+makes the rule. An older copy that still ran passed for the installed one. A damaged version could not be repaired. Data
+that a failing new version had touched stayed so. Ending an update at any step, by force, leaves one whole version.
+**Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the
+others but is updated at that computer, since only the person there can see whether the robot is disabled.
+**Not checked:** David's computers, SmartScreen, the administrator's question, a real restart, the real field.

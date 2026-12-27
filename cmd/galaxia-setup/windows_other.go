@@ -35,3 +35,5 @@ func openFirewall(*update.Installation, string) error { return nil }
 func showMessage(title, text string, _ bool) { fmt.Fprintln(os.Stderr, title+": "+text) }
 
 func ask(string, string) bool { return true }
+
+func tidyFirewall(installation *update.Installation) {}

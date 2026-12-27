@@ -116,9 +116,7 @@ func change() error {
 		log.Print(err) // Windows then asks, as it does without a rule.
 	}
 	result := installation.Switch(plan)
-	if err = openFirewall(installation, ""); err != nil {
-		log.Print(err)
-	}
+	tidyFirewall(installation)
 	if result.Ok || len(plan.Programs) > 0 && plan.Programs[len(plan.Programs)-1].Answers() {
 		return nil // The program is back and tells it itself.
 	}

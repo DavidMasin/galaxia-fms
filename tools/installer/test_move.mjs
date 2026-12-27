@@ -61,8 +61,10 @@ function look(name) {
 let port = 9300;
 async function open(program, args = [], cwd = path.dirname(program)) {
   const mine = ++port;
-  spawn(program, args, { cwd, detached: true, stdio: "ignore", env: { ...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + mine } }).unref();
+  // As a policy, since WebView2 does not take it from the environment of a program that runs as administrator.
+  run("reg", "add", "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments", "/v", path.basename(program),
+    "/t", "REG_SZ", "/d", "--remote-debugging-port=" + mine, "/f");
+  spawn(program, args, { cwd, detached: true, stdio: "ignore" }).unref();
   return mine;
 }
 async function pageOf(debugPort) {
@@ -70,6 +72,12 @@ async function pageOf(debugPort) {
   await until("its window shows a page", async () => {
     browser = await chromium.connectOverCDP("http://127.0.0.1:" + debugPort, { timeout: 5000 });
     return browser.contexts()[0]?.pages().length > 0;
+  }).catch((error) => {
+    console.error(powershell("Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }").text.slice(0, 3000));
+    console.error(powershell("Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $w = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', " +
+      "(New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Galaxia Setup')); " +
+      "$w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.ControlType.ProgrammaticName + ' ' + $_.Current.Name }").text);
+    throw error;
   });
   return { page: browser.contexts()[0].pages()[0], leave: () => browser.close() };
 }

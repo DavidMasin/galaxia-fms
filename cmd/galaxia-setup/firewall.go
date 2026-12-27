@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // firewallRule is the name of the rules that let the field's computers, phones and devices reach the installed programs.
@@ -27,4 +28,21 @@ func listeningPrograms(installation *update.Installation, extra string) []string
 		}
 	}
 	return paths
+}
+
+// strangeRules are the programs below root that netsh's list of rules names and that are not among known. The words of
+// that list are in Windows' language, so it goes by the paths.
+func strangeRules(rules, root string, known []string) []string {
+	var strange []string
+	for line := range strings.Lines(rules) {
+		at := strings.Index(strings.ToLower(line), strings.ToLower(root))
+		if at < 0 {
+			continue
+		}
+		program := strings.TrimSpace(line[at:])
+		if !slices.ContainsFunc(known, func(path string) bool { return strings.EqualFold(path, program) }) {
+			strange = append(strange, program)
+		}
+	}
+	return strange
 }

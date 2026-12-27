@@ -118,3 +118,12 @@ func TestThePageIsForThisWindowOnly(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, ask("evil.example", "/secret/state", "none"))
 	assert.Equal(t, http.StatusForbidden, ask("127.0.0.1:1234", "/secret/state", "cross-site"))
 }
+
+func TestStrangeRules(t *testing.T) {
+	rules := "Rule Name:  Galaxia (installed programs)\r\n" +
+		"Program:    C:\\Program Files\\Galaxia\\versions\\1.0.0\\galaxia-fms.exe\r\n" +
+		"Programm:   c:\\program files\\Galaxia\\versions\\1.1.0\\galaxia-fms.exe\r\n" +
+		"Program:    C:\\Other\\galaxia-fms.exe\r\n"
+	assert.Equal(t, []string{`C:\Program Files\Galaxia\versions\1.0.0\galaxia-fms.exe`}, strangeRules(rules, `C:\Program Files\Galaxia`,
+		[]string{`C:\Program Files\Galaxia\versions\1.1.0\galaxia-fms.exe`}))
+}

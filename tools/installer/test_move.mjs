@@ -290,6 +290,12 @@ async function move(older, name) {
     await open(path.join(versions, fs.readdirSync(versions)[0], "galaxia-fms.exe"), ["-forget-accounts"]);
     await until("the FMS opens without accounts", () => runs(fms + "/api/v1/games"));
     await until("and asks nobody to sign in", async () => (await asks()) === 200, 10);
+    const guard = path.join(versions, fs.readdirSync(versions)[0], "galaxia-guard.exe");
+    for (const command of ["install", "status", "remove"]) {
+      const answer = run(guard, command);
+      check("galaxia-guard " + command + ": " + answer.text.trim().split("\n")[0], answer.ok, answer.text);
+    }
+    check("the guard is gone", !/GalaxiaGuard/i.test(powershell("Get-Service | ForEach-Object { $_.Name }").text));
   }
   await closeAll();
   fs.copyFileSync(path.join(data, "event.db"), newDatabase);

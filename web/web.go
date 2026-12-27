@@ -112,6 +112,7 @@ func NewWeb(arena *field.Arena) *Web {
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
 		},
+		"diskWarning": func() string { return arena.DiskWarning },
 		// The name of the form input holding the event's override of a game parameter.
 		"gameParamInputName": gameParamInputName,
 

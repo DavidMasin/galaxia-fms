@@ -238,6 +238,7 @@ const updateStationCheck = function (station, check, isPreMatch) {
 // Handles a websocket message to update the team connection status.
 const handleArenaStatus = function (data) {
   const isPreMatch = matchStates[data.MatchState] === "PRE_MATCH";
+  $("#diskWarning").text(data.DiskWarning).toggleClass("d-none", !data.DiskWarning);
   // The field app turns driver station control on and off while this page is open.
   $("#driverStationsInControl").toggleClass("d-none", !data.DriverStationsInControl);
   $.each(data.AllianceStations, function (station) {

@@ -4,6 +4,7 @@
 package field
 
 import (
+	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/partner"
@@ -618,4 +619,14 @@ func TestDamagedDatabaseNamesTheNewestCopy(t *testing.T) {
 	_, err = NewArena(path)
 	assert.ErrorContains(t, err, filepath.Join(backups, "new.db"))
 	assert.FileExists(t, path, "the damaged file is left for whoever can still read it")
+}
+
+func TestDiskWarningIsToldWhenItChanges(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.setDiskWarning("almost full")
+	status, err := json.Marshal(arena.generateArenaStatusMessage())
+	require.Nil(t, err)
+	assert.Contains(t, string(status), `"DiskWarning":"almost full"`)
+	arena.setDiskWarning("")
+	assert.Equal(t, "", arena.DiskWarning)
 }

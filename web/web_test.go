@@ -216,3 +216,13 @@ func TestWideTablesScrollOnAPhone(t *testing.T) {
 		assert.Equal(t, tables, strings.Count(body, "<div class=\"table-responsive\">"), path)
 	}
 }
+
+func TestPagesSayThatTheDiskIsAlmostFull(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Contains(t, web.getHttpResponse("/setup/teams").Body.String(), `<div id="diskWarning" class="alert alert-danger d-none"`)
+	web.arena.DiskWarning = "The disk is almost full."
+	assert.Contains(
+		t, web.getHttpResponse("/setup/teams").Body.String(),
+		`<div id="diskWarning" class="alert alert-danger" role="alert">The disk is almost full.</div>`,
+	)
+}

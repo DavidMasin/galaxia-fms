@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/disk"
 	"log"
 	"net/url"
 	"os"
@@ -175,7 +176,7 @@ type Recorder struct {
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
 func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	recorder := &Recorder{
-		folder: folder, keepBytes: keepBytes, now: time.Now, freeSpace: freeSpace, tapes: map[string]*tape{},
+		folder: folder, keepBytes: keepBytes, now: time.Now, freeSpace: disk.Free, tapes: map[string]*tape{},
 		disk: newDiskQueue(), largest: largestVideo,
 	}
 	if err := os.MkdirAll(folder, 0o755); err != nil {

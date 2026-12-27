@@ -1,11 +1,11 @@
 //go:build !windows
 
-package camera
+package disk
 
 import "golang.org/x/sys/unix"
 
-// freeSpace is how many bytes can still be written to the disk that the folder is on.
-func freeSpace(folder string) (uint64, error) {
+// Free is how many bytes can still be written to the disk that the folder is on.
+func Free(folder string) (uint64, error) {
 	var status unix.Statfs_t
 	if err := unix.Statfs(folder, &status); err != nil {
 		return 0, err

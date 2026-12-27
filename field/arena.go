@@ -11,6 +11,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/automation"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/disk"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -121,6 +122,7 @@ type Arena struct {
 	lastTeamLogTime                   time.Time
 	lastPeriodicTaskTime              time.Time
 	EventStatus                       EventStatus
+	DiskWarning                       string // What to tell people about a disk that is almost full, or empty.
 	FieldVolunteers                   bool
 	FieldReset                        bool
 	StartGatePressed                  bool // The start button was pressed for the loaded match (see start_gate.go).
@@ -1884,11 +1886,26 @@ func (arena *Arena) checkForUpdatedNexusLineup() {
 // Performs any actions that need to run at the interval specified by periodicTaskPeriodSec. It runs on a goroutine
 // of its own, so it takes the arena's lock.
 func (arena *Arena) runPeriodicTasks() {
+	// Asked before the lock is taken: a disk that is a shared folder may be slow to answer.
+	diskWarning := disk.Warning(model.DataPath("."))
 	arena.Lock()
 	defer arena.Unlock()
+	arena.setDiskWarning(diskWarning)
 	arena.updateEarlyLateMessage()
 	arena.purgeDisconnectedDisplays()
 	arena.checkForUpdatedNexusLineup()
+}
+
+// setDiskWarning keeps what is to be said about the disk, and tells the pages when that changes.
+func (arena *Arena) setDiskWarning(warning string) {
+	if warning == arena.DiskWarning {
+		return
+	}
+	if warning != "" && arena.DiskWarning == "" {
+		log.Print(warning)
+	}
+	arena.DiskWarning = warning
+	arena.ArenaStatusNotifier.Notify()
 }
 
 // Handles audience display automation from after score post to next match intro. It runs for a minute or more on a

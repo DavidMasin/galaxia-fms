@@ -209,6 +209,7 @@ Base template used by most pages to include common resources and optionally rend
       </div>
     </nav>
     <div class="container page">
+      <div id="diskWarning" class="alert alert-danger{{if not diskWarning}} d-none{{end}}" role="alert">{{diskWarning}}</div>
       {{template "body" .}}
     </div>
     <div id="aboutPage" class="modal" style="top: 20%;">

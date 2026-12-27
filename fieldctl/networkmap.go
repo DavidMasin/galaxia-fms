@@ -891,7 +891,10 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 	controller.mutex.Lock()
 	controller.network.current = networkMap
 	controller.network.fieldApp = fieldApp
-	push := running && (string(encoded) != controller.network.pushed || time.Since(controller.network.pushedAt) > time.Minute)
+	// Galaxia keeps the rules in memory, so one that has started again has none until they are sent.
+	forgotten := clients != nil && clients.AccessSet != nil && !*clients.AccessSet
+	push := running && (forgotten || string(encoded) != controller.network.pushed ||
+		time.Since(controller.network.pushedAt) > time.Minute)
 	controller.mutex.Unlock()
 	if push {
 		if err := controller.Hardware.SetFmsAccess(ctx, grants); err != nil {

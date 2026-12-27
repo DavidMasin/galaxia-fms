@@ -231,7 +231,7 @@ func crossSiteGuard(next http.Handler) http.Handler {
 }
 
 // isStopOrInput reports whether a path stops a robot or is a field device's own, such as a stop button made as a web
-// page: nothing may stand in the way of those.
+// page: nothing may stand in the way of those. Every device's input passes, since each brings a token of its own.
 func isStopOrInput(path string) bool {
 	device, ok := strings.CutPrefix(path, "/api/v1/devices/")
 	return path == "/api/v1/stop" || ok && (strings.HasSuffix(device, "/manifest") || strings.Contains(device, "/in/"))

@@ -74,6 +74,7 @@ func TestAddressNeverManagesAccounts(t *testing.T) {
 		{"POST", "/setup/field/lock", `{"adminPassword":"long enough"}`},
 		{"POST", "/setup/backup/restore", ""},
 		{"POST", "/setup/backup/file", ""},
+		{"PUT", "/setup/field/access", `[{"address":"10.0.100.66","access":"admin"}]`},
 	} {
 		recorder := web.requestFrom(request.method, request.path, "10.0.100.20", request.body, nil)
 		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusTemporaryRedirect,

@@ -595,3 +595,27 @@ func TestScheduledBreakStartsOnlyForItsOwnMatch(t *testing.T) {
 		})
 	}
 }
+
+func TestDamagedDatabaseNamesTheNewestCopy(t *testing.T) {
+	previous := model.DataDir
+	model.DataDir = t.TempDir()
+	defer func() { model.DataDir = previous }()
+	path := filepath.Join(model.DataDir, "event.db")
+	assert.Nil(t, os.WriteFile(path, make([]byte, 100000), 0644))
+
+	_, err := NewArena(path)
+	assert.ErrorIs(t, err, model.ErrDamagedDatabase)
+	assert.ErrorContains(t, err, "There is no copy of it.")
+
+	backups := model.DataPath("db", "backups")
+	assert.Nil(t, os.MkdirAll(backups, 0755))
+	for i, name := range []string{"old.db", "new.db"} {
+		copied := filepath.Join(backups, name)
+		assert.Nil(t, os.WriteFile(copied, nil, 0644))
+		made := time.Now().Add(time.Duration(i-2) * time.Hour)
+		assert.Nil(t, os.Chtimes(copied, made, made))
+	}
+	_, err = NewArena(path)
+	assert.ErrorContains(t, err, filepath.Join(backups, "new.db"))
+	assert.FileExists(t, path, "the damaged file is left for whoever can still read it")
+}

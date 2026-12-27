@@ -239,6 +239,9 @@ func NewArena(dbPath string) (*Arena, error) {
 
 	var err error
 	arena.Database, err = model.OpenDatabase(dbPath)
+	if errors.Is(err, model.ErrDamagedDatabase) {
+		return nil, damagedDatabaseError(err, dbPath)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +285,18 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.AllianceStationDisplayMode = "match"
 
 	return arena, nil
+}
+
+// damagedDatabaseError adds to the error what to do about it.
+func damagedDatabaseError(err error, dbPath string) error {
+	advice := "There is no copy of it. Rename the file to start with an empty event."
+	if backup := model.NewestBackup(); backup != "" {
+		advice = fmt.Sprintf(
+			"Rename the file, copy %s to %s and start again: it is the newest copy, made after a match or before a change.",
+			backup, dbPath,
+		)
+	}
+	return fmt.Errorf("%w\n%s", err, advice)
 }
 
 // Loads or reloads the event settings upon initial setup or change.

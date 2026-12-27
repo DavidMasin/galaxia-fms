@@ -107,6 +107,7 @@ class Link:
         ours = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ours.load_cert_chain(self.certificate)
         phone = ours.wrap_socket(phone, server_side=True)
+        self.tell("the phone agreed")
         if self.target_is_secure:
             theirs = ssl.create_default_context()
             theirs.check_hostname, theirs.verify_mode = False, ssl.CERT_NONE  # It is this computer's own program.

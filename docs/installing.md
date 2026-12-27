@@ -89,6 +89,7 @@ Close the programs, then use Windows' **Installed apps**. Settings and data stay
 
 - `switch.log` in the programs folder tells what happened in each change of version.
 - `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log` are in the data folder.
+- If the event's file is damaged, Galaxia FMS says so when you open it, and names the folders with earlier copies.
 - Running the setup program of the installed version again, with Galaxia closed, checks every file, puts damaged ones back
   and repairs shortcuts, the firewall rule and the start with Windows.
 
@@ -143,5 +144,7 @@ release you signed.
 - `node tools/installer/test_move.mjs` tries the first move from a copied Galaxia: it clicks through the setup programs'
   windows, runs old and new programs together, and goes back to the older folder. CI runs it on Windows with version 1.1.3
   and with the programs of 2026-12-26.
+- `sudo node tools/installer/test_mix.mjs v1.1.3` runs older and newer programs together on Linux in every mix, on the same
+  settings and database, and checks that the driver station's E-stop still stops the robot. CI runs it too.
 - `go build -o galaxia-sign.exe ./cmd/galaxia-sign` (with `GOOS=windows`) builds the signing program.
 - The code is in `update/` (versions, download, change, way back) and `cmd/galaxia-setup/` (the setup program).

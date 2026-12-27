@@ -249,6 +249,17 @@ async function move(older, name) {
   look("older-fms-runs");
   console.log(windows());
 
+  console.log("\n==== " + name + ": a damaged event");
+  await closeAll();
+  const whole = fs.readFileSync(path.join(data, "event.db"));
+  fs.writeFileSync(path.join(data, "event.db"), Buffer.alloc(whole.length));
+  powershell("Start-Process -FilePath (Join-Path $env:PUBLIC 'Desktop\\Galaxia FMS.lnk')");
+  await until("Galaxia FMS says why it does not start", async () => /galaxia-fms: Galaxia FMS/.test(windows()) && !(await runs(fms)));
+  look("damaged-event");
+  kill("galaxia-fms");
+  await sleep(1500);
+  fs.writeFileSync(path.join(data, "event.db"), whole);
+
   console.log("\n==== " + name + ": signing in to Windows");
   await closeAll();
   run("schtasks", "/Run", "/TN", "Galaxia\\Start the field programs");

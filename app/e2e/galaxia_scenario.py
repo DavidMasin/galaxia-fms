@@ -574,6 +574,10 @@ def steady_then_silent(phone, simulated):
     simulated.link(field.SILENT)
     simulated.fms.requests.clear()
     phone.touch("stop.match")
+    phone.sleep(2.5)
+    if not phone.sees("No answer yet"):
+        phone.note("poor", "Stop", "After 3 seconds without an answer the app does not send people to the field's button.")
+    phone.shot("Stop, no answer yet", check=False)
     phone.wait("stop.failed", "stop.result", seconds=16)
     asked = [line for line, _ in simulated.fms.requests]
     print(f"  after the silence the app asked: {asked}", flush=True)
@@ -583,6 +587,24 @@ def steady_then_silent(phone, simulated):
     stop = next((n for n, line in enumerate(asked) if line.startswith("POST /api/v1/stop")), None)
     if stop is None or any(line.startswith("GET /api/v1/field ") for line in asked[:stop]):
         phone.note("broken", "Stop", f"The stop was not the first thing sent: {asked}.")
+
+
+def quiet_then_stop(phone, simulated):
+    """After a minute in which nobody touches the app, a stop goes over a connection that is open already."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    phone.touch("tab.match")
+    phone.sleep(60)
+    simulated.fms.ages.clear()
+    phone.touch("stop.bar")
+    phone.wait("stop.match")
+    phone.touch("stop.match")
+    phone.wait("stop.result", seconds=8)
+    ages = [seconds for line, seconds in simulated.fms.ages if line.startswith("POST /api/v1/stop")]
+    print(f"  the stop came over a connection that was open for {[round(each, 1) for each in ages]} s", flush=True)
+    if ages and ages[0] < 1:
+        phone.note("poor", "Stop", "The stop had to open a new connection after a quiet minute.")
 
 
 def other_field(phone, simulated):
@@ -703,5 +725,5 @@ def secrets(phone, simulated):
 
 
 SCENARIOS = [first_run, other_field, secrets, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops,
-             slow_after_a_break, steady_then_silent, connection, scoring, keyboard_and_landscape, large_text, links,
-             roles, turned_off, secrets, wrong_passwords]
+             slow_after_a_break, steady_then_silent, quiet_then_stop, connection, scoring, keyboard_and_landscape,
+             large_text, links, roles, turned_off, secrets, wrong_passwords]

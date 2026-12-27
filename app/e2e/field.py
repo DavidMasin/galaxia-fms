@@ -51,6 +51,8 @@ class Link:
         self.handshake = 0.0  # Seconds until a new HTTPS connection is answered, as on a weak Wi-Fi.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
         self.requests = []  # What the phone asked for: (request line, headers).
+        self.ages = []  # And how many seconds the connection was open by then: (request line, seconds).
+        self.opened = threading.local()  # When the connection of this thread began.
         self.history = []  # Each connection and how far it came, to tell a phone that never asks from a field that hangs.
         self.connections = set()
         self.lock = threading.Lock()
@@ -78,6 +80,7 @@ class Link:
 
     def connect(self, phone):
         ends = [phone]
+        self.opened.at = time.monotonic()
         self.tell("accepted")
         try:
             program = socket.create_connection(("127.0.0.1", self.target), timeout=5)
@@ -143,6 +146,7 @@ class Link:
         """Notes a request and applies the fault that is set for it. False: it was answered here."""
         line, *headers = data.split(b"\r\n\r\n")[0].decode("latin-1").split("\r\n")
         self.requests.append((line, headers))
+        self.ages.append((line, time.monotonic() - self.opened.at))
         # A request starts a piece of data of its own: iOS sends the next one only after the answer.
         fault = next((each for start, each in self.faults.items() if line.startswith(start)), None)
         if fault:

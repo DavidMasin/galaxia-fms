@@ -385,10 +385,23 @@ func (agent *Agent) state(camera CameraSettings) SenderState {
 			state.State = StateError
 			state.Problem = "The driver station PC has not let this computer in yet. Open the cameras page there and press Let it in."
 		} else if state.Refused != "" {
-			state.State, state.Problem = StateError, "The driver station PC does not answer."
+			state.State, state.Problem = StateError, whyNotTaken(state.Refused)
 		}
 		return state
 	}
+}
+
+// whyNotTaken is for a picture that did not get to the driver station PC, by its answer or by what kept it away.
+func whyNotTaken(refused string) string {
+	switch {
+	case strings.Contains(refused, tooManyCameras):
+		return "The driver station PC has as many cameras as it can take. Remove one there that is not used any more."
+	case strings.Contains(refused, notSaved):
+		return "The driver station PC cannot save the pictures. Look whether its disk is full."
+	case strings.Contains(refused, onlyFromTheField):
+		return "The driver station PC takes pictures only from the field's network. Connect this computer to it."
+	}
+	return "The driver station PC does not answer. Is it on, and on this network?"
 }
 
 // Report is what a computer tells the receiver about itself and its cameras every few seconds.

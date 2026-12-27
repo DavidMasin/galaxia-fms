@@ -65,7 +65,7 @@ func (studio *Studio) runSelfTest() {
 		{"A recording and a replay", studio.testRecording}, {"The internet", studio.testInternet},
 	} {
 		if studio.matchOrStream() {
-			studio.tested("", check{"note", "The test ended early: " + errMatchBegan.Error() + "."})
+			studio.tested("", check{State: "note", Text: "The test ended early: " + errMatchBegan.Error() + "."})
 			return
 		}
 		studio.tested(step.name)
@@ -110,10 +110,10 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 	loaded := time.Now().Add(longestLoading)
 	for _, camera := range cameras {
 		if text := lateText(camera, studio.Config().OverlayDelayMs); text != "" {
-			results = append(results, check{"note", text})
+			results = append(results, check{State: "note", Text: text})
 		}
 		if !camera.Live {
-			results = append(results, check{"note", camera.Label + " is off."})
+			results = append(results, check{State: "note", Text: strings.TrimSpace(camera.Label + " is off. " + camera.Problem)})
 			continue
 		}
 		first, err := studio.shot(ctx, cameraSource+camera.Name)
@@ -124,22 +124,22 @@ func (studio *Studio) testCameras(ctx context.Context) []check {
 		time.Sleep(time.Second)
 		second, again := studio.shot(ctx, cameraSource+camera.Name)
 		if err = errors.Join(err, again); err != nil {
-			results = append(results, check{"bad", "OBS gives no picture of " + camera.Label + "."})
+			results = append(results, check{State: "bad", Text: "OBS gives no picture of " + camera.Label + "."})
 			continue
 		}
 		studio.lock.Lock()
 		own := studio.pictures[camera.Name]
 		studio.lock.Unlock()
 		if problem := judgeShots(first, second, own); problem != "" {
-			results = append(results, check{"bad", camera.Label + " " + problem})
+			results = append(results, check{State: "bad", Text: camera.Label + " " + problem})
 			continue
 		}
 		seen++
 	}
 	if seen > 0 {
-		results = append(results, check{"good", fmt.Sprintf("OBS shows %d of %d cameras, and they move.", seen, len(cameras))})
+		results = append(results, check{State: "good", Text: fmt.Sprintf("OBS shows %d of %d cameras, and they move.", seen, len(cameras))})
 	} else if len(results) == 0 {
-		results = append(results, check{"note", "There is no camera for the stream."})
+		results = append(results, check{State: "note", Text: "There is no camera for the stream."})
 	}
 	return results
 }
@@ -186,10 +186,10 @@ func (studio *Studio) testOverlay(context.Context) []check {
 		time.Sleep(500 * time.Millisecond)
 	}
 	if studio.overlays.Load() == 0 {
-		return []check{{"bad", "The overlay is not open in OBS, so there is no match or robot on the picture. Press Load " +
+		return []check{{State: "bad", Text: "The overlay is not open in OBS, so there is no match or robot on the picture. Press Load " +
 			"the pages in OBS again."}}
 	}
-	return []check{{"good", "The overlay is open in OBS."}}
+	return []check{{State: "good", Text: "The overlay is open in OBS."}}
 }
 
 func (studio *Studio) testDisk(ctx context.Context) []check {
@@ -204,20 +204,20 @@ func (studio *Studio) testDisk(ctx context.Context) []check {
 	}
 	free, err := freeSpace(folder.Path)
 	if err != nil {
-		return []check{{"bad", "OBS records to " + folder.Path + ", and that folder cannot be used."}}
+		return []check{{State: "bad", Text: "OBS records to " + folder.Path + ", and that folder cannot be used."}}
 	}
 	text := fmt.Sprintf("%d GB are free for recordings in %s.", free>>30, folder.Path)
 	if free < littleSpace {
-		return []check{{"note", "Only " + text}}
+		return []check{{State: "note", Text: "Only " + text}}
 	}
-	return []check{{"good", text}}
+	return []check{{State: "good", Text: text}}
 }
 
 // testRecording makes a short recording with a replay in it, and removes what it made.
 func (studio *Studio) testRecording(ctx context.Context) []check {
 	before := studio.director.Status().LastFile
 	if err := studio.Record(true); err != nil {
-		return []check{{"bad", "OBS does not record: " + err.Error() + "."}}
+		return []check{{State: "bad", Text: "OBS does not record: " + err.Error() + "."}}
 	}
 	studio.lock.Lock()
 	studio.replayFile = ""
@@ -237,18 +237,17 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 	}
 	switch err := studio.Replay(); {
 	case !ready:
-		results = append(results, check{"bad",
-			"OBS keeps no replay. Look in its Galaxia profile whether the replay buffer is on."})
+		results = append(results, check{State: "bad", Text: "OBS keeps no replay. Look in its Galaxia profile whether the replay buffer is on."})
 	case err != nil:
-		results = append(results, check{"bad", "A replay does not work: " + err.Error() + "."})
+		results = append(results, check{State: "bad", Text: "A replay does not work: " + err.Error() + "."})
 	default:
-		results = append(results, check{"good", "A replay was played."})
+		results = append(results, check{State: "good", Text: "A replay was played."})
 	}
 	if status := studio.director.Status(); status.RecordingMatch != "" {
 		return results // A match began meanwhile and records now.
 	}
 	if err := studio.Record(false); err != nil {
-		return append(results, check{"bad", "OBS does not stop recording: " + err.Error() + "."})
+		return append(results, check{State: "bad", Text: "OBS does not stop recording: " + err.Error() + "."})
 	}
 	file := ""
 	for range 20 {
@@ -258,26 +257,26 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 		time.Sleep(250 * time.Millisecond)
 	}
 	if file == before || file == "" {
-		return append(results, check{"bad", "OBS did not say where it put the recording."})
+		return append(results, check{State: "bad", Text: "OBS did not say where it put the recording."})
 	}
 	if !isLocal(studio.Config().Obs.Address) {
-		return append(results, check{"good", "OBS made a recording."})
+		return append(results, check{State: "good", Text: "OBS made a recording."})
 	}
 	made, err := os.Stat(file)
 	if err != nil || made.Size() < 10_000 {
-		return append(results, check{"bad", "The recording " + file + " is missing or empty."})
+		return append(results, check{State: "bad", Text: "The recording " + file + " is missing or empty."})
 	}
 	// Only this test's own files: their names were not there before, and they are no match's.
 	studio.lock.Lock()
 	replay := studio.replayFile
 	studio.lock.Unlock()
 	if err := removeSoon(longestHeld, file, replay); err != nil {
-		return append(results, check{"note", "A recording was made, but it could not be removed: " + err.Error() + "."})
+		return append(results, check{State: "note", Text: "A recording was made, but it could not be removed: " + err.Error() + "."})
 	}
 	studio.lock.Lock()
 	studio.removedFile = file
 	studio.lock.Unlock()
-	return append(results, check{"good", "A recording was made, and removed again."})
+	return append(results, check{State: "good", Text: "A recording was made, and removed again."})
 }
 
 // removeSoon removes files that OBS may still hold: on Windows for some seconds after it has said that they are done.
@@ -300,13 +299,13 @@ func removeSoon(longest time.Duration, files ...string) error {
 
 func (studio *Studio) testInternet(context.Context) []check {
 	if err := studio.TestUpload(); err != nil {
-		return []check{{"bad", "The internet: " + err.Error() + "."}}
+		return []check{{State: "bad", Text: "The internet: " + err.Error() + "."}}
 	}
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
 	result := judgeUpload(studio.uploadRates, studio.config.Quality)
 	if !result.Enough {
-		return []check{{"bad", result.Text}}
+		return []check{{State: "bad", Text: result.Text}}
 	}
-	return []check{{"good", result.Text}}
+	return []check{{State: "good", Text: result.Text}}
 }

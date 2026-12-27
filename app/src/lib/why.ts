@@ -1,6 +1,6 @@
 // Why nothing answers at a field's address, from what the phone can see for itself.
 
-export type Why = 'older' | 'noWifi' | 'denied' | 'vpn' | 'otherNetwork' | 'silent';
+export type Why = 'older' | 'noWifi' | 'denied' | 'vpn' | 'otherNetwork' | 'silent' | 'silentWithVpn';
 
 export interface Seen {
   host: string;
@@ -23,10 +23,12 @@ export function whyNoAnswer({ host, own, denied, vpn, older }: Seen): Why {
   if (denied) {
     return 'denied';
   }
+  const near = own === null || sameNetwork(own, host);
   if (vpn) {
-    return 'vpn'; // It may take what is meant for the field.
+    // It may take what is meant for the field. On the field's own network that is only the less likely reason.
+    return near ? 'silentWithVpn' : 'vpn';
   }
-  return own !== null && !sameNetwork(own, host) ? 'otherNetwork' : 'silent';
+  return near ? 'silent' : 'otherNetwork';
 }
 
 const ipAddress = /^(\d+\.\d+\.\d+)\.\d+(:\d+)?$/;

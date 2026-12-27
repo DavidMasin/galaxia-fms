@@ -17,6 +17,11 @@ import { t } from '@/strings';
 import { space } from '@/theme';
 import { fieldColor } from '@/theme/field-colors';
 
+// Often while somebody waits for it, and seldom on a screen that was left open.
+const lookEveryMs = 4000;
+const lookSeldomMs = 20000;
+const lookOftenForMs = 90000;
+
 const failureOf = (failure: unknown): Trouble => ({ text: messageOf(failure), settings: false, waiting: false });
 
 const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login'));
@@ -45,7 +50,17 @@ export default function Fields() {
   }, [look]);
   // The first round often finds nothing: iOS is still asking whether the app may use the local network, or the phone is
   // not on the field's Wi-Fi yet.
-  useAgain(look, 4000, useIsFocused());
+  const focused = useIsFocused();
+  const [everyMs, setEveryMs] = useState(lookEveryMs);
+  useEffect(() => {
+    if (!focused) {
+      return undefined;
+    }
+    setEveryMs(lookEveryMs);
+    const timer = setTimeout(() => setEveryMs(lookSeldomMs), lookOftenForMs);
+    return () => clearTimeout(timer);
+  }, [focused]);
+  useAgain(look, everyMs, focused);
 
   const open = async (host: string, info: FoundField) => {
     const added = await addField(host, info);
@@ -102,7 +117,7 @@ export default function Fields() {
           <List>
             {found.map(({ host, info }) => (
               <Row
-                key={info.id} testID="field.found" icon="radio" iconTone="good" title={info.name || t.connect.unnamedField}
+                key={info.id} testID="field.found" icon="radio" title={info.name || t.connect.unnamedField}
                 detail={t.connect.foundAt(host)} onPress={() => open(host, info).catch((failure) => setTrouble(failureOf(failure)))}
               />
             ))}

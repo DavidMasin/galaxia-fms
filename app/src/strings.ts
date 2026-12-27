@@ -39,6 +39,7 @@ export const t = {
     otherNetwork: (own: string) =>
       `The field does not answer. This phone may be on another Wi-Fi than the field’s (its own address is ${own}).`,
     silent: 'The field does not answer. Is Galaxia running on the field’s computer, and is the phone on the field’s Wi-Fi?',
+    silentWithVpn: 'The field does not answer. Is Galaxia running on the field’s computer? If it is, turn off the VPN on this phone and try again.',
     settings: 'Open Settings',
     trying: 'The app keeps trying.',
   },

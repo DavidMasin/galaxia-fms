@@ -86,6 +86,14 @@ Galaxia may move to another folder without it, but take the file along to anothe
 makes a new one, and every phone has to scan the code again and sign in; delete it on purpose if somebody may have copied
 it.
 
+## What an address and another site's page may not do
+
+A computer that is let in by its address, from the field app's network map, never manages accounts, invites, API tokens,
+the sign-in settings or backups, whatever its role. An address is easily taken, and an account made from it would stay.
+
+Changes that a page of another site asks for are refused, unless they bring a token. The exceptions are a stop and what a
+field device sends, so that a stop button made as a web page works from anywhere.
+
 ## What it does not protect against
 
 Somebody who logs in with a browser over plain HTTP sends the password readable to others on the same Wi-Fi, and so does

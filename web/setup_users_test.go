@@ -74,6 +74,9 @@ func TestFirstAccountOnTheFieldComputer(t *testing.T) {
 	account := "username=anna&password=password-of-anna&field_name=Workshop&sign_in=on"
 	assert.Equal(t, 400, web.postHttpResponse("/setup/users", account).Code)
 	assert.Equal(t, 400, web.request("POST", "/setup/users", account, map[string]string{
+		"X-Forwarded-For": "127.0.0.1",
+	}).Code)
+	assert.Equal(t, 403, web.request("POST", "/setup/users", account, map[string]string{
 		"Origin": "http://localhost:8080", "X-Forwarded-For": "127.0.0.1",
 	}).Code)
 	users, _ := web.arena.Database.GetAllUsers()
@@ -154,7 +157,7 @@ func TestFirstAccountCanLeavePagesOpen(t *testing.T) {
 	request.Header.Set("Origin", "https://example.com")
 	refused := httptest.NewRecorder()
 	web.newHandler().ServeHTTP(refused, request)
-	assert.Equal(t, 307, refused.Code)
+	assert.Equal(t, 403, refused.Code)
 
 	// The switch on the page makes the pages ask, but not while a match runs.
 	anna := loginAs(t, web, "anna", "password-of-anna")

@@ -215,13 +215,36 @@ func isSameOrigin(r *http.Request) bool {
 	return err == nil && parsed.Host == r.Host
 }
 
+// crossSiteGuard refuses changes that another site's page asks for. A sign-in's cookie does not come along with those,
+// but a computer known by its address, or a field whose pages are open, needs none: any page open on such a computer
+// could start a match. What brings a token of its own cannot be such a page's doing.
+func crossSiteGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		safe := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
+		if safe || r.Header.Get("Authorization") != "" || isStopOrInput(r.URL.Path) || isSameOrigin(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		log.Printf("Refused %s %s: a page of %q asked for it", r.Method, r.URL.Path, r.Header.Get("Origin"))
+		writeJsonError(w, http.StatusForbidden, "requests from other sites' pages are refused")
+	})
+}
+
+// isStopOrInput reports whether a path stops a robot or is a field device's own, such as a stop button made as a web
+// page: nothing may stand in the way of those.
+func isStopOrInput(path string) bool {
+	device, ok := strings.CutPrefix(path, "/api/v1/devices/")
+	return path == "/api/v1/stop" || ok && (strings.HasSuffix(device, "/manifest") || strings.Contains(device, "/in/"))
+}
+
 // mayManageAccounts reports whether the request may manage the accounts and what gives access as they do: an account
 // with that permission, or, while the FMS's pages are open to everybody, whoever is at the field's own computer. The
 // rest of the network could otherwise make itself an admin on a field that has no accounts yet or leaves its pages
-// open.
+// open. A computer that is let in by its address never may, whatever its role: an address is easily taken, and an
+// account made from it would stay.
 func (web *Web) mayManageAccounts(r *http.Request) bool {
 	who := web.requestIdentity(r)
-	if who != nil && who.can(model.PermAccounts) && (!who.byAddress || web.authEnabled()) {
+	if who != nil && who.can(model.PermAccounts) && !who.byAddress {
 		return true
 	}
 	return !isAppRequest(r) && !web.authEnabled() && isFieldComputer(r)

@@ -1,6 +1,8 @@
 // A match's films and what the robots did, on one time line. A click on a graph brings the films to that moment. Every
 // time here is in seconds since the recording's start; robots.json says where each robot's match log begins on it.
 
+import { noFilm } from "/static/common.js";
+
 const $ = id => document.getElementById(id);
 const minutes = at => `${at < 0 ? "-" : ""}${Math.floor(Math.abs(at) / 60)}:${String(Math.floor(Math.abs(at) % 60)).padStart(2, "0")}`;
 const exact = at => `${minutes(at)}.${Math.floor(Math.abs(at) * 10 % 10)}`;
@@ -368,11 +370,11 @@ function showFilms() {
   places = []; // One for each camera. One that dropped and came back has several films, one after the other.
   const figures = [...new Set(recording.cameras.map(camera => camera.name))].map(name => {
     const own = recording.cameras.filter(camera => camera.name === name);
-    const gap = make("p", { className: "gap" }, own.map(camera => camera.problem).filter(Boolean).join(" ") || "No pictures here");
+    const gap = make("p", { className: "gap" });
     const its = own.filter(camera => camera.file).map(({ file, starts_at, seconds }) =>
       ({ video: make("video", { muted: true, playsInline: true, preload: "auto", src: file }), starts: starts_at, seconds }));
     films.push(...its);
-    places.push({ gap, its });
+    places.push({ gap, its, name });
     const figure = make("figure", { title: "Click for this camera alone, or all of them" }, gap, ...its.map(({ video }) => video), make("figcaption", {}, name));
     figure.onclick = () => {
       const alone = figures.some(other => other !== figure && !other.hidden);
@@ -393,7 +395,10 @@ const covers = ({ video, starts, seconds }) => at >= starts && at <= starts + (v
 
 // Brings every film to the clock: its speed, whether it runs, and its place when it has drifted.
 function settle() {
-  for (const { gap, its } of places) gap.hidden = its.some(covers);
+  for (const { gap, its, name } of places) {
+    gap.hidden = its.some(covers);
+    if (!gap.hidden) gap.textContent = noFilm(recording, name, at);
+  }
   for (const film of films) {
     const { video, starts } = film, mine = at - starts, over = !covers(film);
     video.style.visibility = over ? "hidden" : "";

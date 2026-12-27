@@ -23,8 +23,8 @@ All computers have to be on the field's network (`10.0.100.x`).
    ![The camera setup page with two cameras to choose from](images/choose.jpg)
 
    The box at the top always says the one thing to do next. The cameras show what they see and are ticked already; take the tick
-   away from one that should not be used, and press the button under them. A laptop's own camera is neither ticked nor
-   turned on by itself: press its black picture to see what it sees.
+   away from one that should not be used, and press the button under them. On a laptop none is ticked or turned on by
+   itself, as one of them looks at who sits there: press a black picture to see what that camera sees.
 4. On the driver station PC, the cameras page <http://localhost:8791> now says that this computer wants to send pictures.
    Compare the code with the large one on the camera computer and press **Let it in**. That is needed once for each computer.
 5. A few seconds later the camera computer says **Everything works**, and the cameras show on the driver station PC.

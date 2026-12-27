@@ -725,7 +725,11 @@ func (studio *Studio) checks() []check {
 	if studio.obsThere {
 		open = "open-obs"
 	}
-	add(status.Connected, "bad", "OBS is connected.", "OBS is not connected.", open)
+	noObs := "OBS is not connected."
+	if !studio.obsThere {
+		noObs = "OBS Studio is not installed on this computer."
+	}
+	add(status.Connected, "bad", "OBS is connected.", noObs, open)
 	if status.Connected {
 		add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet.", "set-up")
 		add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
@@ -754,6 +758,8 @@ func (studio *Studio) checks() []check {
 			strings.Join(dark, ", ")), "cameras"})
 	case live == 1:
 		checks = append(checks, check{State: "good", Text: "The camera is live."})
+	case live == 2:
+		checks = append(checks, check{State: "good", Text: "Both cameras are live."})
 	default:
 		checks = append(checks, check{State: "good", Text: fmt.Sprintf("All %d cameras are live.", live)})
 	}

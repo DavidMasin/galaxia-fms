@@ -93,6 +93,17 @@ test("setup page: field cameras are ticked, a laptop's own is not", async ({ pag
   await expect.poll(() => asked).toEqual([{ set_up: { tent: false, "tent-2": true } }]);
 });
 
+test("setup page: on a laptop no camera is turned on without a press, whatever its name", async ({ page }) => {
+  answers = setup({ set_up: false, laptop: true, cameras: [usb("tent", { device: "HD Webcam" }), usb("tent-2", { device: "USB Camera" })] });
+  const looked = [];
+  page.on("request", request => { if (request.url().includes("/look/")) looked.push(new URL(request.url()).pathname); });
+  await page.goto("/setup");
+  await expect(page.locator("#next-text")).toContainText("press a black picture");
+  await expect(page.locator("#use")).toBeDisabled();
+  await page.waitForTimeout(2500);  // The page has asked for its state again by then.
+  expect(looked).toEqual([]);
+});
+
 test("setup page: the firewall is opened by the one button", async ({ page }) => {
   answers = setup({ receive: true, health: { firewall_closed: true } });
   await page.goto("/setup");

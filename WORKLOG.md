@@ -3796,8 +3796,9 @@ says in one line whether one may go live, with what is missing first. More fault
 another network, a USB port with two cameras on it, a camera that keeps stopping, a full disk, and an ffmpeg that a virus
 scanner took away, which said "not plugged in" until now.
 
-**Decided:** on a new computer all cameras are ticked and shown, except a laptop's own, which stays off until somebody presses it.
-A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
+**Decided:** on a new computer all cameras are ticked and shown. On a laptop none is until somebody presses it, as its own camera
+can have any name.
+A recording says when a camera was away in the middle of it, and which one. A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
 When the FMS wants a sign-in also for watching, the stream program gets the match through the camera program, which has
 the token; it lost the chapters, the title scene and the replay before.
 **Checked** with simulated cameras: the new program with the one from main, either of them on the driver station PC, up to letting

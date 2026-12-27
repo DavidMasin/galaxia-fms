@@ -30,7 +30,9 @@ the tablets that are open count, so with nobody scoring, **Commit and post** pos
 match also asks when a scoring panel or the head referee's panel is not open.
 
 The screen above a driver station says the same to the drive team before a match: "Connect the driver station",
-"Change the battery: 11.2 V, needs 12.0 V", or "Ready".
+"Change the battery: 11.2 V, needs 12.0 V", or "Ready", and then whom the start still waits for. A station without a
+team says so, a bypassed team is sent to the field staff, and after a match the screen asks to wait to be let onto the
+field. The audience's overlay says "Starting soon" before a match and "Score being checked" after it.
 
 ![The screens over two driver stations, one ready and one without its driver station](images/station-screens.jpg)
 

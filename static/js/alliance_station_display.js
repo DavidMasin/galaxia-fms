@@ -95,20 +95,56 @@ const stationNeedTexts = {
   "Battery": function (detail) { return "Change the battery: " + detail; },
 };
 
-// Shows the first thing the station still lacks for the match, or that it is ready.
-var renderStationNeeds = function (check) {
-  let text = "";
-  const ready = check && check.Light === "green";
-  if (ready) {
-    text = "Ready";
-  } else if (check && check.Light === "red") {
+// Returns what the drive team at a station should know now, as {text, ready}, from the arena's status. An empty text
+// shows nothing.
+var stationMessage = function (data, stationId) {
+  const status = data.AllianceStations[stationId];
+  const checks = data.StationChecks || {};
+  if (!status) {
+    return {text: "", ready: false};
+  }
+  const matchState = matchStates[data.MatchState];
+  if (matchState === "POST_MATCH") {
+    return {text: status.Team ? "Match over: wait to be let onto the field" : "", ready: false};
+  }
+  if (matchState !== "PRE_MATCH") {
+    return {text: "", ready: false};
+  }
+  if (!status.Team) {
+    return {text: "No team in this station", ready: false};
+  }
+  if (status.Bypass) {
+    return {text: "Not in this match: ask the field staff", ready: false};
+  }
+  if (status.EStop) {
+    return {text: "Emergency stop is on: ask the field staff", ready: false};
+  }
+  const check = checks[stationId];
+  if (check && check.Light === "red") {
     const item = check.Items.find(item => !item.Ok);
     const words = stationNeedTexts[item.Name];
     // Without a voltage there is nothing to say about the battery.
-    text = words && !(item.Name === "Battery" && item.Detail.startsWith("no reading")) ? words(item.Detail) :
-      `${item.Name}: ${item.Detail}`;
+    const known = words && !(item.Name === "Battery" && item.Detail.startsWith("no reading"));
+    return {text: known ? words(item.Detail) : `${item.Name}: ${item.Detail}`, ready: false};
   }
-  $("#stationNeeds").text(text).attr("data-ready", ready === true);
+  if (!check || check.Light !== "green") {
+    return {text: "", ready: false};
+  }
+  const others = Object.keys(checks).filter(id => id !== stationId && checks[id].Light === "red")
+    .map(id => data.AllianceStations[id].Team.Id);
+  if (others.length > 0) {
+    const last = others.pop();
+    return {text: `Ready. Waiting for ${others.length ? others.join(", ") + " and " : ""}${last}`, ready: true};
+  }
+  const conditions = data.StartMatchConditions || [];
+  return {text: conditions.length > 0 ? "Ready. Waiting for the field" : "Ready. The match can start", ready: true};
+};
+
+// Shows what the drive team should know now.
+var renderStationNeeds = function (data) {
+  const message = stationMessage(data, station);
+  $("#stationNeeds").text(message.text).attr("data-ready", message.ready)
+    .attr("data-empty", !(data.AllianceStations[station] && data.AllianceStations[station].Team));
 };
 
 // Makes the team's name fit in one line, whatever its length.
@@ -124,10 +160,13 @@ var fitTeamName = function () {
 // Handles a websocket message to update the team connection status.
 var handleArenaStatus = function (data) {
   stationStatus = data.AllianceStations[station];
-  renderStationNeeds(data.StationChecks ? data.StationChecks[station] : null);
+  renderStationNeeds(data);
   var blink = false;
   if (stationStatus && stationStatus.Bypass) {
-    $("#match").attr("data-status", "bypass");
+    $("#match").attr("data-status", stationStatus.Team ? "bypass" : "");
+  } else if (stationStatus && !stationStatus.Team) {
+    // Nobody is expected here, so it does not stand out in the alliance's colour.
+    $("#match").attr("data-status", "");
   } else if (stationStatus) {
     if (!stationStatus.DsConn || !stationStatus.DsConn.DsLinked) {
       $("#match").attr("data-status", station[0]);

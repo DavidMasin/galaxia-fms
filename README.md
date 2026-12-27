@@ -20,6 +20,9 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+**[The handbook](docs/handbook.md)** goes from installing to an evening of matches and closing up, in simple words with
+pictures. In the FMS it is under **Handbook**, also without internet.
+
 A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
 without robots. See [docs/new-field.md](docs/new-field.md).
 

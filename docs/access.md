@@ -95,8 +95,9 @@ device. Both can be changed in `galaxia-field.yaml` (`access:`, `robot_door` and
 Changing the mode, undoing, confirming, cancelling and the practice timer from another computer (the driver station
 app's Field page) needs one of these:
 
+- the driver station app let in once, by its own key: see below. This is the one to use for a driver station;
 - somebody signed in to Galaxia on that computer, with an account that may change the field's mode. A browser proves
-  that with its own sign-in. The driver station app has none, so the field app looks whether somebody used Galaxia on
+  that with its own sign-in. For a driver station app that was not let in, the field app looks whether somebody used Galaxia on
   that computer in the last five minutes, by its address and MAC address. That does not work from a station's port in FMS mode,
   where a router stands between; use the key there;
 - the computer allowed by name: it then shows under "Asked to change the field, and may not" on the Access tab, with a
@@ -106,13 +107,40 @@ app's Field page) needs one of these:
 This holds with the sign-in page off as well. Watching the mode, and a stop panel joining, need nothing. The
 Network and Health tabs take the same as changing the field, since they list every device.
 
+### Letting a driver station in, once
+
+1. Start Galaxia Driver Station on that computer. Under **Field** it shows a code.
+2. On the field computer, open Galaxia Field, **Access**. The computer is under **Driver stations**. If the code is the
+   same, press **Let it in**. Read the code on that computer's own screen: any program on the network can ask under any name,
+   and only the code tells them apart.
+
+From then on that app may switch the field's mode, whatever address or network port the computer has, also after
+restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's
+setup. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
+keeps out stays out.
+
+- **Take it off** ends it at once. The driver station app then says that it must be let in again.
+- **Stops never need it.** The stop panel, the Driver Station's space bar and matches work the same for a driver station that
+  was not let in.
+- **What worked before goes on:** an older driver station app, a computer allowed by its address, the field key, a sign-in.
+  A computer that is let in and also allowed by its address has **Stop going by its address**, since an address can be
+  copied. It appears once the key has been seen to work.
+- **The practice timer opens in the browser**, which does not have the app's key. It still needs a sign-in, the field key, or the
+  computer allowed by its address.
+
+The key is `driver-station.key` in the private folder of the Windows user (`%LOCALAPPDATA%\Galaxia\private`). It is not in
+Galaxia's own folder, so copying that folder to another computer, or a thumb drive with it, does not copy the key: the other
+computer asks for itself. Another Windows user on the same computer asks for itself, too. Do not copy the key file: two computers
+with one key are one driver station to the field.
+
 ## What it enforces, and what it cannot
 
 | | How sure |
 |---|---|
 | Galaxia's pages and controls | Enforced by Galaxia, by account. A sign-in on the Wi-Fi page never gives a device a role there |
 | Changing the field from another computer, in a browser | Enforced by the field app, by the browser's own sign-in |
-| The same from the driver station app | Enforced by address and MAC address |
+| The same from a driver station app that was let in | Enforced by the app's own key |
+| The same from one that was not | Enforced by address and MAC address, which can be copied |
 | The way to the robot through the field computer | Enforced for each connection, by device address and MAC address |
 | The robot, for a device that gives itself a `10.TE.AM.x` address | **Not enforced.** In normal mode the whole field is one network, and a ProCurve 1700-24 cannot filter one device from another. The robot's own list of allowed devices is what stops it |
 | The internet, for a device that has not chosen | **A courtesy.** The router is the way out, and a device with another DNS server typed in does not meet the page |
@@ -132,6 +160,10 @@ between the VLANs. The Archer C80's guest network keeps guests from the field, b
 - `fieldctl/access.go`: sign-ins and the page's port. `robotrelay.go`: the way to the robot and every check on it.
   `robottunnel.go`: robot keys (WireGuard and gVisor's TCP stack, inside the app). `fieldcontrol.go`: who may change
   the field. `cmd/galaxia-field/welcome.go`: the page.
+- `driverstations.go`: the driver station apps' keys. Each request is signed (`X-Galaxia-Station`: key, word, number,
+  Ed25519 signature of these with the method, path and body). The app gets the word from `POST /api/ds/hello`; it counts for
+  30 seconds, so clocks do not matter, and a number counts once. The let-in keys are `network.driver_stations` in the profile. A
+  field app from before the keys drops them when it saves the profile, and the driver stations then have to be let in again.
 - Sign-ins are kept in memory. Robot keys are in a file beside the profile, without their private halves.
 - Never switch on forwarding, Internet Connection Sharing or NAT on the field computer: it would join the teams'
   networks. The way to the robot refuses to open when forwarding is on.

@@ -3841,3 +3841,14 @@ whatever brings a token are never refused. **Not checked:** the real field.
   gave out.
 - Checked with tests and in a browser at 1400 and 390 px with the simulated field app. Not tried on the real field. An
   older Galaxia does not know the ends: after going back to one, what was for a time stays.
+
+## 2026-12-27: Each driver station is let in once
+
+Until now the driver station app could change the field only by its computer's address, a sign-in on that computer or the
+field key. It now has its own key: "Let it in" once on the field app's Access tab, and it may switch the mode from then on.
+How it works and what it does not give: `docs/access.md`.
+
+**Decided:** the key stands in for the field key as well; old ways go on until somebody takes them away; stops and
+matches never look at the key; no clock is needed, since these computers have no internet.
+**Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
+**Not checked:** Windows, David's computers, a station's port in FMS mode.

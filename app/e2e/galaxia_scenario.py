@@ -580,6 +580,14 @@ def slow_after_a_break(phone, simulated):
         phone.note("broken", "Stop", "No stop got through a link whose connections take 3.5 s to begin.")
     elif running(simulated):
         phone.note("broken", "Stop", "The app says stopped, and the match runs.")
+    else:
+        # The other connections are still being made. When they are there, the answer has to be on the screen still.
+        phone.sleep(8)
+        try:
+            phone.wait("stop.result", seconds=6)
+        except Problem:
+            phone.note("broken", "Stop", "Stopped went away again after a stop on a slow link.")
+            phone.shot("Stop, Stopped went away", check=False)
 
 
 def steady_then_silent(phone, simulated):

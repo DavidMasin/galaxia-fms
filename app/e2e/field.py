@@ -53,6 +53,7 @@ class Link:
         self.requests = []  # What the phone asked for: (request line, headers).
         self.ages = []  # And how many seconds the connection was open by then: (request line, seconds).
         self.opened = threading.local()  # When the connection of this thread began.
+        self.count, self.dead_up_to = 0, 0  # Connections so far, and up to which one nothing gets through any more.
         self.history = []  # Each connection and how far it came, to tell a phone that never asks from a field that hangs.
         self.connections = set()
         self.lock = threading.Lock()
@@ -121,6 +122,9 @@ class Link:
 
     def carry(self, phone, program):
         """Both ways in one thread, as a TLS connection cannot be read and written at the same time."""
+        with self.lock:
+            self.count += 1
+            number = self.count
         phone.settimeout(None)
         program.settimeout(None)
         other = {phone: program, program: phone}
@@ -134,6 +138,8 @@ class Link:
                     continue  # Only TLS's own housekeeping.
                 finally:
                     source.setblocking(True)
+                if data and number <= self.dead_up_to:
+                    continue
                 if not data or source is phone and REQUEST.match(data) and not self.pass_on(data, source):
                     return
                 while self.state == SILENT:
@@ -157,6 +163,10 @@ class Link:
                               f"{len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
                 return False
         return True
+
+    def lose_open_connections(self):
+        """As when the phone moved to another access point: what is open is dead without a word, new ones work."""
+        self.dead_up_to = self.count
 
     def asked(self, start):
         return [line for line, _ in self.requests if line.startswith(start)]

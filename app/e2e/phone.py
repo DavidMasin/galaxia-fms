@@ -4,9 +4,11 @@ import json
 import os
 import plistlib
 import re
+import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -379,6 +381,28 @@ class Phone:
         """What iOS's own judge of certificates did. It is still starting on a new phone, which HTTPS may wait for."""
         return simctl("spawn", self.udid, "log", "show", "--last", f"{minutes}m", "--style", "compact", "--predicate",
                       'process == "trustd"', check=False)
+
+    @contextmanager
+    def certificate_service_paused(self):
+        """Stops iOS's judge of certificates (trustd) for a while, so that whoever asks it waits."""
+        listed = simctl("spawn", self.udid, "launchctl", "list")
+        found = re.search(r"^(\d+)\s+\S+\s+com\.apple\.trustd$", listed, re.MULTILINE)
+        if not found:
+            raise Problem("The simulator has no running certificate service to pause: "
+                          f"{[line for line in listed.splitlines() if 'trust' in line]}")
+        pid = int(found.group(1))
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            print(f"  the certificate service ({pid}) is paused", flush=True)
+            yield
+            state = subprocess.run(["ps", "-o", "state=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            if not state.startswith("T"):
+                raise Problem(f"The certificate service did not stay paused ({state or 'gone'}), so this proves nothing.")
+        finally:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except ProcessLookupError:
+                pass
 
     def crashes(self):
         """The reports of the app closing by itself, which the Mac writes for its simulators. Copied to the output."""

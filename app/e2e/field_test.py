@@ -51,6 +51,21 @@ class FieldTest(unittest.TestCase):
         self.field.link(field.DOWN)
         self.assertEqual(connection.recv(1), b"")
 
+    def test_open_connections_can_die_silently(self):
+        import http.client
+        path = "/api/matches/qualification"
+        old = http.client.HTTPConnection("127.0.0.1", self.field.fms.port, timeout=1)
+        self.addCleanup(old.close)
+        old.request("GET", path)
+        old.getresponse().read()
+        self.field.fms.lose_open_connections()
+        self.field.fms.requests.clear()
+        old.request("GET", path)
+        with self.assertRaises(TimeoutError):
+            old.getresponse()
+        self.assertEqual(len(self.ask()), 10)
+        self.assertEqual(len(self.field.fms.asked("GET " + path)), 1)
+
     def test_slow(self):
         self.field.fms.delay = 0.3
         start = time.monotonic()

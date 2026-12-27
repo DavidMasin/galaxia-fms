@@ -158,6 +158,29 @@ def first_run(phone, simulated):
     check_owner(phone, simulated)
 
 
+def busy_certificate_service(phone, simulated):
+    """A new iPhone updates its lists of certificates for minutes, and the service that judges them answers nobody then."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    with phone.certificate_service_paused():
+        phone.launch()
+        started = time.monotonic()
+        phone.wait("tab.field", seconds=30)
+        deadline = time.monotonic() + 20
+        while not phone.sees("Bypassed"):
+            if time.monotonic() > deadline:
+                raise Problem("The app does not show the field while iOS's certificate service is busy.")
+            time.sleep(0.5)
+        print(f"  shows the field {time.monotonic() - started:.1f} s after its start", flush=True)
+        phone.touch("stop.bar")
+        phone.touch("stop.match")
+        shown = phone.wait("stop.failed", "stop.result", seconds=16)
+        phone.shot("Stop, certificate service busy")
+        if shown == "stop.failed" or running(simulated):
+            phone.note("broken", "Stop", "No stop got through while iOS's certificate service was busy.")
+
+
 # Tab, what to press there, and the name of the picture. The stop bar has to be on every one of these.
 WALK = {
     "field": [("station.R1", "Station"), ("home.cameras", "Cameras"), ("home.mode", "Field mode"),
@@ -619,6 +642,29 @@ def steady_then_silent(phone, simulated):
         phone.note("broken", "Stop", f"The stop was not the first thing sent: {asked}.")
 
 
+def stop_at_another_access_point(phone, simulated):
+    """Every open connection is dead, and nothing says so. New ones work, so a stop has to get through soon."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    phone.touch("tab.match")
+    phone.sleep(20)
+    phone.touch("stop.bar")
+    phone.wait("stop.match")
+    simulated.fms.lose_open_connections()
+    simulated.fms.requests.clear()
+    phone.touch("stop.match")
+    pressed = time.monotonic()
+    shown = phone.wait("stop.failed", "stop.result", seconds=16)
+    print(f"  stop with every open connection dead: {shown} after {time.monotonic() - pressed:.1f} s, "
+          f"{len(simulated.fms.asked('POST /api/v1/stop'))} tries got through", flush=True)
+    phone.shot("Stop, at another access point")
+    if shown == "stop.failed":
+        phone.note("broken", "Stop", "No stop got through a new connection after the open ones had died.")
+    elif running(simulated):
+        phone.note("broken", "Stop", "The app says stopped, and the match runs.")
+
+
 def quiet_then_stop(phone, simulated):
     """After a minute in which nobody touches the app, a stop goes over a connection that is open already."""
     enter(phone, simulated)
@@ -754,6 +800,7 @@ def secrets(phone, simulated):
         phone.note("note", "Token", "No request with a token was seen, so this check proves little.")
 
 
-SCENARIOS = [first_run, other_field, secrets, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops,
-             slow_after_a_break, steady_then_silent, quiet_then_stop, connection, scoring, keyboard_and_landscape,
-             large_text, links, roles, turned_off, secrets, wrong_passwords]
+SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_screen, stop_match, two_fast_taps,
+             still_stop_sheet, failed_stops, slow_after_a_break, steady_then_silent, stop_at_another_access_point,
+             quiet_then_stop, connection, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets,
+             wrong_passwords]

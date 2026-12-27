@@ -10,7 +10,7 @@ One PC, without the field. Nothing is installed:
 2. Double-click start-simulation.bat. Windows may ask two things:
    - "Do you want to allow this app to make changes?": only for linking a real Driver Station. No is fine.
    - The firewall: Cancel is fine on one PC.
-3. Go on with step 1 of what-to-try-first.md, which you find beside the zip.
+3. Go on with step 1 of what-to-try-first.md, in this folder.
 
 Do not start this on the field PC or the driver station PC. It pretends to be the field.
 To stop, close all the windows. Deleting the folder removes everything. simulation.db holds what you did.

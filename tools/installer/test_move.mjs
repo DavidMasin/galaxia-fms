@@ -270,6 +270,18 @@ async function move(older, name) {
 
   console.log("\n==== " + name + ": back to the older programs");
   const newDatabase = path.join(os.tmpdir(), "new-event.db");
+  if (process.env.WITH_ACCOUNT) { // An account made since would lock the older FMS: the guide's way around it.
+    const made = await fetch(fms + "/setup/users", { method: "POST", redirect: "manual", body: new URLSearchParams({
+      username: "tester", name: "Tester", password: "only for this test", field_name: "Our field", sign_in: "on" }) });
+    console.log("    first account " + made.status);
+    const asks = async () => (await fetch(fms + "/match_play", { redirect: "manual" })).status;
+    await until("the FMS asks for a sign-in", async () => (await asks()) !== 200, 10);
+    await closeAll();
+    const versions = path.join(root, "versions");
+    await open(path.join(versions, fs.readdirSync(versions)[0], "galaxia-fms.exe"), ["-forget-accounts"]);
+    await until("the FMS opens without accounts", () => runs(fms + "/api/v1/games"));
+    await until("and asks nobody to sign in", async () => (await asks()) === 200, 10);
+  }
   await closeAll();
   fs.copyFileSync(path.join(data, "event.db"), newDatabase);
   let removed = run(path.join(root, "galaxia-setup.exe"), "uninstall", "-quiet");

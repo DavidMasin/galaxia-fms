@@ -103,7 +103,7 @@ jobs:
         shell: bash
         run: |
           npm install --no-save --no-package-lock --prefix tools/installer playwright-core@1.56
-          PICTURES=pictures node tools/installer/test_move.mjs package/for-the-field-NOT-MERGED "olders/${{ matrix.older }}"
+          WITH_ACCOUNT=1 PICTURES=pictures node tools/installer/test_move.mjs package/for-the-field-NOT-MERGED "olders/${{ matrix.older }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

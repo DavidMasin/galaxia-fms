@@ -1,0 +1,42 @@
+/* Galaxia's colours, type and spacing, the same in the FMS, the apps and the phone app. Taken from team 5987's logo: ink
+   and one blue on white. Pages use these variables and Bootstrap's classes, and no colours of their own; galaxia.css
+   turns them into Bootstrap's. A page that is drawn over video loads this file too, so it must set nothing but
+   variables: a color-scheme here would make such a page opaque. */
+@font-face {
+  font-family: "Rubik"; src: url("fonts/rubik.woff2") format("woff2"); font-weight: 300 900; font-display: swap;
+}
+:root {
+  /* Brand */
+  --gx-brand: #2999ba;         /* The team's blue. Marks, big shapes, focus rings. Not small text on white. */
+  --gx-brand-text: #4fb9d8;    /* Links and selected text. */
+  --gx-brand-fill: #1a7690;    /* Main button, white text on it. */
+  --gx-brand-fill-hover: #166479;
+  --gx-brand-soft: #12303a;    /* Selected row, selected tab. */
+  --gx-ink: #0b1013;
+  /* Surfaces, back to front. Flat: no gradients, glass or glow. */
+  --gx-bg: #0b1013; --gx-bg-2: #10171b; --gx-panel: #151e23; --gx-panel-solid: #151e23; --gx-panel-2: #1d282e;
+  --gx-line: #29363d; --gx-line-2: #637983;      /* line-2 is for the edge of an input or a button. */
+  --gx-text: #edf3f5; --gx-muted: #a3b4bc; --gx-faint: #80939c;
+  /* State. Always with a word or a shape as well, never colour alone. */
+  --gx-green: #45c986; --gx-amber: #f2b233; --gx-red: #ff6b66;
+  --gx-stop: #cf2a2a;          /* Emergency stop and other fills with white text. Nothing else may look like it. */
+  /* Alliances: only for alliances. The FMS sets its own from the active game. */
+  --gx-alliance-red: #d9363c; --gx-alliance-blue: #2f5fe0;
+  /* Type */
+  --gx-font: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --gx-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --gx-t-small: 13px; --gx-t-body: 15px; --gx-t-lead: 18px; --gx-t-title: 24px; --gx-t-big: 40px;
+  --gx-w-body: 400; --gx-w-strong: 500; --gx-w-title: 600;
+  /* Shape and space */
+  --gx-radius-s: 6px; --gx-radius: 10px; --gx-radius-l: 16px;
+  --gx-s1: 4px; --gx-s2: 8px; --gx-s3: 12px; --gx-s4: 16px; --gx-s5: 24px; --gx-s6: 40px;
+  --gx-shadow: 0 8px 24px rgba(0, 0, 0, .4);  /* Only for what floats: menus and dialogs. */
+}
+:root[data-bs-theme="light"] {
+  --gx-brand-text: #14677f; --gx-brand-fill: #1a7690; --gx-brand-fill-hover: #14677f; --gx-brand-soft: #dceff5;
+  --gx-bg: #f3f6f7; --gx-bg-2: #e9eef0; --gx-panel: #ffffff; --gx-panel-solid: #ffffff; --gx-panel-2: #f3f6f7;
+  --gx-line: #d5dee2; --gx-line-2: #738690;
+  --gx-text: #0b1013; --gx-muted: #4b5d66; --gx-faint: #586b74;
+  --gx-green: #14764a; --gx-amber: #8a5a00; --gx-red: #bb2323;
+  --gx-shadow: 0 8px 24px rgba(11, 16, 19, .16);
+}

@@ -137,5 +137,57 @@ func TestRehearsalEnablesNoRobot(t *testing.T) {
 	for id, station := range arena.AllianceStations {
 		assert.True(t, station.Bypass, id)
 	}
+	for id, station := range arena.AllianceStations {
+		assert.ErrorContains(t, arena.ToggleBypass(id), "rehearsal without robots")
+		assert.True(t, station.Bypass, id)
+	}
 	assert.NotNil(t, arena.StartRehearsal(), "not in the middle of a match")
+}
+
+// A rehearsal that was refused can be started once a person did what was missing: trying again forgets nothing.
+func TestRehearsalKeepsWhatWasDoneForIt(t *testing.T) {
+	arena := setupTestArena(t)
+	automate(t, arena, `
+checks: [{ id: gate, name: Field gate, that: "inputs['box'].gate == 1", say: the field gate is open }]
+`)
+	arena.EventSettings.StartGateEnabled = true
+	passes(arena)
+	require.ErrorContains(t, arena.StartRehearsal(), "start button")
+	passes(arena)
+	require.Nil(t, arena.PressStartGate())
+	require.ErrorContains(t, arena.StartRehearsal(), "field check: ")
+	passes(arena)
+	require.Nil(t, arena.Automation.IgnoreCheck("gate", "David", true))
+	require.Nil(t, arena.StartRehearsal())
+	assert.True(t, arena.rehearsing)
+	for id, station := range arena.AllianceStations {
+		assert.True(t, station.Bypass, id)
+	}
+}
+
+// The guide for a new field counts a rehearsal that was played to its end, and no other match.
+func TestRehearsalPlayedToItsEnd(t *testing.T) {
+	arena := setupTestArena(t)
+	automate(t, arena, "")
+	rehearsed := func() bool {
+		info, err := arena.Database.GetFieldInfo()
+		require.Nil(t, err)
+		return info.Guide.Rehearsed
+	}
+	require.Nil(t, arena.StartRehearsal())
+	arena.Update()
+	assert.True(t, arena.Rehearsing())
+	require.Nil(t, arena.AbortMatch())
+	assert.False(t, arena.Rehearsing())
+	assert.False(t, rehearsed(), "it was aborted")
+
+	require.Nil(t, arena.ResetMatch())
+	require.Nil(t, arena.StartRehearsal())
+	arena.Update()
+	arena.MatchStartTime = time.Now().Add(-time.Hour)
+	for range 20 {
+		arena.Update()
+	}
+	require.Equal(t, PostMatch, arena.MatchState)
+	assert.True(t, rehearsed())
 }

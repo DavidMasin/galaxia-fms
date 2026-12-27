@@ -1528,6 +1528,46 @@ paths:
               schema: {$ref: "#/components/schemas/DeviceMotion"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-kits:
+    get:
+      summary: The ready-made devices somebody can build
+      description: >
+        A kit's id is the kind that a device built from it has. galaxia-device-setup loads the board.
+      responses:
+        "200":
+          description: Every kit, by group
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kits]
+                properties:
+                  kits:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, group, summary, place, boards, volts, amps, parts, notes, withoutFms]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        group: {type: string}
+                        summary: {type: string}
+                        place: {type: string, description: "station, alliance or field; empty for anywhere"}
+                        boards: {type: array, items: {type: string}, description: The best one first}
+                        volts: {type: integer, description: The supply it needs besides the board's own; 0 for none}
+                        amps: {type: integer}
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            required: [name, optional]
+                            properties:
+                              name: {type: string}
+                              optional: {type: boolean}
+                        notes: {type: array, items: {type: string}, description: What to look out for}
+                        withoutFms: {type: string, description: What it does while the FMS is out of reach}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
   /api/v1/device-firmware:
     get:
       summary: The stored firmware files

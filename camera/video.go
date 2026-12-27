@@ -84,6 +84,12 @@ func (stream *videoStream) end() {
 	}
 }
 
+func (stream *videoStream) isOver() bool {
+	stream.mutex.Lock()
+	defer stream.mutex.Unlock()
+	return stream.ended
+}
+
 // readFrom cuts a fragmented MP4 into its start (up to the moov box) and pieces (each up to an mdat box) and sends them
 // on, until the video ends.
 func (stream *videoStream) readFrom(source io.Reader) error {
@@ -110,6 +116,9 @@ func (stream *videoStream) readFrom(source io.Reader) error {
 		}
 		if kind == "moov" && !started || kind == "mdat" && started {
 			started = true
+			if stream.isOver() {
+				return errors.New("this video is not wanted any more")
+			}
 			if stream.each != nil {
 				stream.each(piece)
 			}

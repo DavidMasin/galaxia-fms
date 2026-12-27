@@ -53,6 +53,11 @@ func TestAutomationPages(t *testing.T) {
 		map[string]any{"answers": map[string]string{"output": "box/lamp", "alliance": "red"}}, nil)
 	require.Equal(t, 200, code, answer)
 	assert.Len(t, answer["added"], 1)
+	code, answer = web.postJson(t, "/setup/automation/templates/last-seconds",
+		map[string]any{"answers": map[string]any{"output": "box/lamp", "seconds": 5}}, nil)
+	require.Equal(t, 200, code, answer)
+	code, _ = web.postJson(t, "/setup/automation/delete/automation", map[string]any{"previous": "last-seconds"}, nil)
+	require.Equal(t, 200, code)
 	code, answer = web.postJson(t, "/setup/automation/save", map[string]any{"automation": map[string]any{
 		"name": "Horn", "when": map[string]any{"event": "match.start"},
 		"steps": []any{map[string]any{"output": "box/lamp", "level": "1", "for": 2}},

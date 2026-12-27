@@ -36,6 +36,7 @@ class Env:
         self.clock = Clock()
         # The system clock is deliberately wrong, so tests notice if field/clock is not used once it arrives.
         self.wall = lambda: 1_600_000_000.0 + self.clock.seconds
+        self.fms_alive = True
 
     def device(self, device_id="beam-red-1", name="Red goal beam break", **kwargs):
         kwargs.setdefault("board", "test-board")
@@ -55,8 +56,12 @@ class Env:
         elapsed = 0
         while elapsed < ms:
             delta = min(tick, ms - elapsed)
+            second = self.clock.ms // 1000
             self.clock.advance_ms(delta)
             elapsed += delta
+            if self.fms_alive and self.clock.ms // 1000 != second:
+                # The FMS speaks every second. Without a time, so that tests choose what the field clock says.
+                self.broker.publish("galaxia/v1/field/clock", b"{}")
             self.broker.pump()
             dev.loop()
             self.broker.pump()

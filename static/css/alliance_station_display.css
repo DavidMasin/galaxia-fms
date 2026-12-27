@@ -10,7 +10,8 @@ html {
 }
 body {
   background-color: #000;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
 }
 body[data-mode=logo] {
@@ -155,12 +156,14 @@ body[data-position=middle] #inMatch #phaseName {
   height: 200px;
   line-height: 200px;
   text-align: center;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 120px;
   color: #fff;
 }
 #preMatch .databar#disabled {
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   display: none;
 }
 #preMatch sub {
@@ -188,6 +191,7 @@ body[data-position=middle] #inMatch #phaseName {
   right: 0;
   margin: 0 auto;
   text-align: center;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 50px;
 }

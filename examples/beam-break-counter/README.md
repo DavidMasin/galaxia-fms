@@ -3,6 +3,8 @@
 An infrared beam across a goal opening. Every ball that breaks it adds to the alliance's score. The board counts
 the breaks in an interrupt and sends a running total, so a lost message or a Wi-Fi hiccup loses no ball.
 
+Without programming: the ready-made device "Goal counter" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

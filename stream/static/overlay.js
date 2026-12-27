@@ -43,7 +43,7 @@ function drawGraph(canvas, tile) {
   if (tile.max > tile.min) [low, high] = [tile.min, tile.max];
   if (high - low < 1e-9) [low, high] = [low - 1, high + 1];
   const context = canvas.getContext("2d");
-  context.strokeStyle = "#f2b632";
+  context.strokeStyle = "#2999ba";
   context.lineWidth = 5;
   context.lineJoin = "round";
   context.beginPath();

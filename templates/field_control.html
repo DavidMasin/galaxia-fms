@@ -10,6 +10,7 @@ robots: those are on Match Play, the stations and the field itself.
     <h3 class="mb-0 me-auto">Field control</h3>
     <span id="matchName" class="text-secondary"></span>
     <span id="matchState" class="badge text-bg-secondary"></span>
+    <a class="d-none" id="setUp" href="/setup/automation">Set up automations</a>
   </div>
   <div id="messages"></div>
   <div id="feedStatus" class="alert alert-danger py-2 d-none">No connection to the FMS. Nothing here works until it is
@@ -40,7 +41,10 @@ robots: those are on Match Play, the stations and the field itself.
   </section>
 
   <section class="card card-body mb-3">
-    <h5>People on the field</h5>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="mb-0 me-auto">People on the field</h5>
+      <span id="fieldState" class="badge text-bg-secondary" role="status">Not known</span>
+    </div>
     <div class="touch-grid">
       <button type="button" class="btn btn-secondary btn-touch may-run signal" data-signal="volunteers">Call
         volunteers</button>
@@ -55,9 +59,8 @@ robots: those are on Match Play, the stations and the field itself.
     <h5>Everything</h5>
     <div class="touch-grid">
       <button type="button" class="btn btn-secondary btn-touch" id="pauseAll"></button>
-      <button type="button" class="btn btn-secondary btn-touch" id="outputsOff"></button>
       <button type="button" class="btn btn-secondary btn-touch d-none" id="rehearse">Rehearse without robots</button>
-      <a class="btn btn-secondary btn-touch d-none" id="setUp" href="/setup/automation">Set up automations</a>
+      <button type="button" class="btn btn-touch outputs-off" id="outputsOff"></button>
     </div>
   </section>
 

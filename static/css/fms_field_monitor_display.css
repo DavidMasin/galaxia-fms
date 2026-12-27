@@ -8,7 +8,7 @@ html {
 }
 body {
   height: 100%;
-  font-family: Arial, sans-serif;
+  font-family: var(--gx-font);
   color: #333;
   background-color: #f4f5f7; /* Light grey background */
   display: flex;
@@ -323,13 +323,13 @@ body {
 }
 
 .fms-stat-sub {
-  font-size: 0.6vw;
-  color: #888;
+  font-size: 0.75vw;
+  color: #666;
   font-weight: normal;
 }
 
 .fms-stat-label {
-  font-size: 0.6vw;
+  font-size: 0.75vw;
   color: #555;
   font-weight: bold;
   text-transform: uppercase;

@@ -66,6 +66,7 @@ func states(receiver *Receiver) string {
 func TestPhone(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "field-pc")
 	phones := &Phones{receiver: receiver, key: "secret", videos: map[string]*phoneVideo{}}
 	key := "secret"
 	post := func(from, path, contentType string, body []byte) *httptest.ResponseRecorder {

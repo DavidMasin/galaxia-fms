@@ -4,6 +4,8 @@ A roller-lever limit switch under a scoring platform. While a robot holds the pl
 and a timer element of the game runs; it stops when the robot leaves. The same wiring works for any "is something
 there" switch: a gate, a door, a lever.
 
+Without programming: the ready-made device "Switches and touch sensors" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

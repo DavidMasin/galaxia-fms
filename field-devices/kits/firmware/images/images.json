@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "sources": "c090a64264147329c000c3503bdbf97d01180e59fb4e7b2b0775441784d7281a",
+  "files": [
+    {
+      "name": "bootloader.bin",
+      "offset": 4096,
+      "size": 23520,
+      "sha256": "f7ec7b7d9026e12dd3616bf79cee0e78974a2605afbc2863fcfb0ac9aeb159d4"
+    },
+    {
+      "name": "partitions.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "0a8b5720e7b77ff11f1462458c3a509dee79224e5279898f26d6a2e3ae0517b7"
+    },
+    {
+      "name": "boot_app0.bin",
+      "offset": 57344,
+      "size": 8192,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+    },
+    {
+      "name": "firmware.bin",
+      "offset": 65536,
+      "size": 1352752,
+      "sha256": "371f93e89033e5b03e2bdaa4400b8eea67912bff6ea042f796dbaf0321e517c2"
+    }
+  ]
+}

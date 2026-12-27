@@ -134,12 +134,20 @@ func (web *Web) fillUsersPage(page *usersPage) error {
 
 // usersError shows the page again with an error.
 func (web *Web) usersError(w http.ResponseWriter, r *http.Request, err error) {
+	if fromSetupGuide(r) {
+		web.renderSetupGuide(w, r, "", err)
+		return
+	}
 	web.renderUsers(w, r, usersPage{ErrorMessage: err.Error()}, http.StatusBadRequest)
 }
 
 // usersDone goes back to the page with a message, so that reloading it does not repeat the change.
 func usersDone(w http.ResponseWriter, r *http.Request, message string) {
-	http.Redirect(w, r, "/setup/users?message="+url.QueryEscape(message), http.StatusSeeOther)
+	page := "/setup/users"
+	if fromSetupGuide(r) {
+		page = setupGuidePath
+	}
+	http.Redirect(w, r, page+"?message="+url.QueryEscape(message), http.StatusSeeOther)
 }
 
 // accessFromForm reads the role, team and extra permissions of a form into an account or an invite.

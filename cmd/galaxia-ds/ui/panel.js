@@ -34,7 +34,7 @@ async function refresh() {
     const data = await (await fetch("/api/panel")).json();
     const station = document.getElementById("station");
     station.textContent = data.station;
-    station.style.setProperty("--c", data.station.startsWith("R") ? "#ef4444" : "#3b82f6");
+    station.style.setProperty("--c", data.station.startsWith("R") ? "var(--alliance-red)" : "var(--alliance-blue)");
     const route = document.getElementById("route");
     route.className = "route " + data.panel.route;
     document.getElementById("route-text").textContent = data.panel.connected && data.panel.approved &&

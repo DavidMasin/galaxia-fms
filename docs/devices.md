@@ -409,7 +409,7 @@ The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/set
 while any fault is latched, with a button that clears the faults of devices that are back.
 
 Field actions (added):
-- `commit` does what Commit & Post does, including loading the next match.
+- `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
 
@@ -423,6 +423,10 @@ whatever is set up here can be refined there.
 **Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
 place, choose what each part does, then try each part. Nothing is let in by itself. A device that has just been let in
 does nothing until one of its parts has a job.
+
+For **a new, empty board** the guide lists the ready-made devices of [field-devices/kits](../field-devices/kits/README.md)
+with what they need. `galaxia-device-setup` then loads the board, on the computer it is plugged into. Such a board names
+its place and jobs, so the guide has them chosen already.
 
 **Jobs** say what one input or output is for. The choice depends on the type of the channel and on the game: only the
 elements that devices may change are offered.
@@ -546,7 +550,7 @@ robot-scope elements. An `analog` binding may set `threshold` (and `hysteresis`)
 | `field_stop` | Aborts the match and holds every robot disabled, like the field E-stop |
 | `field_reset` | Signals field reset (the "field is safe to enter" lights) |
 | `volunteers` | Signals volunteers to the field |
-| `commit` | Commits and posts the score, as the Commit & Post button does |
+| `commit` | Commits and posts the score, as the **Commit and post** button does |
 | `next_match` | Loads the next match, if the current one is committed |
 
 Field actions fire on the input's active edge. `estop`, `astop` and `field_stop` are held while the input is

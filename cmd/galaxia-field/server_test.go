@@ -174,3 +174,68 @@ func TestRadioTab(t *testing.T) {
 	// Galaxia is not running in normal mode.
 	assert.Equal(t, http.StatusBadGateway, send("POST", "/api/radio/galaxia", "").Code)
 }
+
+func TestChangingTheFieldFromAnotherComputerTakesASignIn(t *testing.T) {
+	s := testServer(t)
+	s.profile.Fms.Url = "http://127.0.0.1:1"
+	handler := s.routes()
+	const other = "10.0.100.20:5000"
+	for _, path := range []string{"/api/mode", "/api/cancel", "/api/confirm", "/api/dismiss", "/api/undo", "/api/timer"} {
+		assert.Equal(t, http.StatusForbidden, request(handler, "POST", path, other, "10.0.100.5:8770", nil), path)
+		assert.Equal(t, http.StatusForbidden, request(handler, "POST", path, other, "localhost:8770", nil), path)
+	}
+	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/mode", "127.0.0.1:5000", "localhost:8770", nil))
+	for _, path := range []string{"/api/network", "/api/health", "/api/preflight/fms"} {
+		assert.Equal(t, http.StatusForbidden, request(handler, "GET", path, other, "10.0.100.5:8770", nil), path)
+	}
+	// A stop panel joins, and every computer watches, without one.
+	assert.NotEqual(t, http.StatusForbidden, request(handler, "POST", "/api/ds/join", other, "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/state", other, "10.0.100.5:8770", nil))
+}
+
+// Galaxia on this computer takes the setup for a backup and puts one back; nobody else can.
+func TestBackupAndRestore(t *testing.T) {
+	s := testServer(t)
+	s.profile.FieldName, s.profile.Switch.Password = "Tent", "hush"
+	assert.Nil(t, s.profile.Save())
+	handler := s.routes()
+	call := func(method, path, body string) (int, string) {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.RemoteAddr, r.Host = "127.0.0.1:5000", "localhost:8770"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	for _, path := range []string{"GET /api/backup", "POST /api/restore"} {
+		method, path, _ := strings.Cut(path, " ")
+		assert.Equal(t, 403, request(handler, method, path, "10.0.100.20:5000", "10.0.100.5:8770", nil))
+		assert.Equal(t, 403, request(handler, method, path, "127.0.0.1:5000", "evil.example:8770", nil))
+	}
+	code, backup := call("GET", "/api/backup", "")
+	assert.Equal(t, 200, code)
+
+	s.profile.FieldName, s.profile.Switch.Password = "School", "other"
+	assert.Nil(t, s.profile.Save())
+	code, _ = call("POST", "/api/restore?check=true", backup)
+	assert.Equal(t, 200, code)
+	assert.Equal(t, "School", s.profile.FieldName)
+	code, _ = call("POST", "/api/restore", `{"profile":"modes: {}"}`)
+	assert.Equal(t, 422, code)
+	assert.Equal(t, "School", s.profile.FieldName)
+
+	code, body := call("POST", "/api/restore", backup)
+	assert.Equal(t, 200, code, body)
+	assert.Equal(t, "Tent", s.profile.FieldName)
+	assert.Equal(t, "hush", s.profile.Switch.Password)
+	copies, _ := filepath.Glob(strings.TrimSuffix(s.profile.Path(), ".yaml") + "-before-restore-*.yaml")
+	if assert.Len(t, copies, 1) {
+		kept, _ := os.ReadFile(copies[0])
+		assert.Contains(t, string(kept), "School")
+	}
+
+	// Not under a mode change, whose steps were planned from the setup as it was.
+	assert.Nil(t, s.controller.Start("fms"))
+	code, _ = call("POST", "/api/restore", backup)
+	assert.Equal(t, 409, code)
+	s.controller.Cancel()
+}

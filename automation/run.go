@@ -168,10 +168,8 @@ func (t *tick) takeFieldEvents() {
 	)
 	e.started, e.stop = true, t.info.Stop
 	e.fieldReset, e.volunteers = t.snapshot.FieldReset, t.snapshot.Volunteers
-	for _, event := range t.events {
-		if event == EventMatchLoaded || event == device.EventMatchEnd || event == device.EventMatchAbort {
-			clear(e.ignored)
-		}
+	if newMatch(t.events) {
+		clear(e.ignored)
 	}
 }
 
@@ -199,6 +197,14 @@ func (t *tick) eval(expr *expression, own string) (value any, known bool, err er
 func (t *tick) isTrue(expr *expression, own string) bool {
 	value, known, _ := t.eval(expr, own)
 	return known && rules.Truthy(value)
+}
+
+// whyNot says why a condition is not true: that it is false, or that it cannot be answered now.
+func (t *tick) whyNot(expr *expression, own, text string) string {
+	if _, known, err := t.eval(expr, own); !known && err != nil {
+		return err.Error()
+	}
+	return "this is not true: " + t.engine.words.Expression(text)
 }
 
 // triggered reports why an automation starts now, or "".
@@ -335,9 +341,9 @@ func (t *tick) start(state *ruleState, cause string, person, asked bool) {
 	case state.run != nil && def.Again == AgainIgnore:
 		refuse("it is still running")
 	case state.rule.when != nil && !t.isTrue(state.rule.when, def.Alliance):
-		refuse("this is not true: " + def.If)
+		refuse(t.whyNot(state.rule.when, def.Alliance, def.If))
 	case state.rule.while != nil && !t.isTrue(state.rule.while, def.Alliance):
-		refuse("this is not true: " + def.While)
+		refuse(t.whyNot(state.rule.while, def.Alliance, def.While))
 	default:
 		if state.run != nil {
 			e.end(state, LogEnded, "it was started again")
@@ -634,6 +640,11 @@ func (t *tick) runChecks() {
 			continue
 		}
 		status := CheckStatus{ID: def.ID, Name: def.Title(), OnlyWarn: def.OnlyWarn, Ignored: e.ignored[def.ID]}
+		if compiled.that == nil {
+			status.Problem = def.Title() + ": this check has a mistake to correct (Setup > Automation)"
+			checks = append(checks, status)
+			continue
+		}
 		value, known, err := t.eval(compiled.that, "")
 		status.OK = known && rules.Truthy(value)
 		if !status.OK {
@@ -647,5 +658,5 @@ func (t *tick) runChecks() {
 		}
 		checks = append(checks, status)
 	}
-	e.checks = checks
+	e.checks = append(checks, e.lostChecks()...)
 }

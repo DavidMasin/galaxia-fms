@@ -3441,6 +3441,31 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
 
+## 2026-12-26, evening: two tests that failed by chance
+
+Two of the day's failed runs on main were tests, not the program. `TestSerialDevice` went on once the board was
+online, a moment before its manifest was taken, so the lamp had no channel yet and its line never came; and its wait
+began again with every clock line, so it hung for ten minutes instead of failing. It now waits for the manifest and has
+one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
+
+**Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+
+## 2026-12-26: Ready-made field devices
+
+David asked for electronics that are easy to add to the field. `field-devices/kits/` has 22 devices (stops, lights, clocks,
+sensors, a horn, gates), each with a parts list, a wiring drawing and mostly a printable case. One firmware runs on all of
+them; `cmd/galaxia-device-setup` loads it over USB, gives the board its job and tries it, also without hardware.
+
+The three SDKs (now 0.2.0) switch outputs off when the FMS is gone. Before, a relay stayed on when the FMS closed.
+
+**Decided for David:** one firmware rather than one for each device; only the original ESP32 (DevKit) and the WT32-ETH01;
+settings change only over USB or on the board's own page; both stops have two contacts; a servo stays where it is without the
+FMS; nothing loud or moving at the start.
+**Checked:** the firmware on a simulated ESP32 against a real FMS, loading through the simulated chip's boot loader, the page
+in a browser.
+**Not checked:** any real board, Wi-Fi, network cable, LEDs, displays, sensors, motors, the cases. The list is in
+`field-devices/kits/README.md`. The firmware image in `firmware/images` adds 0.9 MB each time it is built again.
+
 ## 2026-12-26, night: field electronics are easy to add
 
 David asked for this, thinking of every feature he might need. The new page **Setup → Field electronics** adds a device
@@ -3485,6 +3510,37 @@ have to be told to trust each field.
 **Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
 from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
 
+## 2026-12-26, night: the guide shows the ready-made devices
+
+**Setup → Field electronics → Add a device → A new, empty board** lists the devices of `field-devices/kits` with what each
+needs, and opens `galaxia-device-setup` at the chosen one. `GET /api/v1/device-kits` gives the same to the iPhone app.
+**Checked** in Chromium at desktop and phone size. **Not checked:** a real board loaded this way.
+
+## 2026-12-26: Signing in on the field's Wi-Fi, and a way to the robot
+
+David asked that every device can technically reach every device, that people log in with their account to get
+permissions, for a way to reach the robot (10.59.87.x) while on 10.0.100.x, and that joining the Wi-Fi leads to a login
+page with a "Just use Wifi" button. [docs/access.md](docs/access.md) explains it, with what cannot be enforced.
+
+**Decided:**
+- All of it is in the field app and off until switched on. Nothing on the switch, the router or the robot changes.
+- The robot is reached through a relay inside the app, never by routing in Windows, and only in normal mode with no
+  match running. Driving does not pass.
+- Programs that insist on 10.59.87.2 use a WireGuard key made on the page. WireGuard and gVisor's TCP stack are new
+  dependencies; the field app grows by a few megabytes.
+- SSH to the robot is a permission of its own, which only admins have at first.
+- Changing the field from another computer now takes a sign-in, a computer allowed by name, or the field key. Without a
+  key, any computer could do it before. A driver station computer that does so today has to be allowed once.
+- After the security review: a browser proves who may change the field with its own sign-in and not its address, the
+  Network and Health tabs take a sign-in from another computer, and field devices that come later are not sent to the page.
+- A device's sign-in never gives it a role on Galaxia's pages; the browser that signed in gets that.
+
+**Checked:** all tests, the race detector on the field app, and the app with the real FMS between Linux network
+namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in in Chromium, Wi-Fi only, the robot both
+ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
+and everything switched off again.
+**Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.
+
 ## 2026-12-26: The field works by itself
 
 David asked to get "everything sorted out about the field automation". Setup → Automation sets up what lights, sounds,
@@ -3493,8 +3549,9 @@ sensors and moving parts do; Run → Field Control is for the person beside the 
 
 **Decided:**
 - An automation cannot start a match, press the start button, commit a score or let locked parts move. Only a person can.
-- A failing field check keeps a match from starting and can be ignored for that match. If the automations themselves
-  break, no check holds a match back.
+- A failing field check keeps a match from starting and can be ignored for that match. If the checks themselves cannot
+  run, that holds a match back in the same way, rather than letting it start with the gate open.
+- In a rehearsal no station can be taken out of bypass, so no robot is enabled by a click.
 - Moving parts and checks belong to the field and count in every game; automations belong to their game.
 - A part on a board that does not turn itself off without the FMS moves only while a person holds its button.
 - The dry run takes the engine's own code with virtual devices, so that what it shows is what will happen.
@@ -3508,6 +3565,137 @@ pointer events: use `originalEvent`.
 **Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
 gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
 real tablet, and the start conditions with real robots.
+## 2026-12-26: New logos and icons, after the team's own logo
+
+David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
+now a planet drawn as one ring, cut by a tilted orbit, in ink, white and the team's blue (#2999BA, the average of the blue in
+the logo on the team's GitHub account). Each program keeps the orbit and has something else in the planet's place: a
+radio mast (field app), a joystick (driver station), a camera and a play sign. Pictures of 40 pixels and less are drawn
+bolder, and only the FMS keeps the orbit there. Its letters start at 64 pixels.
+
+- `tools/brand/shapes.py` holds the shapes and `make_logos.py` draws everything: the `.ico` files, `icon.svg` of each
+  program, the logos in `static/img`, the favicon, the phone app's icons. It needs no Windows font any more: Rubik
+  (free licence) is beside it.
+- `galaxia-camera.exe` and `galaxia-stream.exe` have an icon, name and version too, and their pages a favicon.
+- The favicon, the tablet icon and the picture that closes over the audience display were still Cheesy Arena's.
+- The logo display is black, so it shows `galaxia-logo.svg`, in white; the dark logo could not be seen there.
+
+**Decided:** the letters are on the FMS's icon on the computer as well as on the phone. The team's lettering, number and
+dedication are not used: this is the program's mark, not the team's.
+**Checked:** each icon at 16 to 256 pixels on white, dark and grey; the logo, alliance station and audience displays in Chromium.
+**Not checked:** the icons in Windows' own taskbar and Explorer.
+
+## 2026-12-26, evening: A new look for the FMS pages
+
+David asked for a better UI, with team 5987's look as inspiration. `static/css/tokens.css` holds the colours, type and
+sizes (`--gx-*`), `static/css/galaxia.css` turns them into Bootstrap's buttons, tables and forms, and every page and
+display uses them. A page written with plain Bootstrap classes gets the look by itself.
+
+**Decided:** blue is what can be pressed or is open; solid red is only for stopping robots or a match; a state always has a
+word, never colour alone. One main button on a page. The menus are grouped and their names shorter; no page was dropped.
+On Match Play the clock and the scores are on top with Start, Commit and Abort under them, always in the same place, and
+one line says why a match can't start. The font is Rubik (SIL Open Font License) in place of Futura, also in the bracket.
+The chroma-key green, the audience overlay's layout and the referee panel's button places are as they were.
+
+**Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
+simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
+**Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+## 2026-12-26: One look for the field, driver station, camera and stream programs
+
+David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now
+share the colours, sizes and font in `look/`, the same as the FMS's own screens: flat, one blue for what can be pressed or
+is chosen, red and blue only for alliances, and every state with a word beside its colour. Only the look changed; what the
+buttons do did not.
+
+**Decided:** the modes have no colours of their own any more: the one in use is marked "In use now". Drawn icons (Lucide)
+stand in place of the emoji. The programs stay dark only. Solid red is only for a stop. A stop that does nothing now is grey
+and dashed, with the reason, on the stop panel and on the driver station app's page; on the page it can still be pressed, and
+the app then tries. "Go live" is the main button and "End stream" a red outline. The stream's overlay went from amber to the
+same blue. It does not load `look/tokens.css`, as `color-scheme` there would make the FMS's display opaque in OBS.
+**Checked** in Chromium with the simulated field and cameras: every tab, a whole switch to FMS mode, and both stops accepted
+by a running Galaxia FMS.
+The Access tab and the sign-in page on the Wi-Fi have the look too; the sign-in page brings the font itself.
+**Not checked:** Windows, where the title bar should now be dark too; a real robot; OBS with the new overlay; the follow
+program's own pages, which are not restyled. The pictures in `docs/` still show the old look.
+
+## 2026-12-26, night: Setting up a new field step by step
+
+Accounts, devices, automations and the rehearsal each had a page of their own, and nothing said where a new field starts.
+Setup → Set up step by step (`web/setup_guide.go`) is the path through them; [docs/new-field.md](docs/new-field.md)
+explains it. It adds no other feature: each step ends on the page that was there already.
+
+**Decided:**
+- The guide reads from the field what is done, and keeps only what it cannot see: that the name was confirmed, that a
+  rehearsal ran to its end, which steps were left out, and whether the home page still offers it.
+- A step can be left out, so that a missing phone or board does not hold up the rest.
+- Suggested automations never use an output that moves something or a safety channel.
+- HTTPS is a pull request of its own (181). The guide shows the check code of its certificate once that is in, and says
+  until then that sign-ins can be read on the Wi-Fi.
+
+**Checked** in Chromium, from an empty database to the end of a rehearsal, with a simulated stack light; and with 181 merged
+in, a sign-in over HTTPS as the app does it. **Not checked:** a real phone, a real board, a real field.
+
+## 2026-12-26, night: The whole field in one file
+
+Setup → Back up and move makes a file with the accounts, devices, bindings, lights, automations, settings, changed games
+and the field app's setup, and restores it on another computer. [docs/backup.md](docs/backup.md) explains it. The new
+package is `backup`; `fieldctl/backup.go` has the field app's part.
+
+**Decided:**
+- Passwords travel only in a file with a password of its own, locked with it. Tokens, sign-ins, invites and keys never do,
+  so phones join again. The camera computers' keys do not travel either: the FMS has none of them.
+- The new computer keeps its own field id. What is added to `model.FieldInfo` later travels by itself, unless it is named in
+  `notInRecord`; a new setting with Password, Secret or Key in its name is locked by itself.
+- A restore replaces and does not mix, part by part, in a copy of the database that is swapped in when all of it went in.
+- What was there is copied first, unlocked, on the same computer. Without it, going back would need every password again.
+  The newest five are kept, and an upload with passwords in the open is refused.
+- The page says which accounts get more rights and what opens to everybody, as a backup may come from somebody else.
+
+**Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
+the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
+real field, Windows, a real switch or radio after a restore, and phones joining again.
+## 2026-12-26, night: Each camera computer has a key
+
+Until now the receiver took `/picture`, `/video` and `/computer` from every private address: any device on the field's
+network could send pictures under a camera's name while the real one's computer was off, or under a new name at any time. Now
+each computer signs what it sends with a key of its own (Ed25519, `camera/keys.go`), and a person lets it in once on the cameras page.
+
+**Decided, for David to confirm:** a key for each computer and not one shared key, so that one can be taken back without
+touching the others and no secret has to be typed or sent. A person presses *Let it in*, as a computer that lets itself in would let a
+stranger in too. Cameras from before go on without a key until their computer is let in with one; also those of the first
+program, which left only its `status.json`.
+**No clocks:** a Raspberry Pi can start with a wrong one, so what is signed has a word of the receiver's in it that changes
+every five minutes, and a number that counts once.
+**Left:** a video is signed at its start only. Pictures still travel unencrypted.
+
+**Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
+receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
+**Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.
+## 2026-12-26, night: a rehearsal of a whole evening
+
+`go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
+devices, a moving stage, automations, driver stations and signed-in people using the app's API. Devices drop out, every
+stop is pressed, and the FMS is ended by force and started again. It lists what does not work.
+
+**Found,** both in the automations and fixed there: "Rehearse on the real field" could not start while the start button is
+required, and an automation started just after its device came back gave a wrong reason for refusing.
+**Added after a fault it had missed:** for a moment after the automations were loaded anew, a match could start with the
+field gate open. The rehearsal now tries to start one all the time while automations are saved, the game is changed and
+the FMS is started again. Against the FMS without the fix, each of the three fails.
+**Checked:** 177 of 177 things are right with the night's pull requests together. An earlier run under the race detector,
+without that part, found no data race.
+**Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
+**Not checked:** real devices, a real robot, the pages in a browser.
+## 2026-12-26: Adding teams does not wait for the internet
+
+Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
+seconds with slow internet. The numbers are now stored at once and `web/team_info.go` fetches the names afterwards,
+trying again (after 5 seconds, then up to 2 minutes apart) until it works. The page says what it is waiting for and shows
+the names as they come. Teams without a name are looked up again when the FMS starts.
+
+**Decided:** a fetched detail only fills in what is empty, so what somebody typed meanwhile stays. Numbers already in the
+list are skipped instead of stopping the rest. **Refresh Team Data from TBA** still waits and overwrites, as it did.
+
 
 ## 2026-12-26: The iPhone app
 
@@ -3534,15 +3722,6 @@ of what it does and what stays on the field's computer.
 simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, automations with
 virtual devices, pretend cameras, and an FMS that goes away during a match. **Not checked:** a real iPhone, the real
 field, a real robot, a real camera.
-
-## 2026-12-26, evening: two tests that failed by chance
-
-Two of the day's failed runs on main were tests, not the program. `TestSerialDevice` went on once the board was
-online, a moment before its manifest was taken, so the lamp had no channel yet and its line never came; and its wait
-began again with every clock line, so it hung for ten minutes instead of failing. It now waits for the manifest and has
-one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
-
-**Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
 
 ## 2026-12-26, night: encrypted sign-in
 

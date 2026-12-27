@@ -345,4 +345,7 @@ func (arena *Arena) endMatch(aborted bool) {
 	}
 	arena.Bus.Publish(eventType, map[string]any{"matchTime": arena.matchEndTimeSec})
 	arena.recordDeviceEvent(deviceEvent)
+	if arena.rehearsing && !aborted {
+		arena.noteRehearsal()
+	}
 }

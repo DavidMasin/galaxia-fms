@@ -667,6 +667,7 @@ func (arena *Arena) publishMatchLoaded() {
 func (arena *Arena) StartMatch() error {
 	err := arena.checkCanStartMatch()
 	if err == nil {
+		arena.rehearsing = false
 		arena.startCountdown()
 	}
 	return err
@@ -1588,6 +1589,9 @@ func (arena *Arena) handlePlcInputOutput() {
 func (arena *Arena) ToggleBypass(station string) error {
 	if _, ok := arena.AllianceStations[station]; !ok {
 		return fmt.Errorf("Invalid alliance station '%s'.", station)
+	}
+	if arena.Rehearsing() {
+		return fmt.Errorf("this is a rehearsal without robots: abort it to use a robot")
 	}
 	arena.AllianceStations[station].Bypass = !arena.AllianceStations[station].Bypass
 	arena.ArenaStatusNotifier.Notify()

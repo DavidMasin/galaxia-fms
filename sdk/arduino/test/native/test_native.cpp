@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "GalaxiaGuard.h"
 #include "GalaxiaJson.h"
 #include "GalaxiaLed.h"
 #include "GalaxiaSchedule.h"
@@ -195,6 +196,35 @@ static void testRenderBasics() {
   CHECK(pixel.r == 128 && pixel.g == 64);
 }
 
+static void testOutputLimits() {
+  // Without limits an output stays as it was asked to be.
+  galaxia::OutputLimits lamp;
+  CHECK(lamp.ask(true, 0, 0) && !lamp.expired(1000000000));
+
+  // A command with a time to live runs out, and a repeated one keeps the output on.
+  galaxia::OutputLimits motor;
+  motor.moving = true;
+  CHECK(motor.ask(true, 1000, 0) && !motor.expired(900));
+  CHECK(motor.ask(true, 1000, 900) && !motor.expired(1800));
+  CHECK(motor.expired(1900) && motor.cut(1900) && !motor.cut(1901));
+
+  // The longest time counts from the start, however often the FMS asks, and then the output must rest.
+  galaxia::OutputLimits horn;
+  horn.maxOnMs = 2000;
+  horn.minOffMs = 500;
+  for (uint32_t t = 0; t < 2000; t += 250) CHECK(horn.ask(true, 0, t) && !horn.expired(t));
+  CHECK(horn.expired(2000) && horn.cut(2000));
+  horn.ask(false, 0, 2100);
+  CHECK(!horn.ask(true, 0, 2200));
+  horn.ask(false, 0, 2300);
+  CHECK(horn.ask(true, 0, 2600));
+
+  // The millisecond counter starts again after 49 days.
+  galaxia::OutputLimits late;
+  late.maxOnMs = 1000;
+  CHECK(late.ask(true, 0, 0xFFFFFF00u) && !late.expired(0x00000010u) && late.expired(0xFFFFFF00u + 1000u));
+}
+
 int main(int argc, char** argv) {
   if (argc < 2) {
     fprintf(stderr, "usage: test_native <path to led_cases.json>\n");
@@ -205,6 +235,7 @@ int main(int argc, char** argv) {
   testSchedule();
   testClock();
   testRenderBasics();
+  testOutputLimits();
   testSharedCases(argv[1]);
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

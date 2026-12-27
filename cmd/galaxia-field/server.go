@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
@@ -54,23 +55,26 @@ func (s *server) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", s.stateHandler)
 	mux.HandleFunc("GET /api/events", s.eventsHandler)
-	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))
-	mux.HandleFunc("POST /api/cancel", s.guard(s.cancelHandler))
-	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
-	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
+	mux.HandleFunc("POST /api/mode", s.control(s.modeHandler))
+	mux.HandleFunc("POST /api/cancel", s.control(s.cancelHandler))
+	mux.HandleFunc("POST /api/confirm", s.control(s.confirmHandler))
+	mux.HandleFunc("POST /api/dismiss", s.control(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
-	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
-	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
-	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("POST /api/timer", s.control(s.timerPostHandler))
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
+	mux.HandleFunc("GET /api/backup", s.local(s.backupHandler))
+	mux.HandleFunc("POST /api/restore", s.local(s.restoreHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
 	mux.HandleFunc("POST /api/switch/identify", s.local(s.identifyHandler))
 	mux.HandleFunc("GET /api/radio", s.local(s.radioSetupHandler))
@@ -83,8 +87,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
-	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
-	mux.HandleFunc("GET /api/health", s.guard(s.healthHandler))
+	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
@@ -96,6 +100,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -152,6 +158,24 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
+// the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
+func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
+	return s.guard(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
+		// With a key, guard has asked for it.
+		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
+			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote,
+			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
+			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
+				"account that may, or allow this computer on the field computer: field app, Access")
+			return
+		}
+		handler(w, r)
+	})
+}
+
 // local keeps the setup, which holds passwords, to this computer.
 func (s *server) local(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +210,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
+		s.controller.Access.Close()
 		quit(0)
 	}()
 }
@@ -454,6 +479,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.Access = s.profile.AccessSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":
@@ -486,6 +512,59 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	go s.controller.Refresh(context.Background())
 	writeJson(w, http.StatusOK, map[string]bool{"saved": true})
+}
+
+// backupHandler gives Galaxia, on this computer, the app's part of a field backup, passwords included: Galaxia locks
+// them or leaves them out. ?whole=true is for the copy Galaxia keeps on this computer before it restores one.
+func (s *server) backupHandler(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	backup, err := s.profile.Backup(r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJson(w, http.StatusOK, backup)
+}
+
+// restoreHandler puts the app's part of a field backup in place of the setup, whose file is copied first. It changes
+// nothing on the radio or the switch: the next change of mode does. ?check=true only says what would be wrong.
+func (s *server) restoreHandler(w http.ResponseWriter, r *http.Request) {
+	var backup fieldctl.ProfileBackup
+	if err := readJson(r, &backup); err != nil {
+		writeError(w, http.StatusBadRequest, "the backup does not read")
+		return
+	}
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: restore the backup once it has finished")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	restored, err := s.profile.FromBackup(&backup, r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	answer := map[string]any{"fieldName": restored.FieldName, "missingFirmware": restored.MissingFirmware()}
+	if r.URL.Query().Get("check") == "true" {
+		writeJson(w, http.StatusOK, answer)
+		return
+	}
+	if _, err = s.profile.SaveCopy(time.Now()); err != nil {
+		writeError(w, http.StatusInternalServerError, "the setup could not be copied first: "+err.Error())
+		return
+	}
+	// Written first, so that a disk that refuses it leaves the app as it was.
+	if err = restored.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// In place, so that the controller and every handler see it.
+	*s.profile = *restored
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, answer)
 }
 
 // firmwareHandler keeps an uploaded firmware image in the firmware folder and points the mode at it.

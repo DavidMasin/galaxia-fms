@@ -52,6 +52,8 @@ type Web struct {
 	matchFlowBusy bool
 	// What the field proves itself with over HTTPS, set before the server starts; see https.go. Nil without HTTPS.
 	certificate *tls.Certificate
+	// Teams whose names are still to be fetched; see team_info.go.
+	teamInfo teamInfoFetcher
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -139,6 +141,8 @@ func (web *Web) ServeWebInterface(port int) {
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
 	web.renewFieldAppToken()
+	go web.announceField(context.Background(), port)
+	web.arena.Do(web.fetchMissingTeamInfo)
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.
@@ -169,7 +173,8 @@ func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		*model.EventSettings
 		NoAccounts bool
-	}{web.arena.EventSettings, !web.hasLogin()}
+		Guide      *setupGuide // What is left to set up, for those who can do it; nil if there is nothing.
+	}{web.arena.EventSettings, !web.hasLogin(), web.setupGuideForHome(r)}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -349,6 +354,8 @@ func (web *Web) newRoutes() *routeMux {
 	web.addUserRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addAuthRoutes(mux)
+	web.addSetupGuideRoutes(mux)
+	web.addBackupRoutes(mux)
 	return mux
 }
 

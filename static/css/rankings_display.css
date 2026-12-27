@@ -12,10 +12,9 @@ html {
 }
 body {
   height: 100%;
-  background: -moz-linear-gradient(top, #003375 1%, #3C679D 100%); /* FF3.6+ */
-  background: -webkit-linear-gradient(top, #003375 1%, #3C679D 100%); /* Chrome10+,Safari5.1+ */
-  background-repeat: no-repeat;
-  font-family: "FuturaLT";
+  background-color: var(--gx-ink);
+  font-family: var(--gx-font);
+  font-weight: 400;
 }
 #column {
   width: 80%;
@@ -26,12 +25,12 @@ body {
   padding: 20px 0px;
   line-height: 50px;
   font-size: 40px;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
-  text-transform: uppercase;
 }
 #standings {
-  border-radius: 10px;
+  border-radius: 16px;
   background-color: #fff;
   padding: 10px;
   height: 85%;
@@ -80,8 +79,8 @@ body {
 #earlyLateMessage {
   margin-top: 10px;
   font-size: 25px;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
   text-align: center;
-  text-transform: uppercase;
 }

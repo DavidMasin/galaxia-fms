@@ -17,10 +17,11 @@ import (
 // arenaAutomation is embedded in Arena, so that the engine is reached as arena.Automation.
 type arenaAutomation struct {
 	Automation *automation.Engine
+	rehearsing bool // The match that is running was started as a rehearsal: no robot is to be enabled in it.
 }
 
 // newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
-// shows goes on top of the lighting. It loads by itself once the first tick says which game is active.
+// shows goes on top of the lighting. applyAutomationDatabase loads it.
 func (arena *Arena) newAutomation() {
 	sounds := filepath.Join(model.BaseDir, "static", "audio")
 	arena.Automation = automation.NewEngine(automation.Options{
@@ -134,8 +135,12 @@ func (arena *Arena) StartRehearsal() error {
 		return fmt.Errorf("the driver stations control the robots, so the FMS cannot keep them still " +
 			"(Settings > Field)")
 	}
-	if err := arena.LoadTestMatch(); err != nil {
-		return err
+	// A test match that is loaded already is kept: loading it again would forget the press of the start button and the
+	// checks a person ignored, which the rehearsal was refused for.
+	if arena.MatchState != PreMatch || arena.CurrentMatch.Type != model.Test {
+		if err := arena.LoadTestMatch(); err != nil {
+			return err
+		}
 	}
 	for _, stationId := range fieldStationIdList() {
 		arena.AllianceStations[stationId].Bypass = true
@@ -144,5 +149,22 @@ func (arena *Arena) StartRehearsal() error {
 	if err := arena.StartMatch(); err != nil {
 		return fmt.Errorf("the test match is loaded, but: %w", err)
 	}
+	arena.rehearsing = true
 	return nil
+}
+
+// Rehearsing reports whether a match without robots is being played or counted down to.
+func (arena *Arena) Rehearsing() bool {
+	return arena.rehearsing && (arena.MatchState == Countdown || arena.MatchState == InMatch)
+}
+
+// noteRehearsal remembers for the guide for a new field that a rehearsal was played to its end.
+func (arena *Arena) noteRehearsal() {
+	info, err := arena.Database.GetFieldInfo()
+	if err == nil && !info.Guide.Rehearsed {
+		err = arena.Database.ChangeSetupGuide(func(guide *model.SetupGuide) { guide.Rehearsed = true })
+	}
+	if err != nil {
+		log.Printf("Failed to remember the rehearsal: %v", err)
+	}
 }

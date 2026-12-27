@@ -1,0 +1,12 @@
+title: Tag reader
+group: Scoring sensors
+summary: Reads the tag in a game piece or token and picks the matching option of the game.
+place: alliance
+boards: [devkit]
+parts:
+  - { t: tag, id: tag, name: Tag, job: read_option, pins: { devkit: [5, 22] } }
+case: node_base
+build:
+  - The tag has to be within about 3 cm, and flat to the reader. No metal close behind either.
+  - Hold a tag to it in the live test and copy its number. Then say what each tag means.
+without_fms: Nothing is read.

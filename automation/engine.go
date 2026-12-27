@@ -209,11 +209,17 @@ func (e *Engine) Reload(game *gamedef.Game) error {
 func (e *Engine) SetDatabase(db *model.Database, game *gamedef.Game) error {
 	e.storeMu.Lock()
 	defer e.storeMu.Unlock()
-	if db == e.db {
+	if db == e.db && e.loaded() {
 		return nil
 	}
 	e.db = db
 	return e.reload(game)
+}
+
+func (e *Engine) loaded() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.program != nil
 }
 
 // reload does what Reload says. The caller holds storeMu.
@@ -232,6 +238,9 @@ func (e *Engine) reload(game *gamedef.Game) error {
 		e.loadError = loadErr.Error()
 		// What is in force stays, the guards of the moving parts above all.
 		e.requested = configKey{game: game, profile: profile}
+		if e.program == nil {
+			e.checks = e.lostChecks()
+		}
 		return loadErr
 	}
 	e.use(config, configKey{game: game, profile: profile})
@@ -269,8 +278,34 @@ func (e *Engine) use(config *Config, key configKey) {
 			e.rules[compiled.def.ID] = &ruleState{rule: compiled}
 		}
 	}
-	e.checks = nil
+	e.checks = e.unlookedChecks(previous)
 	e.revision++
+}
+
+// unlookedChecks are the checks of a program that has just been put in force. Until the next tick works them out, a
+// check that did not change keeps its answer and any other counts as not in order: a match must not start in between as
+// if there were none. The caller holds mu.
+func (e *Engine) unlookedChecks(previous *program) []CheckStatus {
+	checks := make([]CheckStatus, 0, len(e.program.checks))
+	for _, current := range e.program.checks {
+		def := current.def
+		if def.Off {
+			continue
+		}
+		status := CheckStatus{
+			ID: def.ID, Name: def.Title(), Problem: def.Title() + ": not looked at yet", OnlyWarn: def.OnlyWarn,
+			Ignored: e.ignored[def.ID],
+		}
+		if previous != nil && slices.ContainsFunc(previous.checks, func(one *check) bool {
+			return reflect.DeepEqual(one.def, def)
+		}) {
+			if i := slices.IndexFunc(e.checks, func(one CheckStatus) bool { return one.ID == def.ID }); i >= 0 {
+				status = e.checks[i]
+			}
+		}
+		checks = append(checks, status)
+	}
+	return checks
 }
 
 func (e *Engine) environment(game *gamedef.Game) Environment {
@@ -340,7 +375,7 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 			}
 			clear(e.borrows)
 			clear(e.dirty)
-			e.checks, e.after = nil, nil
+			e.checks, e.after = e.lostChecks(), nil
 			after = nil
 		}
 	}()
@@ -352,6 +387,10 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 	}
 	e.takeEventsLocked()
 	if e.broken != "" {
+		if newMatch(snapshot.Events) {
+			clear(e.ignored)
+		}
+		e.checks = e.lostChecks()
 		return nil
 	}
 	if e.program == nil || e.program.game != snapshot.Game || e.program.game == nil {
@@ -362,6 +401,13 @@ func (e *Engine) update(snapshot *device.Snapshot, info FieldInfo) (after []func
 			}
 		}
 		e.flush(snapshot.Time)
+		if newMatch(snapshot.Events) {
+			clear(e.ignored)
+		}
+		// The last answers stay until the program for this game is there: the checks belong to the field.
+		if lost := e.lostChecks(); lost != nil {
+			e.checks = lost
+		}
 		return e.takeAfter()
 	}
 	t := &tick{engine: e, snapshot: snapshot, now: snapshot.Time, info: info}
@@ -500,8 +546,39 @@ func (e *Engine) NotePerson(text string) {
 	e.note(LogPerson, nil, text, nil)
 }
 
-// StartConditions are the field checks that keep a match from starting. With the automations broken there are none:
-// a mistake here must not keep a field from playing.
+// lostChecksID is the check that stands for all the others when they cannot be worked out. No check of a person's own
+// can have this id.
+const lostChecksID = "~checks"
+
+// lostChecks is what stands in for the field checks when they do not run: nobody would know that the gate is open. A
+// person can set it aside for one match, like any check, so that a mistake in the FMS does not end the event. There is
+// none if no check that keeps a match from starting was set up. The caller holds mu.
+func (e *Engine) lostChecks() []CheckStatus {
+	reason := ""
+	switch {
+	case e.loadError != "":
+		reason = "they could not be read"
+	case e.broken != "" && e.program != nil && slices.ContainsFunc(e.program.checks, func(one *check) bool {
+		return !one.def.Off && !one.def.OnlyWarn
+	}):
+		reason = "the automations stopped working"
+	default:
+		return nil
+	}
+	return []CheckStatus{{
+		ID: lostChecksID, Name: "Field checks", Problem: "the field checks are not running: " + reason,
+		Ignored: e.ignored[lostChecksID],
+	}}
+}
+
+// newMatch reports whether what was ignored for a match counts again.
+func newMatch(events []string) bool {
+	return slices.ContainsFunc(events, func(event string) bool {
+		return event == EventMatchLoaded || event == device.EventMatchEnd || event == device.EventMatchAbort
+	})
+}
+
+// StartConditions are the field checks that keep a match from starting.
 func (e *Engine) StartConditions() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()

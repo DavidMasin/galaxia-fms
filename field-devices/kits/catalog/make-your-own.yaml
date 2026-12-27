@@ -1,0 +1,9 @@
+title: Make your own
+group: Your own
+summary: Put any of the parts together on one board. The program picks the pins and draws the wiring.
+boards: [devkit, eth]
+parts: []
+build:
+  - Start with one part, load it, try it, and add the next one.
+without_fms: >-
+  Whatever moves stops at once. Lamps go off within about two seconds. A servo stays where it is. Clocks show ----.

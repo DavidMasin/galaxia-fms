@@ -125,7 +125,7 @@ type rule struct {
 
 type check struct {
 	def  *Check
-	that *expression
+	that *expression // nil if the check has a mistake: then it fails, rather than being forgotten.
 }
 
 // program is a configuration ready to run: only what has no errors, and what was wrong with the rest.
@@ -189,11 +189,14 @@ func compile(config *Config, env Environment) *program {
 		c.checkID(ids, def.ID)
 		if def.That == "" {
 			c.fail("it does not say what must be true")
+			c.prog.checks = append(c.prog.checks, &check{def: def})
 			continue
 		}
-		if that := c.expression("that", def.That, false); !c.failed {
-			c.prog.checks = append(c.prog.checks, &check{def: def, that: that})
+		that := c.expression("that", def.That, false)
+		if c.failed {
+			that = nil
 		}
+		c.prog.checks = append(c.prog.checks, &check{def: def, that: that})
 	}
 	return c.prog
 }

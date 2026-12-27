@@ -10,6 +10,8 @@ $(function () {
   };
   const api = "/api/v1/";
   let status = null;
+  // Whether the status came over the connection that is open now.
+  let current = false;
   let may = {run: false, stop: false, signal: false, rehearse: false, manage: false};
   let holding = null;
 
@@ -190,7 +192,12 @@ $(function () {
     $("#pauseAll").text(status.paused ? "Let automations go on" : "Pause automations")
       .prop("disabled", status.paused ? !may.run : !may.stop);
     $("#outputsOff").text(status.outputsOff ? "Let outputs work again" : "Switch every output off")
+      .toggleClass("btn-outline-danger", !status.outputsOff).toggleClass("btn-secondary", status.outputsOff)
       .prop("disabled", status.outputsOff ? !may.run : !may.stop);
+    if (current) {
+      showFieldState(status.safeToEnter ? "success" : "danger",
+        status.safeToEnter ? "Safe to enter" : "Stay off the field");
+    }
     $(".signal").each(function () {
       const signal = $(this).data("signal");
       $(this).toggleClass("active", signal === "volunteers" && status.volunteers ||
@@ -200,6 +207,12 @@ $(function () {
     $(".signal").prop("disabled", !may.signal);
     $("#rehearse").toggleClass("d-none", !may.rehearse);
     $("#setUp").toggleClass("d-none", !may.manage);
+  };
+
+  // Whether people may walk onto the field, in a word. Without a connection it is not known, and never says safe.
+  const showFieldState = function (kind, text) {
+    $("#fieldState").removeClass("text-bg-success text-bg-danger text-bg-secondary").addClass("text-bg-" + kind)
+      .text(text);
   };
 
   const showLog = function (entries) {
@@ -228,10 +241,15 @@ $(function () {
 
   new CheesyWebsocket("/field_control/websocket", {
     may: function (event) { may = event.data; show(); },
-    status: function (event) { status = event.data; show(); },
+    status: function (event) { status = event.data; current = true; show(); },
     log: function (event) { showLog(event.data); },
   }, {
     open: function () { $("#feedStatus").addClass("d-none"); },
-    close: function () { letGo(); $("#feedStatus").removeClass("d-none"); },
+    close: function () {
+      letGo();
+      current = false;
+      showFieldState("secondary", "Not known");
+      $("#feedStatus").removeClass("d-none");
+    },
   });
 });

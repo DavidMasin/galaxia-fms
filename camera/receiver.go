@@ -80,6 +80,11 @@ type feed struct {
 	// there is no reason, or once a person has looked.
 	Check string `json:"check"`
 
+	// Key is how its pictures are known to be its own, see keyOf.
+	Key        string `json:"key"`
+	ComputerID string `json:"computer_id"`
+
+	open       bool // Taken without a key, as it was there before there were keys.
 	computerID string
 	movedAt    time.Time // When its computer last found it on another port, as far as it is known here.
 	reported   SenderState
@@ -121,6 +126,11 @@ type Receiver struct {
 	feeds     map[string]*feed
 	computers map[string]*computer
 
+	trusted    map[string]trusted // By the computer's ID.
+	asking     map[string]*asking
+	notNow     map[string]bool // Those in asking that a person did not want.
+	challenges challenges
+
 	followAddress string
 
 	aimMutex sync.Mutex       // Around what follows, and never held while waiting for mutex.
@@ -135,7 +145,8 @@ func (receiver *Receiver) ID() string { return receiver.id }
 // NewReceiver empties what an earlier run left in the folder, so old pictures are never taken for new ones.
 func NewReceiver(folder string) (*Receiver, error) {
 	receiver := &Receiver{folder: folder, version: Version(), now: time.Now, feeds: map[string]*feed{},
-		computers: map[string]*computer{}, aims: map[string]*aimed{}, followAddress: DefaultFollowAddress}
+		computers: map[string]*computer{}, aims: map[string]*aimed{}, followAddress: DefaultFollowAddress,
+		trusted: map[string]trusted{}, asking: map[string]*asking{}, notNow: map[string]bool{}}
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err
 	}
@@ -275,7 +286,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := address.Addr().Unmap()
-	takes := map[string]func(http.ResponseWriter, *http.Request, string){"/picture": receiver.takePicture,
+	takes := map[string]func(http.ResponseWriter, *http.Request, string){"/picture": receiver.takeOwnPicture,
 		"/video": receiver.takeVideo, "/computer": receiver.takeReport}
 	if take := takes[r.URL.Path]; take != nil && r.Method == http.MethodPost {
 		if !ip.IsLoopback() && !ip.IsPrivate() {
@@ -298,6 +309,10 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.URL.Path == "/api/aim" {
 			receiver.takePlaces(w, r)
+			return
+		}
+		if id, ok := strings.CutPrefix(r.URL.Path, "/api/computers/"); ok {
+			receiver.changeComputer(w, r, id)
 			return
 		}
 		receiver.serveChanges(w, r)
@@ -372,6 +387,9 @@ func (reader deadlineReader) Read(data []byte) (int, error) {
 func (receiver *Receiver) takeVideo(w http.ResponseWriter, r *http.Request, from string) {
 	if r.Header.Get("Content-Type") != "video/mp4" {
 		http.Error(w, "not a video", http.StatusUnsupportedMediaType)
+		return
+	}
+	if !receiver.admit(w, r, from, nil, nil, r.URL.Query().Get("name")) {
 		return
 	}
 	err := receiver.passVideo(r.URL.Query().Get("name"), from, deadlineReader{r.Body, http.NewResponseController(w)})
@@ -458,7 +476,18 @@ func (receiver *Receiver) showVideo(w http.ResponseWriter, name string) {
 	}
 }
 
+// takeOwnPicture takes one from a computer with cameras. A phone has the key from its QR code instead.
+func (receiver *Receiver) takeOwnPicture(w http.ResponseWriter, r *http.Request, from string) {
+	receiver.takePictureIf(w, r, from, func(picture []byte) bool {
+		return receiver.admit(w, r, from, picture, nil, r.URL.Query().Get("name"))
+	})
+}
+
 func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, from string) {
+	receiver.takePictureIf(w, r, from, func([]byte) bool { return true })
+}
+
+func (receiver *Receiver) takePictureIf(w http.ResponseWriter, r *http.Request, from string, admit func([]byte) bool) {
 	name := r.URL.Query().Get("name")
 	if !validName.MatchString(name) {
 		http.Error(w, "a camera's name is 1-30 small letters, digits and dashes", http.StatusBadRequest)
@@ -479,6 +508,9 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		http.Error(w, "not a picture this can use", http.StatusBadRequest)
 		return
 	}
+	if !admit(picture) {
+		return
+	}
 
 	receiver.mutex.Lock()
 	defer receiver.mutex.Unlock()
@@ -493,10 +525,7 @@ func (receiver *Receiver) takePicture(w http.ResponseWriter, r *http.Request, fr
 		receiver.feeds[name] = current
 		receiver.saveKnown()
 	}
-	// While its computer is there, a camera that is off for a moment stays that computer's: the follow program and the
-	// measured places go by the name.
-	home := receiver.computers[current.computerID]
-	if current.From != from && (current.Live || home != nil && home.from != from && receiver.isLive(home)) {
+	if receiver.isTaken(current, from) {
 		http.Error(w, nameTaken, http.StatusConflict)
 		return
 	}
@@ -560,6 +589,7 @@ type status struct {
 	Time      time.Time        `json:"time"`
 	Cameras   []feed           `json:"cameras"`
 	Computers []computerStatus `json:"computers"`
+	Asking    []asking         `json:"asking"` // Computers that a person can let in.
 }
 
 func (receiver *Receiver) status() status {
@@ -569,11 +599,13 @@ func (receiver *Receiver) status() status {
 }
 
 func (receiver *Receiver) statusLocked() status {
-	result := status{Time: receiver.now(), Cameras: []feed{}, Computers: receiver.computerStatus()}
+	result := status{Time: receiver.now(), Cameras: []feed{}, Computers: receiver.computerStatus(),
+		Asking: receiver.askingList()}
 	for _, feed := range receiver.sortedFeeds() {
 		receiver.judge(feed)
 		seen := *feed
 		seen.Live = feed.Live && !feed.tooOld
+		seen.Key, seen.ComputerID = receiver.keyOf(feed), feed.computerID
 		result.Cameras = append(result.Cameras, seen)
 	}
 	return result

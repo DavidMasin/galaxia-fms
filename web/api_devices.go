@@ -46,6 +46,7 @@ var deviceApiRoutes = []apiRoute{
 		(*Web).apiMotionAllowHandler, model.PermDevices, model.PermRunMatches,
 	)},
 	{"POST", "/api/v1/device-motion/stop", deviceRoute((*Web).apiMotionStopHandler, model.PermStop)},
+	{"GET", "/api/v1/device-kits", func(web *Web) http.HandlerFunc { return web.readerOnly(web.deviceKitsHandler) }},
 	{"GET", "/api/v1/device-firmware", deviceManager((*Web).firmwareListHandler)},
 	{"GET", "/api/v1/device-firmware/{file}", func(web *Web) http.HandlerFunc { return web.firmwareGetHandler }},
 	{"PUT", "/api/v1/device-firmware/{file}", unlockedDeviceManager((*Web).firmwarePutHandler)},

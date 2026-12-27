@@ -8,7 +8,7 @@ file, so every Pi running this is a device of its own. install.sh sets it to sta
 It has, out of the box (BCM pin numbers):
   button  a button from GPIO 17 to ground: 1 while pressed
   count   counts each time GPIO 27 is pulled to ground (a beam-break sensor or a switch)
-  light   an LED or relay on GPIO 22, switched by the FMS
+  light   an LED or relay on GPIO 22, switched by the FMS; it goes off when the FMS is gone
 Bind them to the game on the FMS (or with a recipe in the field app); unused ones do no harm. Add your own below
 "Your own channels".
 """
@@ -77,12 +77,16 @@ def add_pins(dev):
             dev.counter("count", "Count")
         if "light" not in have:
             dev.digital_out("light", "Light", on_change=lambda on: log.info("Light %s", "on" if on else "off"))
+    # What they are for, so that the FMS can suggest how to use them. The button could be anything.
+    dev.job("count", "count")
+    dev.job("light", "lamp")
 
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stdout)
     ident = device_id()
     dev = Device(ident, DEVICE_NAME or f"Field device {ident}")
+    dev.kind = "all-rounder"
     add_pins(dev)
 
     # Your own channels: for example a vision program's counter.

@@ -9,6 +9,8 @@ dev = galaxia.Device("estop-box-red", "Red 1 E-stop box")
 
 # The normally-closed contact between GP16 and ground: closed is safe, open (pressed or a cut wire) is stop.
 stop = dev.safety_stop("stop", 16, "E-stop")
+# With a second, normally open contact of the same button between GP17 and ground, a crushed cable is a stop too:
+# stop = dev.safety_stop("stop", 16, "E-stop", open_pin=17)
 
 dev.wifi("field-devices", "wifi-password")
 dev.connect("10.0.100.5", "device-token")

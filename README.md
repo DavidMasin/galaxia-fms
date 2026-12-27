@@ -20,6 +20,9 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
+without robots. See [docs/new-field.md](docs/new-field.md).
+
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
@@ -64,6 +67,9 @@ Logins are off until you want them: every page is open, as on a practice field n
 - Each field has its own accounts, with a role each: admin, field operator, field technician, scorer, referee, team or
   viewer. People join by scanning a QR code. The iPhone app signs in with them. See [docs/accounts.md](docs/accounts.md).
 - Programs use the API with an API token, made on the same page.
+
+Setup → Back up and move puts the whole field in one file and restores it on another computer:
+[docs/backup.md](docs/backup.md).
 
 ## Building and running
 
@@ -143,6 +149,8 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
   Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
   each field device) and what it is waiting for.
+  Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
+  ([docs/access.md](docs/access.md)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.

@@ -171,6 +171,8 @@ func (installation *Installation) Switch(plan Plan) *Result {
 // startAndWatch starts programs and returns once all of them answer and have stayed for a moment. Otherwise it ends
 // the ones it started.
 func (installation *Installation) startAndWatch(running []Running) error {
+	installation.watching = true
+	defer func() { installation.watching = false }()
 	var started []*Process
 	fail := func(err error) error {
 		for _, process := range started {

@@ -144,7 +144,7 @@ async function move(older, name) {
   picture = 0;
   const home = path.join(os.homedir(), "Documents", "David", "galaxia-fms-usb", "galaxia-fms");
   const dsHome = path.join(os.homedir(), "Documents", "David", "ds");
-  for (const folder of [home, dsHome, root, data, dsRoot]) fs.rmSync(folder, { recursive: true, force: true });
+  for (const folder of [home, dsHome, root, data, dsRoot, dsData]) fs.rmSync(folder, { recursive: true, force: true });
   fs.cpSync(older, home, { recursive: true });
   fs.mkdirSync(dsHome, { recursive: true });
   fs.copyFileSync(path.join(older, "galaxia-ds.exe"), path.join(dsHome, "galaxia-ds.exe"));

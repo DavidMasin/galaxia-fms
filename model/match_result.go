@@ -44,36 +44,79 @@ func NewMatchResult(g *gamedef.Game) *MatchResult {
 	return matchResult
 }
 
-func (database *Database) CreateMatchResult(matchResult *MatchResult) error {
-	return database.matchResultTable.create(matchResult)
+// latestResult names the stored result of the last play of a match.
+type latestResult struct {
+	id         int
+	playNumber int
 }
 
+func (database *Database) CreateMatchResult(matchResult *MatchResult) error {
+	database.latestResultsMutex.Lock()
+	defer database.latestResultsMutex.Unlock()
+	if err := database.matchResultTable.create(matchResult); err != nil {
+		return err
+	}
+	if database.latestResults == nil {
+		return nil
+	}
+	latest, exists := database.latestResults[matchResult.MatchId]
+	switch {
+	case !exists || matchResult.PlayNumber > latest.playNumber:
+		database.latestResults[matchResult.MatchId] = latestResult{matchResult.Id, matchResult.PlayNumber}
+	case matchResult.PlayNumber == latest.playNumber:
+		database.latestResults = nil // Which of the two counts is for the next reading of the table to say.
+	}
+	return nil
+}
+
+// GetMatchResultForMatch returns the result of the last play of a match, or nil if it has none. It reads only that
+// one result: the lists of matches ask this for every match, and a result with its audit log is large.
 func (database *Database) GetMatchResultForMatch(matchId int) (*MatchResult, error) {
-	matchResults, err := database.matchResultTable.getAll()
-	if err != nil {
+	latest, exists, err := database.latestResultForMatch(matchId)
+	if err != nil || !exists {
 		return nil, err
 	}
+	return database.matchResultTable.getById(latest.id)
+}
 
-	var mostRecentMatchResult *MatchResult
-	for i, matchResult := range matchResults {
-		if matchResult.MatchId == matchId &&
-			(mostRecentMatchResult == nil || matchResult.PlayNumber > mostRecentMatchResult.PlayNumber) {
-			mostRecentMatchResult = &matchResults[i]
+func (database *Database) latestResultForMatch(matchId int) (latestResult, bool, error) {
+	database.latestResultsMutex.Lock()
+	defer database.latestResultsMutex.Unlock()
+	if database.latestResults == nil {
+		matchResults, err := database.matchResultTable.getAll()
+		if err != nil {
+			return latestResult{}, false, err
+		}
+		database.latestResults = make(map[int]latestResult, len(matchResults))
+		for _, matchResult := range matchResults {
+			latest, exists := database.latestResults[matchResult.MatchId]
+			if !exists || matchResult.PlayNumber > latest.playNumber {
+				database.latestResults[matchResult.MatchId] = latestResult{matchResult.Id, matchResult.PlayNumber}
+			}
 		}
 	}
-	return mostRecentMatchResult, nil
+	latest, exists := database.latestResults[matchId]
+	return latest, exists, nil
+}
+
+// changeMatchResults carries out a change to stored results and forgets which one is the last of each match.
+func (database *Database) changeMatchResults(change func() error) error {
+	database.latestResultsMutex.Lock()
+	defer database.latestResultsMutex.Unlock()
+	database.latestResults = nil
+	return change()
 }
 
 func (database *Database) UpdateMatchResult(matchResult *MatchResult) error {
-	return database.matchResultTable.update(matchResult)
+	return database.changeMatchResults(func() error { return database.matchResultTable.update(matchResult) })
 }
 
 func (database *Database) DeleteMatchResult(id int) error {
-	return database.matchResultTable.delete(id)
+	return database.changeMatchResults(func() error { return database.matchResultTable.delete(id) })
 }
 
 func (database *Database) TruncateMatchResults() error {
-	return database.matchResultTable.truncate()
+	return database.changeMatchResults(database.matchResultTable.truncate)
 }
 
 // Compute recomputes the points, breakdown, winner and ranking points of this result, using the game definition

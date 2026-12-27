@@ -67,6 +67,8 @@ type Database struct {
 	webhookDeliveryTable *table[WebhookDelivery]
 	snapshotMutex        sync.Mutex
 	snapshotGames        map[string]*gamedef.Game // Parsed game snapshots by hash.
+	latestResultsMutex   sync.Mutex
+	latestResults        map[int]latestResult // The last result of each match by match id, nil until read.
 }
 
 // Opens the Bolt database at the given path, creating it if it doesn't exist.

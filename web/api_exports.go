@@ -37,20 +37,28 @@ func (web *Web) loadExportMatches(r *http.Request) ([]exportedMatch, error) {
 		}
 		types = []model.MatchType{matchType}
 	}
+	summarizer := web.newMatchSummarizer()
+	var entries []exportedMatch
+	var err error
+	web.arena.Unlocked(func() { entries, err = summarizer.exportedMatches(types) })
+	return entries, err
+}
+
+func (summarizer matchSummarizer) exportedMatches(types []model.MatchType) ([]exportedMatch, error) {
 	var out []exportedMatch
 	for _, matchType := range types {
-		matches, err := web.arena.Database.GetMatchesByType(matchType, false)
+		matches, err := summarizer.database.GetMatchesByType(matchType, false)
 		if err != nil {
 			return nil, err
 		}
 		for i := range matches {
-			summary, scored, result, err := web.summarizeMatch(&matches[i])
+			summary, scored, result, err := summarizer.summarize(&matches[i])
 			if err != nil {
 				return nil, err
 			}
 			entry := exportedMatch{match: matches[i], summary: summary, result: result, scored: scored}
 			if result != nil {
-				if entry.game, err = web.arena.Database.GetSnapshotGame(result.GameHash); err != nil {
+				if entry.game, err = summarizer.database.GetSnapshotGame(result.GameHash); err != nil {
 					return nil, err
 				}
 			}

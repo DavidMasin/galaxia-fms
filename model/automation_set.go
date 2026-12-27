@@ -65,3 +65,7 @@ func (database *Database) DeleteAutomationsOfProfile(profileId int) error {
 	}
 	return nil
 }
+
+func (database *Database) TruncateAutomationSets() error {
+	return database.automationSetTable.truncate()
+}

@@ -3633,3 +3633,23 @@ explains it. It adds no other feature: each step ends on the page that was there
 
 **Checked** in Chromium, from an empty database to the end of a rehearsal, with a simulated stack light; and with 181 merged
 in, a sign-in over HTTPS as the app does it. **Not checked:** a real phone, a real board, a real field.
+
+## 2026-12-26, night: The whole field in one file
+
+Setup → Back up and move makes a file with the accounts, devices, bindings, lights, automations, settings, changed games
+and the field app's setup, and restores it on another computer. [docs/backup.md](docs/backup.md) explains it. The new
+package is `backup`; `fieldctl/backup.go` has the field app's part.
+
+**Decided:**
+- Passwords travel only in a file with a password of its own, locked with it. Tokens, sign-ins, invites and keys never do,
+  so phones join again. The camera computers' keys do not travel either: the FMS has none of them.
+- The new computer keeps its own field id. What is added to `model.FieldInfo` later travels by itself, unless it is named in
+  `notInRecord`; a new setting with Password, Secret or Key in its name is locked by itself.
+- A restore replaces and does not mix, part by part, in a copy of the database that is swapped in when all of it went in.
+- What was there is copied first, unlocked, on the same computer. Without it, going back would need every password again.
+  The newest five are kept, and an upload with passwords in the open is refused.
+- The page says which accounts get more rights and what opens to everybody, as a backup may come from somebody else.
+
+**Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
+the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
+real field, Windows, a real switch or radio after a restore, and phones joining again.

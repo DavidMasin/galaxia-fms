@@ -73,6 +73,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
+	mux.HandleFunc("GET /api/backup", s.local(s.backupHandler))
+	mux.HandleFunc("POST /api/restore", s.local(s.restoreHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
 	mux.HandleFunc("POST /api/switch/identify", s.local(s.identifyHandler))
 	mux.HandleFunc("GET /api/radio", s.local(s.radioSetupHandler))
@@ -510,6 +512,59 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	go s.controller.Refresh(context.Background())
 	writeJson(w, http.StatusOK, map[string]bool{"saved": true})
+}
+
+// backupHandler gives Galaxia, on this computer, the app's part of a field backup, passwords included: Galaxia locks
+// them or leaves them out. ?whole=true is for the copy Galaxia keeps on this computer before it restores one.
+func (s *server) backupHandler(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	backup, err := s.profile.Backup(r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJson(w, http.StatusOK, backup)
+}
+
+// restoreHandler puts the app's part of a field backup in place of the setup, whose file is copied first. It changes
+// nothing on the radio or the switch: the next change of mode does. ?check=true only says what would be wrong.
+func (s *server) restoreHandler(w http.ResponseWriter, r *http.Request) {
+	var backup fieldctl.ProfileBackup
+	if err := readJson(r, &backup); err != nil {
+		writeError(w, http.StatusBadRequest, "the backup does not read")
+		return
+	}
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: restore the backup once it has finished")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	restored, err := s.profile.FromBackup(&backup, r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	answer := map[string]any{"fieldName": restored.FieldName, "missingFirmware": restored.MissingFirmware()}
+	if r.URL.Query().Get("check") == "true" {
+		writeJson(w, http.StatusOK, answer)
+		return
+	}
+	if _, err = s.profile.SaveCopy(time.Now()); err != nil {
+		writeError(w, http.StatusInternalServerError, "the setup could not be copied first: "+err.Error())
+		return
+	}
+	// Written first, so that a disk that refuses it leaves the app as it was.
+	if err = restored.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// In place, so that the controller and every handler see it.
+	*s.profile = *restored
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, answer)
 }
 
 // firmwareHandler keeps an uploaded firmware image in the firmware folder and points the mode at it.

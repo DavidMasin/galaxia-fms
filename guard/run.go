@@ -24,11 +24,6 @@ import (
 // DefaultField is where the field app is on every field.
 const DefaultField = "10.0.100.5:8770"
 
-const (
-	askEvery = 5 * time.Second
-	tryEvery = 20 * time.Second
-)
-
 // state is what a guard keeps between starts.
 type state struct {
 	Seed string `json:"seed"`
@@ -54,11 +49,13 @@ type Status struct {
 // Guard is the program on one computer.
 type Guard struct {
 	Firewall Firewall
-	folder   string
-	client   *http.Client
-	key      ed25519.PrivateKey
-	state    state
-	status   Status
+	// How often the field is asked; the other computers are tried a quarter as often.
+	Every  time.Duration
+	folder string
+	client *http.Client
+	key    ed25519.PrivateKey
+	state  state
+	status Status
 
 	session string
 	count   int64
@@ -77,7 +74,7 @@ func New(folder, field string, firewall Firewall) (*Guard, error) {
 	// The field app is on the field's network: never through a proxy, and nowhere it might send us on to.
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	guard := &Guard{Firewall: firewall, folder: folder, client: client}
+	guard := &Guard{Firewall: firewall, Every: 5 * time.Second, folder: folder, client: client}
 	data, err := os.ReadFile(filepath.Join(folder, "guard.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &guard.state)
@@ -132,7 +129,7 @@ func (guard *Guard) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(askEvery):
+		case <-time.After(guard.Every):
 		}
 	}
 }
@@ -303,9 +300,9 @@ func (guard *Guard) tryOthers(ctx context.Context) {
 		guard.mutex.Lock()
 		guard.tried = tried
 		guard.mutex.Unlock()
-		wait := tryEvery
+		wait := 4 * guard.Every
 		if len(addresses) == 0 {
-			wait = askEvery
+			wait = guard.Every
 		}
 		select {
 		case <-ctx.Done():
@@ -313,4 +310,15 @@ func (guard *Guard) tryOthers(ctx context.Context) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// FollowAnew makes the guard in a folder take the next field that lets its computer in, for a field computer that was
+// replaced. The last list stays until then.
+func FollowAnew(folder, field string) error {
+	guard, err := New(folder, field, nil)
+	if err != nil {
+		return err
+	}
+	guard.state.Field = nil
+	return guard.save()
 }

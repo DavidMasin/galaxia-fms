@@ -6,6 +6,7 @@ import {
   TextInput, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { messageOf } from '@/api/client';
+import { afterTyping, typingEnded } from '@/lib/after-typing';
 import { useSession } from '@/store/session';
 import { t } from '@/strings';
 import { type Colors, radius, readableWidth, space, target, useColors, wideFrom } from '@/theme';
@@ -215,6 +216,9 @@ export function Button({ title, onPress, kind = 'plain', icon, disabled, busy, t
 }) {
   const colors = useColors();
   const off = disabled || busy;
+  // The press waits for the end of the typing, and by then the screen has given the button another function.
+  const latest = useRef({ off, onPress });
+  latest.current = { off, onPress };
   const text = disabled ? colors.faint : kind === 'primary' ? '#ffffff' : kind === 'danger' ? colors.red : colors.text;
   return (
     <Pressable
@@ -222,7 +226,7 @@ export function Button({ title, onPress, kind = 'plain', icon, disabled, busy, t
       accessibilityLabel={label ?? title}
       onPress={() => {
         haptics.press();
-        onPress();
+        afterTyping(() => !latest.current.off && latest.current.onPress());
       }}
       style={({ pressed }) => [
         styles.button, small && styles.smallButton,
@@ -367,12 +371,27 @@ export function Field({ label, hint, error, testID, ...input }: TextInputProps &
 }) {
   const colors = useColors();
   const [focused, setFocused] = useState(false);
+  const latest = useRef(input);
+  latest.current = input;
   return (
     <View style={{ gap: 6 }}>
       <Txt variant="small" style={{ fontWeight: '600' }}>{label}</Txt>
       <TextInput
         {...input} testID={testID} accessibilityLabel={label} placeholderTextColor={colors.faint}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+        onFocus={() => setFocused(true)}
+        onEndEditing={(event) => {
+          // What is on the screen counts, also if the app missed a letter of it.
+          const { text } = event.nativeEvent;
+          if (text !== undefined && text !== latest.current.value) {
+            latest.current.onChangeText?.(text);
+          }
+          setTimeout(() => latest.current.onEndEditing?.(event), 0);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          typingEnded();
+        }}
+        onSubmitEditing={input.onSubmitEditing && ((event) => afterTyping(() => latest.current.onSubmitEditing?.(event)))}
         style={[
           variants.body, styles.input,
           { color: colors.text, backgroundColor: colors.panel, borderColor: error ? colors.red : focused ? colors.brand : colors.line2 },

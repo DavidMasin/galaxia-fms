@@ -3776,5 +3776,6 @@ programs carry the public key (`update/signing_keys.txt`). Steps: "Signing a rel
 
 **Decided:** the key stays with David, protected by a password (typed, or made up and kept by Windows), and not in GitHub's secrets, which the same account can
 use. Without a key in the file the release workflow stops.
+David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.

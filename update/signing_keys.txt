@@ -1,3 +1,4 @@
 # The public keys whose signature the Update button accepts, one on each line. galaxia-sign makes a key and shows its
 # public half. A program only trusts the keys it was built with, so a new key reaches a computer with a version that
 # an older key signed. See "Signing a release" in docs/installing.md.
+dqNKZIx9UQMykLU7YiDg2Hxgusm/ayKmbygAeFfQGgg=

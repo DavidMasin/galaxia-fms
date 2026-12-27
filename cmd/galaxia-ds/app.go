@@ -52,6 +52,9 @@ type app struct {
 	lastFound time.Time
 	updater   *update.Updater
 	key       stationKey
+	// Whether everything is ready to drive, and what the robot answered last; see check.go.
+	ready readiness
+	robot robotProbe
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -91,6 +94,7 @@ func (a *app) run(ctx context.Context) {
 	}()
 	go a.panel.Run(ctx, a.joinField)
 	go a.runKey(ctx)
+	go a.checkLoop(ctx)
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -633,6 +637,7 @@ type appState struct {
 	Supported bool                   `json:"supported"`
 	Fields    []fieldctl.Beacon      `json:"fields"`
 	Key       keyView                `json:"key"`
+	Ready     readiness              `json:"ready"`
 }
 
 type programView struct {
@@ -660,7 +665,7 @@ func (a *app) state() appState {
 	return appState{
 		Settings: a.settings, Monitors: monitors, Chosen: chosen.Id, Preview: dsctl.ComputeLayout(chosen, options),
 		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: strings.TrimSpace(a.conflict + " " + a.message),
-		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(),
+		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(), Ready: a.ready,
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},
 			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
@@ -697,9 +702,17 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()
 		field := a.field
-		station := a.settings.Station
+		station, ready := a.settings.Station, a.ready
 		a.mutex.Unlock()
-		writeJson(w, http.StatusOK, map[string]any{"panel": a.panel.State(), "station": station, "field": field})
+		writeJson(w, http.StatusOK, map[string]any{"panel": a.panel.State(), "station": station, "field": field,
+			"ready": ready})
+	})
+	mux.HandleFunc("POST /api/checks/fix/{fix}", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.fixCheck(r.Context(), r.PathValue("fix")); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var update settings
@@ -716,6 +729,7 @@ func (a *app) routes() http.Handler {
 		a.mutex.Lock()
 		stationChanged := update.Station != a.settings.Station
 		a.settings.Monitor, a.settings.Station = update.Monitor, update.Station
+		a.settings.StationUnchosen = update.StationUnchosen
 		a.settings.Field = normalizeFieldAddress(update.Field)
 		a.settings.DriverStation, a.settings.Elastic = update.DriverStation, update.Elastic
 		a.settings.PanelWidth = update.PanelWidth

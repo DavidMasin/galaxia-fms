@@ -49,6 +49,8 @@ type SimulatedHardware struct {
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
 	handMode string
 	handDone time.Time
+	// What is wrong with the pretend field, on purpose; see problems_hardware.go.
+	fault string
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -108,6 +110,9 @@ func (sim *SimulatedHardware) Switch() SwitchDriver {
 }
 
 func (sim *SimulatedHardware) Adapters() []string {
+	if sim.hasFault("adapter") {
+		return []string{simulatedOtherAdapter, "Wi-Fi"}
+	}
 	return []string{"Ethernet", "Wi-Fi"}
 }
 
@@ -380,7 +385,7 @@ func (radio *simulatedRadio) Status(ctx context.Context) (*RadioStatus, error) {
 	sim := radio.sim
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()
-	if time.Now().Before(sim.flashingTil) {
+	if !sim.radioAnswers() || time.Now().Before(sim.flashingTil) {
 		return nil, fmt.Errorf("dial tcp %s:80: i/o timeout", radio.address)
 	}
 	if sim.nextMode != "" {
@@ -498,6 +503,9 @@ func (sw *simulatedSwitch) Apply(ctx context.Context, modeId string, log func(st
 }
 
 func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	sw.sim.mutex.Lock()
 	mode := sw.sim.Profile.Modes[sw.sim.switchMode]
 	sw.sim.mutex.Unlock()
@@ -534,6 +542,9 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 					{Mac: "00:1b:17:00:04:02", Vlan: settings.vlan()}}
 			}
 		}
+		if port == sw.sim.Profile.Switch.Ports["ap"] && sw.sim.hasFault("radio") {
+			entry.Up, entry.Macs = false, nil
+		}
 		if port == 14 {
 			entry.InErrors = 1200 + uint64(running/(25*time.Second))
 			entry.OutErrors = 40 + uint64(running/(4*time.Minute))
@@ -544,6 +555,9 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 }
 
 func (sw *simulatedSwitch) Identify(ctx context.Context) (*SwitchIdentity, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	return ParseSwitchIdentity("ProCurve J9021A Switch 2810-24G\n System Name : Galaxia-Field\n" +
 		" Software revision  : N.11.25\n"), nil
 }
@@ -589,11 +603,14 @@ func (sw *simulatedHP1700) Verify(ctx context.Context, modeId string) (string, e
 }
 
 func (sw *simulatedHP1700) Identify(ctx context.Context) (*SwitchIdentity, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	return ParseSwitchIdentity("ProCurve J9080A Switch 1700-24, revision VA.02.09\n System Name : Galaxia-Field\n"), nil
 }
 
 func (sw *simulatedHP1700) ReadVlans(ctx context.Context) (*SwitchVlans, error) {
-	return sw.vlans(), nil
+	return sw.vlans(), sw.sim.switchError()
 }
 
 // vlans is what the pretend switch would say over SNMP: the VLANs of the mode it was last set to.

@@ -105,8 +105,10 @@ function render() {
     hero.textContent = "Unknown";
     $("#hero-desc").textContent = state.radio.reachable
       ? "The radio answers, but not as any mode expects. Pick the mode you want."
-      : "The radio does not answer yet. It may be booting, or unplugged.";
+      : (state.problems || []).length ? "This app reads the mode from the field radio, which does not answer. Below is what to do."
+        : "The radio does not answer yet. It may be booting, or unplugged.";
   }
+  renderProblems();
   renderModes(changing);
   renderChange();
   renderTiles();
@@ -836,6 +838,16 @@ function bind(path, options = {}) {
   return input;
 }
 
+// The adapters to choose from, each with whether a cable is in it. The chosen one stays on the list while it is not on
+// this computer (a USB adapter in another port), so that the list never shows another in its place.
+function adapterChoices() {
+  const notes = setup.adapterNotes || {};
+  const chosen = setup.profile.network_adapter;
+  const choices = (setup.adapters || []).map((name) => [name, notes[name] ? `${name} (${notes[name]})` : name]);
+  if (chosen && !choices.some(([name]) => name === chosen)) choices.unshift([chosen, chosen + " (not on this computer now)"]);
+  return choices;
+}
+
 function field(label, input, hint) {
   return el("label", { class: "field" }, el("span", {}, label), input, hint ? el("div", { class: "hint" }, hint) : null);
 }
@@ -897,7 +909,7 @@ function renderSetup() {
     el("h3", {}, "Field"),
     el("p", { class: "muted" }, "The name both apps show, and this computer's network adapter to the field."),
     field("Field name", bind(["field_name"])),
-    field("Network adapter", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+    field("Network adapter", bind(["network_adapter"], { choices: adapterChoices() }),
       "The adapter whose cable goes to the switch."),
     secret("key", "Field key for driver stations (optional)")));
 
@@ -1060,11 +1072,15 @@ async function guide(step = 0) {
   await loadSetup();
   if (!setup) return;
   const profile = setup.profile;
+  // A new computer: the default name is a guess, and with one cable plugged in there is only one it can be.
+  if (step === 0 && setup.suggestedAdapter && !(setup.adapters || []).includes(profile.network_adapter)) {
+    profile.network_adapter = setup.suggestedAdapter;
+  }
   const pages = [
     () => ["Welcome to Galaxia Field", el("div", {},
       el("p", {}, "A few questions, once, and the field can switch modes with one press. Everything here is also on Setup later."),
       field("Field name", bind(["field_name"])),
-      field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+      field("Network adapter to the switch", bind(["network_adapter"], { choices: adapterChoices() }),
         "This computer gets " + fieldAddress(profile) + " on it in every mode."))],
     () => ["The switch", el("div", {},
       el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +

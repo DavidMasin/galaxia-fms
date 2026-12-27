@@ -86,7 +86,6 @@ export default function Fields() {
   };
   const isNew = ({ host, info }: FieldNearby) => !fields.some((known) => known.id === info.id && known.host === host);
   const found = (around?.found ?? []).filter(isNew);
-  const lookingHint = around === null ? t.connect.looking : around.found.length === 0 ? t.connect.nothingFound : t.connect.addressHint;
 
   return (
     <Screen id="fields">
@@ -113,30 +112,30 @@ export default function Fields() {
       )}
 
       <Section title={t.connect.add}>
-        {found.length > 0 && (
-          <List>
-            {found.map(({ host, info }) => (
+        {/* There from the start and as high as a field, so that one that is found moves no button away from under a finger. */}
+        <List>
+          {found.length === 0
+            ? <Row testID="fields.looking" icon="radio" title={t.connect.looking} detail={t.connect.lookingHint} />
+            : found.map(({ host, info }) => (
               <Row
                 key={info.id} testID="field.found" icon="radio" title={info.name || t.connect.unnamedField}
                 detail={t.connect.foundAt(host)} onPress={() => open(host, info).catch((failure) => setTrouble(failureOf(failure)))}
               />
             ))}
-          </List>
-        )}
-        {around !== null && around.trouble !== null && trouble === null && (
-          <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
-        )}
+        </List>
         <Button title={t.connect.scan} icon="scan" kind="primary" onPress={() => router.push('/scan')} testID="fields.scan" />
         <Field
           label={t.connect.address} testID="fields.address" value={address} onChangeText={setAddress}
           placeholder={usualAddress} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go"
-          onSubmitEditing={connect} error={error} hint={lookingHint}
+          onSubmitEditing={connect} error={error} hint={t.connect.addressHint}
         />
-        {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.connect} onPress={connect} busy={busy} disabled={address.trim() === ''} testID="fields.connect" />
+        {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>
-      {fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
+      {around !== null && around.trouble !== null && trouble === null
+        ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
+        : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
     </Screen>
   );
 }

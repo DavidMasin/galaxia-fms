@@ -100,7 +100,6 @@ export default function Login() {
           {!field.scanned && <CheckCode cert={field.cert} />}
         </View>
       </Panel>
-      {away !== null && error === null && <TroubleNotice trouble={away} trying testID="login.away" />}
       {signedOut && error === null && <Notice tone="warn" text={t.login.signedOut} />}
       {info?.canSetUp && (
         <Notice tone="brand" title={t.setup.offerTitle} text={t.setup.offer}>
@@ -123,6 +122,8 @@ export default function Login() {
           disabled={username.trim() === '' || password === ''}
         />
         {error !== null && <TroubleNotice trouble={error} testID="login.error" />}
+        {/* Under the button: it comes and goes by itself, and must not move what somebody is about to press. */}
+        {away !== null && error === null && <TroubleNotice trouble={away} trying testID="login.away" />}
       </Section>
       <Section>
         {info?.canRequest && (

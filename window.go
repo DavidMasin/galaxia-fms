@@ -106,8 +106,8 @@ func cannotStart(dbPath string, err error) string {
 		}
 	}
 	if copies == "" {
-		return text + "If that file is damaged: rename it, do not delete it. Galaxia FMS then starts with an empty event."
+		return text + "If that file is damaged: press OK, then rename it, do not delete it. Galaxia FMS then starts with an empty event."
 	}
-	return text + "If that file is damaged: rename it, do not delete it, and put the newest earlier one in its place with " +
+	return text + "If that file is damaged: press OK, then rename it, do not delete it, and put the newest earlier one in its place with " +
 		"the name " + filepath.Base(dbPath) + ". Earlier ones are in:" + copies
 }

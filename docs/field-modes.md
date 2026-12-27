@@ -598,6 +598,7 @@ list and the ones nearby; **Allow** and **Remove** move a device between them, a
 force. The robot itself holds the list, by MAC address, in its firewall, so it also holds after a restart and while
 this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#who-can-reach-the-robot)).
 
+- A device's own panel (click it on the map) has the same choice under **The robot**, for that device alone.
 - It needs the robot on, the field in normal mode, and your team number on the Radio tab. The robot is a SystemCore
   image; the first time, **Set the robot up** puts the program that keeps the list on it, over SSH.
 - This computer goes on the list by itself as `Field-PC` and stays there, since the app changes the list through it.

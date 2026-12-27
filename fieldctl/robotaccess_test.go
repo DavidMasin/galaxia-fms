@@ -85,6 +85,23 @@ func TestChoosingWhoReachesTheRobot(t *testing.T) {
 	fails(RobotAccessRequest{Action: "on"}, "does not answer")
 }
 
+// The radios' own addresses on the team's network, and the robot's, are not devices to let in.
+func TestTheRadiosAreNotNearbyDevices(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	view := &RobotAccessView{Team: 5987}
+	controller.fillRobotAccess(t.Context(), view, robotReport{near: []Neighbor{{Ip: "10.59.87.1", Mac: "02:00:00:00:00:01"},
+		{Ip: "10.0.100.82", Mac: "02:00:00:00:00:02"}, {Ip: "10.59.87.4", Mac: "02:00:00:00:00:04"},
+		{Ip: "10.59.87.20", Mac: "02:00:00:00:00:20"}}})
+	var ips []string
+	for _, device := range view.Nearby {
+		ips = append(ips, device.Ip)
+	}
+	assert.Contains(t, ips, "10.59.87.20")
+	assert.NotContains(t, ips, "10.59.87.1")
+	assert.NotContains(t, ips, "10.59.87.4")
+	assert.NotContains(t, ips, "10.0.100.82")
+}
+
 // robotOverSsh is an SSH server that runs what it is sent in bash, with the kit's folders under root. While shut, it
 // takes no new connections.
 func robotOverSsh(t *testing.T, root string, shut *atomic.Bool) string {

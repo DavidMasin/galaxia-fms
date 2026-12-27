@@ -380,6 +380,11 @@ func (controller *Controller) fillRobotAccess(ctx context.Context, view *RobotAc
 	for _, mac := range own {
 		seen[mac] = true
 	}
+	// The robot itself, its radio and the field's radio, which the map may take for computers.
+	parts := robotAddresses(view.Team)
+	for _, host := range []int{1, 4} {
+		parts = append(parts, fmt.Sprintf("10.%d.%d.%d", view.Team/100, view.Team%100, host))
+	}
 	ips := map[string]string{}
 	for _, near := range report.near {
 		// A device can have IPv6 addresses beside its IPv4 one, which is the one people know.
@@ -402,14 +407,14 @@ func (controller *Controller) fillRobotAccess(ctx context.Context, view *RobotAc
 	}
 	for mac, node := range nodes {
 		// The field's own hardware never drives a robot.
-		if !seen[mac] && !slices.Contains([]string{"fms", "switch", "radio", "robot", "router"}, node.Kind) {
+		if !seen[mac] && !slices.Contains(parts, node.Ip) && !slices.Contains([]string{"fms", "switch", "radio", "robot", "router"}, node.Kind) {
 			view.Nearby = append(view.Nearby, RobotDevice{Name: node.Name, Mac: mac,
 				Ip: cmp.Or(node.Ip, ips[mac]), Kind: node.Kind})
 		}
 		seen[mac] = true
 	}
 	for mac, ip := range ips {
-		if !seen[mac] {
+		if !seen[mac] && !slices.Contains(parts, ip) {
 			view.Nearby = append(view.Nearby, RobotDevice{Mac: mac, Ip: ip, Kind: "computer"})
 		}
 	}

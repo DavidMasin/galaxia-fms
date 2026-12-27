@@ -3146,3 +3146,8 @@ the robot over SSH, installs `galaxia-sc-access` itself, keeps the field PC on t
 connection gets back in through it. It also settles the open question by itself: if the robot sees the field PC under
 another MAC address, the radios hide them and the list stays off. Tested against the simulated field, and the real
 script over real SSH with a stand-in firewall. Not tried on the robot.
+
+## 2026-12-27: Who can reach the robot, on each device
+
+David looked for the choice in the device's own panel on the map, so it is there too, under **The robot**. The radios'
+addresses on the team's network (10.TE.AM.1 and .4) and the robot's are no longer offered as devices to allow.

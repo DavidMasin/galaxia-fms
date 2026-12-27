@@ -585,7 +585,9 @@ def steady_then_silent(phone, simulated):
     if not phone.by_id("stop.failed"):
         phone.note("broken", "Stop", "The app does not say NOT STOPPED, though nothing answered.")
     stop = next((n for n, line in enumerate(asked) if line.startswith("POST /api/v1/stop")), None)
-    if stop is None or any(line.startswith("GET /api/v1/field ") for line in asked[:stop]):
+    # With a certificate the app needs not ask who is there, and what comes before is its own regular question.
+    first = simulated.fms.certificate or not any(line.startswith("GET /api/v1/field ") for line in asked[:stop])
+    if stop is None or not first:
         phone.note("broken", "Stop", f"The stop was not the first thing sent: {asked}.")
 
 

@@ -51,10 +51,10 @@ def main():
                 finally:
                     simulated.well()
                     phone.save()
+                    (output / "link.log").write_text("\n".join(simulated.fms.history))
             (output / f"{look}.done").touch()  # The workflow waits for this.
     finally:
         if phone:
-            (output / "link.log").write_text("\n".join(simulated.fms.history))
             (output / "app.log").write_text(phone.log(minutes=60))
             print(f"The app closed by itself {len(phone.crashes())} times. Its reports are with the pictures.", flush=True)
             phone.finish()

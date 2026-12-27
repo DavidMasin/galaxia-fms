@@ -141,7 +141,8 @@ jobs:
           path: |
             results/*.png
             results/*.json
-            results/run.log
+            results/*.log
+            results/field/*.log
           retention-days: 3
       - name: Drive the app in the dark look
         run: |

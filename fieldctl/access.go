@@ -1170,7 +1170,8 @@ func (access *LoginAccess) view() *AccessView {
 		}
 	}
 	for address, at := range access.wanting {
-		if time.Since(at) < 10*time.Minute {
+		// A driver station app with a key is let in by that, which is surer than its address.
+		if time.Since(at) < 10*time.Minute && !access.controller.hasStation(address) {
 			view.Wanting = append(view.Wanting, AccessDevice{Address: address})
 		}
 	}

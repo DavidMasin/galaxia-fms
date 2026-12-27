@@ -112,7 +112,10 @@ func (s *server) routes() http.Handler {
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
-	rules := s.addressRules(mux)
+	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
+	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
+	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
+	rules := s.addressRules(s.stationKeys(mux))
 	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
 			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
@@ -166,10 +169,10 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 		host, _, _ := net.SplitHostPort(r.Host)
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1") ||
-			s.controller.FieldAppAccess(remote) == "control"
+			s.controller.FieldAppAccess(remote) == "control" || stationOf(r).In
 		if !local && key != "" &&
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Field-Key")), []byte(key)) != 1 {
-			writeError(w, http.StatusForbidden, "this field has a key: enter it in the driver station app")
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "this field has a key: enter it in the driver station app"))
 			return
 		}
 		handler(w, r)
@@ -177,17 +180,17 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 // control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
-// the field's mode, on that computer, unless the network map lets the computer. Stop panels (ds/join) never need it.
+// the field's mode, on that computer, unless the network map lets the computer or its driver station app was let in. Stop panels (ds/join) never need it.
 func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
 	return s.guard(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.Host)
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		// With a key, guard has asked for it.
 		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
-			s.controller.FieldAppAccess(remote) != "control" && !s.controller.Access.MayChangeField(r.Context(), remote,
+			s.controller.FieldAppAccess(remote) != "control" && !stationOf(r).In && !s.controller.Access.MayChangeField(r.Context(), remote,
 			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
-			writeError(w, http.StatusForbidden, "to change the field from this computer, sign in to Galaxia on it with an "+
-				"account that may, or allow this computer on the field computer: field app, Access")
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "to change the field from this computer, sign in to Galaxia "+
+				"on it with an account that may, or allow this computer on the field computer: field app, Access"))
 			return
 		}
 		handler(w, r)
@@ -278,7 +281,7 @@ func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
-	log.Printf("Mode change to %s asked for by %s", request.Mode, r.RemoteAddr)
+	log.Printf("Mode change to %s asked for by %s%s", request.Mode, r.RemoteAddr, s.stationName(r))
 	if err := s.controller.Start(request.Mode); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, fieldctl.ErrBusy) {

@@ -177,6 +177,51 @@ outputs:
 	assert.Equal(t, 0.0, level(near, "open"), "it does not start again because the button was let go")
 }
 
+// S1: a silence too short for the FMS to see its device go away ends the movement too. The device tells the repeats of a
+// movement from a new one by Command.Since, and says when it ended one by itself.
+func TestS1ASilenceEndsTheMovement(t *testing.T) {
+	h := newHarness(t)
+	gate := h.connect("gate", motor("open"))
+	h.bind(openInTeleop)
+	since := func() int64 { return gate.Output("open").Since }
+	h.tick(50*time.Millisecond, "teleop")
+	first := since()
+	require.NotZero(t, first)
+	h.tick(MotionRepeat, "teleop")
+	assert.Equal(t, first, since(), "a repeat is the same movement")
+	h.tick(50*time.Millisecond, "auto")
+	h.tick(50*time.Millisecond, "teleop")
+	second := since()
+	assert.NotEqual(t, first, second, "asked anew, it is another one")
+
+	gate.SendStatus(Status{Stopped: map[string]float64{"open": float64(first), "nothing": 1}})
+	h.tick(50*time.Millisecond, "teleop")
+	require.Equal(t, 1.0, level(gate, "open"), "word of an earlier movement changes nothing")
+	gate.SendStatus(Status{Stopped: map[string]float64{"open": float64(second)}})
+	h.tick(50*time.Millisecond, "teleop")
+	assert.Equal(t, 0.0, level(gate, "open"))
+	assert.False(t, h.m.MovingParts()[0].Moving)
+	assert.Contains(t, h.m.MovingParts()[0].Blocked, "heard nothing")
+	h.tick(50*time.Millisecond, "auto")
+	h.tick(50*time.Millisecond, "teleop")
+	assert.Equal(t, 1.0, level(gate, "open"))
+}
+
+// S1: an FMS that was held up for longer than its devices wait does not start again what they stopped.
+func TestS1AnFmsThatWasHeldUpStartsNothing(t *testing.T) {
+	h := newHarness(t)
+	gate := h.connect("gate", motor("open"))
+	h.bind(alwaysOpen)
+	h.tick(50*time.Millisecond, "teleop")
+	h.tick(MotionTTL-50*time.Millisecond, "teleop")
+	require.Equal(t, 1.0, level(gate, "open"))
+	h.tick(MotionTTL, "teleop")
+	assert.Equal(t, 0.0, level(gate, "open"))
+	assert.Contains(t, h.m.MovingParts()[0].Blocked, "held up")
+	h.tick(50*time.Millisecond, "teleop")
+	assert.Equal(t, 0.0, level(gate, "open"))
+}
+
 // S2: nothing starts because the field is no longer marked safe to enter: the arena takes that mark away by itself.
 func TestS2NothingStartsBecauseTheFieldCloses(t *testing.T) {
 	h := newHarness(t)

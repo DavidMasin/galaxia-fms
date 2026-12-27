@@ -659,6 +659,29 @@ def test_a_moving_part_stops_when_its_command_is_not_repeated(clock):
     run(clock, scenario)
 
 
+def test_a_repeat_after_a_silence_starts_nothing(clock):
+    async def scenario(h):
+        dev = field()
+        await h.start(dev)
+
+        async def ask(since):
+            await command(h, "motor", {"v": 1, "ttl": 1000, "since": since})
+            await h.step(dev, 5)
+
+        await ask(1794510000001)
+        assert state(dev)[2] == 1
+        await h.step(dev, 1500)
+        assert state(dev)[2] == 0
+        await ask(1794510000001)
+        assert state(dev)[2] == 0
+        # The FMS is told, so that it stops asking.
+        assert h.sent(dev, "status")[-1]["stopped"] == {"motor": 1794510000001}
+        await ask(1794510000002)
+        assert state(dev)[2] == 1
+
+    run(clock, scenario)
+
+
 def test_the_timer_holds_the_limits_while_the_program_is_busy(clock):
     async def scenario(h):
         dev = field()

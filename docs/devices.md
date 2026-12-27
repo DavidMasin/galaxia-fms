@@ -812,9 +812,15 @@ On the wire:
 | Manifest, output channel | `max_on_ms`, `min_off_ms` | Optional: what the maker allows. Also for an output that moves nothing, such as a horn. |
 | Manifest, output channel | `offline` | `"keep"`: the device leaves the output as it is without the FMS (a servo). Otherwise it turns it off. |
 | Command | `ttl` | Milliseconds after which the device turns the output off by itself unless it hears the command again. |
+| Command | `since` | When this movement began, UTC milliseconds: the same in every repeat, another one when it is asked anew. |
+| Status | `stopped` | `{"gate": 1794510000000}`: a movement (its `since`) the device ended by itself while the FMS goes on asking for it. |
 
 - While a part moves, the FMS repeats its command every 250 ms with `"ttl":1000`. An FMS that stops, a sleeping PC, a
   lost Wi-Fi or a pulled cable therefore stops the motor within a second.
+- It does not start again when the silence ends, however short it was: the device ignores repeats of a movement (`since`)
+  that it ended by itself, and says so in its status (`stopped`), and the FMS then keeps the part still until it is asked
+  anew. An FMS that was held up itself for a second does the same. A device whose program does not know `since` yet starts
+  the part again if the silence was too short for the FMS to notice that the device was away.
 - A command that moves something is never retained, and never sent to a device because it connects. A board must start
   with its moving outputs off.
 - Turning a part off clears the output (an empty message).

@@ -28,6 +28,7 @@ func playMatch(t *testing.T, web *Web) {
 
 func TestPlayAgainWithSameTeams(t *testing.T) {
 	web := setupTestWeb(t)
+	web.arena.EventSettings.TbaDownloadEnabled = false // No names are fetched beside the test.
 	teams := map[string]any{"Red1": 254, "Blue2": 1114}
 	require.NotNil(t, web.matchPlayCommand("substituteTeams", teams))
 	teams["AddTeams"] = true

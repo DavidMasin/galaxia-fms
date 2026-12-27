@@ -3,6 +3,8 @@
 Everything here is on **Match play** unless it says otherwise. Starting a match is always a press by a person, and
 **Abort match** never asks anything.
 
+![Match play right after Commit, same teams again: ready to start](images/running-matches.jpg)
+
 ## A practice evening with one or a few robots
 
 1. Type the team numbers in the stations they use and press Enter. A team that is not in the team list yet is
@@ -29,6 +31,8 @@ match also asks when a scoring panel or the head referee's panel is not open.
 
 The screen above a driver station says the same to the drive team before a match: "Connect the driver station",
 "Change the battery: 11.2 V, needs 12.0 V", or "Ready".
+
+![The screens over two driver stations, one ready and one without its driver station](images/station-screens.jpg)
 
 ## Putting something right
 

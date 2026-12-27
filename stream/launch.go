@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 func obsFolder() (string, error) {
@@ -113,6 +114,14 @@ func enableObsServer(folder string) error {
 const obsMissing = "OBS Studio is not installed on this computer. Get it from obsproject.com, install it, and come " +
 	"back here"
 
+const (
+	serverOff     = "OBS's WebSocket server is off."
+	serverOffHelp = "OBS is open, but its WebSocket server is off. In OBS, choose Tools, WebSocket Server Settings, " +
+		"tick Enable WebSocket server and press OK; or close OBS and open it from here"
+	// OBS takes this long to answer after it was opened, at the most.
+	obsStarts = 15 * time.Second
+)
+
 // openObs starts OBS on this computer with its WebSocket server on.
 func openObs() error {
 	running, err := obsRunning()
@@ -125,8 +134,7 @@ func openObs() error {
 	}
 	if running {
 		if _, _, err := obsServer(folder); errors.Is(err, errServerOff) {
-			return errors.New("OBS is open, but its WebSocket server is off. In OBS, choose Tools, WebSocket Server " +
-				"Settings, tick Enable WebSocket server and press OK; or close OBS and press this button again")
+			return errors.New(serverOffHelp)
 		}
 		return errors.New("OBS is open already")
 	}

@@ -1,6 +1,7 @@
 package stream
 
 import (
+	"errors"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -9,13 +10,27 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"unsafe"
 )
 
 func obsRunning() (bool, error) {
-	command := exec.Command("tasklist", "/FI", "IMAGENAME eq obs64.exe", "/NH", "/FO", "CSV")
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	output, err := command.Output()
-	return strings.Contains(strings.ToLower(string(output)), "obs64.exe"), err
+	// Asked every few seconds while OBS is closed, so without starting a program for it.
+	list, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return false, err
+	}
+	defer windows.CloseHandle(list)
+	process := windows.ProcessEntry32{}
+	process.Size = uint32(unsafe.Sizeof(process))
+	for err = windows.Process32First(list, &process); err == nil; err = windows.Process32Next(list, &process) {
+		if strings.EqualFold(windows.UTF16ToString(process.ExeFile[:]), "obs64.exe") {
+			return true, nil
+		}
+	}
+	if errors.Is(err, windows.ERROR_NO_MORE_FILES) {
+		err = nil
+	}
+	return false, err
 }
 
 // obsProgram finds OBS where its installer or Steam put it.

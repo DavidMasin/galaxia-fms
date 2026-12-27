@@ -70,6 +70,10 @@ function drawStart() {
     text = "The live stream is made with OBS Studio, a free program, and it is not on this computer. Download it, " +
       "install it with the choices it suggests, and come back to this page. It goes on by itself.";
     [label, action] = ["Open obsproject.com", "https://obsproject.com/download"];
+  } else if (state.obs.open) {
+    step = 2;
+    heading = state.obs.problem.includes("starting") ? "OBS is starting" : "Look at OBS";
+    text = state.obs.problem + " This page goes on by itself.";
   } else if (!state.obs.connected) {
     step = 2;
     heading = "Open OBS";

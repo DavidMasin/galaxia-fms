@@ -3998,3 +3998,14 @@ hidden where there is no such answer. A practice match is a test match, so its s
 bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
 not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
 **Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.
+## 2026-12-27: The FMS pages fit a phone
+
+Every page made from `base.html`, the panels and the displays were opened at 390 pixels with a full event. Match
+review, editing a result, the match logs, Teams and Displays reached past the side. Their rows are now small blocks on
+a phone, by CSS at the end of `static/css/galaxia.css`; only the three match log templates changed. The rows of one
+log, 18 columns, move in a window of their own instead. Fields no longer
+make an iPhone enlarge the page. A new wide table takes `.table-stack` (see the top of that file).
+
+**Decided:** where another pull request of the night changes the template, the CSS finds the table by its links
+(`:has`) instead of a new class. Displays are as they were, also on a phone, since the same pages hang on the TVs.
+**Checked:** 48 pages at 1440 pixels are the same as before, picture against picture. **Not checked:** a real iPhone.

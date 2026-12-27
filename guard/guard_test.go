@@ -1,0 +1,161 @@
+package guard
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"strings"
+	"testing"
+)
+
+func TestRanges(t *testing.T) {
+	policy := Policy{Networks: []string{"10.0.100.0/24", "10.0.100.0/28", "10.59.87.0/24"}, Allow: []Address{
+		{Ip: "10.0.100.0"}, {Ip: "10.0.100.5"}, {Ip: "10.0.100.6"}, {Ip: "10.0.100.255"}, {Ip: "192.168.1.1"}, {Ip: "x"}}}
+	assert.Equal(t, "10.0.100.16-10.0.100.19,10.0.100.21-10.0.100.254,10.0.100.1-10.0.100.4,10.0.100.7-10.0.100.15,"+
+		"10.59.87.0-10.59.87.255", text(policy.blocked4([]netip.Addr{netip.MustParseAddr("10.0.100.20")})))
+	assert.Equal(t, "2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,"+
+		"fc00::-fd7a:115c:a1df:ffff:ffff:ffff:ffff:ffff,fd7a:115c:a1e1::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,"+
+		"fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", text(blocked6()))
+	assert.Equal(t, "0-67,69-545,547-8790,8792-65535", otherPorts(openUdp))
+	assert.Equal(t, "1-65534", otherPorts([]int{65535, 0}))
+}
+
+func text(ranges []Range) string {
+	var parts []string
+	for _, r := range ranges {
+		parts = append(parts, r.String())
+	}
+	return strings.Join(parts, ",")
+}
+
+func TestSignatures(t *testing.T) {
+	_, computer, _ := ed25519.GenerateKey(nil)
+	_, field, _ := ed25519.GenerateKey(nil)
+	signed := SignReport(computer, Report{Name: "a", Nonce: "1"})
+	report, err := OpenReport(signed)
+	require.NoError(t, err)
+
+	other := signed
+	other.Key = field.Public().(ed25519.PublicKey)
+	_, err = OpenReport(other)
+	assert.Error(t, err)
+
+	answer := SignVerdict(field, report, Verdict{State: In})
+	verdict, err := OpenVerdict(answer, report)
+	require.NoError(t, err)
+	assert.Equal(t, In, verdict.State)
+	// The answer to one report is none to another, and a report is no answer.
+	next := report
+	next.Nonce = "2"
+	_, err = OpenVerdict(answer, next)
+	assert.Error(t, err)
+	_, err = OpenVerdict(signed, report)
+	assert.Error(t, err)
+}
+
+// pretendFirewall keeps the last policy.
+type pretendFirewall struct {
+	policy *Policy
+	off    bool
+}
+
+func (firewall *pretendFirewall) Apply(_ context.Context, policy Policy, _ []netip.Prefix) error {
+	firewall.policy = &policy
+	return nil
+}
+
+func (firewall *pretendFirewall) Check(_ context.Context, policy Policy, _ []netip.Prefix) error {
+	if firewall.off {
+		return ErrOff
+	}
+	if firewall.policy == nil || firewall.policy.Revision() != policy.Revision() {
+		return errMissing
+	}
+	return nil
+}
+
+func (firewall *pretendFirewall) Clear(context.Context) error {
+	firewall.policy = nil
+	return nil
+}
+
+func TestGuardFollowsOneField(t *testing.T) {
+	_, first, _ := ed25519.GenerateKey(nil)
+	_, second, _ := ed25519.GenerateKey(nil)
+	key, verdict, down := first, Verdict{State: Asking}, false
+	var last Report
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var signed Signed
+		_ = json.NewDecoder(r.Body).Decode(&signed)
+		report, err := OpenReport(signed)
+		if err != nil || down {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		last = report
+		_ = json.NewEncoder(w).Encode(SignVerdict(key, report, verdict))
+	}))
+	defer server.Close()
+	folder, firewall, ctx := t.TempDir(), &pretendFirewall{}, context.Background()
+	start := func() *Guard {
+		guard, err := New(folder, strings.TrimPrefix(server.URL, "http://"), firewall)
+		require.NoError(t, err)
+		return guard
+	}
+	guard := start()
+	guard.step(ctx)
+	status, err := ReadStatus(folder)
+	require.NoError(t, err)
+	assert.Equal(t, Asking, status.State)
+	assert.Equal(t, Code(last.Key, first.Public().(ed25519.PublicKey)), status.Code)
+	assert.Empty(t, last.Field)
+	assert.Nil(t, firewall.policy)
+
+	list := Policy{Rule: Chosen, Networks: []string{"10.0.100.0/24"}, Allow: []Address{{Ip: "10.0.100.5"}}}
+	verdict = Verdict{State: In, Policy: &list}
+	guard.step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+	guard.step(ctx)
+	assert.Equal(t, list.Revision(), last.Applied)
+
+	// Another computer at the field's address opens nothing.
+	key, verdict = second, Verdict{State: In, Policy: &Policy{}}
+	guard.step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+	verdict = Verdict{State: Out}
+	guard.step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+
+	// Nor does a field that is away, also when the computer starts again and somebody took the rules out.
+	down, firewall.policy = true, nil
+	guard = start()
+	guard.step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+	assert.True(t, guard.status.Enforced)
+
+	// In without a list is a field that has just started.
+	down, key, verdict = false, first, Verdict{State: In}
+	guard.step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+
+	firewall.off = true
+	guard.step(ctx)
+	assert.Equal(t, "", last.Applied)
+	assert.Equal(t, ErrOff.Error(), last.Problem)
+	assert.False(t, guard.status.Enforced)
+	firewall.off = false
+
+	verdict = Verdict{State: Out}
+	guard.step(ctx)
+	assert.Nil(t, firewall.policy)
+
+	require.NoError(t, FollowAnew(folder, ""))
+	key, verdict = second, Verdict{State: In, Policy: &list}
+	start().step(ctx)
+	assert.Equal(t, list, *firewall.policy)
+}

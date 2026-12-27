@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/guard"
 	"log"
 	"os"
 	"reflect"
@@ -201,6 +202,11 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.state.Simulated = simulated
 	controller.health = NewHealth(profile.healthPath(), time.Now())
 	controller.Access = newAccess(controller)
+	controller.guards.probe = guard.Probe
+	if simulated {
+		// The simulated field's addresses may be somebody's real ones.
+		controller.guards.probe = func(context.Context, []string) []guard.Answer { return nil }
+	}
 	return controller
 }
 

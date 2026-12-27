@@ -148,7 +148,9 @@ recorded there cannot be sent again.
 
 ## Who may look
 
-Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, stop
+Only the driver station PC. To let others see the live pictures, for a stream on another computer for example, tick them in
+the field app: [who may look at the cameras](../../docs/computers.md#who-may-look-at-the-cameras). Without `galaxia-guard`
+on the driver station PC, do it by hand: stop
 the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0.100.5"]` to `settings.json` in
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.
@@ -163,7 +165,7 @@ internet's, are refused):
 | Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
 |------|-------------|-------------------------------------|--------------------|
 | 8791, sending pictures, video and reports | Computers with a key that was let in, and cameras from before there were keys | Ask to be let in, up to 4 times from one address. For a camera that has no key yet: pretend to be it **while the real one's computer is off**, or keep it out by reporting its name. Its measured place goes by the name, so the follow program would believe those pictures. Someone who can change what passes on the network, and not only listen, could put another video behind a signed start | `TestReceiverRefuses`, `TestSignatures`, `TestSignatureIsForOneReceiver`, `TestStrangersCannotFillTheList`, `TestCamerasFromBeforeGoOnUntilTheyHaveAKey`, `TestACameraStaysItsComputers`, `FuzzVideo` |
-| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures. If that viewer is the FMS, so does whoever is signed in there as an admin or a field technician | `TestReceiverRefuses`, `TestViewers` |
+| 8791, looking | The driver station PC, who is ticked in the field app, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures. If that viewer is the FMS, so does whoever is signed in there as an admin or a field technician | `TestReceiverRefuses`, `TestViewers`, `TestViewersFromTheFieldApp` |
 | 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
 | 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
 | 8793, the camera setup page | This computer | Nothing | `TestAgentKeepsCamerasGoing` |

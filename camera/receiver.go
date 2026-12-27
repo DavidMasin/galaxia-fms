@@ -119,8 +119,9 @@ type Receiver struct {
 	Fms      *FmsFollower      // nil: no FMS is followed.
 	Practice *PracticeFollower // nil: the practice timer is not followed.
 
-	Viewers []netip.Prefix // Who may look besides this computer.
-	phones  *Phones        // Nil where no phone can be a camera.
+	Viewers     []netip.Prefix // Who may look besides this computer.
+	ViewersFile string         // More of them, from the field app; see guard.ViewersPath. "" for none.
+	phones      *Phones        // Nil where no phone can be a camera.
 
 	folder    string
 	id        string

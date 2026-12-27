@@ -3,6 +3,7 @@ package update
 import (
 	"archive/zip"
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -24,8 +25,8 @@ var (
 	downloadPrefix = "https://github.com/DavidMasin/galaxia-fms/releases/download/"
 )
 
-// checksumsFile is the release's list of checksums, as sha256sum writes it.
-const checksumsFile = "SHA256SUMS.txt"
+// ChecksumsFile is the release's list of checksums, as sha256sum writes it.
+const ChecksumsFile = "SHA256SUMS.txt"
 
 const maxPackage = 500 << 20
 
@@ -44,8 +45,9 @@ type Available struct {
 	// Why it cannot be installed from here, if it cannot.
 	Problem string `json:"problem,omitempty"`
 
-	packageUrl, checksumsUrl string
-	digest                   string // SHA-256 of the package as GitHub itself counted it, if it says.
+	packageUrl, checksumsUrl, signatureUrl string
+
+	digest string // SHA-256 of the package as GitHub itself counted it, if it says.
 }
 
 var client = &http.Client{
@@ -132,26 +134,49 @@ func Latest(ctx context.Context, kind Kind) (*Available, error) {
 		case PackageName(kind, available.Version):
 			available.packageUrl, available.Size = asset.Url, asset.Size
 			available.digest, _ = strings.CutPrefix(asset.Digest, "sha256:")
-		case checksumsFile:
+		case ChecksumsFile:
 			available.checksumsUrl = asset.Url
+		case SignatureFile:
+			available.signatureUrl = asset.Url
 		}
 	}
-	if available.packageUrl == "" || available.checksumsUrl == "" {
+	switch {
+	case available.packageUrl == "" || available.checksumsUrl == "":
 		available.Problem = "This release has no package for the Update button."
+	case available.signatureUrl == "":
+		available.Problem = "It is not signed yet, so it cannot be installed from here."
+	case len(SigningKeys()) == 0:
+		available.Problem = "This program was built without a signing key, so it cannot tell whether the release is genuine."
 	}
 	return available, nil
 }
 
-// checksum reads the package's checksum from the release's list. GitHub counts one of its own for each file: both
+// getSmall reads a small file of the release.
+func getSmall(ctx context.Context, address string) ([]byte, error) {
+	response, err := get(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	return io.ReadAll(io.LimitReader(response.Body, 1<<20))
+}
+
+// checksum reads the package's checksum from the release's list, once its signature is found good. GitHub counts one of its own for each file: both
 // have to agree where it gives one.
 func (available *Available) checksum(ctx context.Context, name string) (string, error) {
-	response, err := get(ctx, available.checksumsUrl)
+	list, err := getSmall(ctx, available.checksumsUrl)
 	if err != nil {
 		return "", err
 	}
-	defer response.Body.Close()
+	signature, err := getSmall(ctx, available.signatureUrl)
+	if err != nil {
+		return "", err
+	}
+	if err = CheckSignature(SigningKeys(), list, signature); err != nil {
+		return "", err
+	}
 	found := ""
-	lines := bufio.NewScanner(io.LimitReader(response.Body, 1<<20))
+	lines := bufio.NewScanner(bytes.NewReader(list))
 	for lines.Scan() {
 		sum, file, ok := strings.Cut(strings.TrimSpace(lines.Text()), " ")
 		if ok && strings.TrimPrefix(strings.TrimSpace(file), "*") == name {

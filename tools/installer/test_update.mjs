@@ -6,7 +6,7 @@
 // GitHub is played by a server here, which these test builds look at. On Windows it installs for real (Program Files,
 // the start at sign-in, shortcuts), so it is for a computer that is thrown away afterwards, such as a GitHub runner.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -57,7 +57,12 @@ async function until(what, holds, seconds = 60) {
 }
 
 // ---- builds
-const flags = `-X github.com/DavidMasin/galaxia-fms/update.latestUrl=${github}/latest ` +
+const keyOf = (seed) => createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.alloc(32, seed)]),
+  format: "der", type: "pkcs8" });
+const key = keyOf(7), stranger = keyOf(8);
+const publicKey = createPublicKey(key).export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
+const flags = `-X github.com/DavidMasin/galaxia-fms/update.testKey=${publicKey} ` +
+  `-X github.com/DavidMasin/galaxia-fms/update.latestUrl=${github}/latest ` +
   `-X github.com/DavidMasin/galaxia-fms/update.downloadPrefix=${github}/files/`;
 for (const version of ["9.1.0", "9.2.0"]) {
   if (fs.existsSync(path.join(builds, `galaxia-field-pc.v${version}.zip`))) continue;
@@ -70,19 +75,23 @@ for (const version of ["9.1.0", "9.2.0"]) {
 }
 
 // ---- GitHub
-const release = { version: "9.2.0", damage: false, slow: false };
+const release = { version: "9.2.0", damage: false, slow: false, signer: key };
 const packageFile = (version, kind = "field") => path.join(builds, `galaxia-${kind}-pc.v${version}.zip`);
+const kinds = () => ["field", "ds"].filter((kind) => fs.existsSync(packageFile(release.version, kind)));
+const nameOf = (kind) => path.basename(packageFile(release.version, kind));
+const checksums = () => kinds().map((kind) => createHash("sha256").update(fs.readFileSync(packageFile(release.version, kind))).digest("hex") +
+  "  " + nameOf(kind) + "\n").join("");
 const server = http.createServer(async (request, response) => {
-  const kinds = ["field", "ds"].filter((kind) => fs.existsSync(packageFile(release.version, kind)));
-  const nameOf = (kind) => path.basename(packageFile(release.version, kind));
   if (request.url === "/latest") {
     const file = (one, size) => ({ name: one, browser_download_url: `${github}/files/v${release.version}/${one}`, size });
     response.end(JSON.stringify({ tag_name: "v" + release.version, body: "What is new", html_url: github,
-      published_at: "2026-12-26T12:00:00Z", 
-      assets: [...kinds.map((kind) => file(nameOf(kind), fs.statSync(packageFile(release.version, kind)).size)), file("SHA256SUMS.txt", 200)] }));
+      published_at: "2026-12-26T12:00:00Z",
+      assets: [...kinds().map((kind) => file(nameOf(kind), fs.statSync(packageFile(release.version, kind)).size)), file("SHA256SUMS.txt", 200),
+        ...(release.signer ? [file("SHA256SUMS.txt.sig", 89)] : [])] }));
   } else if (request.url.endsWith("SHA256SUMS.txt")) {
-    response.end(kinds.map((kind) => createHash("sha256").update(fs.readFileSync(packageFile(release.version, kind))).digest("hex") +
-      "  " + nameOf(kind) + "\n").join(""));
+    response.end(checksums());
+  } else if (request.url.endsWith("SHA256SUMS.txt.sig")) {
+    response.end(sign(null, Buffer.from("Galaxia release checksums, version 1\n" + checksums()), release.signer).toString("base64") + "\n");
   } else {
     const bytes = fs.readFileSync(path.join(builds, path.basename(request.url)));
     if (release.damage) bytes[bytes.length >> 1] ^= 1;
@@ -184,6 +193,19 @@ try {
   check("nothing of it stays", !fs.existsSync(path.join(root, "versions", "9.2.0")) && fs.readdirSync(path.join(root, "versions")).length === 1);
   check("both programs still run", await runs(fms) && await runs(field));
   release.damage = false;
+
+  // ---- a release that is not signed, or by somebody else
+  release.signer = null;
+  check("a release without a signature is not offered", /not signed yet/.test((await post(field + "/api/update/check")).body.available.problem));
+  await post(field + "/api/update/install");
+  await until("nor installed", async () => /not signed yet/.test((await update()).problem || ""));
+  release.signer = stranger;
+  await post(field + "/api/update/check");
+  await post(field + "/api/update/install");
+  await until("somebody else's signature is refused", async () => /not signed with Galaxia's own key/.test((await update()).problem || ""));
+  check("and 9.1.0 is alone", fs.readdirSync(path.join(root, "versions")).join() === "9.1.0" && await runs(fms));
+  release.signer = key;
+  await post(field + "/api/update/check");
 
   // ---- a match
   release.slow = true;

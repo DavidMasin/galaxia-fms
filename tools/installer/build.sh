@@ -17,6 +17,12 @@ work="$(mktemp -d)"
 payload=cmd/galaxia-setup/payload/package.zip
 trap 'rm -rf "$work" "$payload"' EXIT
 
+# Programs without a key refuse every update, so installing them would strand the computer on this version.
+if [ -z "${GALAXIA_LDFLAGS:-}" ] && ! grep -Eq '^[A-Za-z0-9+/]{43}=' update/signing_keys.txt; then
+  echo "update/signing_keys.txt has no key yet: make one with galaxia-sign (docs/installing.md, Signing a release)" >&2
+  exit 1
+fi
+
 ext="" window=""
 if [ "$os" = windows ]; then ext=".exe" window="-H=windowsgui"; fi
 flags="${GALAXIA_LDFLAGS:-}"

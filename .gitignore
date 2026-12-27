@@ -64,3 +64,7 @@ field-app.token
 # Backups of a whole field, and the copies kept before a restore, which hold passwords.
 *.galaxia-field.json
 *-before-restore-*.yaml
+
+# The key releases are signed with. It belongs on its owner's computer only.
+/galaxia-sign
+*galaxia-signing-key*.json

@@ -1,6 +1,7 @@
 # A tag such as v1.0.0, or a new version in the VERSION file on main, builds Galaxia FMS for Linux, macOS and
 # Windows and publishes them as a GitHub release. The Windows zip also holds the field app (galaxia-field.exe), the driver station app (galaxia-ds.exe), the live stream of the field cameras (galaxia-stream.exe), the program that sets up field devices (galaxia-device-setup.exe) and start-simulation.bat, which tries all three on one computer.
 # The setup programs (galaxia-field-setup.exe, galaxia-ds-setup.exe) install the programs of the field computer and the driver station computer, and their Update button downloads the galaxia-field-pc and galaxia-ds-pc zips and checks them against SHA256SUMS.txt: keep these names (update/source.go).
+# A release is not offered by the Update button until its owner signs it with galaxia-sign, away from GitHub.
 # A separate zip holds the mock SystemCore kit (mock-systemcore/) with its voltage program built for a Raspberry Pi 5.
 on:
   push:
@@ -34,6 +35,14 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; else version="v$(tr -d ' \n' < VERSION)"; fi
           if gh release view "$version" >/dev/null 2>&1; then echo "$version is already released"; exit 1; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Check that there is a signing key
+        # Programs built without one refuse every update. See "Signing a release" in docs/installing.md.
+        run: |
+          if ! grep -Eq '^[A-Za-z0-9+/]{43}=' update/signing_keys.txt; then
+            echo "::error::update/signing_keys.txt has no key: make one with galaxia-sign first"
+            exit 1
+          fi
 
       - name: Build the bundles
         run: |

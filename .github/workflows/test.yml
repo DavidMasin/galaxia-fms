@@ -71,7 +71,7 @@ jobs:
         # Only the packages that have files for Windows; the rest is the same code as in the job on Linux.
         shell: bash
         run: |
-          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./desktop ./dsctl ./fieldctl ./secrets ./update"
+          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./cmd/galaxia-sign ./desktop ./dsctl ./fieldctl ./secrets ./update"
           go vet -composites=false -hostport=false -structtag=false $packages
           go test $packages
       - name: Start the camera program, end it by force, put a newer one on

@@ -45,6 +45,7 @@ type usersPage struct {
 	SetupLink     string
 	AppLink       string // Adds the field to the app.
 	Address       string // Where this FMS is on the field's network.
+	FieldCheck    string // What the app shows of the field's certificate when somebody typed the address.
 	Me            *identity
 	NewToken      string // A token just created, shown once.
 	NewTokenName  string
@@ -74,6 +75,7 @@ func (web *Web) renderUsers(w http.ResponseWriter, r *http.Request, page usersPa
 	page.FieldComputer = isFieldComputer(r)
 	page.SharedAs = sharedAs(web.arena.Database.Path)
 	page.Address = fieldHost(r)
+	page.FieldCheck = web.certificateWords()
 	page.AppLink = web.joinLink(r, "", "")
 	if page.CanSetUp && page.FieldComputer {
 		page.SetupCode, page.SetupLink = web.setupCode, web.joinLink(r, "setup", web.setupCode)
@@ -181,7 +183,7 @@ func (web *Web) firstUserPostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	web.auditAs(r, user.Username, nil, "accounts.set_up", "", nil)
 	session := model.UserSession{Username: user.Username, Device: browserName(r), Address: web.requestAddress(r)}
-	if err := web.startBrowserSession(w, &session, 0); err != nil {
+	if err := web.startBrowserSession(w, r, &session, 0); err != nil {
 		handleWebErr(w, err)
 		return
 	}

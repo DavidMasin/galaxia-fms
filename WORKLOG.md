@@ -3449,6 +3449,7 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+
 ## 2026-12-26: Ready-made field devices
 
 David asked for electronics that are easy to add to the field. `field-devices/kits/` has 22 devices (stops, lights, clocks,
@@ -3694,3 +3695,49 @@ the names as they come. Teams without a name are looked up again when the FMS st
 
 **Decided:** a fetched detail only fills in what is empty, so what somebody typed meanwhile stays. Numbers already in the
 list are skipped instead of stopping the rest. **Refresh Team Data from TBA** still waits and overwrites, as it did.
+
+
+## 2026-12-26: The iPhone app
+
+David asked for an iOS app that can do everything, looks official, is clean and practical, uses the accounts of the field,
+and goes to TestFlight on the account of FRCBOM and Cheesefork. It is in `app/`; [docs/app.md](docs/app.md) has the table
+of what it does and what stays on the field's computer.
+
+**Decided:**
+- Expo and React Native, like FRCBOM. Bundle id `com.frcbom.galaxiafms`, Expo project `@davidmasin/galaxia-fms`.
+- A red stop bar on every screen; the first tap opens a sheet, the second stops. "Stopped" is only said on the answer of
+  the field. It is a second stop, and the app says so before anything else.
+- Pages that are used once per event open as the FMS's own pages, signed in.
+- A field from before accounts can be used without signing in, as its pages can.
+- The WPA keys of teams are no longer in the messages that every display gets.
+- `/api/v1/stop` and `/api/v1/match/{command}` are requests with an answer, so that the app never says that something
+  happened because it was sent. Each is written to the activity log.
+- A camera's newest picture goes through the FMS to signed-in admins and field technicians only, because people are on it,
+  and only if the camera computer has the FMS's computer among its viewers.
+- A backup saved from the app stays on the field's computer: it holds the accounts and passwords.
+- Automations can be watched, switched, paused and run once from the app; moving a part by holding a button stays on the
+  Field control page.
+
+**Checked:** the tests of the FMS and of the app; the app's browser version against a running FMS with accounts and a
+simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, automations with
+virtual devices, pretend cameras, and an FMS that goes away during a match. **Not checked:** a real iPhone, the real
+field, a real robot, a real camera.
+
+## 2026-12-26, night: encrypted sign-in
+
+Passwords and tokens of the accounts crossed the field's Wi-Fi in plain HTTP. Galaxia now makes a certificate of its own
+once, answers HTTPS on the port it always had (`web/https.go` tells the two
+apart by the first byte), and puts the certificate's hash in the code a phone scans. The app accepts that certificate and
+no other, for requests, websockets and the FMS's pages it shows, through a native module (`app/modules/field-link`).
+
+**Decided:**
+- The same port, so that no firewall rule, address or guide changes. Displays, field devices and scripts stay on HTTP.
+- The app sends no password or token without encryption, and does not fall back. A typed address is believed the first
+  time, with a check code to compare; a known field with another certificate is refused until its code is scanned, and the
+  old token is thrown away.
+- A stop does not first ask who is there: the certificate alone keeps it from another field.
+- Browsers cannot know the certificate, so they warn. The login page offers the HTTPS address and does not force it.
+- The key is not in the database, whose backups are passed around, but in `secrets`, named after the field's id.
+- After a typed address the password field says that the check code is still to be compared, until a code is scanned.
+- The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
+  certificate service, which stood still for three minutes on a new simulator.

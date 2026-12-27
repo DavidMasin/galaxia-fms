@@ -159,11 +159,11 @@ func (database *Database) Close() error {
 }
 
 // Creates a copy of the current database and saves it to the backups directory.
-func (database *Database) Backup(eventName, reason string) error {
+func (database *Database) Backup(eventName, reason string) (string, error) {
 	backupsPath := filepath.Join(BaseDir, backupsDir)
 	err := os.MkdirAll(backupsPath, 0755)
 	if err != nil {
-		return err
+		return "", err
 	}
 	filename := fmt.Sprintf(
 		"%s/%s_%s_%s.db",
@@ -175,15 +175,15 @@ func (database *Database) Backup(eventName, reason string) error {
 
 	dest, err := os.Create(filename)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	err = database.WriteBackup(dest)
 	closeErr := dest.Close()
 	if err != nil {
-		return err
+		return "", err
 	}
-	return closeErr
+	return filename, closeErr
 }
 
 // Takes a snapshot of Bolt database and writes it to the given writer.

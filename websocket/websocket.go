@@ -181,7 +181,7 @@ func (ws *Websocket) HandleNotifiers(notifiers ...*Notifier) {
 		if notifier.messageProducer != nil {
 			err := ws.WriteNotifier(notifier)
 			if err != nil {
-				log.Printf("Websocket error writing inital value for notifier %v: %v", notifier, err)
+				log.Printf("Websocket error writing inital value for notifier %s: %v", notifier.messageType, err)
 				return
 			}
 		}

@@ -720,6 +720,8 @@ func isLocalPath(path string) bool {
 // apiWebSessionHandler gives an address that opens one of the FMS's pages signed in as this account, for what the app
 // shows in a web view. The token itself never goes in an address, where it would be kept in logs.
 func (web *Web) apiWebSessionHandler(w http.ResponseWriter, r *http.Request) {
+	// It only opens a page. What is changed there is in the log by itself.
+	web.notAudited(r)
 	who := web.signedIn(w, r)
 	if who == nil {
 		return
@@ -777,7 +779,7 @@ func (web *Web) webTicketHandler(w http.ResponseWriter, r *http.Request) {
 		session := model.UserSession{
 			Username: parent.Username, Device: parent.Device, Parent: parent.Id, Address: web.requestAddress(r),
 		}
-		if err = web.startBrowserSession(w, &session, webTicketSessionTime); err != nil {
+		if err = web.startBrowserSession(w, r, &session, webTicketSessionTime); err != nil {
 			handleWebErr(w, err)
 			return
 		}

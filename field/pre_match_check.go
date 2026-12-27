@@ -50,7 +50,8 @@ func (arena *Arena) StationChecks() map[string]*StationCheck {
 
 func (arena *Arena) stationCheck(stationId string) *StationCheck {
 	station := arena.AllianceStations[stationId]
-	check := &StationCheck{Light: "off"}
+	// The list is never null, as programs that read it go through it.
+	check := &StationCheck{Light: "off", Items: []StationCheckItem{}}
 	if station.Bypass || station.Team == nil {
 		return check
 	}

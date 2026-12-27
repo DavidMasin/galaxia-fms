@@ -152,13 +152,17 @@ the cameras in the camera setup page, add `"receive_options": ["-viewers", "10.0
 `%LOCALAPPDATA%\Galaxia cameras`, and double-click `galaxia-camera.exe` again.
 They cannot change anything, and see no recordings.
 
+`10.0.100.5` is the field PC. Once it is listed, the FMS there also shows the newest picture of each camera in the
+[phone app](../../docs/app.md), to admins and field technicians who are signed in and to nobody else. If the cameras are
+received on the FMS's own computer, it needs no listing.
+
 What the programs listen on, and what a stranger could do who is on the field's network (all other addresses, such as the
 internet's, are refused):
 
 | Port | Who gets in | The worst a stranger there could do | Tests in `camera/` |
 |------|-------------|-------------------------------------|--------------------|
 | 8791, sending pictures, video and reports | Computers with a key that was let in, and cameras from before there were keys | Ask to be let in, up to 4 times from one address. For a camera that has no key yet: pretend to be it **while the real one's computer is off**, or keep it out by reporting its name. Its measured place goes by the name, so the follow program would believe those pictures. Someone who can change what passes on the network, and not only listen, could put another video behind a signed start | `TestReceiverRefuses`, `TestSignatures`, `TestSignatureIsForOneReceiver`, `TestStrangersCannotFillTheList`, `TestCamerasFromBeforeGoOnUntilTheyHaveAKey`, `TestACameraStaysItsComputers`, `FuzzVideo` |
-| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures | `TestReceiverRefuses`, `TestViewers` |
+| 8791, looking | The driver station PC, and who is in `-viewers` | Nothing. Someone who takes the address of a listed viewer sees the pictures. If that viewer is the FMS, so does whoever is signed in there as an admin or a field technician | `TestReceiverRefuses`, `TestViewers` |
 | 8791, changing (`/api/`) and the phone's QR code | The driver station PC | Nothing | `TestReceiverRefuses`, `TestPhonePagesAreOnlyForThisComputer` |
 | 8791 UDP, the question who receives | Every computer on a private network | Learn the driver station PC's name. Or answer in its place: a camera computer that never had a driver station PC sends its pictures to the only one that answers on 10.0.100.x. One that knows its PC changes only to an answer with the same ID, which can be copied. Who gets the pictures can also turn that computer's cameras off and on | `TestFind`, `TestChooseReceiver` |
 | 8793, the camera setup page | This computer | Nothing | `TestAgentKeepsCamerasGoing` |

@@ -425,6 +425,9 @@ func (web *Web) joinLink(r *http.Request, codeName, code string) string {
 	if code != "" {
 		values.Set(codeName, code)
 	}
+	if hash := web.certificateHash(); hash != "" {
+		values.Set("cert", hash)
+	}
 	// %20 rather than +, which not every phone reads as a space.
 	return "galaxia://join?" + strings.ReplaceAll(values.Encode(), "+", "%20")
 }

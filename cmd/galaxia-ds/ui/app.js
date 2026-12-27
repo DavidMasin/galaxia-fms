@@ -46,6 +46,7 @@ async function refresh() {
 }
 
 function render() {
+  renderReady();
   renderField();
   renderStations();
   renderMonitors();
@@ -185,19 +186,21 @@ function dsInControl() {
 
 function renderStations() {
   const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
+  // On a first start no station is chosen yet, so none is shown as this computer's.
+  const unchosen = state.settings.stationUnchosen;
   const key = state.settings.station;
-  if ($("#stations").dataset.key !== key) {
-    $("#stations").dataset.key = key;
+  if ($("#stations").dataset.key !== key + unchosen) {
+    $("#stations").dataset.key = key + unchosen;
     $("#stations").replaceChildren(...stations.map((station) => el("button", {
-      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key ? " active" : ""),
-      onclick: () => saveSettings({ station }),
+      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key && !unchosen ? " active" : ""),
+      onclick: () => saveSettings({ station, stationUnchosen: false }),
     }, station)));
   }
   // Where this computer's cable goes, from the field app's switch ports.
   const fieldState = state.field && state.field.found && state.field.state;
   const role = (key[0] === "R" ? "red" : "blue") + key.slice(1);
   const port = fieldState && fieldState.stationPorts && fieldState.stationPorts[role];
-  $("#station-port").textContent = port
+  $("#station-port").textContent = unchosen ? `No station is chosen yet. Until then the stops act for ${key}.` : port
     ? `Plug this computer's network cable into switch port ${port}, the ${key} driver station port.` : "";
   const panel = state.panel;
   const route = $("#route");

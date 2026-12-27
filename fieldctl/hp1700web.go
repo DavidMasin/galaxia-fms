@@ -329,6 +329,36 @@ func (config *hp1700PortConfig) memberOf(entry, vlan int) bool {
 	return false
 }
 
+// vlans is what the page says of every port: the VLANs it is in, and its PVID.
+func (config *hp1700PortConfig) vlans() (*SwitchVlans, error) {
+	vlans := &SwitchVlans{Members: map[int][]int{}, Untagged: map[int][]int{}, Pvid: map[int]int{}}
+	ids := make([]int, len(config.vids))
+	for bit, vid := range config.vids {
+		id, err := strconv.Atoi(vid)
+		if err != nil && vid != "" {
+			return nil, fmt.Errorf("the switch's VLAN Port Config page lists a VLAN %q", vid)
+		}
+		ids[bit] = id
+	}
+	for port := 1; port <= HP1700PortCount; port++ {
+		mask, err := strconv.ParseUint(config.masks[port-1], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("the switch's VLAN Port Config page does not say port %d's VLANs", port)
+		}
+		pvid, err := strconv.Atoi(config.pvid[port-1])
+		if err != nil {
+			return nil, fmt.Errorf("the switch's VLAN Port Config page does not say port %d's PVID", port)
+		}
+		vlans.Pvid[port] = pvid
+		for bit, id := range ids {
+			if id > 0 && bit < 64 && mask&(1<<bit) != 0 {
+				vlans.Members[id] = append(vlans.Members[id], port)
+			}
+		}
+	}
+	return vlans, nil
+}
+
 // setPorts sends the whole table back with every port VLAN aware, taking all frames, on its wanted PVID; trunks,
 // LACP groups and ingress filtering as they are. It reports whether anything changed.
 func (web *hp1700Web) setPorts(ctx context.Context, pvids map[int]int) (bool, error) {
@@ -383,8 +413,29 @@ func (web *hp1700Web) setPorts(ctx context.Context, pvids map[int]int) (bool, er
 
 // applyHP1700 puts the switch's ports in a layout through its page, in an order the page allows and that never
 // takes the management VLAN away from the ports that need it: ports join every VLAN they gain, take their PVIDs,
-// then leave the VLANs they are no longer in.
-func applyHP1700(ctx context.Context, web *hp1700Web, want map[int]hp1700Port, keepInVlan1 []int) error {
+// then leave the VLANs they are no longer in. planFor decides which ports, from what the switch has now, and may
+// refuse; the ports it leaves out are not touched.
+func applyHP1700(ctx context.Context, web *hp1700Web, planFor func(*SwitchVlans) (hp1700Plan, error),
+	keepInVlan1 []int) error {
+	if err := web.login(ctx); err != nil {
+		return err
+	}
+	config, err := web.portConfig(ctx)
+	if err != nil {
+		return err
+	}
+	current, err := config.vlans()
+	if err != nil {
+		return err
+	}
+	plan, err := planFor(current)
+	if err != nil {
+		return err
+	}
+	for _, note := range plan.notes() {
+		web.log(note)
+	}
+	want := plan.want
 	for _, port := range keepInVlan1 {
 		if layout, ok := want[port]; ok && layout.pvid != 1 {
 			return fmt.Errorf("port %d (this computer's) must stay on VLAN 1, the only VLAN the switch's own "+
@@ -408,9 +459,6 @@ func applyHP1700(ctx context.Context, web *hp1700Web, want map[int]hp1700Port, k
 	}
 	sort.Ints(vlans)
 
-	if err := web.login(ctx); err != nil {
-		return err
-	}
 	changed := false
 	// 1. Ports join the VLANs they gain.
 	for _, vlan := range vlans {

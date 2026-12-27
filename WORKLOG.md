@@ -3926,3 +3926,21 @@ same phase; otherwise it names them. The station screens say what the drive team
 
 **Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
 corrections and commits are never sent late.
+## 2026-12-27, night: The apps say what is wrong and what to do
+
+The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
+(`fieldctl/problems.go`). The driver station app begins with "Ready to drive": the cable, address, field app, Driver Station,
+robot radio, robot computer, robot code and stops, in that order (`cmd/galaxia-ds/check.go`). The faults are the ones met on
+the field: a switch at another address, ports set for the other mode, a renamed USB adapter, two field apps, a missing address,
+a robot without code. `galaxia-field -simulate -simulate-fault vlans` and the like show them.
+
+**Decided:** looking never changes anything; a fix is a press on the field computer, and is refused around a match when it could
+cut robots off. What follows from another fault is not listed. The fixed address of a driver station computer is kept before
+the app takes it off. New fields between the apps are optional, so either app may be the older one.
+
+**A fault found on the way:** a mode change on the ProCurve 1700 put every port the app does not place into VLAN 1, so with
+no router address on Setup it took ports 22 and 23 out of the school's internet VLAN and joined the two networks. The app now
+reads the switch first (`hp1700Plan`): a port in a VLAN it does not set up stays there, and one the field needs stops the change.
+
+**Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
+switch and radio, and the address buttons on a driver station computer with Windows' administrator question.

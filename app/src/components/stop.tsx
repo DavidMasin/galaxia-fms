@@ -85,13 +85,18 @@ function OpenSheet() {
   // connection: somebody who looks up only then has to see that the stop was confirmed.
   const [outdated, setOutdated] = useState(false);
   useEffect(() => setOutdated(!online), [online]);
-  // A stop of the match before says nothing about the one that starts now.
+  // A stop of the match before says nothing about the one that starts now. After a break the app may have missed that
+  // start, and sees only that the match is another one or that its clock is back.
   const running = matchState(time) === 'running';
+  const clock = { running, seconds: time?.MatchTimeSec ?? 0, match: status?.MatchId };
+  const before = useRef(clock);
   useEffect(() => {
-    if (running) {
+    const was = before.current;
+    before.current = clock;
+    if (clock.running && (!was.running || clock.seconds < was.seconds || clock.match !== was.match)) {
       setShown((now) => (now !== null && now.result !== null && isGood(now.result) ? null : now));
     }
-  }, [running]);
+  }); // After every render: it compares by itself.
 
   const stop = async (what: string, how: StopKind, again = false) => {
     if (!settled()) {

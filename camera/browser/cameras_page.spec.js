@@ -1,7 +1,7 @@
 // The cameras page in a real browser, with simulated cameras: what a person sees there, and who may stop the robot.
 //
 // Run with, in this folder: npm ci && npx playwright install chromium && npm test
-// It needs Go and ffmpeg, and the follow program must not be running on this computer.
+// setup_and_stream.spec.js has the other two pages. This file needs Go and ffmpeg, and the follow program must not be running on this computer.
 
 const { expect, test: base } = require("@playwright/test");
 const { CAMERAS, DROPS, SLOW, Stack } = require("./stack.js");

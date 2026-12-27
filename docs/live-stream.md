@@ -46,8 +46,9 @@ the stream will use, before the first stream of the day.
 the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
 and says in words what to do about what it finds. Do it before each event.
 
-The list under **Stream** goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
-sentence. **Go live** asks once more, then OBS starts sending; the first picture is on YouTube some 10 to 30 seconds
+The first line at the side says it in a few words: **Not ready: 1 thing missing**, **Ready to go live**, or while streaming **Live, all is
+well**. The list under it goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
+sentence, what is missing first, and a button where one can help. **Go live** asks once more, then OBS starts sending; the first picture is on YouTube some 10 to 30 seconds
 later. While live, the same place shows the bitrate, lost pictures and what to do about them.
 
 After three matches the same place has a list of **chapters**, one per match. Copy it into the video's description on
@@ -147,7 +148,7 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 None of this has been tried with the real cameras yet. In this order, as each step needs the one before:
 
 1. Cameras: `http://localhost:8791` shows all of them, live.
-2. The page of this program: every line at the top of **Stream** is green, or says something you know about.
+2. The page of this program: every line of the list at the side is green, or says something you know about.
 3. **Check everything**. Each camera should be good; look at each scene once by hand too.
 4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
    change **Overlay later by**.

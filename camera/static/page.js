@@ -8,6 +8,7 @@ import { Recordings } from "/static/recordings.js";
 const tiles = new Map();  // Camera's name -> its tile.
 let order = [];           // The names as they are shown.
 let big = kept.get("big", null), view = kept.get("view", "both");
+let computers = [];       // Those with cameras, as the receiver lists them.
 let settings = false;     // Whether the receiver can change cameras.
 let stream = null, follow = null, seesProgram = false, corners = null, past = null;
 const trail = [];         // What the follow program said in the last two minutes, for the map while looking back.
@@ -204,6 +205,9 @@ class Tile {
     this.element.classList.toggle("behind", this.isLate);
     if (!this.isLate && !late.least && late.ms > 0) facts.push(`${seconds} s late`);
     const trouble = camera.live && (camera.problem || camera.warning);
+    this.element.classList.toggle("trouble", !!camera.live && !!(trouble || this.isLate));
+    this.element.classList.toggle("dark", !camera.live && camera.state !== "off");
+    this.element.classList.toggle("resting", camera.state === "off");
     if (trouble) facts.unshift(trouble);
     this.facts.textContent = facts.join(" · ");
     this.facts.classList.toggle("trouble", !!trouble);
@@ -211,10 +215,32 @@ class Tile {
       const since = camera.since || camera.last_seen, seen = since && !since.startsWith("0001");
       // Also when it goes on sending: a picture this old is hidden, or somebody takes it for the field now.
       const tooOld = camera.late_ms > 3000 && !/started again/.test(camera.problem);
-      const title = camera.state === "off" ? "Turned off" : tooOld ? `${Math.round(camera.late_ms / 1000)} s late` : camera.state === "starting" ? camera.problem ? "Starting again" : "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
-      const what = camera.problem || (camera.state ? "" : "Check that its computer is on and its USB cable is in.");
-      this.off.replaceChildren(make("b", {}, title), make("span", {}, what));
+      const title = camera.state === "off" ? "Turned off" : camera.state === "unplugged" ? "Not plugged in" : tooOld ? `${Math.round(camera.late_ms / 1000)} s late` : camera.state === "starting" ? camera.problem ? "Starting again" : "Starting" : seen ? `Off since ${clock(since).slice(0, 5)}` : "Off";
+      const what = camera.state === "unplugged" ? "Plug it in again. It then comes back by itself." : camera.problem || (camera.state ? "" : "Check that its computer is on and its USB cable is in.");
+      const fixes = this.fixes(camera);
+      const shown = [title, what, ...fixes.map(fix => fix.text)].join("\n");
+      if (this.off.dataset.shown === shown) return;  // A button that is replaced every second loses its click.
+      this.off.dataset.shown = shown;
+      this.off.replaceChildren(make("b", {}, title), make("span", {}, what), make("div", {}, ...fixes.map(fix => fix.go ?
+        make("a", { className: "button", href: fix.go, target: "_blank", rel: "noopener" }, fix.text) :
+        make("button", { type: "button", onclick: fix.act }, fix.text))));
     }
+  }
+
+  // What a person can do about a camera that shows nothing, from this page.
+  fixes(camera) {
+    const computer = computers.find(one => one.id === camera.computer_id);
+    if (!settings || !computer?.live || camera.kind === "phone") return [];
+    const ask = what => async event => {
+      event.target.disabled = true;
+      try { await send("/api/cameras/" + encodeURIComponent(camera.name), what); } catch (problem) { notice(problem.message); }
+      setTimeout(() => { event.target.disabled = false; }, 4000);
+    };
+    if (camera.state === "off") return [{ text: "Turn it on", act: ask({ on: true }) }];
+    if (camera.state === "unplugged") return [];
+    const fixes = camera.state === "starting" ? [] : [{ text: "Start it again", act: ask({ restart: true }) }];
+    if (isHere(computer)) fixes.push({ text: "Open the setup page", go: "http://localhost:8793" });
+    return fixes;
   }
 
   get media() { return this.still.hidden ? this.player.media : this.still; }
@@ -338,6 +364,23 @@ function nothing(title, text, computers) {
     make("li", {}, `${computer.name} is here${computer.problem ? ": " + computer.problem : ", but it has no camera that works."}`)));
 }
 
+// The setup page answers only on its own computer.
+const isHere = computer => /^(127\.|::1)/.test(computer.from);
+
+// One line about something that is wrong: who, what, and a button where there is something to press.
+function problemLine(who, what, ...buttons) {
+  return make("li", {}, make("b", {}, who), make("span", {}, what), ...buttons);
+}
+
+function showCount(cameras) {
+  const used = cameras.filter(camera => camera.state !== "off"), live = used.filter(camera => camera.live).length;
+  const trouble = used.some(camera => camera.warning || camera.problem || camera.check || tiles.get(camera.name)?.isLate);
+  $("count").hidden = !used.length;
+  $("count").className = !live ? "none" : live < used.length || trouble ? "some" : "";
+  const text = live < used.length ? `${live} of ${used.length} cameras live` : `${live === 1 ? "1 camera" : `All ${live} cameras`} live`;
+  if ($("count").textContent !== text) $("count").textContent = text;
+}
+
 repeat(async () => {
   let list;
   try {
@@ -348,20 +391,20 @@ repeat(async () => {
     tiles.clear();
     order = [];
     document.title = "(stopped) Field cameras";
+    $("count").hidden = $("problems").hidden = true;
     arrange();
     return 1000;
   }
-  nothing("Waiting for the first camera", "", list.computers || []);
+  if (list.asking?.length) nothing("A computer with cameras is waiting", "Compare its code above with the one on its own screen, and press Let it in.");
+  else nothing("Waiting for the first camera", "", list.computers || []);
   settings = "computers" in list;
+  computers = list.computers || [];
   $("add").hidden = !settings;
   $("aim").hidden = !list.cameras.length;
-  const problems = (list.computers || []).filter(computer => computer.live && computer.problem).map(computer => {
-    const line = make("span", {}, `${computer.name}: ${computer.problem} `);
-    // The setup page answers only on its own computer. The firewall is always this one's.
-    const here = /^(127\.|::1)/.test(computer.from) || /firewall/i.test(computer.problem);
-    if (here) line.append(make("a", { href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page"), " ");
-    return line;
-  });
+  const problems = computers.filter(computer => computer.live && computer.problem).map(computer =>
+    // The firewall is always this computer's.
+    problemLine(computer.name, computer.problem, ...(isHere(computer) || /firewall/i.test(computer.problem) ?
+      [make("a", { className: "button", href: "http://localhost:8793", target: "_blank", rel: "noopener" }, "Open the setup page")] : [])));
   showAsking(list.asking || []);
   // The receiver waits some seconds for a silent camera; one that was turned off is not coming.
   for (const camera of list.cameras) if (camera.state === "off") camera.live = false;
@@ -380,12 +423,13 @@ repeat(async () => {
     // The page itself sees at once that a camera is late; the camera program waits some seconds, to be sure.
     const says = !camera.live ? camera.state === "starting" && camera.problem : camera.warning ||
       tiles.get(camera.name)?.isLate && "It is late: what it shows is not the field now.";
-    if (says) problems.push(make("span", {}, `${camera.label || camera.name}: ${says} `));
+    if (says) problems.push(problemLine(camera.label || camera.name, says));
   }
-  if (recordings.problem) problems.push(make("span", {}, `Recordings: ${recordings.problem}`));
+  if (recordings.problem) problems.push(problemLine("Recordings", recordings.problem));
   $("problems").hidden = !problems.length;
   // Only when it changed: a link that is replaced every second loses its click and the keyboard's place.
   if (problems.map(line => line.textContent).join("") !== $("problems").textContent) $("problems").replaceChildren(...problems);
+  showCount(cameras);
   const changed = names.join() !== order.join();
   order = names;
   if (changed) arrange(); else play();

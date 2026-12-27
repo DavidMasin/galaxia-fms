@@ -224,6 +224,7 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	}
 	web.withArena(ws, func() {
 		web.arena.ScoringPanelRegistry.RegisterPanel(position, ws)
+		web.resumePanel(r, position, ws)
 		web.arena.ScoringStatusNotifier.Notify()
 		web.writeScoreChangeHistory(ws)
 	})
@@ -257,6 +258,9 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		}
 
 		web.withArena(ws, func() {
+			if !web.arena.ScoringPanelRegistry.IsRegistered(position, ws) || !web.takePress(ws, data) {
+				return
+			}
 			if !role.HeadReferee && headRefereeCommands[messageType] {
 				writeWebsocketError(ws, "Only the head referee's panel can do that.")
 				return

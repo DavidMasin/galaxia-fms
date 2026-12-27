@@ -3971,3 +3971,12 @@ Field Control now names every output that something asks for and the FMS keeps o
 **Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
 that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
 the simulated field app; the try had no computer to reach there.
+
+**Later the same night:** what happens when a tablet's Wi-Fi drops in a match, tried in Chromium through a proxy that
+goes silent. The tablet used to notice late, lose the presses, and come back as a second panel that had not committed.
+Now it notices within about five seconds, keeps score presses and new fouls, and sends each once when it is back in the
+same phase; otherwise it names them. The station screens say what the drive team waits for, and fit screens that are not
+1080 pixels high.
+
+**Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
+corrections and commits are never sent late.

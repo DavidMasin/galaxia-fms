@@ -55,6 +55,7 @@ body[data-mode=timeout] .mode#match {
   margin: auto auto;
 }
 
+/* Heights are parts of the screen, so that nothing overlaps on one that is not 1080 pixels high. */
 /* Field Reset and Count Modes */
 #fieldReset, #signalCount {
   position: absolute;
@@ -65,8 +66,8 @@ body[data-mode=timeout] .mode#match {
   display: table-cell;
   vertical-align: middle;
   text-align: center;
-  font-size: 350px;
-  line-height: 350px;
+  font-size: 32.4vh;
+  line-height: 32.4vh;
 }
 
 /* Match Mode */
@@ -99,11 +100,11 @@ body[data-mode=timeout] .mode#match {
   left: 0;
   right: 0;
   margin: auto;
-  margin-top: -250px;
-  height: 250px;
+  margin-top: -23.1vh;
+  height: 23.1vh;
   top: 50%;
-  font-size: 500px;
-  line-height: 500px;
+  font-size: 46.3vh;
+  line-height: 46.3vh;
   text-align: center;
 }
 /* The left screen of each station wall shows the first alliance's score, the right the second's, and the middle the
@@ -139,26 +140,26 @@ body[data-position=middle] #inMatch #phaseName {
 /* Pre Match */
 #preMatch #teamNumber {
   position: absolute;
-  top: 100px;
+  top: 21vh;
   left: 0;
   right: 0;
   margin: 0 auto;
-  font-size: 28vw;
-  line-height: 450px;
+  font-size: min(28vw, 50vh);
+  line-height: 44vh;
   text-align: center;
 }
 #preMatch .databar {
   position: absolute;
-  bottom: 100px;
+  bottom: 9.3vh;
   left: 0;
   right: 0;
   margin: 0 auto;
-  height: 200px;
-  line-height: 200px;
+  height: 18.5vh;
+  line-height: 18.5vh;
   text-align: center;
   font-family: var(--gx-font);
   font-weight: 400;
-  font-size: 120px;
+  font-size: 11.1vh;
   color: #fff;
   white-space: nowrap;
 }
@@ -168,7 +169,7 @@ body[data-position=middle] #inMatch #phaseName {
   display: none;
 }
 #preMatch sub {
-  font-size: 50px;
+  font-size: 4.6vh;
 }
 /* What the team still has to do before the match, at the top, over the number. */
 #stationNeeds {
@@ -179,14 +180,20 @@ body[data-position=middle] #inMatch #phaseName {
   padding: 2vh 2vw;
   color: #000;
   background-color: #ffc53d;
-  font-size: min(5vw, 12vh);
+  font-size: min(4.6vw, 12vh);
   line-height: 1.15;
   text-align: center;
 }
 #stationNeeds[data-ready=true] {
   background-color: #3ecf8e;
 }
-#stationNeeds:empty, #match:not([data-state=PRE_MATCH]) #stationNeeds {
+/* Nobody has to do anything here. */
+#stationNeeds[data-empty=true] {
+  top: 42vh;
+  color: #8a949e;
+  background-color: transparent;
+}
+#stationNeeds:empty, #match:not([data-state=PRE_MATCH]):not([data-state=POST_MATCH]) #stationNeeds {
   display: none;
 }
 #match[data-status=bypass] #disabled {
@@ -206,12 +213,12 @@ body[data-position=middle] #inMatch #phaseName {
 }
 #playoffAllianceInfo {
   position: absolute;
-  bottom: 20px;
+  bottom: 1.9vh;
   left: 0;
   right: 0;
   margin: 0 auto;
   text-align: center;
   font-family: var(--gx-font);
   font-weight: 400;
-  font-size: 50px;
+  font-size: 4.6vh;
 }

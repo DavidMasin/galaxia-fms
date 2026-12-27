@@ -30,9 +30,22 @@ the tablets that are open count, so with nobody scoring, **Commit and post** pos
 match also asks when a scoring panel or the head referee's panel is not open.
 
 The screen above a driver station says the same to the drive team before a match: "Connect the driver station",
-"Change the battery: 11.2 V, needs 12.0 V", or "Ready".
+"Change the battery: 11.2 V, needs 12.0 V", or "Ready", and then whom the start still waits for. A station without a
+team says so, a bypassed team is sent to the field staff, and after a match the screen asks to wait to be let onto the
+field. The audience's overlay says "Starting soon" before a match and "Score being checked" after it.
 
 ![The screens over two driver stations, one ready and one without its driver station](images/station-screens.jpg)
+
+## When a tablet loses its connection
+
+A scoring panel or a referee's tablet that loses the Wi-Fi in a match notices within about five seconds and says so at
+the top. Scoring presses and new fouls are kept, and the bar counts them. When the connection is back they are sent, each
+one once, if the match is still in the same phase and they are at most 30 seconds old. Otherwise they would count for the
+wrong phase, so a yellow bar names them ("Not counted: Red Fuel +1 (3 times)") and the person enters them again. A timer
+is never started or stopped late. Anything else pressed meanwhile, such as a card, a correction or a commit, is not sent.
+
+A tablet that had committed, or a line referee who was done, is still so when it comes back, and it counts as one tablet
+all the time. Reloading the page forgets what was kept.
 
 ## Putting something right
 

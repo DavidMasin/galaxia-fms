@@ -1,0 +1,191 @@
+name: iPhone app on simulators
+
+# Drives the iPhone app on simulators of several sizes, in light and dark, against a simulated field (app/e2e/). The
+# pictures and the report are in the run's artifacts.
+on:
+  pull_request:
+    paths: [app/**, .github/workflows/iphone.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Third-party code, read before it was used. Read it again before moving to another commit.
+  SKILL_COMMIT: 56b48ba2dd44d06b35b717033dfabc1aa91b1ad3
+
+jobs:
+  build:
+    name: Build the simulated field
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Take in the branches to test together
+        run: app/e2e/branches.sh
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the simulated field's programs
+        run: mkdir -p build && go build -o build/ . ./cmd/galaxia-field ./app/e2e/seed
+      - name: Check the simulated field
+        run: python3 app/e2e/field_test.py "$PWD/build"
+      - name: Build the probe app
+        run: app/e2e/probe/build.sh build
+      - name: Pack
+        # An artifact does not keep which files can be run, a tar does.
+        run: tar -czf build.tar.gz build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: build.tar.gz
+          retention-days: 7
+
+  app:
+    name: Build the app
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Take in the branches to test together
+        run: app/e2e/branches.sh
+      - name: Take the app built before, if its native part is the same
+        id: native
+        uses: actions/cache@v6
+        with:
+          path: build/Galaxia.app
+          key: iphone-app-${{ hashFiles('app/package-lock.json', 'app/app.json', 'app/assets/**', 'app/modules/**', 'app/plugins/**', 'app/e2e/build_app.sh') }}
+      - name: Build the app
+        if: steps.native.outputs.cache-hit != 'true'
+        run: app/e2e/build_app.sh build
+      - name: Put today's JavaScript in
+        if: steps.native.outputs.cache-hit == 'true'
+        run: app/e2e/rebundle.sh build/Galaxia.app
+      - name: Pack
+        if: always()
+        run: tar -czf app.tar.gz build
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app
+          path: app.tar.gz
+          retention-days: 7
+
+  probe:
+    name: Try the tests on a small app
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVICE: iPhone 17
+      RUN: --app build/Probe.app --scenario probe_scenario
+    steps: &drive
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Take in the branches to test together
+        # The FMS runs from the repository, with its pages and games.
+        run: app/e2e/branches.sh
+      - name: Check out the simulator skill
+        uses: actions/checkout@v7
+        with:
+          repository: conorluddy/ios-simulator-skill
+          ref: ${{ env.SKILL_COMMIT }}
+          path: skill
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: "{build,app}"
+          merge-multiple: true
+      - name: Unpack
+        run: for each in *.tar.gz; do tar -xzf "$each"; done
+      - name: Install idb, which the skill taps and reads the screen with
+        # Homebrew asks for a yes to each formula from outside its own collection. These are Meta's, for idb.
+        run: |
+          brew tap facebook/fb
+          brew trust --formula facebook/fb/idb facebook/fb/idb-cli facebook/fb/idb-companion
+          brew install facebook/fb/idb
+      - name: Drive the app in the light look
+        # The test goes on in the background, so that what the first half shows is there to look at while the second runs.
+        env:
+          IOS_SIMULATOR_SKILL: ${{ github.workspace }}/skill
+          IOS_SIM_BOOT_TIMEOUT: 600
+          IOS_SIM_BOOT_SUBPROCESS_TIMEOUT: 300
+        run: |
+          mkdir -p results
+          (code=0; python3 -u app/e2e/run.py $RUN --programs build --device "$DEVICE" --output results || code=$?
+           echo $code > results/exit) > results/run.log 2>&1 < /dev/null &
+          until [ -e results/light.done ] || [ -e results/exit ]; do sleep 5; done
+          cat results/run.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: light half ${{ env.DEVICE }}${{ github.job == 'probe' && ', small app' || '' }}
+          path: |
+            results/*.png
+            results/*.json
+            results/*.log
+            results/field/*.log
+          retention-days: 3
+      - name: Drive the app in the dark look
+        run: |
+          until [ -e results/exit ]; do sleep 5; done
+          cat results/run.log
+          exit "$(cat results/exit)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures ${{ env.DEVICE }}${{ github.job == 'probe' && ', small app' || '' }}
+          path: results
+          retention-days: 14
+
+  drive:
+    name: ${{ matrix.device }}
+    needs: [build, app]
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone SE (3rd generation), iPhone 17, iPhone 17 Pro Max, iPad (A16)]
+    env:
+      DEVICE: ${{ matrix.device }}
+      RUN: --app build/Galaxia.app --scenario galaxia_scenario
+    steps: *drive
+
+  report:
+    name: Report
+    needs: drive
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: pictures *
+          path: results
+      - name: Put it together
+        run: |
+          mkdir -p results
+          pip install --quiet pillow
+          python3 app/e2e/report.py results results/report.md results/sheet.jpg
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: |
+            results/report.md
+            results/sheet.jpg
+          retention-days: 14

@@ -107,6 +107,18 @@ func TestJoiningTheWifiLeadsToTheSignInPage(t *testing.T) {
 	assert.Contains(t, page, `name="password"`)
 }
 
+// A device that has not signed in gets nothing from anywhere else, so the page's colours and font come from here.
+func TestTheSignInPageBringsItsOwnLook(t *testing.T) {
+	handler, _ := testWelcome(t)
+	assert.Contains(t, text(visit{path: "/"}.do(handler)), `href="/tokens.css"`)
+	for path, kind := range map[string]string{"/tokens.css": "text/css", "/fonts/rubik.woff2": "font/woff2"} {
+		response := visit{path: path}.do(handler)
+		assert.Equal(t, http.StatusOK, response.StatusCode, path)
+		assert.Contains(t, response.Header.Get("Content-Type"), kind, path)
+	}
+	assert.Contains(t, visit{path: "/"}.do(handler).Header.Get("Content-Security-Policy"), "font-src 'self'")
+}
+
 func TestSigningInOnThePage(t *testing.T) {
 	handler, _ := testWelcome(t)
 	wrong := visit{method: "POST", path: "/signin", form: url.Values{"username": {`da"na`}, "password": {"no"}}}

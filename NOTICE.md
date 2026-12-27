@@ -28,6 +28,13 @@ system written by Team 254 (Patrick Fairbank and contributors).
 
 Anyone may change an LGPL library and use the firmware with it: get its source from the links above, put the changed
 library in `lib_deps` of `field-devices/kits/firmware/platformio.ini`, and run `python build.py` in that folder.
+## Fonts and icons
+
+- The font Rubik (`look/fonts/`) is copyright the Rubik Project Authors, under the SIL Open Font License in
+  [look/fonts/Rubik-OFL.txt](look/fonts/Rubik-OFL.txt).
+- The icons in `cmd/galaxia-field/ui/icons.js` are from [Lucide](https://lucide.dev), under the ISC licence, some of them
+  from Feather, under the MIT licence. Both are in
+  [cmd/galaxia-field/ui/icons-LICENSE.txt](cmd/galaxia-field/ui/icons-LICENSE.txt).
 
 ## Libraries of note
 

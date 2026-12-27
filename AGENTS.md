@@ -18,6 +18,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `partner/`, `network/`, `plc/` | The Blue Alliance, Nexus, access point and switch, PLC |
 | `web/`, `templates/`, `static/` | HTTP handlers, pages, browser code |
 | `cmd/galaxia-field/`, `fieldctl/` | The field app: field modes (radio firmware, switch VLANs, addresses), automation recipes |
+| `look/` | The colours, sizes and font that the field, driver station, camera and stream programs' pages share |
 | `desktop/`, `tools/winres/` | The apps' own windows on Windows (WebView2), and the icons and names in the .exe files |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |

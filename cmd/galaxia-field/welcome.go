@@ -10,6 +10,7 @@ import (
 	"embed"
 	"errors"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"html/template"
 	"log"
 	"mime"
@@ -62,6 +63,7 @@ func (page *welcome) routes() http.Handler {
 	mux.HandleFunc("GET /icon.svg", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, uiFiles, "ui/icon.svg")
 	})
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /welcome.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, welcomeFiles, "welcome/welcome.js")
 	})
@@ -72,8 +74,8 @@ func (page *welcome) routes() http.Handler {
 		header.Set("X-Content-Type-Options", "nosniff")
 		// Not no-referrer: a browser then sends "Origin: null" with the page's own forms, which are refused below.
 		header.Set("Referrer-Policy", "same-origin")
-		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; "+
-			"img-src 'self' data:; form-action http:; frame-ancestors 'none'; base-uri 'none'")
+		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; "+
+			"script-src 'self'; img-src 'self' data:; form-action http:; frame-ancestors 'none'; base-uri 'none'")
 		if !page.isOurs(r) {
 			page.elsewhere(w, r)
 			return

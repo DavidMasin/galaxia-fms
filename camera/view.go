@@ -3,6 +3,7 @@ package camera
 import (
 	"embed"
 	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"github.com/gorilla/websocket"
 	"io"
 	"log"
@@ -75,6 +76,9 @@ func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(data)
 	case strings.HasPrefix(path, "/static/"):
+		if look.Serve(w, strings.TrimPrefix(path, "/static/")) {
+			return true
+		}
 		kind := staticTypes[filepath.Ext(path)]
 		data, err := staticFiles.ReadFile(path[1:])
 		if kind == "" || err != nil {

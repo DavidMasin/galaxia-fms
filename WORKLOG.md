@@ -3599,3 +3599,20 @@ The chroma-key green, the audience overlay's layout and the referee panel's butt
 **Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
 simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
 **Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+## 2026-12-26: One look for the field, driver station, camera and stream programs
+
+David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now
+share the colours, sizes and font in `look/`, the same as the FMS's own screens: flat, one blue for what can be pressed or
+is chosen, red and blue only for alliances, and every state with a word beside its colour. Only the look changed; what the
+buttons do did not.
+
+**Decided:** the modes have no colours of their own any more: the one in use is marked "In use now". Drawn icons (Lucide)
+stand in place of the emoji. The programs stay dark only. Solid red is only for a stop. A stop that does nothing now is grey
+and dashed, with the reason, on the stop panel and on the driver station app's page; on the page it can still be pressed, and
+the app then tries. "Go live" is the main button and "End stream" a red outline. The stream's overlay went from amber to the
+same blue. It does not load `look/tokens.css`, as `color-scheme` there would make the FMS's display opaque in OBS.
+**Checked** in Chromium with the simulated field and cameras: every tab, a whole switch to FMS mode, and both stops accepted
+by a running Galaxia FMS.
+The Access tab and the sign-in page on the Wi-Fi have the look too; the sign-in page brings the font itself.
+**Not checked:** Windows, where the title bar should now be dark too; a real robot; OBS with the new overlay; the follow
+program's own pages, which are not restyled. The pictures in `docs/` still show the old look.

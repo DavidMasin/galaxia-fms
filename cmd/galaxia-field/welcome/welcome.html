@@ -5,13 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.FieldName}}</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tokens.css">
 <style>
-:root {
-  --brand-text: #4fb9d8; --brand-fill: #1a7690; --brand-fill-hover: #166479; --brand: #2999ba;
-  --bg: #0b1013; --panel: #151e23; --panel-2: #1d282e; --line: #29363d; --line-2: #637983;
-  --text: #edf3f5; --muted: #a3b4bc; --green: #45c986; --amber: #f2b233; --red: #ff6b66;
-  color-scheme: dark;
-}
+/* Light as the light theme of tokens.css, but by the device's own setting: the page works without JavaScript. */
 @media (prefers-color-scheme: light) {
   :root {
     --brand-text: #14677f; --brand-fill-hover: #14677f; --bg: #f3f6f7; --panel: #ffffff; --panel-2: #f3f6f7;
@@ -21,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
-  font: 400 16px/1.5 Rubik, "Segoe UI", system-ui, sans-serif; }
+  font: 400 16px/1.5 var(--font); }
 main { max-width: 27rem; margin: 0 auto; padding: 32px 16px 40px; }
 img { display: block; margin-bottom: 16px; }
 h1 { font-size: 26px; font-weight: 600; line-height: 1.2; margin: 0 0 4px; }
@@ -47,7 +43,7 @@ dl div:first-child { border-top: 0; padding-top: 0; }
 dt { font-weight: 500; }
 dd { margin: 0; text-align: right; }
 .yes { color: var(--green); } .no { color: var(--muted); }
-code { font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-size: 15px; overflow-wrap: anywhere; }
+code { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
 a { color: var(--brand-text); }
 ol { margin: 0 0 12px; padding-left: 22px; } li { margin-bottom: 6px; }
 details { margin-top: 12px; } summary { cursor: pointer; font-weight: 500; min-height: 32px; }

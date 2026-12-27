@@ -110,19 +110,19 @@
     const [robot, robotRow] = check("Let accounts that may reach the robot do so from the field network", settings.robot);
     const hours = el("input", { type: "number", min: 1, max: 168, value: view.hours, oninput: () => { dirty = true; } });
     $("#access-settings").replaceChildren(
-      el("div", { class: "setup-card" },
+      el("div", { class: "setup-card third" },
         el("h3", {}, "Signing in"),
         el("p", { class: "muted" }, `At http://${view.names[0]}, http://${view.names[1]} or http://${view.address}. “Just use Wi-Fi” gives the internet only. Driver stations, field devices and stop buttons never need it.`),
         onRow, welcomeRow,
         field("Hours until a device has to sign in again", hours),
         el("p", { class: "muted" }, "It keeps honest people apart and is not a lock: somebody who types in another name server gets the internet without it. Ask for a sign-in on Galaxia's own pages too, in Galaxia.")),
-      el("div", { class: "setup-card" },
+      el("div", { class: "setup-card third" },
         el("h3", {}, view.robotTeam ? `Team ${view.robotTeam}'s robot` : "The robot"),
         el("p", { class: "muted" }, `In normal mode, at ${settings.robotDoor || "10.0.100.6"} on the field network, or at its own address with a robot key. Web pages, dashboards and code; nobody can drive this way.`),
         robotRow,
-        el("p", {}, view.robotOpen ? "Open now." : view.robotWhy),
+        view.robotOpen ? el("p", {}, el("span", { class: "pill ok" }, "Open now")) : el("p", {}, view.robotWhy),
         el("p", { class: "muted" }, "A device that gives itself an address on the robot's network goes around this. Only the robot's own list of allowed devices stops that.")),
-      el("div", { class: "setup-card" },
+      el("div", { class: "setup-card third" },
         el("h3", {}, "Save"),
         el("p", { class: "muted" }, "Everything off puts the field back as it was. Switching the page on lets everything that is connected now, but for phones, stay without signing in."),
         el("button", { class: "btn primary", onclick: () => change({ action: "settings", on: on.checked,

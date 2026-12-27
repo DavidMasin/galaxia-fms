@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Galaxia live stream</title>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <header>
-  <h1>Live stream</h1>
+  <h1><img class="logo" src="/static/icon.svg" alt="">Live stream</h1>
   <ul id="lights" aria-label="Connections"></ul>
   <div id="onair" role="status"></div>
 </header>
@@ -42,7 +43,7 @@
       <ul id="checks" class="checks"></ul>
       <div id="health" hidden></div>
       <div class="row">
-        <button id="live" class="live">Go live</button>
+        <button id="live" class="main">Go live</button>
         <button id="record">Record</button>
         <button id="test-upload">Test the internet</button>
         <button id="test-everything">Check everything</button>
@@ -123,7 +124,7 @@
 <dialog id="confirm">
   <h2>Go live?</h2>
   <p>OBS starts sending to <b id="confirm-service"></b>. If the broadcast there is public, anyone can watch.</p>
-  <div class="row"><button value="yes" class="live">Go live</button><button value="no">Cancel</button></div>
+  <div class="row"><button value="yes" class="main">Go live</button><button value="no">Cancel</button></div>
 </dialog>
 <script src="/static/app.js"></script>
 <script src="http://localhost:8791/static/bar.js" defer></script>

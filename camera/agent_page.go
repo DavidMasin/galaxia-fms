@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"io"
 	"net"
 	"net/http"
@@ -118,6 +119,7 @@ func (agent *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(agentPage)
+	case r.Method == http.MethodGet && look.Serve(w, strings.TrimPrefix(r.URL.Path, "/static/")):
 	case r.Method == http.MethodGet && r.URL.Path == "/state.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(agent.pageState())

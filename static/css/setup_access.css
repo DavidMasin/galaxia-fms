@@ -7,6 +7,7 @@
 .access-head { padding: var(--gx-s1) var(--gx-s2); font-size: var(--gx-t-small); color: var(--gx-muted); }
 .access-line { min-height: 3.25rem; padding: var(--gx-s2); text-align: left; color: inherit; background: none; border: 0;
   border-top: 1px solid var(--gx-line); }
+.access-line > .btn { grid-column: -2; justify-self: end; }
 button.access-line:hover { background: var(--gx-panel-2); }
 button.access-line:focus-visible { outline: 2px solid var(--gx-brand); outline-offset: -2px; }
 .access-who { min-width: 0; overflow-wrap: anywhere; }

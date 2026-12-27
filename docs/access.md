@@ -167,6 +167,7 @@ between the VLANs. The Archer C80's guest network keeps guests from the field, b
   Ed25519 signature of these with the method, path and body). The app gets the word from `POST /api/ds/hello`; it counts for
   30 seconds, so clocks do not matter, and a number counts once. The let-in keys are `network.driver_stations` in the profile. A
   field app from before the keys drops them when it saves the profile, and the driver stations then have to be let in again.
-- Sign-ins are kept in memory. Robot keys are in a file beside the profile, without their private halves.
+- Sign-ins are kept in memory. Robot keys are kept with this user's secrets
+  (`%LOCALAPPDATA%\Galaxia\private`), without their private halves, since the profile's folder may be shared.
 - Never switch on forwarding, Internet Connection Sharing or NAT on the field computer: it would join the teams'
   networks. The way to the robot refuses to open when forwarding is on.

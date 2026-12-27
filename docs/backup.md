@@ -83,3 +83,9 @@ PBKDF2-SHA256 with 600,000 rounds. The readable part is signed with it, so a fil
 refused. A file without a password can be changed by anybody who has it: restore only your own.
 
 Somebody who has the file can guess passwords as fast as their computer goes, so use a long one.
+
+## When the database is damaged
+
+A power cut can damage `event.db`. Galaxia FMS then does not start; its log (`galaxia-fms.log` beside the database) says so
+and names the newest copy in `db/backups`, where one is made after every match. Rename the damaged file, copy that one to
+its name and start again.

@@ -268,10 +268,8 @@ func (limiter *logLimiter) due(teamId int, now time.Time) bool {
 
 // Sends a control packet to the Driver Station and checks for timeout conditions.
 func (dsConn *DriverStationConnection) update(arena *Arena, gameData string) error {
+	// A packet that could not be sent (the field's network is gone) must not keep the links looking alive.
 	err := dsConn.sendControlPacket(arena, gameData)
-	if err != nil {
-		return err
-	}
 
 	if time.Since(dsConn.lastPacketTime).Seconds() > driverStationUdpLinkTimeoutSec {
 		dsConn.DsLinked = false
@@ -282,7 +280,7 @@ func (dsConn *DriverStationConnection) update(arena *Arena, gameData string) err
 	}
 	dsConn.SecondsSinceLastRobotLink = time.Since(dsConn.lastRobotLinkedTime).Seconds()
 
-	return nil
+	return err
 }
 
 func (dsConn *DriverStationConnection) close() {

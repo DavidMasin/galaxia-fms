@@ -7,6 +7,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/scoring"
 	"github.com/stretchr/testify/assert"
+	"go.etcd.io/bbolt"
 	"strings"
 	"testing"
 )
@@ -359,4 +360,38 @@ func TestGameSnapshots(t *testing.T) {
 	assert.Nil(t, db.TruncateGameSnapshots())
 	_, err = db.GetSnapshotGame(ballCount.Hash)
 	assert.NotNil(t, err)
+}
+
+func TestLatestMatchResultIsFoundWithoutReadingTheOthers(t *testing.T) {
+	db := setupTestDb(t)
+	defer db.Close()
+
+	assert.Nil(t, db.CreateMatchResult(BuildTestMatchResult(db, 1, 1)))
+	first, err := db.GetMatchResultForMatch(1)
+	assert.Nil(t, err)
+	assert.Equal(t, 1, first.PlayNumber)
+
+	// A replay takes over, whatever order the plays were stored in.
+	replay := BuildTestMatchResult(db, 1, 3)
+	assert.Nil(t, db.CreateMatchResult(replay))
+	assert.Nil(t, db.CreateMatchResult(BuildTestMatchResult(db, 1, 2)))
+	latest, err := db.GetMatchResultForMatch(1)
+	assert.Nil(t, err)
+	assert.Equal(t, 3, latest.PlayNumber)
+	assert.Nil(t, db.DeleteMatchResult(replay.Id))
+	latest, err = db.GetMatchResultForMatch(1)
+	assert.Nil(t, err)
+	assert.Equal(t, 2, latest.PlayNumber)
+
+	// The result of another match is not read, which shows by its not being readable.
+	other := BuildTestMatchResult(db, 2, 1)
+	assert.Nil(t, db.CreateMatchResult(other))
+	assert.Nil(t, db.bolt.Update(func(tx *bbolt.Tx) error {
+		return tx.Bucket(db.matchResultTable.bucketKey).Put(idToKey(other.Id), []byte("no result"))
+	}))
+	latest, err = db.GetMatchResultForMatch(1)
+	assert.Nil(t, err)
+	if assert.NotNil(t, latest) {
+		assert.Equal(t, 2, latest.PlayNumber)
+	}
 }

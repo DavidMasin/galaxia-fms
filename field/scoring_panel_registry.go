@@ -69,12 +69,15 @@ func (registry *ScoringPanelRegistry) RegisterPanel(position string, ws *websock
 	registry.scoringPanels[position][ws] = false
 }
 
-// Sets the score committed state to true for the given panel, referenced by its websocket pointer.
+// Sets the score committed state to true for the given panel, referenced by its websocket pointer. One that is not
+// registered, such as the head referee's saying it is done as a line referee would, is not counted.
 func (registry *ScoringPanelRegistry) SetScoreCommitted(position string, ws *websocket.Websocket) {
 	registry.mutex.Lock()
 	defer registry.mutex.Unlock()
 
-	registry.scoringPanels[position][ws] = true
+	if _, ok := registry.scoringPanels[position][ws]; ok {
+		registry.scoringPanels[position][ws] = true
+	}
 }
 
 // Sets the score committed state back to false for the given panel, as when a line referee calls another foul after

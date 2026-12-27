@@ -3787,3 +3787,14 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: Which computers can open which
+
+David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
+computer from another inside a VLAN, so the computer that is reached does it: `galaxia-guard` sets its firewall from a rule in the
+field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
+
+**Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
+always get in. The last list stays when the field app is closed.
+**Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
+**Not checked:** David's computers, the real field.

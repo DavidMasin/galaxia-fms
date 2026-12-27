@@ -337,3 +337,10 @@ body:has(#page-network.active) main { max-width: 1760px; }
   .health-event { grid-template-columns: 1fr; gap: 2px; }
   .health-event-icon { display: none; }
 }
+
+/* Which computers may open which (computers.js) */
+.computers-list { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+.computers-choice { display: flex; gap: var(--s2); align-items: center; }
+.computers-choice input { width: auto; }
+.computers-status p { margin: var(--s2) 0; }
+.computers-status .net-buttons { margin: var(--s2) 0 var(--s3); }

@@ -30,8 +30,39 @@ func (a *app) newUpdater(installation *update.Installation, version string) *upd
 				_ = a.arrange() // Brings the stop panel back.
 			}
 		},
-		Quit: func() { os.Exit(0) },
+		Quit:    func() { os.Exit(0) },
+		Others:  a.fieldVersion,
+		Warning: a.robotWarning,
 	}
+}
+
+// fieldVersion is the field app's version, while it is found.
+func (a *app) fieldVersion() []update.Other {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	if !a.field.Found || a.field.State == nil {
+		return nil
+	}
+	version := a.field.State.Version
+	if !update.ValidVersion(version) {
+		version = ""
+	}
+	return []update.Other{{Title: "Field computer", Address: a.field.Address, Version: version}}
+}
+
+// robotWarning is for the modes in which robots are enabled past Galaxia: then nobody but the person here knows.
+func (a *app) robotWarning() string {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	if a.field.Found && a.field.State != nil {
+		for _, mode := range a.field.State.Modes {
+			if mode.Id == a.field.State.Mode && mode.UsesFms && !mode.DriverStationsInControl {
+				return ""
+			}
+		}
+	}
+	return "The robot is enabled by the Driver Station now, so Galaxia cannot tell whether it is disabled. Look before " +
+		"you go on. While the stop panel is away, the space bar stops the robot."
 }
 
 func (a *app) interruptible(ctx context.Context) error {

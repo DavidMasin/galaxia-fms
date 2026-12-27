@@ -32,6 +32,10 @@ type Updater struct {
 	Reopen func(programs []Running)
 	// Quit ends this program.
 	Quit func()
+	// Others are the programs on other computers whose versions the page compares with this one; nil for none.
+	Others func() []Other
+	// Warning is what only the person here can know before a change of version, or "".
+	Warning func() string
 
 	mutex     sync.Mutex
 	phase     string // "", checking, downloading, switching
@@ -58,6 +62,10 @@ type Status struct {
 	Done      int64      `json:"done"`
 	Total     int64      `json:"total"`
 	Problem   string     `json:"problem,omitempty"`
+	Others    []Other    `json:"others,omitempty"`
+	Warning   string     `json:"warning,omitempty"`
+	// Copied is when the data from before the update was copied, if going back can put it back.
+	Copied *time.Time `json:"copied,omitempty"`
 }
 
 var (
@@ -71,6 +79,17 @@ func (updater *Updater) Status() Status {
 	updater.mutex.Lock()
 	defer updater.mutex.Unlock()
 	status := Status{Phase: updater.phase, Done: updater.done, Total: updater.total, Problem: updater.problem}
+	if updater.Others != nil {
+		status.Others = updater.Others()
+		for i, other := range status.Others {
+			switch {
+			case other.Version != "" && updater.Version != "":
+				status.Others[i].Order = Compare(other.Version, updater.Version)
+			case other.Version == "" && updater.Version != "":
+				status.Others[i].Order = -1
+			}
+		}
+	}
 	if updater.Installation == nil {
 		return status
 	}
@@ -81,6 +100,12 @@ func (updater *Updater) Status() Status {
 	status.Installed, status.Kind, status.Version = true, installation.Kind.Title(), updater.Version
 	status.Previous, status.Last = installation.Previous, installation.Last
 	status.Folder, status.Data = installation.root, installation.Data
+	if name, at := installation.beforeUpdate(); name != "" && installation.Previous != "" {
+		status.Copied = &at
+	}
+	if updater.Warning != nil {
+		status.Warning = updater.Warning()
+	}
 	if updater.available != nil {
 		status.Available, status.Checked = updater.available, &updater.checked
 		status.Newer = Compare(updater.available.Version, updater.Version) > 0
@@ -150,7 +175,7 @@ func (updater *Updater) Install(ctx context.Context) error {
 	go func() {
 		version, err := updater.fetch(available)
 		if err == nil {
-			err = updater.change(version)
+			err = updater.change(Plan{To: version})
 		}
 		updater.end(err)
 	}()
@@ -159,10 +184,14 @@ func (updater *Updater) Install(ctx context.Context) error {
 
 // Use changes to a version that is on this computer: the one before (Back), or one the setup program has unpacked.
 func (updater *Updater) Use(ctx context.Context, version string) error {
+	return updater.use(ctx, Plan{To: version})
+}
+
+func (updater *Updater) use(ctx context.Context, plan Plan) error {
 	if updater.Installation == nil {
 		return errNotInstalled
 	}
-	if !ValidVersion(version) || version == updater.Version {
+	if !ValidVersion(plan.To) || plan.To == updater.Version {
 		return errors.New("that version cannot be changed to")
 	}
 	if err := updater.ready(ctx); err != nil {
@@ -171,17 +200,24 @@ func (updater *Updater) Use(ctx context.Context, version string) error {
 	if err := updater.begin("switching"); err != nil {
 		return err
 	}
-	go func() { updater.end(updater.change(version)) }()
+	go func() { updater.end(updater.change(plan)) }()
 	return nil
 }
 
-// Back changes to the version from before.
-func (updater *Updater) Back(ctx context.Context) error {
-	previous := updater.Status().Previous
-	if updater.Installation != nil && previous == "" {
+// Back changes to the version from before. The data stays as it is now, or withData puts the data from before the update
+// back, which undoes everything since. Either way a copy of today's data is made first.
+func (updater *Updater) Back(ctx context.Context, withData bool) error {
+	status := updater.Status()
+	if updater.Installation != nil && status.Previous == "" {
 		return errors.New("there is no earlier version on this computer")
 	}
-	return updater.Use(ctx, previous)
+	plan := Plan{To: status.Previous}
+	if updater.Installation != nil && withData {
+		if plan.Restore, _ = updater.Installation.beforeUpdate(); plan.Restore == "" {
+			return errors.New("there is no copy of the data from before the update")
+		}
+	}
+	return updater.use(ctx, plan)
 }
 
 func (updater *Updater) ready(ctx context.Context) error {
@@ -219,18 +255,18 @@ func (updater *Updater) fetch(available *Available) (string, error) {
 }
 
 // change closes the programs and leaves the rest to galaxia-setup, which is the one that stays.
-func (updater *Updater) change(version string) error {
+func (updater *Updater) change(plan Plan) error {
 	updater.mutex.Lock()
 	updater.phase = "switching"
 	updater.mutex.Unlock()
 	installation := updater.Installation
-	if err := installation.Verify(version); err != nil {
+	if err := installation.Verify(plan.To); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	// Tried before anything closes: without administrator's rights, say, there would be nobody to go on.
-	if err := installation.WritePlan(Plan{To: version}); err != nil {
+	if err := installation.WritePlan(plan); err != nil {
 		return errors.New("the programs' folder cannot be written to: close this program and start it again as " +
 			"administrator")
 	}
@@ -241,13 +277,14 @@ func (updater *Updater) change(version string) error {
 	if err != nil {
 		return err
 	}
-	if err = installation.WritePlan(Plan{To: version, Programs: programs}); err == nil {
+	plan.Programs = programs
+	if err = installation.WritePlan(plan); err == nil {
 		command := exec.Command(installation.Setup(), "switch")
 		command.Dir = installation.root
 		goOn(command)
 		if err = command.Start(); err == nil {
 			_ = command.Process.Release()
-			log.Printf("Closing to change from version %s to %s", updater.Version, version)
+			log.Printf("Closing to change from version %s to %s", updater.Version, plan.To)
 			updater.Quit()
 			return nil
 		}
@@ -272,7 +309,7 @@ func (updater *Updater) Register(mux *http.ServeMux, guard func(http.HandlerFunc
 		updater.answer(w, updater.Install(r.Context()))
 	}))
 	mux.HandleFunc("POST /api/update/back", guard(func(w http.ResponseWriter, r *http.Request) {
-		updater.answer(w, updater.Back(r.Context()))
+		updater.answer(w, updater.Back(r.Context(), r.URL.Query().Get("data") == "before"))
 	}))
 	mux.HandleFunc("POST /api/update/use", guard(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {

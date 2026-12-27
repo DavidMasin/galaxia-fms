@@ -3805,3 +3805,15 @@ any other website, open on a computer the FMS lets in without a sign-in, could p
 
 **Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
 **Checked** by tests of every such route. **Not checked:** the real field.
+## 2026-12-27, night: Moving the field computers to the new programs
+
+The first move from a copied Galaxia to the installed one was tried with the real older programs on a Windows computer at
+GitHub (`tools/installer/test_move.mjs`): version 1.1.3 and the programs of 2026-12-26, old and new together, and back.
+
+**Found and fixed:** a new driver station app sent its stops to the space bar instead of Galaxia while the field ran 1.1.3,
+which does not say which modes use the FMS. Windows' firewall asks again for every version, as each has a folder of its own, so the setup program now
+makes the rule. An older copy that still ran passed for the installed one. A damaged version could not be repaired. Data
+that a failing new version had touched stayed so. Ending an update at any step, by force, leaves one whole version.
+**Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the
+others but is updated at that computer, since only the person there can see whether the robot is disabled.
+**Not checked:** David's computers, SmartScreen, the administrator's question, a real restart, the real field.

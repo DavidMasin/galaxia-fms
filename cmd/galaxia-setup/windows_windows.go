@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"unsafe"
 )
 
 const (
@@ -113,16 +112,19 @@ func protect(folder, user string) error {
 
 type shortcut struct {
 	name, app, icon string
-	menuOnly        bool // Not on the desktop.
+	menuOnly        bool   // Not on the desktop.
+	command         string // Instead of "start" with the app.
 }
 
 func shortcuts(kind update.Kind) []shortcut {
 	if kind == update.DriverStationPc {
-		return []shortcut{{name: "Galaxia Driver Station", app: "ds", icon: "ds.ico"}}
+		return []shortcut{{name: "Galaxia Driver Station", app: "ds", icon: "ds.ico"},
+			{name: goBackTitle, icon: "ds.ico", menuOnly: true, command: "back"}}
 	}
 	return []shortcut{{name: "Galaxia Field", app: "field", icon: "field.ico"},
 		{name: "Galaxia FMS", app: "fms", icon: "fms.ico"},
-		{name: "Galaxia Device Setup", app: "devices", icon: "fms.ico", menuOnly: true}}
+		{name: "Galaxia Device Setup", app: "devices", icon: "fms.ico", menuOnly: true},
+		{name: goBackTitle, icon: "field.ico", menuOnly: true, command: "back"}}
 }
 
 // shortcutFolders are the Start menu and then the desktop: everybody's for the field computer, whose installation belongs
@@ -148,11 +150,15 @@ func settleWindows(installation *update.Installation, user string, start bool) e
 			if link.menuOnly && i > 0 {
 				continue
 			}
+			arguments := link.command
+			if arguments == "" {
+				arguments = "start " + link.app
+			}
 			err := powershell(`$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:GALAXIA_LINK); `+
 				`$link.TargetPath = $env:GALAXIA_TARGET; $link.Arguments = $env:GALAXIA_ARGUMENTS; `+
 				`$link.WorkingDirectory = $env:GALAXIA_ROOT; $link.IconLocation = $env:GALAXIA_ICON; $link.Save()`,
 				"GALAXIA_LINK="+filepath.Join(folder, link.name+".lnk"), "GALAXIA_TARGET="+installation.Setup(),
-				"GALAXIA_ARGUMENTS=start "+link.app, "GALAXIA_ROOT="+root,
+				"GALAXIA_ARGUMENTS="+arguments, "GALAXIA_ROOT="+root,
 				"GALAXIA_ICON="+filepath.Join(root, "icons", link.icon))
 			if err != nil {
 				return fmt.Errorf("the shortcut %s could not be made: %w", link.name, err)
@@ -160,6 +166,9 @@ func settleWindows(installation *update.Installation, user string, start bool) e
 		}
 	}
 	if err := setStart(installation, user, start); err != nil {
+		return err
+	}
+	if err := openFirewall(installation, ""); err != nil {
 		return err
 	}
 	hive := registry.LOCAL_MACHINE
@@ -214,6 +223,9 @@ func setStart(installation *update.Installation, user string, start bool) error 
 
 func unsettleWindows(installation *update.Installation) error {
 	err := setStart(installation, "", false)
+	if installation.Kind == update.FieldPc {
+		closeFirewall()
+	}
 	for _, folder := range shortcutFolders(installation.Kind) {
 		for _, link := range shortcuts(installation.Kind) {
 			_ = os.Remove(filepath.Join(folder, link.name+".lnk"))
@@ -239,38 +251,44 @@ func removeSelf(root string) {
 	_ = windows.MoveFileEx(folder, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
 }
 
-// runningFolders are the folders that programs of Galaxia run from now.
-func runningFolders() []string {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
+// openFirewall lets the programs of the versions on this computer, and of the one about to come, through Windows'
+// firewall. It replaces what Windows noted about them itself: an unanswered question leaves a rule that blocks, and that
+// would count for more. Only the field computer's setup runs as an administrator, which this needs; the driver station
+// app reaches the field without being reached itself.
+func openFirewall(installation *update.Installation, coming string) error {
+	if installation.Kind != update.FieldPc {
 		return nil
 	}
-	defer windows.CloseHandle(snapshot)
-	var folders []string
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		switch strings.ToLower(windows.UTF16ToString(entry.ExeFile[:])) {
-		case "galaxia-field.exe", "galaxia-fms.exe", "galaxia-ds.exe":
-			if path := programPath(entry.ProcessID); path != "" {
-				folders = append(folders, filepath.Dir(path))
-			}
+	closeFirewall()
+	for _, program := range listeningPrograms(installation, coming) {
+		_ = command("netsh.exe", nil, "advfirewall", "firewall", "delete", "rule", "name=all", "program="+program)
+		if err := command("netsh.exe", nil, "advfirewall", "firewall", "add", "rule", "name="+firewallRule, "dir=in",
+			"action=allow", "program="+program, "profile=any"); err != nil {
+			return fmt.Errorf("Windows' firewall could not be opened for %s: %w", filepath.Base(program), err)
 		}
 	}
-	return folders
+	return nil
 }
 
-func programPath(id uint32) string {
-	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, id)
+func closeFirewall() {
+	_ = command("netsh.exe", nil, "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
+}
+
+// tidyFirewall takes away the rules of versions that are gone. The others stay as they are, since Galaxia runs: without
+// its rule nobody would reach it, be it for a moment.
+func tidyFirewall(installation *update.Installation) {
+	if installation.Kind != update.FieldPc {
+		return
+	}
+	show := exec.Command(system("netsh.exe"), "advfirewall", "firewall", "show", "rule", "name="+firewallRule, "verbose")
+	show.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	rules, err := show.Output()
 	if err != nil {
-		return ""
+		return
 	}
-	defer windows.CloseHandle(process)
-	buffer := make([]uint16, 32768)
-	size := uint32(len(buffer))
-	if windows.QueryFullProcessImageName(process, 0, &buffer[0], &size) != nil {
-		return ""
+	for _, program := range strangeRules(string(rules), installation.Root(), listeningPrograms(installation, "")) {
+		_ = command("netsh.exe", nil, "advfirewall", "firewall", "delete", "rule", "name="+firewallRule, "program="+program)
 	}
-	return windows.UTF16ToString(buffer[:size])
 }
 
 func showMessage(title, text string, problem bool) {

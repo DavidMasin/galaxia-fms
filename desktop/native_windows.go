@@ -26,6 +26,8 @@ const (
 	mbYesNo           = 0x0004
 	mbIconQuestion    = 0x0020
 	mbDefButton2      = 0x0100
+	mbIconWarning     = 0x0030
+	mbSetForeground   = 0x10000
 	idYes             = 6
 	dpiPerMonitorV2   = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, -4
 	coinitApartment   = 0x2
@@ -201,6 +203,13 @@ func (native *nativeWindow) ask(question string) bool {
 	answer, _, _ := procMessageBox.Call(native.hwnd, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)),
 		mbYesNo|mbIconQuestion|mbDefButton2)
 	return answer == idYes
+}
+
+// Say puts a message up and waits until it was read.
+func Say(title, text string) {
+	t, _ := windows.UTF16PtrFromString(title)
+	m, _ := windows.UTF16PtrFromString(text)
+	_, _, _ = procMessageBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), mbIconWarning|mbSetForeground)
 }
 
 func (native *nativeWindow) close() {

@@ -12,7 +12,8 @@ test('says what is wrong with the phone\'s network', () => {
   expect(whyNoAnswer({ ...seen, own: '' })).toBe('noWifi');
   expect(whyNoAnswer({ ...seen, own: '10.10.3.4' })).toBe('otherNetwork');
   expect(whyNoAnswer({ ...seen, denied: true })).toBe('denied');
-  expect(whyNoAnswer({ ...seen, vpn: true })).toBe('vpn');
+  expect(whyNoAnswer({ ...seen, own: '10.10.3.4', vpn: true })).toBe('vpn');
+  expect(whyNoAnswer({ ...seen, vpn: true })).toBe('silentWithVpn');
 });
 
 test('without Wi-Fi the permission is not what is missing', () => {

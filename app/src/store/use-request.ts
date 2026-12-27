@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { type FieldClient, messageOf } from '@/api/client';
 import { useClient } from './session';
 
@@ -41,7 +42,11 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
 
   useFocusEffect(useCallback(() => {
     reload();
-    const timer = everyMs > 0 ? setInterval(reload, everyMs) : undefined;
+    const timer = everyMs > 0 ? setInterval(() => {
+      if (AppState.currentState !== 'background') {
+        reload();
+      }
+    }, everyMs) : undefined;
     return () => {
       clearInterval(timer);
       turn.current++;

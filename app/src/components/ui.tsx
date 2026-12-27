@@ -79,9 +79,11 @@ export function useWide(): boolean {
 }
 
 // The frame of a screen. Its content keeps to a width that reads well on an iPad.
-export function Screen({ id, children, onRefresh, scroll = true, wide = false, padded = true }: {
+export function Screen({ id, children, onRefresh, scroll = true, wide = false, padded = true, top }: {
   id: string; children: ReactNode; onRefresh?: () => Promise<unknown>; scroll?: boolean; wide?: boolean;
   padded?: boolean;
+  // Another value puts the screen back to its top.
+  top?: string;
 }) {
   const colors = useColors();
   const { live } = useSession();
@@ -103,7 +105,7 @@ export function Screen({ id, children, onRefresh, scroll = true, wide = false, p
   }
   return (
     <ScrollView
-      testID={`screen.${id}`} style={{ backgroundColor: colors.bg }} contentContainerStyle={content}
+      key={top} testID={`screen.${id}`} style={{ backgroundColor: colors.bg }} contentContainerStyle={content}
       contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       // With the stop bar shown, the bar and the screen above it make room for the keyboard themselves.
       automaticallyAdjustKeyboardInsets={live === null}

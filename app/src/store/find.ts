@@ -94,5 +94,5 @@ export async function lookAround(): Promise<{ found: FieldNearby[]; trouble: Tro
     return { found, trouble: { text: tooOld, settings: false, waiting: true } };
   }
   const why = whyNoAnswer({ host: usualAddress, own: ownAddress(), denied, vpn: hasVpn(), older: false });
-  return { found, trouble: found.length > 0 || why === 'silent' ? null : wordsFor(why) };
+  return { found, trouble: found.length > 0 || why === 'silent' || why === 'silentWithVpn' ? null : wordsFor(why) };
 }

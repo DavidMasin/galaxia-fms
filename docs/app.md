@@ -62,6 +62,7 @@ go on working.
 | Station, robot, radio and battery state, why a robot is not ready | yes |
 | Load, start and stop a match, bypass, change teams, test match | yes |
 | E-stop, A-stop, release of an A-stop before a match | yes |
+| Practice match: type the teams, and it is on the field | yes; a test match, so its score is not kept |
 | Commit or discard, let volunteers or teams enter | yes |
 | Timeout | yes |
 | Alerts while the app is open: a robot lost its link in a match, a device failed, your team is next in the queue | yes; none while the phone is locked |
@@ -69,19 +70,22 @@ go on working.
 | Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
 | Head referee and line referee: fouls, rules, cards | yes |
 | Schedule, results, rankings, alliances | yes |
-| Bracket, alliance selection, correcting a result | the FMS's page, opened signed in |
+| Correcting a result | yes, for a match of the game that is set now; an older game on the FMS's page |
+| Bracket, alliance selection | the FMS's page, opened signed in |
 | Teams: add, change, remove | yes |
 | Practice queue, making a match of it | yes |
 | Field devices: health, what to do about it, approve, name, identify, restart | yes |
+| Adding a ready-made device, choosing what each button, sensor and light does, trying them all by hand | yes; putting the program on a new board needs a computer |
 | Moving parts of the field: keep still, let them move | yes, letting them move asks first |
 | Automations: how they stand, on and off, run once, pause all, outputs off, field checks and ignoring one | yes; running one, ignoring a check and letting outputs work ask first |
-| Adding a device, changing automations, moving a part by holding a button | the FMS's page |
+| Changing automations, moving a part by holding a button | the FMS's page |
 | Cameras: state of the camera program, a new picture every second | view only; the pictures for admins and field technicians |
 | The field's radio, switch, routers and switch ports: how they have been | view only, through the field app |
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |
 | Practice timer | yes, through the field app |
-| Match logs of a team | the FMS's page |
-| Accounts, invitations, approvals, activity log, own password and devices | yes |
+| Robot logs: battery and connection through a match, test matches included | yes, of today and yesterday, and of each match; older test matches on the FMS's page |
+| Who can reach what: people, computers and phones, letting a waiting computer in | yes, with a Galaxia that answers `/api/v1/access`; hidden with an older one |
+| Accounts, single permissions for one account, invitations, approvals, activity log, own password and devices | yes |
 | Who is signed in where, signing somebody out on a lost phone | yes |
 | Saving a backup of the database on the field's computer | yes |
 | Event settings, games, making a schedule, breaks, displays, lower thirds, sponsors, awards, judging, lights, OBS, webhooks | the FMS's pages |

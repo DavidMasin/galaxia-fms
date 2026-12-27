@@ -17,6 +17,11 @@ import { t } from '@/strings';
 import { space } from '@/theme';
 import { fieldColor } from '@/theme/field-colors';
 
+// Often while somebody waits for it, and seldom on a screen that was left open.
+const lookEveryMs = 4000;
+const lookSeldomMs = 20000;
+const lookOftenForMs = 90000;
+
 const failureOf = (failure: unknown): Trouble => ({ text: messageOf(failure), settings: false, waiting: false });
 
 const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login'));
@@ -45,7 +50,17 @@ export default function Fields() {
   }, [look]);
   // The first round often finds nothing: iOS is still asking whether the app may use the local network, or the phone is
   // not on the field's Wi-Fi yet.
-  useAgain(look, 4000, useIsFocused());
+  const focused = useIsFocused();
+  const [everyMs, setEveryMs] = useState(lookEveryMs);
+  useEffect(() => {
+    if (!focused) {
+      return undefined;
+    }
+    setEveryMs(lookEveryMs);
+    const timer = setTimeout(() => setEveryMs(lookSeldomMs), lookOftenForMs);
+    return () => clearTimeout(timer);
+  }, [focused]);
+  useAgain(look, everyMs, focused);
 
   const open = async (host: string, info: FoundField) => {
     const added = await addField(host, info);
@@ -71,7 +86,6 @@ export default function Fields() {
   };
   const isNew = ({ host, info }: FieldNearby) => !fields.some((known) => known.id === info.id && known.host === host);
   const found = (around?.found ?? []).filter(isNew);
-  const lookingHint = around === null ? t.connect.looking : around.found.length === 0 ? t.connect.nothingFound : t.connect.addressHint;
 
   return (
     <Screen id="fields">
@@ -98,30 +112,30 @@ export default function Fields() {
       )}
 
       <Section title={t.connect.add}>
-        {found.length > 0 && (
-          <List>
-            {found.map(({ host, info }) => (
+        {/* There from the start and as high as a field, so that one that is found moves no button away from under a finger. */}
+        <List>
+          {found.length === 0
+            ? <Row testID="fields.looking" icon="radio" title={t.connect.looking} detail={t.connect.lookingHint} />
+            : found.map(({ host, info }) => (
               <Row
-                key={info.id} testID="field.found" icon="radio" iconTone="good" title={info.name || t.connect.unnamedField}
+                key={info.id} testID="field.found" icon="radio" title={info.name || t.connect.unnamedField}
                 detail={t.connect.foundAt(host)} onPress={() => open(host, info).catch((failure) => setTrouble(failureOf(failure)))}
               />
             ))}
-          </List>
-        )}
-        {around !== null && around.trouble !== null && trouble === null && (
-          <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
-        )}
+        </List>
         <Button title={t.connect.scan} icon="scan" kind="primary" onPress={() => router.push('/scan')} testID="fields.scan" />
         <Field
           label={t.connect.address} testID="fields.address" value={address} onChangeText={setAddress}
           placeholder={usualAddress} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go"
-          onSubmitEditing={connect} error={error} hint={lookingHint}
+          onSubmitEditing={connect} error={error} hint={t.connect.addressHint}
         />
-        {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.connect} onPress={connect} busy={busy} disabled={address.trim() === ''} testID="fields.connect" />
+        {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>
-      {fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
+      {around !== null && around.trouble !== null && trouble === null
+        ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
+        : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
     </Screen>
   );
 }

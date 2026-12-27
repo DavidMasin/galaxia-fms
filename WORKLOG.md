@@ -3819,3 +3819,11 @@ always get in, which the guard itself holds. The last list stays when the field 
 the code was confirmed on both sides.
 **Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
 **Not checked:** David's computers, the real field.
+
+## 2026-12-28, night: Only the field's own names
+
+A website can let its name lead to the field computer after its page has loaded; the browser then takes the FMS for a
+part of that website. The FMS and the field app now refuse every name that somebody on the internet can own.
+
+**Decided:** by kind of name and not by a list, so a computer's own name and Tailscale go on working. Stops, devices and
+whatever brings a token are never refused. **Not checked:** the real field.

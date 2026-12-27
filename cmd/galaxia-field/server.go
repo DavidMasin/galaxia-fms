@@ -14,6 +14,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/guard"
 	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/update"
 	"go.yaml.in/yaml/v3"
 	"io"
@@ -128,9 +129,14 @@ func (s *server) routes() http.Handler {
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
 // cannot switch the field. The app's own page sends its own origin; the driver station app calls from its program,
-// which sends none.
+// which sends none. A website whose name was made to lead to this computer (DNS rebinding) has the app's own origin, and
+// is told by its name.
 func sameOrigin(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if network.IsWebsiteName(r.Host) {
+			writeError(w, http.StatusForbidden, "open this app by its address: "+r.Host+" is not a name of this field")
+			return
+		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
 			writeError(w, http.StatusForbidden, "requests from other pages are refused")
 			return

@@ -904,7 +904,10 @@ func (r *rehearsal) between() {
 		if err = r.goalState("pending"); err != nil {
 			return err
 		}
-		if _, err = r.technician.get("/api/v1/devices/goal-red/replacement/goal-red-2"); err != nil {
+		// The board is pending a moment before the FMS has taken what it says it has.
+		if err = within(2*time.Second, func() error {
+			return done(r.technician.get("/api/v1/devices/goal-red/replacement/goal-red-2"))
+		}); err != nil {
 			return fmt.Errorf("the plan: %w", err)
 		}
 		if _, err = r.technician.post("/api/v1/devices/goal-red/replacement/goal-red-2", object{}); err != nil {

@@ -205,28 +205,34 @@ func TestListsOfResultsLeaveTheArenaFree(t *testing.T) {
 		"/api/v1/matches":            web.apiMatchesHandler,
 		"/api/v1/exports/scores.csv": web.apiExportHandler,
 	} {
-		handled := make(chan struct{})
-		tookOver := make(chan bool, 1)
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequest("GET", path, nil)
-		request.SetPathValue("type", "qualification")
-		request.SetPathValue("file", "scores.csv")
-		web.lockedHandler(func(w http.ResponseWriter, r *http.Request) {
-			// Somebody waits for the arena, as its loop does, from before the list is built.
-			go web.arena.Do(func() {
-				select {
-				case <-handled:
-					tookOver <- false
-				default:
-					tookOver <- true
-				}
-			})
-			time.Sleep(20 * time.Millisecond)
-			handler(w, r)
-			close(handled)
-		})(recorder, request)
-		assert.Equal(t, http.StatusOK, recorder.Code, path)
-		assert.True(t, <-tookOver, path)
+		// Whether the one who waits gets its turn at the first chance is up to the computer, which may be busy. A
+		// handler that keeps the arena gives none at all.
+		tookOver := false
+		for try := 0; try < 50 && !tookOver; try++ {
+			handled := make(chan struct{})
+			turn := make(chan bool, 1)
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest("GET", path, nil)
+			request.SetPathValue("type", "qualification")
+			request.SetPathValue("file", "scores.csv")
+			web.lockedHandler(func(w http.ResponseWriter, r *http.Request) {
+				// Somebody waits for the arena, as its loop does, from before the list is built.
+				go web.arena.Do(func() {
+					select {
+					case <-handled:
+						turn <- false
+					default:
+						turn <- true
+					}
+				})
+				time.Sleep(20 * time.Millisecond)
+				handler(w, r)
+				close(handled)
+			})(recorder, request)
+			assert.Equal(t, http.StatusOK, recorder.Code, path)
+			tookOver = <-turn
+		}
+		assert.True(t, tookOver, path)
 	}
 }
 

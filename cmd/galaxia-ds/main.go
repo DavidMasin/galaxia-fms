@@ -41,7 +41,11 @@ func main() {
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil && replaceStranger(installation) {
-		listener, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+		if listener, err = listenSoon(*port, 10*time.Second); err != nil {
+			// Without this app there are no stop buttons, so it must not end without a word.
+			fail(fmt.Errorf("the older one still uses port %d: end galaxia-ds.exe in Task Manager, then start "+
+				"Galaxia Driver Station again (%w)", *port, err))
+		}
 	}
 	if err != nil {
 		if !*noWindow && !desktop.ShowExisting(windowTitle) {
@@ -95,17 +99,33 @@ func main() {
 	}
 }
 
+// listenSoon waits for a port whose program has just closed: Windows can free it a moment after the program is gone.
+func listenSoon(port int, most time.Duration) (net.Listener, error) {
+	for deadline := time.Now().Add(most); ; time.Sleep(100 * time.Millisecond) {
+		listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil || time.Now().After(deadline) {
+			return listener, err
+		}
+	}
+}
+
 // replaceStranger is for a start of the installed app that finds a copy from another folder running, started by an old
-// shortcut or by hand. It offers to close that one, and says whether it did.
+// shortcut or by hand. It offers to close that one, and says whether to go on.
 func replaceStranger(installation *update.Installation) bool {
 	if installation == nil {
 		return false
 	}
 	stranger := installation.Stranger("ds")
-	return stranger != nil && dsctl.Ask("An older Galaxia Driver Station is running", fmt.Sprintf(
+	if stranger == nil || !dsctl.Ask("An older Galaxia Driver Station is running", fmt.Sprintf(
 		"A Galaxia Driver Station that was copied by hand runs from\n%s\n\nIt has the settings of that folder, not "+
 			"the installed ones. Close it and start the installed one?\n\nDisable the robot first: the stop panel is "+
-			"away for a moment.", stranger.Folder)) && stranger.Close()
+			"away for a moment.", stranger.Folder)) {
+		return false
+	}
+	if !stranger.Close() {
+		log.Print("The older Galaxia Driver Station has not closed yet")
+	}
+	return true
 }
 
 // fail says why the app cannot start, in the log and, since the app has no console, in a message box.

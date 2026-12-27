@@ -841,12 +841,12 @@ func (web *Web) settingsPublishAlliancesHandler(w http.ResponseWriter, r *http.R
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to publish alliances: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to publish alliances: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
 	} else {
-		web.renderSettingsWithStatus(w, r, "TBA publishing is not enabled", "publishing", http.StatusInternalServerError)
+		web.renderPublishingIsOff(w, r)
 		return
 	}
 
@@ -865,12 +865,12 @@ func (web *Web) settingsPublishAwardsHandler(w http.ResponseWriter, r *http.Requ
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to publish awards: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to publish awards: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
 	} else {
-		web.renderSettingsWithStatus(w, r, "TBA publishing is not enabled", "publishing", http.StatusInternalServerError)
+		web.renderPublishingIsOff(w, r)
 		return
 	}
 
@@ -889,7 +889,7 @@ func (web *Web) settingsPublishMatchesHandler(w http.ResponseWriter, r *http.Req
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to delete published matches: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to delete published matches: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
@@ -898,12 +898,12 @@ func (web *Web) settingsPublishMatchesHandler(w http.ResponseWriter, r *http.Req
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to publish matches: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to publish matches: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
 	} else {
-		web.renderSettingsWithStatus(w, r, "TBA publishing is not enabled", "publishing", http.StatusInternalServerError)
+		web.renderPublishingIsOff(w, r)
 		return
 	}
 
@@ -923,12 +923,12 @@ func (web *Web) settingsPublishRankingsHandler(w http.ResponseWriter, r *http.Re
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to publish rankings: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to publish rankings: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
 	} else {
-		web.renderSettingsWithStatus(w, r, "TBA publishing is not enabled", "publishing", http.StatusInternalServerError)
+		web.renderPublishingIsOff(w, r)
 		return
 	}
 
@@ -947,16 +947,24 @@ func (web *Web) settingsPublishTeamsHandler(w http.ResponseWriter, r *http.Reque
 		})
 		if err != nil {
 			web.renderSettingsWithStatus(
-				w, r, "Failed to publish teams: "+err.Error(), "publishing", http.StatusInternalServerError,
+				w, r, "Failed to publish teams: "+err.Error(), "publishing", http.StatusBadGateway,
 			)
 			return
 		}
 	} else {
-		web.renderSettingsWithStatus(w, r, "TBA publishing is not enabled", "publishing", http.StatusInternalServerError)
+		web.renderPublishingIsOff(w, r)
 		return
 	}
 
 	http.Redirect(w, r, "/setup/settings#publishing", 303)
+}
+
+// renderPublishingIsOff answers a request to publish while that is turned off, which is a setting and not a fault.
+func (web *Web) renderPublishingIsOff(w http.ResponseWriter, r *http.Request) {
+	web.renderSettingsWithStatus(
+		w, r, "Publishing to The Blue Alliance is turned off. Turn it on here and save, then publish.", "publishing",
+		http.StatusConflict,
+	)
 }
 
 func (web *Web) renderSettings(w http.ResponseWriter, r *http.Request, errorMessage string) {

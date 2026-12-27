@@ -3884,7 +3884,7 @@ same phase; otherwise it names them. The station screens say what the drive team
 1080 pixels high.
 
 **Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
-corrections and commits are never sent late.
+corrections and commits are never sent late. **Abort** on Match Play is the exception: it is sent again for 30 seconds while the match still runs, and the page says until then that it has not arrived.
 
 ## 2026-12-27, night: The apps say what is wrong and what to do
 

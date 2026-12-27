@@ -282,6 +282,7 @@ type phone struct {
 	from  *computer // Which computer it is, or nil for this one.
 	at    string    // Another program's address that it asks instead of the FMS's.
 	site  string    // The site whose page asks, as a browser names it, or "" for a program.
+	name  string    // The name the browser opened the program by, or "" for its address.
 }
 
 func (p *phone) address() string {
@@ -331,6 +332,9 @@ func (p *phone) send(method, path string, body any) (object, error) {
 	request.Header.Set("Content-Type", "application/json")
 	if p.site != "" {
 		request.Header.Set("Origin", p.site)
+	}
+	if p.name != "" {
+		request.Host = p.name
 	}
 	if p.token != "" {
 		request.Header.Set("Authorization", "Bearer "+p.token)

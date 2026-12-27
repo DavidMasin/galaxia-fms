@@ -658,6 +658,17 @@ func (e *evening) byAddress() {
 	})
 	e.check("a page of another site that is open there cannot use that", refuses(403, "other sites",
 		func() (object, error) { return e.corrects(otherSite) }))
+	e.check("nor can a site whose name leads to the field, which the browser takes for the field's own page", func() error {
+		page := phone{fms: e.fms, from: e.visitor, site: otherSite, name: strings.TrimPrefix(otherSite, "http://")}
+		app := page
+		app.at = fmt.Sprintf("%s:%d", fieldAddress, fieldAppPort)
+		return errors.Join(
+			refuses(http.StatusMisdirectedRequest, "not a name of this field", func() (object, error) {
+				return page.post("/match_review/current/summary", object{})
+			})(),
+			refuses(403, "not a name of this field", func() (object, error) { return app.get("/api/state") })(),
+		)
+	})
 	e.check("nor can such a page join the queue, which is open to everybody", func() error {
 		here := &phone{fms: e.fms, from: e.laptop, site: otherSite}
 		return refuses(403, "other sites", func() (object, error) { return here.post("/queue/join", object{}) })()

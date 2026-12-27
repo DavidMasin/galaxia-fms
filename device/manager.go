@@ -504,6 +504,9 @@ func (m *Manager) SetProfile(profile string) {
 	m.mu.Lock()
 	changed := profile != m.profile
 	m.profile = profile
+	if changed {
+		m.forgetMovingParts()
+	}
 	m.mu.Unlock()
 	if changed {
 		m.loadBindings()
@@ -520,6 +523,9 @@ func (m *Manager) Profile() string {
 // SetMatch tells the manager where the match is. The arena calls it on every pass of its loop.
 func (m *Manager) SetMatch(match MatchInfo) {
 	m.mu.Lock()
+	if match.Running && !m.match.Running {
+		m.askAnew()
+	}
 	m.match = match
 	if match.Running {
 		m.endChecks()

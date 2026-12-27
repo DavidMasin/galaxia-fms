@@ -208,8 +208,10 @@ func (m *Manager) ShowOutput(ref ChannelRef) error {
 		return fmt.Errorf("device %q has no output channel %q", ref.Device, ref.Channel)
 	case !dev.approved() || !dev.online():
 		return fmt.Errorf("device %q is not connected", ref.Device)
-	case m.motion.outputsOff:
+	case m.motion.outputsOff || m.motion.closing:
 		return fmt.Errorf("all outputs are switched off")
+	case m.motion.unread && movable(channel.Type):
+		return fmt.Errorf("it is not known yet which outputs move something; try again in a moment")
 	case m.motion.borrowed[ref] != nil && m.showings[ref] == nil:
 		return fmt.Errorf("%s is showing something else right now", channel.DisplayName())
 	}

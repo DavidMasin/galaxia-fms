@@ -339,6 +339,10 @@ func (c *compiler) parts(defs []*MovingPart) {
 			c.warn("its device does not say that it turns this off by itself when it loses the FMS, so it moves only " +
 				"while a person holds its button")
 		}
+		if def.OnStop == device.OnStopHold && channel != nil && channel.Moving && channel.Offline != device.OfflineKeep {
+			c.warn("its device turns this off when it loses the FMS, as for a motor, but at a stop it would go on. Choose " +
+				"\"hold\" only for a servo")
+		}
 		// A part with a mistake in it is guarded all the same, with what can be made of it.
 		if ref.Device != "" {
 			if part.MaxOn > device.MotionMaxOnLimit {

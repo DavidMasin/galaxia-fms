@@ -33,6 +33,7 @@
 <main>
   <!-- Field: the mode, the switch between modes, and what each part of the field is doing. -->
   <section class="page active" id="page-field">
+    <div id="versions"></div>
     <div class="sim-banner hidden" id="sim-banner">Simulated field: nothing real is touched. Start without <code>-simulate</code> to drive the real field.</div>
     <div class="hero">
       <div class="hero-label">The field is in</div>
@@ -245,6 +246,7 @@
 <script src="qrcode.js"></script>
 <script src="icons.js"></script>
 <script src="update.js"></script>
+<script>updateCard.watch(document.getElementById("versions"), () => document.querySelector("[data-tab=setup]").click());</script>
 <script src="app.js"></script>
 <script src="network.js"></script>
 <script src="access.js"></script>

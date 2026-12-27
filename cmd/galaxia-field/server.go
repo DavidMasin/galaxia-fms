@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,6 +48,7 @@ type server struct {
 	gamesOnce  sync.Once
 	updater    *update.Updater
 	others     update.Others // The driver station apps that ask this one.
+	fmsVersion atomic.Pointer[string]
 }
 
 func (s *server) fms() *fieldctl.Fms {

@@ -64,9 +64,14 @@ type Guard struct {
 	session string
 	count   int64
 
-	mutex sync.Mutex
-	try   []string
-	tried map[string]bool
+	// The last test that was begun, and a word that it is done.
+	testing string
+	hurry   chan struct{}
+
+	mutex  sync.Mutex
+	try    []string
+	tried  map[string]bool
+	tested *Tested
 }
 
 // New reads what a guard keeps in a folder, and makes its key the first time. The folder must be closed to everybody
@@ -78,7 +83,8 @@ func New(folder, field string, firewall Firewall) (*Guard, error) {
 	// The field app is on the field's network: never through a proxy, and nowhere it might send us on to.
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	guard := &Guard{Firewall: firewall, Every: 5 * time.Second, folder: folder, client: client}
+	guard := &Guard{Firewall: firewall, Every: 5 * time.Second, folder: folder, client: client,
+		hurry: make(chan struct{}, 1)}
 	data, err := os.ReadFile(filepath.Join(folder, "guard.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &guard.state)
@@ -133,6 +139,7 @@ func (guard *Guard) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-guard.hurry:
 		case <-time.After(guard.Every):
 		}
 	}
@@ -150,7 +157,7 @@ func (guard *Guard) step(ctx context.Context) {
 		Addresses: addresses, Applied: applied, Problem: problem, Field: guard.state.Field}
 	report.Name, _ = os.Hostname()
 	guard.mutex.Lock()
-	report.Tried = guard.tried
+	report.Tried, report.Tested = guard.tried, guard.tested
 	guard.mutex.Unlock()
 	verdict, field, err := guard.ask(ctx, report)
 	if err == nil && verdict.State == "" {
@@ -179,6 +186,7 @@ func (guard *Guard) step(ctx context.Context) {
 		if verdict.Policy != nil {
 			guard.state.Policy = verdict.Policy
 		}
+		guard.test(ctx, verdict.Test)
 	case Out:
 		if guard.state.Policy != nil {
 			// Kept as a rule and not forgotten, so that it is tried again when the firewall refuses.

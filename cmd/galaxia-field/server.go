@@ -109,6 +109,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
 	mux.HandleFunc("GET /api/computers", s.local(s.computersHandler))
 	mux.HandleFunc("POST /api/computers/guard", s.local(s.computersGuardHandler))
+	mux.HandleFunc("POST /api/computers/test", s.local(s.computersTestHandler))
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
@@ -979,6 +980,24 @@ func (s *server) computersGuardHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.computersHandler(w, r)
+}
+
+// computersTestHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}.
+// No from is this computer. It can take half a minute.
+func (s *server) computersTestHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ From, To string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	result, err := s.controller.TestComputers(ctx, fieldctl.NormalizeMac(request.From), fieldctl.NormalizeMac(request.To))
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, result)
 }
 
 func (s *server) networkApplyHandler(w http.ResponseWriter, r *http.Request) {

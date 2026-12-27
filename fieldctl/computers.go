@@ -130,6 +130,9 @@ type computerGuards struct {
 	// gone from its ARP table, and must not lose its way to another one for that.
 	last       map[string][]string
 	lastLoaded bool
+	// Tests that wait for a guard, by its key, and how this computer tries itself.
+	tests map[string]*askedTest
+	probe func(ctx context.Context, addresses []string) []guard.Answer
 }
 
 func validateComputers(access Access) string {
@@ -252,7 +255,7 @@ func (controller *Controller) Guard(signed guard.Signed, address string) (guard.
 		}
 		return guard.SignVerdict(key, report, verdict), nil
 	}
-	verdict.State = guard.In
+	verdict.State, verdict.Test = guard.In, guards.takeTest(id, report)
 	if networkMap != nil {
 		// Before the first map the addresses are not known, and the guard keeps the list it has.
 		policy := controller.guardPolicy(id, rules, networkMap)

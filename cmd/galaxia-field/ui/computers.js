@@ -70,6 +70,27 @@
       }
     }
 
+    // Whether one can open it now: really tried where that computer has a guard, and worked out where not.
+    const trying = others.filter((other) => other.mac && other.mac !== node.mac);
+    const from = el("select", { "aria-label": "Which computer tries" }, el("option", { value: "" }, "This field computer"),
+      ...trying.map((other) => el("option", { value: other.mac }, other.name)));
+    const answer = el("p", { class: "small", role: "status" });
+    const button = el("button", { class: "btn", onclick: async () => {
+      button.disabled = true;
+      answer.className = "small muted";
+      answer.textContent = "Trying. This takes up to half a minute…";
+      try {
+        const result = await api("/api/computers/test", { method: "POST", body: { from: from.value, to: node.mac } });
+        const word = { yes: "Yes. ", no: "No. ", unknown: "Not known. " }[result.answer];
+        answer.className = "small" + (result.asChosen ? "" : " warn");
+        answer.replaceChildren(el("b", {}, result.tried ? word : "Not tried. "), result.text);
+      } catch (error) {
+        answer.className = "small warn";
+        answer.textContent = error.message;
+      }
+      button.disabled = false;
+    } }, "Try it now");
+
     drawChoice();
     drawStatus();
     load().then(drawChoice).catch(() => {});
@@ -82,6 +103,8 @@
           changed();
           drawChoice();
         } }, ...choices.map(([id, name]) => el("option", { value: id, selected: id === rule.computers }, name))), help),
-      list, status);
+      list, status,
+      el("label", { class: "net-field" }, el("span", { class: "net-label" }, "Can this one open it now?"), from),
+      el("div", { class: "net-buttons" }, button), answer);
   };
 })();

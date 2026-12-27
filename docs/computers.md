@@ -21,6 +21,15 @@ with the code the field computer shows. It needs `nftables`.
 To undo it, choose **Every computer, as today**. To take the guard off, double-click `galaxia-guard.exe` again on that
 computer, or press **Stop guarding it** on the field computer. Each of these removes all its firewall rules.
 
+## Can this one open that one now?
+
+At the bottom of the same panel, choose a computer and press **Try it now**. If that computer has a guard, it really tries,
+from there, and the answer comes in words: it got through, or it was kept out, and whether that is what you chose. A
+computer without a guard cannot be asked, so the answer is worked out from the rules and says **Not tried**. A rule you
+changed has to be saved first.
+
+A try is a connection to a few usual ports: shared folders, remote desktop, SSH, web pages, VNC and the guard's own.
+
 ## What always gets in
 
 The field computer, the robot and its radio, the field radio, the switch and the Wi-Fi router. The rule is only about
@@ -79,7 +88,7 @@ have keys of their own, and ping.
 ## For developers
 
 - `guard/`: the messages and their signatures, the address ranges, the firewalls (`netsh` on Windows, `nft` on Linux), the
-  loop. `cmd/galaxia-guard/`: the service. `fieldctl/computers.go`: the field's side.
+  loop. `cmd/galaxia-guard/`: the service. `fieldctl/computers.go`: the field's side, and `fieldctl/computertest.go` the tries.
 - The rule is `Access.Computers` and `Access.ComputersFrom` on the computer that is reached, in the field app's profile.
   Let-in guards are `network.guards` there. The field's own key is `field-guard.key` in the private folder, and is in no
   backup.

@@ -86,6 +86,8 @@ type Report struct {
 	Field []byte `json:"field,omitempty"`
 	// Which of the computers it was asked to try let it in, by address.
 	Tried map[string]bool `json:"tried,omitempty"`
+	// The last test it was asked for.
+	Tested *Tested `json:"tested,omitempty"`
 }
 
 // Verdict is the field's answer.
@@ -98,6 +100,8 @@ type Verdict struct {
 	Policy *Policy `json:"policy,omitempty"`
 	// Addresses of other computers with a guard, to try: whether one can open another is best known by trying.
 	Try []string `json:"try,omitempty"`
+	// Something to try now.
+	Test *Test `json:"test,omitempty"`
 }
 
 // Signed is a report or a verdict on its way.

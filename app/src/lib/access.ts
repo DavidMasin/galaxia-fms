@@ -61,6 +61,11 @@ export function choicesFor(device: AccessDevice, thing: AccessThing): AccessChoi
   return (thing.choices ?? []).filter((choice) => choice.value === now || !(choice.old || (guarded && choice.closes)));
 }
 
+// Whether a choice, that closes nothing, lets a device in without anybody signing in on it.
+export function opensWithoutSignIn(thing: string, value: string): boolean {
+  return ['galaxia', 'field'].includes(thing) && !['', 'blocked'].includes(value);
+}
+
 // Whether to show who may open this computer: not where nothing could keep others out.
 export function showsOpenedBy(device: AccessDevice): boolean {
   const opened = device.openedBy;

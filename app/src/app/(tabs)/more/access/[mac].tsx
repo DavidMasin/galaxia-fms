@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { AccessReach } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, type Tone, Txt, useAction } from '@/components/ui';
-import { choicesFor, deviceName, loadAccess, otherComputers, reachOf, short, showsOpenedBy } from '@/lib/access';
+import { choicesFor, deviceName, loadAccess, opensWithoutSignIn, otherComputers, reachOf, short, showsOpenedBy } from '@/lib/access';
 import { sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient } from '@/store/session';
@@ -55,6 +55,14 @@ export default function AccessDeviceScreen() {
     ask({
       title: t.access.sure(about, title), text, danger: true, confirm: choice,
       points: what === 'computers' ? [t.access.othersLose] : [t.access.loses(device.person ? `${short(device.person)} (${title})` : title), ...(isMe ? [t.access.losesHere] : [])],
+      onConfirm: () => change(what, body),
+    });
+  };
+  // The field knows a device only by its network address, and that can be copied.
+  const open = (what: string, about: string, choice: string, _closes: boolean | undefined, _text: string | undefined, body: unknown) => {
+    const limit = reachOf(device, what)?.limit;
+    ask({
+      title: t.access.sure(about, title), text: t.access.opens, points: limit ? [sentence(limit)] : undefined, confirm: choice,
       onConfirm: () => change(what, body),
     });
   };
@@ -155,7 +163,7 @@ export default function AccessDeviceScreen() {
               onSelect={(value) => {
                 const choice = choices.find((candidate) => candidate.value === value)!;
                 if (value !== (reachOf(device, thing.id)?.choice ?? '')) {
-                  choose(thing.id, thing.name, choice.name, choice.closes, undefined, { things: { [thing.id]: value } });
+                  (opensWithoutSignIn(thing.id, value) ? open : choose)(thing.id, thing.name, choice.name, choice.closes, undefined, { things: { [thing.id]: value } });
                 }
               }}
             />

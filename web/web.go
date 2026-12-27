@@ -258,6 +258,8 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /displays/webpage/websocket", web.webpageDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/youtube", web.youtubeDisplayHandler)
 	mux.HandleFunc("GET /displays/youtube/websocket", web.youtubeDisplayWebsocketHandler)
+	mux.HandleFunc("GET /handbook", web.handbookHandler)
+	mux.HandleFunc("GET /handbook/images/{name}", web.handbookImageHandler)
 	mux.HandleFunc("GET /login", web.loginHandler)
 	mux.HandleFunc("POST /login", web.loginPostHandler)
 	mux.HandleFunc("POST /logout", web.logoutHandler)

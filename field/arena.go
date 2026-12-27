@@ -732,6 +732,14 @@ func (arena *Arena) AbortMatch() error {
 	return nil
 }
 
+// handleFieldStop ends the match or the countdown to it while a field stop is pressed. A timeout goes on: its robots are
+// disabled already, and a stop that is still pressed, or whose device has a fault, would end every break as it starts.
+func (arena *Arena) handleFieldStop(pressed bool) {
+	if pressed && !arena.matchAborted && arena.MatchState != TimeoutActive {
+		arena.AbortMatch()
+	}
+}
+
 // Clears out the match and resets the arena state unless there is a match underway.
 func (arena *Arena) ResetMatch() error {
 	if arena.MatchState != PostMatch && arena.MatchState != PreMatch && arena.MatchState != TimeoutActive {
@@ -1569,9 +1577,7 @@ func (arena *Arena) handlePlcInputOutput() {
 	if !arena.Plc.IsEnabled() {
 		// Without a PLC the only physical stops are those of field devices. Stops can still be made in software (the
 		// team E-stop displays), so every station's stops are latched and released at the same points as with a PLC.
-		if deviceStops.FieldStop && !arena.matchAborted {
-			arena.AbortMatch()
-		}
+		arena.handleFieldStop(deviceStops.FieldStop)
 		for stationId := range arena.AllianceStations {
 			stop := deviceStops.Stations[stationId]
 			arena.handleTeamStop(stationId, stop.EStop, stop.AStop)
@@ -1580,9 +1586,7 @@ func (arena *Arena) handlePlcInputOutput() {
 	}
 
 	// Handle PLC functions that are always active.
-	if (arena.Plc.GetFieldEStop() || deviceStops.FieldStop) && !arena.matchAborted {
-		arena.AbortMatch()
-	}
+	arena.handleFieldStop(arena.Plc.GetFieldEStop() || deviceStops.FieldStop)
 	redEStops, blueEStops := arena.Plc.GetTeamEStops()
 	redAStops, blueAStops := arena.Plc.GetTeamAStops()
 	redEthernets, blueEthernets := arena.Plc.GetEthernetConnected()

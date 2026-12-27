@@ -461,6 +461,20 @@ func TestPlcFieldEStop(t *testing.T) {
 	assert.Equal(t, PostMatch, arena.MatchState)
 }
 
+func TestFieldEStopLeavesATimeoutRunning(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.Plc = &FakePlc{isEnabled: true, ftaReady: true, fieldEStop: true}
+	assert.Nil(t, arena.StartTimeout("Lunch", 600))
+	arena.Update()
+	arena.Update()
+	assert.Equal(t, TimeoutActive, arena.MatchState)
+
+	// Ending it by hand still works.
+	assert.Nil(t, arena.AbortMatch())
+	arena.Update()
+	assert.Equal(t, PostTimeout, arena.MatchState)
+}
+
 func TestPlcFieldEStopWithPlcDisabled(t *testing.T) {
 	arena := setupTestArena(t)
 	var plc FakePlc

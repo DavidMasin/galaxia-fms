@@ -184,6 +184,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 		subscribers: map[chan FieldState]struct{}{}, dns: NewDnsRelay(),
 	}
 	controller.problems.again = make(chan struct{}, 1)
+	controller.problems.asked = map[string]time.Time{}
 	controller.statePath = profile.statePath()
 	if data, err := os.ReadFile(controller.statePath); err == nil {
 		controller.lastSwitchMode = strings.TrimSpace(string(data))
@@ -788,6 +789,7 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			change.State = "done"
 		}
 	})
+	controller.lookAgain()
 }
 
 // errSkip ends a step that had nothing to do.

@@ -989,6 +989,7 @@ func (controller *Controller) ApplyNetwork(reason string) error {
 		}
 		controller.network.inspected = time.Time{}
 		controller.mutex.Unlock()
+		controller.lookAgain()
 		controller.RefreshNetwork(context.Background())
 	}()
 	return nil
@@ -1005,6 +1006,7 @@ func (controller *Controller) ConfirmNetworkByHand() {
 	controller.network.apply.Manual = false
 	_ = os.WriteFile(controller.statePath+".network", []byte(controller.network.applied), 0o600)
 	controller.mutex.Unlock()
+	controller.lookAgain()
 }
 
 // watchNetwork keeps the map fresh while the Network tab is open, and while any rule needs addresses kept up to

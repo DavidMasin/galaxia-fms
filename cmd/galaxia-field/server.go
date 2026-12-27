@@ -434,7 +434,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	notes, suggested := fieldctl.DescribeAdapters(s.controller.Hardware.AdapterStates())
+	notes, suggested := fieldctl.DescribeAdapters(s.controller.Profile, s.controller.Hardware.AdapterStates())
 	writeJson(w, http.StatusOK, profileView{
 		Profile: plain, AdapterNotes: notes, SuggestedAdapter: suggested,
 		Secrets: map[string]bool{

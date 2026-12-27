@@ -128,9 +128,13 @@ One fault often hides everything behind it, so what only follows from another pr
 stations that have not connected yet are listed apart, under what the field waits for. The number on the Field tab counts
 what is to be put right.
 
-The app only looks, every few seconds. Nothing is changed until somebody presses a button, on the field computer. Setting the
-switch is held like a mode, and whatever could cut robots off is refused while a match runs or when Galaxia does not say
-whether one does. The code is `fieldctl/problems.go`.
+A cable that goes to a home's or a school's network is not taken for the field's: the app says which network it is on,
+and the first-start guide does not choose it.
+
+The app only looks, every few seconds; the switch's VLANs every half minute, or every two minutes once they are right.
+A switch that does not answer is looked for less and less often, up to every five minutes. Nothing is changed until
+somebody presses a button, on the field computer. Setting the switch is held like a mode, and whatever could cut robots
+off is refused while a match runs or when Galaxia does not say whether one does. The code is `fieldctl/problems.go`.
 
 ## Switching
 
@@ -390,11 +394,12 @@ where it shows after the first try. Or set a field key on the field app's Setup 
 
 ### Ready to drive?
 
-The top of the page goes through everything between this computer and the robot, in the order it has to work: the network
-cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's computer, the robot
-code, and where the E-stop button goes. The first that is not right says what to do; the ones behind it wait. The stop panel
-shows the same next step under its buttons. On a first start the app asks for the station;
-until one is chosen, its stops act for Red 1.
+The top of the page goes through everything between this computer and the robot, in the order it has to work: the
+network cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's
+computer, the robot code, and where the E-stop button goes. The first that is not right says what to do; the ones
+behind it wait. The stop panel shows the same next step under its buttons. On a first start the app asks for the
+station; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
+button offers that station.
 
 Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
 
@@ -404,8 +409,10 @@ Some have a button. Those that change this computer's network ask first, then Wi
 - **Put ... back:** puts that fixed address back in normal mode.
 - **Add an address for the robot:** in normal mode, adds a free address on the robot's network (10.TE.AM.x).
 
-The last three are refused while the field app says that a match is running, or answers without saying so. If the field app
-does not answer at all they still work, because a wrong address is often why.
+The last three are refused while the field app says that a match is running, or answers without saying so. If the field
+app does not answer at all, they are refused as long as this computer reaches Galaxia, since its address then works.
+When neither answers they work, because a wrong address is often why. With several network cables in this computer, the
+app changes only the one that has an address of the field or of a team, and otherwise asks to take the others out.
 
 Nothing is changed without a press. An older field app does not say which team normal mode is for; the robot's address,
 computer and code are then not looked at.
@@ -660,7 +667,7 @@ the same computer finds it as usual). The driver station app runs on any compute
 pretend.
 
 To see what the Field tab says when something is wrong, add `-simulate-fault` with `cable`, `adapter`, `address`,
-`switch-address`, `vlans`, `radio` or `second-app`. The buttons put the pretend field right.
+`other-network`, `switch-address`, `vlans`, `radio` or `second-app`. The buttons put the pretend field right.
 
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and

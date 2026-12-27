@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"slices"
 	"strings"
@@ -50,6 +51,35 @@ type AdapterState struct {
 	Name string
 	// Its cable is in and the other end is on (or its Wi-Fi is joined).
 	Plugged bool
+	// IPv4 only: "10.0.100.5/24".
+	Addresses []string
+}
+
+// elsewhere is the address that shows that an adapter's cable goes to some other network, one of a home or a school,
+// or "". This computer may need that one for its internet.
+func (adapter AdapterState) elsewhere(profile *Profile) string {
+	for _, address := range adapter.Addresses {
+		ip, _, err := net.ParseCIDR(address)
+		if err != nil || ip.IsLinkLocalUnicast() || ip.IsLoopback() || profile.fieldAddress(ip) {
+			return ""
+		}
+	}
+	return strings.Join(adapter.Addresses, ", ")
+}
+
+// fieldAddress says whether an address is on one of the networks this computer is on in some mode, or on a robot's.
+func (profile *Profile) fieldAddress(ip net.IP) bool {
+	for _, mode := range profile.Modes {
+		for _, want := range append([]string{mode.Address.Ip + "/" + mode.Address.Mask}, mode.Address.Extra...) {
+			address, mask, _ := strings.Cut(want, "/")
+			own, parsed := net.ParseIP(address).To4(), net.ParseIP(mask).To4()
+			if own != nil && parsed != nil && own.Mask(net.IPMask(parsed)).Equal(ip.Mask(net.IPMask(parsed))) {
+				return true
+			}
+		}
+	}
+	team := profile.RobotRadio.TeamNumber
+	return team > 0 && strings.HasPrefix(ip.String(), fmt.Sprintf("10.%d.%d.", team/100, team%100))
 }
 
 // radioGrace is how long a radio that has just stopped answering is taken to be starting again.
@@ -102,13 +132,16 @@ func MaybeCableAdapter(name string) bool {
 
 // DescribeAdapters says of each adapter whether a cable is in it, for the list to choose from, and names the one the
 // field's cable must be in when only one can be.
-func DescribeAdapters(adapters []AdapterState) (notes map[string]string, only string) {
+func DescribeAdapters(profile *Profile, adapters []AdapterState) (notes map[string]string, only string) {
 	notes = map[string]string{}
 	cabled := 0
 	for _, adapter := range adapters {
 		switch {
 		case !MaybeCableAdapter(adapter.Name):
 			notes[adapter.Name] = "not a cable"
+		case adapter.Plugged && adapter.elsewhere(profile) != "":
+			// Not counted: a computer with only its internet cable in has no field cable yet.
+			notes[adapter.Name] = "cable is in, on another network: " + adapter.elsewhere(profile)
 		case adapter.Plugged:
 			notes[adapter.Name] = "cable is in"
 			only = adapter.Name
@@ -164,11 +197,13 @@ func problemOrder(level string) int {
 func adapterProblem(facts problemFacts, mode *ModeConfig, add func(Problem)) bool {
 	name := facts.profile.Adapter
 	found, plugged := false, false
-	var others []string
+	var others, elsewhere []string
 	for _, adapter := range facts.adapters {
 		switch {
 		case adapter.Name == name:
 			found, plugged = true, adapter.Plugged
+		case adapter.Plugged && MaybeCableAdapter(adapter.Name) && adapter.elsewhere(facts.profile) != "":
+			elsewhere = append(elsewhere, fmt.Sprintf("%q (%s)", adapter.Name, adapter.elsewhere(facts.profile)))
 		case adapter.Plugged && MaybeCableAdapter(adapter.Name):
 			others = append(others, adapter.Name)
 		}
@@ -209,6 +244,9 @@ func adapterProblem(facts problemFacts, mode *ModeConfig, add func(Problem)) boo
 			problem.Steps = nil
 		}
 		problem.fix, problem.value, problem.FixLabel = "adapter", others[0], "Use "+others[0]
+	} else if len(others) == 0 && len(elsewhere) > 0 {
+		problem.Detail += fmt.Sprintf(" The cable in %s goes to another network, not to the field.",
+			strings.Join(elsewhere, " and "))
 	}
 	add(problem)
 	return true
@@ -250,6 +288,21 @@ func addressProblem(facts problemFacts, mode *ModeConfig, add func(Problem)) boo
 	}
 	if facts.radio.Reachable {
 		problem.Detail += " The radio still answers."
+	}
+	for _, adapter := range facts.adapters {
+		if other := adapter.elsewhere(facts.profile); main && adapter.Name == facts.profile.Adapter && other != "" {
+			// A first start on a computer whose only cable is its internet's.
+			problem.Detail = fmt.Sprintf("The cable in %s goes to another network now (%s). %s needs %s on the adapter "+
+				"that the field's cable is in.", adapter.Name, other, nonEmpty(mode.Title, "The field"),
+				strings.Join(missing, " and "))
+			problem.Steps = []string{"Is it this computer's internet? Then leave it, put the field's cable into another " +
+				"network plug, and choose that one on Setup.",
+				"Is it the field's cable? Then press the button."}
+			problem.Confirm = fmt.Sprintf("Set this computer's address on %s to %s?\n\nIt is connected to another "+
+				"network now (%s) and will leave it, with the internet if that came from there. Only the field computer "+
+				"may have this address.", adapter.Name, mode.Address.Ip, other)
+			problem.Tab, problem.TabLabel = "setup", "Choose it on Setup"
+		}
 	}
 	add(problem)
 	return main || !facts.radio.Reachable
@@ -524,8 +577,41 @@ func sortedKeys(values map[string]string) []string {
 type problemWatch struct {
 	mutex sync.Mutex
 	slow  slowFacts
+	// The field has been changed since vlans was read. Guarded by mutex.
+	stale bool
+	vlans vlanLook
+	// When each computer on the field network was last asked in vain whether it runs a field app.
+	asked map[string]time.Time
 	// Asks watchProblems to look again now, after a fix.
 	again chan struct{}
+}
+
+// vlanLook is the last read of the switch's VLANs, and when the next one is due. Only watchProblems uses it.
+type vlanLook struct {
+	address, mode string
+	answers       bool
+	vlans         *SwitchVlans
+	next          time.Time
+	failed        int
+}
+
+const (
+	slowLook = 30 * time.Second
+	// VLANs that are right are read less often, and so is a switch, or whatever is at its other addresses, that does
+	// not answer: every read costs an old switch some of its small processor.
+	vlansRightFor = 2 * time.Minute
+	longestPause  = 5 * time.Minute
+	// A computer that runs no field app is not asked again for a while.
+	askAgainAfter = 5 * time.Minute
+)
+
+// backOff is the pause after so many failures in a row: half a minute, then twice as long each time.
+func backOff(failed int) time.Duration {
+	pause := slowLook
+	for ; failed > 1 && pause < longestPause; failed-- {
+		pause *= 2
+	}
+	return min(pause, longestPause)
 }
 
 // lookForProblems works out the problems from one look at the field.
@@ -562,15 +648,17 @@ func (controller *Controller) lookForProblems(mode string, radio RadioView, radi
 func (controller *Controller) watchProblems(ctx context.Context) {
 	firewallChecked := time.Time{}
 	for {
-		wait := 30 * time.Second
+		wait := slowLook
 		if controller.Busy() {
-			// What was read before a change says nothing about the field after it: look again soon after it ends.
 			wait = time.Second
 		} else {
 			lookFirewall := time.Since(firewallChecked) > time.Minute
 			controller.findSlowFacts(ctx, lookFirewall)
 			if lookFirewall {
 				firewallChecked = time.Now()
+			}
+			if look := controller.problems.vlans; look.address != "" && look.next.IsZero() {
+				wait = 2 * time.Second // The app has just started, and has not heard yet whether the switch is there.
 			}
 		}
 		select {
@@ -583,12 +671,37 @@ func (controller *Controller) watchProblems(ctx context.Context) {
 	}
 }
 
+// lookAgain has watchProblems look at everything now: what it read before a change says nothing about the field after.
+func (controller *Controller) lookAgain() {
+	controller.problems.mutex.Lock()
+	controller.problems.stale = true
+	controller.problems.slow.vlanMode = ""
+	controller.problems.mutex.Unlock()
+	select {
+	case controller.problems.again <- struct{}{}:
+	default:
+	}
+}
+
+// switchState is what watchSwitch, which asks the switch every few seconds anyway, last found.
+func (controller *Controller) switchState() string {
+	controller.mutex.Lock()
+	defer controller.mutex.Unlock()
+	if link := controller.links["switch"]; link != nil {
+		return link.State
+	}
+	return LinkOff
+}
+
 func (controller *Controller) findSlowFacts(ctx context.Context, firewall bool) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	profile, hardware := controller.Profile, controller.Hardware
+	hardware := controller.Hardware
 	controller.problems.mutex.Lock()
 	slow := controller.problems.slow
+	if controller.problems.stale {
+		controller.problems.stale, controller.problems.vlans = false, vlanLook{}
+	}
 	controller.problems.mutex.Unlock()
 	if firewall {
 		open, err := hardware.FirewallOpen(ctx)
@@ -596,30 +709,66 @@ func (controller *Controller) findSlowFacts(ctx context.Context, firewall bool) 
 	}
 	state := controller.State()
 
-	slow.switchElsewhere = ""
-	slow.vlanMode, slow.vlanDifferences, slow.vlanMatches = "", "", ""
-	if controller.switchReadable() {
-		if reader, ok := hardware.Switch().(vlanReader); ok {
-			vlans, err := reader.ReadVlans(ctx)
-			switch {
-			case err != nil:
-				slow.switchElsewhere = hardware.FindSwitch(ctx, otherSwitchAddresses(profile))
-			case profile.Modes[state.Mode] != nil && len(profile.Modes[state.Mode].Switch.Ports) > 0:
-				slow.vlanMode = state.Mode
-				slow.vlanDifferences = vlans.differences(hp1700Layout(profile, state.Mode))
-				for _, id := range profile.ModeIds() {
-					if slow.vlanDifferences != "" && vlans.differences(hp1700Layout(profile, id)) == "" {
-						slow.vlanMatches = profile.Modes[id].Title
-						break
-					}
-				}
-			}
-		}
-	}
+	controller.lookAtVlans(ctx, state.Mode, &slow)
 	slow.otherApps = controller.otherFieldApps(ctx, state)
 	controller.problems.mutex.Lock()
 	controller.problems.slow = slow
 	controller.problems.mutex.Unlock()
+}
+
+// lookAtVlans compares the switch's VLANs with the mode's, and looks for a switch that is not where Setup says.
+func (controller *Controller) lookAtVlans(ctx context.Context, mode string, slow *slowFacts) {
+	profile, hardware, look := controller.Profile, controller.Hardware, &controller.problems.vlans
+	reader, ok := hardware.Switch().(vlanReader)
+	if !ok || !controller.switchReadable() {
+		*look = vlanLook{}
+		slow.switchElsewhere, slow.vlanMode, slow.vlanDifferences, slow.vlanMatches = "", "", "", ""
+		return
+	}
+	if look.address != profile.Switch.Address || look.mode != mode {
+		*look = vlanLook{address: profile.Switch.Address, mode: mode}
+		slow.switchElsewhere = ""
+	}
+	state := controller.switchState()
+	if state == LinkOff {
+		return // Not asked yet.
+	}
+	if answers := state == LinkConnected; answers != look.answers {
+		// It is back, or gone: the pauses of before no longer count.
+		look.answers, look.next, look.failed = answers, time.Time{}, 0
+	}
+	if !time.Now().Before(look.next) {
+		look.vlans, slow.switchElsewhere = nil, ""
+		if look.answers {
+			look.vlans, _ = reader.ReadVlans(ctx)
+		} else {
+			slow.switchElsewhere = hardware.FindSwitch(ctx, otherSwitchAddresses(profile))
+		}
+		look.failed++
+		if look.vlans != nil || slow.switchElsewhere != "" {
+			look.failed = 0
+		}
+		look.next = time.Now().Add(backOff(look.failed))
+		if look.vlans != nil && look.vlans.differences(hp1700Layout(profile, mode)) == "" {
+			look.next = time.Now().Add(vlansRightFor)
+		}
+	}
+
+	slow.vlanMode, slow.vlanDifferences, slow.vlanMatches = "", "", ""
+	if look.vlans == nil || profile.Modes[mode] == nil || len(profile.Modes[mode].Switch.Ports) == 0 {
+		return
+	}
+	slow.vlanMode = mode
+	slow.vlanDifferences = look.vlans.differences(hp1700Layout(profile, mode))
+	if slow.vlanDifferences == "" {
+		return
+	}
+	for _, id := range profile.ModeIds() {
+		if look.vlans.differences(hp1700Layout(profile, id)) == "" {
+			slow.vlanMatches = profile.Modes[id].Title
+			return
+		}
+	}
 }
 
 // otherSwitchAddresses is where else a ProCurve 1700 may be: this field's usual address and the factory's.
@@ -641,10 +790,13 @@ func (controller *Controller) otherFieldApps(ctx context.Context, state FieldSta
 			ask[ip] = true
 		}
 	}
+	asked := controller.problems.asked
+	maps.DeleteFunc(asked, func(_ string, at time.Time) bool { return time.Since(at) > askAgainAfter })
 	network := controller.Profile.fieldNetwork()
 	neighbors, _ := controller.Hardware.Neighbors(ctx)
 	for _, neighbor := range neighbors {
-		if network != nil && network.Contains(net.ParseIP(neighbor.Ip)) && !own[neighbor.Ip] && len(ask) < 40 {
+		if network != nil && network.Contains(net.ParseIP(neighbor.Ip)) && !own[neighbor.Ip] &&
+			asked[neighbor.Ip].IsZero() && len(ask) < 40 {
 			ask[neighbor.Ip] = true
 		}
 	}
@@ -657,10 +809,13 @@ func (controller *Controller) otherFieldApps(ctx context.Context, state FieldSta
 			defer group.Done()
 			askCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()
-			if name, ok := controller.Hardware.FieldAppAt(askCtx, ip); ok {
-				mutex.Lock()
+			name, ok := controller.Hardware.FieldAppAt(askCtx, ip)
+			mutex.Lock()
+			defer mutex.Unlock()
+			if ok {
 				found[ip] = nonEmpty(name, "no name")
-				mutex.Unlock()
+			} else {
+				asked[ip] = time.Now()
 			}
 		}()
 	}
@@ -711,10 +866,16 @@ func (controller *Controller) FixProblem(ctx context.Context, id string) error {
 	if err := controller.fixProblem(ctx, problem, mode); err != nil {
 		return err
 	}
-	select {
-	case controller.problems.again <- struct{}{}:
-	default:
+	switch problem.fix {
+	case "address", "adapter", "switch-address":
+		// That the switch did not answer over the old way to it says nothing any more, until it has been asked again.
+		controller.linkUpdate(func(all links, now time.Time) {
+			if link := all["switch"]; down(link) {
+				link.off("Not asked yet since the change", now)
+			}
+		})
 	}
+	controller.lookAgain()
 	if problem.fix != "mode" {
 		controller.Refresh(ctx)
 	}

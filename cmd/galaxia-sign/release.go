@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const repository = "DavidMasin/galaxia-fms"
@@ -37,6 +38,35 @@ type release struct {
 	} `json:"assets"`
 
 	checksums []byte
+	made      commit
+}
+
+// commit is the state of the code that a release was made from.
+type commit struct {
+	Sha    string `json:"sha"`
+	Page   string `json:"html_url"`
+	Commit struct {
+		Message   string `json:"message"`
+		Committer struct {
+			Name string    `json:"name"`
+			Date time.Time `json:"date"`
+		} `json:"committer"`
+	} `json:"commit"`
+}
+
+func (made commit) title() string {
+	title, _, _ := strings.Cut(made.Commit.Message, "\n")
+	return printable(title)
+}
+
+// printable keeps text from GitHub from moving the cursor or colouring over what this program says.
+func printable(text string) string {
+	return strings.Map(func(letter rune) rune {
+		if !unicode.IsPrint(letter) {
+			return -1
+		}
+		return letter
+	}, text)
 }
 
 func get(address string) ([]byte, error) {
@@ -112,6 +142,12 @@ func findRelease(tag string) (*release, error) {
 		if name := update.PackageName(kind, version); !listed[name] {
 			return nil, fmt.Errorf("%s has no %s", found.Tag, name)
 		}
+	}
+	if data, err = get(apiUrl + "/commits/" + url.PathEscape(found.Tag)); err != nil {
+		return nil, fmt.Errorf("what %s was made from cannot be read: %w", found.Tag, err)
+	}
+	if json.Unmarshal(data, &found.made) != nil || len(found.made.Sha) < 12 {
+		return nil, fmt.Errorf("GitHub does not say what %s was made from", found.Tag)
 	}
 	return &found, nil
 }

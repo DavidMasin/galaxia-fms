@@ -38,9 +38,14 @@ func TestFindRelease(t *testing.T) {
 	fieldPackage, dsPackage := update.PackageName(update.FieldPc, "1.2.0"), update.PackageName(update.DriverStationPc, "1.2.0")
 	list := sum + "  " + fieldPackage + "\n" + sum + "  " + dsPackage + "\n"
 	var assets []string
+	commitJson := `{"sha":"0123456789abcdef","commit":{"message":"Fix\u001b[2J it\n\nMore"}}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/"+update.ChecksumsFile) {
 			fmt.Fprint(w, list)
+			return
+		}
+		if r.URL.Path == "/commits/v1.2.0" {
+			fmt.Fprint(w, commitJson)
 			return
 		}
 		assert.Contains(t, []string{"/releases/latest", "/releases/tags/v1.2.0"}, r.URL.Path)
@@ -62,7 +67,11 @@ func TestFindRelease(t *testing.T) {
 		found, err := findRelease(tag)
 		require.NoError(t, err)
 		assert.Equal(t, list, string(found.checksums))
+		assert.Equal(t, "Fix[2J it", found.made.title(), "nothing that a terminal acts on")
 	}
+	commitJson = "{}"
+	_, err := findRelease("")
+	assert.ErrorContains(t, err, "does not say what v1.2.0 was made from")
 	for want, changed := range map[string][]string{
 		"put into v1.2.0 by somebody":   {asset(fieldPackage, sum, "somebody"), ds, sums},
 		"is not the file that the list": {asset(fieldPackage, other, builder), ds, sums},
@@ -75,6 +84,6 @@ func TestFindRelease(t *testing.T) {
 	}
 	list = sum + "  " + fieldPackage + "\n"
 	assets = []string{field, ds, sums}
-	_, err := findRelease("")
+	_, err = findRelease("")
 	assert.ErrorContains(t, err, "has no "+dsPackage)
 }

@@ -77,7 +77,9 @@ GitHub builds the releases, so somebody who got into the GitHub account could pu
 field computer it would run as administrator. That is why the Update button takes only a release that was signed with a
 key that is not on GitHub. Without the signature it says "not signed yet" and installs nothing.
 
-`galaxia-sign.exe` does this on the computer of the person who releases. It is not part of a release, so keep your copy.
+`galaxia-sign.exe` does this on the computer of the person who releases. It is not part of a release, and
+must not come from one: a changed copy could take the key and the password. Keep your copy, or build it from code you
+know.
 
 **Once, to make the key:**
 
@@ -91,7 +93,8 @@ Until a key is in that file, the release workflow stops before it makes anything
 **For each release:**
 
 1. Change `VERSION` on main and wait until the release is on GitHub.
-2. Run `galaxia-sign.exe`, check that it shows the release you just made, type its version and your password.
+2. Run `galaxia-sign.exe`. It shows the release and the last change it was made from. If both are yours, type the version
+   and your password. This is the moment to look: the signature says that you want this release, and nothing checks after.
 3. It opens the release's page. Drag `SHA256SUMS.txt.sig` there from your Downloads folder and press **Update release**.
 
 It refuses a release in which a file was put by hand, or in which a file does not match the list of checksums.

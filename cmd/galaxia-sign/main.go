@@ -74,9 +74,14 @@ func run(path, tag, home string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nRelease:   %s\nPublished: %s\nPage:      %s\n\n", found.Tag,
-		found.Published.Local().Format("2 January 2006, 15:04"), found.Page)
-	fmt.Print("Sign it only if you made this release yourself. Every computer with Galaxia will trust it.\n\n")
+	const day = "2 January 2006, 15:04"
+	made := found.made
+	fmt.Printf("\nRelease:   %s\nPublished: %s\nPage:      %s\n\nMade from: %s\nLast change: %s\nBy:        %s, %s\n"+
+		"Look at it: %s\n\n", printable(found.Tag), found.Published.Local().Format(day), printable(found.Page),
+		printable(made.Sha[:12]), made.title(), printable(made.Commit.Committer.Name),
+		made.Commit.Committer.Date.Local().Format(day), printable(made.Page))
+	fmt.Print("Sign it only if you made this release yourself and know this last change. Every computer with Galaxia " +
+		"will trust it. If something is new to you, stop here and ask.\n\n")
 	typed, err := ask("Type its version to go on (" + found.Tag + "): ")
 	if err != nil || typed != found.Tag {
 		return errors.New("the version was not typed, so nothing was signed")

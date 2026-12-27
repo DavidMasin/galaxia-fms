@@ -141,6 +141,13 @@ func TestRefreshTeamsWithoutInternet(t *testing.T) {
 	assert.Equal(t, [3]string{"Nickname 254", "Ours", "12345678"}, [3]string{team.Nickname, team.RobotName, team.WpaKey})
 	team, _ = web.arena.Database.GetTeamById(1114)
 	assert.Equal(t, "Typed", team.Nickname)
+
+	// A team that is deleted before its turn is not refreshed when it is added again.
+	web.arena.Do(func() {
+		web.teamInfo.pending, web.teamInfo.overwrite = []int{7777}, map[int]bool{7777: true}
+		assert.Equal(t, 0, web.nextTeamInfo())
+		assert.Empty(t, web.teamInfo.overwrite)
+	})
 }
 
 func TestFetchMissingTeamInfo(t *testing.T) {

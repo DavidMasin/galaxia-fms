@@ -162,6 +162,8 @@ func (web *Web) nextTeamInfo() int {
 		} else if team != nil {
 			return team.Id
 		}
+		// Added again, it is a new team, whose own details stay.
+		delete(fetcher.overwrite, fetcher.pending[0])
 		fetcher.pending = fetcher.pending[1:]
 	}
 	return 0

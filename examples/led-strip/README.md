@@ -4,6 +4,8 @@ An addressable strip on a goal, a driver station or the field border. The FMS se
 chase, rainbow, progress, segments, brightness), and the library draws them on the board from the field clock,
 exactly as the Lighting page's preview draws them, so strips on different boards blink and chase in step.
 
+Without programming: the ready-made device "Goal and field lights" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

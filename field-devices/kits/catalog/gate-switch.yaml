@@ -1,0 +1,15 @@
+title: Field gate switch
+group: Stops and buttons
+summary: Tells the FMS that a gate of the field is closed, so that no match starts while somebody stands inside.
+place: field
+boards: [devkit, eth]
+parts:
+  - { t: button, id: gate, name: Gate closed, load: Magnet contact that closes when the gate is closed, ms: 100, pins: { devkit: [25], eth: [4] } }
+  - { t: button, id: gate2, name: Second gate closed, load: Magnet contact that closes when the gate is closed, ms: 100, optional: true, pins: { devkit: [26], eth: [14] } }
+case: node_base
+build:
+  - Use a contact that is closed while the gate is closed. Then a broken wire reads as an open gate.
+  - Choose the automation "Gate closed" on the FMS's Automation page.
+  - It keeps people from starting too early. It does not replace looking.
+without_fms: The FMS counts a gate it does not hear as not closed.
+recipes: [gate-closed]

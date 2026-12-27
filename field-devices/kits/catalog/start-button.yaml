@@ -1,0 +1,14 @@
+title: Start button
+group: Stops and buttons
+summary: A big green button for the head referee. It says that the field is clear, or starts the match.
+place: field
+boards: [devkit, eth]
+parts:
+  - { t: button, id: button, name: Start button, job: start_gate, load: 22 mm green push button with an open (NO) contact, pins: { devkit: [25], eth: [4] } }
+  - { t: lamp, id: lamp, name: Button light, job: lamp, via: led, load: Green LED, optional: true, pins: { devkit: [33], eth: [17] } }
+case: panel_base with panel_lid_1x22
+build:
+  - As delivered it only says "ready". Turn on "Require the start button" in the FMS under Settings, Field.
+  - To make it start the match itself, give it the job "Start the match" on the FMS's page.
+without_fms: Pressing it does nothing. A press is not kept for later.
+recipes: [start-gate, start-button]

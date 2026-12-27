@@ -3449,6 +3449,21 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+## 2026-12-26: Ready-made field devices
+
+David asked for electronics that are easy to add to the field. `field-devices/kits/` has 22 devices (stops, lights, clocks,
+sensors, a horn, gates), each with a parts list, a wiring drawing and mostly a printable case. One firmware runs on all of
+them; `cmd/galaxia-device-setup` loads it over USB, gives the board its job and tries it, also without hardware.
+
+The three SDKs (now 0.2.0) switch outputs off when the FMS is gone. Before, a relay stayed on when the FMS closed.
+
+**Decided for David:** one firmware rather than one for each device; only the original ESP32 (DevKit) and the WT32-ETH01;
+settings change only over USB or on the board's own page; both stops have two contacts; a servo stays where it is without the
+FMS; nothing loud or moving at the start.
+**Checked:** the firmware on a simulated ESP32 against a real FMS, loading through the simulated chip's boot loader, the page
+in a browser.
+**Not checked:** any real board, Wi-Fi, network cable, LEDs, displays, sensors, motors, the cases. The list is in
+`field-devices/kits/README.md`. The firmware image in `firmware/images` adds 0.9 MB each time it is built again.
 
 ## 2026-12-26, night: field electronics are easy to add
 
@@ -3493,6 +3508,12 @@ have to be told to trust each field.
 
 **Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
 from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
+
+## 2026-12-26, night: the guide shows the ready-made devices
+
+**Setup → Field electronics → Add a device → A new, empty board** lists the devices of `field-devices/kits` with what each
+needs, and opens `galaxia-device-setup` at the chosen one. `GET /api/v1/device-kits` gives the same to the iPhone app.
+**Checked** in Chromium at desktop and phone size. **Not checked:** a real board loaded this way.
 
 ## 2026-12-26: Signing in on the field's Wi-Fi, and a way to the robot
 

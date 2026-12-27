@@ -17,7 +17,8 @@ const Electronics = {
   game: null,          // The active game, for its alliances and stations.
   sections: {},        // The HTML each section was last drawn with.
   view: "",            // The view that is open, as the hash says it.
-  adding: {how: "wifi"},
+  adding: {how: "wifi", kit: ""},
+  kits: null,          // The ready-made devices, once they are loaded.
   serial: null,        // The computer's USB ports, while the guide shows them.
   firmware: null,      // The firmware files, once somebody asked for them.
   replacing: null,     // The replacement being prepared: {with, channels}.
@@ -744,7 +745,7 @@ const Electronics = {
 
     const ways = [
       ["wifi", "router", "It has a program", "A board that was set up before"],
-      ["empty", "cpu", "A new, empty board", "It needs a program first"],
+      ["empty", "cpu", "A new, empty board", "Build one of the ready-made devices"],
       ["usb", "usb-plug", "On a USB cable", "Plugged into this computer"],
       ["phone", "phone", "A phone or tablet", "As a button and a light"],
       ["try", "joystick", "Just try it", "A simulated device"],
@@ -764,10 +765,12 @@ const Electronics = {
         "<p class='mb-0'>It looks for the FMS at <b class='num'>" + e(address) + "</b>, port <b class='num'>" +
         e(port) + "</b>.</p>";
     } else if (how === "empty") {
-      html += "<ol><li>Plug the board into a computer with a USB cable.</li><li>Start <b>galaxia-device-setup</b> on " +
-        "that computer and open <a href='http://localhost:8795/' target='_blank' rel='noopener'>localhost:8795</a>." +
-        "</li><li>Choose what the board is for and load its program. Use <b class='num'>" + e(address) + "</b> as the " +
-        "address of the FMS.</li><li>Put it in its place and switch it on. It shows up above.</li></ol><p class='mb-0'>" +
+      const setup = "http://localhost:8795/" + (this.adding.kit ? "#" + encodeURIComponent(this.adding.kit) : "");
+      html += this.kitsHtml() + "<ol><li>Plug the board into a computer with a USB cable.</li><li>Start " +
+        "<b>galaxia-device-setup</b> on that computer and, there, open <a href='" + e(setup) + "' target='_blank' " +
+        "rel='noopener'>" + e(setup.slice(7)) + "</a>. It shows how to wire it and what to buy.</li><li>Load its " +
+        "program. Use <b class='num'>" + e(address) + "</b> as the address of the FMS.</li><li>Put it in its place " +
+        "and switch it on. It shows up above, with its jobs chosen for you.</li></ol><p class='mb-0'>" +
         "Writing your own program? <a href='/setup/devices'>The Devices page</a> gives you a key and an example.</p>";
     } else if (how === "usb") {
       html += this.serialHtml();
@@ -804,6 +807,55 @@ const Electronics = {
       "settings?</li><li>Does Windows Firewall on the FMS computer let galaxia-fms through?</li><li>Does it say another " +
       "device's name? Two boards with the same id push each other out.</li></ul></details>";
     this.section("help", help, force);
+  },
+
+  // The ready-made devices to choose from, or the one that was chosen.
+  kitsHtml: function () {
+    const e = DevicePages.escape;
+    if (this.kits === null) {
+      return "<p>Looking up the ready-made devices.</p>";
+    }
+    const chosen = this.kit(this.adding.kit);
+    if (chosen) {
+      const boards = {devkit: "an ESP32 DevKit (Wi-Fi)", eth: "a WT32-ETH01 (network cable)"};
+      const parts = chosen.parts.map(function (part) {
+        return e(part.name) + (part.optional ? " <span class='text-body-secondary'>(if you want)</span>" : "");
+      });
+      return "<div class='card card-body mb-3'><div class='d-flex align-items-start gap-2'><div class='me-auto'><h5>" +
+        e(chosen.title) + "</h5><p class='mb-0'>" + e(chosen.summary) + "</p></div><button type='button' class='btn " +
+        "btn-secondary' data-do='kit' data-arg=''>Another one</button></div><ul class='mt-3 mb-0'>" +
+        "<li>Board: " + e(chosen.boards.map(function (board) { return boards[board] || board; }).join(", or ")) +
+        "</li>" + (chosen.volts > 0 ? "<li>Its own supply: " + chosen.volts + " V, " + chosen.amps + " A</li>" : "") +
+        (parts.length > 0 ? "<li>On it: " + parts.join(", ") + "</li>" : "") + "</ul>" +
+        (chosen.notes.length > 0 ? "<details class='mt-2' open><summary><b>Before you build it</b></summary>" +
+          "<ul class='mb-0'>" +
+          chosen.notes.map(function (note) { return "<li>" + e(note) + "</li>"; }).join("") + "</ul></details>" : "") +
+        "</div>";
+    }
+    let group = "";
+    let html = "";
+    this.kits.forEach(function (kit) {
+      if (kit.group !== group) {
+        html += (group ? "</div>" : "") + "<h6 class='mt-3'>" + e(kit.group) + "</h6><div class='job-grid'>";
+        group = kit.group;
+      }
+      html += "<button type='button' class='job-choice' data-do='kit' data-arg='" + e(kit.id) + "'><span><b>" +
+        e(kit.title) + "</b><small>" + e(kit.summary) + "</small></span></button>";
+    });
+    return html + (group ? "</div>" : "") + "<h6 class='mt-4'>Then</h6>";
+  },
+
+  kit: function (id) {
+    return (this.kits || []).find(function (kit) { return kit.id === id; });
+  },
+
+  loadKits: function () {
+    if (this.kits === null) {
+      DevicePages.request("GET", "/api/v1/device-kits").then(function (data) {
+        Electronics.kits = data.kits;
+        Electronics.draw(true);
+      }, DevicePages.fail);
+    }
   },
 
   // The address phones and labels use: the one devices reach the FMS at, with this page's port.
@@ -1189,7 +1241,16 @@ Electronics.actions = {
 
   how: function (id, arg) {
     this.adding.how = arg;
+    this.adding.kit = "";
     this.loadSerial();
+    if (arg === "empty") {
+      this.loadKits();
+    }
+    this.draw(true);
+  },
+
+  kit: function (id, arg) {
+    this.adding.kit = arg;
     this.draw(true);
   },
 

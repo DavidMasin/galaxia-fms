@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/device/mqttclient"
 	"io"
 	"os"
 	"sort"
@@ -120,7 +121,7 @@ type simulator struct {
 	broker    string
 	token     string
 	prefix    string // Topic prefix of the device's own topics.
-	client    *mqttClient
+	client    *mqttclient.Client
 	approved  bool
 	waitShown bool
 	lastError string
@@ -180,15 +181,15 @@ func (s *simulator) run(stdin io.Reader) int {
 		ping.Stop()
 		retry.Stop()
 		if s.client != nil {
-			s.client.close(errors.New("the simulator stopped"))
+			s.client.Close(errors.New("the simulator stopped"))
 		}
 	}()
 
 	for {
-		var messages <-chan mqttMessage
+		var messages <-chan mqttclient.Message
 		var done <-chan struct{}
 		if s.client != nil {
-			messages, done = s.client.messages, s.client.done
+			messages, done = s.client.Messages(), s.client.Done()
 		}
 		select {
 		case line, ok := <-lines:
@@ -215,7 +216,7 @@ func (s *simulator) run(stdin io.Reader) int {
 		case message := <-messages:
 			s.received(message)
 		case <-done:
-			s.printf("Connection lost: %v. Reconnecting.", s.client.err)
+			s.printf("Connection lost: %v. Reconnecting.", s.client.Err())
 			s.client, s.approved = nil, false
 			reconnect.Reset(firstReconnect)
 		case <-status.C:
@@ -226,7 +227,7 @@ func (s *simulator) run(stdin io.Reader) int {
 			}
 		case <-ping.C:
 			if s.client != nil {
-				_ = s.client.ping()
+				_ = s.client.Ping()
 			}
 		case <-retry.C:
 			if s.client != nil && !s.approved {
@@ -239,17 +240,17 @@ func (s *simulator) run(stdin io.Reader) int {
 // connect connects and announces the device: manifest and status (retained), then the subscriptions, which the
 // broker refuses while the device waits for approval. It reports a refusal that trying again cannot cure as fatal.
 func (s *simulator) connect() (fatal bool, err error) {
-	client, err := dialMqtt(s.broker, mqttOptions{
+	client, err := mqttclient.Dial(s.broker, mqttclient.Options{
 		ClientID: s.manifest.ID, Username: s.manifest.ID, Password: s.token, KeepAlive: keepAlive,
 		WillTopic: s.prefix + "status", WillPayload: []byte(`{"online":false}`), WillRetain: true,
 	})
 	if err != nil {
-		var refused connectRefused
-		return errors.As(err, &refused) && refused.code == connIdentifierRefused, err
+		var refused mqttclient.Refused
+		return errors.As(err, &refused) && refused.Code == mqttclient.IdentifierRefused, err
 	}
 	manifest, _ := json.Marshal(s.manifest)
-	if err = client.publish(s.prefix+"manifest", manifest, true); err != nil {
-		client.close(err)
+	if err = client.Publish(s.prefix+"manifest", manifest, true); err != nil {
+		client.Close(err)
 		return false, err
 	}
 	s.client, s.approved, s.waitShown = client, false, false
@@ -262,9 +263,9 @@ func (s *simulator) connect() (fatal bool, err error) {
 // subscribe asks for the device's outputs and commands. Being granted them means the device is approved: its inputs
 // count from now on, and the values it holds are sent again so that the FMS starts from the truth.
 func (s *simulator) subscribe() {
-	granted, err := s.client.subscribe(s.prefix+"out/+", subscriptionAnswer)
+	granted, err := s.client.Subscribe(s.prefix+"out/+", subscriptionAnswer)
 	if err == nil && granted {
-		granted, err = s.client.subscribe(s.prefix+"cmd", subscriptionAnswer)
+		granted, err = s.client.Subscribe(s.prefix+"cmd", subscriptionAnswer)
 	}
 	switch {
 	case err != nil:
@@ -399,7 +400,7 @@ func (s *simulator) sendInput(channel string) bool {
 	}
 	s.seq++
 	payload, _ := json.Marshal(map[string]any{"v": s.values[channel], "seq": s.seq})
-	return s.client.publish(s.prefix+"in/"+channel, payload, false) == nil
+	return s.client.Publish(s.prefix+"in/"+channel, payload, false) == nil
 }
 
 func (s *simulator) sendStatus() {
@@ -407,7 +408,7 @@ func (s *simulator) sendStatus() {
 		return
 	}
 	payload, _ := json.Marshal(map[string]any{"online": true, "up": int(time.Since(s.started).Seconds())})
-	_ = s.client.publish(s.prefix+"status", payload, true)
+	_ = s.client.Publish(s.prefix+"status", payload, true)
 }
 
 func (s *simulator) sendHeartbeat() {
@@ -422,11 +423,11 @@ func (s *simulator) sendHeartbeat() {
 		}
 	}
 	payload, _ := json.Marshal(map[string]any{"seq": s.hbSeq, "ch": channels})
-	_ = s.client.publish(s.prefix+"hb", payload, false)
+	_ = s.client.Publish(s.prefix+"hb", payload, false)
 }
 
 // received prints what the FMS sent: an output command, a cleared output, or a device command.
-func (s *simulator) received(message mqttMessage) {
+func (s *simulator) received(message mqttclient.Message) {
 	rest, ok := strings.CutPrefix(message.Topic, s.prefix)
 	switch {
 	case !ok:
@@ -474,8 +475,8 @@ func (s *simulator) showStatus() {
 // quit says goodbye: the status goes offline, since a clean disconnection does not fire the will.
 func (s *simulator) quit() {
 	if s.client != nil {
-		_ = s.client.publish(s.prefix+"status", []byte(`{"online":false}`), true)
-		s.client.disconnect()
+		_ = s.client.Publish(s.prefix+"status", []byte(`{"online":false}`), true)
+		s.client.Disconnect()
 		s.client = nil
 	}
 	s.printf("Disconnected.")

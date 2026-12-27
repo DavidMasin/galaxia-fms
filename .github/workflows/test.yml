@@ -153,9 +153,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json') }}
+          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json', 'field-devices/kits/firmware/platformio.ini') }}
       - name: Build every example for the ESP32, with strict warnings
         run: python examples/build_all.py --strict --workspace "$RUNNER_TEMP/galaxia-build"
+      - name: Build the ready-made devices' firmware
+        run: pio run -e esp32 -d field-devices/kits/firmware
+      - name: The built firmware in the repository is the one these sources make
+        run: python field-devices/kits/firmware/build.py --check
 
   cross-compile:
     name: Cross-compile ${{ matrix.goos }}/${{ matrix.goarch }}

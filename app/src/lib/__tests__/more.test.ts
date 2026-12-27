@@ -1,5 +1,5 @@
 import type { AccessDevice, DeviceChannel, GameView, Role } from '@/api/types';
-import { choicesFor, extraAfter, loadAccess, otherComputers, rightsOf, short } from '@/lib/access';
+import { choicesFor, extraAfter, knowsEnds, loadAccess, moment, otherComputers, rightsOf, short } from '@/lib/access';
 import { checkProgress, readingText } from '@/lib/channel';
 import { addFoul, applyChange, changeAlliance, editableState, sameState } from '@/lib/correct';
 import { askedNow, calibration, type DeviceJob, firstAnswers, unanswered } from '@/lib/jobs';
@@ -188,6 +188,13 @@ describe('who can reach what', () => {
     const one = { ...device('a', 'computer'), openedBy: { from: ['d'] } } as AccessDevice;
     const all = [one, device('b', 'ds'), device('c', 'switch', 'Part of it.'), device('d', 'phone'), device('e', 'phone')];
     expect(otherComputers(all, one).map((other) => other.mac)).toEqual(['b', 'd']);
+  });
+
+  test('an end is only offered where the field knows of it', () => {
+    expect(knowsEnds(null)).toBe(false);
+    expect(knowsEnds({ people: [{ id: 1 }] } as never)).toBe(false);
+    expect(knowsEnds({ people: [{ id: 1, endsAt: null }] } as never)).toBe(true);
+    expect(moment(new Date(2026, 11, 28, 5, 0).toISOString())).toBe('28 Dec, 5:00');
   });
 
   test('a long name of a device stays on one short line', () => {

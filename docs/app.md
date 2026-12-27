@@ -71,7 +71,7 @@ go on working.
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |
 | Practice timer | yes, through the field app |
 | Robot logs: battery and connection through a match, test matches included | yes, of today and yesterday, and of each match; older test matches on the FMS's page |
-| Who can reach what: people, computers and phones, letting a waiting computer in | yes, with a Galaxia that answers `/api/v1/access`; hidden with an older one |
+| Who can reach what: people, computers and phones, for how long, letting a waiting computer or driver station in | yes, with a Galaxia that answers `/api/v1/access`; hidden with an older one |
 | Accounts, single permissions for one account, invitations, approvals, activity log, own password and devices | yes |
 | Who is signed in where, signing somebody out on a lost phone | yes |
 | Saving a backup of the database on the field's computer | yes |

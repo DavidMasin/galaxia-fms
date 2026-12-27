@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { Account, Roles } from '@/api/types';
+import { HowLong } from '@/components/how-long';
 import { Sessions } from '@/components/sessions';
 import { Button, Choices, Empty, Field, List, Notice, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { extraAfter, loadAccess, rightsOf } from '@/lib/access';
@@ -9,7 +10,7 @@ import { useClient, useSession } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 
-interface Changes { username?: string; name?: string; role?: string; team?: string; password?: string }
+interface Changes { username?: string; name?: string; role?: string; team?: string; password?: string; ends?: string }
 
 export default function AccountEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,6 +52,7 @@ export default function AccountEdit() {
   const values = {
     ...(changes.name !== undefined && { name: changes.name }), ...(changes.role !== undefined && { role: changes.role }),
     ...(changes.team !== undefined && { team: Number(changes.team) || 0 }),
+    ...(role !== 'admin' && changes.ends !== undefined && { ends: changes.ends }),
     ...(role !== 'admin' && Object.keys(rights).length > 0 && (canTake ? { permissions: rights } : { extra: extraAfter(account?.extra, rights) })),
   };
   const save = async () => {
@@ -95,6 +97,12 @@ export default function AccountEdit() {
         <Txt variant="small" tone="muted">{chosen?.description ?? ''}</Txt>
         {role === 'team' && <Field label={t.request.team} value={team} onChangeText={(next) => set({ team: next.replace(/\D/g, '') })} keyboardType="number-pad" testID="accountEdit.team" />}
       </Section>
+      {!isNew && role !== 'admin' && account!.endsAt !== undefined && (
+        <HowLong
+          endsAt={account!.endsAt} selected={changes.ends} note={account!.ended ? t.ends.over : t.ends.account}
+          onSelect={(ends) => set({ ends })} testID="accountEdit.ends"
+        />
+      )}
       <Section title={t.rights.title} note={role === 'admin' ? t.rights.all : showRights ? (canTake ? t.rights.note : t.rights.noteOlder) : undefined}>
         {role !== 'admin' && !showRights && (
           <List>

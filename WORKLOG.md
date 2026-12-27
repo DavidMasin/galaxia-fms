@@ -3787,3 +3787,15 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: One handbook for a field evening
+
+`docs/handbook.md` goes from installing the two computers to an evening of matches and closing up, in simple words. The FMS shows
+it under **Handbook**, without a login and without internet: the page and its pictures are in the program (`web/handbook.go`,
+`docs/docs.go`; goldmark turns the Markdown into HTML).
+
+**Decided:** it describes main; a table at the end says what each open pull request changes, and whoever merges one moves its
+line into the text. The other guides are links to GitHub, so they need internet.
+
+**Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
+Windows' own questions, a real radio.

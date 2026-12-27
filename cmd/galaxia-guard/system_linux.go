@@ -73,7 +73,8 @@ func uninstall() error {
 		return errors.New("this needs sudo")
 	}
 	_ = systemctl("disable", "--now", "galaxia-guard")
-	return errors.Join(clearFirewall(), removeFile(unitPath), removeFile(program), os.RemoveAll(dataFolder()))
+	return errors.Join(clearFirewall(), removeFile(unitPath), removeFile(program), os.RemoveAll(dataFolder()),
+		guard.RemoveViewers(guard.ViewersPath()))
 }
 
 func removeFile(path string) error {

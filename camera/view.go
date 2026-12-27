@@ -7,6 +7,7 @@ import (
 	"github.com/gorilla/websocket"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -120,7 +121,17 @@ func (receiver *Receiver) liveVideo(w http.ResponseWriter, r *http.Request, name
 			}
 		}
 	}()
+	checked := time.Now()
 	for piece := range pieces {
+		if time.Since(checked) > 2*time.Second {
+			// Somebody who was taken off the list stops seeing, also in a page that is open.
+			address, err := netip.ParseAddrPort(r.RemoteAddr)
+			host, _, _ := net.SplitHostPort(r.Host)
+			if err != nil || !receiver.mayLook(address.Addr().Unmap(), host, r.URL.Path) {
+				return
+			}
+			checked = time.Now()
+		}
 		_ = connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if err := connection.WriteMessage(websocket.BinaryMessage, piece); err != nil {
 			return

@@ -168,9 +168,19 @@ func TestGuardFollowsOneField(t *testing.T) {
 	guard.step(ctx)
 	assert.NotNil(t, firewall.policy)
 
+	// The camera program's list: kept when the field does not say, and gone when the field takes the computer off.
+	guard.ViewersFile = folder + "/viewers.json"
+	verdict.Viewers = []string{"10.0.100.5"}
+	guard.step(ctx)
+	verdict.Viewers = nil
+	guard.step(ctx)
+	assert.Equal(t, []string{"10.0.100.5"}, ReadViewers(guard.ViewersFile))
+	assert.Equal(t, []string{"10.0.100.5"}, last.Viewers)
+
 	verdict = Verdict{State: Out}
 	guard.step(ctx)
 	assert.Nil(t, firewall.policy)
+	assert.NoFileExists(t, guard.ViewersFile)
 
 	require.NoError(t, FollowAnew(folder, ""))
 	key, verdict = second, Verdict{State: In, Policy: &list}

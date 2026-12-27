@@ -76,6 +76,7 @@ func runUntilStopped(ctx context.Context, folder, field string) error {
 	if err != nil {
 		return err
 	}
+	keeper.ViewersFile = guard.ViewersPath()
 	keeper.Run(ctx)
 	return nil
 }

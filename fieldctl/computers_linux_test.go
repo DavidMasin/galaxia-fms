@@ -75,6 +75,11 @@ func playField() {
 	mux.HandleFunc("/out", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, "", controller.RemoveGuard(r.FormValue("key")))
 	})
+	controller.guards.probe = guard.Probe
+	mux.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
+		result, err := controller.TestComputers(r.Context(), r.FormValue("from"), r.FormValue("to"))
+		reply(w, result, err)
+	})
 	mux.HandleFunc("/rule", func(w http.ResponseWriter, r *http.Request) {
 		err := profile.SetDeviceAccess(r.FormValue("mac"), &Access{Computers: r.FormValue("rule"),
 			ComputersFrom: r.FormValue("from")})
@@ -272,6 +277,23 @@ func TestComputersOnANetwork(t *testing.T) {
 		tried := network.reach(ds).Tried
 		return len(tried) == 1 && !tried[0].In && !tried[0].Should
 	})
+
+	try := func(from, to string) ComputerTest {
+		var result ComputerTest
+		require.NoError(t, json.Unmarshal(network.field("/test?from="+from+"&to="+to), &result))
+		t.Log(result.Text)
+		return result
+	}
+	assert.Equal(t, []any{TestNo, true, true}, said(try(other, ds)))
+	assert.Equal(t, []any{TestYes, true, true}, said(try(ds, other)))
+	assert.Equal(t, []any{TestYes, true, true}, said(try(ds, laptop)))
+	assert.Equal(t, []any{TestYes, true, true}, said(try("", ds)))
+	assert.Equal(t, []any{TestYes, false, true}, said(try(laptop, ds)))
+	// Asked in the moment the rule changes, it tells of the new one.
+	network.field("/rule?mac=" + ds + "&rule=chosen&from=" + laptop + "," + other)
+	assert.Equal(t, []any{TestYes, true, true}, said(try(other, ds)))
+	network.field("/rule?mac=" + ds + "&rule=chosen&from=" + laptop)
+	assert.Equal(t, []any{TestNo, true, true}, said(try(other, ds)))
 
 	// Another computer takes the laptop's address.
 	command(t, "ip", "-n", "gx-laptop", "link", "set", "eth0", "down")

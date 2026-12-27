@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/guard"
 	"io"
 	"log"
 	"maps"
@@ -524,7 +525,9 @@ func (receiver *Receiver) mayLook(ip netip.Addr, host, path string) bool {
 			return true
 		}
 	}
-	return false
+	// Those chosen on the field app's map, which galaxia-guard on this computer keeps in a file. It is short, and read each
+	// time so that a change holds at once.
+	return receiver.ViewersFile != "" && slices.Contains(guard.ReadViewers(receiver.ViewersFile), ip.String())
 }
 
 // ParseViewers reads addresses and networks with commas between, such as 10.0.100.5,10.0.100.128/25.

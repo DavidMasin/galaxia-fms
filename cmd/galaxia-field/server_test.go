@@ -252,6 +252,7 @@ func TestGuardsMayAlwaysAsk(t *testing.T) {
 	// Who may open what, and letting a guard in, are the field computer's.
 	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/computers", outside, "10.0.100.5:8770", nil))
 	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/computers/guard", outside, "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/computers/test", outside, "10.0.100.5:8770", nil))
 	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/computers", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/computers/guard", "127.0.0.1:5000", "localhost:8770", nil))
 }

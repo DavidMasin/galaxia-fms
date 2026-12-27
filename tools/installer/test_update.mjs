@@ -388,6 +388,13 @@ try {
   check("the data stays", fs.existsSync(path.join(data, "event.db")));
   if (windows) check("the firewall's rules are gone", !/galaxia/.test(firewall()), firewall());
   if (windows) check("nothing starts at sign-in any more", !run("schtasks", "/Query", "/TN", "Galaxia\\Start the field programs").ok);
+  if (windows) {
+    const pending = run("reg", "query", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "/v", "PendingFileRenameOperations").text;
+    check("the setup program is out of the way", !fs.existsSync(setup));
+    check("the next restart deletes no program that is installed again before it", /galaxia-setup-removed/.test(pending) && !pending.toLowerCase().includes(setup.toLowerCase()), pending);
+  }
+  answer = install("9.2.0");
+  check("it installs again without a restart", answer.ok && fs.existsSync(setup) && installed().current === "9.2.0", answer.text);
   check("the older copy is as it was", /Our field/.test(read(settings)) && fs.existsSync(old) && fs.existsSync(path.join(older, "firmware", "radio.img.enc")));
   console.log(`All ${checks} checks hold.`);
   process.exit(0);

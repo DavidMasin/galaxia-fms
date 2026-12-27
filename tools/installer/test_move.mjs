@@ -86,6 +86,7 @@ const programPath = (name) => powershell(`(Get-Process ${name} -ErrorAction Sile
 for (const address of ["10.0.100.5", "10.0.100.2"]) {
   console.log(run("netsh", "interface", "ipv4", "add", "address", "Loopback Pseudo-Interface 1", address, "255.255.255.0").text.trim());
 }
+run("net", "stop", "http", "/y"); // Windows' own web server, which has port 80 on GitHub's computers.
 await sleep(3000);
 http.createServer((request, response) => {
   response.setHeader("Content-Type", "application/json");

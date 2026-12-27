@@ -239,3 +239,19 @@ func TestBackupAndRestore(t *testing.T) {
 	assert.Equal(t, 409, code)
 	s.controller.Cancel()
 }
+
+func TestGuardsMayAlwaysAsk(t *testing.T) {
+	s := testServer(t)
+	handler := s.routes()
+	const outside = "10.0.100.20:5000"
+	assert.NoError(t, s.profile.SetDeviceAccess("b8:af:67:00:00:12", &fieldctl.Access{FieldApp: "blocked"}))
+	s.controller.RefreshNetwork(t.Context())
+	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/state", outside, "10.0.100.5:8770", nil))
+	// The guard of a computer that is kept out of the app still gets its answer; this one's report does not read.
+	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/guard", outside, "10.0.100.5:8770", nil))
+	// Who may open what, and letting a guard in, are the field computer's.
+	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/computers", outside, "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/computers/guard", outside, "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/computers", "127.0.0.1:5000", "localhost:8770", nil))
+	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/computers/guard", "127.0.0.1:5000", "localhost:8770", nil))
+}

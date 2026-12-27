@@ -1020,7 +1020,8 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 		wanted := time.Since(controller.network.wanted) < time.Minute
 		controller.mutex.Unlock()
 		rules := controller.Profile.NetworkRules()
-		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || controller.Profile.ShareSettings().On {
+		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
+			controller.Profile.ShareSettings().On {
 			controller.RefreshNetwork(ctx)
 		}
 	}

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.FieldName}}</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root {
+  --brand-text: #4fb9d8; --brand-fill: #1a7690; --brand-fill-hover: #166479; --brand: #2999ba;
+  --bg: #0b1013; --panel: #151e23; --panel-2: #1d282e; --line: #29363d; --line-2: #637983;
+  --text: #edf3f5; --muted: #a3b4bc; --green: #45c986; --amber: #f2b233; --red: #ff6b66;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --brand-text: #14677f; --brand-fill-hover: #14677f; --bg: #f3f6f7; --panel: #ffffff; --panel-2: #f3f6f7;
+    --line: #d5dee2; --line-2: #738690; --text: #0b1013; --muted: #4b5d66; --green: #14764a; --amber: #8a5a00;
+    --red: #bb2323; color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+  font: 400 16px/1.5 Rubik, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 27rem; margin: 0 auto; padding: 32px 16px 40px; }
+img { display: block; margin-bottom: 16px; }
+h1 { font-size: 26px; font-weight: 600; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-top: 16px; }
+label { display: block; font-weight: 500; margin: 0 0 4px; }
+input { width: 100%; min-height: 48px; padding: 10px 12px; margin-bottom: 16px; font: inherit; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; }
+input:focus, button:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; }
+button { width: 100%; min-height: 48px; padding: 10px 16px; font: inherit; font-weight: 500; color: var(--text); cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; }
+button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+button.main:hover { background: var(--brand-fill-hover); }
+form + form, form + p { margin-top: 12px; }
+form { margin: 0; }
+.problem { border: 1px solid var(--red); border-radius: 10px; padding: 12px 14px; margin: 16px 0 0; }
+dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+dl div:first-child { border-top: 0; padding-top: 0; }
+dt { font-weight: 500; }
+dd { margin: 0; text-align: right; }
+.yes { color: var(--green); } .no { color: var(--muted); }
+code { font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-size: 15px; overflow-wrap: anywhere; }
+a { color: var(--brand-text); }
+ol { margin: 0 0 12px; padding-left: 22px; } li { margin-bottom: 6px; }
+details { margin-top: 12px; } summary { cursor: pointer; font-weight: 500; min-height: 32px; }
+#code { background: #fff; border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 12px; }
+#code svg, #code img { width: 100%; max-width: 280px; height: auto; display: inline-block; }
+</style>
+</head>
+<body>
+<main>
+<img src="/icon.svg" alt="" width="56" height="56">
+{{if or .SignedIn .WifiOnly}}
+  <h1>{{if .SignedIn}}You're on, {{.Person}}{{else}}You're on the Wi-Fi{{end}}</h1>
+  <p class="muted">{{.FieldName}}{{if not .Until.IsZero}}, until {{clock .Until}}{{end}}</p>
+{{else}}
+  <h1>{{.FieldName}}</h1>
+  <p class="muted">Sign in to use the field from this device.</p>
+{{end}}
+{{with .Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+
+{{if .KeyContent}}
+  <section>
+    <h2>Your robot key</h2>
+    <p>In the WireGuard app on the other device choose <strong>+</strong>, then <strong>Create from QR code</strong>, and
+      scan this. Sign in on that device too: the key works while you are.</p>
+    <div id="code" role="img" aria-label="Robot key as a QR code"></div>
+    <p class="small muted">It is shown this once. It belongs to your account: do not share it.</p>
+    <details><summary>Show it as text</summary><pre class="small"><code id="key">{{.KeyContent}}</code></pre></details>
+    <p><a href="/">Done</a></p>
+  </section>
+{{end}}
+
+{{if or .SignedIn .WifiOnly}}
+  <section>
+    <dl>
+      <div><dt>Internet</dt><dd>{{if .Internet}}<span class="yes">On</span>{{else}}<span class="no">Off at the field</span>{{end}}</dd></div>
+      {{if .SignedIn}}
+      <div><dt>Robot</dt><dd>{{if .Robot}}<span class="yes">Open</span>{{else}}<span class="no">{{or .RobotWhy "Not switched on at the field."}}</span>{{end}}</dd></div>
+      {{else}}
+      <div><dt>The field and robot</dt><dd><span class="no">Need an account</span></dd></div>
+      {{end}}
+    </dl>
+  </section>
+{{end}}
+
+{{if .SignedIn}}
+  <section>
+    <h2>Galaxia</h2>
+    <p>{{if .SameBrowser}}Matches, scores and field devices.{{else}}Matches, scores and field devices. This browser has to sign in for them.{{end}}</p>
+    <form method="post" action="/galaxia"><button class="main">Open Galaxia</button></form>
+  </section>
+  {{if .Robot}}
+  <section>
+    <h2>Team {{.RobotTeam}}'s robot</h2>
+    <p>You stay on the field network. On it, the robot is at</p>
+    <p><code>{{.RobotDoor}}</code></p>
+    <p class="muted small">Use it for the robot's web pages, dashboards and logs{{if .RobotCode}}, and to deploy code{{end}}. For driving, use a driver station.</p>
+    <p><a href="http://{{.RobotDoor}}/" target="_blank" rel="noopener">Open the robot's page</a></p>
+    <details>
+      <summary>My program needs {{.RobotAt}}</summary>
+      {{if .SameBrowser}}
+      <ol>
+        <li>Install the free WireGuard app from <code>wireguard.com/install</code>.</li>
+        <li>Get a robot key here. In the app, choose to add a tunnel from a file.</li>
+        <li>Switch it on in the app. {{.RobotAt}} works then, beside everything else on the field.</li>
+      </ol>
+      <form method="post" action="/robot-key"><button name="as" value="file">Get a robot key</button></form>
+      <form method="post" action="/robot-key"><button name="as" value="code">Show one as a QR code for another device</button></form>
+      <p class="muted small">Do this once. The key works while you are signed in here. Switch it off in the app when you
+        leave the field, or cable a computer to the robot. A driver station does not need one.</p>
+      {{else}}<p class="muted small">Sign in below, in this browser, to make a robot key.</p>{{end}}
+    </details>
+  </section>
+  {{end}}
+{{end}}
+
+{{if and .SignedIn .SameBrowser}}
+  <form method="post" action="/signout" style="margin-top:16px"><button>Sign out</button></form>
+{{else}}
+  <section>
+    {{if or .SignedIn .WifiOnly}}<h2>Sign in on this browser</h2>{{end}}
+    {{if not .FmsRunning}}<p class="problem" style="margin:0 0 16px">Signing in does not work right now, because Galaxia FMS is not running.</p>{{end}}
+    <form method="post" action="/signin">
+      <label for="username">Username</label>
+      <input id="username" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="40">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      <button class="main">Sign in</button>
+    </form>
+  </section>
+  {{if and .OffersWifi (not .SignedIn) (not .WifiOnly)}}
+  <form method="post" action="/wifi" style="margin-top:16px"><button>Just use Wi-Fi</button></form>
+  <p class="muted small">Internet only, without the field or the robot. No account needed.</p>
+  {{end}}
+{{end}}
+
+<p class="muted small" style="margin-top:24px">Come back here any time: <code>http://{{.LocalName}}</code> or
+  <code>http://{{.Name}}</code></p>
+</main>
+{{if .KeyContent}}<script src="/qrcode.js"></script><script src="/welcome.js"></script>{{end}}
+</body>
+</html>

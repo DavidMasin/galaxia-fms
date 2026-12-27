@@ -64,8 +64,8 @@ function sources() {
   const now = JSON.stringify([older, state.looking, state.hasData, chosen]);
   if (now === drawn) return;
   drawn = now;
-  const rows = older.map((one) => source(one.folder, one.folder, "Has " + one.holds.join(" and ") + ", last changed "
-    + new Date(one.changed).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + (one.inUse ? ". In use now" : "")));
+  const rows = older.map((one) => source(one.folder, one.folder, "Has " + one.holds.join(" and ") + ", last used "
+    + new Date(one.used).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + (one.inUse ? ". In use now" : "")));
   rows.push(state.hasData ? source("", "Keep what is in " + state.job.data, "From an installation before this one")
     : source("", "Start new", "No settings and no matches yet"));
   if (state.looking) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Looking for a Galaxia you already use…"; rows.push(p); }
@@ -73,17 +73,18 @@ function sources() {
 }
 
 function render() {
-  const update = state.installed && state.installed !== state.version;
+  const update = state.installed && state.installed !== state.version, open = state.open || [];
   $("title").textContent = "Galaxia " + state.version + " for the " + state.kind;
   $("where").textContent = state.installed ? "Version " + state.installed + " is installed here. Your settings and data stay as they are."
+    + (update && !state.field && open.length ? " Disable the robot first: Galaxia Driver Station and its stop panel close for about half a minute." : "")
     : "The programs go to " + state.job.root + ", which is not shared on the network. Settings and data go to " + state.job.data + ".";
   $("at-sign-in-text").textContent = "Start " + (state.field ? "Galaxia Field" : "Galaxia Driver Station") + " when you sign in to Windows";
   show("fresh", !state.installed); show("start-fms-row", state.field);
   show("form", !state.running && !state.done && !update);
   show("problem", state.problem && !state.running); $("problem").textContent = state.problem;
-  const open = state.open || [], blocked = open.length > 0 && !state.installed;
+  const blocked = open.length > 0 && !state.installed;
   show("open", blocked && !state.running && !state.done);
-  $("open").textContent = "Close " + open.join(" and ") + " first. Not while a match is running.";
+  $("open").textContent = "Close " + open.join(" and ") + " first" + (state.field ? ". Not while a match is running." : ", with the robot disabled: the stop panel closes too.");
   show("working", state.running); $("step").textContent = (state.step || "Starting") + "…";
   show("done", !!state.done); $("done-text").textContent = state.done;
   $("after").textContent = state.done && state.job.from ? "From now on use the new shortcuts on the desktop and in the Start menu. The older folder, " + state.job.from

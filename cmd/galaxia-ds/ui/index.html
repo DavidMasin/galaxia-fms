@@ -21,6 +21,7 @@
 </header>
 
 <main>
+  <div id="versions"></div>
   <div class="notice hidden" id="message"></div>
   <div class="grid">
     <!-- The field: its mode, and switching it from here. -->
@@ -91,6 +92,9 @@
 <div class="toast hidden" id="toast"></div>
 <script src="update.js"></script>
 <script src="app.js"></script>
-<script>updateCard.show(document.getElementById("update"));</script>
+<script>
+updateCard.show(document.getElementById("update"));
+updateCard.watch(document.getElementById("versions"), () => document.getElementById("update").scrollIntoView({ behavior: "smooth" }));
+</script>
 </body>
 </html>

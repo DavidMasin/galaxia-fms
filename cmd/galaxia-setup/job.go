@@ -189,8 +189,17 @@ func (job *Job) update(installation *update.Installation) error {
 			"own button", installation.Current, job.release.Version)
 	case order == 0:
 		job.say("Checking the installed programs")
+		repaired := false
 		if err := installation.Verify(installation.Current); err != nil {
-			return err
+			if open := job.open(); len(open) > 0 {
+				return fmt.Errorf("%w. Close %s, then press the button again to repair it", err,
+					strings.Join(open, " and "))
+			}
+			job.say("Repairing the installed programs")
+			if err = installation.Repair(context.Background(), job.archive); err != nil {
+				return err
+			}
+			repaired = true
 		}
 		installation.StartFms = job.StartFms
 		if err := installation.Save(); err != nil {
@@ -198,6 +207,10 @@ func (job *Job) update(installation *update.Installation) error {
 		}
 		if err := job.settle(installation); err != nil {
 			return err
+		}
+		if repaired {
+			job.finish(fmt.Sprintf("Galaxia %s was damaged, and is repaired.", installation.Current))
+			return nil
 		}
 		job.finish(fmt.Sprintf("Galaxia %s was installed already, and is complete.", installation.Current))
 		return nil

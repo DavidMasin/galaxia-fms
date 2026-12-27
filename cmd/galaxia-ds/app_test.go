@@ -295,3 +295,17 @@ func TestSomethingElseAtTheFieldAddressIsNamed(t *testing.T) {
 		"/api/state", nil, &struct{}{})
 	assert.ErrorContains(t, err, "is not the field app")
 }
+
+// Version 1.1.3 of the field app does not say which modes run the FMS.
+func TestStopsThroughAnOlderField(t *testing.T) {
+	older := func(mode string) *fieldctl.FieldState {
+		state := &fieldctl.FieldState{Mode: mode, Modes: []fieldctl.ModeView{{Id: "fms"},
+			{Id: "fms-ds", DriverStationsInControl: true}, {Id: "normal"}}}
+		state.Fms.Running, state.Fms.DriverStationUrl = true, "http://10.0.100.5:8080"
+		completeOlderState(state)
+		return state
+	}
+	assert.Equal(t, "http://10.0.100.5:8080", stopsThroughFms(older("fms"), nil, "R1"))
+	assert.Empty(t, stopsThroughFms(older("fms-ds"), nil, "R1"))
+	assert.Empty(t, stopsThroughFms(older("normal"), nil, "R1"))
+}

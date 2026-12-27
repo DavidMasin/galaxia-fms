@@ -55,11 +55,12 @@ func script(policy Policy, own []netip.Prefix) string {
 	line := func(format string, args ...any) { fmt.Fprintf(&text, format+"\n", args...) }
 	line("table %s {}", table)
 	line("delete table %s", table)
-	blocked := policy.blocked4(hosts(own))
+	blocked := policy.blocked4(own)
 	line("table %s {", table)
 	line("chain input {")
 	line("type filter hook input priority -5; policy accept;")
 	line("iif lo accept")
+	line("counter comment \"%s\"", mark(policy, own)) // For Check, also when nothing is left to block.
 	line("ct state established,related accept")
 	line("meta l4proto != { tcp, udp } accept")
 	line("tcp dport { %s } accept", ports(openTcp))
@@ -84,9 +85,11 @@ func script(policy Policy, own []netip.Prefix) string {
 		}
 	}
 	if len(blocked) > 0 {
-		line("ip saddr { %s } drop comment \"%s\"", rangesText(blocked), mark(policy, own))
+		line("ip saddr { %s } drop", rangesText(blocked))
 	}
-	line("ip6 saddr { %s } drop comment \"%s\"", rangesText(blocked6()), mark(policy, own))
+	if six := policy.blockedRanges6(own); len(six) > 0 {
+		line("ip6 saddr { %s } drop", rangesText(six))
+	}
 	line("}")
 	line("}")
 	return text.String()

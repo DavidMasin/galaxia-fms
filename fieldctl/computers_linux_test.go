@@ -227,7 +227,9 @@ func TestComputersOnANetwork(t *testing.T) {
 	// Until David chooses anything, nothing changes.
 	for _, mac := range []string{ds, other} {
 		eventually("the guards ask", func() bool { return network.reach(mac).Asking })
-		network.field("/in?key=" + network.reach(mac).Key)
+		reach := network.reach(mac)
+		network.field("/in?key=" + reach.Key)
+		require.NoError(t, guard.Confirm(filepath.Join(folder, map[string]string{ds: "ds", other: "other"}[mac]), reach.Code))
 	}
 	eventually("the guards are in", func() bool { return network.reach(ds).State == ReachEnforced })
 	assert.True(t, open("laptop", "10.0.100.20"))
@@ -259,6 +261,9 @@ func TestComputersOnANetwork(t *testing.T) {
 		assert.True(t, open("ds", address), "what the guarded computer opens itself works")
 		assert.True(t, network.opens("ds", "udp", address, "5005"))
 	}
+	assert.True(t, network.opens("ds", "tcp", "10.0.100.5", "8770"), "the field computer, where the stops go")
+	assert.NoError(t, exec.Command("ip", "netns", "exec", "gx-other", "ping", "-c", "1", "-W", "1", "10.0.100.20").Run(),
+		"ping goes on")
 	assert.True(t, open("laptop", "10.0.100.40"), "a computer without a rule is open")
 	if link6 != "" {
 		assert.False(t, open("other", link6), "nor over IPv6")
@@ -298,4 +303,9 @@ func TestComputersOnANetwork(t *testing.T) {
 	})
 	assert.False(t, open("laptop", "10.0.100.20"))
 	assert.True(t, network.reach(ds).Asking)
+
+	// With nobody let in, and a field that is not followed, the FMS and the robot still come in.
+	assert.True(t, open("field", "10.0.100.20"))
+	assert.True(t, open("robot", "10.59.87.20"))
+	assert.True(t, network.opens("ds", "tcp", "10.0.100.5", "8770"))
 }

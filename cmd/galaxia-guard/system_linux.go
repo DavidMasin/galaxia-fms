@@ -32,7 +32,7 @@ func dataFolder() string { return "/var/lib/galaxia-guard" }
 func serve(folder, field string) error { return runInForeground(folder, field) }
 
 func interactive() error {
-	return errors.New("use: sudo galaxia-guard install, status or remove")
+	return errors.New("use: sudo galaxia-guard install, confirm CODE, status or remove")
 }
 
 func systemctl(arguments ...string) error {

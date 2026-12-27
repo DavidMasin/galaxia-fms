@@ -3815,6 +3815,7 @@ computer from another inside a VLAN, so the computer that is reached does it: `g
 field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
 
 **Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
-always get in. The last list stays when the field app is closed.
+always get in, which the guard itself holds. The last list stays when the field app is closed. A guard follows a field once
+the code was confirmed on both sides.
 **Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
 **Not checked:** David's computers, the real field.

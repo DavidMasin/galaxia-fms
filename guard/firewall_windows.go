@@ -51,8 +51,8 @@ func windowsRules(policy Policy, own []netip.Prefix) map[string][]string {
 			}
 		}
 	}
-	add("IPv4", policy.blocked4(hosts(own)))
-	add("IPv6", blocked6())
+	add("IPv4", policy.blocked4(own))
+	add("IPv6", policy.blockedRanges6(own))
 	return rules
 }
 

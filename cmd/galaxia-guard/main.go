@@ -3,6 +3,7 @@
 // start of the computer on; started again, it tells how things stand and can take itself off.
 //
 //	galaxia-guard install [-field 10.0.100.5:8770]
+//	galaxia-guard confirm ABCD-EFGH       the field shows the same code
 //	galaxia-guard status
 //	galaxia-guard remove
 //	galaxia-guard run [-folder ...]      what the installed one does
@@ -16,6 +17,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -44,6 +46,10 @@ func main() {
 		if err = install(*field); err == nil {
 			fmt.Println(describe(waitForField()))
 		}
+	case "confirm":
+		if err = guard.Confirm(dataFolder(), strings.Join(flags.Args(), " ")); err == nil {
+			fmt.Println("Confirmed. This computer follows that field from now on.")
+		}
 	case "remove":
 		if err = uninstall(); err == nil {
 			fmt.Println("The guard is gone, and this computer is as open as before it.")
@@ -56,7 +62,7 @@ func main() {
 	case "run":
 		err = serve(*folder, *field)
 	default:
-		err = fmt.Errorf("%q is not install, status, remove or run", command)
+		err = fmt.Errorf("%q is not install, confirm, status, remove or run", command)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "galaxia-guard:", err)
@@ -99,6 +105,9 @@ func waitForField() guard.Status {
 // describe says how things stand, in words.
 func describe(status guard.Status) string {
 	switch {
+	case status.State != "" && !status.Confirmed:
+		return "The guard runs. On the field computer, find this computer under Network, press Let it in, and compare the " +
+			"code there with this one:\n\n" + status.Code + "\n\nUntil both sides agreed, no new list is followed."
 	case status.State == guard.Asking || status.State == guard.Out:
 		return "The guard runs and waits to be let in. On the field computer, find this computer under who can reach " +
 			"what, and let it in if it shows the same code:\n\n" + status.Code

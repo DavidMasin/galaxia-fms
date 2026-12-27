@@ -3176,7 +3176,7 @@ components:
         openedBy:
           description: Who may open this computer, and whether that holds
           type: [object, "null"]
-          required: [computers, from, state, why, setup, guarded, asking, code, key, tried]
+          required: [computers, from, state, why, setup, guarded, asking, code, key, tried, weak]
           properties:
             computers: {type: string, enum: ["", none, chosen]}
             from: {type: array, items: {type: string}}
@@ -3188,6 +3188,10 @@ components:
             code: {type: string}
             key: {type: string}
             tried: {type: array, items: {type: object}}
+            weak:
+              type: array
+              items: {type: string}
+              description: Chosen computers without a guard, known only by an address that can be copied
         keptOutBy: {type: array, items: {type: string}, description: The computers it cannot open}
     FieldRef:
       type: object

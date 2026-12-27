@@ -20,7 +20,7 @@ There is one rule for each side, and the page puts them together:
   without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.
 - **Opened by** is which other computers may open this one. The switch cannot keep two computers on one network apart,
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
-  code to compare. Until it runs, the page says that everybody still can.
+  code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page says that everybody still can.
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the

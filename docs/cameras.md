@@ -34,7 +34,8 @@ it is for one PC at home, with pretend cameras, and must not run on the driver s
    the new one beside it, and close the windows of the old camera program.
 2. **Driver station PC:** run `start-receiver.bat` in the `galaxia-cameras` folder. Windows asks once whether the other
    computers' cameras may come in: say yes. The cameras page opens.
-3. **Field PC:** run `start-camera.bat`. Its cameras show up on the cameras page within half a minute.
+3. **Field PC:** run `start-camera.bat`. The cameras page asks about it once: *Let it in*. Its cameras show up within half a minute.
+   The camera setup page on each computer says at its top the one thing to do next, until it says **Everything works**.
 4. **Raspberry Pi:** turn it on. One that was set up before keeps working; put the new version on it later
    ([how](../field-devices/camera/README.md#set-up)).
 5. **On the cameras page**, look at each camera: is it the one its name says? The measured places hang on the names
@@ -84,9 +85,18 @@ If it says **I cannot tell how it is turned now**, the picture is too dark, too 
 
 ## What the warnings mean
 
+At the top of the cameras page stands how many cameras are live. A camera that is well has a green dot before its name and nothing
+else; point at it for its numbers. One that shows nothing says why, with a button where one can help. The camera programs on the
+computers use the same sentences, and so does `check.bat`.
+
 | It says | What it means | What to do |
 |---------|---------------|------------|
 | **Off since 14:05** | No picture has come since then. The sentence below it says why, if the program knows | Its computer, its cable, then *Settings* → *Start it again* |
+| **Not plugged in** | Its computer runs and does not see the camera | Plug it in again; it comes back by itself |
+| **The camera keeps stopping** | It has failed several times in a row, for no reason that the program knows | Another USB port, no hub, a shorter cable. A network camera: its cable or Wi-Fi |
+| **This USB port carries too much already** | Two cameras share one hub or port | One of them into another port of the computer itself |
+| **A part of the camera program is missing** | ffmpeg is gone from that computer, by its virus scanner for example | Run `galaxia-camera` from the `galaxia-cameras` folder again |
+| **This computer is on another network** (camera setup page) | It has no address that begins with 10.0.100 | The field's switch or Wi-Fi |
 | **Has it moved?** | The camera sees something else than when its place was measured, or it is in another port. The map and the follow program may be wrong | *Compare*, below |
 | **2.5 s late**, on a dimmed picture | What it shows is not the field now. From about 3 seconds on it is not shown at all. The network, or that camera's computer, is too slow | A cable in place of Wi-Fi, fewer cameras on that computer |
 | **Starting again** | The camera program starts that camera anew, for the reason below it: it hung, or came too late | Wait half a minute. If it keeps happening, as above |

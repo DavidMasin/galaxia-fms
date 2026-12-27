@@ -78,7 +78,29 @@ var CheesyWebsocket = function (path, events, connectionEvents) {
       banner.textContent = "Lost the connection to Galaxia; reconnecting. Nothing pressed on this page is sent " +
         "until this goes away.";
       document.body.appendChild(banner);
+      askWhetherSignedOut();
     }, 1500);
+  };
+
+  // A connection that is refused looks to the page like one that is lost. If the server answers that nobody is signed in
+  // here any more, waiting does not help, so the banner says what does.
+  var askWhetherSignedOut = function () {
+    fetch("/api/v1/auth", {cache: "no-store"}).then(function (response) {
+      return response.json();
+    }).then(function (auth) {
+      var banner = document.getElementById("websocketLost");
+      if (!banner || !auth.required || auth.identity) {
+        return;
+      }
+      banner.textContent = "You are signed out, so nothing pressed on this page is sent. ";
+      var link = document.createElement("a");
+      link.href = "/login?redirect=" + encodeURIComponent(window.location.pathname + window.location.search);
+      link.style.color = "inherit";
+      link.textContent = "Sign in again";
+      banner.appendChild(link);
+    }).catch(function () {
+      // The server does not answer at all; the banner says so already, and it is asked again with the next try.
+    });
   };
 
   this.connect = function () {
@@ -93,6 +115,9 @@ var CheesyWebsocket = function (path, events, connectionEvents) {
       close: function () {
         console.log("Websocket lost connection to the server. Reconnecting in 3 seconds...");
         showLost(true);
+        if (document.getElementById("websocketLost")) {
+          askWhetherSignedOut();
+        }
         if (connectionEvents && connectionEvents.close) {
           connectionEvents.close();
         }

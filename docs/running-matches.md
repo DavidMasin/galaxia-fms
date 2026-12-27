@@ -1,0 +1,41 @@
+# Running matches with few presses
+
+Everything here is on **Match play** unless it says otherwise. Starting a match is always a press by a person, and
+**Abort match** never asks anything.
+
+## A practice evening with one or a few robots
+
+1. Type the team numbers in the stations they use and press Enter. A team that is not in the team list yet is
+   added with one press on the note that appears (not once there is a qualification schedule, as the list is closed
+   then).
+2. Press **Bypass empty stations**. It leaves out the stations that have no team, and only those: a team whose robot is
+   not there still holds up the start until its own **Bypass** is pressed. A team that is put into an empty station
+   later is not bypassed any more.
+3. **Start match.**
+4. When it is over, **Commit, same teams again** posts the result and puts the same teams back in the same stations,
+with
+   the empty ones bypassed. The next press is **Start match**. A practice match is repeated as a new practice match, so
+   every result is kept. A robot that was bypassed is not bypassed again: it has to be there, or be bypassed.
+
+After an ordinary **Commit and post** the field is empty, and **Same teams again** brings the last teams back.
+**Discard results** of a test match keeps its teams too, as for any other match, for when a start went wrong.
+
+## What the page waits for
+
+The line under the controls says what the start still needs, with the team and what it lacks ("5987 in R1: driver
+station not connected"). After a match it names who has not finished with the score. In a test or practice match only
+the tablets that are open count, so with nobody scoring, **Commit and post** posts at once. A qualification or playoff
+match also asks when a scoring panel or the head referee's panel is not open.
+
+The screen above a driver station says the same to the drive team before a match: "Connect the driver station",
+"Change the battery: 11.2 V, needs 12.0 V", or "Ready".
+
+## Putting something right
+
+- A scorer who committed too early presses **Not done yet: change the score** on the panel, until the match is posted.
+- A posted result is corrected with **Correct**, beside the shown match result, or in **Run > Match review**.
+- A team leaves the practice queue on the phone it joined with.
+
+## A queue that loads its matches
+
+See [practice-queue.md](practice-queue.md#loading-the-next-match-by-itself).

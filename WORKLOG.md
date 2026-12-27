@@ -3787,3 +3787,23 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27, night: Fewer presses from one match to the next
+
+Walked through a practice session in the real pages as operator, scorer, referee, drive team and audience. A one-robot
+test match took typing the team, **Substitute**, five bypasses, start, commit and a question, every time. Now it is two
+presses. How it works: `docs/running-matches.md`.
+
+**Decided:**
+- Repeating a match bypasses only stations without a team. A team's robot always has to be there or be bypassed by hand.
+- Putting a team into an empty station before a match ends that station's bypass.
+- The question before a commit counts only open tablets in test and practice matches; official matches ask as before,
+  and name who is missing.
+- Discarding a test match keeps its teams.
+- The practice queue can load the next match itself, off by default; it never starts one.
+- Whoever may run matches may add a missing team number from Match Play, as anyone may already queue one.
+- Refusals on Match Play are a note on the page, as a browser alert held up the page and Abort with it.
+- A browser's sign-in ends 30 days after its last use, not after it was made, and a page that was signed out says so.
+
+**Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
+**Not checked:** the real field, its access point and switch, real tablets and station screens.

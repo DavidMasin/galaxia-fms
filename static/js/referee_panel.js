@@ -246,23 +246,7 @@ var signalReset = function () {
 // Returns what the head referee is still waiting for before committing: scoring panels that have not committed and
 // line referees who have not said they are done.
 const waitingFor = function () {
-  const data = lastScoringStatus;
-  const waiting = [];
-  if (data === null || !GameView.isReady()) {
-    return waiting;
-  }
-  ScoreControls.panels(GameView.view).forEach(function (panel) {
-    const status = data.PositionStatuses[panel.id];
-    if (status && !status.Ready) {
-      waiting.push(status.NumPanels === 0 ? `${panel.name}: no tablet open` :
-        `${panel.name}: ${status.NumPanelsReady} of ${status.NumPanels} committed`);
-    }
-  });
-  const lineReferees = data.LineReferees;
-  if (lineReferees && !lineReferees.Ready) {
-    waiting.push(`Line referees: ${lineReferees.NumPanelsReady} of ${lineReferees.NumPanels} done`);
-  }
-  return waiting;
+  return CommitCheck.waitingFor(lastScoringStatus, lastMatchLoad === null ? null : lastMatchLoad.Match.Type);
 };
 
 // Shows a confirmation if anyone is not done yet, and otherwise commits and posts straight away.

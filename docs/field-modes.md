@@ -118,7 +118,8 @@ The top of the field app's Field tab says what is wrong now, what to do first, a
 - **The switch:** it answers at another address than Setup says, its ports are set for another mode than the radio is in,
   or it does not answer. Ports are compared on a ProCurve 1700.
 - **The field radio:** off or unplugged (from its switch port), starting, silent, on firmware of no mode, or in normal mode
-  set for another team or key than the Radio tab has.
+  set for another team or key than the Radio tab has. A missing key for the robot's Wi-Fi is
+  listed too, since normal mode cannot be set without it.
 - **Galaxia:** not running in a mode that needs it, not set up for this radio, or not letting the app in.
 - **Around the field:** the firewall, the field Wi-Fi router, the internet, and a second Galaxia Field running on another
   computer.

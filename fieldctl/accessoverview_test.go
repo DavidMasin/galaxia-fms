@@ -121,7 +121,19 @@ func TestNobodyLocksTheFieldOut(t *testing.T) {
 	assert.NotEmpty(t, neededBy(&MapNode{Kind: "ds"}))
 	assert.NotEmpty(t, neededBy(&MapNode{Kind: "device"}))
 	assert.NotEmpty(t, neededBy(&MapNode{Kind: "computer", CollectsCameras: true}))
-	assert.Empty(t, neededBy(&MapNode{Kind: "computer"}))
+	assert.Empty(t, neededBy(&MapNode{Kind: "computer", Online: true}))
+
+	// A device that is off may be any of them. What it was kept out of stays, and other things can change.
+	const away = "8c:16:45:00:00:99"
+	name := "Laptop at home"
+	_, _, err = controller.ChangeAccess(ctx, away, AccessChange{Name: &name, Preset: "out"})
+	assert.ErrorContains(t, err, "not here now")
+	require.NoError(t, controller.Profile.SetDeviceAccess(away, &Access{Galaxia: AddressBlocked}))
+	overview, _, err := controller.ChangeAccess(ctx, away,
+		AccessChange{Name: &name, Things: map[string]string{ReachGalaxia: AddressBlocked, ReachInternet: "block"}})
+	require.NoError(t, err)
+	assert.NotEmpty(t, overviewDevice(t, overview, away).Needed)
+	assert.Equal(t, keptByMac, overviewDevice(t, overview, away).to(ReachGalaxia).Limit)
 }
 
 func TestDriverStationIsNotKeptOut(t *testing.T) {

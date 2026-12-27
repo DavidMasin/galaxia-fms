@@ -24,7 +24,7 @@ There is one rule for each side, and the page puts them together:
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the
-  cameras, and the device you are using. Stopping a robot can never be taken from a role that has it.
+  cameras, the device you are using, and a device that is not here now, which may be any of them. Stopping a robot can never be taken from a role that has it.
 
 The page is `web/setup_access.go` over `GET /api/v1/access`; the devices come from `fieldctl/accessoverview.go`.
 

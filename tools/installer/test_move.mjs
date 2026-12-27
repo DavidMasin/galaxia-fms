@@ -75,7 +75,7 @@ async function pageOf(debugPort) {
 }
 const kill = (...names) => names.forEach((name) => run("taskkill", "/F", "/IM", name + ".exe"));
 async function closeAll() {
-  kill("galaxia-field", "galaxia-fms", "galaxia-ds");
+  kill("galaxia-field", "galaxia-fms", "galaxia-ds", "msedge"); // Version 1.1.3 shows its pages in Edge.
   await until("everything is closed", async () => !(await runs(fms)) && !(await runs(field)) && !(await runs(ds)));
   await sleep(1000);
 }
@@ -103,8 +103,8 @@ async function matchPlay(messages) {
 // What of the event has to be the same wherever the database goes.
 async function event() {
   const matches = (await ask(fms + "/api/matches/practice")).body;
-  return JSON.stringify({ teams: ["5987", "5951", "1690"].map((team) => new RegExp(`\\b${team}\\b`).test("")),
-    names: matches.map?.((match) => [match.ShortName, match.Red1, match.Blue3, match.Status, !!match.Result]) });
+  return JSON.stringify({ teams: [...new Set((await page(fms + "/setup/teams")).match(/\/setup\/teams\/\d+\/edit/g))].sort(),
+    matches: matches.map?.((match) => [match.ShortName, match.Red1, match.Blue3, match.Status, !!match.Result]) });
 }
 
 // The driver station app finds the field, and its stop reaches Galaxia.
@@ -134,13 +134,14 @@ async function move(older, name) {
   console.log("\n==== " + name + ": an event in the older programs");
   await open(path.join(home, "galaxia-field.exe"));
   await until("the older field app runs", () => runs(field + "/api/state"));
-  const oldFms = await open(path.join(home, "galaxia-fms.exe"));
+  await open(path.join(home, "galaxia-fms.exe"));
   await until("the older FMS runs", () => runs(fms + "/api/v1/games"));
   await sleep(4000);
   look("older-programs");
   console.log(windows());
   await fetch(fms + "/setup/teams", { method: "POST", body: new URLSearchParams({ teamNumbers: "5987\r\n5951\r\n1690\r\n1577\r\n2056\r\n254\r\n118" }) });
-  const { page: view, leave } = await pageOf(oldFms);
+  const browser = await chromium.launch({ channel: "msedge" });
+  const view = await browser.newPage();
   await view.goto(fms + "/setup/settings");
   await view.locator('input[name="name"]').fill("Our practice event");
   await Promise.all([view.waitForNavigation(), view.evaluate(() => document.getElementById("settingsForm").submit())]);
@@ -154,10 +155,10 @@ async function move(older, name) {
   check("it has a schedule", matches.length >= 7, matches);
   await matchPlay([["loadMatch", { matchId: matches[0].Id }], ...["R1", "R2", "R3", "B1", "B2", "B3"].map((station) => ["toggleBypass", station]),
     ["startMatch", { muteMatchSounds: true }, 12000], ["abortMatch", null, 2000], ["commitAndPost", null, 1500]]);
-  await leave();
+  await browser.close();
   const before = await event();
   console.log("    " + before);
-  check("a match is played", /true/.test(before.split("names")[1]), before);
+  check("it has teams and a played match", /5987/.test(before) && /true/.test(before), before);
   await open(path.join(dsHome, "galaxia-ds.exe"));
   await until("the older driver station app runs", () => runs(ds + "/api/state"));
   await stopWorks("old with old");

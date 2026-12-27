@@ -135,6 +135,7 @@ type FmsFollower struct {
 	records  bool // Matches are recorded.
 	client   *http.Client
 	patient  *http.Client // For the match logs, which the FMS first has to read from its disk.
+	events   *http.Client // For the events, which come for as long as somebody listens.
 	now      func() time.Time
 
 	mutex    sync.Mutex
@@ -185,6 +186,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		// Never through a proxy: the FMS is on the field's network.
 		client:  &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}},
 		patient: &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{}},
+		events:  &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 3 * time.Second}},
 		problem: "The FMS has not answered yet",
 	}, nil
 }
@@ -394,6 +396,50 @@ func (follower *FmsFollower) requestWith(ctx context.Context, client *http.Clien
 		return fmt.Errorf("The FMS's answer to %s could not be read", path)
 	}
 	return nil
+}
+
+// passEvents gives a program of this computer the FMS's match events as they come. The FMS may want a sign-in for them;
+// this program has the token for it, which the others never see.
+func (follower *FmsFollower) passEvents(w http.ResponseWriter, r *http.Request) {
+	control := http.NewResponseController(w)
+	_ = control.SetReadDeadline(time.Time{}) // The server's limits are for short answers.
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet,
+		follower.address+"/api/v1/events/stream?types=match", nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	request.Header.Set("User-Agent", "galaxia-camera")
+	if follower.token != "" {
+		request.Header.Set("Authorization", "Bearer "+follower.token)
+	}
+	response, err := follower.events.Do(request)
+	if err != nil {
+		http.Error(w, "the FMS does not answer", http.StatusBadGateway)
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		http.Error(w, "the FMS answered "+response.Status, http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	if control.Flush() != nil {
+		return
+	}
+	buffer := make([]byte, 32<<10)
+	for {
+		count, err := response.Body.Read(buffer)
+		_ = control.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if count > 0 {
+			if _, err := w.Write(buffer[:count]); err != nil || control.Flush() != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }
 
 func (follower *FmsFollower) askClock(ctx context.Context) error {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -618,6 +619,59 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// The live stream program has no token of its own. The server's time limits are for short answers, not for this one.
+func TestEventsArePassedOnWithTheToken(t *testing.T) {
+	more := make(chan string)
+	fms := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer secret" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		assert.Equal(t, "/api/v1/events/stream?types=match", r.URL.String())
+		_ = http.NewResponseController(w).Flush()
+		for text := range more {
+			_, _ = io.WriteString(w, text)
+			_ = http.NewResponseController(w).Flush()
+		}
+	}))
+	defer fms.Close()
+	recorder, _ := newTestRecorder(t, t.TempDir(), 0)
+	receiver, err := NewReceiver(t.TempDir())
+	require.NoError(t, err)
+	receiver.Fms, err = NewFmsFollower(fms.URL, "secret", receiver, recorder, true)
+	require.NoError(t, err)
+	server := httptest.NewUnstartedServer(receiver)
+	server.Config.ReadTimeout, server.Config.WriteTimeout = 200*time.Millisecond, 200*time.Millisecond
+	server.Start()
+	defer server.Close()
+
+	response, err := http.Get(server.URL + "/fms/events")
+	require.NoError(t, err)
+	defer response.Body.Close()
+	for _, text := range []string{"data: one\n", "data: two\n"} {
+		time.Sleep(500 * time.Millisecond)
+		more <- text
+		data := make([]byte, len(text))
+		_, err = io.ReadFull(response.Body, data)
+		require.NoError(t, err)
+		assert.Equal(t, text, string(data))
+	}
+	close(more)
+
+	receiver.Fms.token = "wrong"
+	refused, err := http.Get(server.URL + "/fms/events")
+	require.NoError(t, err)
+	defer refused.Body.Close()
+	assert.Equal(t, http.StatusBadGateway, refused.StatusCode)
+	receiver.Viewers, err = ParseViewers("10.0.100.5")
+	require.NoError(t, err)
+	request := httptest.NewRequest(http.MethodGet, "http://10.0.100.20:8791/fms/events", nil)
+	request.RemoteAddr = "10.0.100.5:5000"
+	answer := httptest.NewRecorder()
+	receiver.ServeHTTP(answer, request)
+	assert.Equal(t, http.StatusForbidden, answer.Code)
 }
 
 func scoreChange(element, op string, value any) map[string]any {

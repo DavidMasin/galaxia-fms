@@ -3787,3 +3787,12 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: Faults found by trying to break it
+
+Whole evenings, full disks, damaged files, a lost network, large events and nonsense sent to every page. The two that
+touch stops: a stop reached the robots with the next regular packet, up to half a second later, and reading the
+results of a long event held the arena loop for seconds. **For later:** work that grows with the event does not belong
+under the arena's lock (`web/arena_lock.go`); `The arena was held` in the log names who did it.
+
+**Checked** with the rehearsal, simulated driver stations and boards. **Not checked:** the real field, Windows.

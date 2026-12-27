@@ -34,6 +34,17 @@ The screen above a driver station says the same to the drive team before a match
 
 ![The screens over two driver stations, one ready and one without its driver station](images/station-screens.jpg)
 
+## When a tablet loses its connection
+
+A scoring panel or a referee's tablet that loses the Wi-Fi in a match notices within about five seconds and says so at
+the top. Scoring presses and new fouls are kept, and the bar counts them. When the connection is back they are sent, each
+one once, if the match is still in the same phase and they are at most 30 seconds old. Otherwise they would count for the
+wrong phase, so a yellow bar names them ("Not counted: Red Fuel +1 (3 times)") and the person enters them again. A timer
+is never started or stopped late. Anything else pressed meanwhile, such as a card, a correction or a commit, is not sent.
+
+A tablet that had committed, or a line referee who was done, is still so when it comes back, and it counts as one tablet
+all the time. Reloading the page forgets what was kept.
+
 ## Putting something right
 
 - Pressing **Load** after a match whose result is not committed asks first, since that result would be gone for good.

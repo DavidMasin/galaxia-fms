@@ -8,6 +8,7 @@ package field
 import (
 	"github.com/DavidMasin/galaxia-fms/websocket"
 	"sync"
+	"time"
 )
 
 // LineRefereePosition is the position under which the line referees' tablets are registered: each says when it is
@@ -20,11 +21,25 @@ const HeadRefereePosition = "referee:head"
 
 type ScoringPanelRegistry struct {
 	scoringPanels map[string]map[*websocket.Websocket]bool // The score committed state for each panel.
+	pages         map[string]*panelPage
 	mutex         sync.Mutex
 }
 
+// panelPage is what is kept of one open page over a lost connection, by the name the page made up for itself.
+type panelPage struct {
+	position  string
+	ws        *websocket.Websocket // The page's latest connection, also after it has ended.
+	committed bool                 // As it was when that connection ended.
+	lastPress int
+	seen      time.Time
+}
+
+// panelPageMemory is how long a page that is gone is remembered.
+const panelPageMemory = time.Hour
+
 func (registry *ScoringPanelRegistry) initialize() {
 	registry.scoringPanels = map[string]map[*websocket.Websocket]bool{}
+	registry.pages = map[string]*panelPage{}
 }
 
 // Resets the score committed state for each registered panel to false.
@@ -36,6 +51,9 @@ func (registry *ScoringPanelRegistry) resetScoreCommitted() {
 		for key := range panels {
 			panels[key] = false
 		}
+	}
+	for _, page := range registry.pages {
+		page.committed = false
 	}
 }
 
@@ -96,5 +114,65 @@ func (registry *ScoringPanelRegistry) UnregisterPanel(position string, ws *webso
 	registry.mutex.Lock()
 	defer registry.mutex.Unlock()
 
+	for _, page := range registry.pages {
+		if page.ws == ws {
+			page.committed = registry.scoringPanels[position][ws]
+			page.seen = time.Now()
+		}
+	}
 	delete(registry.scoringPanels[position], ws)
+}
+
+// ResumePanel tells the registry which page a registered panel is. A page that was here before goes on where it was:
+// its commit stands, and the connection it had, which the server may not know to be dead yet, does not count any more
+// and is returned for the caller to close. The number is that of the last press from the page that arrived.
+func (registry *ScoringPanelRegistry) ResumePanel(
+	position, pageName string, ws *websocket.Websocket,
+) (previous *websocket.Websocket, lastPress int, committed bool) {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+
+	for name, page := range registry.pages {
+		if _, open := registry.scoringPanels[page.position][page.ws]; !open && time.Since(page.seen) > panelPageMemory {
+			delete(registry.pages, name)
+		}
+	}
+	page := registry.pages[pageName]
+	if page == nil || page.position != position {
+		registry.pages[pageName] = &panelPage{position: position, ws: ws, seen: time.Now()}
+		return nil, 0, false
+	}
+	if committed, open := registry.scoringPanels[position][page.ws]; open && page.ws != ws {
+		page.committed = committed
+		previous = page.ws
+		delete(registry.scoringPanels[position], page.ws)
+	}
+	page.ws = ws
+	registry.scoringPanels[position][ws] = page.committed
+	return previous, page.lastPress, page.committed
+}
+
+// IsRegistered reports whether the panel still counts: not when its page has come back on another connection.
+func (registry *ScoringPanelRegistry) IsRegistered(position string, ws *websocket.Websocket) bool {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+
+	_, ok := registry.scoringPanels[position][ws]
+	return ok
+}
+
+// TakePress notes that a numbered press of the page on this connection arrived, and reports whether it is new.
+func (registry *ScoringPanelRegistry) TakePress(ws *websocket.Websocket, number int) bool {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+
+	for _, page := range registry.pages {
+		if page.ws == ws {
+			if number <= page.lastPress {
+				return false
+			}
+			page.lastPress = number
+		}
+	}
+	return true
 }

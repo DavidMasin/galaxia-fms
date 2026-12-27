@@ -1,0 +1,47 @@
+name: Move (while working on it)
+on:
+  push:
+    branches: [claude/project-thread-0dlfv5]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v7
+        with: {go-version-file: go.mod}
+      - run: |
+          bash tools/installer/build.sh 1.2.0 out
+          git worktree add ../older f2c49ff
+          mkdir -p olders/main-12-26
+          cd ../older
+          GOOS=windows go build -o "$GITHUB_WORKSPACE/olders/main-12-26/" .
+          GOOS=windows go build -ldflags -H=windowsgui -o "$GITHUB_WORKSPACE/olders/main-12-26/" ./cmd/galaxia-field ./cmd/galaxia-ds
+          cp -r font games schedules static switch_config.txt templates "$GITHUB_WORKSPACE/olders/main-12-26/"
+          cd "$GITHUB_WORKSPACE"; rm out/*.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: programs
+          path: |
+            out
+            olders
+  move:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: {name: programs, path: programs}
+      - shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download v1.1.3 -p '*windows.x64.zip' -O old.zip
+          mkdir -p x && (cd x && 7z x -y ../old.zip >/dev/null) && mv x/galaxia-fms programs/olders/v1.1.3
+          npm install --no-save --no-package-lock --prefix tools/installer playwright-core@1.56 >/dev/null
+          PICTURES=pictures node tools/installer/test_move.mjs programs/out programs/olders/v1.1.3 programs/olders/main-12-26
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: pictures, path: pictures}

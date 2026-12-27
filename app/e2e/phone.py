@@ -103,6 +103,18 @@ class Phone:
     def install(self, app):
         simctl("install", self.udid, app)
 
+    def wait_until_readable(self, minutes=5):
+        """A simulator that was just made shows apps for minutes before it can tell what is on its screen."""
+        self.launch()
+        end = time.monotonic() + minutes * 60
+        while True:
+            try:
+                self.elements()
+                return
+            except Problem:
+                if time.monotonic() > end:
+                    raise
+
     def launch(self, *arguments, **environment):
         simctl("terminate", self.udid, self.bundle, check=False)
         simctl("launch", self.udid, self.bundle, *arguments,

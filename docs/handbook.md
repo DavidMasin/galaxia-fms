@@ -168,7 +168,13 @@ About a quarter of an hour before the first match:
 **Setup**, **Team list**: type the team numbers, one on each line, and press **Add Teams**. A team that is not in the list cannot be put
 in a match.
 
-A visiting robot also needs the field's key for its team in its radio: Galaxia Field, **Radio**, **A visiting team's radio**.
+A visiting robot needs a key of this field in its radio. Do this once for each team, in FMS mode:
+
+1. **Setup**, **Team list**, press **Generate Missing WPA Keys**. Each team without a key gets one. Not **Generate
+   All WPA Keys**: it changes every team's key, and then every robot's radio has to be programmed again.
+2. The keys are in **Reports**, **WPA keys**.
+3. Connect the robot's radio with a cable, as **Program a robot radio** on the **Radio** tab of Galaxia Field says. Open **A visiting team's
+   radio** there, type the team number and its key, and press **Program**.
 
 ### Fill the match from the queue
 

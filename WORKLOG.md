@@ -3768,6 +3768,14 @@ download, match during the download, program ended in the middle, broken version
 **Not checked:** David's computers, a real sign-in after a restart, Windows' administrator, SmartScreen and firewall
 questions, the real field. The button works from the first release made with this workflow; v1.1.3 has no package for it.
 
+## 2026-12-27: The iPhone app's first Connect
+
+On new simulators the first Connect sometimes said that the field does not answer. The app's log had 6 seconds between
+iOS's refusal of the certificate, which the app only wanted to see, and the end of that connection, and the connection to
+the field came after it. The app now drops that connection without refusing.
+
+**Checked:** the native half on a Mac. **Not checked:** the cause itself, which was read from the log and not reproduced.
+
 ## 2026-12-27: The Update button takes only signed releases
 
 David said yes to signing before the first release. `galaxia-sign` makes a key on David's computer and signs a release's list

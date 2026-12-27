@@ -43,7 +43,8 @@ private func portOf(_ url: URL) -> NWEndpoint.Port? {
 }
 
 // The way to a computer. judge gets the certificate it shows, and says whether the connection may go on.
-private func parameters(_ queue: DispatchQueue, judge: @escaping (SecCertificate?) -> Bool) -> NWParameters {
+// Until judge has said so nothing is sent, so nil, for no answer at all, is as good as a no.
+private func parameters(_ queue: DispatchQueue, judge: @escaping (SecCertificate?) -> Bool?) -> NWParameters {
   let tls = NWProtocolTLS.Options()
   let options = tls.securityProtocolOptions
   sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
@@ -51,7 +52,9 @@ private func parameters(_ queue: DispatchQueue, judge: @escaping (SecCertificate
   // A connection that takes an earlier one up again shows no certificate, and would not be judged.
   sec_protocol_options_set_tls_resumption_enabled(options, false)
   sec_protocol_options_set_verify_block(options, { _, trust, complete in
-    complete(judge(ownCertificate(of: sec_trust_copy_ref(trust).takeRetainedValue())))
+    if let right = judge(ownCertificate(of: sec_trust_copy_ref(trust).takeRetainedValue())) {
+      complete(right)
+    }
   }, queue)
   let tcp = NWProtocolTCP.Options()
   tcp.noDelay = true
@@ -78,9 +81,10 @@ func askCertificate(host: String, timeout: TimeInterval, done: @escaping (Result
     }
   }
   let asking = NWConnection(host: NWEndpoint.Host(name), port: port, using: parameters(queue) { shown in
-    // After the no, which has to come first.
-    queue.async { finish(shown.map { .success(certificateHash($0)) } ?? .failure(.noAnswer)) }
-    return false
+    // Dropped without a no: on a phone that was just started, iOS once took 6 seconds to deal with one, and the
+    // connection to the field that comes next waited for it.
+    finish(shown.map { .success(certificateHash($0)) } ?? .failure(.noAnswer))
+    return nil
   })
   connection = asking
   asking.stateUpdateHandler = { state in

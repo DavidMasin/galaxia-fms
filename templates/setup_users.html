@@ -130,7 +130,10 @@ for programs, and who did what.
       {{end}}
       <p class="small text-secondary mb-0">
         It is shown only this once. It makes {{.NewInvite.MaxUses}}
-        account{{if ne .NewInvite.MaxUses 1}}s{{end}}, until {{.NewInvite.ExpiresAt.Local.Format "Jan 2, 15:04"}}.
+        account{{if ne .NewInvite.MaxUses 1}}s{{end}}, until {{.NewInvite.ExpiresAt.Local.Format "Jan 2, 15:04"}}.{{if .NewInvite.EndsAt}}
+        The account{{if ne .NewInvite.MaxUses 1}}s{{end}} stop{{if eq .NewInvite.MaxUses 1}}s{{end}} by
+        {{if eq .NewInvite.MaxUses 1}}itself{{else}}themselves{{end}} on
+        {{.NewInvite.EndsAt.Local.Format "Jan 2, 15:04"}}.{{end}}
       </p>
     </div>
   </div>
@@ -184,8 +187,17 @@ for programs, and who did what.
   <p class="small text-secondary">
     You get a QR code. They scan it with the app and choose their own username and password.
   </p>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="small text-secondary">Fill in for tonight:</span>
+    <button type="button" class="btn btn-sm btn-secondary invite-preset" data-role="scorer"
+      data-people="10">Volunteers who score</button>
+    <button type="button" class="btn btn-sm btn-secondary invite-preset" data-role="team" data-people="10">A team that
+      practises</button>
+    <button type="button" class="btn btn-sm btn-secondary invite-preset" data-role="read-only"
+      data-people="50">Visitors</button>
+  </div>
   <div class="row g-3 align-items-end">
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg-2">
       <label class="form-label small" for="inviteRole">Role</label>
       <select name="role" id="inviteRole" class="form-select role-select">{{template "role_options" .Roles}}</select>
     </div>
@@ -198,7 +210,7 @@ for programs, and who did what.
       <input type="number" name="max_uses" id="inviteUses" class="form-control" min="1" max="100" value="1">
     </div>
     <div class="col-sm-6 col-lg-2">
-      <label class="form-label small" for="inviteHours">Works for</label>
+      <label class="form-label small" for="inviteHours">Code works for</label>
       <select name="hours" id="inviteHours" class="form-select">
         <option value="1">1 hour</option>
         <option value="24" selected>1 day</option>
@@ -206,8 +218,16 @@ for programs, and who did what.
         <option value="168">1 week</option>
       </select>
     </div>
-    <div class="col-lg-3">
-      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-qr-code"></i> Make an invite</button>
+    <div class="col-sm-6 col-lg-2">
+      <label class="form-label small" for="inviteEnds">Their accounts last</label>
+      <select name="ends" id="inviteEnds" class="form-select">
+        <option value="">Always</option>
+        <option value="tonight">Tonight, until 5:00</option>
+        <option value="week">A week</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <button type="submit" class="btn btn-primary w-100 text-nowrap"><i class="bi bi-qr-code"></i> Invite</button>
     </div>
   </div>
   <div class="form-text role-description" data-for="inviteRole"></div>
@@ -254,6 +274,8 @@ for programs, and who did what.
         {{if ne $user.DisplayName $user.Username}}<span class="text-secondary">{{$user.Username}}</span>{{end}}
         <span class="badge text-bg-secondary">{{$user.RoleName}}{{if $user.Team}} {{$user.Team}}{{end}}</span>
         {{if $user.Disabled}}<span class="badge text-bg-danger">Turned off</span>{{end}}
+        {{if $user.HasEnded}}<span class="badge text-bg-secondary">Ended</span>{{else if not $user.EndsAt.IsZero}}
+        <span class="badge text-bg-secondary">Until {{$user.EndsAt.Local.Format "Jan 2, 15:04"}}</span>{{end}}
         <div class="small text-secondary">
           {{if $user.LastSeenAt.IsZero}}Not seen yet{{else}}Last here
           {{$user.LastSeenAt.Local.Format "Jan 2, 15:04"}}{{end}}{{if $user.Sessions}}, signed in on
@@ -287,6 +309,7 @@ for programs, and who did what.
           <legend class="form-label small">May also, whatever the role</legend>
           <div class="row">
             {{range $permission := $.Permissions}}
+            {{if or $permission.Id.Asked ($user.HasExtra $permission.Id)}}
             <div class="col-sm-6 col-lg-4">
               <div class="form-check">
                 <input class="form-check-input" type="checkbox" name="extra" value="{{$permission.Id}}"
@@ -295,7 +318,12 @@ for programs, and who did what.
               </div>
             </div>
             {{end}}
+            {{end}}
           </div>
+          <p class="form-text mb-0">
+            {{if $user.Withheld}}Something of the role was taken away from this account.{{end}}
+            <a href="/setup/access">Who can reach what</a> takes single things away, and has the devices too.
+          </p>
         </fieldset>
         <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
           <div class="form-check form-switch">

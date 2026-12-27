@@ -31,6 +31,7 @@ type Invite struct {
 	CreatedBy string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	EndsAt    time.Time // When the accounts made with it stop by themselves; zero for never.
 }
 
 // Usable reports whether the invite can still make an account.
@@ -72,6 +73,9 @@ func (database *Database) CreateInvite(invite *Invite) (string, error) {
 		return "", err
 	}
 	if err := checkPersonName(invite.Name); err != nil {
+		return "", err
+	}
+	if err := CheckEnd(invite.Role, invite.EndsAt); err != nil {
 		return "", err
 	}
 	if invite.MaxUses < 1 || invite.MaxUses > 100 {

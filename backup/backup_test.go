@@ -38,7 +38,7 @@ func makeField(t *testing.T) *model.Database {
 	for _, user := range []model.User{
 		{Username: "anna", Name: "Anna", Role: model.RoleAdmin, PasswordHash: hash},
 		{Username: "team", Role: model.RoleTeam, Team: 5987, PasswordHash: hash,
-			Extra: []model.Permission{model.PermShare}},
+			Extra: []model.Permission{model.PermShare}, Withheld: []model.Permission{model.PermRobot}},
 		{Username: "off", Role: model.RoleScorer, PasswordHash: hash, Disabled: true},
 		{Username: "asks", Role: model.RoleReadOnly, PasswordHash: hash, Pending: true},
 	} {
@@ -123,6 +123,7 @@ func TestMoveWithPasswords(t *testing.T) {
 	team, _ := db.GetUserByUsername("team")
 	assert.Equal(t, 5987, team.Team)
 	assert.Equal(t, []model.Permission{model.PermShare}, team.Extra)
+	assert.Equal(t, []model.Permission{model.PermRobot}, team.Withheld)
 	off, _ := db.GetUserByUsername("off")
 	assert.True(t, off.Disabled)
 	info, _ := db.GetFieldInfo()

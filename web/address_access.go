@@ -1,6 +1,7 @@
 // Access by address, set by the field app from its network map: a computer on a given switch port can be kept out of
 // Galaxia, or let in as a role without logging in. The field app knows which address is on which port; Galaxia only
-// holds the list it is sent (in memory: the field app sends it again whenever it changes or Galaxia restarts).
+// holds the list it is sent (in memory: the field app sends it again whenever it changes, and within seconds when
+// Galaxia has restarted).
 //
 // An address is only as trustworthy as the network it comes from. On the field network the switch decides which
 // computer is on which port, so the field app gives roles to the computers on ports David chose; anyone who can plug
@@ -61,6 +62,13 @@ func (access *addressAccess) grant(address string) (addressGrant, bool) {
 	defer access.mutex.Unlock()
 	grant, ok := access.grants[address]
 	return grant, ok
+}
+
+// known reports whether the field app has sent the grants since Galaxia started, be it an empty list.
+func (access *addressAccess) known() bool {
+	access.mutex.Lock()
+	defer access.mutex.Unlock()
+	return access.grants != nil
 }
 
 func (access *addressAccess) note(address, who, page string, now time.Time) {
@@ -219,6 +227,8 @@ type fieldClient struct {
 	Devices        []deviceClient        `json:"devices"`
 	Web            []webClient           `json:"web"`
 	Cameras        camerasView           `json:"cameras"`
+	// Whether the grants were sent since the start; the field app sends them at once when they were not.
+	AccessSet bool `json:"accessSet"`
 }
 
 type driverStationClient struct {
@@ -273,6 +283,7 @@ func (web *Web) fieldClientsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, clients.Web = web.access.list()
+	clients.AccessSet = web.access.known()
 	clients.Cameras = web.cameras.view(clientAddress(r))
 	writeJson(w, http.StatusOK, clients)
 }

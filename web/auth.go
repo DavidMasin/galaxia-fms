@@ -252,10 +252,17 @@ func (web *Web) refuse(w http.ResponseWriter, r *http.Request, who *identity, pe
 			allowed = append(allowed, role)
 		}
 	}
+	takenAway := who != nil && slices.Contains(allowed, who.Role) && !who.can(permissions...)
 	if _, hasToken := bearerToken(r); hasToken || strings.HasPrefix(r.URL.Path, "/api/") {
 		if who == nil {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="galaxia-fms"`)
 			writeJsonError(w, http.StatusUnauthorized, "log in, or send an API token as \"Authorization: Bearer <token>\"")
+			return
+		}
+		if takenAway {
+			writeJsonError(
+				w, http.StatusForbidden, "this was taken away from your account; ask whoever manages the accounts",
+			)
 			return
 		}
 		writeJsonError(
@@ -271,7 +278,7 @@ func (web *Web) refuse(w http.ResponseWriter, r *http.Request, who *identity, pe
 		http.Redirect(w, r, "/login?redirect="+url.QueryEscape(redirect), http.StatusTemporaryRedirect)
 		return
 	}
-	web.renderForbidden(w, who, allowed, redirect)
+	web.renderForbidden(w, who, allowed, takenAway, redirect)
 }
 
 // userIsAdmin lets only an admin through (or everyone while logins are off).
@@ -307,8 +314,9 @@ var forbiddenTemplate = template.Must(template.New("forbidden").Parse(`<!DOCTYPE
 <body>
 <div class="container py-5" style="max-width: 36rem;">
   <h3>Not allowed</h3>
-  <p>You are logged in as <strong>{{.Name}}</strong>, whose role is <strong>{{.Role}}</strong>. This page needs the
-    {{.Allowed}} role.</p>
+  <p>You are logged in as <strong>{{.Name}}</strong>, whose role is <strong>{{.Role}}</strong>.
+    {{if .TakenAway}}This was taken away from your account. Ask whoever manages the accounts.
+    {{else}}This page needs the {{.Allowed}} role.{{end}}</p>
   <a class="btn btn-primary" href="/login?redirect={{.Redirect}}">Log in as someone else</a>
   <a class="btn btn-outline-secondary" href="/">Home</a>
 </div>
@@ -316,15 +324,17 @@ var forbiddenTemplate = template.Must(template.New("forbidden").Parse(`<!DOCTYPE
 </html>
 `))
 
-// renderForbidden tells a logged-in person that their role cannot open the page. The template escapes the address to
-// come back to for its place in the link.
-func (web *Web) renderForbidden(w http.ResponseWriter, who *identity, allowed []model.Role, redirect string) {
+// renderForbidden tells a logged-in person that their role or account cannot open the page. The template escapes the
+// address to come back to for its place in the link.
+func (web *Web) renderForbidden(w http.ResponseWriter, who *identity, allowed []model.Role, takenAway bool,
+	redirect string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
 	data := struct {
 		Name, Allowed, Redirect string
 		Role                    model.Role
-	}{who.Name, roleList(allowed), redirect, who.Role}
+		TakenAway               bool
+	}{who.Name, roleList(allowed), redirect, who.Role, takenAway}
 	if err := forbiddenTemplate.Execute(w, data); err != nil {
 		log.Printf("Failed to render the not-allowed page: %v", err)
 	}

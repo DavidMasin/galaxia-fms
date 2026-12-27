@@ -103,17 +103,21 @@ class Phone:
     def install(self, app):
         simctl("install", self.udid, app)
 
-    def wait_until_readable(self, minutes=5):
-        """A simulator that was just made shows apps for minutes before it can tell what is on its screen."""
+    def wait_until_ready(self, minutes=8):
+        """A simulator that was just made is busy with itself for minutes. It is ready once it is quick five times running."""
         self.launch()
-        end = time.monotonic() + minutes * 60
-        while True:
+        start = time.monotonic()
+        quick = 0
+        while quick < 5 and time.monotonic() - start < minutes * 60:
+            before = time.monotonic()
             try:
                 self.elements()
-                return
+                quick = quick + 1 if time.monotonic() - before < 3 else 0
             except Problem:
-                if time.monotonic() > end:
-                    raise
+                quick = 0
+            time.sleep(1)
+        print(f"The simulator {'was ready' if quick == 5 else 'was still slow'} after {time.monotonic() - start:.0f} s.",
+              flush=True)
 
     def launch(self, *arguments, **environment):
         simctl("terminate", self.udid, self.bundle, check=False)
@@ -155,11 +159,16 @@ class Phone:
         from navigator import is_stuck_tree
 
         deep = self.deep if deep is None else deep
-        for attempt in range(4):
+        # A simulator that was just made is so busy that one look can take half a minute. An app that hangs looks the same,
+        # so this ends too.
+        end = time.monotonic() + 90
+        attempt = 0
+        while attempt < 4 or time.monotonic() < end:
             tree = self.read_screen(deep != (attempt % 2 == 1))
             if tree and not is_stuck_tree(tree):
                 self.navigator._tree_cache = tree
                 return self.navigator.list_elements()
+            attempt += 1
             time.sleep(0.5)
         raise Problem("The screen could not be read.")
 

@@ -31,7 +31,7 @@ def main():
         simulated.start()
         phone = Phone(arguments.device, scenario.BUNDLE, output, arguments.ios)
         phone.install(arguments.app)
-        phone.wait_until_readable()
+        phone.wait_until_ready()
         for look in arguments.looks:
             phone.appearance(look)
             for part in scenario.SCENARIOS:

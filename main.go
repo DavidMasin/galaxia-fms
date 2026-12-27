@@ -9,6 +9,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamecli"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"github.com/DavidMasin/galaxia-fms/web"
 	"log"
 	"os"
@@ -28,6 +29,10 @@ func main() {
 		os.Exit(devicecli.Run(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
 
+	if update.HandOver("fms") {
+		return
+	}
+
 	flag.BoolVar(&network.DevMode, "dev", false, "Bind driver station listeners to all IP addresses for development")
 	flag.StringVar(
 		&network.ServerIpAddress, "server-ip", network.DefaultServerIpAddress,
@@ -38,11 +43,16 @@ func main() {
 	)
 	httpPort := flag.Int("port", defaultHttpPort, "Port the web interface is served on")
 	eventDbPath := flag.String("db", defaultEventDbPath, "Path of the event database file")
+	dataDir := flag.String("data", "", "Folder for the database, games, logs and backups, apart from the program's "+
+		"own files (default: the working folder, or the data folder of an installed Galaxia)")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window on Windows")
 	forgetAccounts := flag.Bool(
 		"forget-accounts", false, "Delete every account and the admin password, for when nobody can log in, and go on",
 	)
 	flag.Parse()
+	if err := useDataFolder(*dataDir, eventDbPath); err != nil {
+		log.Fatalln("Error during startup: ", err)
+	}
 	if !*noWindow && !prepareWindow(*httpPort, *eventDbPath) {
 		return
 	}

@@ -54,6 +54,9 @@ type Profile struct {
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
 	path string
+	// The folder of the installed programs, for an app that was installed: Galaxia FMS is started from there and
+	// nowhere else, whatever the profile says. Empty for programs that run from a folder of their own with their data.
+	programs string
 }
 
 // FmsSettings says where Galaxia FMS is and how to start it.
@@ -453,11 +456,15 @@ func (profile *Profile) Resolve(path string) string {
 }
 
 // FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none (see giveFieldAppToken
-// in web/accounts.go). Galaxia keeps its database beside its program.
+// in web/accounts.go). Galaxia keeps its database beside its program, or beside this profile when they were installed.
 func (profile *Profile) FmsAccess() FmsSettings {
 	settings := profile.Fms
 	if settings.Token == "" {
-		if path, err := secrets.FieldAppTokenPath(filepath.Dir(profile.Resolve(settings.Exe))); err == nil {
+		folder := filepath.Dir(profile.Resolve(settings.Exe))
+		if profile.programs != "" {
+			folder = filepath.Dir(profile.path)
+		}
+		if path, err := secrets.FieldAppTokenPath(folder); err == nil {
 			if data, err := os.ReadFile(path); err == nil {
 				settings.Token = strings.TrimSpace(string(data))
 			}

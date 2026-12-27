@@ -3741,3 +3741,16 @@ no other, for requests, websockets and the FMS's pages it shows, through a nativ
 - After a typed address the password field says that the check code is still to be compared, until a code is scanned.
 - The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
   certificate service, which stood still for three minutes on a new simulator.
+## 2026-12-26: Setup programs and an Update button
+
+David copied .exe files by hand. Now `galaxia-field-setup.exe` and `galaxia-ds-setup.exe` install to a folder that is not
+shared, take settings and data along, and start the programs with Windows. **Version and updates** in Galaxia Field and
+Galaxia Driver Station changes the version and goes back. How it works: `docs/installing.md`.
+
+**Decided:** the older folder is copied, never changed. Nothing is updated without a press, or around a match. A version
+that does not start is taken back by itself. Going back keeps today's data.
+
+**Checked** by `tools/installer/test_update.mjs`, with real programs on Linux and on a Windows computer at GitHub: damaged
+download, match during the download, program ended in the middle, broken version, no internet, uninstall.
+**Not checked:** David's computers, a real sign-in after a restart, Windows' administrator, SmartScreen and firewall
+questions, the real field. The button works from the first release made with this workflow; v1.1.3 has no package for it.

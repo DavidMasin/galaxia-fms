@@ -82,8 +82,15 @@
     </div>
     <div class="programs" id="programs"></div>
   </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="card-label">Version and updates</div>
+    <div id="update"></div>
+  </section>
 </main>
 <div class="toast hidden" id="toast"></div>
+<script src="update.js"></script>
 <script src="app.js"></script>
+<script>updateCard.show(document.getElementById("update"));</script>
 </body>
 </html>

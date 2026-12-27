@@ -223,12 +223,13 @@
     <div class="section-head">
       <div>
         <h2>Setup</h2>
-        <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code> beside the app. Everything here can also be edited in that file.</p>
+        <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code>. Everything here can also be edited in that file.</p>
       </div>
       <button class="btn" id="setup-guide">Setup guide</button>
       <button class="btn primary" id="setup-save">Save</button>
     </div>
     <div class="notice hidden" id="setup-notice"></div>
+    <div class="card" id="update-card" style="padding:18px;margin-bottom:16px"><h3 style="margin-bottom:10px">Version and updates</h3><div id="update"></div></div>
     <div class="setup-grid" id="setup"></div>
   </section>
 </main>
@@ -243,6 +244,7 @@
 <div class="toast hidden" id="toast"></div>
 <script src="qrcode.js"></script>
 <script src="icons.js"></script>
+<script src="update.js"></script>
 <script src="app.js"></script>
 <script src="network.js"></script>
 <script src="access.js"></script>

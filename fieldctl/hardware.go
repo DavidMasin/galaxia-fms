@@ -227,7 +227,7 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 		return fmt.Errorf("another program answers at %s, so Galaxia FMS cannot start there: close it, or give "+
 			"Galaxia another port (its address on Setup and its -port argument)", real.Profile.Fms.Url)
 	}
-	exe := real.Profile.Resolve(real.Profile.Fms.Exe)
+	exe := real.Profile.FmsProgram()
 	if _, err := os.Stat(exe); err != nil {
 		return fmt.Errorf("Galaxia FMS is not at %s; set its place on Setup", exe)
 	}
@@ -272,7 +272,7 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 // StopFms asks Galaxia to close, and ends it if it does not: started without a window, it has nothing a polite
 // request reaches. Its database is safe to end at any moment.
 func (real *RealHardware) StopFms(ctx context.Context) error {
-	name := filepath.Base(real.Profile.Fms.Exe)
+	name := filepath.Base(real.Profile.FmsProgram())
 	for _, force := range []bool{false, true} {
 		var command *exec.Cmd
 		switch {

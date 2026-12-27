@@ -21,6 +21,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -250,7 +251,10 @@ func (client *TbaClient) DownloadTeamAvatar(teamNumber, year int) error {
 			}
 
 			// Store the avatar to disk as a PNG file.
-			avatarPath := fmt.Sprintf("%s/%d.png", AvatarsDir, teamNumber)
+			avatarPath := model.DataPath(AvatarsDir, fmt.Sprintf("%d.png", teamNumber))
+			if err = os.MkdirAll(filepath.Dir(avatarPath), 0755); err != nil {
+				return err
+			}
 			return os.WriteFile(avatarPath, avatarBytes, 0644)
 		}
 	}

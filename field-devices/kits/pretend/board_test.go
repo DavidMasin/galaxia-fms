@@ -276,21 +276,30 @@ func TestRequests(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	motor := limits{moving: true}
-	assert.True(t, motor.ask(true, 1000, 0))
-	assert.True(t, motor.ask(true, 1000, 900))
+	assert.True(t, motor.ask(true, 1000, 0, 0))
+	assert.True(t, motor.ask(true, 1000, 0, 900))
 	assert.False(t, motor.expired(1899))
 	assert.True(t, motor.cut(1900))
 	assert.False(t, motor.cut(1901))
 
+	// A command of the same movement that comes after a silence is a repeat, and nobody asked anew.
+	assert.True(t, motor.ask(true, 1000, 7, 2000))
+	assert.True(t, motor.cut(3000))
+	assert.False(t, motor.ask(true, 1000, 7, 3100))
+	assert.True(t, motor.refused)
+	motor.ask(false, 0, 0, 3200)
+	assert.False(t, motor.ask(true, 1000, 7, 3300))
+	assert.True(t, motor.ask(true, 1000, 8, 3400))
+
 	horn := limits{maxOn: 2000, minOff: 500}
-	assert.True(t, horn.ask(true, 0, 0))
-	assert.True(t, horn.ask(true, 0, 1900))
+	assert.True(t, horn.ask(true, 0, 0, 0))
+	assert.True(t, horn.ask(true, 0, 0, 1900))
 	assert.True(t, horn.cut(2000))
-	assert.False(t, horn.ask(true, 0, 2100))
-	horn.ask(false, 0, 2200)
-	assert.False(t, horn.ask(true, 0, 2300))
-	horn.ask(false, 0, 2350)
-	assert.True(t, horn.ask(true, 0, 2600))
+	assert.False(t, horn.ask(true, 0, 0, 2100))
+	horn.ask(false, 0, 0, 2200)
+	assert.False(t, horn.ask(true, 0, 0, 2300))
+	horn.ask(false, 0, 0, 2350)
+	assert.True(t, horn.ask(true, 0, 0, 2600))
 }
 
 func TestFace(t *testing.T) {

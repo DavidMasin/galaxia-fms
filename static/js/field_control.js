@@ -150,6 +150,26 @@ $(function () {
     });
   };
 
+  // Which outputs do not do what they are asked to, under the reason they share.
+  const drawHeld = function (outputs) {
+    const reasons = new Map();
+    outputs.forEach(function (output) {
+      const names = reasons.get(output.reason) || [];
+      names.push(output.name + " (" + output.deviceName + ")");
+      reasons.set(output.reason, names);
+    });
+    const box = $("#heldOutputs").empty();
+    reasons.forEach(function (names, reason) {
+      box.append($("<div class='held'>").append(badge("warning", "Held off"))
+        .append($("<div>").append($("<strong>").text(names.join(", ")))
+          .append($("<div class='text-secondary'>").text(reason.charAt(0).toUpperCase() + reason.slice(1) + "."))));
+    });
+    if (outputs.length === 0) {
+      box.append($("<span class='text-secondary'>")
+        .text("Nothing is held off now."));
+    }
+  };
+
   const drawButtons = function (rules) {
     $("#noButtons").toggleClass("d-none", rules.length > 0);
     $("#runButtons").empty().append(rules.map(function (rule) {
@@ -183,6 +203,7 @@ $(function () {
       return {device: part.device, channel: part.channel, name: part.name, online: part.online};
     }), drawParts);
     showParts(status.movingParts);
+    redraw("held", status.heldOutputs || [], drawHeld);
     redraw("buttons", status.automations.filter(function (rule) { return rule.button; }).map(function (rule) {
       return {id: rule.id, name: rule.name, running: rule.running, step: rule.step, steps: rule.steps, off: rule.off,
         broken: rule.broken, failed: rule.failed, lastText: rule.lastText, moves: rule.moves};

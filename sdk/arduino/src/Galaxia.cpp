@@ -450,6 +450,8 @@ uint32_t ttlOf(JsonObjectConst command) {
   return ttl > 0 ? (ttl < 3600000 ? (uint32_t)ttl : 3600000) : 0;
 }
 
+int64_t sinceOf(JsonObjectConst command) { return command["since"].as<int64_t>(); }
+
 void describeLimits(JsonObject entry, const OutputLimits& limits) {
   if (limits.moving) entry["moving"] = true;
   if (limits.maxOnMs > 0) entry["max_on_ms"] = limits.maxOnMs;
@@ -474,6 +476,7 @@ bool DigitalOutChannel::parse(JsonObjectConst command, OnOff& out) {
   JsonVariantConst v = command["v"];
   out.on = v.is<double>() ? v.as<double>() != 0 : v.as<bool>();
   out.ttl = ttlOf(command);
+  out.since = sinceOf(command);
   return true;
 }
 
@@ -495,7 +498,7 @@ void DigitalOutChannel::settle(uint32_t now) {
 
 void DigitalOutChannel::apply(const OnOff& command, bool, int64_t) {
   settle(millis());
-  bool on = limits_.ask(command.on && (!allowed || allowed()), command.ttl, millis());
+  bool on = limits_.ask(command.on && (!allowed || allowed()), command.ttl, millis(), command.since);
   if (applied_ && on == on_) return;
   applied_ = true;
   on_ = on;
@@ -528,6 +531,7 @@ bool PwmChannel::parse(JsonObjectConst command, Level& out) {
   double level = galaxia::exactNumber(command["v"], 0);
   out.level = (float)(level > 0 ? (level > 1 ? 1 : level) : 0);
   out.ttl = ttlOf(command);
+  out.since = sinceOf(command);
   return true;
 }
 
@@ -545,7 +549,7 @@ void PwmChannel::settle(uint32_t now) {
 
 void PwmChannel::apply(const Level& command, bool, int64_t) {
   settle(millis());
-  float level = limits_.ask(command.level > 0, command.ttl, millis()) ? command.level : 0;
+  float level = limits_.ask(command.level > 0, command.ttl, millis(), command.since) ? command.level : 0;
   if (level == level_) return;
   level_ = level;
   write(level_);
@@ -1189,6 +1193,11 @@ void GalaxiaDevice::housekeeping(uint32_t now) {
     heartbeatDeferred_ = false;
     heartbeatNow();
   }
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    // At once, so that the FMS does not show as moving what is still.
+    OutputLimits* limits = channels_[i]->limits();
+    if (limits != nullptr && limits->refused) nextStatus_ = now;
+  }
   if (after(now, nextStatus_)) {
     publishStatus();
     nextStatus_ += kStatusMs;
@@ -1392,6 +1401,12 @@ void GalaxiaDevice::publishStatus() {
   const char* reset = resetReason();
   if (reset != nullptr) doc["reset"] = reset;
   if (update_[0] != '\0') doc["update"] = (const char*)update_;
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    OutputLimits* limits = channels_[i]->limits();
+    if (limits == nullptr || !limits->refused) continue;
+    limits->refused = false;
+    doc["stopped"][channels_[i]->id()] = limits->ended;
+  }
   publishJson("status", doc, true);
 }
 

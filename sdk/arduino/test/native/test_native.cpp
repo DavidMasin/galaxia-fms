@@ -208,6 +208,13 @@ static void testOutputLimits() {
   CHECK(motor.ask(true, 1000, 900) && !motor.expired(1800));
   CHECK(motor.expired(1900) && motor.cut(1900) && !motor.cut(1901));
 
+  // A command of the same movement that comes after a silence is a repeat, and nobody asked anew.
+  CHECK(motor.ask(true, 1000, 2000, 1794510000001) && motor.cut(3000) && !motor.refused);
+  CHECK(!motor.ask(true, 1000, 3100, 1794510000001) && motor.refused && motor.ended == 1794510000001);
+  motor.ask(false, 0, 3200);
+  CHECK(!motor.ask(true, 1000, 3300, 1794510000001));
+  CHECK(motor.ask(true, 1000, 3400, 1794510000002));
+
   // The longest time counts from the start, however often the FMS asks, and then the output must rest.
   galaxia::OutputLimits horn;
   horn.maxOnMs = 2000;

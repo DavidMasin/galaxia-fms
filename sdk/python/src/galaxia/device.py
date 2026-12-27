@@ -481,7 +481,14 @@ class Device:
             status["batt"] = self._battery
         if self._update:
             status["update"] = self._update
+        stopped = {c.id: c.limits.ended for c in self._refusing()}
+        if stopped:
+            status["stopped"] = stopped
         return status
+
+    def _refusing(self):
+        """The outputs that ended a movement by themselves while the FMS goes on asking for it."""
+        return [c for c in self._outputs() if getattr(c, "limits", None) is not None and c.limits.refused]
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
         if reason_code.is_failure:
@@ -710,8 +717,13 @@ class Device:
             self._watch_fms(now)
             if not self._connected:
                 return
+            refusing = self._refusing()
+            if refusing:
+                self._next_status = now  # so that the FMS does not show as moving what is still
             if now >= self._next_status:
                 self._publish("status", self._status(), retain=True)
+                for channel in refusing:
+                    channel.limits.refused = False
                 self._next_status += STATUS_INTERVAL_MS
                 if self._next_status <= now:
                     self._next_status = now + STATUS_INTERVAL_MS

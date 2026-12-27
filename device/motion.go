@@ -27,6 +27,7 @@ const (
 	MotionMaxOnLimit = 5 * time.Minute
 	// closeTime is how long the FMS waits for its last commands to reach the devices before it closes.
 	closeTime = 200 * time.Millisecond
+	heldUp    = "the FMS was held up for a moment and did not repeat that it may move"
 )
 
 // When a moving part may move by itself.
@@ -565,6 +566,28 @@ func (m *Manager) tripMoving(deviceID, reason string) {
 	}
 }
 
+// movementEnded takes a device's word that it ended movements by itself, so that they are not shown as going on. What
+// it says of a movement that is over is old news. The caller holds mu.
+func (m *Manager) movementEnded(dev *device, stopped map[string]float64) {
+	for _, channel := range sortedKeys(stopped) {
+		ref := ChannelRef{Device: dev.record.DeviceId, Channel: channel}
+		state := m.motion.state[ref]
+		if state == nil || state.onSince.IsZero() || state.onSince.UnixMilli() != int64(stopped[channel]) {
+			continue
+		}
+		delete(m.motion.held, ref)
+		state.tripped = "its device heard nothing from the FMS for a moment and stopped it"
+		m.applyOutput(ref)
+	}
+}
+
+func inSeconds(duration time.Duration) string {
+	if duration == time.Second {
+		return "1 second"
+	}
+	return fmt.Sprintf("%g seconds", duration.Seconds())
+}
+
 // isOn reports whether a command makes a digital, relay or pwm output do something.
 func isOn(command *Command) bool {
 	return command != nil && command.V != nil && *command.V != 0
@@ -658,6 +681,7 @@ func (m *Manager) applyOutput(ref ChannelRef) {
 			state.sentAt = now
 			sent := command.Clone()
 			sent.TTL = int(MotionTTL.Milliseconds())
+			sent.Since = state.onSince.UnixMilli()
 			sent.Transient = true
 			if changed {
 				m.transmit(ref, sent)
@@ -698,8 +722,11 @@ func (m *Manager) guard(
 	if passing := m.passingBlock(part, dev); passing != "" {
 		state.wait(passing, nil, held)
 	}
+	if blocked == "" && !state.onSince.IsZero() && now.Sub(state.sentAt) >= MotionTTL {
+		state.tripped = heldUp // Its device has turned it off by now, and must not hear the command again.
+	}
 	if blocked == "" && !state.onSince.IsZero() && now.Sub(state.onSince) >= part.MaxOn {
-		state.tripped = fmt.Sprintf("it moved for %g seconds, the longest it may", part.MaxOn.Seconds())
+		state.tripped = fmt.Sprintf("it moved for %s, the longest it may", inSeconds(part.MaxOn))
 		m.emit("motion.limit", map[string]any{
 			"id": part.Device, "channel": part.ChannelRef.Channel, "name": part.Name, "reason": state.tripped,
 		})
@@ -711,7 +738,7 @@ func (m *Manager) guard(
 	case state.waits != "" && (!held || state.waitsHand):
 		blocked = state.waits
 	case state.onSince.IsZero() && !state.offSince.IsZero() && now.Sub(state.offSince) < part.MinOff:
-		blocked = fmt.Sprintf("it rests for %g seconds between movements", part.MinOff.Seconds())
+		blocked = fmt.Sprintf("it rests for %s between movements", inSeconds(part.MinOff))
 	case state.onSince.IsZero():
 		blocked = m.otherMoving(part)
 	}
@@ -820,11 +847,11 @@ func (m *Manager) limit(channel *Channel, state *partState, dev *device, command
 	case !dev.approved() || !dev.online():
 		state.tripped = "its device was away when it was switched on"
 	case longest > 0 && !state.onSince.IsZero() && now.Sub(state.onSince) >= longest:
-		state.tripped = fmt.Sprintf("it was on for %g seconds, the longest it may", longest.Seconds())
+		state.tripped = fmt.Sprintf("it was on for %s, the longest it may", inSeconds(longest))
 	}
 	state.blocked = state.tripped
 	if state.blocked == "" && state.onSince.IsZero() && !state.offSince.IsZero() && now.Sub(state.offSince) < rest {
-		state.blocked = fmt.Sprintf("it rests for %g seconds in between", rest.Seconds())
+		state.blocked = fmt.Sprintf("it rests for %s in between", inSeconds(rest))
 	}
 	if state.blocked != "" {
 		still()

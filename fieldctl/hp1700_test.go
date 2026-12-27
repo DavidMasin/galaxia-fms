@@ -129,8 +129,12 @@ func TestHP1700StepsFromTheFactory(t *testing.T) {
 func TestHP1700StepsWithoutSnmp(t *testing.T) {
 	steps := strings.Join(HP1700Steps(hp1700Profile(), "fms", nil), "\n")
 	assert.Contains(t, steps, "Open http://10.0.100.3/")
-	assert.Contains(t, steps, "Modify VLAN 1 (FIELD): its ports are exactly 7-24")
-	assert.Contains(t, steps, "Modify VLAN 10 (RED1): its ports are exactly 1,7")
+	assert.Contains(t, steps, "Modify VLAN 1 (FIELD): tick ports 7-9. Apply.")
+	assert.Contains(t, steps, "Modify VLAN 1 (FIELD): untick ports 1-6. Apply.")
+	assert.Contains(t, steps, "Modify VLAN 10 (RED1): untick ports 2-6,8-9. Apply.")
+	// What the other ports carry is not known, so nobody is told to move them.
+	assert.Contains(t, steps, "Leave every port that is not named here as it is")
+	assert.NotContains(t, steps, "24")
 }
 
 func TestHP1700Inspect(t *testing.T) {

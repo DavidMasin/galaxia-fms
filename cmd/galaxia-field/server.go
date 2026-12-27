@@ -433,6 +433,7 @@ func (s *server) planHandler(w http.ResponseWriter, r *http.Request) {
 		"vlans":    fieldctl.PlanVlans(s.profile, mode),
 		"commands": s.controller.Hardware.Switch().Commands(mode),
 		"ports":    s.profile.Switch.Ports,
+		"notes":    s.controller.SwitchNotes(r.Context(), mode),
 	})
 }
 
@@ -470,7 +471,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	notes, suggested := fieldctl.DescribeAdapters(s.controller.Hardware.AdapterStates())
+	notes, suggested := fieldctl.DescribeAdapters(s.controller.Profile, s.controller.Hardware.AdapterStates())
 	writeJson(w, http.StatusOK, profileView{
 		Profile: plain, AdapterNotes: notes, SuggestedAdapter: suggested,
 		Secrets: map[string]bool{

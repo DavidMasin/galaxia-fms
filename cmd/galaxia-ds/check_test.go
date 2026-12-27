@@ -77,8 +77,10 @@ func TestReadiness(t *testing.T) {
 		detail string
 		fix    string
 	}{
-		{"first start", "fms", func(facts *checkFacts) { facts.settings.StationUnchosen = true }, "station",
+		{"first start", "normal", func(facts *checkFacts) { facts.settings.StationUnchosen = true }, "station",
 			"Choose the station", ""},
+		{"first start at a station's port", "fms", func(facts *checkFacts) { facts.settings.StationUnchosen = true },
+			"station", "plugged in at Red 1 (team 5987)", "station-R1"},
 		{"cable out in an FMS mode", "fms", func(facts *checkFacts) { facts.adapters[0].Plugged = false }, "cable",
 			"No network cable", ""},
 		{"no address", "fms", func(facts *checkFacts) { lost(facts); cable(facts, false, "169.254.3.4/16") },
@@ -238,9 +240,64 @@ func TestAddressStaysDuringAMatch(t *testing.T) {
 	assert.ErrorContains(t, a.mayChangeAddress(t.Context()), "does not say whether a match is running")
 	answer, status = `{"busy":false}`, http.StatusOK
 	assert.NoError(t, a.mayChangeAddress(t.Context()))
-	// A wrong address is often why the field does not answer.
-	a.field, a.lastFound = fieldView{}, time.Now()
+
+	// The field app is closed, but this computer reaches Galaxia: its address works, and a match may be running.
+	a.field, a.lastFms = fieldView{Address: "192.0.2.5:8770"}, field.URL
+	assert.ErrorContains(t, a.mayChangeAddress(t.Context()), "its address works, and a match may be running")
+	// Neither answers: a wrong address is often why.
+	field.Close()
 	assert.NoError(t, a.mayChangeAddress(t.Context()))
+}
+
+func TestGalaxiaAt(t *testing.T) {
+	assert.Equal(t, "10.0.100.5:8080", galaxiaAt("http://10.0.100.5:8080", "10.0.100.7:8770"))
+	assert.Equal(t, "10.0.100.7:8080", galaxiaAt("", "10.0.100.7:8770"))
+	assert.Equal(t, "10.0.100.5:8080", galaxiaAt("", ""))
+}
+
+func TestFieldCableIsNotGuessed(t *testing.T) {
+	facts := readyFacts("normal")
+	field, internet := facts.adapters[0], dsctl.Adapter{Name: "Ethernet", Index: 4, Cable: true, Plugged: true,
+		Addresses: []string{"10.10.3.7/20"}}
+	pick := func(adapters ...dsctl.Adapter) string {
+		facts.adapters = adapters
+		cable, err := facts.fieldCable(facts.onTheField)
+		if err != nil {
+			return err.Error()
+		}
+		return cable.Name
+	}
+	assert.Equal(t, "Ethernet 6", pick(internet, field))
+	assert.Equal(t, "Ethernet", pick(internet))
+	assert.Contains(t, pick(), "no network cable")
+	other := field
+	other.Name = "Ethernet 9"
+	assert.Contains(t, pick(field, other), "cannot tell which one goes to the field")
+	field.Addresses, other.Addresses = nil, []string{"169.254.8.9/16"}
+	assert.Contains(t, pick(field, other), "cannot tell which one goes to the field")
+}
+
+func TestRobotIsAskedLessOften(t *testing.T) {
+	assert.Equal(t, 4*time.Second, robotProbe{}.pause())
+	assert.Equal(t, 4*time.Second, robotProbe{computer: true, same: 11}.pause())
+	assert.Equal(t, 15*time.Second, robotProbe{same: 12}.pause())
+	assert.Equal(t, 15*time.Second, robotProbe{computer: true, program: true}.pause())
+}
+
+func TestFirstStartOffersTheStationItIsPluggedInAt(t *testing.T) {
+	facts := readyFacts("fms")
+	facts.settings.StationUnchosen = true
+	facts.adapters[0].Addresses = []string{"10.16.90.103/24"}
+	result := checkReadiness(facts)
+	assert.Equal(t, "station", result.Next)
+	assert.Equal(t, "station-B2", result.Checks[0].Fix)
+	assert.Contains(t, result.Checks[0].Detail, "plugged in at Blue 2 (team 1690)")
+	assert.Contains(t, result.Checks[0].Detail, "act for Red 1")
+	for _, check := range result.Checks {
+		if check.Id == "address" {
+			assert.Equal(t, fieldctl.CheckWait, check.State, "it is not wrong before a station is chosen")
+		}
+	}
 }
 
 func TestFirstStartAsksForTheStation(t *testing.T) {

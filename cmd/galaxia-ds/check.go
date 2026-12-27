@@ -52,6 +52,17 @@ type robotProbe struct {
 	// Its computer answers, and a robot program serves its values.
 	computer, program bool
 	at                time.Time
+	// How many times in a row it has answered the same.
+	same int
+}
+
+// pause is how long to leave the robot alone. One that has just been switched on is seen within seconds; one that
+// runs, or that has been the same for a minute, is asked every quarter of a minute.
+func (probe robotProbe) pause() time.Duration {
+	if probe.program || probe.same >= 12 {
+		return 15 * time.Second
+	}
+	return 4 * time.Second
 }
 
 // The fixes a press on a check's button makes.
@@ -137,6 +148,9 @@ func stationName(station string) string {
 
 // stationPort is the switch port of the station, in words.
 func (facts checkFacts) stationPort() string {
+	if facts.settings.StationUnchosen {
+		return "its station's port of the field switch"
+	}
 	if state := facts.field.State; state != nil {
 		role := map[string]string{"R": "red", "B": "blue"}[facts.settings.Station[:1]] + facts.settings.Station[1:]
 		if port := state.StationPorts[role]; port > 0 {
@@ -169,15 +183,14 @@ func checkReadiness(facts checkFacts) readiness {
 		checks = append(checks, check)
 		return blocked || check.State != fieldctl.CheckOk
 	}
-	if facts.settings.StationUnchosen {
-		add(&fieldctl.Check{Id: "station", Title: "Station", State: fieldctl.CheckWarn,
-			Detail: "Choose the station this computer plays at, below. Until then its stop buttons act for " +
-				stationName(facts.settings.Station) + "."},
-			false)
-	}
 	blocked := false
+	if facts.settings.StationUnchosen {
+		add(facts.checkStation(), false)
+		// What a station's port and team should be cannot be said before the station.
+		blocked = facts.mode() != nil && facts.mode().UsesFms
+	}
 	if !facts.fieldHere {
-		blocked = add(facts.checkCable(), blocked)
+		blocked = add(facts.checkCable(), false) || blocked
 		blocked = add(facts.checkAddress(), blocked)
 	}
 	// A field app that answers is seen to, whatever the cable and the address are like.
@@ -207,6 +220,30 @@ func checkReadiness(facts checkFacts) readiness {
 		}
 	}
 	return result
+}
+
+// checkStation asks for the station on a first start, and offers the one whose team's network this computer is on.
+func (facts checkFacts) checkStation() *fieldctl.Check {
+	check := &fieldctl.Check{Id: "station", Title: "Station", State: fieldctl.CheckWarn,
+		Detail: "Choose the station this computer plays at, below. Until then its stop buttons act for " +
+			stationName(facts.settings.Station) + "."}
+	if mode := facts.mode(); mode == nil || !mode.UsesFms {
+		return check
+	}
+	for _, cable := range facts.cables() {
+		for _, address := range cable.Addresses {
+			team := teamOf(address, facts.fieldNetwork())
+			for _, health := range facts.field.State.Health {
+				if team > 0 && health.Team == team {
+					check.Detail = fmt.Sprintf("This computer is plugged in at %s (team %d). Until a station is chosen, "+
+						"its stop buttons act for %s.", stationName(health.Station), team, stationName(facts.settings.Station))
+					check.Fix, check.FixLabel = fixStation+health.Station, "This is "+stationName(health.Station)
+					return check
+				}
+			}
+		}
+	}
+	return check
 }
 
 func (facts checkFacts) checkCable() *fieldctl.Check {
@@ -541,14 +578,15 @@ func (a *app) checkFacts(ctx context.Context) checkFacts {
 		facts.fieldHere = host == "localhost" || ip != nil && ip.IsLoopback() || hasLocalAddress(host)
 	}
 	if team := facts.team(); team > 0 && !(facts.field.State != nil && facts.field.State.Simulated) {
-		// A robot that is all there is asked less often.
-		every := 4 * time.Second
-		if facts.robot.program {
-			every = 15 * time.Second
-		}
-		if facts.robot.team != team || time.Since(facts.robot.at) > every {
+		health := facts.health(facts.settings.Station)
+		// While Galaxia hears that the robot runs, there is nothing to ask it, least of all in a match.
+		heard := facts.mode().UsesFms && health != nil && health.RobotLinked
+		if last := facts.robot; !heard && (last.team != team || time.Since(last.at) > last.pause()) {
 			facts.robot = probeRobot(ctx, teamNetwork(team)+"2")
 			facts.robot.team = team
+			if last.team == team && last.computer == facts.robot.computer && last.program == facts.robot.program {
+				facts.robot.same = last.same + 1
+			}
 			a.mutex.Lock()
 			a.robot = facts.robot
 			a.mutex.Unlock()
@@ -620,18 +658,11 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 			dsctl.DriverStationNames(facts.driverStation.Path)...)
 		return err
 	}
-	cables := facts.cables()
-	if len(cables) == 0 {
-		return errors.New("no network cable has a link on this computer")
-	}
-	cable := cables[0]
 	switch fix {
 	case fixAutoAddress:
-		for _, candidate := range cables {
-			if candidate.Fixed {
-				cable = candidate
-				break
-			}
+		cable, err := facts.fieldCable(func(cable dsctl.Adapter) bool { return cable.Fixed && facts.onTheField(cable) })
+		if err != nil {
+			return err
 		}
 		if cable.Fixed && len(cable.Addresses) > 0 {
 			// Kept first: what was typed in by hand must not be lost.
@@ -652,7 +683,7 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 		if saved == nil {
 			return errors.New("no fixed address is kept")
 		}
-		for _, candidate := range cables {
+		for _, candidate := range facts.cables() {
 			if candidate.Name == saved.Adapter {
 				return waitForAdapter(ctx, candidate.Index, dsctl.SetFixedAddress(candidate, *saved),
 					func(now dsctl.Adapter) bool { return hasAll(now.Addresses, saved.Addresses) })
@@ -660,6 +691,10 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 		}
 		return fmt.Errorf("the adapter %s, which had the fixed address, has no cable now", saved.Adapter)
 	case fixRobotAddress:
+		cable, err := facts.fieldCable(facts.onTheField)
+		if err != nil {
+			return err
+		}
 		address, err := freeRobotAddress(ctx, facts.team(), cable.Addresses, answersPing)
 		if err != nil {
 			return err
@@ -670,20 +705,72 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 	return fmt.Errorf("there is no fix %q", fix)
 }
 
-// mayChangeAddress keeps this computer's address as it is while the field says that a match runs, or answers but does
-// not say: the driver station would lose its robot. A field that does not answer at all does not refuse it, as an
-// update does (interruptible), because a wrong address is often why it does not.
+// mayChangeAddress keeps this computer's address as it is while a match may be running: the driver station would lose
+// its robot. A field app that answers says so. One that does not answer may only be closed, so Galaxia is tried
+// then: a computer that reaches it has an address that works, and no reason to change it. When neither can be
+// reached, the address may be what is wrong, and Galaxia enables no robot over a network it is not on.
 func (a *app) mayChangeAddress(ctx context.Context) error {
 	a.mutex.Lock()
-	found := a.field.Found
+	found, fieldAddress, fms := a.field.Found, a.field.Address, a.lastFms
 	a.mutex.Unlock()
-	if !found {
+	if found {
+		if err := a.interruptible(ctx); err != nil {
+			return fmt.Errorf("the address was not changed: %w", err)
+		}
 		return nil
 	}
-	if err := a.interruptible(ctx); err != nil {
-		return fmt.Errorf("the address was not changed: %w", err)
+	if address := galaxiaAt(fms, fieldAddress); reaches(ctx, address) {
+		return fmt.Errorf("the address was not changed: this computer reaches Galaxia at %s, so its address works, and "+
+			"a match may be running. Only the field app does not answer: start it on the field computer", address)
 	}
 	return nil
+}
+
+// galaxiaAt is where Galaxia is: where the field app last said, or else on the field computer.
+func galaxiaAt(fms, fieldAddress string) string {
+	if parsed, err := url.Parse(fms); err == nil && parsed.Hostname() != "" {
+		return net.JoinHostPort(parsed.Hostname(), nonEmpty(parsed.Port(), "80"))
+	}
+	host, _, err := net.SplitHostPort(nonEmpty(fieldAddress, defaultFieldAddress))
+	if err != nil {
+		return ""
+	}
+	return net.JoinHostPort(host, "8080")
+}
+
+func reaches(ctx context.Context, address string) bool {
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", address)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+// fieldCable is the adapter to change: the only one with a cable, or of several the only one that is right by fits.
+// It guesses nothing, since another cable may be this computer's way to the internet.
+func (facts checkFacts) fieldCable(fits func(dsctl.Adapter) bool) (dsctl.Adapter, error) {
+	cables := facts.cables()
+	if len(cables) == 0 {
+		return dsctl.Adapter{}, errors.New("no network cable has a link on this computer")
+	}
+	if len(cables) == 1 {
+		return cables[0], nil
+	}
+	fitting := slices.DeleteFunc(slices.Clone(cables), func(cable dsctl.Adapter) bool { return !fits(cable) })
+	if len(fitting) != 1 {
+		return dsctl.Adapter{}, errors.New("this computer has several network cables, and the app cannot tell which " +
+			"one goes to the field: take the others out, and press again")
+	}
+	return fitting[0], nil
+}
+
+// onTheField says whether an adapter has an address of the field's network or of a team's.
+func (facts checkFacts) onTheField(cable dsctl.Adapter) bool {
+	return slices.ContainsFunc(cable.Addresses, func(address string) bool {
+		return strings.HasPrefix(address, facts.fieldNetwork()) || teamOf(address, facts.fieldNetwork()) > 0
+	})
 }
 
 func hasAll(have, want []string) bool {

@@ -19,7 +19,14 @@ func (real *RealHardware) AdapterStates() []AdapterState {
 	var states []AdapterState
 	for _, iface := range interfaces {
 		if iface.Flags&net.FlagLoopback == 0 {
-			states = append(states, AdapterState{Name: iface.Name, Plugged: iface.Flags&net.FlagRunning != 0})
+			state := AdapterState{Name: iface.Name, Plugged: iface.Flags&net.FlagRunning != 0}
+			addresses, _ := iface.Addrs()
+			for _, address := range addresses {
+				if network, ok := address.(*net.IPNet); ok && network.IP.To4() != nil {
+					state.Addresses = append(state.Addresses, network.String())
+				}
+			}
+			states = append(states, state)
 		}
 	}
 	return states
@@ -58,7 +65,8 @@ func (real *RealHardware) FieldAppAt(ctx context.Context, host string) (string, 
 }
 
 // SimulatedFaults are the faults the pretend field can start with, each one somebody has met on the real field.
-var SimulatedFaults = []string{"cable", "adapter", "address", "switch-address", "vlans", "radio", "second-app"}
+var SimulatedFaults = []string{"cable", "adapter", "address", "other-network", "switch-address", "vlans", "radio",
+	"second-app", "other-vlan"}
 
 const (
 	simulatedOtherAdapter  = "Ethernet 7"
@@ -78,8 +86,13 @@ func (sim *SimulatedHardware) SetFault(fault string) error {
 		sim.Profile.Adapter = "Ethernet 6"
 	case "address":
 		sim.addresses = []string{"169.254.31.7/16"}
+	case "other-network":
+		sim.addresses = []string{"192.168.1.30/24"}
 	case "switch-address":
 		sim.Profile.Switch.Address = "192.168.2.10"
+	case "other-vlan":
+		// David's switch on 2026-12-24: the school's internet on ports 22 and 23, in a VLAN set by hand.
+		sim.otherVlans = map[int]int{22: 900, 23: 900}
 	case "vlans":
 		for _, id := range sim.Profile.ModeIds() {
 			if switchBehind(sim.Profile, sim.radioMode, id) {
@@ -104,8 +117,8 @@ func (sim *SimulatedHardware) connected() bool {
 		return false
 	case "adapter":
 		return sim.Profile.Adapter == simulatedOtherAdapter
-	case "address":
-		return !strings.HasPrefix(sim.addresses[0], "169.254.")
+	case "address", "other-network":
+		return !strings.HasPrefix(sim.addresses[0], "169.254.") && !strings.HasPrefix(sim.addresses[0], "192.168.1.")
 	}
 	return true
 }
@@ -133,7 +146,7 @@ func (sim *SimulatedHardware) AdapterStates() []AdapterState {
 	case "adapter":
 		return []AdapterState{{Name: simulatedOtherAdapter, Plugged: true}, {Name: "Wi-Fi", Plugged: true}}
 	}
-	return []AdapterState{{Name: nonEmpty(sim.Profile.Adapter, "Ethernet"), Plugged: true},
+	return []AdapterState{{Name: nonEmpty(sim.Profile.Adapter, "Ethernet"), Plugged: true, Addresses: sim.addresses},
 		{Name: "Wi-Fi", Plugged: true}}
 }
 

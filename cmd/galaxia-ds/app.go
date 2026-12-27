@@ -51,8 +51,10 @@ type app struct {
 	conflict string
 	// When the field app last answered, for the update's question whether a match may be running.
 	lastFound time.Time
-	updater   *update.Updater
-	key       stationKey
+	// Where Galaxia is, as the field app last said; see mayChangeAddress.
+	lastFms string
+	updater *update.Updater
+	key     stationKey
 	// Whether everything is ready to drive, and what the robot answered last; see check.go.
 	ready   readiness
 	robot   robotProbe
@@ -318,6 +320,7 @@ func (a *app) pollField(ctx context.Context) {
 	a.mutex.Lock()
 	if err == nil {
 		a.lastFound = time.Now()
+		a.lastFms = nonEmpty(state.Fms.DriverStationUrl, a.lastFms)
 		if a.settings.Field == "" {
 			a.answered = address
 		}

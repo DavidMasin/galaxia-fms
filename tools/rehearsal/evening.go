@@ -672,10 +672,11 @@ func (e *evening) byAddress() {
 		visitor := &phone{fms: e.fms, from: e.visitor, at: fmt.Sprintf("%s:%d", fieldAddress, fieldAppPort)}
 		return refuses(403, "", func() (object, error) { return visitor.get("/api/state") })()
 	})
+	// The switch is one that says nothing here, so the field only knows that it cannot tell what the computer is.
 	e.check("the driver station's computer cannot be kept out, since its stops go through the FMS", func() error {
 		err := e.setAccess(e.station, object{"things": object{fieldctl.ReachGalaxia: "blocked"}})
-		if err == nil {
-			return errors.New("it was allowed")
+		if err == nil || !strings.Contains(err.Error(), "cannot be kept out") {
+			return fmt.Errorf("the answer is %v", err)
 		}
 		return e.stopsLinked()
 	})
@@ -827,7 +828,7 @@ func (e *evening) firstMatch() {
 				return err
 			}
 			if next := fmt.Sprint(at(state, "ready", "next")); at(state, "ready", "ready") != false ||
-				!strings.HasPrefix(next, "robot-") {
+				next != "robot-computer" { // The access point says that the radio is there.
 				return fmt.Errorf("it says %v, and next comes %s", at(state, "ready", "title"), next)
 			}
 			return nil
@@ -1008,8 +1009,13 @@ func (e *evening) everyProgram() {
 		return errors.Join(e.camerasReport(since),
 			says(e.here(e.cameras, cameraPort), "/fms.json", e.matchName(), 5*time.Second, "match")())
 	})
-	e.check("the stream program follows the match", says(
-		e.here(e.cameras, streamPort), "/state.json", e.matchName(), 10*time.Second, "fms", "match", "match"))
+	e.check("the stream program hears the FMS, and shows the match", func() error {
+		stream := e.here(e.cameras, streamPort)
+		return errors.Join(
+			says(stream, "/state.json", true, 10*time.Second, "fms", "connected")(),
+			says(stream, "/state.json", e.matchName(), 10*time.Second, "fms", "match", "match")(),
+		)
+	})
 	e.check("the stops of the driver station's app are linked", e.stopsLinked)
 	e.check("the field app reads and changes the FMS", func() error {
 		page, err := e.admin.get("/api/v1/access")

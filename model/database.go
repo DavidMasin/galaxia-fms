@@ -184,7 +184,7 @@ func (database *Database) Backup(eventName, reason string) (string, error) {
 	filename := fmt.Sprintf(
 		"%s/%s_%s_%s.db",
 		backupsPath,
-		strings.Replace(eventName, " ", "_", -1),
+		strings.Map(fileNameRune, eventName),
 		time.Now().Format("20060102150405"),
 		reason,
 	)
@@ -205,6 +205,14 @@ func (database *Database) Backup(eventName, reason string) (string, error) {
 		return "", errors.Join(err, os.Remove(filename))
 	}
 	return filename, nil
+}
+
+// fileNameRune replaces what cannot be in the name of a file, here or on Windows. An event may be called "Finals 27/12".
+func fileNameRune(r rune) rune {
+	if r == ' ' || r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
+		return '_'
+	}
+	return r
 }
 
 // Takes a snapshot of Bolt database and writes it to the given writer.

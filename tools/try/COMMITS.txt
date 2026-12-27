@@ -2,13 +2,14 @@
 main 1dde554d, with these pull requests, all still open and not merged:
 - 188: 22627b7c Keep addresses, other websites and plain links from getting past the accounts
 - 195: 38030c85 Get stops to the robots at once, and fix the faults a hunt found
-- 197: 6c59e273 Make the move to the installed programs, updating and going back foolproof
-- 198: 0aa8a464 Close what was left of the gaps in stopping field devices safely
-- 190: 1a2c1c2f Choose which computers can open which
+- 197: efa705d7 Make the move to the installed programs, updating and going back foolproof
+- 198: d1507b1b Close what was left of the gaps in stopping field devices safely
+- 190: b2709fb0 Choose which computers can open which
 - 196: 62effeb4 Let each driver station in once, by its own key
-- 191: bc78f0f9 Show who can reach what on one page, and change it there
-- 189: f71bf9a1 Get from one match to the next with two presses
-- 193: 09917eae Say in both apps what is wrong and how to fix it
-- 192: a7525a89 Make the cameras and the live stream easier to run
+- 191: 66cc8cbe Show who can reach what on one page, and change it there (newer commits left out)
+- 189: a827ab09 Get from one match to the next with two presses
+- 193: 4ae2bb72 Say in both apps what is wrong and how to fix it
+- 192: b6c15268 Make the cameras and the live stream easier to run
 - 199: 4b6a0d40 Add a handbook for a field evening
-- 187: 8f72afc5 Make the iPhone app work first try
+- 187: d60776c5 Make the iPhone app work first try
+- 201: 238c18d4 Make the FMS pages fit a phone

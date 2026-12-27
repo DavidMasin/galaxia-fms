@@ -55,8 +55,6 @@ type apiAccess struct {
 	OpenReading    bool `json:"openReading"`
 	// The address of whoever asks, to find their own device in the list.
 	Address string `json:"address"`
-	// What this computer's clock shows. Whatever is given for a time ends by it, and without internet it may be wrong.
-	Clock string `json:"clock"`
 	// The permissions worth a column, in order.
 	Columns  []model.PermissionInfo `json:"columns"`
 	People   []apiAccessPerson      `json:"people"`
@@ -120,7 +118,7 @@ func (web *Web) accessView(r *http.Request, overview *fieldctl.AccessOverview) (
 	database := web.arena.Database
 	view := &apiAccess{
 		SignInRequired: web.authEnabled(), OpenReading: web.fieldInfo().OpenReading, Address: web.requestAddress(r),
-		Clock: time.Now().Format("January 2, 15:04"), People: []apiAccessPerson{}, Programs: []apiAccessProgram{}, Network: overview,
+		People: []apiAccessPerson{}, Programs: []apiAccessProgram{}, Network: overview,
 	}
 	for _, permission := range model.Permissions {
 		for _, column := range accessColumns {

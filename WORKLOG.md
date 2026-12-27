@@ -3831,7 +3831,9 @@ stopped by itself, went on by itself. Every repeat of a command now names its mo
 again a movement that it ended. This needs the devices' new programs (firmware 1.0.1); older ones do as before.
 
 **Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
-real boards.
+real boards, and
+the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
+Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
 
 ## 2026-12-27, night: Who can reach what
 
@@ -3891,6 +3893,10 @@ How it works and what it does not give: `docs/access.md`.
 matches never look at the key; no clock is needed, since these computers have no internet.
 **Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
 **Not checked:** Windows, David's computers, a station's port in FMS mode.
+
+**Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
+that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
+the simulated field app; the try had no computer to reach there.
 ## 2026-12-27, night: Fewer presses from one match to the next
 
 Walked through a practice session in the real pages as operator, scorer, referee, drive team and audience. A one-robot
@@ -3911,6 +3917,15 @@ presses. How it works: `docs/running-matches.md`.
 
 **Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
 **Not checked:** the real field, its access point and switch, real tablets and station screens.
+
+**Later the same night:** what happens when a tablet's Wi-Fi drops in a match, tried in Chromium through a proxy that
+goes silent. The tablet used to notice late, lose the presses, and come back as a second panel that had not committed.
+Now it notices within about five seconds, keeps score presses and new fouls, and sends each once when it is back in the
+same phase; otherwise it names them. The station screens say what the drive team waits for, and fit screens that are not
+1080 pixels high.
+
+**Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
+corrections and commits are never sent late.
 ## 2026-12-27, night: The apps say what is wrong and what to do
 
 The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
@@ -3971,22 +3986,6 @@ was gone through by reading and trying, and each bad moment now ends in words th
 - A code on a page opened as galaxiafms.local holds the address, as not every access point passes names on.
 
 **Not checked:** a real iPhone. Simulators do not ask about the local network and have no camera.
-real boards, and
-the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
-Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
-
-**Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
-that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
-the simulated field app; the try had no computer to reach there.
-
-**Later the same night:** what happens when a tablet's Wi-Fi drops in a match, tried in Chromium through a proxy that
-goes silent. The tablet used to notice late, lose the presses, and come back as a second panel that had not committed.
-Now it notices within about five seconds, keeps score presses and new fouls, and sends each once when it is back in the
-same phase; otherwise it names them. The station screens say what the drive team waits for, and fit screens that are not
-1080 pixels high.
-
-**Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
-corrections and commits are never sent late.
 
 ## 2026-12-27: More in the iPhone app
 
@@ -3999,3 +3998,14 @@ hidden where there is no such answer. A practice match is a test match, so its s
 bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
 not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
 **Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.
+## 2026-12-27: The FMS pages fit a phone
+
+Every page made from `base.html`, the panels and the displays were opened at 390 pixels with a full event. Match
+review, editing a result, the match logs, Teams and Displays reached past the side. Their rows are now small blocks on
+a phone, by CSS at the end of `static/css/galaxia.css`; only the three match log templates changed. The rows of one
+log, 18 columns, move in a window of their own instead. Fields no longer
+make an iPhone enlarge the page. A new wide table takes `.table-stack` (see the top of that file).
+
+**Decided:** where another pull request of the night changes the template, the CSS finds the table by its links
+(`:has`) instead of a new class. Displays are as they were, also on a phone, since the same pages hang on the TVs.
+**Checked:** 48 pages at 1440 pixels are the same as before, picture against picture. **Not checked:** a real iPhone.

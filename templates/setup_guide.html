@@ -1,0 +1,236 @@
+{{/*
+The guide for a new field: six steps in order. What is done shows by itself; setup_guide.js loads the page again when
+something changed, and setup_guide_bar.js brings people back here from the pages the steps lead to.
+*/}}
+{{define "title"}}Set up this field{{end}}
+
+{{define "guide_head"}}
+<summary>
+  <span class="guide-mark" aria-hidden="true">{{if eq .Step.State "done"}}<i class="bi bi-check-lg"></i>{{else}}{{.Number}}{{end}}</span>
+  <span class="guide-title">{{.Step.Title}}</span>
+  {{if .Step.Note}}<span class="guide-note">{{html .Step.Note}}</span>{{end}}
+  {{if eq .Step.State "done"}}<span class="badge text-bg-success">Done</span>
+  {{else if eq .Step.State "skipped"}}<span class="badge text-bg-secondary">Left out</span>
+  {{else if .Step.Next}}<span class="badge guide-next">Next</span>{{end}}
+  {{if ne .Step.State "done"}}<span class="guide-needs">{{.Step.Needs}}</span>{{end}}
+</summary>
+{{end}}
+
+{{define "guide_skip"}}
+{{if eq .State "open"}}
+<button type="button" class="btn btn-secondary guide-skip" data-step="{{.Id}}" data-skip="true">Not now</button>
+{{else if eq .State "skipped"}}
+<button type="button" class="btn btn-secondary guide-skip" data-step="{{.Id}}" data-skip="false">Put it back</button>
+{{end}}
+{{end}}
+
+{{define "body"}}
+<link href="/static/css/setup_guide.css" rel="stylesheet">
+<div class="guide" id="setupGuide">
+  <h3 class="mb-1">Set up this field</h3>
+  <p class="text-secondary">
+    {{.Done}} of {{len .Steps}} steps done. You can stop at any time and go on later.
+  </p>
+  <div id="messages" aria-live="polite"></div>
+  {{if .ErrorMessage}}<div class="alert alert-danger" role="alert">{{html .ErrorMessage}}</div>{{end}}
+  {{if .Message}}<div class="alert alert-success" role="status">{{html .Message}}</div>{{end}}
+  {{if not .Next}}
+  <div class="alert alert-success" role="status">
+    <b>{{html .Field.Name}} is set up.</b> Add more devices, invite the others, and open
+    <a class="alert-link" href="/match_play">Match play</a> for the first match with robots.
+  </div>
+  {{end}}
+
+  {{range $i, $step := .Steps}}
+  <details class="card guide-step" id="step-{{$step.Id}}" data-state="{{$step.State}}" {{if $step.Next}}open{{end}}>
+    {{template "guide_head" dict "Step" $step "Number" (add $i 1)}}
+    {{$main := "btn-secondary"}}{{if $step.Next}}{{$main = "btn-primary"}}{{end}}
+    <div class="guide-body">
+
+    {{if eq $step.Id "name"}}
+      <p>People see this name in the app and when they sign in. It tells your fields apart if you have more than one.</p>
+      {{if $.Admin}}
+      <form method="POST" action="/setup/guide/name" class="guide-actions">
+        <input type="text" name="name" class="form-control guide-input" maxlength="40" required
+          value="{{html $.Field.Name}}" aria-label="Name of this field">
+        <button type="submit" class="btn {{$main}}">Save the name</button>
+      </form>
+      <p class="small text-secondary mb-0 mt-3">
+        The name of the event, which the displays show, is in <a href="/setup/settings" data-guide="name">Settings</a>.
+      </p>
+      {{else if $.HasLogin}}
+      <p class="mb-0">An admin of the field does this.</p>
+      {{else}}
+      <p class="mb-0">Until the field has an owner, only its own computer can do this. Open
+        <code>http://localhost:8080/setup/guide</code> there, or make the owner's account here, which asks for the name
+        too.</p>
+      {{end}}
+
+    {{else if eq $step.Id "owner"}}
+      {{if eq $step.State "done"}}
+      <p>The field has an owner. Everybody else gets an account with a role of their own.</p>
+      {{if $.Admin}}<a class="btn btn-secondary" href="/setup/users" data-guide="owner">Accounts and invites</a>{{end}}
+      {{else if $.HasLogin}}
+      <p>The admin password from Settings works, but it does not say who used it. An account of your own with the admin
+        role does.</p>
+      <div class="guide-actions">
+        <a class="btn {{$main}}" href="/setup/users" data-guide="owner">Add an account</a>
+        {{template "guide_skip" $step}}
+      </div>
+      {{else if $.FieldComputer}}
+      <p>The owner is an admin: they can do everything on this field and add everybody else. The account is kept on this
+        computer and works without internet.</p>
+      <form method="POST" action="/setup/users">
+        <input type="hidden" name="from" value="guide">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label" for="ownerName">Your name</label>
+            <input type="text" name="name" id="ownerName" class="form-control" maxlength="60" autocomplete="name">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="ownerUsername">Username</label>
+            <input type="text" name="username" id="ownerUsername" class="form-control" required
+              pattern="[A-Za-z0-9._\-]{1,40}" title="Letters, digits, dots, dashes and underscores"
+              autocomplete="username" autocapitalize="none">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="ownerPassword">Password</label>
+            <input type="password" name="password" id="ownerPassword" class="form-control" minlength="8" required
+              autocomplete="new-password">
+            <div class="form-text">At least 8 characters.</div>
+          </div>
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" name="sign_in" id="ownerSignIn" checked>
+          <label class="form-check-label" for="ownerSignIn">Ask for a login to control the field</label>
+          <div class="form-text">Displays, results and cameras stay open to everybody on the network.</div>
+        </div>
+        <div class="guide-actions">
+          <button type="submit" class="btn {{$main}}">Make the account</button>
+          {{template "guide_skip" $step}}
+        </div>
+      </form>
+      {{else}}
+      <p>From this device it takes the setup code that the field's own computer shows. That proves you are at the field,
+        and not just on its Wi-Fi.</p>
+      <div class="guide-actions">
+        <a class="btn {{$main}}" href="/setup/users" data-guide="owner">Make the account with the code</a>
+        {{template "guide_skip" $step}}
+      </div>
+      {{end}}
+
+    {{else if eq $step.Id "app"}}
+      {{if not $.HasLogin}}
+      <p>The app signs in with an account, so make the owner's account first.</p>
+      {{template "guide_skip" $step}}
+      {{else}}
+      <div class="guide-phone">
+        <div class="guide-qr" data-link="{{html $.AppLink}}" role="img" aria-label="QR code that adds this field to the app">
+        </div>
+        <div>
+          <ol>
+            <li>Connect the phone to the field's Wi-Fi.</li>
+            <li>Open the Galaxia app and scan this code, or type the address <code>{{html $.Address}}</code>.</li>
+            {{if $.FieldCheck}}
+            <li>If you typed the address, compare the check code. The app must show
+              <code class="text-nowrap">{{$.FieldCheck}}</code>. If it shows another one, somebody else answers in this
+              field's name.</li>
+            {{end}}
+            <li>Sign in with your account. This step is then done by itself.</li>
+          </ol>
+          {{if $.FieldCheck}}
+          <p class="small text-secondary">
+            <i class="bi bi-lock"></i> The code also carries the field's HTTPS certificate, so the app signs in encrypted.
+          </p>
+          {{else}}
+          <p class="small text-secondary">
+            <i class="bi bi-unlock"></i> This version of Galaxia has no HTTPS: others on the same Wi-Fi may be able to
+            read what is sent, passwords too. Use a password you have nowhere else.
+          </p>
+          {{end}}
+          {{if ne $step.State "done"}}
+          <p><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Waiting for a phone to sign in</p>
+          {{end}}
+          <div class="guide-actions">
+            {{if $.Admin}}<a class="btn btn-secondary" href="/setup/users" data-guide="app">Invite the others</a>{{end}}
+            {{template "guide_skip" $step}}
+          </div>
+        </div>
+      </div>
+      {{end}}
+
+    {{else if eq $step.Id "device"}}
+      <p>A sensor, a button, a light or a display. A ready-made one has a parts list, a wiring picture and a program, so
+        that you only build it. Without parts at hand, take a simulated one and build the real one later.</p>
+      {{if $.Waiting}}
+      <div class="alert alert-warning">
+        {{$.Waiting}} {{if eq $.Waiting 1}}device is{{else}}devices are{{end}} connected and waiting to be let in.
+      </div>
+      {{end}}
+      {{if $.Technician}}
+      <div class="guide-actions">
+        {{if $.Waiting}}
+        <a class="btn {{$main}}" href="/setup/electronics#add" data-guide="device">Let it in</a>
+        <a class="btn btn-secondary" href="/setup/electronics#add//empty" data-guide="device">Choose a ready-made device</a>
+        {{else}}
+        <a class="btn {{$main}}" href="/setup/electronics#add//empty" data-guide="device">Choose a ready-made device</a>
+        {{end}}
+        <a class="btn btn-secondary" href="/setup/electronics#add//try" data-guide="device">Use a simulated one</a>
+        {{template "guide_skip" $step}}
+      </div>
+      {{else}}<p class="mb-0">An admin or technician of the field does this.</p>{{end}}
+
+    {{else if eq $step.Id "automation"}}
+      <p>For example, a horn at the start of the match. Automations belong to one game, and this field now plays
+        <b>{{html $.GameName}}</b>. To play another one, <a href="/setup/settings" data-guide="automation">change it</a>
+        first.</p>
+      {{if not $.Technician}}<p class="mb-0">An admin or technician of the field does this.</p>{{else}}
+      {{if $.Suggestions}}
+      <p class="mb-2">These fit what you have:</p>
+      <div class="guide-choices">
+        {{range $.Suggestions}}
+        <a href="{{html .Link}}" data-guide="automation"><b>{{html .Title}}</b><span>{{html .Device}}</span>
+          <span class="guide-choice-go">Set this up <i class="bi bi-chevron-right" aria-hidden="true"></i></span></a>
+        {{end}}
+      </div>
+      {{end}}
+      <div class="guide-actions">
+        <a class="btn {{if $.Suggestions}}btn-secondary{{else}}{{$main}}{{end}}" href="/setup/automation" data-guide="automation">See all of them</a>
+        {{template "guide_skip" $step}}
+      </div>
+      {{end}}
+
+    {{else}}
+      <p>The field plays a whole match: clock, lights, sounds, automations and moving parts. Every robot is bypassed, so
+        none is enabled.</p>
+      {{if $.Rehearsal}}
+      <div class="alert alert-warning">It is being played now. Watch the field.
+        <a class="alert-link" href="/field_control" data-guide="rehearsal">Field control</a> has the stop for moving
+        parts, and <a class="alert-link" href="/match_play" data-guide="rehearsal">Match play</a> the clock and Abort.
+      </div>
+      {{else if $.Operator}}
+      <div class="guide-actions">
+        <button type="button" class="btn {{$main}}" id="rehearse">Play it now</button>
+        <a class="btn btn-secondary" href="/field_control" data-guide="rehearsal">Open Field control</a>
+        {{template "guide_skip" $step}}
+      </div>
+      <p class="small text-secondary mb-0 mt-3">
+        {{if eq $step.State "done"}}Its result is still on Match play: discard it there before the first real match.
+        {{else}}Everybody has to be off the field. The step is done when the match has run to its end.{{end}}
+      </p>
+      {{else}}<p class="mb-0">An admin or operator of the field does this.</p>{{end}}
+    {{end}}
+    </div>
+  </details>
+  {{end}}
+
+  {{if and .Next (not .Field.Guide.Hidden)}}
+  <button type="button" class="btn btn-link px-0 mt-2" id="hideGuide">Do not remind me on the home page</button>
+  {{end}}
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/setup_guide.js"></script>
+{{end}}

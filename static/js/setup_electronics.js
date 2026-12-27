@@ -113,6 +113,13 @@ const Electronics = {
       Electronics.loadDetail(parts[1]);
     }
     if (parts[0] === "add" && (parts.length < 2 || parts[1] === "")) {
+      // Another page can choose what is being added: #add//empty.
+      if (parts[2]) {
+        Electronics.adding.how = parts[2];
+      }
+      if (Electronics.adding.how === "empty") {
+        Electronics.loadKits();
+      }
       Electronics.loadSerial();
     }
     Electronics.draw(true);

@@ -164,3 +164,30 @@ checks: [{ id: gate, name: Field gate, that: "inputs['box'].gate == 1", say: the
 		assert.True(t, station.Bypass, id)
 	}
 }
+
+// The guide for a new field counts a rehearsal that was played to its end, and no other match.
+func TestRehearsalPlayedToItsEnd(t *testing.T) {
+	arena := setupTestArena(t)
+	automate(t, arena, "")
+	rehearsed := func() bool {
+		info, err := arena.Database.GetFieldInfo()
+		require.Nil(t, err)
+		return info.Guide.Rehearsed
+	}
+	require.Nil(t, arena.StartRehearsal())
+	arena.Update()
+	assert.True(t, arena.Rehearsing())
+	require.Nil(t, arena.AbortMatch())
+	assert.False(t, arena.Rehearsing())
+	assert.False(t, rehearsed(), "it was aborted")
+
+	require.Nil(t, arena.ResetMatch())
+	require.Nil(t, arena.StartRehearsal())
+	arena.Update()
+	arena.MatchStartTime = time.Now().Add(-time.Hour)
+	for range 20 {
+		arena.Update()
+	}
+	require.Equal(t, PostMatch, arena.MatchState)
+	assert.True(t, rehearsed())
+}

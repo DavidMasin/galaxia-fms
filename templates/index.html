@@ -11,7 +11,20 @@ The home page: what the field is doing now, what comes next, and the pages used 
 {{if .NoAccounts}}
 <div class="alert alert-danger">
   Nobody has an account on this field yet, so everybody on its network can control it and change its settings.
-  <a href="/setup/users" class="alert-link">Make the first account</a>
+  {{if .Guide}}
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+    <a class="btn btn-primary" href="/setup/guide">Set up step by step</a>
+    <a href="/setup/users" class="alert-link">Only make the first account</a>
+  </div>
+  {{else}}
+  <a href="/setup/users" class="alert-link">Make the first account</a>.
+  {{end}}
+</div>
+{{else if .Guide}}
+<div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" id="homeGuide">
+  <span class="me-auto">Setting up this field: {{.Guide.Done}} of {{len .Guide.Steps}} steps done. Next:
+    {{.Guide.Next.Title}}.</span>
+  <a class="btn btn-secondary btn-sm" href="/setup/guide">Go on</a>
 </div>
 {{end}}
 <div class="home-columns">
@@ -25,7 +38,7 @@ The home page: what the field is doing now, what comes next, and the pages used 
     </div>
     <div id="homeAlliances"></div>
     <div class="d-flex flex-wrap align-items-center gap-3">
-      <a class="btn btn-primary btn-lg" href="/match_play">Open match play</a>
+      <a class="btn {{if and .NoAccounts .Guide}}btn-secondary{{else}}btn-primary{{end}} btn-lg" href="/match_play">Open match play</a>
       <span class="text-secondary" id="homeGame"></span>
     </div>
   </section>

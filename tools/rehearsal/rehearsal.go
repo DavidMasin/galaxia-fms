@@ -526,7 +526,7 @@ func (r *rehearsal) setUp() {
 
 	r.must("the driver stations look for the FMS", func() error {
 		for i, station := range []string{"R1", "R2", "R3", "B1", "B2"} {
-			robot, err := newRobot(rehearsalTeams[i])
+			robot, err := newRobot(rehearsalTeams[i], nil)
 			if err != nil {
 				return err
 			}
@@ -1410,14 +1410,5 @@ func (r *rehearsal) afterwards() {
 		}
 		return nil
 	})
-	r.check("the FMS wrote of no crash", func() error {
-		for _, line := range strings.Split(r.fms.output.String(), "\n") {
-			for _, bad := range []string{"panic", "DATA RACE", "fatal error"} {
-				if strings.Contains(line, bad) {
-					return errors.New(line)
-				}
-			}
-		}
-		return nil
-	})
+	r.check("the FMS wrote of no crash", r.fms.crashed)
 }

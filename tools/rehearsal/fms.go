@@ -47,9 +47,61 @@ type fms struct {
 	folder   string
 	httpPort int
 	mqttPort int
-	process  *exec.Cmd
-	exited   chan struct{}
-	output   *logBuffer
+	// The computer it runs on, which has the field's address, or nil for this one, where it answers on every address.
+	on *computer
+	program
+}
+
+// program is one that was started, and what it wrote.
+type program struct {
+	process *exec.Cmd
+	exited  chan struct{}
+	output  *logBuffer
+}
+
+func (p *program) run(command *exec.Cmd) error {
+	p.process = command
+	command.Stdout, command.Stderr = p.output, p.output
+	if err := command.Start(); err != nil {
+		return err
+	}
+	exited := make(chan struct{})
+	p.exited = exited
+	go func() {
+		_ = command.Wait()
+		close(exited)
+	}()
+	return nil
+}
+
+// kill ends the program at once, as a power cut does.
+func (p *program) kill() {
+	if p.process != nil && p.process.Process != nil {
+		_ = p.process.Process.Kill()
+		<-p.exited
+	}
+}
+
+// ended says that the program ended by itself, which none of them does.
+func (p *program) ended() error {
+	select {
+	case <-p.exited:
+		return fatal{fmt.Errorf("the program ended by itself:\n%s", p.output)}
+	default:
+		return nil
+	}
+}
+
+// crashed finds a crash in what the program wrote.
+func (p *program) crashed() error {
+	for _, line := range strings.Split(p.output.String(), "\n") {
+		for _, bad := range []string{"panic", "DATA RACE", "fatal error"} {
+			if strings.Contains(line, bad) {
+				return errors.New(line)
+			}
+		}
+	}
+	return nil
 }
 
 // logBuffer keeps what the FMS writes.
@@ -87,50 +139,65 @@ func buildFms(repository, folder string, race bool) (string, error) {
 
 // prepareFms makes a folder in which the program finds its pages, the rehearsal's game and an event with matches.
 func prepareFms(repository, binary, folder string) (*fms, error) {
+	if err := driverStationPortsFree(); err != nil {
+		return nil, err
+	}
+	httpPort, err := freePort()
+	if err != nil {
+		return nil, err
+	}
+	mqttPort, err := freePort()
+	if err != nil {
+		return nil, err
+	}
+	f := &fms{binary: binary, folder: folder, httpPort: httpPort, mqttPort: mqttPort, program: program{output: new(logBuffer)}}
+	if err = f.makeFolder(repository); err != nil {
+		return nil, err
+	}
+	return f, f.makeEvent(true)
+}
+
+func driverStationPortsFree() error {
 	for _, address := range []string{
 		fmt.Sprintf(":%d", driverStationTcpPort), fmt.Sprintf("127.0.0.1:%d", driverStationTcpPort),
 	} {
 		listener, err := net.Listen("tcp", address)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", errPortsTaken, err)
+			return fmt.Errorf("%w: %v", errPortsTaken, err)
 		}
 		listener.Close()
 	}
 	packets, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", driverStationUdpPort))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", errPortsTaken, err)
+		return fmt.Errorf("%w: %v", errPortsTaken, err)
 	}
 	packets.Close()
+	return nil
+}
 
+// makeFolder puts the program's pages and the rehearsal's game into its folder.
+func (f *fms) makeFolder(repository string) error {
 	for _, name := range []string{"static", "templates", "schedules"} {
-		source, target := filepath.Join(repository, name), filepath.Join(folder, name)
+		source, target := filepath.Join(repository, name), filepath.Join(f.folder, name)
 		if os.Symlink(source, target) != nil { // Windows allows links only to some.
 			if err := os.CopyFS(target, os.DirFS(source)); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
 	for _, id := range []string{rehearsalGame, otherGame} {
-		game := filepath.Join(folder, "games", id)
+		game := filepath.Join(f.folder, "games", id)
 		if err := os.MkdirAll(game, 0755); err != nil {
-			return nil, err
+			return err
 		}
 		definition := bytes.Replace(
 			gameYaml, []byte("\nid: rehearsal\nname: Rehearsal\n"), fmt.Appendf(nil, "\nid: %s\nname: %[1]s\n", id), 1,
 		)
 		if err := os.WriteFile(filepath.Join(game, "game.yaml"), definition, 0644); err != nil {
-			return nil, err
+			return err
 		}
 	}
-
-	f := &fms{binary: binary, folder: folder, output: new(logBuffer)}
-	if f.httpPort, err = freePort(); err != nil {
-		return nil, err
-	}
-	if f.mqttPort, err = freePort(); err != nil {
-		return nil, err
-	}
-	return f, f.makeEvent()
+	return nil
 }
 
 func freePort() (int, error) {
@@ -148,7 +215,7 @@ var rehearsalTeams = [6]int{9991, 9992, 9993, 9994, 9995, 9996}
 
 const rehearsalMatches = 8
 
-func (f *fms) makeEvent() error {
+func (f *fms) makeEvent(startGate bool) error {
 	db, err := model.OpenDatabase(filepath.Join(f.folder, "event.db"))
 	if err != nil {
 		return err
@@ -161,7 +228,7 @@ func (f *fms) makeEvent() error {
 	settings.Name, settings.GameId, settings.CountdownMode = "Rehearsal", rehearsalGame, model.CountdownGame
 	settings.TbaDownloadEnabled = false
 	settings.DeviceMqttPort, settings.DeviceMqttWsPort = f.mqttPort, 0
-	settings.StartGateEnabled = true
+	settings.StartGateEnabled = startGate
 	if err = db.UpdateEventSettings(settings); err != nil {
 		return err
 	}
@@ -185,46 +252,50 @@ func (f *fms) makeEvent() error {
 
 // start runs the program and waits until it answers.
 func (f *fms) start() error {
-	f.process = exec.Command(
-		f.binary, "-dev", "-no-window", "-port", fmt.Sprint(f.httpPort), "-db", filepath.Join(f.folder, "event.db"),
-	)
-	f.process.Dir = f.folder
-	f.process.Stdout, f.process.Stderr = f.output, f.output
-	if err := f.process.Start(); err != nil {
+	arguments := []string{"-no-window", "-port", fmt.Sprint(f.httpPort), "-db", filepath.Join(f.folder, "event.db")}
+	var command *exec.Cmd
+	if f.on != nil {
+		command = f.on.command(f.binary, arguments...)
+	} else {
+		command = exec.Command(f.binary, append(arguments, "-dev")...)
+	}
+	command.Dir = f.folder
+	if err := f.run(command); err != nil {
 		return err
 	}
-	exited, process := make(chan struct{}), f.process
-	f.exited = exited
-	go func() {
-		_ = process.Wait()
-		close(exited)
-	}()
 	return within(20*time.Second, func() error {
-		select {
-		case <-exited:
-			return fatal{fmt.Errorf("the FMS ended by itself:\n%s", f.output)}
-		default:
+		if err := f.ended(); err != nil {
+			return err
 		}
-		_, err := (&phone{fms: f}).get("/api/v1/health")
+		_, err := (&phone{fms: f, from: f.on}).get("/api/v1/health")
 		return err
 	})
 }
 
-// kill ends the program at once, as a power cut does.
-func (f *fms) kill() {
-	if f.process != nil && f.process.Process != nil {
-		_ = f.process.Process.Kill()
-		<-f.exited
-	}
-}
-
-func (f *fms) address() string { return fmt.Sprintf("127.0.0.1:%d", f.httpPort) }
+func (f *fms) address() string { return fmt.Sprintf("%s:%d", f.on.fms(), f.httpPort) }
 
 // phone is somebody who uses the app's API, signed in once it has a token.
 type phone struct {
 	fms   *fms
 	who   string
 	token string
+	from  *computer // Which computer it is, or nil for this one.
+	at    string    // Another program's address that it asks instead of the FMS's.
+	site  string    // The site whose page asks, as a browser names it, or "" for a program.
+}
+
+func (p *phone) address() string {
+	if p.at != "" {
+		return p.at
+	}
+	return p.fms.address()
+}
+
+func (p *phone) client() *http.Client {
+	if p.from != nil {
+		return p.from.client
+	}
+	return client
 }
 
 type object = map[string]any
@@ -253,15 +324,18 @@ func (p *phone) send(method, path string, body any) (object, error) {
 			return nil, err
 		}
 	}
-	request, err := http.NewRequest(method, "http://"+p.fms.address()+path, bytes.NewReader(data))
+	request, err := http.NewRequest(method, "http://"+p.address()+path, bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/json")
+	if p.site != "" {
+		request.Header.Set("Origin", p.site)
+	}
 	if p.token != "" {
 		request.Header.Set("Authorization", "Bearer "+p.token)
 	}
-	response, err := client.Do(request)
+	response, err := p.client().Do(request)
 	if err != nil {
 		return nil, err
 	}
@@ -289,13 +363,13 @@ func (p *phone) send(method, path string, body any) (object, error) {
 
 // submit sends a page's form. A page that refuses one shows itself again and says why in it, so ask afterwards.
 func (p *phone) submit(path string, form url.Values) error {
-	request, err := http.NewRequest("POST", "http://"+p.fms.address()+path, strings.NewReader(form.Encode()))
+	request, err := http.NewRequest("POST", "http://"+p.address()+path, strings.NewReader(form.Encode()))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Authorization", "Bearer "+p.token)
-	response, err := client.Do(request)
+	response, err := p.client().Do(request)
 	if err != nil {
 		return err
 	}
@@ -312,7 +386,11 @@ func (p *phone) listen(path string, message func(kind string, data json.RawMessa
 	if p.token != "" {
 		header.Set("Authorization", "Bearer "+p.token)
 	}
-	connection, response, err := websocket.DefaultDialer.Dial("ws://"+p.fms.address()+path, header)
+	dialer := *websocket.DefaultDialer
+	if p.from != nil {
+		dialer.Proxy, dialer.NetDialContext = nil, p.from.dial
+	}
+	connection, response, err := dialer.Dial("ws://"+p.address()+path, header)
 	if err != nil {
 		if response != nil {
 			return nil, nil, &refused{response.StatusCode, err.Error()}

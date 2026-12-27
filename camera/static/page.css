@@ -190,6 +190,7 @@ input[type=range] { flex: 1; padding: 0; border: 0; background: none; accent-col
 .player .controls { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
 .player .marks { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; }
 .player .marks button { font-size: 13px; padding: 4px 10px; font-weight: 500; }
+#recordings .broken { color: var(--amber); } .player .marks .broken { border-color: var(--amber); }
 .player .marks .foul { border-color: var(--amber); } .player .marks .phase { background: var(--line); }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 20px; width: min(520px, 92vw); }

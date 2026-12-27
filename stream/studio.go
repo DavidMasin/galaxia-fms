@@ -214,10 +214,15 @@ func (studio *Studio) SetConfig(config Config) error {
 func (studio *Studio) applyConfig() {
 	studio.lock.Lock()
 	config := studio.config
-	fms := config.Fms.Address
-	if fms == "" && studio.match != nil {
-		if address, err := webAddress(studio.match.Address, "8080"); studio.match.Address != "" && err == nil {
-			fms = address
+	fms, relay := config.Fms.Address, ""
+	if studio.match != nil && studio.match.Address != "" {
+		if address, err := webAddress(studio.match.Address, "8080"); err == nil {
+			if fms == "" {
+				fms = address
+			}
+			if fms == address {
+				relay = studio.receiver.address + "/fms/events"
+			}
 		}
 	}
 	// With somebody's own scenes open in OBS there is nothing of ours to record.
@@ -240,7 +245,7 @@ func (studio *Studio) applyConfig() {
 	}
 	robot := config.Robot
 	studio.lock.Unlock()
-	studio.fms.setAddress(fms)
+	studio.fms.setAddress(fms, relay)
 	studio.robot.configure(robot)
 	studio.director.Configure(settings)
 }
@@ -705,6 +710,7 @@ func (studio *Studio) checks() []check {
 	status := studio.director.Status()
 	tiles, robotThere, robotProblem := studio.robot.readings()
 	fms, fmsThere := studio.fms.state()
+	wantsSignIn := studio.fms.wantsSignIn()
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
 	checks := []check{}
@@ -719,7 +725,11 @@ func (studio *Studio) checks() []check {
 	if studio.obsThere {
 		open = "open-obs"
 	}
-	add(status.Connected, "bad", "OBS is connected.", "OBS is not connected.", open)
+	noObs := "OBS is not connected."
+	if !studio.obsThere {
+		noObs = "OBS Studio is not installed on this computer."
+	}
+	add(status.Connected, "bad", "OBS is connected.", noObs, open)
 	if status.Connected {
 		add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet.", "set-up")
 		add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
@@ -748,13 +758,29 @@ func (studio *Studio) checks() []check {
 			strings.Join(dark, ", ")), "cameras"})
 	case live == 1:
 		checks = append(checks, check{State: "good", Text: "The camera is live."})
+	case live == 2:
+		checks = append(checks, check{State: "good", Text: "Both cameras are live."})
 	default:
 		checks = append(checks, check{State: "good", Text: fmt.Sprintf("All %d cameras are live.", live)})
 	}
 	if len(off) > 0 {
 		checks = append(checks, check{State: "note", Text: "Kept off the stream: " + strings.Join(off, ", ") + "."})
 	}
-	add(fmsThere, "note", "The FMS answers at "+fms+".", "No FMS at "+fms+". Without it there is no match on the picture.", "")
+	noFms := "No FMS at " + fms + ". Without it there is no match on the picture."
+	switch {
+	case !wantsSignIn:
+	case studio.match != nil && studio.match.Connected:
+		noFms = "The FMS wants a sign-in, and the camera program does not pass its events on. Update the camera program, " +
+			"or no scene and no chapter follows the match."
+	default:
+		noFms = "The FMS wants a sign-in. Make an API token in it (Setup, Users) and give it to the camera program " +
+			"with -fms-token."
+	}
+	add(fmsThere, "note", "The FMS answers at "+fms+".", noFms, "")
+	if wantsSignIn && studio.config.Fms.Show == MatchFms {
+		checks = append(checks, check{State: "note",
+			Text: "The FMS shows its display only after a sign-in, so viewers see the score strip in its place."})
+	}
 	switch {
 	case !studio.config.Robot.Show || studio.config.Robot.Address == "" || len(tiles) == 0:
 		// Nobody has asked for the robot's values.

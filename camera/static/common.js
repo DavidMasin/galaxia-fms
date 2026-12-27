@@ -50,6 +50,34 @@ export function repeat(work) {
 export const clock = at => new Date(at).toLocaleTimeString("en-GB");
 export const minutes = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
+// When a recording has no film of a camera, though it has some: [from, to] in seconds. A film can only begin at a whole
+// picture, and each ends a little after its camera's last one, so seconds between them are nothing.
+export function gaps(recording, name) {
+  const films = recording.cameras.filter(camera => camera.name === name && camera.file).sort((a, b) => a.starts_at - b.starts_at);
+  const found = [];
+  let until = 0;
+  for (const { starts_at: starts, seconds } of films) {
+    if (starts - until > 3) found.push([until, starts]);
+    until = Math.max(until, starts + seconds);
+  }
+  if (films.length && recording.seconds - until > 3) found.push([until, recording.seconds]);
+  return found;
+}
+
+export function gapWords(recording, [from, to]) {
+  if (from <= 0) return `No film before ${minutes(to)}`;
+  if (to >= recording.seconds) return `No film after ${minutes(from)}`;
+  return `No film from ${minutes(from)} to ${minutes(to)}`;
+}
+
+// What to say in a camera's place while it has no film: why there is none at all, or when there is some again.
+export function noFilm(recording, name, at) {
+  const problems = recording.cameras.filter(camera => camera.name === name).map(camera => camera.problem).filter(Boolean);
+  const gap = gaps(recording, name).find(([from, to]) => at >= from - 1 && at <= to + 1);
+  if (gap) problems.unshift(`${gapWords(recording, gap)}: nothing came from this camera.`);
+  return problems.join(" ") || "No pictures here";
+}
+
 export const kept = {
   get(key, otherwise) {
     try { return JSON.parse(localStorage.getItem("cameras." + key)) ?? otherwise; } catch { return otherwise; }

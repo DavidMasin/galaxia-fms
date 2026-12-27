@@ -334,6 +334,8 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			receiver.Practice.show(&state)
 		}
 		answerJson(w, http.StatusOK, state)
+	case r.URL.Path == "/fms/events" && receiver.Fms != nil && ip.IsLoopback():
+		receiver.Fms.passEvents(w, r)
 	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
 		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":

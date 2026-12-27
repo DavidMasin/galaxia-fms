@@ -23,8 +23,8 @@ All computers have to be on the field's network (`10.0.100.x`).
    ![The camera setup page with two cameras to choose from](images/choose.jpg)
 
    The box at the top always says the one thing to do next. The cameras show what they see and are ticked already; take the tick
-   away from one that should not be used, and press the button under them. A laptop's own camera is neither ticked nor
-   turned on by itself: press its black picture to see what it sees.
+   away from one that should not be used, and press the button under them. On a laptop none is ticked or turned on by
+   itself, as one of them looks at who sits there: press a black picture to see what that camera sees.
 4. On the driver station PC, the cameras page <http://localhost:8791> now says that this computer wants to send pictures.
    Compare the code with the large one on the camera computer and press **Let it in**. That is needed once for each computer.
 5. A few seconds later the camera computer says **Everything works**, and the cameras show on the driver station PC.
@@ -257,7 +257,8 @@ Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** f
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
 of the read-only role in it (Setup, Accounts) and give it with `-fms-token`. These options go after
-`receive`.
+`receive`. The live stream program on the same computer gets the match's events through this program then, and never the
+token.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
 recorded. It is told names and times only. The videos can be seen only on the driver station PC, also when others may

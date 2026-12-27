@@ -84,6 +84,37 @@ test("a camera that drops out is shown as off, and comes back by itself", async 
   await expect(page).toHaveTitle("Field cameras");
 });
 
+test("a recording says when a camera was away, and has its films from before and after", async ({ cameras: page }) => {
+  test.setTimeout(120_000);
+  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
+  await page.waitForTimeout(4000);
+  await stack.pullThePlug();
+  await expect(tile(page, DROPS).locator(".off")).toBeVisible();
+  stack.plugIn();
+  await expectLive(page, DROPS);
+  await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: "Stop recording" }).click();
+  await page.locator("#views [data-view=recordings]").click();
+  const recordings = page.locator("#recordings"), entry = recordings.locator(".list button").first();
+  await expect(entry).toContainText(`${ALL.length} cameras`, { timeout: 20_000 });
+  await expect(entry.locator(".broken")).toHaveText(`Not whole: ${DROPS}`);
+  await entry.click();
+  const away = recordings.locator(".marks .broken");
+  await expect(away).toHaveText(new RegExp(`^${DROPS}: No film from \\d:\\d\\d to \\d:\\d\\d$`));
+  const figure = recordings.locator("figure").filter({ hasText: DROPS });
+  await expect(figure.getByRole("link")).toHaveText(["Save film 1", "Save film 2"]);
+  await expect(figure.locator(".gap")).toBeHidden();
+  const [from, to] = (await away.textContent()).match(/\d:\d\d/g).map(time => Number(time[0]) * 60 + Number(time.slice(2)));
+  await recordings.getByRole("slider").fill(String((from + to) / 2));
+  await expect(figure.locator(".gap")).toHaveText(/^No film from \d:\d\d to \d:\d\d: nothing came from this camera\.$/);
+  await away.click();
+  await expect(figure.locator(".gap")).toBeHidden();
+  await recordings.getByRole("button", { name: "Delete" }).click();
+  await page.locator("#dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(recordings).toContainText("No recordings yet");
+});
+
 test("a camera that falls behind is marked late, and the healthy ones beside it are not", async ({ cameras: page }) => {
   test.skip(process.platform === "win32", "the slow computer's ffmpeg is a shell script");
   // Some of what is to be seen lasts only two or three seconds. So the page is looked at ten times a second, all along,

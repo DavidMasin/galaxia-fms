@@ -60,3 +60,8 @@ func TestPlainDisk(t *testing.T) {
 	assert.Contains(t, plainDisk(&fs.PathError{Op: "mkdir", Path: "x", Err: fs.ErrPermission}), "does not let")
 	assert.Equal(t, "strange", plainDisk(errors.New("strange")))
 }
+
+// Only that the computer can be asked, on Windows too: whether it is a laptop is for it to say.
+func TestAsksForABattery(t *testing.T) {
+	t.Logf("a battery: %t", hasBattery())
+}

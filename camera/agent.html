@@ -130,8 +130,9 @@ const words = {live: "Sending", starting: "Starting", unplugged: "Not plugged in
   error: "Not working"};
 const cards = new Map();
 const chosen = new Map(); // What is ticked before the first set-up.
-// A laptop's own camera looks at who sits there: it is neither ticked nor turned on without being asked.
-const isBuiltIn = (camera) => /integrated|built-?in|internal|facetime|camera (front|rear)|\bir camera/i.test(camera.device);
+// A laptop's own camera looks at who sits there: it is neither ticked nor turned on without being asked. Many are called
+// something like "HD Webcam", so on a laptop no camera at the computer itself is.
+const mayBeBuiltIn = (camera) => state.laptop && camera.kind === "usb" || /integrated|built-?in|internal|facetime|camera (front|rear)|\bir camera/i.test(camera.device);
 let looking = Promise.resolve(); // The first pictures come one after the other.
 let state = null, stopped = false;
 
@@ -232,8 +233,8 @@ function show() {
     card.problem.textContent = !camera.on || waits ? "" : camera.problem || (camera.lock_problem ?
       "Its exposure and focus are not locked: " + camera.lock_problem + ". Unlock and lock them to try again." : "");
     card.ticked.hidden = state.set_up;
-    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on || !isBuiltIn(camera));
-    if (!state.set_up && !card.shown && !isBuiltIn(camera)) {
+    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on || !mayBeBuiltIn(camera));
+    if (!state.set_up && !card.shown && !mayBeBuiltIn(camera)) {
       card.shown = true;
       looking = looking.then(() => look(card, camera.name));
     }
@@ -299,9 +300,11 @@ function showNext() {
     if (state.receive && state.health.firewall_closed) return {now: 1, look: "bad", title: "Let the other computers' cameras in",
       text: "Windows' firewall on this computer keeps them out. Windows asks for permission; say yes.",
       action: {text: "Let them in", do: {receive: true}}};
+    const unasked = !state.set_up && state.laptop && state.cameras.some(mayBeBuiltIn);
+    const press = unasked ? " On a laptop none is turned on by itself: press a black picture to see what that camera sees." : "";
     if (!state.set_up && state.cameras.length) return state.receive ?
-      {now: 0, title: "Does a camera of this computer look at the field?", text: "Tick it below. If none does, press Use no camera of this computer, under them."} :
-      {now: 0, title: "Choose the cameras", text: "Tick those below that look at the field, and press the button under them."};
+      {now: 0, title: "Does a camera of this computer look at the field?", text: "Tick it below. If none does, press Use no camera of this computer, under them." + press} :
+      {now: 0, title: "Choose the cameras", text: "Tick those below that look at the field, and press the button under them." + press};
     if (!cameras.length && needed) return {now: 0, title: state.set_up && state.cameras.length ? "No camera is in use" : "Plug in a camera",
       text: state.set_up && state.cameras.length ? "Press Use it on a camera below, or plug another one in." :
         "It shows up below within a few seconds. If it does not, try another USB port."};

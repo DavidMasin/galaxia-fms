@@ -301,7 +301,7 @@ merges one moves its line into the part it belongs to.
 | [#190](https://github.com/DavidMasin/galaxia-fms/pull/190) Which computers may open which | Part 2: on the **Network** tab, click a computer and choose who may open it. That computer needs `galaxia-guard` first |
 | [#196](https://github.com/DavidMasin/galaxia-fms/pull/196) Each driver station let in once | Part 2: a new driver station shows a code. On the field computer, **Access** tab, press **Let it in**. It may then change the field's mode |
 | [#191](https://github.com/DavidMasin/galaxia-fms/pull/191) Who can reach what | Part 2: **Setup**, **Who can reach what** has every person and device on one page |
-| [#189](https://github.com/DavidMasin/galaxia-fms/pull/189) Fewer presses between matches | Part 4: **Bypass empty stations** does them all at once. After the match, **Commit, same teams again** gets the next one ready |
+| [#189](https://github.com/DavidMasin/galaxia-fms/pull/189) Fewer presses between matches | Part 4: **Bypass empty stations** does them all at once. After the match, **Commit, same teams again** gets the next one ready. **Load** and **Load test match** ask before they throw a result away, also after an aborted test match |
 | [#193](https://github.com/DavidMasin/galaxia-fms/pull/193) What is wrong and how to fix it | Part 3: the **Field** tab begins with what is wrong and what to do first. The driver station has **Ready to drive?** |
 | [#192](https://github.com/DavidMasin/galaxia-fms/pull/192) Easier cameras and stream | The camera and stream pages say at the top what to do next |
 | [#187](https://github.com/DavidMasin/galaxia-fms/pull/187) The iPhone app the first time | Part 2: the app finds the field by itself, and says why when it cannot |

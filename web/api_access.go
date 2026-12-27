@@ -29,6 +29,8 @@ type apiAccessPerson struct {
 	RolePermissions []model.Permission `json:"rolePermissions"`
 	// The devices the person is signed in on.
 	Devices []string `json:"devices"`
+	// All of it in words.
+	Can string `json:"can"`
 }
 
 // apiAccessProgram is an API token: a program that is let in without a person.
@@ -53,6 +55,8 @@ type apiAccess struct {
 	OpenReading    bool `json:"openReading"`
 	// The address of whoever asks, to find their own device in the list.
 	Address string `json:"address"`
+	// What this computer's clock shows. Whatever is given for a time ends by it, and without internet it may be wrong.
+	Clock string `json:"clock"`
 	// The permissions worth a column, in order.
 	Columns  []model.PermissionInfo `json:"columns"`
 	People   []apiAccessPerson      `json:"people"`
@@ -77,6 +81,7 @@ func (web *Web) addAccessRoutes(mux *routeMux) {
 	mux.HandleUnlocked("GET /api/v1/access", web.apiAccessHandler)
 	mux.HandleUnlocked("PATCH /api/v1/access/devices/{mac}", web.apiAccessDeviceHandler)
 	mux.HandleUnlocked("POST /api/v1/access/asking/{key}", web.apiAccessAskingHandler)
+	mux.HandleUnlocked("POST /api/v1/access/try", web.apiAccessTryHandler)
 }
 
 func (web *Web) apiAccessHandler(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +120,7 @@ func (web *Web) accessView(r *http.Request, overview *fieldctl.AccessOverview) (
 	database := web.arena.Database
 	view := &apiAccess{
 		SignInRequired: web.authEnabled(), OpenReading: web.fieldInfo().OpenReading, Address: web.requestAddress(r),
-		People: []apiAccessPerson{}, Programs: []apiAccessProgram{}, Network: overview,
+		Clock: time.Now().Format("January 2, 15:04"), People: []apiAccessPerson{}, Programs: []apiAccessProgram{}, Network: overview,
 	}
 	for _, permission := range model.Permissions {
 		for _, column := range accessColumns {
@@ -131,7 +136,7 @@ func (web *Web) accessView(r *http.Request, overview *fieldctl.AccessOverview) (
 	for i := range users {
 		person := apiAccessPerson{
 			apiAccount: describeAccount(&users[i]), RolePermissions: users[i].Role.Info().Permissions,
-			Devices: []string{},
+			Devices: []string{}, Can: personCan(&users[i], view.SignInRequired, time.Now()),
 		}
 		sessions, err := web.sessionsOf(users[i].Username, 0)
 		if err != nil {
@@ -203,7 +208,7 @@ func accessNotes(view *apiAccess, now time.Time) []apiAccessNote {
 		switch {
 		case person.Pending:
 			note(accounts, "%s asked for an account and waits for your answer.", person.Name)
-		case person.Disabled:
+		case person.Disabled || person.Ended:
 		case person.LastSeenAt == nil && person.CreatedAt != nil && now.Sub(*person.CreatedAt) > accountForgotten:
 			note("", "%s never used their account. Turn it off if they do not need it.", person.Name)
 		case person.LastSeenAt != nil && now.Sub(*person.LastSeenAt) > accountForgotten:
@@ -225,33 +230,83 @@ func accessNotes(view *apiAccess, now time.Time) []apiAccessNote {
 }
 
 func (web *Web) apiAccessDeviceHandler(w http.ResponseWriter, r *http.Request) {
-	var change fieldctl.AccessChange
+	var change struct {
+		fieldctl.AccessChange
+		Ends *string `json:"ends"` // See endTime.
+	}
 	mac := r.PathValue("mac")
-	web.changeAccess(w, r, "access.device", "/api/access/device/"+url.PathEscape(mac), mac, &change, func() {
-		change.Asker = web.requestAddress(r)
+	web.changeAccess(w, r, "access.device", "/api/access/device/"+url.PathEscape(mac), mac, &change, func() (err error) {
+		change.Asker, change.EndsAt = web.requestAddress(r), nil
+		if change.Ends != nil {
+			var at time.Time
+			if at, err = endTime(*change.Ends, time.Now()); err != nil {
+				return err
+			}
+			text := ""
+			if !at.IsZero() {
+				text = at.UTC().Format(time.RFC3339)
+			}
+			change.EndsAt = &text
+		}
+		return nil
 	})
 }
 
-// apiAccessAskingHandler lets a computer's guard in, or takes it off the list: {"letIn": true}.
+// apiAccessTryHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}. No
+// from is the field's computer. It can take half a minute, and changes nothing.
+func (web *Web) apiAccessTryHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
+		return web.userMayManageAccounts(w, r) && readApiJson(w, r, &request)
+	}) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
+	defer cancel()
+	var result fieldctl.ComputerTest
+	if err := askFieldApp(ctx, "POST", "/api/computers/test", request, &result); err != nil {
+		writeFieldAppError(w, err)
+		return
+	}
+	// The field app says it to whoever sits at it; this answer may be read on a phone.
+	result.Text = strings.Replace(result.Text, "This computer", "The field's computer", 1)
+	writeJson(w, http.StatusOK, result)
+}
+
+func writeFieldAppError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	if errors.Is(err, errFieldAppOff) {
+		status = http.StatusBadGateway
+	}
+	writeJsonError(w, status, err.Error())
+}
+
+// apiAccessAskingHandler lets a computer in that asks, or takes it off the list: {"letIn": true}.
 func (web *Web) apiAccessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	var answer struct {
 		LetIn bool `json:"letIn"`
 	}
 	key := r.PathValue("key")
-	web.changeAccess(w, r, "access.guard", "/api/access/asking/"+url.PathEscape(key), key, &answer, func() {})
+	web.changeAccess(w, r, "access.guard", "/api/access/asking/"+url.PathEscape(key), key, &answer, func() error { return nil })
 }
 
 // changeAccess reads a change, passes it on to the field app, writes it down, and answers with everything as it is
 // then.
 func (web *Web) changeAccess(
-	w http.ResponseWriter, r *http.Request, action, path, about string, change any, complete func(),
+	w http.ResponseWriter, r *http.Request, action, path, about string, change any, complete func() error,
 ) {
 	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
 		return web.userMayManageAccounts(w, r) && readApiJson(w, r, change)
 	}) {
 		return
 	}
-	complete()
+	if err := complete(); err != nil {
+		writeJsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	var answer struct {
@@ -264,11 +319,7 @@ func (web *Web) changeAccess(
 	}
 	web.arena.Do(func() { web.audit(r, action, answer.Said, err) })
 	if err != nil {
-		status := http.StatusBadRequest
-		if errors.Is(err, errFieldAppOff) {
-			status = http.StatusBadGateway
-		}
-		writeJsonError(w, status, err.Error())
+		writeFieldAppError(w, err)
 		return
 	}
 	web.answerAccess(w, r, answer.Overview, nil)

@@ -52,6 +52,8 @@ def main():
                     simulated.well()
                     phone.save()
                     (output / "link.log").write_text("\n".join(simulated.fms.history))
+                if look == arguments.looks[0] and part is scenario.SCENARIOS[min(3, len(scenario.SCENARIOS) - 1)]:
+                    (output / "trust.log").write_text(phone.certificate_service_log())
             (output / f"{look}.done").touch()  # The workflow waits for this.
     finally:
         if phone:

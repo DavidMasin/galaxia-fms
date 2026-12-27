@@ -375,6 +375,11 @@ class Phone:
                       f'subsystem == "com.facebook.react.log" OR (process == "{self.executable()}" AND messageType >= 16)',
                       check=False)
 
+    def certificate_service_log(self, minutes=30):
+        """What iOS's own judge of certificates did. It is still starting on a new phone, which HTTPS may wait for."""
+        return simctl("spawn", self.udid, "log", "show", "--last", f"{minutes}m", "--style", "compact", "--predicate",
+                      'process == "trustd"', check=False)
+
     def crashes(self):
         """The reports of the app closing by itself, which the Mac writes for its simulators. Copied to the output."""
         name = self.executable()

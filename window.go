@@ -73,6 +73,7 @@ func openWindow(port int, arena *field.Arena) {
 	}
 	<-window.Done()
 	log.Printf("The window was closed; closing")
+	arena.Devices.SwitchOffToClose()
 	os.Exit(0)
 }
 

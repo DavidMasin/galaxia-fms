@@ -21,6 +21,9 @@ const (
 	DirOut = "out"
 )
 
+// OfflineKeep is the only value of a channel's offline field.
+const OfflineKeep = "keep"
+
 // Channel types. TypeDigital is both an input and an output type.
 const (
 	TypeDigital  = "digital"
@@ -81,10 +84,12 @@ type Channel struct {
 	// Moving marks an output that moves something, on a device that turns it off by itself when the FMS goes silent
 	// (Command.TTL). See motion.go.
 	Moving bool `json:"moving,omitempty"`
-	// MaxOnMs and MinOffMs are how long a moving output may be on without a break and how long it then rests, as its
-	// maker says. People can choose otherwise on the Automation page.
+	// MaxOnMs and MinOffMs are how long an output may be on without a break and how long it then rests, as its maker
+	// says. For a moving output, people can choose otherwise on the Automation page.
 	MaxOnMs  int `json:"max_on_ms,omitempty"`
 	MinOffMs int `json:"min_off_ms,omitempty"`
+	// Offline is OfflineKeep if the device leaves the output as it is when it loses the FMS, instead of turning it off.
+	Offline string `json:"offline,omitempty"`
 }
 
 // ValidDeviceID reports whether id can name a device: lowercase letters, digits and dashes, at most 40 characters.

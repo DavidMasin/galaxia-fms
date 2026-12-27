@@ -6,6 +6,7 @@ package automation
 import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
+	"gopkg.in/yaml.v3"
 	"slices"
 	"strings"
 )
@@ -36,6 +37,29 @@ func (e *Engine) read(game *gamedef.Game, profile string) (*Config, error) {
 	}
 	config.Automations = append(config.Automations, own.Automations...)
 	return config, nil
+}
+
+// readParts reads only the moving parts of a profile, out of a configuration that has something else in it that cannot be
+// read, such as a field of a newer Galaxia. The caller holds storeMu.
+func (e *Engine) readParts(profile string) ([]*MovingPart, error) {
+	record, err := e.db.GetFieldProfileByName(profile)
+	if err != nil || record == nil {
+		return nil, err
+	}
+	set, err := e.db.GetAutomationSet(everyGame, record.Id)
+	if err != nil || set == nil {
+		return nil, err
+	}
+	var config struct {
+		MovingParts []*MovingPart `yaml:"moving_parts"`
+	}
+	if err = yaml.Unmarshal([]byte(set.Yaml), &config); err != nil {
+		return nil, err
+	}
+	if slices.Contains(config.MovingParts, nil) {
+		return nil, fmt.Errorf("a moving part is empty")
+	}
+	return config.MovingParts, nil
 }
 
 // write stores the configuration of a profile for a game. The caller holds storeMu.

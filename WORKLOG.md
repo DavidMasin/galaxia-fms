@@ -1492,6 +1492,7 @@ now reads its switch, has a goal sensor that comes and goes and errors on port 1
 **Checked.** New tests in `fieldctl/health_test.go` and the SNMP test; `go test ./...` passes. The tab checked in a
 browser against `-simulate` at desktop and phone width. Not tried on the real ProCurve; whether the 1700 answers the
 error counters over SNMP is untested (the tab shows 0 errors if it does not).
+
 ## 2026-12-02 The audience display on a TV over the field Wi-Fi
 
 David asked whether Galaxia's audience display (Cheesy Arena's) could just be opened through the field devices'
@@ -1631,6 +1632,7 @@ recording commands, reconnecting, a wrong password) and `web/setup_obs_test.go`.
 fake OBS: saved the settings, ran a test match, saw the scene switch, the recording start with the countdown and stop
 3 s after the abort with the file listed, the results scene on "show score", and Go live. The overlay source renders
 transparent in headless Chrome. **Not tried with real OBS** or a real YouTube stream.
+
 ## 2026-12-02 Per-team bandwidth limit
 
 David asked for each team to be held to a bandwidth limit, as on an FRC field (about 4 Mbps). Nothing on his field
@@ -2973,6 +2975,7 @@ expected 500 now expect 404.
 
 - A scheduled break starts 5 s after the match it comes before is loaded. If the operator loaded another match in those 5 s (a test match, say), the break started anyway, putting the field on a 10-minute "Lunch" with the wrong match. The delayed start now checks the match it was set up for is still the one loaded. Test: TestScheduledBreakStartsOnlyForItsOwnMatch (fails without the check). `scheduledBreakDelaySec` is now a variable so the test need not wait.
 - Checked and left: ad-hoc timeouts are limited to 1 s–24 h and only start before a match; match and cycle times are compared as instants, so midnight and DST do not upset them.
+
 ## 2026-12-10 A Radio tab for the robot's Wi-Fi
 
 David asked how the radios are configured in each mode and wanted one place for it. Before: normal mode's team
@@ -3077,6 +3080,7 @@ the switch sees on a port now shows only an address on the field network; an ARP
 left out. The devices Wi-Fi is recognized by Setup → Internet's router address (10.0.100.9 by default) as well as by
 a TP-Link MAC (a8:29:dc added), so the C80 is the "Field devices Wi-Fi" node itself. Test:
 TestNetworkMapLeavesOutOldAddresses.
+
 ## 2026-12-17: A shared folder on the field PC, with access chosen on the Network tab
 
 David asked for a network folder on the field PC where he chooses who has access. The Network tab has a **Shared
@@ -3565,6 +3569,7 @@ pointer events: use `originalEvent`.
 **Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
 gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
 real tablet, and the start conditions with real robots.
+
 ## 2026-12-26: New logos and icons, after the team's own logo
 
 David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
@@ -3600,6 +3605,7 @@ The chroma-key green, the audience overlay's layout and the referee panel's butt
 **Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
 simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
 **Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+
 ## 2026-12-26: One look for the field, driver station, camera and stream programs
 
 David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now
@@ -3654,6 +3660,7 @@ package is `backup`; `fieldctl/backup.go` has the field app's part.
 **Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
 the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
 real field, Windows, a real switch or radio after a restore, and phones joining again.
+
 ## 2026-12-26, night: Each camera computer has a key
 
 Until now the receiver took `/picture`, `/video` and `/computer` from every private address: any device on the field's
@@ -3671,6 +3678,7 @@ every five minutes, and a number that counts once.
 **Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
 receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
 **Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.
+
 ## 2026-12-26, night: a rehearsal of a whole evening
 
 `go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
@@ -3686,6 +3694,7 @@ the FMS is started again. Against the FMS without the fix, each of the three fai
 without that part, found no data race.
 **Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
 **Not checked:** real devices, a real robot, the pages in a browser.
+
 ## 2026-12-26: Adding teams does not wait for the internet
 
 Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
@@ -3796,6 +3805,7 @@ any other website, open on a computer the FMS lets in without a sign-in, could p
 
 **Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
 **Checked** by tests of every such route. **Not checked:** the real field.
+
 ## 2026-12-27: Faults found by trying to break it
 
 Whole evenings, full disks, damaged files, a lost network, large events and nonsense sent to every page. The two that
@@ -3838,6 +3848,7 @@ How it works and what it does not give: `docs/access.md`.
 matches never look at the key; no clock is needed, since these computers have no internet.
 **Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
 **Not checked:** Windows, David's computers, a station's port in FMS mode.
+
 ## 2026-12-27, night: Fewer presses from one match to the next
 
 Walked through a practice session in the real pages as operator, scorer, referee, drive team and audience. A one-robot
@@ -3857,6 +3868,7 @@ presses. How it works: `docs/running-matches.md`.
 
 **Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
 **Not checked:** the real field, its access point and switch, real tablets and station screens.
+
 ## 2026-12-27, night: The apps say what is wrong and what to do
 
 The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
@@ -3871,6 +3883,7 @@ the app takes it off. New fields between the apps are optional, so either app ma
 
 **Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
 switch and radio, and the address buttons on a driver station computer with Windows' administrator question.
+
 ## 2026-12-27/28 (night): The cameras and the live stream, easier to run
 
 The camera setup page has one box at its top with the one thing to do next, from an empty computer to **Everything works**. The
@@ -3897,3 +3910,14 @@ that a failing new version had touched stayed so. Ending an update at any step, 
 **Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the
 others but is updated at that computer, since only the person there can see whether the robot is disabled.
 **Not checked:** David's computers, SmartScreen, the administrator's question, a real restart, the real field.
+
+## 2026-12-27: Field devices stop safely, what was left
+
+The gaps S1 to S5 of the 12-26 review were closed in main in their main parts. Tests for each found smaller cases, now
+closed: a part or a horn that started because its board came back, an A-stop lifted or the field unmarked; a servo that
+travelled when a stop was lifted; relays switched on before it was known that people marked them as moving; a horn's longest
+time kept only by its board; an off command overtaken by an on; outputs left on when the FMS closes. The page warns about
+a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `device/safe_state_test.go`.
+
+**Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
+real boards.

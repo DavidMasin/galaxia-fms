@@ -1,15 +1,19 @@
 // The field's cameras. The computer that collects their pictures (galaxia-camera, field-devices/camera) follows the
-// match over the read API and reports here which cameras there are and what it recorded. The pictures stay on it.
+// match over the read API and reports here which cameras there are and what it recorded. The pictures stay on it; the
+// newest one of a camera is passed on to the field's crew if somebody at that computer let the FMS look.
 
 package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"io"
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -27,6 +31,7 @@ const (
 	cameraReceiverSilent = 10 * time.Second
 	// And after this long it is forgotten.
 	cameraReceiverForgotten = 12 * time.Hour
+	maxCameraPicture        = 8 << 20
 	cameraOff               = "off" // The state of a camera that somebody turned off, which is not missed.
 	cameraStarting          = "starting"
 )
@@ -404,4 +409,81 @@ func (web *Web) camerasPageHandler(w http.ResponseWriter, r *http.Request) {
 	if err = template.ExecuteTemplate(w, "base", data); err != nil {
 		handleWebErr(w, err)
 	}
+}
+
+// cameraPort is where a receiver shows its pictures (camera.DefaultPort); tests put their own here.
+var cameraPort = "8791"
+
+var cameraClient = &http.Client{
+	Timeout: 4 * time.Second,
+	// Never through a proxy set for the internet, and only to the receiver itself.
+	Transport:     &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 4},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+var errCameraRefused = errors.New("the camera computer does not let the FMS look at its pictures: add the address of " +
+	"the FMS's computer to its viewers (see field-devices/camera/README.md)")
+
+// has says whether the receiver at the address reported the camera as live.
+func (reports *cameraReports) has(address, name string) bool {
+	for _, receiver := range reports.view("").Receivers {
+		if receiver.Address == address {
+			return slices.ContainsFunc(receiver.Cameras, func(one reportedCamera) bool {
+				return one.Name == name && one.Live
+			})
+		}
+	}
+	return false
+}
+
+// cameraPictureHandler passes on the newest picture of one camera. It asks only computers that reported that camera,
+// so that nobody can make the FMS fetch something else.
+func (web *Web) cameraPictureHandler(w http.ResponseWriter, r *http.Request) {
+	// Also while no logins are needed: whoever sees people has to be somebody known.
+	if who := web.requestIdentity(r); who == nil || who.byAddress {
+		writeJsonError(w, http.StatusUnauthorized, "sign in first")
+		return
+	}
+	w = streamResponse(w)
+	address, name := r.PathValue("address"), r.PathValue("name")
+	if !validCameraName.MatchString(name) || !web.cameras.has(address, name) {
+		writeJsonError(w, http.StatusNotFound, "no such camera is live")
+		return
+	}
+	picture, err := fetchCameraPicture(r, address, name)
+	if err != nil {
+		writeJsonError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(picture)
+}
+
+func fetchCameraPicture(r *http.Request, address, name string) ([]byte, error) {
+	if isLoopback(address) {
+		address = "127.0.0.1" // The only way that a receiver takes its own computer's requests.
+	}
+	request, err := http.NewRequestWithContext(
+		r.Context(), http.MethodGet, "http://"+net.JoinHostPort(address, cameraPort)+"/picture/"+name, nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+	response, err := cameraClient.Do(request)
+	if err != nil {
+		return nil, errors.New("the camera computer does not answer")
+	}
+	defer response.Body.Close()
+	switch {
+	case response.StatusCode == http.StatusForbidden:
+		return nil, errCameraRefused
+	case response.StatusCode != http.StatusOK:
+		return nil, errors.New("the camera has no picture now")
+	}
+	picture, err := io.ReadAll(io.LimitReader(response.Body, maxCameraPicture))
+	if err != nil || http.DetectContentType(picture) != "image/jpeg" {
+		return nil, errors.New("the camera computer did not send a picture")
+	}
+	return picture, nil
 }

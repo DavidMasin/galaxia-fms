@@ -294,6 +294,24 @@ paths:
                         rookieYear: {type: integer}
                         robotName: {type: string}
         "401": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Add a team
+      description: Refused once there is a qualification schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TeamChanges"}
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: integer}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
   /api/v1/alliances:
     get:
       summary: Playoff alliances
@@ -506,6 +524,25 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/cameras/{address}/{name}/picture:
+    parameters:
+      - {name: address, in: path, required: true, schema: {type: string}, description: The receiver's address}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    get:
+      summary: The newest picture of a camera
+      description: >
+        Needs the field_mode permission and a sign-in, also while the FMS has no passwords, because people are on the
+        pictures. The FMS passes the picture on and keeps nothing. The computer that collects the pictures has to let
+        the FMS's computer look (its -viewers), unless it is the same computer.
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: {}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/match_logs:
     get:
       summary: What the robots did between two moments
@@ -2707,6 +2744,143 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "415": {$ref: "#/components/responses/Error"}
+  /api/v1/app/live:
+    get:
+      summary: Everything about the match, live
+      description: >
+        A websocket that the phone app follows. It sends the messages that the FMS's own pages get, as
+        {type, data}: game, matchLoad, matchTime, arenaStatus, realtimeScore, scorePosted, scoringStatus,
+        audienceDisplayMode, allianceStationDisplayMode, eventStatus, practiceQueue and deviceFaults, each at once
+        and again when it changes. It answers a message of type ping with pong, and takes no commands.
+      responses:
+        "101": {description: The websocket is open}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/stop:
+    post:
+      summary: Stop the match or a robot
+      description: >
+        Needs the stop permission; a team account may stop its own robot. Stopping what is stopped already is no error, so a request without an answer can
+        be sent again. The answer tells how the field is, not what was asked for.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target]
+              properties:
+                target: {type: string, description: "\"match\", or a station such as R1"}
+                kind:
+                  type: string
+                  enum: [estop, astop, astop_release]
+                  description: >
+                    For a station: until the match ends (estop, the default), for the autonomous period only (astop),
+                    or undo an astop made before the match.
+      responses:
+        "200":
+          description: How the field is now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopped, state, driverStationsInControl]
+                properties:
+                  stopped: {type: boolean, description: Galaxia keeps what was asked for from moving}
+                  state: {type: string}
+                  driverStationsInControl:
+                    type: boolean
+                    description: Galaxia turns the driver stations away, so its stops reach no robot
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/match/{command}:
+    post:
+      summary: Run a match
+      description: >
+        Match Play's commands: load, start, abort, commit, discard, bypass, teams, timeout, timeout_text,
+        signal_volunteers, signal_reset, clear_faults, show_result, audience_display, station_display and test_name.
+      parameters:
+        - {name: command, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  description: >
+                    What the command needs: {"MatchId": 12} for load and show_result (0 is the test match),
+                    {"MuteMatchSounds": false} for start, a station for bypass, {"Red1": 5987, ..., "Blue3": 0} for
+                    teams, {"DurationSec": 480, "Description": "..."} for timeout, and a mode for the displays.
+                onMatch:
+                  type: integer
+                  description: Refuse the command if this match is not the one on the field any more
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, matchId]
+                properties:
+                  state: {type: string}
+                  matchId: {type: integer, description: The match on the field now}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/backup:
+    post:
+      summary: Save a copy of the database
+      description: >
+        Needs the settings permission. The copy holds the accounts and the field's passwords, so it is saved on the
+        field's computer and not sent.
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path]
+                properties:
+                  path: {type: string, description: Where the copy is on the field's computer}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/teams/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      summary: Change a team
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TeamChanges"}
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: integer}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take a team off the list
+      description: Refused once there is a qualification schedule.
+      responses:
+        "204": {description: Gone}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -3095,6 +3269,19 @@ components:
         line: {type: integer}
         column: {type: integer}
         message: {type: string}
+    TeamChanges:
+      type: object
+      description: What to set; what is left out stays as it is. A new team needs its number as id.
+      properties:
+        id: {type: integer}
+        nickname: {type: string}
+        name: {type: string}
+        city: {type: string}
+        stateProv: {type: string}
+        country: {type: string}
+        schoolName: {type: string}
+        robotName: {type: string}
+        rookieYear: {type: integer}
     DeviceList:
       type: object
       required: [summary, devices, motion]

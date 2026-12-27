@@ -195,6 +195,12 @@ func (arena *Arena) generateAllianceStationDisplayModeMessage() any {
 
 func (arena *Arena) generateArenaStatusMessage() any {
 	startMatchConditions := arena.getStartMatchConditions()
+	stations := make(map[string]*AllianceStation, len(arena.AllianceStations))
+	for id, station := range arena.AllianceStations {
+		shown := *station
+		shown.Team = withoutWpaKey(station.Team)
+		stations[id] = &shown
+	}
 	return &struct {
 		MatchId          int
 		AllianceStations map[string]*AllianceStation
@@ -216,7 +222,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		DriverStationsInControl bool
 	}{
 		arena.CurrentMatch.Id,
-		arena.AllianceStations,
+		stations,
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
@@ -233,6 +239,17 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.StartGatePressed,
 		arena.EventSettings.DriverStationsInControl,
 	}
+}
+
+// withoutWpaKey copies a team for a message: the displays get it without a login, and nobody needs the key of a
+// team's radio there.
+func withoutWpaKey(team *model.Team) *model.Team {
+	if team == nil {
+		return nil
+	}
+	shown := *team
+	shown.WpaKey = ""
+	return &shown
 }
 
 func (arena *Arena) generateAudienceDisplayModeMessage() any {
@@ -269,7 +286,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 	teams := make(map[string]*model.Team)
 	var allTeamIds []int
 	for station, allianceStation := range arena.AllianceStations {
-		teams[station] = allianceStation.Team
+		teams[station] = withoutWpaKey(allianceStation.Team)
 		if allianceStation.Team != nil {
 			allTeamIds = append(allTeamIds, allianceStation.Team.Id)
 		}
@@ -301,7 +318,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 			if err != nil {
 				log.Printf("Failed to get red off-field team %d while generating match load message: %v", teamId, err)
 			}
-			redOffFieldTeams = append(redOffFieldTeams, team)
+			redOffFieldTeams = append(redOffFieldTeams, withoutWpaKey(team))
 			allTeamIds = append(allTeamIds, teamId)
 		}
 		for _, teamId := range blueOffFieldTeamIds {
@@ -309,7 +326,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 			if err != nil {
 				log.Printf("Failed to get blue off-field team %d while generating match load message: %v", teamId, err)
 			}
-			blueOffFieldTeams = append(blueOffFieldTeams, team)
+			blueOffFieldTeams = append(blueOffFieldTeams, withoutWpaKey(team))
 			allTeamIds = append(allTeamIds, teamId)
 		}
 	}

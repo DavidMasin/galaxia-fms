@@ -62,10 +62,35 @@ Restoring a database backup brings back the event and keeps the field's accounts
 they are. A field without any takes those in the backup. To take the accounts to another computer, use
 [Back up and move](backup.md).
 
+## Encrypted sign-in
+
+Galaxia answers HTTPS on the same address and port as plain HTTP (`https://10.0.100.5:8080`). No authority on the internet
+can vouch for a computer on a field's own network, so the field makes a certificate of its own, once, and vouches for
+itself:
+
+- **The app** gets the certificate's hash with the QR code on Setup → Accounts, and from then on talks to nobody else:
+  passwords, tokens, stops and everything it shows go encrypted, and a computer that only claims to be this field gets
+  nothing. If the address is typed instead, the app believes the first computer that answers there and shows its **check
+  code**: compare it with the one beside the QR code.
+- **A browser** cannot be told in advance, so it warns before it opens the HTTPS address, once on each computer. The
+  login page offers that address when it is opened over plain HTTP from another computer. Accepting the warning believes
+  whoever answered, so first compare the certificate the browser shows with the check code on Setup → Accounts: its
+  SHA-256 fingerprint starts with the same 16 characters. Displays, field devices and scripts go on with plain HTTP.
+
+The certificate and its private key are in one file, `https-<the field's id>.key`, and in no backup. It is in the folder of
+the user who runs Galaxia, not in Galaxia's own, which may be shared on the network: `%LOCALAPPDATA%\Galaxia\private` on
+Windows, `~/.config/galaxia/private` on Linux and `~/Library/Application Support/galaxia/private` on a Mac. A service on
+Linux without a home folder keeps it as `field-certificate.pem` beside the database.
+
+Galaxia may move to another folder without it, but take the file along to another computer or user. Without it the field
+makes a new one, and every phone has to scan the code again and sign in; delete it on purpose if somebody may have copied
+it.
+
 ## What it does not protect against
 
-Passwords and tokens travel over plain HTTP inside the field's network. The Wi-Fi's own password is what keeps others
-from reading them, so do not use a password here that you use elsewhere.
+Somebody who logs in with a browser over plain HTTP sends the password readable to others on the same Wi-Fi, and so does
+the sign-in page of the field's Wi-Fi, if it is used. Use the app or the HTTPS address, and no password here that you use
+elsewhere.
 
 The database holds the accounts. If its folder is shared on the network, whoever can open the share can copy them, so
 the Accounts page warns about it: share another folder than the one Galaxia runs from. The backups beside the database hold

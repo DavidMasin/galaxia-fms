@@ -243,7 +243,7 @@ func (web *Web) lockedPart(w http.ResponseWriter, fn func(w http.ResponseWriter)
 func (web *Web) backupDatabase(reason string) (err error) {
 	database, eventName := web.arena.Database, web.arena.EventSettings.Name
 	web.arena.Unlocked(func() {
-		err = database.Backup(eventName, reason)
+		_, err = database.Backup(eventName, reason)
 	})
 	return
 }

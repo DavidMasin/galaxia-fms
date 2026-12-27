@@ -45,7 +45,7 @@ func (web *Web) loginPostHandler(w http.ResponseWriter, r *http.Request) {
 		// a limited time. Other logins last until the browser is closed.
 		lasting = teamEStopSessionDuration
 	}
-	if err = web.startBrowserSession(w, &session, lasting); err != nil {
+	if err = web.startBrowserSession(w, r, &session, lasting); err != nil {
 		handleWebErr(w, err)
 		return
 	}
@@ -56,9 +56,14 @@ func (web *Web) loginPostHandler(w http.ResponseWriter, r *http.Request) {
 
 // startBrowserSession stores a sign-in and gives the browser its cookie, which lasts until the browser is closed unless
 // it is told how long.
-func (web *Web) startBrowserSession(w http.ResponseWriter, session *model.UserSession, lasting time.Duration) error {
+func (web *Web) startBrowserSession(
+	w http.ResponseWriter, r *http.Request, session *model.UserSession, lasting time.Duration,
+) error {
 	// SameSite keeps other sites from sending requests with the login, and HttpOnly keeps scripts from reading it.
 	cookie := http.Cookie{Name: sessionTokenCookie, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode}
+	if r.TLS != nil {
+		cookie.Name, cookie.Secure = secureSessionTokenCookie, true
+	}
 	if lasting > 0 {
 		session.ExpiresAt = time.Now().Add(lasting)
 		cookie.MaxAge = int(lasting.Seconds())
@@ -108,6 +113,11 @@ func (web *Web) logoutHandler(w http.ResponseWriter, r *http.Request) {
 		web.recheckConnections()
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionTokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
+	if r.TLS != nil {
+		http.SetCookie(w, &http.Cookie{
+			Name: secureSessionTokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true,
+		})
+	}
 	http.Redirect(w, r, "/", 303)
 }
 
@@ -119,8 +129,9 @@ func (web *Web) renderLogin(w http.ResponseWriter, r *http.Request, errorMessage
 	}
 	data := struct {
 		*model.EventSettings
-		ErrorMessage string
-	}{web.arena.EventSettings, errorMessage}
+		ErrorMessage  string
+		SecureAddress string
+	}{web.arena.EventSettings, errorMessage, web.secureLoginAddress(r)}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -129,6 +140,13 @@ func (web *Web) renderLogin(w http.ResponseWriter, r *http.Request, errorMessage
 }
 
 func (web *Web) getUserSessionFromCookie(r *http.Request) *model.UserSession {
+	if r.TLS != nil {
+		if token, err := r.Cookie(secureSessionTokenCookie); err == nil {
+			if session := web.validSession(token.Value, false); session != nil {
+				return session
+			}
+		}
+	}
 	token, err := r.Cookie(sessionTokenCookie)
 	if err != nil {
 		return nil

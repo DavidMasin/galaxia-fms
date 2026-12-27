@@ -17,6 +17,7 @@ func TestStationCheck(t *testing.T) {
 	assert.Equal(t, "off", arena.StationChecks()["R2"].Light)
 	station.Bypass = true
 	assert.Equal(t, "off", arena.StationChecks()["R1"].Light)
+	assert.NotNil(t, arena.StationChecks()["R1"].Items)
 	station.Bypass = false
 
 	// Nothing connected.

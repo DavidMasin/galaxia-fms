@@ -172,6 +172,7 @@ type Status struct {
 	Lock        *device.MotionLock        `json:"lock"`
 	OutputsOff  bool                      `json:"outputsOff"`
 	MovingParts []device.MovingPartStatus `json:"movingParts"`
+	HeldOutputs []device.HeldOutput       `json:"heldOutputs"`
 	Automations []RuleStatus              `json:"automations"`
 	Checks      []CheckStatus             `json:"checks"`
 	Notices     []Notice                  `json:"notices"`
@@ -633,8 +634,8 @@ func (e *Engine) Log(limit int) []Entry {
 func (e *Engine) Status() Status {
 	status := Status{
 		Profile: e.devices.Profile(), Lock: e.devices.MotionLock(), OutputsOff: e.devices.OutputsOff(),
-		MovingParts: e.devices.MovingParts(), Automations: []RuleStatus{}, Checks: []CheckStatus{},
-		Notices: []Notice{},
+		MovingParts: e.devices.MovingParts(), HeldOutputs: e.devices.HeldOutputs(), Automations: []RuleStatus{},
+		Checks: []CheckStatus{}, Notices: []Notice{},
 	}
 	moving := make(map[string]bool)
 	for _, part := range status.MovingParts {

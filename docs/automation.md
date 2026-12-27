@@ -92,6 +92,8 @@ Wire a gate switch so that it is **on when the gate is closed**. A broken wire t
 
 - **Pause all** ends every running automation and starts no more. Checks and the rules for moving parts go on.
 - The switch beside an automation turns that one off.
+- **Held off by the FMS**, on Field Control, names every light, sound and moving part that something asks for and that is
+  kept off or still, with the reason: a stop, a longest time, a rest, a device that was away, outputs switched off.
 - **Switch every output off**, on Field Control, turns off every lamp, sound and motor until it is lifted. Stops work
   on.
 - **Ignore for this match** lets a match start with a check that fails. It counts again in the next match.

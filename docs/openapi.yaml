@@ -3786,6 +3786,18 @@ components:
               held: {type: boolean}
               blocked: {type: string, description: Why it is kept still although something asks it to move}
               noTimeout: {type: boolean, description: "Its board does not turn it off by itself, so only a person moves it"}
+        heldOutputs:
+          type: array
+          description: The outputs that something asks to be on and that the FMS keeps off or still. An older FMS does not say
+          items:
+            type: object
+            required: [device, deviceName, channel, name, reason]
+            properties:
+              device: {type: string}
+              deviceName: {type: string}
+              channel: {type: string}
+              name: {type: string}
+              reason: {type: string, description: In words}
         automations:
           type: array
           items:

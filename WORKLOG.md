@@ -3943,8 +3943,15 @@ travelled when a stop was lifted; relays switched on before it was known that pe
 time kept only by its board; an off command overtaken by an on; outputs left on when the FMS closes. The page warns about
 a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `device/safe_state_test.go`.
 
+Trying the pretended board with its cable out, its power out, restarted and hanging in the middle of a movement
+(`field-devices/kits/pretend/movement_test.go`) found one more: after a silence of one to a few seconds the motor, which had
+stopped by itself, went on by itself. Every repeat of a command now names its movement (`since`), and a device does not take up
+again a movement that it ended. This needs the devices' new programs (firmware 1.0.1); older ones do as before.
+
 **Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
-real boards.
+real boards, and
+the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
+Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
 
 ## 2026-12-27/28 (night): An evening with everything new switched on at once
 

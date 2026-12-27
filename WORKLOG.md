@@ -3670,3 +3670,18 @@ every five minutes, and a number that counts once.
 **Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
 receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
 **Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.
+## 2026-12-26, night: a rehearsal of a whole evening
+
+`go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
+devices, a moving stage, automations, driver stations and signed-in people using the app's API. Devices drop out, every
+stop is pressed, and the FMS is ended by force and started again. It lists what does not work.
+
+**Found,** both in the automations and fixed there: "Rehearse on the real field" could not start while the start button is
+required, and an automation started just after its device came back gave a wrong reason for refusing.
+**Added after a fault it had missed:** for a moment after the automations were loaded anew, a match could start with the
+field gate open. The rehearsal now tries to start one all the time while automations are saved, the game is changed and
+the FMS is started again. Against the FMS without the fix, each of the three fails.
+**Checked:** 177 of 177 things are right with the night's pull requests together. An earlier run under the race detector,
+without that part, found no data race.
+**Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
+**Not checked:** real devices, a real robot, the pages in a browser.

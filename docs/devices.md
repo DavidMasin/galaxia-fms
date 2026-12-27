@@ -409,7 +409,7 @@ The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/set
 while any fault is latched, with a button that clears the faults of devices that are back.
 
 Field actions (added):
-- `commit` does what Commit & Post does, including loading the next match.
+- `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
 
@@ -550,7 +550,7 @@ robot-scope elements. An `analog` binding may set `threshold` (and `hysteresis`)
 | `field_stop` | Aborts the match and holds every robot disabled, like the field E-stop |
 | `field_reset` | Signals field reset (the "field is safe to enter" lights) |
 | `volunteers` | Signals volunteers to the field |
-| `commit` | Commits and posts the score, as the Commit & Post button does |
+| `commit` | Commits and posts the score, as the **Commit and post** button does |
 | `next_match` | Loads the next match, if the current one is committed |
 
 Field actions fire on the input's active edge. `estop`, `astop` and `field_stop` are held while the input is

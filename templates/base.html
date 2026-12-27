@@ -11,157 +11,202 @@ Base template used by most pages to include common resources and optionally rend
     {{template "head_common" .}}
   </head>
   <body>
-    <nav class="navbar navbar-expand-lg bg-body-tertiary">
+    {{/* The menus are grouped by subject. To add a page, add its line at the end of the group it belongs to. */}}
+    <nav class="navbar navbar-expand-lg topbar">
       <div class="container">
-        <a class="navbar-brand" href="/">Galaxia FMS</a>
-        <ul class="navbar-nav me-auto">
-          <li class="nav-item dropdown">
-            <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button">Setup</a>
-            <div class="dropdown-menu">
-              <a class="dropdown-item" href="/setup/settings">Settings</a>
-              <a class="dropdown-item" href="/setup/games">Games</a>
-              <a class="dropdown-item" href="/setup/electronics">Field electronics</a>
-              <a class="dropdown-item" href="/setup/devices">Devices</a>
-              <a class="dropdown-item" href="/setup/bindings">Bindings</a>
-              <a class="dropdown-item" href="/setup/lighting">Lighting</a>
-              <a class="dropdown-item" href="/setup/automation">Automation</a>
-              <a class="dropdown-item" href="/setup/webhooks">Webhooks</a>
-              <a class="dropdown-item" href="/setup/users">Accounts</a>
-              <a class="dropdown-item" href="/setup/teams">Team List</a>
-              <a class="dropdown-item" href="/setup/schedule">Match Scheduling</a>
-              <a class="dropdown-item" href="/setup/judging">Judge Scheduling</a>
-              <a class="dropdown-item" href="/setup/awards">Awards</a>
-              <a class="dropdown-item" href="/setup/lower_thirds">Lower Thirds</a>
-              <a class="dropdown-item" href="/setup/sponsor_slides">Sponsor Slides</a>
-              <a class="dropdown-item" href="/setup/breaks">Scheduled Breaks</a>
-              <a class="dropdown-item" href="/setup/displays">Display Configuration</a>
-              <a class="dropdown-item" href="/setup/obs">OBS and Streaming</a>
-              <a class="dropdown-item" href="/setup/field_testing">Field Testing</a>
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button">Run</a>
-            <div class="dropdown-menu">
-              <a class="dropdown-item" href="/match_play">Match Play</a>
-              <a class="dropdown-item" href="/field_control">Field Control</a>
-              <a class="dropdown-item" href="/practice/queue">Practice Queue</a>
-              <a class="dropdown-item" href="/match_review">Match Review</a>
-              <a class="dropdown-item" href="/match_logs">Match Logs</a>
-              <a class="dropdown-item" href="/cameras">Cameras</a>
-              <a class="dropdown-item" href="/alliance_selection">Alliance Selection</a>
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button">Panel</a>
-            <div class="dropdown-menu">
-              <a class="dropdown-item" href="/panels/referee">Head Referee</a>
-              <a class="dropdown-item" href="/panels/referee?hr=false">Line Referee</a>
-              <div class="dropdown-divider"></div>
-              <div class="dropdown-header">Scoring</div>
-              {{range $panel := scoringPanels}}
-              <a class="dropdown-item" href="/panels/scoring/{{$panel.ID}}">{{$panel.Name | html}}</a>
-              {{end}}
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button">Report</a>
-            <div class="dropdown-menu">
-              <div class="dropdown-header">PDF Reports</div>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/teams">Team List</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/practice">Practice Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/qualification">Qualification
-                Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/playoff">Playoff Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/judging_schedule">Judging Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/rankings">Standings</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/alliances">Playoff Alliances</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/bracket">Playoff Bracket</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/backups">Backup Teams</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/coupons">Playoff Alliance Coupons</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/teams?showHasConnected=true">Team Connection
-                Status</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/practice">Practice Cycle Report</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/qualification">Qualification Cycle
-                Report</a>
-              <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/playoff">Playoff Cycle Report</a>
-              <div class="dropdown-divider"></div>
-              <div class="dropdown-header">CSV Data Export</div>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/teams">Team List</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/fta">FTA Report</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/practice">Practice Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/qualification">Qualification
-                Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/playoff">Playoff Schedule</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/rankings">Standings</a>
-              <a class="dropdown-item" target="_blank" href="/reports/csv/backups">Backup Teams</a>
-              {{if .EventSettings.NetworkSecurityEnabled}}
-              <a class="dropdown-item" target="_blank" href="/reports/csv/wpa_keys">WPA Keys</a>
-              {{end}}
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button">Display</a>
-            <div class="dropdown-menu">
-              <a class="dropdown-item" href="/setup/displays">On a TV or phone (QR codes)</a>
-              <div class="dropdown-divider"></div>
-              <a class="dropdown-item" href="/display">Placeholder</a>
-              <a class="dropdown-item" href="/displays/announcer">Announcer</a>
-              <a class="dropdown-item" href="/displays/audience">Audience</a>
-              <a class="dropdown-item" href="/displays/unpicked?inverted=true">Unpicked Teams</a>
-              <a class="dropdown-item" href="/displays/bracket">Bracket</a>
-              <a class="dropdown-item" href="/displays/field_monitor">Field Monitor</a>
-              <a class="dropdown-item" href="/displays/field_monitor?fta=true">Field Monitor (FTA)</a>
-              <a class="dropdown-item" href="/displays/field_monitor?ds=true&reversed=true">Field Monitor (Blue DS)</a>
-              <a class="dropdown-item" href="/displays/field_monitor?ds=true&reversed=false">Field Monitor (Red DS)</a>
-              <a class="dropdown-item" href="/displays/field_monitor?qr=true">Field Monitor (team QR codes)</a>
-              <a class="dropdown-item" href="/displays/fms_field_monitor">FMS Field Monitor</a>
-              <a class="dropdown-item" href="/displays/fms_field_monitor?fta=true">FMS Field Monitor (FTA)</a>
-              <a class="dropdown-item" href="/displays/fms_field_monitor?ds=true&reversed=true">FMS Field Monitor (Blue DS)</a>
-              <a class="dropdown-item" href="/displays/fms_field_monitor?ds=true&reversed=false">FMS Field Monitor (Red DS)</a>
-              <a class="dropdown-item" href="/displays/logo">Logo</a>
-              <a class="dropdown-item" href="/displays/queueing">Queueing</a>
-              <a class="dropdown-item" href="/displays/rankings">Standings</a>
-              <a class="dropdown-item" href="/displays/wall">Wall</a>
-              <a class="dropdown-item" href="/displays/webpage">Web Page</a>
-              <div class="dropdown-divider"></div>
-              <div class="dropdown-header">Alliance Station</div>
-              <a class="dropdown-item" href="/displays/alliance_station?station=R1">Red 1</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=R2">Red 2</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=R3">Red 3</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=B1">Blue 1</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=B2">Blue 2</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=B3">Blue 3</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=N2">Clock</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=N3">Red Score</a>
-              <a class="dropdown-item" href="/displays/alliance_station?station=N1">Blue Score</a>
-              <div class="dropdown-divider"></div>
-              <div class="dropdown-header">Team E-Stop</div>
-              <a class="dropdown-item" href="/displays/team_estop?station=R1">Red 1</a>
-              <a class="dropdown-item" href="/displays/team_estop?station=R2">Red 2</a>
-              <a class="dropdown-item" href="/displays/team_estop?station=R3">Red 3</a>
-              <a class="dropdown-item" href="/displays/team_estop?station=B1">Blue 1</a>
-              <a class="dropdown-item" href="/displays/team_estop?station=B2">Blue 2</a>
-              <a class="dropdown-item" href="/displays/team_estop?station=B3">Blue 3</a>
-            </div>
-          </li>
-        </ul>
-        <ul class="navbar-nav ms-auto">
-          <li class="navbar-item d-none" id="navIdentity">
-            <span class="nav-link text-body-secondary pe-none" id="navIdentityName"></span>
-          </li>
-          <li class="navbar-item d-none" id="navLogout">
-            <a class="nav-link" href="/logout">Log out</a>
-          </li>
-          <li class="navbar-item d-none" id="navLogin">
-            <a class="nav-link" href="/login">Log in</a>
-          </li>
-          <li class="navbar-item">
-            <a class="nav-link" href="#" onclick="$('#aboutPage').modal('show');">About</a>
-          </li>
-        </ul>
+        <a class="navbar-brand" href="/"><img src="/static/img/galaxia-mark.svg" alt="">Galaxia FMS</a>
+        <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#mainMenu"
+          aria-controls="mainMenu" aria-expanded="false" aria-label="Menu"><i class="bi bi-list"></i></button>
+        <div class="collapse navbar-collapse" id="mainMenu">
+          <ul class="navbar-nav me-auto">
+            <li class="nav-item"><a class="nav-link" href="/match_play">Match play</a></li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Run</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
+                  <div class="menu-group">
+                    <a class="dropdown-item" href="/field_control">Field control</a>
+                    <a class="dropdown-item" href="/practice/queue">Practice queue</a>
+                    <a class="dropdown-item" href="/match_review">Match review</a>
+                    <a class="dropdown-item" href="/match_logs">Match logs</a>
+                    <a class="dropdown-item" href="/cameras">Cameras</a>
+                    <a class="dropdown-item" href="/alliance_selection">Alliance selection</a>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Panels</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
+                  <div class="menu-group">
+                    <div class="dropdown-header">Referees</div>
+                    <a class="dropdown-item" href="/panels/referee">Head referee</a>
+                    <a class="dropdown-item" href="/panels/referee?hr=false">Line referee</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Scoring</div>
+                    {{range $panel := scoringPanels}}
+                    <a class="dropdown-item" href="/panels/scoring/{{$panel.ID}}">{{$panel.Name | html}}</a>
+                    {{end}}
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Displays</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
+                  <div class="menu-group">
+                    <div class="dropdown-header">For everyone</div>
+                    <a class="dropdown-item" href="/setup/displays">On a TV or phone (QR codes)</a>
+                    <a class="dropdown-item" href="/displays/audience">Audience</a>
+                    <a class="dropdown-item" href="/displays/wall">Wall</a>
+                    <a class="dropdown-item" href="/displays/announcer">Announcer</a>
+                    <a class="dropdown-item" href="/displays/queueing">Queueing</a>
+                    <a class="dropdown-item" href="/displays/rankings">Standings</a>
+                    <a class="dropdown-item" href="/displays/bracket">Bracket</a>
+                    <a class="dropdown-item" href="/displays/unpicked?inverted=true">Unpicked teams</a>
+                    <a class="dropdown-item" href="/displays/logo">Logo</a>
+                    <a class="dropdown-item" href="/displays/webpage">Web page</a>
+                    <a class="dropdown-item" href="/display">Placeholder</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Field monitor</div>
+                    <a class="dropdown-item" href="/displays/field_monitor">Field monitor</a>
+                    <a class="dropdown-item" href="/displays/field_monitor?fta=true">For the FTA</a>
+                    <a class="dropdown-item" href="/displays/field_monitor?ds=true&reversed=false">Red driver stations</a>
+                    <a class="dropdown-item" href="/displays/field_monitor?ds=true&reversed=true">Blue driver stations</a>
+                    <a class="dropdown-item" href="/displays/field_monitor?qr=true">With team QR codes</a>
+                    <div class="dropdown-header">FMS field monitor</div>
+                    <a class="dropdown-item" href="/displays/fms_field_monitor">FMS field monitor</a>
+                    <a class="dropdown-item" href="/displays/fms_field_monitor?fta=true">For the FTA</a>
+                    <a class="dropdown-item" href="/displays/fms_field_monitor?ds=true&reversed=false">Red driver stations</a>
+                    <a class="dropdown-item" href="/displays/fms_field_monitor?ds=true&reversed=true">Blue driver stations</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Alliance station</div>
+                    <div class="menu-stations">
+                      <a class="dropdown-item" href="/displays/alliance_station?station=R1">Red 1</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=R2">Red 2</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=R3">Red 3</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=B1">Blue 1</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=B2">Blue 2</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=B3">Blue 3</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=N3">Red score</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=N2">Clock</a>
+                      <a class="dropdown-item" href="/displays/alliance_station?station=N1">Blue score</a>
+                    </div>
+                    <div class="dropdown-header">Team E-stop</div>
+                    <div class="menu-stations">
+                      <a class="dropdown-item" href="/displays/team_estop?station=R1">Red 1</a>
+                      <a class="dropdown-item" href="/displays/team_estop?station=R2">Red 2</a>
+                      <a class="dropdown-item" href="/displays/team_estop?station=R3">Red 3</a>
+                      <a class="dropdown-item" href="/displays/team_estop?station=B1">Blue 1</a>
+                      <a class="dropdown-item" href="/displays/team_estop?station=B2">Blue 2</a>
+                      <a class="dropdown-item" href="/displays/team_estop?station=B3">Blue 3</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Reports</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
+                  <div class="menu-group">
+                    <div class="dropdown-header">PDF: event</div>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/teams">Team list</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/practice">Practice schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/qualification">Qualification schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/playoff">Playoff schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/judging_schedule">Judging schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/rankings">Standings</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/alliances">Playoff alliances</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/bracket">Playoff bracket</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/backups">Backup teams</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/coupons">Playoff alliance coupons</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">PDF: field</div>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/teams?showHasConnected=true">Team connection status</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/practice">Practice cycle report</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/qualification">Qualification cycle report</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/playoff">Playoff cycle report</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">CSV files</div>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/teams">Team list</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/fta">FTA report</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/practice">Practice schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/qualification">Qualification schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/schedule/playoff">Playoff schedule</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/rankings">Standings</a>
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/backups">Backup teams</a>
+                    {{if .EventSettings.NetworkSecurityEnabled}}
+                    <a class="dropdown-item" target="_blank" href="/reports/csv/wpa_keys">WPA keys</a>
+                    {{end}}
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Setup</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
+                  <div class="menu-group">
+                    <div class="dropdown-header">Event</div>
+                    <a class="dropdown-item" href="/setup/settings">Settings</a>
+                    <a class="dropdown-item" href="/setup/teams">Team list</a>
+                    <a class="dropdown-item" href="/setup/schedule">Match schedule</a>
+                    <a class="dropdown-item" href="/setup/judging">Judge schedule</a>
+                    <a class="dropdown-item" href="/setup/breaks">Scheduled breaks</a>
+                    <a class="dropdown-item" href="/setup/awards">Awards</a>
+                    <a class="dropdown-item" href="/setup/games">Games</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Field</div>
+                    <a class="dropdown-item" href="/setup/electronics">Field electronics</a>
+                    <a class="dropdown-item" href="/setup/devices">Devices</a>
+                    <a class="dropdown-item" href="/setup/bindings">Bindings</a>
+                    <a class="dropdown-item" href="/setup/lighting">Lighting</a>
+                    <a class="dropdown-item" href="/setup/automation">Automation</a>
+                    <a class="dropdown-item" href="/setup/field_testing">Field testing</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Screens and stream</div>
+                    <a class="dropdown-item" href="/setup/displays">Displays</a>
+                    <a class="dropdown-item" href="/setup/lower_thirds">Lower thirds</a>
+                    <a class="dropdown-item" href="/setup/sponsor_slides">Sponsor slides</a>
+                    <a class="dropdown-item" href="/setup/obs">OBS and streaming</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">Access</div>
+                    <a class="dropdown-item" href="/setup/users">Accounts</a>
+                    <a class="dropdown-item" href="/setup/webhooks">Webhooks</a>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <ul class="navbar-nav ms-auto">
+            <li class="navbar-item d-none" id="navIdentity">
+              <span class="nav-link text-body-secondary pe-none" id="navIdentityName"></span>
+            </li>
+            <li class="navbar-item d-none" id="navLogout">
+              <a class="nav-link" href="/logout">Log out</a>
+            </li>
+            <li class="navbar-item d-none" id="navLogin">
+              <a class="nav-link" href="/login">Log in</a>
+            </li>
+            <li class="navbar-item">
+              <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#aboutPage">About</a>
+            </li>
+          </ul>
+        </div>
       </div>
     </nav>
-    <div class="container mt-4">
+    <div class="container page">
       {{template "body" .}}
     </div>
     <div id="aboutPage" class="modal" style="top: 20%;">
@@ -186,6 +231,7 @@ Base template used by most pages to include common resources and optionally rend
     </div>
     {{template "script_common" .}}
     <script src="/static/js/nav_identity.js"></script>
+    <script src="/static/js/nav_menu.js"></script>
     {{template "script" .}}
   </body>
 </html>
@@ -218,6 +264,8 @@ Base template used by most pages to include common resources and optionally rend
 <link href="/static/css/lib/bootstrap-icons.min.css" rel="stylesheet">
 <link href="/static/css/lib/tempus-dominus.min.css" rel="stylesheet">
 <link href="/static/css/cheesy-arena.css" rel="stylesheet">
+<link href="/static/css/tokens.css" rel="stylesheet">
+<link href="/static/css/galaxia.css" rel="stylesheet">
 <style>
   /* The colours of the active game's alliances, by position. A page that follows the game live updates them. */
   :root {

@@ -261,7 +261,8 @@ const Electronics = {
       "<a class='btn btn-secondary' href='#check'><i class='bi bi-clipboard-check'></i> Check the field</a>" +
       "<a class='btn btn-secondary' href='#map'><i class='bi bi-map'></i> Map</a>" +
       "<a class='btn btn-secondary' href='#labels'><i class='bi bi-qr-code'></i> Labels</a>" +
-      "<a class='btn btn-primary' href='#add'><i class='bi bi-plus-lg'></i> Add a device</a>"), force);
+      "<a class='btn btn-" + (devices.length === 0 ? "secondary" : "primary") + "' href='#add'>" +
+      "<i class='bi bi-plus-lg'></i> Add a device</a>"), force);
 
     const online = devices.filter(function (info) { return info.online; }).length;
     const attention = devices.filter(function (info) {
@@ -329,7 +330,7 @@ const Electronics = {
     };
     if (!motion.lock) {
       return box("secondary", "Moving parts may move.",
-        "<button type='button' class='btn btn-danger' data-do='stopMotion'>Stop moving parts</button>");
+        "<button type='button' class='btn btn-danger btn-stop' data-do='stopMotion'>Stop moving parts</button>");
     }
     const reason = DevicePages.escape(motion.lock.reason);
     if (motion.lock.active) {
@@ -380,7 +381,8 @@ const Electronics = {
     const placed = devices.filter(function (info) { return info.mapX !== null; });
     const rest = devices.filter(function (info) { return info.mapX === null; });
     this.section("title", this.title("Field map", "") + "<p class='text-body-secondary'>Drag each device to where it " +
-      "is on the field. Its colour says how it is doing.</p>", force);
+      "is on the field. Its colour says how it is doing. Each end of the field has its alliance's colour; Match Play " +
+      "shows the alliances the other way round.</p>", force);
     const dot = function (info) {
       const look = HEALTH[info.health.level];
       return "<a class='map-device text-bg-" + look.badge + "' href='#device/" + encodeURIComponent(info.id) +
@@ -823,7 +825,7 @@ const Electronics = {
       });
       return "<div class='card card-body mb-3'><div class='d-flex align-items-start gap-2'><div class='me-auto'><h5>" +
         e(chosen.title) + "</h5><p class='mb-0'>" + e(chosen.summary) + "</p></div><button type='button' class='btn " +
-        "btn-secondary' data-do='kit' data-arg=''>Another one</button></div><ul class='mt-3 mb-0'>" +
+        "btn-secondary text-nowrap' data-do='kit' data-arg=''>Another one</button></div><ul class='mt-3 mb-0'>" +
         "<li>Board: " + e(chosen.boards.map(function (board) { return boards[board] || board; }).join(", or ")) +
         "</li>" + (chosen.volts > 0 ? "<li>Its own supply: " + chosen.volts + " V, " + chosen.amps + " A</li>" : "") +
         (parts.length > 0 ? "<li>On it: " + parts.join(", ") + "</li>" : "") + "</ul>" +

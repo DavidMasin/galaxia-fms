@@ -1,0 +1,352 @@
+/* Match play: the match and its controls at the left, the list of matches at the right, and on a phone the match
+   first. data-side is the position of an alliance in the game: 0 is the first ("red"), 1 the second ("blue"). */
+
+.match-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gx-s5);
+}
+@media (min-width: 1200px) {
+  .match-play {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+.match-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gx-s4);
+  min-width: 0;
+}
+.match-main > .alert {
+  margin: 0;
+}
+#fieldNotes:empty {
+  display: none;
+}
+[data-side="0"] {
+  --side: var(--alliance-0-color, #777);
+}
+[data-side="1"] {
+  --side: var(--alliance-1-color, #777);
+}
+
+/* The scores with the clock between them, in the order of the stations below. */
+.match-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  border: 1px solid var(--gx-line);
+  border-radius: var(--gx-radius-l);
+  background-color: var(--gx-panel);
+  overflow: hidden;
+}
+.match-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 128px;
+  color: #fff;
+  background-color: var(--side);
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: var(--gx-w-title);
+  line-height: 1;
+}
+.match-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  text-align: center;
+}
+#matchName {
+  font-size: 1.125rem;
+  font-weight: var(--gx-w-strong);
+}
+#matchTime {
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-weight: var(--gx-w-title);
+  line-height: 1.05;
+}
+#matchState {
+  color: var(--gx-muted);
+  text-transform: lowercase;
+}
+#matchState::first-letter {
+  text-transform: uppercase;
+}
+
+/* The controls of a match. The one that can be used next is the filled one; stopping is always at the end. */
+.match-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gx-s3);
+}
+.match-controls .start-match-tooltip-wrapper {
+  display: block;
+  width: auto;
+  border-radius: var(--gx-radius);
+}
+.match-controls .btn-match-play {
+  width: 100%;
+  height: 64px;
+  line-height: 1.2;
+  font-size: 1.25rem;
+}
+/* Two lines are kept for the hint, so that nothing below it moves while a station is being pressed. */
+.match-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 3em;
+  margin-top: -4px;
+  color: var(--gx-muted);
+  overflow: hidden;
+}
+.match-hint[data-ready="true"] {
+  color: var(--gx-green);
+}
+#abortMatch:disabled .bi {
+  display: none;
+}
+.match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gx-s2);
+}
+.match-actions .btn {
+  flex: 1 1 130px;
+  min-height: 44px;
+}
+
+/* The stations */
+.station-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gx-s4);
+}
+.station-panel {
+  padding: 12px;
+  border: 1px solid var(--gx-line);
+  border-top: 6px solid var(--side);
+  border-radius: var(--gx-radius-l);
+  background-color: var(--gx-panel);
+}
+.station-row {
+  display: grid;
+  grid-template-columns: 30px minmax(62px, 1.2fr) repeat(3, minmax(0, 1fr)) minmax(76px, 1.15fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.station-headings {
+  grid-template-columns: 30px minmax(62px, 1.2fr) repeat(3, minmax(0, 1fr)) minmax(76px, 1.15fr);
+  margin-top: 0;
+  color: var(--gx-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.station-headings > :first-child {
+  grid-column: 1 / 3;
+  color: var(--gx-text);
+  font-size: 1.0625rem;
+  font-weight: var(--gx-w-title);
+  text-align: left;
+}
+.station-row .team-number {
+  height: 40px;
+  padding: 0 6px;
+  font-size: 1.125rem;
+  font-weight: var(--gx-w-strong);
+  text-align: center;
+}
+.station-row .station-check {
+  width: 30px;
+  height: 30px;
+  line-height: 28px;
+  margin: 0;
+  color: var(--gx-muted);
+  font-weight: var(--gx-w-strong);
+  text-align: center;
+}
+.station-row .station-check[data-status-ok] {
+  color: var(--gx-ink);
+  border-color: transparent;
+}
+.station-row .ds-status, .station-row .radio-status, .station-row .robot-status, .station-row .bypass-status {
+  width: 100%;
+  height: 40px;
+  line-height: 38px;
+  padding: 0 2px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--gx-radius-s);
+  color: var(--gx-ink);
+  background-color: var(--gx-panel-2);
+  font-size: 0.875rem;
+  font-weight: var(--gx-w-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.station-row .ds-status:empty, .station-row .radio-status:empty, .station-row .robot-status:empty {
+  color: var(--gx-muted);
+}
+.station-row .ds-status:empty::before, .station-row .radio-status:empty::before,
+.station-row .robot-status:empty::before {
+  content: "\2013";
+}
+.station-row [data-status-ok="true"], .station-row [data-status-ternary="2"] {
+  background-color: var(--gx-green);
+}
+.station-row [data-status-ok="false"], .station-row [data-status-ternary="0"]:not(:empty) {
+  background-color: var(--gx-red);
+}
+.station-row [data-status-ternary="1"]:not(:empty) {
+  background-color: var(--gx-amber);
+}
+/* A shape beside the colour, where there is room for it. */
+@media (min-width: 768px) {
+  .station-row :is(.ds-status, .robot-status)[data-status-ok="true"]::before,
+  .station-row .radio-status[data-status-ternary="2"]:not(:empty)::before {
+    content: "\2713\00a0";
+  }
+  .station-row :is(.ds-status, .robot-status)[data-status-ok="false"]:not(:empty)::before,
+  .station-row .radio-status[data-status-ternary="0"]:not(:empty)::before {
+    content: "\2715\00a0";
+  }
+  .station-row .radio-status[data-status-ternary="1"]:not(:empty)::before {
+    content: "\2026\00a0";
+  }
+}
+/* The bypass is a button: a plain one while the station plays. */
+.station-row .bypass-status[data-status-ok="true"] {
+  color: var(--gx-text);
+  background-color: var(--gx-panel-2);
+  border-color: var(--gx-line-2);
+}
+.station-row .bypass-status[data-bypassed="true"][data-status-ok="false"] {
+  background-color: var(--gx-amber);
+}
+.station-row .bypass-status:hover {
+  border-color: var(--gx-text);
+}
+.playoff-info:not(:empty) {
+  margin-top: 10px;
+}
+
+/* What each score is made of */
+#scoreSummary .card {
+  border-top: 4px solid var(--side);
+}
+.score-summary-table tr:nth-child(n) > * {
+  background-color: transparent;
+  border-color: var(--gx-line);
+}
+.score-summary-table th {
+  font-weight: var(--gx-w-body);
+  color: var(--gx-muted);
+}
+.score-summary-table td {
+  font-family: var(--gx-font) !important;
+  font-variant-numeric: tabular-nums;
+}
+.score-summary-table .score-summary-total > * {
+  color: var(--gx-text);
+  font-weight: var(--gx-w-title);
+}
+
+/* What the screens show, sounds and timeouts */
+.match-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--gx-s4);
+}
+.match-settings p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.match-settings p br {
+  display: none;
+}
+#panelScoreStatuses {
+  display: contents;
+}
+.match-cycle {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px var(--gx-s4);
+  color: var(--gx-muted);
+}
+
+/* The list of matches */
+#matchListColumn {
+  min-width: 0;
+}
+.match-list {
+  height: auto;
+  max-height: calc(100vh - 220px);
+}
+.match-list th {
+  background-color: var(--gx-bg);
+}
+.match-list td {
+  background-clip: padding-box;
+}
+.match-list td:last-child {
+  text-align: right;
+}
+
+@media (max-width: 767.98px) {
+  .station-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Narrow enough that "No link" and "Bypassed" fit whole at 360 px. */
+  .station-panel {
+    padding: 10px 8px;
+  }
+  .station-row, .station-headings {
+    grid-template-columns: 20px 56px repeat(3, minmax(0, 1fr)) 64px;
+    gap: 4px;
+  }
+  .station-row .station-check {
+    width: 20px;
+  }
+  .station-row .team-number {
+    padding: 0 2px;
+    font-size: 1rem;
+  }
+  .station-row .ds-status, .station-row .radio-status, .station-row .robot-status, .station-row .bypass-status {
+    font-size: 0.75rem;
+  }
+  .match-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .match-controls #abortMatch {
+    grid-column: 1 / 3;
+  }
+  .match-score {
+    min-height: 104px;
+  }
+  .match-controls .btn-match-play {
+    font-size: 1.0625rem;
+  }
+  .match-actions .btn {
+    flex-basis: 40%;
+  }
+  .match-list {
+    max-height: none;
+  }
+}
+@media (pointer: coarse) {
+  .station-row .team-number, .station-row .ds-status, .station-row .radio-status, .station-row .robot-status,
+  .station-row .bypass-status {
+    height: 44px;
+    line-height: 42px;
+  }
+  .match-list .btn {
+    min-height: 44px;
+  }
+}

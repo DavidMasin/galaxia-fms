@@ -51,6 +51,7 @@
   opacity: 0;
   top: 130px;
   font-size: 1.4vw;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
 }

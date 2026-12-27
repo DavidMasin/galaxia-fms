@@ -2,21 +2,53 @@
 Copyright 2014 Team 254. All Rights Reserved.
 Author: pat@patfairbank.com (Patrick Fairbank)
 
-Root page and entry point to Cheesy Arena.
+The home page: what the field is doing now, what comes next, and the pages used most.
 */}}
 {{define "title"}}Home{{end}}
 {{define "body"}}
-<div class="p-5 mt-5 bg-body-tertiary rounded-3">
-  <h2 class="mb-4">Welcome to Galaxia FMS.</h2>
-  <p>Use the navigation bar at the top to configure the event, play and score matches, view and print reports, or launch
-    displays.</p>
-  {{if .NoAccounts}}
-  <div class="alert alert-danger">
-    Nobody has an account on this field yet, so everybody on its network can control it and change its settings.
-    <a href="/setup/users" class="alert-link">Make the first account</a>
-  </div>
-  {{end}}
-  <p>For ad-hoc match control for testing or scrimmaging, go directly to <a href="/match_play">Match Play</a>.</p>
+<link href="/static/css/home.css" rel="stylesheet">
+<h1 class="home-title">{{.EventSettings.Name}}</h1>
+{{if .NoAccounts}}
+<div class="alert alert-danger">
+  Nobody has an account on this field yet, so everybody on its network can control it and change its settings.
+  <a href="/setup/users" class="alert-link">Make the first account</a>
 </div>
 {{end}}
-{{define "script"}}{{end}}
+<div class="home-columns">
+  <section class="card card-body home-field">
+    <div class="home-now">
+      <div class="home-match">
+        <h2 id="homeMatch">&nbsp;</h2>
+        <div id="homeState">Connecting to the field&hellip;</div>
+      </div>
+      <div id="homeClock" class="num"></div>
+    </div>
+    <div id="homeAlliances"></div>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <a class="btn btn-primary btn-lg" href="/match_play">Open match play</a>
+      <span class="text-secondary" id="homeGame"></span>
+    </div>
+  </section>
+  <section class="card card-body">
+    <h2 class="h5">Next matches</h2>
+    <div id="homeNext" class="text-secondary">Loading&hellip;</div>
+    <div class="mt-auto pt-3 d-flex flex-wrap gap-3">
+      <a href="/practice/queue">Practice queue</a>
+      <a href="/match_review">Match review</a>
+    </div>
+  </section>
+</div>
+<nav class="home-links" aria-label="Pages used most">
+  <a href="/panels/referee"><i class="bi bi-flag"></i><span><b>Referee</b>Call fouls, review and commit</span></a>
+  <a href="/setup/displays"><i class="bi bi-display"></i><span><b>Displays</b>Open one on a TV or phone</span></a>
+  <a href="/setup/devices"><i class="bi bi-cpu"></i><span><b>Devices</b>Sensors, buttons and lights</span></a>
+  <a href="/cameras"><i class="bi bi-camera-video"></i><span><b>Cameras</b>Pictures and recordings</span></a>
+  <a href="/match_logs"><i class="bi bi-graph-up"></i><span><b>Match logs</b>What each robot did</span></a>
+  <a href="/setup/settings"><i class="bi bi-gear"></i><span><b>Settings</b>Event, game, field, network</span></a>
+</nav>
+{{end}}
+{{define "script"}}
+<script src="/static/js/game_view.js"></script>
+<script src="/static/js/match_timing.js"></script>
+<script src="/static/js/home.js"></script>
+{{end}}

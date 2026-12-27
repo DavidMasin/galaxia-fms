@@ -63,6 +63,10 @@ reasons. Don't use goimports.
 
 Browser code is plain JavaScript with jQuery and no build step. The UI, documentation and code are English only.
 
+Colours, type and sizes come from `static/css/tokens.css` (`--gx-*`); `static/css/galaxia.css` gives Bootstrap's
+classes the look. Use one `btn-primary` on a page, `btn-secondary` for the rest, `btn-outline-danger` to delete, and
+`btn-stop` (solid red) only to stop robots or a match. A state has a word beside its colour.
+
 ## Testing Guidelines
 Tests are Go `*_test.go` files co-located with packages. Use `go test ./...` for the full suite and
 `go test ./field -run TestName` to target specific areas. When adding new behavior, add or update tests in the same

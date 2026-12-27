@@ -80,6 +80,7 @@ export default function CheckDevices() {
           <List>
             {device.channels.map((channel) => (
               <Line
+                idle={idle}
                 key={channel.id} channel={channel} busy={busy === `${device.id}.${channel.id}`} testID={`check.${device.id}.${channel.id}`}
                 act={(end, body) => act(`${device.id}.${channel.id}`, () => client.post(
                   `/api/v1/devices/${encodeURIComponent(device.id)}/channels/${encodeURIComponent(channel.id)}/${end}`, body,
@@ -93,8 +94,8 @@ export default function CheckDevices() {
   );
 }
 
-function Line({ channel, busy, act, testID }: {
-  channel: DeviceChannel; busy: boolean; testID: string; act: (end: string, body?: unknown) => void;
+function Line({ channel, idle, busy, act, testID }: {
+  channel: DeviceChannel; idle: boolean; busy: boolean; testID: string; act: (end: string, body?: unknown) => void;
 }) {
   const done = channel.checking === 'ok' || channel.checking === 'failed';
   const word = words[channel.checking] ?? words.waiting;
@@ -109,7 +110,7 @@ function Line({ channel, busy, act, testID }: {
       />
       {(asks || channel.moving) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: space.l, paddingBottom: space.m }}>
-          {asks && <Button small title={t.check.show} icon="lamp" busy={busy} onPress={() => act('show')} testID={`${testID}.show`} />}
+          {asks && <Button small title={t.check.show} icon="lamp" busy={busy} disabled={!idle} onPress={() => act('show')} testID={`${testID}.show`} />}
           <Button small title={t.jobs.worked} disabled={busy} onPress={() => act('checked', { ok: true })} testID={`${testID}.worked`} />
           <Button small title={t.jobs.failed} disabled={busy} onPress={() => act('checked', { ok: false })} testID={`${testID}.failed`} />
         </View>

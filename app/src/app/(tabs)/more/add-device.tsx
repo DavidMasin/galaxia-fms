@@ -48,7 +48,7 @@ export default function AddDevice() {
             {waiting.map((device) => (
               <Row
                 key={device.id} title={device.name || device.id} icon="devices" iconTone="brand"
-                detail={[device.board, device.channels.map((channel) => channel.name).join(', ')].filter(Boolean).join(' · ')}
+                detail={[device.id, device.board, device.channels.map((channel) => channel.name).join(', ')].filter(Boolean).join(' · ')}
                 right={(
                   <Button
                     small kind="primary" title={t.addDevice.letIn} busy={busy === device.id} testID={`addDevice.${device.id}`}

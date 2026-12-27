@@ -22,6 +22,11 @@ def practice_match(phone, simulated):
     phone.write("1690", "practice.B1")
     phone.shot("Practice match")
     phone.touch("practice.load")
+    phone.wait("dialog.confirm")  # A match of the schedule is on the field.
+    phone.shot("Practice match, asked")
+    if galaxia.match_state(simulated)["match"]["type"] == "Test":
+        phone.note("broken", "Practice match", "It took the match off the field before anybody said yes.")
+    phone.touch("dialog.confirm")
     phone.wait("match.start")
     match = galaxia.match_state(simulated)
     teams = match["match"]["teams"]

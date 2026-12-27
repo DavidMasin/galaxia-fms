@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,7 +28,7 @@ const DefaultField = "10.0.100.5:8770"
 // state is what a guard keeps between starts.
 type state struct {
 	Seed string `json:"seed"`
-	// The field's address, and its key once it let this computer in.
+	// The field's address, and its key once a person at this computer confirmed its code.
 	Address string `json:"address"`
 	Field   []byte `json:"field,omitempty"`
 	// The last policy.
@@ -40,7 +41,10 @@ type Status struct {
 	// Asking, In or Out; empty when the field has not answered since the start.
 	State string `json:"state"`
 	Code  string `json:"code"`
-	Rule  string `json:"rule"`
+	// The key of the field that answered, and whether a person at this computer confirmed its code.
+	Field     []byte `json:"field"`
+	Confirmed bool   `json:"confirmed"`
+	Rule      string `json:"rule"`
 	// Whether the firewall has the rule and works.
 	Enforced bool   `json:"enforced"`
 	Problem  string `json:"problem"`
@@ -137,7 +141,11 @@ func (guard *Guard) Run(ctx context.Context) {
 // step puts the last policy on, asks the field for the next one, and puts that on. The first part comes first, so
 // that a computer that starts without the field is guarded at once.
 func (guard *Guard) step(ctx context.Context) {
+	guard.takeConfirmation()
 	addresses, applied, problem := guard.enforce(ctx)
+	if len(guard.state.Field) == 0 {
+		problem = cmp.Or(problem, notConfirmed)
+	}
 	report := Report{Key: guard.key.Public().(ed25519.PublicKey), Nonce: newNonce(), System: runtime.GOOS,
 		Addresses: addresses, Applied: applied, Problem: problem, Field: guard.state.Field}
 	report.Name, _ = os.Hostname()
@@ -161,9 +169,13 @@ func (guard *Guard) step(ctx context.Context) {
 	guard.mutex.Lock()
 	guard.try = verdict.Try
 	guard.mutex.Unlock()
+	if len(guard.state.Field) == 0 {
+		// Whoever has the field's address now could have answered, so nothing it says counts yet.
+		guard.note(verdict.State, field, applied != "", notConfirmed)
+		return
+	}
 	switch verdict.State {
 	case In:
-		guard.state.Field = field
 		if verdict.Policy != nil {
 			guard.state.Policy = verdict.Policy
 		}
@@ -183,8 +195,9 @@ func (guard *Guard) step(ctx context.Context) {
 func (guard *Guard) note(state string, field []byte, enforced bool, problem string) {
 	status := Status{At: time.Now(), State: state, Enforced: enforced, Problem: problem}
 	if len(field) == ed25519.PublicKeySize {
-		status.Code = Code(guard.key.Public().(ed25519.PublicKey), field)
+		status.Code, status.Field = Code(guard.key.Public().(ed25519.PublicKey), field), field
 	}
+	status.Confirmed = len(guard.state.Field) > 0
 	if guard.state.Policy != nil {
 		status.Rule = guard.state.Policy.Rule
 	}
@@ -318,6 +331,46 @@ func (guard *Guard) tryOthers(ctx context.Context) {
 	}
 }
 
+const (
+	confirmation = "confirmed.key"
+	notConfirmed = "nobody at that computer has confirmed the code yet: run galaxia-guard there"
+)
+
+// Confirm says that the field shows this code for this computer, so that the guard in a folder follows that field
+// from then on. The code is the one of the field that answers now, or it is refused.
+func Confirm(folder, code string) error {
+	status, err := ReadStatus(folder)
+	if err != nil {
+		return err
+	}
+	if status.Code == "" {
+		return errors.New("the field has not answered yet")
+	}
+	if tidy := strings.ToUpper(strings.TrimSpace(code)); tidy != status.Code {
+		return fmt.Errorf("the code here is %s and not %s: another computer may be answering in the field's place",
+			status.Code, tidy)
+	}
+	return write(filepath.Join(folder, confirmation), status.Field)
+}
+
+// takeConfirmation follows the field that a person confirmed.
+func (guard *Guard) takeConfirmation() {
+	path := filepath.Join(guard.folder, confirmation)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var field []byte
+	if json.Unmarshal(data, &field) == nil && len(field) == ed25519.PublicKeySize && len(guard.state.Field) == 0 {
+		guard.state.Field = field
+		if err = guard.save(); err != nil {
+			log.Printf("Could not keep the state: %v", err)
+			return
+		}
+	}
+	_ = os.Remove(path)
+}
+
 // FollowAnew makes the guard in a folder take the next field that lets its computer in, for a field computer that was
 // replaced. The last list stays until then.
 func FollowAnew(folder, field string) error {
@@ -326,5 +379,7 @@ func FollowAnew(folder, field string) error {
 		return err
 	}
 	guard.state.Field = nil
+	_ = os.Remove(filepath.Join(folder, confirmation))
+	_ = os.Remove(filepath.Join(folder, "status.json"))
 	return guard.save()
 }

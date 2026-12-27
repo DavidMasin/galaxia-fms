@@ -5,8 +5,8 @@
 // it asks the field app who may open its computer, and sets that computer's own firewall.
 //
 // Who is asked matters, since another computer can take the field computer's address. Both sides therefore have a key.
-// The field app takes a computer once a person there has let it in, and the computer keeps the field's key from then
-// on and follows nobody else. When the field does not answer, the last list stays.
+// The field app takes a computer once a person there has let it in, and the computer takes the field once a person at the
+// computer has confirmed that both show the same code. It follows nobody else from then on. When the field does not answer, the last list stays.
 //
 // What comes in is what the firewall looks at. What this computer opens itself, such as the FMS or the robot, always
 // works, and the field's own equipment is never turned away.

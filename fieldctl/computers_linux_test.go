@@ -227,7 +227,9 @@ func TestComputersOnANetwork(t *testing.T) {
 	// Until David chooses anything, nothing changes.
 	for _, mac := range []string{ds, other} {
 		eventually("the guards ask", func() bool { return network.reach(mac).Asking })
-		network.field("/in?key=" + network.reach(mac).Key)
+		reach := network.reach(mac)
+		network.field("/in?key=" + reach.Key)
+		require.NoError(t, guard.Confirm(filepath.Join(folder, map[string]string{ds: "ds", other: "other"}[mac]), reach.Code))
 	}
 	eventually("the guards are in", func() bool { return network.reach(ds).State == ReachEnforced })
 	assert.True(t, open("laptop", "10.0.100.20"))

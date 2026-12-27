@@ -78,6 +78,8 @@ type ComputerReach struct {
 	Key    string `json:"key"`
 	// Where its guard reports from, as this computer sees it, and not as it says.
 	Address string `json:"address"`
+	// The chosen computers that have no guard: they are known by their addresses alone, which can be copied.
+	Weak []string `json:"weak"`
 	// What came of trying, from the other guarded computers.
 	Tried []ReachTry `json:"tried"`
 }
@@ -588,6 +590,12 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 			return reaches
 		}
 	}
+	signed := map[string]bool{}
+	for id := range rules.Guards {
+		for _, mac := range guards.macsOf(id, rules) {
+			signed[mac] = true
+		}
+	}
 	for id, known := range rules.Guards {
 		macs := guards.macsOf(id, rules)
 		for _, mac := range macs {
@@ -611,7 +619,7 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 				reach.Why = "It follows the field computer that let it in before, not this one."
 				reach.Setup = "Run galaxia-guard.exe on that computer again."
 			case seen.report.Problem != "":
-				reach.Why = "It cannot keep others out: " + seen.report.Problem
+				reach.Why = "It does not keep others out: " + seen.report.Problem + "."
 			case seen.given == "" || seen.report.Applied != seen.given:
 				reach.Why = "The computer is taking the new list."
 			case len(missing) > 0:
@@ -620,6 +628,15 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 					"address: " + strings.Join(missing, ", ") + "."
 			default:
 				reach.State, reach.Why = ReachEnforced, "Its own firewall keeps the others out."
+			}
+			for _, other := range from {
+				if !signed[other] {
+					reach.Weak = append(reach.Weak, nameOf(other))
+				}
+			}
+			if reach.State == ReachEnforced && len(reach.Weak) > 0 {
+				reach.Why += " Known by address only, which another computer can copy: " + strings.Join(reach.Weak, ", ") +
+					". Put the guard on it as well to be sure."
 			}
 			reach.Tried = controller.tries(id, seen, from, rules, nameOf)
 			if reach.State == ReachEnforced {
@@ -654,7 +671,7 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 			reach.State, reach.Asking, reach.Key = ReachWaiting, true, id
 			reach.Code = guard.Code(seen.key, guards.key.Public().(ed25519.PublicKey))
 			reach.Why = "Its guard runs and waits to be let in."
-			reach.Setup = "Let it in if the same code is on that computer: " + reach.Code + "."
+			reach.Setup = "Let it in if the same code is on that computer: " + reach.Code + ". Then answer Yes there."
 			reaches[mac] = reach
 		}
 	}
@@ -666,7 +683,7 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 	}
 	for mac, reach := range reaches {
 		reach.Name = nameOf(mac)
-		reach.From, reach.Tried = []string{}, orEmpty(reach.Tried)
+		reach.From, reach.Tried, reach.Weak = []string{}, orEmpty(reach.Tried), orEmpty(reach.Weak)
 		if rule := rules.Devices[mac]; rule != nil {
 			reach.Computers, reach.From = rule.Computers, orEmpty(splitMacs(rule.ComputersFrom))
 		}

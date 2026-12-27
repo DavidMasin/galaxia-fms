@@ -77,10 +77,10 @@ func otherPorts(open []int) string {
 }
 
 // blocked4 is every address of the policy's networks that may not open this computer.
-func (policy Policy) blocked4(own []netip.Addr) []Range {
+func (policy Policy) blocked4(own []netip.Prefix) []Range {
 	var ranges, allowed []Range
 	for _, network := range policy.Networks {
-		if prefix, err := netip.ParsePrefix(network); err == nil && prefix.Addr().Is4() {
+		if prefix, err := netip.ParsePrefix(network); err == nil && mayBlock(prefix, own) {
 			// Networks that overlap would give the same addresses twice.
 			ranges = append(without(ranges, []Range{rangeOf(prefix)}), rangeOf(prefix))
 		}
@@ -91,9 +91,29 @@ func (policy Policy) blocked4(own []netip.Addr) []Range {
 		}
 	}
 	for _, address := range own {
-		allowed = append(allowed, Range{address, address})
+		allowed = append(allowed, Range{address.Addr(), address.Addr()})
 	}
 	return without(ranges, allowed)
+}
+
+// mayBlock keeps a list to what a field's network is: private, and no wider than usual or than this computer's own.
+func mayBlock(network netip.Prefix, own []netip.Prefix) bool {
+	return network.Addr().Is4() && network.Addr().IsPrivate() && (network.Bits() >= 24 ||
+		slices.ContainsFunc(own, func(mine netip.Prefix) bool {
+			return mine.Masked().Contains(network.Addr()) && mine.Bits() <= network.Bits()
+		}))
+}
+
+// blockedRanges6 is blocked6 while this computer is on one of the policy's networks. Elsewhere, such as at home, IPv6
+// is as the computer has it.
+func (policy Policy) blockedRanges6(own []netip.Prefix) []Range {
+	for _, network := range policy.Networks {
+		prefix, err := netip.ParsePrefix(network)
+		if err == nil && slices.ContainsFunc(own, func(mine netip.Prefix) bool { return prefix.Contains(mine.Addr()) }) {
+			return blocked6()
+		}
+	}
+	return nil
 }
 
 // withFloor adds who no list can keep out, whatever the field sent: the field computer, the field radio, and on the

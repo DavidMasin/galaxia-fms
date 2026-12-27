@@ -17,7 +17,7 @@ func TestRanges(t *testing.T) {
 	policy := Policy{Networks: []string{"10.0.100.0/24", "10.0.100.0/28", "10.59.87.0/24"}, Allow: []Address{
 		{Ip: "10.0.100.0"}, {Ip: "10.0.100.5"}, {Ip: "10.0.100.6"}, {Ip: "10.0.100.255"}, {Ip: "192.168.1.1"}, {Ip: "x"}}}
 	assert.Equal(t, "10.0.100.16-10.0.100.19,10.0.100.21-10.0.100.254,10.0.100.1-10.0.100.4,10.0.100.7-10.0.100.15,"+
-		"10.59.87.0-10.59.87.255", text(policy.blocked4([]netip.Addr{netip.MustParseAddr("10.0.100.20")})))
+		"10.59.87.0-10.59.87.255", text(policy.blocked4([]netip.Prefix{netip.MustParsePrefix("10.0.100.20/24")})))
 	assert.Equal(t, "2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,"+
 		"fc00::-fd7a:115c:a1df:ffff:ffff:ffff:ffff:ffff,fd7a:115c:a1e1::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,"+
 		"fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", text(blocked6()))
@@ -120,6 +120,12 @@ func TestGuardFollowsOneField(t *testing.T) {
 
 	list := Policy{Rule: Chosen, Networks: []string{"10.0.100.0/24"}, Allow: []Address{{Ip: "10.0.100.5"}}}
 	verdict = Verdict{State: In, Policy: &list}
+	// A field that nobody confirmed here, which may be anybody at its address, changes nothing.
+	guard.step(ctx)
+	assert.Nil(t, firewall.policy)
+	assert.Equal(t, notConfirmed, last.Problem)
+	assert.Error(t, Confirm(folder, "ABCD-EFGH"))
+	require.NoError(t, Confirm(folder, " "+strings.ToLower(status.Code)))
 	guard.step(ctx)
 	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 	guard.step(ctx)
@@ -168,7 +174,10 @@ func TestGuardFollowsOneField(t *testing.T) {
 
 	require.NoError(t, FollowAnew(folder, ""))
 	key, verdict = second, Verdict{State: In, Policy: &list}
-	start().step(ctx)
+	guard = start()
+	guard.step(ctx)
+	require.NoError(t, Confirm(folder, guard.status.Code))
+	guard.step(ctx)
 	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 }
 
@@ -197,4 +206,15 @@ func TestNoListClosesTheFloor(t *testing.T) {
 			assert.Empty(t, peer.Mac)
 		}
 	}
+}
+
+func TestWhatAListMayBlock(t *testing.T) {
+	own := []netip.Prefix{netip.MustParsePrefix("172.20.3.4/20")}
+	for network, may := range map[string]bool{"10.0.100.0/24": true, "10.0.0.0/8": false, "0.0.0.0/0": false,
+		"8.8.8.0/24": false, "172.20.0.0/20": true, "172.20.0.0/16": false, "fe80::/64": false} {
+		assert.Equal(t, may, mayBlock(netip.MustParsePrefix(network), own), network)
+	}
+	policy := Policy{Networks: []string{"10.0.100.0/24"}}
+	assert.Empty(t, policy.blockedRanges6(own), "at home")
+	assert.NotEmpty(t, policy.blockedRanges6(append(own, netip.MustParsePrefix("10.0.100.20/24"))))
 }

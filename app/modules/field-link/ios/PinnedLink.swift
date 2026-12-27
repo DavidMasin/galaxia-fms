@@ -109,6 +109,8 @@ final class PinnedLink: NSObject, URLSessionWebSocketDelegate {
     configuration.urlCache = nil
     configuration.urlCredentialStorage = nil
     configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+    // More than the usual few, so that a stop does not queue behind requests that got stuck on a bad Wi-Fi.
+    configuration.httpMaximumConnectionsPerHost = 24
     let operations = OperationQueue()
     operations.maxConcurrentOperationCount = 1
     operations.underlyingQueue = queue

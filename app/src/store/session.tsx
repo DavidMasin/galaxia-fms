@@ -53,9 +53,12 @@ export interface FoundField extends FieldInfo { cert: string }
 
 // Asks an address which field it is, without telling it anything about who asks. With the certificate the field is
 // known by, nobody else can answer. Without, whoever answers first is believed, and it is that certificate from then on.
-export async function askField(host: string, known = '', timeoutMs = 4000): Promise<FoundField> {
+//
+// A field that has shown its certificate is there, and gets longer: the first connection of a phone can take seconds.
+export async function askField(host: string, known = '', limitMs?: number): Promise<FoundField> {
+  const timeoutMs = limitMs ?? 4000;
   let cert = known;
-  let timeLeft = timeoutMs;
+  let timeLeft = limitMs ?? 8000;
   if (cert === '' && Platform.OS !== 'web') {
     const start = Date.now();
     // Something that does not speak HTTPS may still be a Galaxia from before accounts. That says so at once, so a computer

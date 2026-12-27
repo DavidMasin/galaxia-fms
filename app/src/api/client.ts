@@ -220,8 +220,8 @@ export class FieldClient {
     return this.post(`/api/v1/match/${command}`, { data, onMatch });
   }
 
-  stop(target: string, kind: StopKind): Promise<StopAnswer> {
-    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs: stopTimeoutMs, isStop: true });
+  stop(target: string, kind: StopKind, timeoutMs = stopTimeoutMs): Promise<StopAnswer> {
+    return this.request('/api/v1/stop', { method: 'POST', body: { target, kind }, timeoutMs, isStop: true });
   }
 
   socket(path: string): FieldSocket {

@@ -1,4 +1,4 @@
-import { sendStop, sheetTakesPresses, stopTries } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopEndsMs, stopTimeoutMs, stopTries } from '@/lib/stop';
 
 const answer = (stopped: boolean, driverStationsInControl = false) => (
   { stopped, state: 'post_match', driverStationsInControl }
@@ -35,4 +35,44 @@ test('the second of two quick taps on the bar stops nothing', () => {
   expect(sheetTakesPresses(1000, 1100)).toBe(false);
   expect(sheetTakesPresses(1000, 1399)).toBe(false);
   expect(sheetTakesPresses(1000, 1400)).toBe(true);
+});
+
+describe('on a Wi-Fi where each connection is slow', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  // Answers after ms, unless its time is up before.
+  const slow = (ms: number) => jest.fn((timeoutMs: number) => new Promise<ReturnType<typeof answer>>((resolve, reject) => {
+    setTimeout(() => (ms <= timeoutMs ? resolve(answer(true)) : reject(new Error('timed out'))), Math.min(ms, timeoutMs));
+  }));
+
+  test('a stop gets through that takes longer than the time to the next try', async () => {
+    const send = slow(3000);
+    const result = sendStop('estop', send);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(await result).toEqual({ outcome: 'stopped', state: 'post_match' });
+    expect(send).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(stopEndsMs);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  test('it ends as not stopped after its time', async () => {
+    const send = slow(Infinity);
+    const done = jest.fn();
+    sendStop('estop', send).then(done);
+    await jest.advanceTimersByTimeAsync(stopEndsMs - 1);
+    expect(done).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalledWith({ outcome: 'no_answer' });
+    expect(send).toHaveBeenCalledTimes(stopTries);
+  });
+
+  test('of a release only one is on its way', async () => {
+    const send = slow(3000);
+    const done = jest.fn();
+    sendStop('astop_release', send).then(done);
+    await jest.advanceTimersByTimeAsync(stopEndsMs);
+    expect(send.mock.calls).toEqual(Array(stopTries).fill([stopTimeoutMs]));
+    expect(done).toHaveBeenCalledWith({ outcome: 'no_answer' });
+  });
 });

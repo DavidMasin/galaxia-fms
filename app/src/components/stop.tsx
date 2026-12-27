@@ -95,7 +95,7 @@ function OpenSheet() {
     const mine = ++turn.current;
     haptics.heavy();
     setShown({ target: what, kind: how, result: null, again });
-    const result = await sendStop(how, () => client.stop(what, how));
+    const result = await sendStop(how, (timeoutMs) => client.stop(what, how, timeoutMs));
     if (mine === turn.current) {
       const good = isGood(result);
       if (good === again) {

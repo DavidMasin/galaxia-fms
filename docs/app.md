@@ -25,8 +25,9 @@ colour of the one it is on above the stop. A field whose Galaxia is from before 
 The red bar is on every screen while an account may stop robots. The first tap opens the stop sheet, the second one stops:
 the match, or one robot (E-stop, or A-stop for the autonomous period). A team account sees only its own robot.
 
-- It says "Stopped" only when the field's computer has answered that it is so. It tries four times, for two seconds each,
-  and then fills the screen with NOT STOPPED.
+- It says "Stopped" only when the field's computer has answered that it is so. Without an answer it sends the stop
+  again every two seconds, four times in all, and leaves the earlier ones open, as on a bad Wi-Fi a connection alone can
+  take longer. After 9 seconds it fills the screen with NOT STOPPED.
 - After two seconds without a word from the field, the bar says that the field does not hear the phone.
 - **It is a second stop, never the only one.** It needs Wi-Fi. Somebody has to stand at the stop button of the field.
 - Nothing in the open sheet moves: what it has to say stands in the place of its title, so no button slips away from

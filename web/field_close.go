@@ -33,5 +33,8 @@ func (web *Web) fieldClosePostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("Closing for an update, asked for by the field app")
 	writeJson(w, http.StatusOK, map[string]bool{"closing": true})
-	time.AfterFunc(300*time.Millisecond, closeProgram) // The answer goes out first.
+	time.AfterFunc(300*time.Millisecond, func() { // The answer goes out first.
+		web.arena.Devices.SwitchOffToClose()
+		closeProgram()
+	})
 }

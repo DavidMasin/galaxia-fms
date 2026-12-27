@@ -172,6 +172,7 @@ type Status struct {
 	Lock        *device.MotionLock        `json:"lock"`
 	OutputsOff  bool                      `json:"outputsOff"`
 	MovingParts []device.MovingPartStatus `json:"movingParts"`
+	HeldOutputs []device.HeldOutput       `json:"heldOutputs"`
 	Automations []RuleStatus              `json:"automations"`
 	Checks      []CheckStatus             `json:"checks"`
 	Notices     []Notice                  `json:"notices"`
@@ -191,6 +192,7 @@ func NewEngine(options Options) *Engine {
 	if options.Bus != nil {
 		e.events = options.Bus.Subscribe([]string{"device.manifest"}, eventBuffer)
 	}
+	e.devices.AwaitMovingParts()
 	e.devices.OnOutputTick(e.onOutputTick)
 	return e
 }
@@ -233,6 +235,15 @@ func (e *Engine) reload(game *gamedef.Game) error {
 		loadErr = fmt.Errorf("the automations of field profile %q could not be read: %v", profile, loadErr)
 	}
 	if loadErr != nil {
+		if e.devices.AwaitsMovingParts() {
+			// Whatever else cannot be read, what moves must be known before a relay is switched on.
+			if parts, err := e.readParts(profile); err == nil {
+				e.devices.SetMovingPartsOf(profile, compile(&Config{MovingParts: parts}, e.environment(game)).parts)
+			} else {
+				loadErr = fmt.Errorf("%v. Relays and other switched outputs stay off, because nothing says which of "+
+					"them move something", loadErr)
+			}
+		}
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		e.loadError = loadErr.Error()
@@ -252,7 +263,7 @@ func (e *Engine) use(config *Config, key configKey) {
 	environment := e.environment(key.game)
 	prog := compile(config, environment)
 	words := e.Words(key.game)
-	e.devices.SetMovingParts(prog.parts)
+	e.devices.SetMovingPartsOf(key.profile, prog.parts)
 	e.devices.WatchInputs(prog.watch)
 
 	e.mu.Lock()
@@ -623,8 +634,8 @@ func (e *Engine) Log(limit int) []Entry {
 func (e *Engine) Status() Status {
 	status := Status{
 		Profile: e.devices.Profile(), Lock: e.devices.MotionLock(), OutputsOff: e.devices.OutputsOff(),
-		MovingParts: e.devices.MovingParts(), Automations: []RuleStatus{}, Checks: []CheckStatus{},
-		Notices: []Notice{},
+		MovingParts: e.devices.MovingParts(), HeldOutputs: e.devices.HeldOutputs(), Automations: []RuleStatus{},
+		Checks: []CheckStatus{}, Notices: []Notice{},
 	}
 	moving := make(map[string]bool)
 	for _, part := range status.MovingParts {

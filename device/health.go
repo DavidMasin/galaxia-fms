@@ -272,6 +272,15 @@ func (m *Manager) health(dev *device) Health {
 	}
 
 	if !dev.builtIn && dev.manifest != nil {
+		for _, channel := range dev.manifest.Channels {
+			if stops[channel.ID] && !channel.Safety {
+				add(
+					HealthWarning, "plain_stop",
+					"The stop on "+channel.DisplayName()+" fails unseen: a broken wire looks like a button nobody presses",
+					"Use a stop box with a closed (NC) contact. Never let this be the only stop.",
+				)
+			}
+		}
 		if len(bound) == 0 {
 			add(HealthNote, "no_job", "It has no job yet", "Choose what it does.")
 		}

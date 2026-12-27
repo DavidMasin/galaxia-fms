@@ -205,6 +205,34 @@ def test_a_moving_part_stops_when_its_command_is_not_repeated(env):
     assert not value(dev, "motor")
 
 
+def test_a_repeat_after_a_silence_starts_nothing(env):
+    dev = field(env)
+    env.start(dev)
+
+    def ask(since):
+        command(env, "motor", {"v": 1, "ttl": 1000, "since": since}, retain=False)
+        env.step(dev, 10)
+
+    ask(1794510000001)
+    assert value(dev, "motor")
+    env.step(dev, 1500)
+    assert not value(dev, "motor")
+    ask(1794510000001)
+    assert not value(dev, "motor")
+    # The FMS is told once for each repeat, so that it stops asking.
+    assert env.sent(dev, "status")[-1]["stopped"] == {"motor": 1794510000001}
+    # Not even after the board has given the FMS up and heard it again.
+    env.fms_alive = False
+    env.step(dev, 3000)
+    env.fms_alive = True
+    ask(1794510000001)
+    assert not value(dev, "motor")
+    ask(1794510000002)
+    assert value(dev, "motor")
+    env.step(dev, 10_000)
+    assert "stopped" not in env.sent(dev, "status")[-1]
+
+
 def test_longest_time_on_and_rest(env):
     dev = field(env)
     dev.on_limits("lamp", max_on_ms=300, min_off_ms=200)

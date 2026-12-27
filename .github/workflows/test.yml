@@ -39,6 +39,8 @@ jobs:
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/countdown_display_test.js static/js/stream_displays_test.js static/js/websocket_test.js
+      - name: Check that the programs' own pages load
+        run: for file in update/ui/*.js cmd/*/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
 
   race:
     name: Race detector

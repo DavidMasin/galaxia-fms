@@ -14,11 +14,14 @@ const updateCard = (() => {
   // Whether the field's computers have versions that fit together.
   function others() {
     const ds = status.kind === "driver station computer";
-    return (status.others || []).map((one) => el("p", { class: "muted" }, one.title + (one.address ? " (" + one.address + ")" : "") + ": ",
-      one.order === 0 && one.version ? "version " + one.version + ", the same as here."
-        : one.order > 0 ? el("strong", {}, "version " + one.version + ", newer than here. Update this computer.")
-          : el("strong", {}, (one.version ? "version " + one.version : "a copy that does not say its version") + (one.version ? ", older than here. " : ". ")
-            + (ds ? "Update the field computer." : "Update it there, or run its setup program once.")))));
+    return (status.others || []).map((one) => {
+      let words;
+      if (one.order === 0 && one.version) words = "version " + one.version + ", the same as here.";
+      else if (one.order > 0) words = el("strong", {}, "version " + one.version + ", newer than here. Update this computer.");
+      else words = el("strong", {}, (one.version ? "version " + one.version + ", older than here. " : "a copy that does not say its version. ")
+        + (ds ? "Update the field computer." : "Update it there, or run its setup program once."));
+      return el("p", { class: "muted" }, one.title + (one.address ? " (" + one.address + ")" : "") + ": ", words);
+    });
   }
 
   async function press(path) {

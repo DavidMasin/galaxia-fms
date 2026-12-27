@@ -147,6 +147,7 @@ type Controller struct {
 	// The network map; see networkmap.go.
 	network networkState
 	share   shareState
+	held    bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
 	// How that went over the whole event; see health.go.
@@ -639,6 +640,10 @@ func (controller *Controller) start(target string, undo bool) error {
 	}
 	if matchRunning {
 		controller.matchRunning = true
+	}
+	if controller.held {
+		controller.mutex.Unlock()
+		return errHeld
 	}
 	if controller.state.Change != nil && controller.state.Change.State == "running" {
 		controller.mutex.Unlock()

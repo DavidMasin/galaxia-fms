@@ -134,7 +134,7 @@ func NewWeb(arena *field.Arena) *Web {
 
 // Starts the webserver and blocks, waiting on requests. Does not return until the application exits.
 func (web *Web) ServeWebInterface(port int) {
-	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(http.Dir("static/")))))
+	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(staticFiles()))))
 	http.Handle("/", web.newHandler())
 	if err := web.loadCertificate(); err != nil {
 		// The pages and field devices work without it; only the app cannot sign in.

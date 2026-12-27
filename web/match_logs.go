@@ -195,7 +195,7 @@ func (web *Web) getMatchLogFromRequest(r *http.Request) (*model.Match, *MatchLog
 	}
 	var files []string
 	files, err = filepath.Glob(
-		filepath.Join(".", "static", "logs", "*_*_Match_"+match.ShortName+"_"+strconv.Itoa(logs.TeamId)+".csv"),
+		filepath.Join(matchLogsDir(), "*_*_Match_"+match.ShortName+"_"+strconv.Itoa(logs.TeamId)+".csv"),
 	)
 	if err != nil {
 		return nil, nil, false, err

@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -23,10 +24,10 @@ type arenaAutomation struct {
 // newAutomation builds the engine. It is made after the Lighting engine, so that on every tick what an automation
 // shows goes on top of the lighting. applyAutomationDatabase loads it.
 func (arena *Arena) newAutomation() {
-	sounds := filepath.Join(model.BaseDir, "static", "audio")
+	folders := soundFolders() // Now, as the engine asks from a goroutine of its own.
 	arena.Automation = automation.NewEngine(automation.Options{
 		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus,
-		Sounds:    func() []string { return soundsIn(sounds) },
+		Sounds:    func() []string { return soundsIn(folders...) },
 		Field:     func() automation.FieldInfo { return automation.FieldInfo{Stop: arena.motionStopReason()} },
 		PlaySound: arena.PlaySound, Do: arena.doForAutomation,
 	})
@@ -41,23 +42,38 @@ func (arena *Arena) applyAutomationDatabase() error {
 	return err
 }
 
-// AudienceSounds returns the names of the sounds the audience display can play: the files in static/audio.
+// AudienceSounds returns the names of the sounds the audience display can play: the files in static/audio, the
+// program's and those put into the data folder.
 func AudienceSounds() []string {
-	return soundsIn(filepath.Join(model.BaseDir, "static", "audio"))
+	return soundsIn(soundFolders()...)
 }
 
-func soundsIn(directory string) []string {
-	entries, err := os.ReadDir(directory)
-	if err != nil {
-		return nil
+func soundFolders() []string {
+	folders := []string{filepath.Join(model.BaseDir, "static", "audio")}
+	if model.DataDir != "" {
+		folders = append(folders, model.DataPath("static", "audio"))
 	}
-	sounds := []string{}
-	for _, entry := range entries {
-		if name, ok := strings.CutSuffix(entry.Name(), ".wav"); ok && !entry.IsDir() {
-			sounds = append(sounds, name)
+	return folders
+}
+
+func soundsIn(folders ...string) []string {
+	var sounds []string
+	for _, folder := range folders {
+		entries, err := os.ReadDir(folder)
+		if err != nil {
+			continue
+		}
+		if sounds == nil {
+			sounds = []string{} // Known to have none, which is not the same as not known.
+		}
+		for _, entry := range entries {
+			if name, ok := strings.CutSuffix(entry.Name(), ".wav"); ok && !entry.IsDir() {
+				sounds = append(sounds, name)
+			}
 		}
 	}
-	return sounds
+	slices.Sort(sounds)
+	return slices.Compact(sounds)
 }
 
 // doForAutomation carries out a field action of an automation. It runs on the arena goroutine. Starting a match,

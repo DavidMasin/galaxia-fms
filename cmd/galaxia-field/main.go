@@ -1,6 +1,7 @@
 // galaxia-field is the field computer's app: it switches the whole field between FMS mode and normal mode in one
 // click (radio firmware, switch VLANs, this computer's address, Galaxia FMS), sets up field automation, and answers
-// the driver station app. Run it beside galaxia-fms.exe; it keeps its settings in galaxia-field.yaml there.
+// the driver station app. Installed (see docs/installing.md) it keeps its settings in the installation's data folder;
+// otherwise run it beside galaxia-fms.exe, and it keeps them in galaxia-field.yaml there.
 
 package main
 
@@ -12,6 +13,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"log"
 	"net"
 	"net/http"
@@ -22,12 +24,21 @@ import (
 )
 
 func main() {
+	if update.HandOver("field") {
+		return
+	}
 	exe, _ := os.Executable()
 	defaultDir := filepath.Dir(exe)
-	profilePath := flag.String("profile", "", "The field profile (default galaxia-field.yaml beside the app)")
+	installation, version := update.Find()
+	if installation != nil {
+		defaultDir = installation.Data
+	}
+	profilePath := flag.String("profile", "", "The field profile (default galaxia-field.yaml beside the app, "+
+		"or in the data folder of an installed one)")
 	simulate := flag.Bool("simulate", false, "Run against a pretend field, to try the app anywhere")
 	port := flag.Int("port", fieldctl.FieldAppPort, "The port the app and its API listen on")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
+	withFms := flag.Bool(withFmsFlag, false, "Start Galaxia FMS too, once the field is seen to be in FMS mode")
 	flag.Parse()
 	if *profilePath == "" {
 		name := "galaxia-field.yaml"
@@ -63,6 +74,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	profile.SetPrograms(programsFolder())
 	recipeDir := profile.Resolve("automations")
 	if err = fieldctl.InstallRecipes(recipeDir); err != nil {
 		log.Printf("Could not write the automation recipes: %v", err)
@@ -90,6 +102,13 @@ func main() {
 	})
 
 	s := &server{controller: controller, profile: profile, recipeDir: recipeDir}
+	s.updater = s.newUpdater(installation, version, *port)
+	if installation != nil {
+		go installation.RefreshSetup()
+	}
+	if *withFms {
+		go controller.StartFmsWhenReady(ctx, 10*time.Second)
+	}
 	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", *port), Handler: s.routes(),
 		ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("Galaxia Field is at %s", url)

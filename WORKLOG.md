@@ -3752,3 +3752,16 @@ stored as "f" for "fta"; "Stopped" went away again after a stop on a slow link; 
 minutes while iOS updated its lists of certificates. For the last one the tests now pause that service on purpose.
 **Decided:** it runs only when something in `app/` changes, as it takes about 90 minutes. A failed test fails the run.
 **Not checked:** a real iPhone, a real field Wi-Fi, the camera's QR code scan.
+## 2026-12-26: Setup programs and an Update button
+
+David copied .exe files by hand. Now `galaxia-field-setup.exe` and `galaxia-ds-setup.exe` install to a folder that is not
+shared, take settings and data along, and start the programs with Windows. **Version and updates** in Galaxia Field and
+Galaxia Driver Station changes the version and goes back. How it works: `docs/installing.md`.
+
+**Decided:** the older folder is copied, never changed. Nothing is updated without a press, or around a match. A version
+that does not start is taken back by itself. Going back keeps today's data.
+
+**Checked** by `tools/installer/test_update.mjs`, with real programs on Linux and on a Windows computer at GitHub: damaged
+download, match during the download, program ended in the middle, broken version, no internet, uninstall.
+**Not checked:** David's computers, a real sign-in after a restart, Windows' administrator, SmartScreen and firewall
+questions, the real field. The button works from the first release made with this workflow; v1.1.3 has no package for it.

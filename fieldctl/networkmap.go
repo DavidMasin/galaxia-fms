@@ -929,6 +929,10 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 // ApplyNetwork sends the rules to the switch, by setting its mode's VLANs again, in the background.
 func (controller *Controller) ApplyNetwork(reason string) error {
 	controller.mutex.Lock()
+	if controller.held {
+		controller.mutex.Unlock()
+		return errHeld
+	}
 	if controller.network.apply.Running {
 		controller.mutex.Unlock()
 		return ErrBusy

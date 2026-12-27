@@ -1,6 +1,7 @@
 // galaxia-ds is the driver station computer's app: it gives one chosen screen to the FRC Driver Station, Elastic
 // and a stop panel, keeps them there, and shows and changes the field's mode through the field app on the FMS
-// computer. It keeps its settings in galaxia-ds.yaml beside it.
+// computer. It keeps its settings in galaxia-ds.yaml beside it, or in the data folder when it is installed (see
+// docs/installing.md).
 
 package main
 
@@ -12,6 +13,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"log"
 	"net"
 	"net/http"
@@ -21,8 +23,15 @@ import (
 )
 
 func main() {
+	if update.HandOver("ds") {
+		return
+	}
 	exe, _ := os.Executable()
 	dir := filepath.Dir(exe)
+	installation, version := update.Find()
+	if installation != nil {
+		dir = installation.Data
+	}
 	settingsPath := flag.String("settings", filepath.Join(dir, "galaxia-ds.yaml"), "The app's settings")
 	port := flag.Int("port", fieldctl.DriverStationPort, "The port the app's pages listen on")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
@@ -46,6 +55,10 @@ func main() {
 			"the stop panel in Galaxia again): %v", *settingsPath, err))
 	}
 	app := newApp(settings, *port)
+	app.updater = app.newUpdater(installation, version)
+	if installation != nil {
+		go installation.RefreshSetup()
+	}
 	ctx := context.Background()
 	go app.run(ctx)
 

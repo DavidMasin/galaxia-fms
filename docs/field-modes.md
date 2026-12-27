@@ -7,7 +7,8 @@ Two small Windows programs sit beside Galaxia FMS:
 | `galaxia-field.exe` | the FMS computer | Switches the whole field between **FMS mode** and **normal mode** with one press: the radio's firmware, the switch's VLANs, this computer's address and Galaxia FMS itself. Adds field automation. Answers the driver station app. |
 | `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
 
-Both keep their settings in a YAML file beside the program.
+Both keep their settings in a YAML file: beside the program, or in the data folder when they were installed with the
+setup program, which also starts them with Windows and gives them an Update button ([installing.md](installing.md)).
 
 ### Windows of their own
 

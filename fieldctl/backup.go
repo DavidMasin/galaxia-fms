@@ -85,7 +85,7 @@ func (profile *Profile) FromBackup(backup *ProfileBackup, whole bool) (*Profile,
 	if err = document.Decode(restored); err != nil {
 		return nil, fmt.Errorf("the field app's setup does not read: %w", err)
 	}
-	restored.path = profile.path
+	restored.path, restored.programs = profile.path, profile.programs
 	if whole {
 		return restored, restored.Validate()
 	}

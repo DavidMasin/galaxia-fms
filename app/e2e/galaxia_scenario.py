@@ -78,8 +78,22 @@ def enter(phone, simulated, user=OWNER):
         where = phone.wait("login.username", "fields.address")
     if where == "fields.address":
         phone.write(ADDRESS, "fields.address")
-        phone.touch("fields.connect")
+        connect(phone, "login.username")
     sign_in(phone, user)
+
+
+def connect(phone, page):
+    """Presses Connect. A simulator that was just made can stand still for longer than the app waits, so once more is
+    allowed, as somebody at the field would do it. It is in the report then. A second time is a fault."""
+    phone.touch("fields.connect")
+    try:
+        phone.wait(page, seconds=20)
+    except Problem:
+        if not phone.sees("does not answer"):
+            raise
+        phone.note("poor", "Fields", "The first Connect got no answer in time.")
+        phone.touch("fields.connect")
+        phone.wait(page, seconds=20)
 
 
 def check_owner(phone, simulated):
@@ -137,8 +151,7 @@ def first_run(phone, simulated):
     phone.launch()
     phone.write(ADDRESS, "fields.address")
     phone.shot("Fields, keyboard")
-    phone.touch("fields.connect")
-    phone.wait("login.setup")
+    connect(phone, "login.setup")
     phone.shot("Sign in, nobody owns the field")
     phone.touch("login.setup")
     phone.wait("setup.code")

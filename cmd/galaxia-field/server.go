@@ -13,6 +13,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
@@ -44,6 +45,7 @@ type server struct {
 	timer      fieldctl.Timer
 	timerGames []fieldctl.TimerGame
 	gamesOnce  sync.Once
+	updater    *update.Updater
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -102,6 +104,10 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("GET /api/match", s.matchHandler)
+	if s.updater != nil {
+		s.updater.Register(mux, s.local)
+	}
 	return sameOrigin(s.addressRules(mux))
 }
 
@@ -348,7 +354,7 @@ func (s *server) audioHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeFile(w, r, filepath.Join(s.profile.Resolve(filepath.Join("static", "audio")), name))
+	http.ServeFile(w, r, s.profile.ProgramFile(filepath.Join("static", "audio", name)))
 }
 
 func (s *server) cancelHandler(w http.ResponseWriter, r *http.Request) {
@@ -506,6 +512,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	path := s.profile.Path()
 	*s.profile = *updated
 	s.profile.SetPath(path)
+	s.profile.SetPrograms(programsFolder())
 	if err := s.profile.Save(); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

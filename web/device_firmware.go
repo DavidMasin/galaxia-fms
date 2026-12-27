@@ -53,7 +53,7 @@ func firmwarePath(name string) (string, error) {
 	if !firmwareNamePattern.MatchString(name) {
 		return "", fmt.Errorf("a firmware file has a name of letters, digits, dashes and dots that ends in .bin")
 	}
-	return filepath.Join(model.BaseDir, firmwareDir, name), nil
+	return model.DataPath(firmwareDir, name), nil
 }
 
 // readFirmwareDescription returns the version and project an ESP32 program carries, or empty texts.
@@ -71,7 +71,7 @@ func readFirmwareDescription(header []byte) (version, project string) {
 
 func firmwareFiles() ([]firmwareFile, error) {
 	files := []firmwareFile{}
-	entries, err := os.ReadDir(filepath.Join(model.BaseDir, firmwareDir))
+	entries, err := os.ReadDir(model.DataPath(firmwareDir))
 	if errors.Is(err, os.ErrNotExist) {
 		return files, nil
 	} else if err != nil {
@@ -83,7 +83,7 @@ func firmwareFiles() ([]firmwareFile, error) {
 			continue
 		}
 		file := firmwareFile{Name: entry.Name(), Size: info.Size(), Added: info.ModTime().UTC()}
-		if opened, err := os.Open(filepath.Join(model.BaseDir, firmwareDir, entry.Name())); err == nil {
+		if opened, err := os.Open(model.DataPath(firmwareDir, entry.Name())); err == nil {
 			header := make([]byte, espFirmwareHeader)
 			n, _ := io.ReadFull(opened, header)
 			_ = opened.Close()

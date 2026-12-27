@@ -65,7 +65,7 @@ func (web *Web) teamConnectionReportHandler(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "The team number must be a positive number.", http.StatusBadRequest)
 		return
 	}
-	files, err := filepath.Glob(filepath.Join(".", "static", "logs", "*_*_Match_*_"+strconv.Itoa(team)+".csv"))
+	files, err := filepath.Glob(filepath.Join(matchLogsDir(), "*_*_Match_*_"+strconv.Itoa(team)+".csv"))
 	if err != nil {
 		handleWebErr(w, err)
 		return

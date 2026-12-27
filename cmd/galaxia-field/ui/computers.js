@@ -129,7 +129,7 @@
         el("div", { class: "net-section" }, "Who may look at the cameras"),
         el("p", { class: "net-help" }, "They see the live pictures at " +
           (node.ip ? `http://${node.ip}:8791/view/all` : "that computer's address") +
-          ", and no recordings. They cannot change anything. This computer itself always may."),
+          ", and no recordings. They cannot change anything. This computer itself always may. They are known by address: a device that takes over the address of one sees the cameras too."),
         cameraList, cameraStatus] : []));
   };
 })();

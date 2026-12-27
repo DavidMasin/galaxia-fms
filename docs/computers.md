@@ -35,7 +35,8 @@ A try is a connection to a few usual ports: shared folders, remote desktop, SSH,
 By itself, only the computer that collects the cameras' pictures (the driver station PC) shows them. To let others look, put
 the guard on that computer, click it on the map, and tick them under **Who may look at the cameras**. Tick **This field
 computer** for the pictures in the phone app. They see the live pictures and no recordings, and can change nothing.
-Somebody you take off the list stops seeing within about ten seconds.
+Somebody you take off the list stops seeing within about ten seconds, but only while the field app runs: when it is off,
+the last list stays.
 
 The list is by address, so somebody who takes a viewer's address sees the pictures. A viewer that has a guard is on the
 list only while it is on. The camera program's own `-viewers` setting still works, and adds to the ticked ones.

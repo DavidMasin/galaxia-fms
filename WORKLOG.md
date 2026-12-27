@@ -3787,3 +3787,14 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: The FMS pages fit a phone
+
+Every page made from `base.html`, the panels and the displays were opened at 390 pixels with a full event. Match
+review, editing a result, a team's logs, Teams and Displays reached past the side. Their rows are now small blocks on
+a phone, by CSS at the end of `static/css/galaxia.css`; only the two match log templates changed. Fields no longer
+make an iPhone enlarge the page. A new wide table takes `.table-stack` (see the top of that file).
+
+**Decided:** where another pull request of the night changes the template, the CSS finds the table by its links
+(`:has`) instead of a new class. Displays are as they were, also on a phone, since the same pages hang on the TVs.
+**Checked:** 48 pages at 1440 pixels are the same as before, picture against picture. **Not checked:** a real iPhone.

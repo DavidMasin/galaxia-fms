@@ -271,6 +271,8 @@ async function previewMode(mode) {
         el("thead", {}, el("tr", {}, el("th", {}, "VLAN"), el("th", {}, "Name"), el("th", {}, "Untagged ports"),
           el("th", {}, "Tagged ports"))),
         el("tbody", {}, rows)),
+      // The ports of somebody else's that the change does not touch, or that it would stop for.
+      (plan.notes || []).map((note) => el("p", { class: "notice", style: "margin-top:12px" }, note)),
       el("h3", { style: "margin-top:16px" }, "Commands sent to the switch"),
       el("pre", { class: "code", style: "margin-top:8px" }, plan.commands.join("\n")));
     modal(mode.title + ": what changes", body, [el("button", { class: "btn", onclick: closeModal }, "Close")]);

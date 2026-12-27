@@ -268,6 +268,45 @@ func TestSimulatedFaults(t *testing.T) {
 	}
 }
 
+// The pretend field has the school's internet on ports 22 and 23 as well, set by hand; see hp1700Plan.
+func TestModeChangeLeavesOtherVlansAlone(t *testing.T) {
+	for _, router := range []string{"", DefaultInternetRouter} {
+		controller, hardware := brokenField(t, "other-vlan")
+		controller.Profile.Internet.Router = router
+		controller.Profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = "robotKey5987"
+		for _, mode := range []string{"fms", "normal"} {
+			notes := controller.SwitchNotes(t.Context(), mode)
+			if router == "" {
+				assert.Equal(t, []string{"Ports 22-23 are in VLAN 900, which Galaxia did not set up for them, and stay " +
+					"there."}, notes)
+			} else {
+				assert.Empty(t, notes)
+			}
+			assert.Nil(t, controller.Start(mode))
+			assert.Equal(t, "done", waitForChange(t, controller).State)
+			vlans, _ := hardware.Switch().(vlanReader).ReadVlans(t.Context())
+			assert.ElementsMatch(t, []int{22, 23}, vlans.Members[900])
+			assert.NotContains(t, vlans.Members[1], 22)
+			assert.Equal(t, "", vlans.differencesFrom(controller.Profile, mode))
+		}
+	}
+
+	controller, hardware := brokenField(t, "other-vlan")
+	hardware.otherVlans = map[int]int{9: 77}
+	assert.Contains(t, controller.SwitchNotes(t.Context(), "fms")[0], "This change would stop")
+	radio := hardware.radioMode
+	assert.Nil(t, controller.Start("fms"))
+	change := waitForChange(t, controller)
+	assert.Equal(t, "failed", change.State)
+	for _, step := range change.Steps {
+		if step.Id == "switch" {
+			assert.Contains(t, step.Error, "port 9 (the field devices' Wi-Fi) is in VLAN 77")
+		}
+	}
+	assert.Equal(t, radio, hardware.radioMode, "it stops before the radio")
+	assert.Equal(t, map[int]int{9: 77}, hardware.otherVlans)
+}
+
 // Looking for problems, over and over, changes nothing on the field.
 func TestProblemsOnlyRead(t *testing.T) {
 	controller, hardware := brokenField(t, "vlans")

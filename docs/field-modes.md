@@ -145,6 +145,8 @@ hold is there because a change flashes the radio. The app then runs these steps 
    it starts. Skipped when the address is already right.
 2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
    commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
+   Ports the field does not use are left alone where somebody put them in a VLAN of their own; see
+   [below](#ports-that-are-not-the-fields).
 3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
    not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
    [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
@@ -157,6 +159,20 @@ hold is there because a change flashes the radio. The app then runs these steps 
    commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
 7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
 8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
+
+### Ports that are not the field's
+
+A switch may carry more than the field, such as a school's internet on two ports in a VLAN of their own. On a ProCurve
+1700, whose whole port table the app sets, it reads every port first:
+
+- A port that the field does not use, in a VLAN that the app does not set up, stays there. **What changes?** and the
+  change's log say which: "Ports 22-23 are in VLAN 900, which Galaxia did not set up for them, and stay there." The same
+  goes for a spare port that somebody put in the internet's VLAN by hand.
+- A port that the field does need, in such a VLAN, stops the change before anything on the switch or the radio is
+  changed, and the app says which port it is and what to do. It never moves one by itself.
+- When the app cannot read the switch, the steps to do by hand name only the ports the field uses.
+
+The other switches are only ever sent the ports that the field uses. Try it with `-simulate -simulate-fault other-vlan`.
 
 A step that finds things already right is skipped, so running a mode again is a quick check. Moving between two
 modes with the same VLANs leaves the switch alone. **What changes?** on a mode shows the switch commands before
@@ -667,7 +683,8 @@ the same computer finds it as usual). The driver station app runs on any compute
 pretend.
 
 To see what the Field tab says when something is wrong, add `-simulate-fault` with `cable`, `adapter`, `address`,
-`other-network`, `switch-address`, `vlans`, `radio` or `second-app`. The buttons put the pretend field right.
+`other-network`, `switch-address`, `vlans`, `radio`, `second-app` or
+`other-vlan`. The buttons put the pretend field right.
 
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and

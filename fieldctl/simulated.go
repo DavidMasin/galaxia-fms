@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -51,6 +52,8 @@ type SimulatedHardware struct {
 	handDone time.Time
 	// What is wrong with the pretend field, on purpose; see problems_hardware.go.
 	fault string
+	// Ports that somebody put in a VLAN by hand, on the switch's own page.
+	otherVlans map[int]int
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -577,11 +580,19 @@ func (sw *simulatedHP1700) Commands(modeId string) []string {
 // Apply sets the pretend switch the way the real one is set, through its page, unless the pretend page is down
 // (simulatedHP1700ByHand), when a pretend person makes the clicks a little later.
 func (sw *simulatedHP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
+	plan := planHP1700(sw.sim.Profile, modeId, sw.vlans())
+	if err := plan.refusal(sw.sim.Profile); err != nil {
+		return err
+	}
+	for _, note := range plan.notes() {
+		log(note)
+	}
 	sw.sim.mutex.Lock()
 	defer sw.sim.mutex.Unlock()
 	if !simulatedHP1700ByHand {
 		log("Setting the VLANs on the switch's page (simulated).")
 		sw.sim.switchMode, sw.sim.handMode = modeId, ""
+		maps.DeleteFunc(sw.sim.otherVlans, func(port, _ int) bool { _, set := plan.want[port]; return set })
 		log("Set on the switch's page and checked over SNMP.")
 		return nil
 	}
@@ -599,7 +610,7 @@ func (sw *simulatedHP1700) ManualSteps(ctx context.Context, modeId string) []str
 }
 
 func (sw *simulatedHP1700) Verify(ctx context.Context, modeId string) (string, error) {
-	return sw.vlans().differences(hp1700Layout(sw.sim.Profile, modeId)), nil
+	return sw.vlans().differencesFrom(sw.sim.Profile, modeId), nil
 }
 
 func (sw *simulatedHP1700) Identify(ctx context.Context) (*SwitchIdentity, error) {
@@ -620,10 +631,13 @@ func (sw *simulatedHP1700) vlans() *SwitchVlans {
 	if sim.handMode != "" && !time.Now().Before(sim.handDone) {
 		sim.switchMode, sim.handMode = sim.handMode, ""
 	}
-	mode := sim.switchMode
+	mode, others := sim.switchMode, maps.Clone(sim.otherVlans)
 	sim.mutex.Unlock()
 	vlans := &SwitchVlans{Members: map[int][]int{}, Untagged: map[int][]int{}, Pvid: map[int]int{}}
 	for port, layout := range hp1700Layout(sim.Profile, mode) {
+		if other, ok := others[port]; ok {
+			layout = hp1700Port{pvid: other, members: []int{other}}
+		}
 		vlans.Pvid[port] = layout.pvid
 		vlans.Untagged[layout.pvid] = append(vlans.Untagged[layout.pvid], port)
 		for _, vlan := range layout.members {

@@ -749,7 +749,7 @@ func (controller *Controller) lookAtVlans(ctx context.Context, mode string, slow
 			look.failed = 0
 		}
 		look.next = time.Now().Add(backOff(look.failed))
-		if look.vlans != nil && look.vlans.differences(hp1700Layout(profile, mode)) == "" {
+		if look.vlans != nil && look.vlans.differencesFrom(profile, mode) == "" {
 			look.next = time.Now().Add(vlansRightFor)
 		}
 	}
@@ -759,16 +759,37 @@ func (controller *Controller) lookAtVlans(ctx context.Context, mode string, slow
 		return
 	}
 	slow.vlanMode = mode
-	slow.vlanDifferences = look.vlans.differences(hp1700Layout(profile, mode))
+	slow.vlanDifferences = look.vlans.differencesFrom(profile, mode)
 	if slow.vlanDifferences == "" {
 		return
 	}
 	for _, id := range profile.ModeIds() {
-		if look.vlans.differences(hp1700Layout(profile, id)) == "" {
+		if look.vlans.differencesFrom(profile, id) == "" {
 			slow.vlanMatches = profile.Modes[id].Title
 			return
 		}
 	}
+}
+
+// SwitchNotes says what a mode change leaves alone on the switch, from what it has now, or why it would stop.
+func (controller *Controller) SwitchNotes(ctx context.Context, modeId string) []string {
+	reader, ok := controller.Hardware.Switch().(vlanReader)
+	if !ok || !controller.switchReadable() {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	current, err := reader.ReadVlans(ctx)
+	if err != nil {
+		return []string{"The switch does not answer now. When it does, a port in a VLAN that Galaxia did not set up " +
+			"stays there."}
+	}
+	plan := planHP1700(controller.Profile, modeId, current)
+	notes := plan.notes()
+	if refusal := plan.refusal(controller.Profile); refusal != nil {
+		notes = append(notes, "This change would stop: "+refusal.Error()+".")
+	}
+	return notes
 }
 
 // otherSwitchAddresses is where else a ProCurve 1700 may be: this field's usual address and the factory's.

@@ -66,7 +66,7 @@ func (real *RealHardware) FieldAppAt(ctx context.Context, host string) (string, 
 
 // SimulatedFaults are the faults the pretend field can start with, each one somebody has met on the real field.
 var SimulatedFaults = []string{"cable", "adapter", "address", "other-network", "switch-address", "vlans", "radio",
-	"second-app"}
+	"second-app", "other-vlan"}
 
 const (
 	simulatedOtherAdapter  = "Ethernet 7"
@@ -90,6 +90,9 @@ func (sim *SimulatedHardware) SetFault(fault string) error {
 		sim.addresses = []string{"192.168.1.30/24"}
 	case "switch-address":
 		sim.Profile.Switch.Address = "192.168.2.10"
+	case "other-vlan":
+		// David's switch on 2026-12-24: the school's internet on ports 22 and 23, in a VLAN set by hand.
+		sim.otherVlans = map[int]int{22: 900, 23: 900}
 	case "vlans":
 		for _, id := range sim.Profile.ModeIds() {
 			if switchBehind(sim.Profile, sim.radioMode, id) {

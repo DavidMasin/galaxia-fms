@@ -3800,5 +3800,9 @@ a robot without code. `galaxia-field -simulate -simulate-fault vlans` and the li
 cut robots off. What follows from another fault is not listed. The fixed address of a driver station computer is kept before
 the app takes it off. New fields between the apps are optional, so either app may be the older one.
 
+**A fault found on the way:** a mode change on the ProCurve 1700 put every port the app does not place into VLAN 1, so with
+no router address on Setup it took ports 22 and 23 out of the school's internet VLAN and joined the two networks. The app now
+reads the switch first (`hp1700Plan`): a port in a VLAN it does not set up stays there, and one the field needs stops the change.
+
 **Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
 switch and radio, and the address buttons on a driver station computer with Windows' administrator question.

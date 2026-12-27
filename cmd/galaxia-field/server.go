@@ -397,6 +397,7 @@ func (s *server) planHandler(w http.ResponseWriter, r *http.Request) {
 		"vlans":    fieldctl.PlanVlans(s.profile, mode),
 		"commands": s.controller.Hardware.Switch().Commands(mode),
 		"ports":    s.profile.Switch.Ports,
+		"notes":    s.controller.SwitchNotes(r.Context(), mode),
 	})
 }
 

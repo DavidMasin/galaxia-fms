@@ -74,7 +74,9 @@ the field in the last 10 minutes, since nobody can then say whether a match is r
 
 **Going back:** press **Go back to ...** in the same place. The version before the last update is kept. You choose the
 settings and data: today's, which keeps the matches since the update, or those from before the update, which loses them. In
-both cases a copy of today's is made in `before updates` first.
+both cases a copy of today's is made in `before updates` first. A version
+that keeps the robot keys beside the settings goes on with those it had; keys made since the update are not in it, and if
+the folder was shared on the network, none are. People then make their key again.
 
 **If Galaxia does not open at all,** close what is left of it and choose **Galaxia - go back to the version before** in the
 Start menu. It keeps today's data.

@@ -114,6 +114,7 @@ func NewWeb(arena *field.Arena) *Web {
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
 		},
+		"diskWarning": func() string { return arena.DiskWarning },
 		// The name of the form input holding the event's override of a game parameter.
 		"gameParamInputName": gameParamInputName,
 
@@ -343,7 +344,6 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("POST /setup/teams/{id}/edit", web.teamEditPostHandler)
 	mux.HandleFunc("POST /setup/teams/clear", web.teamsClearHandler)
 	mux.HandleFunc("POST /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
-	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
 	mux.HandleFunc("POST /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
 	web.addDeviceApiRoutes(mux)

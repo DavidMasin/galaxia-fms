@@ -76,8 +76,9 @@ func TestInstalledProgramsAreTheOnesStarted(t *testing.T) {
 	}
 
 	// The token of an installed Galaxia FMS goes by the data folder, where its database is.
+	base := secrets.Base
 	secrets.Base = t.TempDir()
-	defer func() { secrets.Base = "" }()
+	defer func() { secrets.Base = base }()
 	path, err := secrets.FieldAppTokenPath(filepath.Dir(profile.path))
 	assert.NoError(t, err)
 	assert.NoError(t, secrets.Write(path, []byte("the token\n")))

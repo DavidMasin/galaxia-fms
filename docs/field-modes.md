@@ -43,6 +43,9 @@ go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
 Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
 anywhere on the driver station computer.
 
+Start `galaxia-field.exe` only on the FMS computer, also when its folder is shared. Opened over the network from another
+computer, it would be a second field app for the same field, so it asks first; answer No.
+
 ## The modes
 
 What the modes are, as Vivid-Hosting describes them for a VH-109

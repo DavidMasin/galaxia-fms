@@ -116,3 +116,46 @@ func TestLinksAreLostWhenPacketsCannotBeSent(t *testing.T) {
 	assert.False(t, dsConn.DsLinked)
 	assert.False(t, dsConn.RobotLinked)
 }
+
+// What is repeated is what holds at that moment and not the order as it was first sent, and every packet has the next
+// number, so an order can never be followed by an older one.
+func TestARepeatIsNeverAnOlderOrder(t *testing.T) {
+	const enabledBit = 0x04
+	arena := setupTestArena(t)
+	readyAllStations(arena)
+	received := listeningDriverStation(t, arena, "R1", 254)
+	require.Nil(t, arena.StartMatch())
+	arena.Update()
+	packet := received()
+	require.NotNil(t, packet)
+	number := int(packet[0])<<8 | int(packet[1])
+	next := func(enabled bool) {
+		t.Helper()
+		packet := received()
+		require.NotNil(t, packet)
+		assert.Equal(t, enabled, packet[3]&enabledBit != 0)
+		number++
+		assert.Equal(t, number, int(packet[0])<<8|int(packet[1]))
+	}
+	repeat := func() {
+		arena.lastDsPacketTime = time.Now().Add(-dsPacketRepeatMs * time.Millisecond)
+		arena.Update()
+	}
+
+	// Taken out, let back in and stopped, each before the order before it has been repeated as often as it would be.
+	require.Nil(t, arena.ToggleBypass("R1"))
+	arena.Update()
+	next(false)
+	repeat()
+	next(false)
+	require.Nil(t, arena.ToggleBypass("R1"))
+	arena.Update()
+	next(true)
+	require.Nil(t, arena.EStop("R1"))
+	arena.Update()
+	next(false)
+	for range dsPacketRepeats {
+		repeat()
+		next(false)
+	}
+}

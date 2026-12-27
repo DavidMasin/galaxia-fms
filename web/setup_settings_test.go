@@ -668,29 +668,38 @@ func TestSetupSettingsPublishToTba(t *testing.T) {
 	web.arena.TbaClient.BaseUrl = "fakeurl"
 
 	recorder = web.postHttpResponse("/setup/settings/publish_alliances", "")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish alliances")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
 	recorder = web.postHttpResponse("/setup/settings/publish_awards", "")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish awards")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
 	recorder = web.postHttpResponse("/setup/settings/publish_matches", "")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to delete published matches")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
 	recorder = web.postHttpResponse("/setup/settings/publish_rankings", "")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish rankings")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
 	recorder = web.postHttpResponse("/setup/settings/publish_teams", "")
-	assert.Equal(t, 500, recorder.Code)
+	assert.Equal(t, 502, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish teams")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
+
+	// Turned off is a setting, and not a fault of the server.
+	web.arena.EventSettings.TbaPublishingEnabled = false
+	for _, what := range []string{"teams", "matches", "rankings", "alliances", "awards"} {
+		recorder = web.postHttpResponse("/setup/settings/publish_"+what, "")
+		assert.Equal(t, 409, recorder.Code)
+		assert.Contains(t, recorder.Body.String(), "Publishing to The Blue Alliance is turned off")
+		assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
+	}
 }
 
 func (web *Web) postFileHttpResponse(path string, paramName string, file *bytes.Buffer) *httptest.ResponseRecorder {

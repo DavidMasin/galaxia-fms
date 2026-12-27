@@ -207,6 +207,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		MatchState
 		CanStartMatch         bool
 		StartMatchConditions  []string
+		DiskWarning           string // Empty while there is room for what a match leaves behind.
 		StationChecks         map[string]*StationCheck
 		AccessPointStatus     string
 		SwitchStatus          string
@@ -228,6 +229,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
+		arena.DiskWarning,
 		arena.StationChecks(),
 		arena.accessPoint.GetStatus(),
 		arena.networkSwitch.GetStatus(),

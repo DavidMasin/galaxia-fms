@@ -58,6 +58,7 @@ func main() {
 			"the stop panel in Galaxia again): %v", *settingsPath, err))
 	}
 	app := newApp(settings, *port)
+	app.loadKey()
 	app.updater = app.newUpdater(installation, version)
 	app.version = version
 	if installation != nil {

@@ -2,6 +2,7 @@
 
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -65,6 +66,7 @@ class Phone:
         self.deep = False  # Whether to look inside the app first. React Native's containers are only there.
         self.udid = create(f"Galaxia {kind}", kind, runtime)
         self.script("simctl_boot.py", "--wait-ready")
+        self.offer_no_passwords()
         self.script("status_bar.py", "--preset", "clean")
         self.navigator = Navigator(self.udid)
         self.auditor = AccessibilityAuditor(self.udid)
@@ -77,6 +79,22 @@ class Phone:
         if result.returncode:
             raise Problem(f"{name} {' '.join(map(str, arguments))}: {(result.stdout + result.stderr).strip()[-600:]}")
         return result.stdout.strip()
+
+    def offer_no_passwords(self):
+        """Forbids iOS to fill in passwords, as a school's or company's settings can. Its offer of a strong password lies
+        over the page then no more, and its close button cannot be pressed from here."""
+        details = json.loads(simctl("list", "devices", "-j"))["devices"]
+        data = next(each["dataPath"] for kind in details.values() for each in kind if each["udid"] == self.udid)
+        folder = Path(data) / ("Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/"
+                               "ConfigurationProfiles")
+        simctl("shutdown", self.udid)
+        for name in ("UserSettings", "EffectiveUserSettings", "PublicInfo/PublicEffectiveUserSettings"):
+            path = folder / f"{name}.plist"
+            settings = plistlib.loads(path.read_bytes()) if path.exists() else {}
+            settings.setdefault("restrictedBool", {})["allowPasswordAutoFill"] = {"value": False}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(plistlib.dumps(settings, fmt=plistlib.FMT_BINARY))
+        self.script("simctl_boot.py", "--wait-ready")
 
     # The app.
 
@@ -273,29 +291,16 @@ class Phone:
         self.idb("text", value)
         if self.holds(identifier, value):
             return
-        # A busy simulator loses keys while the keyboard comes up, and iOS may offer a password of its own in its place.
-        print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
-        self.close_password_offer()
-        self.touch(identifier)
-        self.idb("key-sequence", *[BACKSPACE] * len(value))
-        for letter in value:
-            self.idb("text", letter)
-        if not self.holds(identifier, value):
-            raise Problem(f"{identifier} does not take what is typed. It holds {self.by_id(identifier).value!r}.")
-
-    def close_password_offer(self):
-        """Its close button cannot be read. On every phone it is this far from the corner and above the words."""
-        found = {each.label: each.center[1] for each in self.elements()}
-        title, button = found.get("Use Strong Password?"), found.get("Fill Strong Password")
-        if title is None and button is None:
-            return
-        # The text between the button and the title takes two lines or three.
-        for height in [title - 129] if title is not None else [button - 230, button - 254]:
-            self.idb("tap", round(self.navigator.list_elements()[0].frame["width"] - 37), round(height))
-        time.sleep(1)
-        left = [each.label for each in self.elements() if each.label and "Strong Password" in each.label]
-        print(f"  closed iOS's offer of a password by its {'title' if title is not None else 'button'}; left: {left}",
-              flush=True)
+        # A busy simulator loses keys, above all while the keyboard comes up.
+        for _ in range(3):
+            print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
+            self.touch(identifier)
+            self.idb("key-sequence", *[BACKSPACE] * (len(value) + 2))
+            for letter in value:
+                self.idb("text", letter)
+            if self.holds(identifier, value):
+                return
+        raise Problem(f"{identifier} does not take what is typed. It holds {self.by_id(identifier).value!r}.")
 
     def holds(self, identifier, value):
         """Whether this field shows the value. Of a password only the length can be seen."""

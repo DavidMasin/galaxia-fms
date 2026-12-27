@@ -65,6 +65,11 @@ func check(ctx context.Context) error {
 	if receives || answersJSON("http://localhost:"+strconv.Itoa(camera.DefaultPort)+"/status.json", &struct{}{}) == nil {
 		report.receiver("http://localhost:" + strconv.Itoa(camera.DefaultPort))
 	}
+	if offField := camera.OffField(); offField != "" {
+		report.bad("%s", offField)
+	} else {
+		report.good("This computer is on the field's network")
+	}
 	found := camera.Find(ctx)
 	for _, one := range found {
 		report.good("The driver station PC, %s, answers at %s", one.Computer, one.Address)
@@ -88,6 +93,8 @@ func (report *report) program(page, ffmpeg string) (receives bool) {
 		SetUp        bool            `json:"set_up"`
 		Receive      bool            `json:"receive"`
 		Reached      bool            `json:"reached"`
+		Waiting      bool            `json:"waiting"`
+		Code         string          `json:"code"`
 		Autostart    bool            `json:"autostart"`
 		CanAutostart bool            `json:"can_autostart"`
 		Cameras      []checkedCamera `json:"cameras"`
@@ -116,10 +123,15 @@ func (report *report) program(page, ffmpeg string) (receives bool) {
 	for _, one := range state.Cameras {
 		if one.On {
 			sending = true
-			report.camera(one)
+			if !state.Waiting { // Each would only say the same.
+				report.camera(one)
+			}
 		}
 	}
-	if sending && !state.Reached {
+	if state.Waiting {
+		report.bad("The driver station PC has not let this computer in. Open the cameras page there, compare the code "+
+			"%s, and press Let it in.", state.Code)
+	} else if sending && !state.Reached {
 		report.bad("The pictures do not reach the driver station PC.")
 	}
 	return state.Receive

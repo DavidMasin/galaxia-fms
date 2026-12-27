@@ -64,26 +64,32 @@ function drawLights() {
 
 // The one thing to do next, while something is still missing.
 function drawStart() {
-  let heading = "", text = "", label = "", action = "";
+  let heading = "", text = "", label = "", action = "", step = 1;
   if (!state.obs.installed) {
     heading = "Install OBS Studio";
     text = "The live stream is made with OBS Studio, a free program, and it is not on this computer. Download it, " +
       "install it with the choices it suggests, and come back to this page. It goes on by itself.";
     [label, action] = ["Open obsproject.com", "https://obsproject.com/download"];
   } else if (!state.obs.connected) {
+    step = 2;
     heading = "Open OBS";
     text = (state.obs.problem ? state.obs.problem + " " : "") + "This opens OBS on this computer and connects to it.";
     [label, action] = ["Open OBS", "open-obs"];
   } else if (!state.ready && (state.obs.streaming || state.obs.recording)) {
+    step = 3;
     heading = "OBS is busy";
     text = "OBS is streaming or recording with scenes of your own. Stop that in OBS first; then this page can set it up.";
   } else if (!state.ready) {
+    step = 3;
     heading = "Set up OBS";
     text = "This makes a scene for each camera, the overlays and the replay in a scene collection and a profile called " +
       "Galaxia. Your own scenes and settings stay as they are; you find them in OBS under Scene Collection and Profile.";
     [label, action] = ["Set up OBS", "set-up"];
   }
   byId("start").hidden = !heading;
+  // OBS that went away during a stream is not a first step any more.
+  byId("start-step").textContent = state.obs.problem && state.obs.problem.includes("during the stream") ? "" : "Step " + step + " of 3";
+  document.body.classList.toggle("no-obs", !state.obs.connected);
   byId("start-heading").textContent = heading;
   byId("start-text").textContent = text;
   byId("start-button").hidden = !label;
@@ -108,15 +114,18 @@ function drawCameras() {
     box.type = "checkbox";
     box.onchange = () => command({ command: "off-stream", camera: tile.dataset.name, on: box.checked });
     label.append(box, "Keep off the stream");
-    cell.append(tile, label);
+    const why = document.createElement("p");
+    why.className = "why";
+    cell.append(tile, label, why);
     return cell;
   });
   state.cameras.forEach((camera, i) => {
-    const [tile, label] = tiles[i].children, [picture, activity, line] = tile.children;
+    const [tile, label, why] = tiles[i].children, [picture, activity, line] = tile.children;
     tile.dataset.name = camera.name;
     tile.disabled = !state.ready || camera.off;
     if (label.firstChild !== document.activeElement) label.firstChild.checked = camera.off;
-    tile.title = camera.problem || "";
+    why.textContent = camera.live ? "" : camera.state === "off" ? "Turned off on the cameras page." : camera.problem || "";
+    why.hidden = !why.textContent;
     tile.setAttribute("aria-pressed", camera.name === state.camera);
     if (camera.live) picture.src = "/camera/" + encodeURIComponent(camera.name) + "?" + Date.now();
     else picture.style.visibility = "hidden";
@@ -129,11 +138,51 @@ function drawCameras() {
   byId("camera-problem").hidden = !byId("camera-problem").textContent;
 }
 
+const fixes = {
+  "open-obs": "Open OBS", "set-up": "Set up OBS", "test-upload": "Test it", key: "Give the key", cameras: "Look at them", quality: "Choose the quality",
+};
+
+function fix(what, button) {
+  if (what === "cameras") return window.open("http://localhost:8791", "galaxia-8791");
+  if (what === "test-upload") return byId("test-upload").click();
+  const panel = { key: "key-panel", quality: "picture-panel" }[what];
+  if (!panel) return command({ command: what }, button);
+  byId(panel).open = true;
+  byId(panel).scrollIntoView({ block: "center" });
+  byId(panel).querySelector(what === "key" ? "[name=key]" : "[data-setting=quality]").focus();
+}
+
+// The whole of it in a few words: may one go live, or how does it go.
+function drawVerdict() {
+  const missing = state.checks.filter((check) => check.state === "bad").length;
+  const notes = state.checks.filter((check) => check.state === "note").length;
+  const things = (count) => count === 1 ? "1 thing" : count + " things";
+  const [text, look] = state.obs.streaming ? state.health.verdict === "bad" ? ["Live, with trouble", "bad"] :
+      state.health.verdict === "poor" ? ["Live, not quite well", "note"] : ["Live, all is well", "good"] :
+    missing ? ["Not ready: " + things(missing) + " missing", "bad"] :
+    notes ? ["Ready to go live, " + things(notes) + " to know", "note"] : ["Ready to go live", "good"];
+  if (byId("verdict").textContent !== text) byId("verdict").textContent = text;
+  byId("verdict").className = look;
+}
+
 function drawStream() {
-  const items = setChildren(byId("checks"), state.checks.length, () => document.createElement("li"));
-  state.checks.forEach((check, i) => {
-    items[i].textContent = check.text;
+  drawVerdict();
+  const items = setChildren(byId("checks"), state.checks.length, () => {
+    const item = document.createElement("li"), button = document.createElement("button");
+    button.onclick = () => fix(button.dataset.fix, button);
+    item.append(document.createElement("span"), button);
+    return item;
+  });
+  // What is missing comes first.
+  const weight = { bad: 0, note: 1, good: 2 };
+  const sorted = [...state.checks].sort((a, b) => weight[a.state] - weight[b.state]);
+  sorted.forEach((check, i) => {
+    const [text, button] = items[i].children;
+    text.textContent = check.text;
     items[i].className = check.state;
+    button.hidden = !fixes[check.fix];
+    button.textContent = fixes[check.fix] || "";
+    button.dataset.fix = check.fix || "";
   });
   byId("checks").hidden = state.obs.streaming;
   const health = byId("health"), now = state.health;
@@ -143,6 +192,9 @@ function drawStream() {
   health.textContent = (now.advice || "The stream is healthy.") + " " + minutes + ":" + seconds + ", " +
     (now.kbps / 1000).toFixed(1) + " Mbit/s, " + now.dropped_percent.toFixed(1) + "% dropped, OBS uses " +
     now.cpu_percent.toFixed(0) + "% of the processor.";
+  // The list of checks is away while streaming, and a camera can still go off.
+  const dark = state.cameras.filter((camera) => !camera.live && !camera.off && camera.state !== "off").map((camera) => camera.label);
+  if (dark.length) health.textContent += " Off now: " + dark.join(", ") + ".";
 
   const live = byId("live");
   live.textContent = state.obs.streaming ? "End stream" : "Go live";
@@ -202,7 +254,8 @@ function draw(latest) {
   replay.setAttribute("aria-pressed", state.replaying);
   replay.disabled = !state.replay_ready || state.replaying;
   replay.title = state.replay_ready ? "" : "Replays work while streaming or recording";
-  byId("fms-state").textContent = (state.fms.connected ? "Connected to the FMS at " : "No FMS at ") + state.fms.address +
+  byId("fms-state").textContent = (state.fms.connected ? "Connected to the FMS at " :
+    state.fms.sign_in ? "A sign-in is wanted by the FMS at " : "No FMS at ") + state.fms.address +
     (state.fms.drives_obs ? ". The FMS drives OBS itself, so it does the match recordings and scenes." : ".");
   byId("last-film").textContent = state.film_problem || (state.last_film ? "Last film: " + state.last_film : "");
   byId("robot-state").textContent = state.robot.connected ? state.robot.problem || "The robot is connected." :

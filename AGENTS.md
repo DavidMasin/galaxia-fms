@@ -83,7 +83,7 @@ game's `tests.yaml`.
 automations, driver stations and people with the app, and lists what does not work. It takes two minutes, is part of
 `go test ./...`, and is not for the field's computer.
 
-The cameras page is also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
+The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 
 ## Commit & Pull Request Guidelines

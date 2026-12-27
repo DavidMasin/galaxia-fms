@@ -3944,3 +3944,19 @@ reads the switch first (`hp1700Plan`): a port in a VLAN it does not set up stays
 
 **Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
 switch and radio, and the address buttons on a driver station computer with Windows' administrator question.
+## 2026-12-27/28 (night): The cameras and the live stream, easier to run
+
+The camera setup page has one box at its top with the one thing to do next, from an empty computer to **Everything works**. The
+cameras page counts the live cameras, and a camera that shows nothing has a button where one can help. The live stream page
+says in one line whether one may go live, with what is missing first. More faults have a sentence of their own: a computer on
+another network, a USB port with two cameras on it, a camera that keeps stopping, a full disk, and an ffmpeg that a virus
+scanner took away, which said "not plugged in" until now.
+
+**Decided:** on a new computer all cameras are ticked and shown. On a laptop none is until somebody presses it, as its own camera
+can have any name.
+A recording says when a camera was away in the middle of it, and which one. A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
+When the FMS wants a sign-in also for watching, the stream program gets the match through the camera program, which has
+the token; it lost the chapters, the title scene and the replay before.
+**Checked** with simulated cameras: the new program with the one from main, either of them on the driver station PC, up to letting
+the computers in; `camera/browser/` (now with the setup page and the live stream page, whose programs are stood in for).
+**Not checked:** real cameras, Windows, a real OBS with these pages, and the new sentences on faults of a real camera.

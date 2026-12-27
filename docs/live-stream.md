@@ -46,8 +46,9 @@ the stream will use, before the first stream of the day.
 the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
 and says in words what to do about what it finds. Do it before each event.
 
-The list under **Stream** goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
-sentence. **Go live** asks once more, then OBS starts sending; the first picture is on YouTube some 10 to 30 seconds
+The first line at the side says it in a few words: **Not ready: 1 thing missing**, **Ready to go live**, or while streaming **Live, all is
+well**. The list under it goes through OBS, the cameras, the FMS, the robot's values and the internet, each with one
+sentence, what is missing first, and a button where one can help. **Go live** asks once more, then OBS starts sending; the first picture is on YouTube some 10 to 30 seconds
 later. While live, the same place shows the bitrate, lost pictures and what to do about them.
 
 After three matches the same place has a list of **chapters**, one per match. Copy it into the video's description on
@@ -82,6 +83,8 @@ robot. This only reads the follow program's status, and never sends it anything.
 
 - **The match**: the FMS's own audience display, or a small score strip, or nothing. In the field's normal mode, where
   the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
+  When the FMS wants a sign-in also for watching, its display cannot be shown, and the strip stands in for it. The camera
+  program needs an API token then ([how](../field-devices/camera/README.md#recordings-and-the-fms)).
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
   the names begin with `/Robot/`, and a unit given in the robot's code is taken over. A value that has not arrived, or a
@@ -135,7 +138,7 @@ say so.
 | Cameras kept ready | A scene with every camera, beside the canvas in the other scenes. It keeps OBS from putting a camera's page to sleep, which made each change begin with a second of black |
 | Overlay | `http://localhost:8792/overlay`, a transparent browser source |
 | OBS | Its WebSocket server, port 4455, through `obs/` |
-| Match | `http://localhost:8791/fms.json` and the FMS's event stream |
+| Match | `http://localhost:8791/fms.json` and the FMS's event stream. When the FMS wants a sign-in also for watching, the camera program passes the events on (`/fms/events`), as it has the token |
 | Robot | NetworkTables 4, port 5810, through `nt4/` |
 | Settings | `Galaxia stream\stream.json` in `%APPDATA%`; the stream key is not in it |
 
@@ -147,7 +150,7 @@ The camera page can put cameras on air through `GET /state.json` and `POST /comm
 None of this has been tried with the real cameras yet. In this order, as each step needs the one before:
 
 1. Cameras: `http://localhost:8791` shows all of them, live.
-2. The page of this program: every line at the top of **Stream** is green, or says something you know about.
+2. The page of this program: every line of the list at the side is green, or says something you know about.
 3. **Check everything**. Each camera should be good; look at each scene once by hand too.
 4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
    change **Overlay later by**.

@@ -17,6 +17,7 @@
     <button data-view="cameras">Cameras</button><button data-view="both">Cameras and map</button><button
       data-view="map">Map</button><button data-view="recordings" hidden>Recordings</button>
   </nav>
+  <span id="count" role="status" hidden></span>
   <div id="match" hidden></div>
   <span class="space"></span>
   <a id="stream" href="http://localhost:8792" target="_blank" rel="noopener" hidden></a>
@@ -29,7 +30,7 @@
   <button id="stop-again">Try again</button> <button id="stop-seen">Close</button></div>
 <p id="notice" role="alert" hidden></p>
 <div id="asking" role="status" hidden></div>
-<p id="problems" role="status" hidden></p>
+<ul id="problems" role="status" hidden></ul>
 <div id="marking" hidden>
   <p><b>Mark where the robot may drive.</b> Click the corners of the floor one after the other around the edge, in any of
     the pictures. Leave out everything that is in the way.</p>
@@ -49,7 +50,7 @@
         <ol>
           <li>Plug a camera into a computer on the field's network (10.0.100.x). This one works too.</li>
           <li>Run <b>start-camera.bat</b> there once, from the <b>galaxia-cameras</b> folder. From then on it starts by itself.</li>
-          <li>The camera shows up here within half a minute.</li>
+          <li>This page then asks about that computer. Press <b>Let it in</b>, and the camera shows up within half a minute.</li>
         </ol>
         <p>A Raspberry Pi with a camera needs only its power and the network. A phone can be one too:
           <a href="/phone" target="_blank" rel="noopener">use a phone as a camera</a>. For a network camera, press

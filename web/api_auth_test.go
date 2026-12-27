@@ -439,6 +439,8 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 	}
 	assert.Greater(t, checked, 100)
 	assert.ElementsMatch(t, []string{
+		// Ends the session of whoever sends it, if there is one.
+		"POST /logout",
 		// A team's phone, without an account, and devices, which send a token of their own.
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
 		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",

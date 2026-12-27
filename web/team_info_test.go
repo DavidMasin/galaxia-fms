@@ -125,7 +125,7 @@ func TestRefreshTeamsWithoutInternet(t *testing.T) {
 		assert.Nil(t, web.arena.Database.CreateTeam(&team))
 	}
 
-	recorder := web.getHttpResponse("/setup/teams/refresh")
+	recorder := web.postHttpResponse("/setup/teams/refresh", "")
 	assert.Equal(t, 303, recorder.Code)
 	assert.Eventually(
 		t, locked(web, func() bool { return web.teamInfo.lastError != "" }), 5*time.Second, time.Millisecond,

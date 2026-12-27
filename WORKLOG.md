@@ -3796,3 +3796,12 @@ results of a long event held the arena loop for seconds. **For later:** work tha
 under the arena's lock (`web/arena_lock.go`); `The arena was held` in the log names who did it.
 
 **Checked** with the rehearsal, simulated driver stations and boards. **Not checked:** the real field, Windows.
+
+## 2026-12-27, night: Two ways past the accounts closed
+
+A computer made admin by its address on the field app's map could make accounts and change the admin's password, and
+addresses are easily taken. It now never manages accounts, tokens, invites, sign-in settings or backups. And a page of
+any other website, open on a computer the FMS lets in without a sign-in, could press its buttons; that is now refused.
+
+**Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
+**Checked** by tests of every such route. **Not checked:** the real field.

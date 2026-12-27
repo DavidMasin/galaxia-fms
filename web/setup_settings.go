@@ -6,6 +6,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
@@ -106,6 +107,17 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		eventSettings.Name = previousEventName
 	}
 	previousAdminPassword := eventSettings.AdminPassword
+	// The admin password makes whoever has it an admin, so only who may manage accounts can see or change it.
+	adminPassword := previousAdminPassword
+	if web.mayManageAccounts(r) {
+		adminPassword = r.PostFormValue("adminPassword")
+	} else if given := r.PostFormValue("adminPassword"); given != "" && given != previousAdminPassword {
+		web.renderSettingsWithStatus(
+			w, r, "The admin password can only be set by an admin's account, or on the field's own computer at "+
+				"http://localhost:8080.", activeSettingsTab, http.StatusOK,
+		)
+		return
+	}
 
 	// The device broker's ports. A port of 0 turns that listener off, so a form without the fields keeps them as they
 	// are rather than turning the broker off. They are checked here, before the settings start to change.
@@ -165,7 +177,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Without an admin password, an admin user must remain, or nobody could log in to change anything again.
-	if r.PostFormValue("adminPassword") == "" && previousAdminPassword != "" {
+	if adminPassword == "" && previousAdminPassword != "" {
 		users, err := web.arena.Database.GetAllUsers()
 		if err != nil {
 			handleWebErr(w, err)
@@ -348,7 +360,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		eventSettings.FieldProfile = fieldProfile
 	}
-	eventSettings.AdminPassword = r.PostFormValue("adminPassword")
+	eventSettings.AdminPassword = adminPassword
 	eventSettings.UseLiteUdpPort = r.PostFormValue("useLiteUdpPort") == "on"
 	eventSettings.DriverStationsInControl = r.PostFormValue("driverStationsInControl") == "on"
 	eventSettings.StartGateEnabled = r.PostFormValue("startGateEnabled") == "on"
@@ -400,6 +412,7 @@ func (web *Web) settingsPostHandler(w http.ResponseWriter, r *http.Request) {
 			handleWebErr(w, err)
 			return
 		}
+		web.recheckConnections()
 	}
 
 	if loadErr != nil {
@@ -583,9 +596,11 @@ func settingsTabFromRequest(r *http.Request) string {
 
 // Sends a copy of the event database file to the client as a download.
 func (web *Web) saveDbHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	// The database holds the accounts and the field's passwords.
+	if web.hasLogin() && !web.userMayManageAccounts(w, r) || !web.userIsAdmin(w, r) {
 		return
 	}
+	web.audit(r, "database.save", "", nil)
 
 	filename := fmt.Sprintf(
 		"%s-%s.db", strings.Replace(web.arena.EventSettings.Name, " ", "_", -1), time.Now().Format("20060102150405"),
@@ -607,7 +622,7 @@ func (web *Web) saveDbHandler(w http.ResponseWriter, r *http.Request) {
 func (web *Web) restoreDbHandler(w http.ResponseWriter, r *http.Request) {
 	var databaseDir string
 	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
-		if !web.userIsAdmin(w, r) {
+		if web.hasLogin() && !web.userMayManageAccounts(w, r) || !web.userIsAdmin(w, r) {
 			return false
 		}
 		databaseDir = filepath.Dir(web.arena.Database.Path)
@@ -681,30 +696,28 @@ func (web *Web) replaceDatabase(w http.ResponseWriter, r *http.Request, tempFile
 		return tempFilePath
 	}
 
-	// Replace the current database with the new one.
-	if err = web.arena.Database.Close(); err != nil {
-		handleWebErr(w, err)
-		return tempFilePath
-	}
-	err = os.Remove(web.arena.Database.Path)
+	// The accounts are the field's and not the event's: they stay as they are, with the field's id and name.
+	restored, err := model.OpenDatabase(tempFilePath)
 	if err != nil {
 		handleWebErr(w, err)
 		return tempFilePath
 	}
-	err = os.Rename(tempFilePath, web.arena.Database.Path)
+	err = web.keepAccounts(restored)
+	if closeErr := restored.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		handleWebErr(w, err)
 		return tempFilePath
 	}
-	web.arena.Database, err = model.OpenDatabase(web.arena.Database.Path)
-	if err != nil {
+
+	swapped, err := web.swapDatabase(tempFilePath)
+	if !swapped {
 		handleWebErr(w, err)
-		return ""
+		return tempFilePath
 	}
-	// A restored database may select a game that cannot be used here. The arena then keeps the game it has and has
-	// applied every other setting, so that is reported on the page rather than treated as a failed restore.
-	web.gameChangePending.Store(false)
-	err = web.arena.LoadSettings()
+	web.audit(r, "database.restore", "", err)
+	web.recheckConnections()
 	if err != nil {
 		web.renderSettings(w, r, "The database was restored, but: "+err.Error())
 		return ""
@@ -712,6 +725,44 @@ func (web *Web) replaceDatabase(w http.ResponseWriter, r *http.Request, tempFile
 
 	http.Redirect(w, r, "/setup/settings", 303)
 	return ""
+}
+
+// swapDatabase puts the database file at path in place of the one in use and loads everything from it. It returns
+// false, with the file still there, if it could not; true with an error means that the database is in use, but
+// something in it could not be: a restored database may select a game that cannot be used here. The arena then keeps the
+// game it has and has applied every other setting.
+func (web *Web) swapDatabase(path string) (bool, error) {
+	if err := web.arena.Database.Close(); err != nil {
+		return false, err
+	}
+	inUse := web.arena.Database.Path
+	// The old file is moved aside rather than deleted, so that there is a database whatever fails here.
+	aside := inUse + ".replaced"
+	err := os.Rename(inUse, aside)
+	if err == nil {
+		if err = os.Rename(path, inUse); err != nil {
+			err = errors.Join(err, os.Rename(aside, inUse))
+		}
+	}
+	database, openErr := model.OpenDatabase(inUse)
+	if openErr != nil && err == nil {
+		// Back to the one there was.
+		err = errors.Join(openErr, os.Rename(inUse, path), os.Rename(aside, inUse))
+		database, openErr = model.OpenDatabase(inUse)
+	}
+	if openErr != nil {
+		return false, errors.Join(err, openErr)
+	}
+	web.arena.Database = database
+	if err != nil {
+		// The one there was, opened again.
+		return false, errors.Join(err, web.arena.LoadSettings())
+	}
+	if err = os.Remove(aside); err != nil {
+		log.Printf("Failed to remove the replaced database %s: %v", aside, err)
+	}
+	web.gameChangePending.Store(false)
+	return true, web.arena.LoadSettings()
 }
 
 // Deletes all match data including and beyond the given tournament stage.
@@ -925,6 +976,12 @@ func (web *Web) renderSettingsWithStatus(
 		handleWebErr(w, err)
 		return
 	}
+	eventSettings := web.arena.EventSettings
+	if !web.mayManageAccounts(r) {
+		hidden := *eventSettings
+		hidden.AdminPassword = ""
+		eventSettings = &hidden
+	}
 	data := struct {
 		*model.EventSettings
 		ErrorMessage      string
@@ -936,7 +993,7 @@ func (web *Web) renderSettingsWithStatus(
 		MatchInProgress   bool
 		FieldProfiles     []model.FieldProfile
 	}{
-		web.arena.EventSettings, errorMessage, activeSettingsTab, web.arena.NexusClient.BaseUrl,
+		eventSettings, errorMessage, activeSettingsTab, web.arena.NexusClient.BaseUrl,
 		web.buildSettingsGames(), web.arena.Game.ID, web.arena.Game.Name, !settingsSaveAllowed(web.arena.MatchState),
 		fieldProfiles,
 	}

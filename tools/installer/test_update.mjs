@@ -236,6 +236,14 @@ try {
   await until("9.1.0 is in use again", async () => (await update()).version === "9.1.0" && installed().last?.to === "9.1.0" && installed().last.ok, 120);
   check("with the data", await runs(fms) && /5987/.test(await (await fetch(fms + "/setup/teams")).text()));
 
+  // ---- accounts, after which Galaxia FMS asks for a login: the field app still gets in
+  const account = await fetch(fms + "/setup/users", { method: "POST", redirect: "manual", body: new URLSearchParams(
+    { username: "tester", password: "a long password", field_name: "Our field", sign_in: "on" }) });
+  const cookie = (account.headers.getSetCookie()[0] || "").split(";")[0];
+  check("the first account is made", cookie !== "", account.status);
+  check("the FMS asks for a login now", (await fetch(fms + "/setup/teams", { redirect: "manual" })).status !== 200);
+  check("but tells the field app about matches", (await ask(field + "/api/match")).body.busy === false);
+
   // ---- a version whose Galaxia FMS does not start
   const broken = path.join(work, "broken");
   fs.cpSync(path.join(root, "versions", "9.2.0"), broken, { recursive: true });
@@ -290,7 +298,7 @@ try {
 
   // ---- uninstall
   check("uninstalling waits until the programs are closed", !run(setup, "uninstall", "-quiet").ok);
-  await post(fms + "/setup/field/close");
+  await ask(fms + "/setup/field/close", { method: "POST", headers: { Cookie: cookie } });
   await post(field + "/api/quit");
   await until("both closed", async () => !(await runs(fms)) && !(await runs(field)));
   await sleep(1000);

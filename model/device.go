@@ -26,11 +26,22 @@ type Device struct {
 	Manifest  string // The last manifest the device sent, as JSON.
 	Required  bool   // A match cannot start while a required device is offline.
 	Notes     string
+	Place     string // Where on the field it is, given on the Field electronics page.
+	// Where it is on the field map, as fractions of the field's length and width. Nil while it is not on the map.
+	MapX, MapY *float64
+	// Channel id -> how the last check of that channel by a person went.
+	Checks map[string]DeviceCheck
 	// The last running total of each counter channel. Keeping it across a restart of the FMS means a device that
 	// kept running is not counted again from zero.
 	CounterTotals map[string]float64
 	CreatedAt     time.Time
 	LastSeen      time.Time
+}
+
+// DeviceCheck is one channel tried by a person: whether it worked, and when.
+type DeviceCheck struct {
+	Ok   bool      `json:"ok"`
+	Time time.Time `json:"time"`
 }
 
 func (database *Database) CreateDevice(device *Device) error {

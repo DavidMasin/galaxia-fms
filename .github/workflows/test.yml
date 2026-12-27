@@ -38,7 +38,7 @@ jobs:
         run: go test ./...
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
-        run: node --test static/js/countdown_display_test.js static/js/stream_displays_test.js
+        run: node --test static/js/countdown_display_test.js static/js/stream_displays_test.js static/js/websocket_test.js
 
   race:
     name: Race detector
@@ -71,7 +71,7 @@ jobs:
         # Only the packages that have files for Windows; the rest is the same code as in the job on Linux.
         shell: bash
         run: |
-          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./desktop ./dsctl ./fieldctl ./update"
+          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./desktop ./dsctl ./fieldctl ./secrets ./update"
           go vet -composites=false -hostport=false -structtag=false $packages
           go test $packages
       - name: Start the camera program, end it by force, put a newer one on
@@ -168,9 +168,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json') }}
+          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json', 'field-devices/kits/firmware/platformio.ini') }}
       - name: Build every example for the ESP32, with strict warnings
         run: python examples/build_all.py --strict --workspace "$RUNNER_TEMP/galaxia-build"
+      - name: Build the ready-made devices' firmware
+        run: pio run -e esp32 -d field-devices/kits/firmware
+      - name: The built firmware in the repository is the one these sources make
+        run: python field-devices/kits/firmware/build.py --check
 
   cross-compile:
     name: Cross-compile ${{ matrix.goos }}/${{ matrix.goarch }}

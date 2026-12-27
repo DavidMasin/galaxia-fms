@@ -19,6 +19,7 @@ import (
 // Settings are what one computer's camera program remembers.
 type Settings struct {
 	ID   string `json:"id"`   // Tells this computer apart from others, whatever it is called.
+	Key  string `json:"key"`  // The secret half of this computer's own key, see keys.go. It never leaves this computer.
 	Name string `json:"name"` // The first camera's name; the next ones get -2, -3 and so on behind it.
 
 	SetUp      bool             `json:"set_up"`       // A person has chosen the cameras. Until then none is used.
@@ -84,6 +85,9 @@ func LoadSettings(path string) (Settings, error) {
 	}
 	if settings.ID == "" {
 		settings.ID = newID()
+	}
+	if _, err := newComputerKey(settings.ID, settings.Key); err != nil {
+		settings.Key = newSeed()
 	}
 	if !ValidName(settings.Name) {
 		host, _ := os.Hostname()

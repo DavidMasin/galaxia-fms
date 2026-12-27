@@ -90,6 +90,7 @@ If it says **I cannot tell how it is turned now**, the picture is too dark, too 
 | **Has it moved?** | The camera sees something else than when its place was measured, or it is in another port. The map and the follow program may be wrong | *Compare*, below |
 | **2.5 s late**, on a dimmed picture | What it shows is not the field now. From about 3 seconds on it is not shown at all. The network, or that camera's computer, is too slow | A cable in place of Wi-Fi, fewer cameras on that computer |
 | **Starting again** | The camera program starts that camera anew, for the reason below it: it hung, or came too late | Wait half a minute. If it keeps happening, as above |
+| **... wants to send pictures** | A camera computer is new here, or has got its own key | Compare the code with the one on that computer's camera setup page, then *Let it in*. If you did not set one up, *Not now* |
 | **Windows' firewall keeps out the cameras** | The cameras of the other computers cannot come in | *Open the setup page*, then *Let them in* |
 | **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
 | **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |

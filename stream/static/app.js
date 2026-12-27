@@ -146,6 +146,7 @@ function drawStream() {
 
   const live = byId("live");
   live.textContent = state.obs.streaming ? "End stream" : "Go live";
+  live.className = state.obs.streaming ? "end" : "main";
   live.disabled = !state.obs.streaming && state.checks.some((check) => check.state === "bad");
   const record = byId("record");
   record.textContent = state.obs.recording ? "Stop recording" : "Record";

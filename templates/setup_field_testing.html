@@ -12,7 +12,7 @@ UI for testing the game sounds and the PLC connected to the field.
       <legend>Game Sounds</legend>
       {{range $sound := .MatchSounds}}
       <p>
-        <button type="button" class="btn btn-sm btn-primary btn-game-sound" onclick="playSound('{{$sound}}');">
+        <button type="button" class="btn btn-sm btn-secondary btn-game-sound" onclick="playSound('{{$sound}}');">
           <i class="bi-play-fill"></i>&nbsp;&nbsp;{{toUpper $sound}}
         </button>
       </p>

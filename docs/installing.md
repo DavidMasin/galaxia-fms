@@ -4,7 +4,7 @@ Two setup programs come with each release. Each installs what one computer needs
 
 | Setup program | For | Installs | Programs go to | Settings and data go to |
 |---|---|---|---|---|
-| `galaxia-field-setup.exe` | the field computer | Galaxia Field and Galaxia FMS | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
+| `galaxia-field-setup.exe` | the field computer | Galaxia Field, Galaxia FMS and Galaxia Device Setup | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
 | `galaxia-ds-setup.exe` | the driver station computer | Galaxia Driver Station | `%LOCALAPPDATA%\Programs\Galaxia` | `%LOCALAPPDATA%\Galaxia` |
 
 Neither folder is shared on the network. Do not run Galaxia from a shared folder: another computer could change the
@@ -22,7 +22,8 @@ The camera, livestream and robot follow programs have their own installation (se
    They are **copied**: the older folder stays as it is and still works.
 4. Press **Install**.
 
-After that, use the new shortcuts on the desktop and in the Start menu. What you do in the older folder no longer shows
+After that, use the new shortcuts on the desktop and in the Start menu (Galaxia Device Setup, for field electronics, is only
+in the Start menu). What you do in the older folder no longer shows
 in the installed one, so do not go on with both.
 
 Windows may ask once whether each program may use the network. Allow it: an unanswered question blocks the program.

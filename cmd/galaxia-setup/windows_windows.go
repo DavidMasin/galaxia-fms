@@ -111,16 +111,21 @@ func protect(folder, user string) error {
 		windowsItself+":(OI)(CI)F", "*"+user+":(OI)(CI)M", "/Q")
 }
 
-type shortcut struct{ name, app, icon string }
+type shortcut struct {
+	name, app, icon string
+	menuOnly        bool // Not on the desktop.
+}
 
 func shortcuts(kind update.Kind) []shortcut {
 	if kind == update.DriverStationPc {
-		return []shortcut{{"Galaxia Driver Station", "ds", "ds.ico"}}
+		return []shortcut{{name: "Galaxia Driver Station", app: "ds", icon: "ds.ico"}}
 	}
-	return []shortcut{{"Galaxia Field", "field", "field.ico"}, {"Galaxia FMS", "fms", "fms.ico"}}
+	return []shortcut{{name: "Galaxia Field", app: "field", icon: "field.ico"},
+		{name: "Galaxia FMS", app: "fms", icon: "fms.ico"},
+		{name: "Galaxia Device Setup", app: "devices", icon: "fms.ico", menuOnly: true}}
 }
 
-// shortcutFolders are the Start menu and the desktop: everybody's for the field computer, whose installation belongs
+// shortcutFolders are the Start menu and then the desktop: everybody's for the field computer, whose installation belongs
 // to the computer, and the user's own for a driver station computer.
 func shortcutFolders(kind update.Kind) []string {
 	menu, desk := windows.FOLDERID_CommonPrograms, windows.FOLDERID_PublicDesktop
@@ -138,8 +143,11 @@ func shortcutFolders(kind update.Kind) []string {
 
 func settleWindows(installation *update.Installation, user string, start bool) error {
 	kind, root := installation.Kind, installation.Root()
-	for _, folder := range shortcutFolders(kind) {
+	for i, folder := range shortcutFolders(kind) {
 		for _, link := range shortcuts(kind) {
+			if link.menuOnly && i > 0 {
+				continue
+			}
 			err := powershell(`$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:GALAXIA_LINK); `+
 				`$link.TargetPath = $env:GALAXIA_TARGET; $link.Arguments = $env:GALAXIA_ARGUMENTS; `+
 				`$link.WorkingDirectory = $env:GALAXIA_ROOT; $link.IconLocation = $env:GALAXIA_ICON; $link.Save()`,

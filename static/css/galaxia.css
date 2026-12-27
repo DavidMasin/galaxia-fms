@@ -1,0 +1,687 @@
+/* The look of Galaxia's pages: tokens.css turned into Bootstrap's variables and components, and the few parts that
+   Bootstrap does not have. Loaded after cheesy-arena.css by every page made from base.html. The displays (audience,
+   field monitor and so on) do not load it: they are read from far away and have their own style sheets.
+
+   What a page needs to know:
+   - .btn-primary is the one main thing to do on a page. Everything else is .btn-secondary, or .btn-danger to delete.
+   - .btn-stop is solid red, and only for stopping robots or a match.
+   - Colours of a state always come with a word or a shape. */
+
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+}
+[data-bs-theme="light"] {
+  color-scheme: light;
+}
+[data-bs-theme="dark"], [data-bs-theme="light"] {
+  --bs-body-font-family: var(--gx-font);
+  --bs-font-sans-serif: var(--gx-font);
+  --bs-font-monospace: var(--gx-mono);
+  --bs-body-font-size: 0.9375rem;
+  --bs-body-bg: var(--gx-bg);
+  --bs-body-color: var(--gx-text);
+  --bs-emphasis-color: var(--gx-text);
+  --bs-heading-color: var(--gx-text);
+  --bs-secondary-color: var(--gx-muted);
+  --bs-tertiary-color: var(--gx-faint);
+  --bs-secondary-bg: var(--gx-panel-2);
+  --bs-tertiary-bg: var(--gx-panel);
+  --bs-border-color: var(--gx-line);
+  --bs-border-color-translucent: var(--gx-line);
+  --bs-border-radius: var(--gx-radius-s);
+  --bs-border-radius-sm: var(--gx-radius-s);
+  --bs-border-radius-lg: var(--gx-radius);
+  --bs-link-color: var(--gx-brand-text);
+  --bs-link-hover-color: var(--gx-text);
+  --bs-code-color: var(--gx-muted);
+  --bs-primary: var(--gx-brand);
+  --bs-success: var(--gx-green);
+  --bs-warning: var(--gx-amber);
+  --bs-danger: var(--gx-red);
+  --bs-info: var(--gx-brand-text);
+  --bs-focus-ring-color: color-mix(in srgb, var(--gx-brand) 45%, transparent);
+  --bs-form-valid-color: var(--gx-green);
+  --bs-form-invalid-color: var(--gx-red);
+}
+[data-bs-theme="dark"] {
+  --bs-primary-rgb: 41, 153, 186;
+  --bs-success-rgb: 69, 201, 134;
+  --bs-warning-rgb: 242, 178, 51;
+  --bs-danger-rgb: 255, 107, 102;
+  --bs-info-rgb: 79, 185, 216;
+  --bs-body-bg-rgb: 11, 16, 19;
+  --bs-body-color-rgb: 237, 243, 245;
+  --bs-secondary-bg-rgb: 29, 40, 46;
+  --bs-tertiary-bg-rgb: 21, 30, 35;
+  --bs-secondary-color-rgb: 163, 180, 188;
+  --bs-link-color-rgb: 79, 185, 216;
+  --bs-link-hover-color-rgb: 237, 243, 245;
+}
+[data-bs-theme] .text-secondary {
+  color: var(--gx-muted) !important;
+}
+
+/* Text */
+h1, h2, h3, h4, h5, h6, legend {
+  font-weight: var(--gx-w-title);
+}
+h3, legend {
+  font-size: 1.375rem;
+}
+h4 {
+  font-size: 1.1875rem;
+}
+h5 {
+  font-size: 1.0625rem;
+}
+h6 {
+  font-size: 0.9375rem;
+}
+b, strong, th {
+  font-weight: var(--gx-w-title);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline-color: var(--gx-brand);
+}
+
+/* The page */
+.page {
+  max-width: 1440px;
+  padding: var(--gx-s5) var(--gx-s5) var(--gx-s6);
+}
+@media (max-width: 575.98px) {
+  .page {
+    padding: var(--gx-s4) var(--gx-s4) var(--gx-s6);
+  }
+}
+
+/* The bar at the top */
+.topbar {
+  --bs-navbar-padding-y: 0;
+  --bs-navbar-color: var(--gx-muted);
+  --bs-navbar-hover-color: var(--gx-text);
+  --bs-navbar-active-color: var(--gx-text);
+  min-height: 56px;
+  background-color: var(--gx-bg-2);
+  border-bottom: 1px solid var(--gx-line);
+}
+.topbar > .container {
+  max-width: 1440px;
+  padding: 0 var(--gx-s5);
+}
+.topbar .navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: var(--gx-s5);
+  padding: 10px 0;
+  font-size: 1.125rem;
+  font-weight: var(--gx-w-title);
+}
+.topbar .navbar-brand img {
+  width: 32px;
+  height: 32px;
+}
+.topbar .nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 12px;
+  font-weight: var(--gx-w-strong);
+  border-bottom: 2px solid transparent;
+  border-top: 2px solid transparent;
+}
+.topbar .nav-link.current {
+  color: var(--gx-text);
+  border-bottom-color: var(--gx-brand);
+}
+.topbar .nav-link.show {
+  color: var(--gx-text);
+  background-color: var(--gx-panel);
+}
+.topbar .navbar-toggler {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--gx-text);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.dropdown-menu {
+  --bs-dropdown-bg: var(--gx-panel);
+  --bs-dropdown-border-color: var(--gx-line);
+  --bs-dropdown-border-radius: var(--gx-radius);
+  --bs-dropdown-padding-y: 8px;
+  --bs-dropdown-font-size: 0.9375rem;
+  --bs-dropdown-link-color: var(--gx-text);
+  --bs-dropdown-link-hover-color: var(--gx-text);
+  --bs-dropdown-link-hover-bg: var(--gx-panel-2);
+  --bs-dropdown-link-active-color: var(--gx-text);
+  --bs-dropdown-link-active-bg: var(--gx-brand-soft);
+  --bs-dropdown-header-color: var(--gx-muted);
+  --bs-dropdown-item-padding-x: 12px;
+  --bs-dropdown-item-padding-y: 7px;
+  --bs-dropdown-header-padding-x: 12px;
+  --bs-dropdown-header-padding-y: 6px;
+  box-shadow: var(--gx-shadow);
+}
+.dropdown-item {
+  border-radius: var(--gx-radius-s);
+}
+.dropdown-item.current {
+  background-color: var(--gx-brand-soft);
+}
+.dropdown-header {
+  font-size: 0.8125rem;
+  font-weight: var(--gx-w-strong);
+}
+/* A menu with many entries: one .menu-group per subject, side by side on a wide screen. */
+.topbar .dropdown-menu {
+  padding: 8px;
+}
+.menu-groups {
+  display: flex;
+  gap: 8px;
+}
+.menu-group {
+  min-width: 184px;
+}
+.menu-group .dropdown-item {
+  white-space: nowrap;
+}
+.menu-stations {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (min-width: 992px) {
+  .topbar .dropdown-menu {
+    margin-top: 0;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 991.98px) {
+  .topbar > .container {
+    padding: 0 var(--gx-s4);
+  }
+  .topbar .navbar-collapse {
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    padding-bottom: 12px;
+  }
+  .topbar .nav-link {
+    min-height: 48px;
+    padding: 0 4px;
+    border: 0;
+  }
+  .topbar .dropdown-menu {
+    border: 0;
+    box-shadow: none;
+    background: none;
+    padding: 0 0 8px;
+  }
+  .topbar .dropdown-item {
+    padding: 11px 12px;
+    white-space: normal;
+  }
+  .menu-groups {
+    flex-direction: column;
+  }
+}
+
+/* Panels */
+.card {
+  --bs-card-bg: var(--gx-panel);
+  --bs-card-cap-bg: transparent;
+  --bs-card-border-color: var(--gx-line);
+  --bs-card-border-radius: var(--gx-radius-l);
+  --bs-card-inner-border-radius: 15px;
+}
+.modal {
+  --bs-modal-bg: var(--gx-panel);
+  --bs-modal-border-color: var(--gx-line);
+  --bs-modal-border-radius: var(--gx-radius-l);
+  --bs-modal-inner-border-radius: 15px;
+  --bs-modal-header-border-color: transparent;
+  --bs-modal-footer-border-color: transparent;
+  --bs-modal-header-padding: 20px 20px 8px;
+  --bs-modal-padding: 20px;
+  --bs-modal-box-shadow: var(--gx-shadow);
+}
+.modal-body {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.modal-backdrop {
+  --bs-backdrop-opacity: 0.7;
+}
+.tooltip {
+  --bs-tooltip-bg: var(--gx-panel-2);
+  --bs-tooltip-color: var(--gx-text);
+  --bs-tooltip-opacity: 1;
+}
+.alert {
+  --bs-alert-border-radius: var(--gx-radius);
+  --bs-alert-color: var(--gx-text);
+  --bs-alert-link-color: var(--gx-text);
+  --alert-color: var(--gx-line-2);
+  --bs-alert-bg: color-mix(in srgb, var(--alert-color) 13%, var(--gx-panel));
+  --bs-alert-border-color: color-mix(in srgb, var(--alert-color) 55%, var(--gx-panel));
+}
+.alert-success {
+  --alert-color: var(--gx-green);
+}
+.alert-warning {
+  --alert-color: var(--gx-amber);
+}
+.alert-danger {
+  --alert-color: var(--gx-red);
+}
+.alert-info, .alert-primary {
+  --alert-color: var(--gx-brand);
+}
+
+/* Buttons */
+.btn {
+  --bs-btn-font-weight: var(--gx-w-strong);
+  --bs-btn-border-radius: var(--gx-radius);
+  --bs-btn-disabled-opacity: 1;
+  --bs-btn-focus-box-shadow: 0 0 0 3px color-mix(in srgb, var(--gx-brand) 50%, transparent);
+}
+.btn-sm {
+  --bs-btn-border-radius: var(--gx-radius-s);
+}
+.btn-primary, .btn-success {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--gx-brand-fill);
+  --bs-btn-border-color: var(--gx-brand-fill);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--gx-brand-fill-hover);
+  --bs-btn-hover-border-color: var(--gx-brand-fill-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--gx-brand-fill-hover);
+  --bs-btn-active-border-color: var(--gx-brand);
+}
+.btn-secondary, .btn-info, .btn-light, .btn-dark, .btn-warning, .btn-purple,
+.btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-info, .btn-outline-light {
+  --bs-btn-color: var(--gx-text);
+  --bs-btn-bg: var(--gx-panel-2);
+  --bs-btn-border-color: var(--gx-line-2);
+  --bs-btn-hover-color: var(--gx-text);
+  --bs-btn-hover-bg: var(--gx-line);
+  --bs-btn-hover-border-color: var(--gx-muted);
+  --bs-btn-active-color: var(--gx-text);
+  --bs-btn-active-bg: var(--gx-brand-soft);
+  --bs-btn-active-border-color: var(--gx-brand);
+}
+.btn-danger, .btn-outline-danger, .btn-outline-warning {
+  --btn-tone: var(--gx-red);
+  --bs-btn-color: var(--btn-tone);
+  --bs-btn-bg: var(--gx-panel-2);
+  --bs-btn-border-color: color-mix(in srgb, var(--btn-tone) 60%, var(--gx-panel));
+  --bs-btn-hover-color: var(--btn-tone);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--btn-tone) 16%, var(--gx-panel));
+  --bs-btn-hover-border-color: var(--btn-tone);
+  --bs-btn-active-color: var(--btn-tone);
+  --bs-btn-active-bg: color-mix(in srgb, var(--btn-tone) 24%, var(--gx-panel));
+  --bs-btn-active-border-color: var(--btn-tone);
+}
+.btn-outline-warning {
+  --btn-tone: var(--gx-amber);
+}
+.btn-stop {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--gx-stop);
+  --bs-btn-border-color: var(--gx-stop);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--gx-stop) 82%, #000);
+  --bs-btn-hover-border-color: #fff;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: color-mix(in srgb, var(--gx-stop) 70%, #000);
+  --bs-btn-active-border-color: #fff;
+}
+/* A button that cannot be used now is quiet but still readable. */
+.btn:disabled, .btn.disabled, .btn[disabled], fieldset:disabled .btn {
+  color: var(--gx-faint);
+  background-color: transparent;
+  border-color: var(--gx-line);
+  opacity: 1;
+}
+.btn-check:checked + .btn {
+  color: var(--gx-text);
+  background-color: var(--gx-brand-soft);
+  border-color: var(--gx-brand);
+}
+
+/* Forms */
+.form-control, .form-select, .input-group-text, input[type="text"]:not([class]), input[type="number"]:not([class]) {
+  color: var(--gx-text);
+  background-color: var(--gx-bg-2);
+  border: 1px solid var(--gx-line-2);
+  border-radius: var(--gx-radius);
+}
+input[type="text"]:not([class]), input[type="number"]:not([class]) {
+  padding: 5px 10px;
+  max-width: 100%;
+}
+.form-control:focus, .form-select:focus {
+  color: var(--gx-text);
+  background-color: var(--gx-bg-2);
+  border-color: var(--gx-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gx-brand) 35%, transparent);
+}
+.form-control:disabled, .form-select:disabled {
+  color: var(--gx-muted);
+  background-color: var(--gx-panel);
+  border-color: var(--gx-line);
+}
+.form-control::placeholder, .col-lg-6 input::placeholder, .col-lg-2 input::placeholder {
+  color: var(--gx-faint);
+  font-style: normal;
+  opacity: 1;
+}
+.input-group-text {
+  background-color: var(--gx-panel-2);
+}
+input[data-changed="true"], select[data-changed="true"] {
+  border: 2px solid var(--gx-amber);
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] {
+  accent-color: var(--gx-brand);
+}
+input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-check) {
+  width: 1.125rem;
+  height: 1.125rem;
+  vertical-align: -0.2em;
+}
+.form-check-input:checked {
+  background-color: var(--gx-brand-fill);
+  border-color: var(--gx-brand-fill);
+}
+
+/* Tabs */
+.nav-tabs {
+  --bs-nav-tabs-border-color: var(--gx-line);
+  --bs-nav-tabs-border-width: 0;
+  border-bottom: 1px solid var(--gx-line);
+}
+.nav-tabs, .nav-underline {
+  --bs-nav-link-color: var(--gx-muted);
+  --bs-nav-link-hover-color: var(--gx-text);
+  --bs-nav-link-font-weight: var(--gx-w-strong);
+  --bs-nav-underline-gap: 0;
+}
+/* On a phone the row of tabs is pushed sideways rather than broken over two lines. */
+@media (max-width: 767.98px) {
+  .nav-tabs, .nav-underline {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .nav-tabs .nav-link, .nav-underline .nav-link {
+    white-space: nowrap;
+  }
+}
+.nav-tabs .nav-link, .nav-underline .nav-link {
+  padding: 10px 14px;
+  font-weight: var(--gx-w-strong);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.nav-tabs .nav-link.active, .nav-underline .nav-link.active {
+  color: var(--gx-text);
+  background: none;
+  font-weight: var(--gx-w-strong);
+  border-bottom-color: var(--gx-brand);
+}
+.nav-underline {
+  border-bottom: 1px solid var(--gx-line);
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--gx-text);
+  --bs-table-border-color: var(--gx-line);
+  --bs-table-striped-bg: transparent;
+  --bs-table-striped-color: var(--gx-text);
+  --bs-table-hover-bg: var(--gx-panel);
+  --bs-table-hover-color: var(--gx-text);
+  font-variant-numeric: tabular-nums;
+}
+.table > :not(caption) > * > * {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+  vertical-align: middle;
+}
+.table-sm > :not(caption) > * > * {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+.table > thead th {
+  color: var(--gx-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--gx-w-strong);
+}
+.card .table {
+  --bs-table-hover-bg: var(--gx-panel-2);
+}
+
+/* Badges and states. The words are on the badge; the colour only repeats them. */
+.badge {
+  --bs-badge-font-weight: var(--gx-w-strong);
+  --bs-badge-font-size: 0.8125rem;
+  --bs-badge-border-radius: var(--gx-radius-s);
+  --bs-badge-padding-y: 0.35em;
+}
+.badge-scoring, .badge-status, .badge-saved-match {
+  --state: var(--gx-red);
+  color: var(--gx-text);
+  background-color: color-mix(in srgb, var(--state) 20%, var(--gx-panel));
+  border: 1px solid var(--state);
+}
+.badge-scoring::before, .badge-status::before {
+  content: "\2715";
+  margin-right: 0.4em;
+  color: var(--state);
+}
+.badge-scoring[data-ready=true], .badge-status[data-status=ACTIVE] {
+  --state: var(--gx-green);
+  background-color: color-mix(in srgb, var(--state) 20%, var(--gx-panel));
+}
+.badge-scoring[data-ready=true]::before, .badge-status[data-status=ACTIVE]::before {
+  content: "\2713";
+}
+.badge-scoring[data-present=false], .badge-saved-match {
+  --state: var(--gx-line-2);
+  background-color: var(--gx-panel-2);
+}
+.badge-scoring[data-present=false]::before {
+  content: "\2013";
+}
+.badge-status[data-status=BOOTING], .badge-status[data-status=CONFIGURING] {
+  --state: var(--gx-amber);
+  background-color: color-mix(in srgb, var(--state) 20%, var(--gx-panel));
+}
+.badge-status[data-status=DISABLED] {
+  --state: var(--gx-line-2);
+  background-color: var(--gx-panel-2);
+}
+.badge-status[data-status=BOOTING]::before, .badge-status[data-status=CONFIGURING]::before {
+  content: "\2026";
+}
+.badge-status[data-status=DISABLED]::before {
+  content: "\2013";
+}
+/* A state as a badge: quiet, with an edge and a dot in its colour, and always a word. */
+.text-bg-success, .text-bg-warning, .text-bg-danger, .text-bg-info {
+  --state: var(--gx-brand);
+  color: var(--gx-text) !important;
+  background-color: color-mix(in srgb, var(--state) 20%, var(--gx-panel)) !important;
+  box-shadow: inset 0 0 0 1px var(--state);
+}
+.text-bg-secondary {
+  color: var(--gx-text) !important;
+  background-color: var(--gx-panel-2) !important;
+  box-shadow: inset 0 0 0 1px var(--gx-line-2);
+}
+.text-bg-success {
+  --state: var(--gx-green);
+}
+.text-bg-warning {
+  --state: var(--gx-amber);
+}
+.text-bg-danger {
+  --state: var(--gx-red);
+}
+/* A badge with an icon has its shape already. */
+.badge.text-bg-success:has(.bi)::before, .badge.text-bg-warning:has(.bi)::before,
+.badge.text-bg-danger:has(.bi)::before {
+  display: none;
+}
+.badge.text-bg-success::before, .badge.text-bg-warning::before, .badge.text-bg-danger::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background-color: var(--state);
+}
+.badge.bg-success, .badge.bg-warning, .badge.bg-danger, .badge.bg-info {
+  color: #0b1013;
+}
+.progress {
+  --bs-progress-bg: var(--gx-panel-2);
+  --bs-progress-bar-bg: var(--gx-brand-fill);
+  --bs-progress-border-radius: var(--gx-radius-s);
+}
+
+/* The two sides of a match: the game's own colours over the panel colour. */
+.bg-red {
+  background-color: color-mix(in srgb, var(--alliance-0-color, #888) 26%, var(--gx-panel)) !important;
+}
+.bg-dark-red {
+  background-color: color-mix(in srgb, var(--alliance-0-color, #888) 16%, var(--gx-panel)) !important;
+}
+.bg-blue {
+  background-color: color-mix(in srgb, var(--alliance-1-color, #888) 26%, var(--gx-panel)) !important;
+}
+.bg-dark-blue {
+  background-color: color-mix(in srgb, var(--alliance-1-color, #888) 16%, var(--gx-panel)) !important;
+}
+.red-text {
+  color: color-mix(in srgb, var(--alliance-0-color, currentColor) 62%, var(--gx-text));
+}
+.blue-text {
+  color: color-mix(in srgb, var(--alliance-1-color, currentColor) 62%, var(--gx-text));
+}
+
+/* A short list to pick one thing from: a row per choice, wide enough for a finger. */
+.choice-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  margin: 0 -8px;
+  border-radius: var(--gx-radius-s);
+  cursor: pointer;
+}
+.choice-list label:hover {
+  background-color: var(--gx-panel-2);
+}
+.choice-list label:has(:checked) {
+  background-color: var(--gx-brand-soft);
+}
+.choice-list label:has(:disabled) {
+  color: var(--gx-faint);
+  cursor: default;
+}
+.choice-list input {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .choice-list label {
+    min-height: 44px;
+  }
+}
+
+/* The login page */
+.login-box {
+  max-width: 400px;
+  margin: 6vh auto 0;
+  text-align: center;
+}
+.login-box h1 {
+  margin: 16px 0 4px;
+  font-size: 1.75rem;
+}
+.login-box .card {
+  padding: 20px;
+}
+
+/* The save button of a long form, always in sight. */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -1rem -1rem;
+  padding: 12px 1rem;
+  background-color: var(--gx-panel);
+  border-top: 1px solid var(--gx-line);
+  border-radius: 0 0 15px 15px;
+}
+
+/* Lists */
+.list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--gx-text);
+  --bs-list-group-border-color: var(--gx-line);
+  --bs-list-group-border-radius: var(--gx-radius);
+  --bs-list-group-action-hover-bg: var(--gx-panel-2);
+  --bs-list-group-active-bg: var(--gx-brand-soft);
+  --bs-list-group-active-color: var(--gx-text);
+  --bs-list-group-active-border-color: var(--gx-brand);
+}
+
+/* A team's button in its alliance's colour */
+.btn.red-side {
+  border-left: 4px solid var(--alliance-0-color, #777);
+}
+.btn.blue-side {
+  border-left: 4px solid var(--alliance-1-color, #777);
+}
+[data-plc-value="false"] {
+  color: var(--gx-red);
+}
+[data-plc-value="true"] {
+  color: var(--gx-green);
+}
+/* The result of a match, as the announcer reads it. */
+.bg-yellow {
+  background-color: color-mix(in srgb, var(--gx-amber) 22%, var(--gx-panel)) !important;
+}
+.bg-green {
+  background-color: color-mix(in srgb, var(--gx-green) 22%, var(--gx-panel)) !important;
+}
+
+/* A wide menu opens from the right edge of the page where it would not fit under its own name. */
+@media (min-width: 992px) and (max-width: 1439.98px) {
+  .topbar .container {
+    position: relative;
+  }
+  .topbar .dropdown:has(.menu-group:nth-child(3)) {
+    position: static;
+  }
+  .topbar .dropdown .dropdown-menu:has(.menu-group:nth-child(3)) {
+    left: auto;
+    right: 12px;
+  }
+}

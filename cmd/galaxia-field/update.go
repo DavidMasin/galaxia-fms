@@ -45,7 +45,7 @@ func (s *server) newUpdater(installation *update.Installation, version string, p
 			}
 			release = free
 			var programs []update.Running
-			settings := s.profile.Fms
+			settings := s.profile.FmsAccess()
 			if s.controller.Hardware.FmsRunning(ctx) {
 				if err = update.CloseFms(ctx, settings.Url, settings.Token); err != nil {
 					release()

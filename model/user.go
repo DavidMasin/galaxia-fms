@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -17,20 +18,26 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Role is what a login or a token may do.
 type Role string
 
 const (
-	RoleAdmin    Role = "admin"     // Everything.
-	RoleScorer   Role = "scorer"    // Scoring panels and match review edits.
-	RoleReferee  Role = "referee"   // The referee panel.
-	RoleReadOnly Role = "read-only" // Reports, match review, match logs and every API read; no changes.
+	RoleAdmin      Role = "admin"      // Everything.
+	RoleOperator   Role = "operator"   // Runs matches, the practice queue and the displays.
+	RoleTechnician Role = "technician" // Field devices, lights and the field's mode.
+	RoleScorer     Role = "scorer"     // Scoring panels and match review edits.
+	RoleReferee    Role = "referee"    // The referee panel.
+	RoleTeam       Role = "team"       // A team's own account: its place in the queue and its robot.
+	RoleReadOnly   Role = "read-only"  // Reports, match review, match logs and every API read; no changes.
 )
 
-// Roles lists every role, most powerful first.
-var Roles = []Role{RoleAdmin, RoleScorer, RoleReferee, RoleReadOnly}
+// Roles lists every role, most powerful first. What each may do is in permission.go.
+var Roles = []Role{
+	RoleAdmin, RoleOperator, RoleTechnician, RoleScorer, RoleReferee, RoleTeam, RoleReadOnly,
+}
 
 // AdminUsername is the login of the admin password in the event settings. No user may take it.
 const AdminUsername = "admin"
@@ -51,6 +58,68 @@ type User struct {
 	PasswordHash string // pbkdf2-sha256$<iterations>$<salt>$<key>, base64 without padding.
 	Role         Role
 	CreatedAt    time.Time
+	Name         string       // What people call the person or team; the username if empty.
+	Team         int          // The team of a team account, whose robot it may reach and stop.
+	Extra        []Permission // Permissions on top of the role's.
+	Disabled     bool         // Cannot sign in.
+	Pending      bool         // Asked for on a phone, and cannot sign in until an admin approves it.
+	LastSeenAt   time.Time
+}
+
+// DisplayName is what to call the person.
+func (user *User) DisplayName() string {
+	if user.Name != "" {
+		return user.Name
+	}
+	return user.Username
+}
+
+// Active reports whether the account can be used.
+func (user *User) Active() bool {
+	return !user.Disabled && !user.Pending
+}
+
+// Permissions lists what the account may do, in the order of Permissions.
+func (user *User) Permissions() []Permission {
+	var permissions []Permission
+	for _, permission := range Permissions {
+		if user.Role.Can(permission.Id) || slices.Contains(user.Extra, permission.Id) {
+			permissions = append(permissions, permission.Id)
+		}
+	}
+	return permissions
+}
+
+// HasExtra reports whether the account was given the permission on top of its role.
+func (user *User) HasExtra(permission Permission) bool {
+	return slices.Contains(user.Extra, permission)
+}
+
+// CheckAccess refuses a role, team and extra permissions that do not make sense together.
+func CheckAccess(role Role, team int, extra []Permission) error {
+	if !role.Valid() {
+		return fmt.Errorf("%q is not a role", role)
+	}
+	for _, permission := range extra {
+		if !permission.Valid() {
+			return fmt.Errorf("%q is not a permission", permission)
+		}
+	}
+	if team < 0 || team > 99999 {
+		return fmt.Errorf("%d is not a team number", team)
+	}
+	if role == RoleTeam && team == 0 {
+		return fmt.Errorf("a team account needs its team number")
+	}
+	return nil
+}
+
+// checkPersonName refuses a name that is too long to show or has line breaks and the like in it.
+func checkPersonName(name string) error {
+	if len([]rune(name)) > 40 || strings.ContainsFunc(name, unicode.IsControl) {
+		return fmt.Errorf("a name is at most 40 characters, on one line")
+	}
+	return nil
 }
 
 // ApiToken lets a program use the API with a role. Only a hash of the token is kept; the token itself is shown once.
@@ -97,10 +166,25 @@ func (database *Database) CreateUserWithHash(username, hash string, role Role) (
 		return nil, err
 	}
 	user := User{Username: username, PasswordHash: hash, Role: role, CreatedAt: time.Now()}
-	if err := database.userTable.create(&user); err != nil {
+	if err := database.AddUser(&user); err != nil {
 		return nil, err
 	}
 	return &user, nil
+}
+
+// AddUser stores a new account that the caller has filled in, its password hashed.
+func (database *Database) AddUser(user *User) error {
+	if err := database.CheckNewUser(user.Username, user.Role); err != nil {
+		return err
+	}
+	user.Name = strings.TrimSpace(user.Name)
+	if err := checkPersonName(user.Name); err != nil {
+		return err
+	}
+	if err := CheckAccess(user.Role, user.Team, user.Extra); err != nil {
+		return err
+	}
+	return database.userTable.create(user)
 }
 
 // GetAllUsers returns every user, ordered by name.
@@ -132,8 +216,12 @@ func (database *Database) GetUserByUsername(username string) (*User, error) {
 }
 
 func (database *Database) UpdateUser(user *User) error {
-	if !user.Role.Valid() {
-		return fmt.Errorf("%q is not a role", user.Role)
+	user.Name = strings.TrimSpace(user.Name)
+	if err := checkPersonName(user.Name); err != nil {
+		return err
+	}
+	if err := CheckAccess(user.Role, user.Team, user.Extra); err != nil {
+		return err
 	}
 	return database.userTable.update(user)
 }
@@ -163,6 +251,20 @@ func (database *Database) DeleteUser(id int) error {
 	return database.userTable.delete(id)
 }
 
+// ForgetAccounts deletes every account, sign-in, invite and the admin password, so that the first account can be made
+// again on the field's own computer. API tokens stay, as the programs that use them would stop.
+func (database *Database) ForgetAccounts() error {
+	settings, err := database.GetEventSettings()
+	if err != nil {
+		return err
+	}
+	settings.AdminPassword = ""
+	return errors.Join(
+		database.UpdateEventSettings(settings), database.userTable.truncate(), database.userSessionTable.truncate(),
+		database.inviteTable.truncate(),
+	)
+}
+
 func (database *Database) TruncateUsers() error {
 	return database.userTable.truncate()
 }
@@ -190,6 +292,9 @@ func HashPassword(password string) (string, error) {
 	if len(password) < 8 {
 		return "", fmt.Errorf("a password must be at least 8 characters long")
 	}
+	if len(password) > 200 {
+		return "", fmt.Errorf("a password must be at most 200 characters long")
+	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -202,6 +307,24 @@ func HashPassword(password string) (string, error) {
 	return fmt.Sprintf(
 		"pbkdf2-sha256$%d$%s$%s", PasswordIterations, encoding.EncodeToString(salt), encoding.EncodeToString(key),
 	), nil
+}
+
+// maxPasswordIterations bounds the work a hash from a file can ask of the field's computer at each login.
+const maxPasswordIterations = 5_000_000
+
+// ValidPasswordHash reports whether a hash that came from elsewhere is one CheckPassword can use.
+func ValidPasswordHash(hash string) bool {
+	parts := strings.Split(hash, "$")
+	if len(hash) > 500 || len(parts) != 4 || parts[0] != "pbkdf2-sha256" {
+		return false
+	}
+	iterations, err := strconv.Atoi(parts[1])
+	if err != nil || iterations < 1 || iterations > maxPasswordIterations {
+		return false
+	}
+	salt, saltErr := base64.RawStdEncoding.DecodeString(parts[2])
+	key, keyErr := base64.RawStdEncoding.DecodeString(parts[3])
+	return saltErr == nil && keyErr == nil && len(salt) >= 8 && len(key) == 32
 }
 
 // CheckPassword reports whether the password matches a hash made by HashPassword.

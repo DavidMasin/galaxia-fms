@@ -139,6 +139,12 @@ func (client *TbaClient) GetTeam(teamNumber int) (*TbaTeam, error) {
 		return nil, err
 	}
 
+	// A team that The Blue Alliance does not know is "not found", which callers tell by its number being zero. Any
+	// other failure says nothing about the team.
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+		return nil, fmt.Errorf("The Blue Alliance answered %s", resp.Status)
+	}
+
 	var teamData TbaTeam
 	err = json.Unmarshal(body, &teamData)
 

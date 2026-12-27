@@ -25,10 +25,10 @@ function draw(tag, attributes = {}, text = "") {
 const STATES = {
   estop: { name: "Emergency stop", fill: "var(--red)" },
   astop: { name: "Autonomous stop", fill: "var(--amber)" },
-  gone: { name: "Not connected", fill: "url(#gone)", key: "repeating-linear-gradient(45deg, #9aa4ba 0 2px, #0a0d14 2px 5px)" },
+  gone: { name: "Not connected", fill: "url(#gone)", key: "repeating-linear-gradient(45deg, #a3b4bc 0 2px, #0b1013 2px 5px)" },
   enabled: { name: "Enabled", fill: "var(--green)" },
-  ds: { name: "Disabled at the driver station", fill: "#7c86ff" },
-  off: { name: "Disabled", fill: "#3a465f" },
+  ds: { name: "Disabled at the driver station", fill: "#b79cf0" },
+  off: { name: "Disabled", fill: "#3d4f58" },
 };
 
 function stateOf({ connected, enabled, dsEnabled, eStop, aStop }, i) {
@@ -229,7 +229,7 @@ function showRows() {
     if (mark.kind === "end") return;
     const from = x(mark.at), until = x(phases[i + 1]?.at ?? recording.seconds);
     const box = draw("svg", { x: `${from}%`, width: `${Math.max(until - from, 0)}%`, height: 20 });
-    box.append(draw("rect", { width: "100%", height: 20, rx: 4, fill: "#303b54", stroke: "#161c2a", "stroke-width": 2 }), draw("text", { x: 7, y: 14, class: "name" }, mark.text));
+    box.append(draw("rect", { width: "100%", height: 20, rx: 4, fill: "#29363d", stroke: "#151e23", "stroke-width": 2 }), draw("text", { x: 7, y: 14, class: "name" }, mark.text));
     top.drawing.append(box);
   });
   for (const { at, kind } of recording.marks) {
@@ -304,7 +304,7 @@ function showRows() {
   rows.push(axis.element);
 
   const pattern = draw("pattern", { id: "gone", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
-  pattern.append(draw("rect", { width: 2, height: 5, fill: "#9aa4ba" }));
+  pattern.append(draw("rect", { width: 2, height: 5, fill: "#a3b4bc" }));
   top.drawing.prepend(pattern);
   $("rows").replaceChildren(...rows, plot);
 

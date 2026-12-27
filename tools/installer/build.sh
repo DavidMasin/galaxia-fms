@@ -28,8 +28,10 @@ mkdir -p "$work/field/icons" "$work/ds/icons"
 build "$work/galaxia-setup" ./cmd/galaxia-setup "$window"
 build "$work/field/galaxia-fms" .
 build "$work/field/galaxia-field" ./cmd/galaxia-field "$window"
+build "$work/field/galaxia-device-setup" ./cmd/galaxia-device-setup
 build "$work/ds/galaxia-ds" ./cmd/galaxia-ds "$window"
 cp -r LICENSE NOTICE.md README.md font schedules static switch_config.txt templates "$work/field/"
+echo "$version" > "$work/field/VERSION"
 mkdir -p "$work/field/docs"
 cp docs/openapi.yaml "$work/field/docs/"
 # What a run from this folder may have left there.

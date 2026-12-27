@@ -28,6 +28,7 @@ still served as before, so tablets, phones, the audience display and other compu
   mode as before, and Galaxia FMS opens no window.
 - The icons, names and versions in the .exe files come from `rsrc_windows_amd64.syso` files that
   `tools/winres` writes (`cd tools/winres && go run .`); the release workflow runs it so the version is current.
+  The icons themselves are drawn by `tools/brand/make_logos.py`.
 
 ## Building them
 
@@ -144,7 +145,7 @@ password), and the change waits for **Switch anyway**.
 
 **The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
 and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
-is not locked out. Add scorer and referee logins on Galaxia's Setup → Users and API Tokens.
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Accounts.
 
 **The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
 1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
@@ -359,9 +360,10 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
-The field app's API is open to the driver station app on the field network, as Galaxia's pages are. To limit it,
-set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
-open on the FMS computer.
+Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
+station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
+where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
+[access.md](access.md). Setup itself is only open on the FMS computer.
 
 ### Live health beside the stops
 
@@ -376,7 +378,8 @@ radio. The field app reads them from Galaxia's `/setup/field/stations`, with its
 normal mode, when Galaxia is not running matches: pick a game (the built-in ones, or any in the `games` folder
 beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
-driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
+driver station and a TV agree; starting and stopping it from another computer takes the same as changing the mode
+(see [access.md](access.md)). It does not
 enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
 the timer.
 
@@ -400,7 +403,7 @@ a light) that can never start a match ([devices.md](devices.md#phones-and-tablet
 
 Referee tablets: the head referee opens `/panels/referee` (every foul and who called it, the score to review,
 cards, Commit & Post) and each line referee `/panels/referee?hr=false` on their phone, which asks for their name
-once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup → Display Configuration have QR codes for both;
+once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup → Displays have QR codes for both;
 that page also has one per scoring panel. If Galaxia has logins, each phone logs in once with the referee role.
 
 ### Screens on the Wi-Fi: the audience display on a TV
@@ -408,10 +411,10 @@ that page also has one per scoring panel. If Galaxia has logins, each phone logs
 The same Wi-Fi serves screens. A TV, projector laptop or phone that joins `galaxia-devices` opens the audience
 display, and every other display, from Galaxia at `http://10.0.100.5:8080`, with nothing to set up: port 9 is on the
 field network in every mode, the firewall rules from Setup already let port 8080 in, and displays need no login.
-The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Display Configuration** (also
-**Display > On a TV or phone**) list them with a QR code each. The audience display is offered on black
+The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Displays** (also
+**Displays > On a TV or phone**) list them with a QR code each. The audience display is offered on black
 (`background=%23000`) rather than the chroma-key green it has for a video overlay. Opening `/display` on a TV once
-and choosing what it shows from Display Configuration means the TV never needs its address typed again.
+and choosing what it shows from Setup > Displays means the TV never needs its address typed again.
 
 Two things stop it, and the Network tab says so when it sees either: a rule that keeps port 9 out of Galaxia (block
 single devices instead), and a Wi-Fi router in router mode with a network of its own, which hides everything on its
@@ -623,7 +626,7 @@ stations are pretend too: whether your Driver Station linked shows on Match Play
 
 With `galaxia-camera.exe` and `ffmpeg.exe` in the same folder, it also starts three simulated field cameras, with their
 page at http://localhost:8791, and with `galaxia-stream.exe` the stream program. To see the whole chain: on Match
-Play press **Load Test Match**, bypass the stations (Byp), press **Start Match**, call a foul on the referee panel, and
+Play press **Load test match**, bypass the stations, press **Start match**, call a foul on the referee panel, and
 after the match open **Run, Cameras** for its recording. Start in the simulated field app's practice timer records
 too. The recordings are in `simulation-cameras\recordings`. Do not start it on the driver station PC while the
 camera program runs there: both need the same port.

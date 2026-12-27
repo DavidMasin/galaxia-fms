@@ -1,0 +1,15 @@
+title: Field gate must be closed
+group: Before the match
+description: The match cannot start while the field's gate is open. If it opens during a match, the scorekeeper is told; it does not stop the match, because a loose wire would too.
+fields:
+  - { id: switch, kind: input, label: Switch that is on while the gate is closed, types: [digital] }
+config:
+checks:
+  - { id: gate-closed, name: Field gate, that: "{{on .switch}}", say: "the field gate is open" }
+automations:
+  - id: gate-opened
+    name: Gate opened during a match
+    every_game: true
+    when: { becomes: "match_state == 'running' && !({{on .switch}})" }
+    steps:
+      - { say: "The field gate was opened during the match" }

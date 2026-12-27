@@ -34,7 +34,7 @@ const (
 // Shape describes a value that expressions may read: its kind and, for objects and lists, what is inside.
 type Shape struct {
 	Kind   Kind
-	Fields map[string]*Shape // For Object.
+	Fields map[string]*Shape // For Object. Nil means that the properties are not known; see OpenShape.
 	Elem   *Shape            // For List.
 }
 
@@ -47,6 +47,8 @@ var (
 	BoolShape   = &Shape{Kind: Bool}
 	StringShape = &Shape{Kind: String}
 	AnyShape    = &Shape{Kind: Any}
+	// OpenShape is an object whose properties are only known when the expression runs, so they are not checked.
+	OpenShape = &Shape{Kind: Object}
 )
 
 // Error is a problem found in an expression, positioned within the expression's own text.
@@ -321,6 +323,9 @@ func (c *checker) infer(node ast.Node, sc *scope) *Shape {
 			}
 			if base.Kind != Object {
 				c.fail(n.Property, "%q is not an object, so it has no property %q", describe(n.Node), prop.Value)
+				return nil
+			}
+			if base.Fields == nil {
 				return nil
 			}
 			field, ok := base.Fields[prop.Value]

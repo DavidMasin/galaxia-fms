@@ -9,10 +9,9 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="backdrop"></div>
 <header class="topbar">
   <div class="brand">
-    <div class="logo"><span></span></div>
+    <img class="logo" src="icon.svg" alt="">
     <div>
       <div class="brand-name">Galaxia Field</div>
       <div class="brand-sub" id="field-name">Field control</div>
@@ -22,10 +21,11 @@
     <button class="tab active" data-tab="field">Field</button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
+    <button class="tab" data-tab="access">Access</button>
     <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
-    <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer ↗</a>
+    <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer <span data-icon="external"></span></a>
   </nav>
   <div class="live" id="live"><span class="dot"></span><span id="live-text">Connecting</span></div>
 </header>
@@ -57,32 +57,36 @@
       <ol class="steps" id="steps"></ol>
     </div>
 
-    <div class="tiles" id="tiles">
-      <div class="tile" id="tile-radio">
-        <div class="tile-icon">📡</div>
-        <div class="tile-body"><div class="tile-title">Radio</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-switch">
-        <div class="tile-icon">🔀</div>
-        <div class="tile-body"><div class="tile-title">Switch</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-computer">
-        <div class="tile-icon">🖥️</div>
-        <div class="tile-body"><div class="tile-title">This computer</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-internet">
-        <div class="tile-icon">🌐</div>
-        <div class="tile-body"><div class="tile-title">Internet</div><div class="tile-main"></div><div class="tile-sub"></div>
-          <div class="tile-actions"><button class="btn small" id="internet-toggle"></button><button class="btn ghost small" id="internet-test">Guide and test</button></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-fms">
-        <div class="tile-icon">🏁</div>
-        <div class="tile-body"><div class="tile-title">Galaxia FMS</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
+    <div class="field-columns">
+    <div class="links">
+      <div class="links-head"><h3>Equipment</h3></div>
+      <div class="tiles" id="tiles">
+        <div class="tile" id="tile-radio">
+          <div class="tile-icon" data-icon="radio"></div>
+          <div class="tile-body"><div class="tile-title">Radio</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-switch">
+          <div class="tile-icon" data-icon="switch"></div>
+          <div class="tile-body"><div class="tile-title">Switch</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-computer">
+          <div class="tile-icon" data-icon="computer"></div>
+          <div class="tile-body"><div class="tile-title">This computer</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-internet">
+          <div class="tile-icon" data-icon="internet"></div>
+          <div class="tile-body"><div class="tile-title">Internet</div><div class="tile-main"></div><div class="tile-sub"></div>
+            <div class="tile-actions"><button class="btn small" id="internet-toggle"></button><button class="btn ghost small" id="internet-test">Guide and test</button></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-fms">
+          <div class="tile-icon" data-icon="fms"></div>
+          <div class="tile-body"><div class="tile-title">Galaxia FMS</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
       </div>
     </div>
 
@@ -97,6 +101,7 @@
         <div class="links-summary" id="links-summary"></div>
       </div>
       <div class="links-list" id="links-list"></div>
+    </div>
     </div>
 
     <!-- Galaxia's displays for a TV, laptop or phone on the field Wi-Fi: their addresses, with QR codes. -->
@@ -145,6 +150,33 @@
       </div>
       <aside class="net-panel" id="net-panel"></aside>
     </div>
+  </section>
+
+  <!-- Access: who has signed in on the field network, and the way to the robot. -->
+  <section class="page" id="page-access">
+    <div class="section-head">
+      <div>
+        <h2>Access</h2>
+        <p class="muted">People sign in with their account of this field, and their account decides what their device may reach. Accounts and what each may do are set in Galaxia, on Accounts.</p>
+      </div>
+      <button class="btn ghost" id="access-signout-all">Sign everyone out and close the robot</button>
+    </div>
+    <div class="notice hidden" id="access-notice"></div>
+    <div class="setup-grid" id="access-settings"></div>
+    <div class="hidden" id="access-wanting-part">
+      <h3 class="subhead">Asked to change the field, and may not</h3>
+      <div class="existing" id="access-wanting"></div>
+    </div>
+    <h3 class="subhead">On now</h3>
+    <div class="existing" id="access-devices"></div>
+    <h3 class="subhead">Waiting on the sign-in page</h3>
+    <div class="existing" id="access-waiting"></div>
+    <h3 class="subhead">Never asked to sign in</h3>
+    <div class="existing" id="access-exempt"></div>
+    <h3 class="subhead">Robot keys</h3>
+    <div class="existing" id="access-keys"></div>
+    <h3 class="subhead">What happened</h3>
+    <div class="existing" id="access-log"></div>
   </section>
 
   <!-- Health: uptime, drops and errors for the field hardware over the whole event. -->
@@ -204,16 +236,18 @@
 
 <div class="modal hidden" id="modal">
   <div class="modal-card">
-    <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" id="modal-close">✕</button></div>
+    <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" id="modal-close" aria-label="Close" data-icon="close"></button></div>
     <div class="modal-body" id="modal-body"></div>
     <div class="modal-foot" id="modal-foot"></div>
   </div>
 </div>
 <div class="toast hidden" id="toast"></div>
 <script src="qrcode.js"></script>
+<script src="icons.js"></script>
 <script src="update.js"></script>
 <script src="app.js"></script>
 <script src="network.js"></script>
+<script src="access.js"></script>
 <script src="health.js"></script>
 <script src="radio.js"></script>
 </body>

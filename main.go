@@ -46,6 +46,9 @@ func main() {
 	dataDir := flag.String("data", "", "Folder for the database, games, logs and backups, apart from the program's "+
 		"own files (default: the working folder, or the data folder of an installed Galaxia)")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window on Windows")
+	forgetAccounts := flag.Bool(
+		"forget-accounts", false, "Delete every account and the admin password, for when nobody can log in, and go on",
+	)
 	flag.Parse()
 	if err := useDataFolder(*dataDir, eventDbPath); err != nil {
 		log.Fatalln("Error during startup: ", err)
@@ -61,6 +64,14 @@ func main() {
 	arena, err := field.NewArena(*eventDbPath)
 	if err != nil {
 		log.Fatalln("Error during startup: ", err)
+	}
+
+	if *forgetAccounts {
+		if err = arena.Database.ForgetAccounts(); err != nil {
+			log.Fatalln("Error during startup: ", err)
+		}
+		arena.EventSettings.AdminPassword = ""
+		log.Println("Every account is gone. Make the first one again on Setup, Accounts, on this computer.")
 	}
 
 	// Start the web server in a separate goroutine.

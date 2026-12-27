@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
 	"path/filepath"
 	"strings"
@@ -64,4 +65,23 @@ func TestInstalledProgramsAreTheOnesStarted(t *testing.T) {
 	assert.Equal(t, programs, filepath.Dir(profile.FmsProgram()))
 	assert.True(t, strings.HasPrefix(filepath.Base(profile.FmsProgram()), "galaxia-fms"))
 	assert.Equal(t, filepath.Join(programs, "static"), profile.ProgramFile("static"))
+
+	// Also after a backup was restored, which can name any program.
+	backup, err := profile.Backup(true)
+	assert.NoError(t, err)
+	for _, whole := range []bool{true, false} {
+		restored, err := profile.FromBackup(backup, whole)
+		assert.NoError(t, err)
+		assert.Equal(t, profile.FmsProgram(), restored.FmsProgram())
+	}
+
+	// The token of an installed Galaxia FMS goes by the data folder, where its database is.
+	secrets.Base = t.TempDir()
+	defer func() { secrets.Base = "" }()
+	path, err := secrets.FieldAppTokenPath(filepath.Dir(profile.path))
+	assert.NoError(t, err)
+	assert.NoError(t, secrets.Write(path, []byte("the token\n")))
+	assert.Equal(t, "the token", profile.FmsAccess().Token)
+	profile.SetPrograms("")
+	assert.Empty(t, profile.FmsAccess().Token)
 }

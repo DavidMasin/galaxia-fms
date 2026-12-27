@@ -1,0 +1,14 @@
+title: Call the volunteers after the match
+group: After the match
+description: Some seconds after the match ends, shows on the station displays that volunteers may come and count. It does not say that the field is safe to enter for everyone.
+fields:
+  - { id: seconds, kind: number, label: Seconds after the end, default: 5, min: 1, max: 120 }
+config:
+automations:
+  - id: call-volunteers
+    name: Call the volunteers
+    every_game: true
+    when: { event: match.end }
+    steps:
+      - { wait: true, for: {{.seconds}} }
+      - { field: volunteers }

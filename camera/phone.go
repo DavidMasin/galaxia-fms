@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/look"
 	"io"
 	"log"
 	"math/big"
@@ -201,6 +202,9 @@ func (phones *Phones) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// The key is not needed to get the page: it is behind the #, which browsers do not send.
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(phonePage)
+		return
+	}
+	if r.Method == http.MethodGet && look.Serve(w, strings.TrimPrefix(r.URL.Path, "/static/")) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Galaxia-Key")), []byte(phones.key)) != 1 {

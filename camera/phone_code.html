@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Use a phone as a camera</title>
+<link rel="stylesheet" href="/static/tokens.css">
 <style>
-  :root { color-scheme: light dark; --ground: #f3f4f2; --ink: #1b1e1c; --quiet: #5f6762; --go: #1d6b45; }
-  @media (prefers-color-scheme: dark) { :root { --ground: #161918; --ink: #e9ecea; --quiet: #a0a9a4; --go: #6cc79a; } }
-  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font); }
   main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; display: grid; grid-template-columns: 300px 1fr; gap: 32px; }
   h1 { font-size: 26px; line-height: 1.2; margin: 0; grid-column: 1 / -1; }
   #code { background: #fff; border-radius: 8px; padding: 8px; } #code svg { display: block; width: 100%; height: auto; }
   ol { margin: 0; padding-left: 24px; } li { margin-bottom: 12px; }
-  .quiet { color: var(--quiet); font-size: 15px; } a { color: var(--go); } select { font: inherit; width: 100%; margin-top: 12px; }
+  .quiet { color: var(--muted); font-size: 15px; } a { color: var(--brand-text); }
+  select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 12px; width: 100%; margin-top: 12px; }
   code { overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
   @media (max-width: 680px) { main { grid-template-columns: 1fr; } }

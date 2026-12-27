@@ -1,0 +1,19 @@
+title: Button on the field moves something
+group: Moving parts
+description: A press during the match moves a part for as long as you say, or until a switch says it is there.
+moving: output
+fields:
+  - { id: button, kind: input, label: Button, types: [digital] }
+  - { id: output, kind: output, label: Motor or solenoid, types: [digital, relay, pwm] }
+  - { id: seconds, kind: number, label: Seconds at most, default: 2, min: 0.1, max: 60 }
+  - { id: switch, kind: input, label: Switch that says it is there, types: [digital], optional: true }
+config:
+automations:
+  - id: button-moves
+    name: "{{name .button}} moves {{name .output}}"
+    when: { input: "{{.button}}", is: pressed, person: true }
+    again: ignore
+    steps:
+      - { output: "{{.output}}", level: "1", for: {{.seconds}}{{if .switch}}, until: "{{on .switch}}"{{end}} }
+moving_parts:
+  - { output: "{{.output}}", name: "{{name .output}}", max_on: {{.seconds}} }

@@ -120,6 +120,7 @@ func TestReceiverNoticesAMovedCamera(t *testing.T) {
 	t.Parallel()
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "pi")
 	show := func(picture image.Image, times int) string {
 		var data bytes.Buffer
 		assert.Nil(t, jpeg.Encode(&data, picture, nil))

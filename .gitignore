@@ -36,6 +36,7 @@ galaxia-fms
 /data/
 .claude/
 cmd/galaxia-sc-setup/agent/galaxia-sc-agent
+/galaxia-device-setup
 
 # The field camera program, built into its folder.
 /field-devices/camera/galaxia-camera.exe
@@ -52,3 +53,11 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 node_modules/
 /camera/browser/test-results/
 /cmd/galaxia-setup/payload/package.zip
+/firmware/
+
+# The API token Galaxia leaves for the field app, beside the database.
+field-app.token
+
+# Backups of a whole field, and the copies kept before a restore, which hold passwords.
+*.galaxia-field.json
+*-before-restore-*.yaml

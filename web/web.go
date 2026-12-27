@@ -6,6 +6,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
@@ -37,12 +38,24 @@ type Web struct {
 	gameChangePending atomic.Bool
 	// Slows password guessing on the login page.
 	logins loginThrottle
+	// Websockets and streams that stay open, to close when their sender's access changes; see accounts.go.
+	connections openConnections
+	// Lets a phone make the first account; shown on the field's own computer only.
+	setupCode string
+	// One-time addresses that open a page signed in, by their ticket; see api_auth.go. Guarded by the arena's lock.
+	webTickets map[string]webTicket
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
+	// Teams whose names are still to be fetched; see team_info.go.
+	teamInfo teamInfoFetcher
 }
 
 func NewWeb(arena *field.Arena) *Web {
-	web := &Web{arena: arena}
+	web := &Web{arena: arena, webTickets: map[string]webTicket{}}
+	var err error
+	if web.setupCode, err = model.NewCode(); err != nil {
+		log.Fatalf("Failed to make a setup code: %v", err)
+	}
 
 	// Helper functions that can be used inside templates.
 	web.templateHelpers = template.FuncMap{
@@ -118,6 +131,9 @@ func (web *Web) ServeWebInterface(port int) {
 	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(staticFiles()))))
 	http.Handle("/", web.newHandler())
 	log.Printf("Serving HTTP requests on port %d", port)
+	web.renewFieldAppToken()
+	go web.announceField(context.Background(), port)
+	web.arena.Do(web.fetchMissingTeamInfo)
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.
@@ -143,7 +159,9 @@ func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		*model.EventSettings
-	}{web.arena.EventSettings}
+		NoAccounts bool
+		Guide      *setupGuide // What is left to set up, for those who can do it; nil if there is nothing.
+	}{web.arena.EventSettings, !web.hasLogin(), web.setupGuideForHome(r)}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -311,14 +329,19 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
 	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
+	web.addDeviceApiRoutes(mux)
 	web.addDeviceRoutes(mux)
 	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
+	web.addAutomationRoutes(mux)
 	web.addWebhookRoutes(mux)
 	web.addObsRoutes(mux)
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
+	web.addAuthRoutes(mux)
+	web.addSetupGuideRoutes(mux)
+	web.addBackupRoutes(mux)
 	return mux
 }
 

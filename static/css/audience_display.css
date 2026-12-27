@@ -37,6 +37,7 @@
   background-size: 100%;
 }
 .blinds.background {
+  background-color: var(--gx-ink);
   background-image: url("/static/img/endofmatch-bg.png");
 }
 .blindsCenter {
@@ -123,7 +124,8 @@
   align-items: center;
   background-color: #fc3;
   color: #222;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 36px;
   line-height: 63px;
   text-align: center;
@@ -156,7 +158,8 @@
   line-height: 200px;
   border-bottom: 2px solid #333;
   color: #fff;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   font-size: 100px;
   text-align: center;
   text-shadow: 0 0 3px #333;
@@ -174,7 +177,8 @@
   justify-content: center;
   background-color: #fff;
   color: #222;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 24px;
 }
 #finalRows {
@@ -200,7 +204,8 @@
   flex-direction: row;
 }
 .final-row[data-kind=total], .final-row[data-kind=rp-total], .final-row[data-kind=wins] {
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
 }
 .final-value, .final-label {
   flex: none;
@@ -258,7 +263,8 @@
 .final-team-number {
   width: 85px;
   color: #fff;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 32px;
   line-height: 43px;
   text-align: center;
@@ -314,7 +320,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0 25px;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 28px;
   background-color: #444;
   color: #fff;
@@ -366,7 +373,8 @@
   vertical-align: middle;
 }
 #sponsor h1, #sponsor h2 {
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   margin: 0;
 }
 #sponsor h1 {
@@ -404,7 +412,8 @@
   background-color: #fff;
   border: 2px solid #222;
   font-size: 2em;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
 }
 .unpicked {
   width: 5.5em;
@@ -434,7 +443,8 @@
   background-color: #fff;
   border: 2px solid #222;
   text-align: center;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 2.6em;
 }
 #allianceSelectionTable tr:nth-child(even) {
@@ -442,7 +452,8 @@
 }
 .alliance-cell {
   padding: 0px 20px;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   color: #999;
 }
 .selection-cell {
@@ -470,17 +481,20 @@
   position: relative;
   top: 10px;
   display: none;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
 }
 #lowerThirdBottom {
   display: none;
-  font-family: "FuturaLT";
+  font-family: var(--gx-font);
+  font-weight: 400;
   font-size: 23px;
   position: relative;
   top: 5px;
 }
 #lowerThirdSingle {
   display: none;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   line-height: 87px;
 }

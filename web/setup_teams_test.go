@@ -96,6 +96,7 @@ func TestSetupTeams(t *testing.T) {
 	// Add some teams.
 	recorder = web.postHttpResponse("/setup/teams", "teamNumbers=254\r\nnotateam\r\n1114\r\n")
 	assert.Equal(t, 303, recorder.Code)
+	waitForTeamInfo(t, web)
 	recorder = web.getHttpResponse("/setup/teams")
 	assert.Contains(t, recorder.Body.String(), "2 teams")
 	assert.Contains(t, recorder.Body.String(), "The Cheesy Poofs")
@@ -106,6 +107,7 @@ func TestSetupTeams(t *testing.T) {
 	// Add another team.
 	recorder = web.postHttpResponse("/setup/teams", "teamNumbers=33")
 	assert.Equal(t, 303, recorder.Code)
+	waitForTeamInfo(t, web)
 	recorder = web.getHttpResponse("/setup/teams")
 	assert.Contains(t, recorder.Body.String(), "3 teams")
 	assert.Contains(t, recorder.Body.String(), "33")

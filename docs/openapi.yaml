@@ -8,15 +8,18 @@ info:
     webhooks (docs/webhooks.md).
 
 
-    Logins are off until the event has an admin password or a user; while they are off the whole API is open, like
-    the displays. Once they are on, a request needs a login session or an API token sent as
-    "Authorization: Bearer <token>" (made on Setup, Users and API Tokens). Any role may read; changing a game and
-    everything about webhooks need the admin role. Without a login or token the answer is 401, and with a role
-    that may not, 403. /time, /health, /openapi.yaml, /openapi.json and /auth are always open.
+    Logins are off until the field has an admin password or an account; while they are off the whole API but the
+    accounts is open, like the displays. Once they are on, a request needs a login session, an app's sign-in
+    (/auth/login) or an API token (made on Setup, Accounts), the last two sent as "Authorization: Bearer <token>".
+    What each role may do is in /roles; any role may read. The first account can leave the pages, and with them this
+    API, open; an app that signs in is held to its account's permissions even then. Without a login or token the
+    answer is 401, and without the permission, 403. /time, /health, /openapi.yaml, /openapi.json, /auth, /field and
+    /roles are always open. See docs/accounts.md.
 
 
-    The device routes under /devices are for field devices, which send their own device token instead; see
-    docs/devices.md.
+    Field devices use /devices/ws, /devices/{id}/manifest, /devices/{id}/in/{ch} and /devices/{id}/out, and send
+    their own device token instead; see docs/devices.md. The other device routes are for people and programs, and
+    changing anything about a device needs the devices permission.
 servers:
   - url: http://10.0.100.5:8080
     description: The field's FMS at its usual address
@@ -98,6 +101,13 @@ paths:
                           name: {type: string, description: "The username, admin, or the name of the token"}
                           role: {$ref: "#/components/schemas/Role"}
                           token: {type: boolean, description: Identified by an API token rather than a login}
+                          permissions: {$ref: "#/components/schemas/Permissions"}
+                  account:
+                    description: The account of a login; null for an API token
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/Account"
+        "401": {$ref: "#/components/responses/Error"}
   /api/v1/game:
     get:
       summary: The active game
@@ -1031,12 +1041,1678 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices:
+    get:
+      summary: Every field device and how it is doing
+      description: >
+        For people and programs. health says in plain words what is wrong with a device and what to do about it.
+      responses:
+        "200":
+          description: The devices, and how many need a look
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceList"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      summary: One device, with what happened to it lately
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Change what people say about a device
+      description: >
+        Fields left out keep their value. mapX and mapY go together, from 0 to 1; onMap false takes the device off the
+        map.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                place: {type: string, description: "Where it is, in words: Station R1, Red side"}
+                notes: {type: string}
+                required: {type: boolean, description: No match starts while it is not connected}
+                mapX: {type: number, minimum: 0, maximum: 1}
+                mapY: {type: number, minimum: 0, maximum: 1}
+                onMap: {type: boolean}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take a device's jobs away and forget it
+      description: >
+        If it connects again it is a new device. Refused during a match.
+      responses:
+        "204": {description: It is gone}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Let a waiting device in
+      description: >
+        Only after a person has recognised the device: from then on what it sends counts.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/block:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Refuse a device from now on
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/unblock:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Let a blocked device wait to be let in again
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/identify:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Make a device blink
+      description: >
+        Only one that was let in: a device without a job does nothing, so letting it in first is harmless.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/restart:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Restart a device
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/clear-faults:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Clear the faults of a stop device
+      description: >
+        Refused while the stop is still pressed or the device is away.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/accept-key:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Accept the new key of a device that was erased
+      description: >
+        Only when a person knows that it is the same board.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/update:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Ask a device to load a firmware file
+      description: >
+        The file has to be stored first. Only for a device with canUpdate, and never during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [file], properties: {file: {type: string}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/copy:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Give a device the jobs of another one
+      description: >
+        With mirror, alliances and stations are those of the other side of the field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [from], properties: {from: {type: string}, mirror: {type: boolean}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/replacement/{new}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/NewDeviceId"
+    get:
+      summary: Which channel of a new device would take over from which one of this device
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, name, type, to, choices]
+                      properties:
+                        channel: {type: string}
+                        name: {type: string}
+                        type: {type: string}
+                        to: {type: string, description: Empty if nothing fits}
+                        choices: {type: array, items: {type: string}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Let a new device take over from this one, which is then forgotten
+      description: >
+        The new device gets the name, the place and the jobs in every game and field profile. Refused during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                channels:
+                  type: object
+                  description: The channel of the new device for a channel of the old one, where the plan is not right
+                  additionalProperties: {type: string}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/jobs:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    get:
+      summary: The jobs a channel can have in the active game
+      responses:
+        "200":
+          description: The jobs, the one the channel is made for first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs: {type: array, items: {$ref: "#/components/schemas/DeviceJob"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/job:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    put:
+      summary: Give a channel a job, in place of the one it has
+      description: >
+        answers holds an answer for each question of the job, by the question's id. Refused during a match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job]
+              properties:
+                job: {type: string}
+                answers: {type: object}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take a channel's job away
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/show:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Make an output show itself for four seconds
+      description: >
+        Refused during a match, and for an output that moves something.
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/move:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Move a moving part while a person holds a button
+      description: >
+        Send it four times a second for as long as the button is held, and once with level 0 when it is let go: after
+        0.7 seconds of silence the part stops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [level], properties: {level: {type: number, minimum: 0, maximum: 1}}}
+      responses:
+        "204": {description: It was told to move}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/devices/{id}/channels/{channel}/checked:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - $ref: "#/components/parameters/DeviceChannel"
+    post:
+      summary: Store whether a channel worked when a person tried it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [ok], properties: {ok: {type: boolean}}}
+      responses:
+        "200":
+          description: The device as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceAnswer"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/device-check:
+    post:
+      summary: Start trying devices by hand
+      description: >
+        Until it ends, the buttons of these devices do nothing to the field; stops and aborting a match always work.
+        checking of each channel says how far it is. It ends when a match begins, or after ten quiet minutes. No
+        devices means all of them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {devices: {type: array, items: {type: string}}}}
+      responses:
+        "200":
+          description: The devices that are being tried
+          content:
+            application/json:
+              schema: {type: object, required: [devices], properties: {devices: {type: array, items: {type: string}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: End it
+      responses:
+        "204": {description: It ended}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/allow:
+    post:
+      summary: Let the moving parts move again
+      description: >
+        After a stop, and after each start of the FMS. A person has looked at the field first. Needs the devices or
+        the run_matches permission.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/device-motion/stop:
+    post:
+      summary: Stop every moving part
+      description: >
+        They stay still until somebody allows them to move. Needs the stop permission. It does not stop robots.
+      responses:
+        "200":
+          description: Whether they may move now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMotion"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-kits:
+    get:
+      summary: The ready-made devices somebody can build
+      description: >
+        A kit's id is the kind that a device built from it has. galaxia-device-setup loads the board.
+      responses:
+        "200":
+          description: Every kit, by group
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kits]
+                properties:
+                  kits:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, group, summary, place, boards, volts, amps, parts, notes, withoutFms]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        group: {type: string}
+                        summary: {type: string}
+                        place: {type: string, description: "station, alliance or field; empty for anywhere"}
+                        boards: {type: array, items: {type: string}, description: The best one first}
+                        volts: {type: integer, description: The supply it needs besides the board's own; 0 for none}
+                        amps: {type: integer}
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            required: [name, optional]
+                            properties:
+                              name: {type: string}
+                              optional: {type: boolean}
+                        notes: {type: array, items: {type: string}, description: What to look out for}
+                        withoutFms: {type: string, description: What it does while the FMS is out of reach}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/device-firmware:
+    get:
+      summary: The stored firmware files
+      responses:
+        "200":
+          description: The files, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files: {type: array, items: {$ref: "#/components/schemas/FirmwareFile"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/device-firmware/{file}:
+    parameters:
+      - $ref: "#/components/parameters/FirmwareFile"
+    get:
+      summary: A firmware file, as a device fetches it
+      description: Open to anyone on the field network, because a board has no login.
+      security:
+        - {}
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream: {}
+        "206":
+          description: A part of it
+          content:
+            application/octet-stream: {}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    put:
+      summary: Store a firmware file
+      description: The body is the program of an ESP32 board, at most 8 MB.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: {}
+      responses:
+        "200":
+          description: It is stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FirmwareFile"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete a firmware file
+      responses:
+        "204": {description: It is gone}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/field:
+    get:
+      summary: Which field this is
+      description: >
+        How an app recognises the field before signing in. Always open.
+      responses:
+        "200":
+          description: The field
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Field"}
+    patch:
+      summary: Name the field, and choose what needs a login
+      description: >
+        Needs the accounts permission. What needs a login cannot change while a match runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                signInRequired: {type: boolean}
+                openReading: {type: boolean}
+      responses:
+        "200":
+          description: The field
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Field"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/roles:
+    get:
+      summary: What each role may do
+      description: >
+        Always open.
+      responses:
+        "200":
+          description: The roles and permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles, permissions]
+                properties:
+                  roles: {type: array, items: {type: object}}
+                  permissions: {type: array, items: {type: object}}
+  /api/v1/auth/login:
+    post:
+      summary: Sign an app in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                device: {type: string, description: What the device is called}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/setup:
+    post:
+      summary: Make the field's first account, an admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                device: {type: string}
+                code: {type: string, description: The setup code shown on the field's own computer; not needed on it}
+                fieldName: {type: string}
+                signInRequired: {type: boolean, default: true, description: Whether the FMS's own pages need a login}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/invite:
+    post:
+      summary: What an invite is for
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200":
+          description: The invite
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role, roleName, team, name, expiresAt, field]
+                properties:
+                  role: {$ref: "#/components/schemas/Role"}
+                  roleName: {type: string}
+                  team: {type: integer}
+                  name: {type: string}
+                  expiresAt: {type: string, format: date-time}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/join:
+    post:
+      summary: Make an account with an invite, and sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, username, password]
+              properties:
+                code: {type: string}
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                device: {type: string}
+      responses:
+        "200":
+          description: Signed in; the token is shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, account, field]
+                properties:
+                  token: {type: string}
+                  account: {$ref: "#/components/schemas/Account"}
+                  field: {$ref: "#/components/schemas/FieldRef"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/request:
+    post:
+      summary: Ask for an account, which an admin approves
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                team: {type: integer}
+                device: {type: string}
+      responses:
+        "202":
+          description: Asked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pending]
+                properties:
+                  pending: {type: boolean}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/logout:
+    post:
+      summary: Sign out
+      responses:
+        "204":
+          description: Done
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/profile:
+    post:
+      summary: Change the name of the own account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/password:
+    post:
+      summary: Change the own password
+      description: >
+        Signs the account out on its other devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current, password]
+              properties:
+                current: {type: string}
+                password: {type: string}
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/sessions:
+    get:
+      summary: Where the own account is signed in
+      responses:
+        "200":
+          description: The sign-ins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: {type: array, items: {$ref: "#/components/schemas/SignIn"}}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/sessions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Sign the own account out on one device
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/devices:
+    get:
+      summary: The devices somebody is signed in on, with what they may do
+      description: >
+        Needs the accounts permission. For what decides which device may reach what on the field's network.
+      responses:
+        "200":
+          description: The devices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices: {type: array, items: {$ref: "#/components/schemas/SignedInDevice"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/auth/web-session:
+    post:
+      summary: An address that opens one of the FMS pages signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: {type: string, description: Such as /setup/settings}
+      responses:
+        "200":
+          description: The address, good once and for a minute
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts:
+    get:
+      summary: Every account
+      description: >
+        This and everything below /accounts, /invites and /audit needs the accounts permission.
+      responses:
+        "200":
+          description: The accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts]
+                properties:
+                  accounts: {type: array, items: {$ref: "#/components/schemas/Account"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, role]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+      responses:
+        "201":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      summary: Change, turn off or approve an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+                disabled: {type: boolean}
+                pending: {type: boolean, description: false approves the account}
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete an account
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/password:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Give an account a new password
+      description: >
+        Signs it out everywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string}
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/sessions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      summary: Where an account is signed in
+      responses:
+        "200":
+          description: The sign-ins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: {type: array, items: {$ref: "#/components/schemas/SignIn"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/sessions/{session}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: session, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Sign an account out on one device
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/invites:
+    get:
+      summary: The invites that can still be used
+      responses:
+        "200":
+          description: The invites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites: {type: array, items: {$ref: "#/components/schemas/Invite"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make an invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                name: {type: string}
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                extra: {$ref: "#/components/schemas/Permissions"}
+                maxUses: {type: integer, default: 1}
+                hours: {type: integer, default: 24}
+      responses:
+        "201":
+          description: The invite; its code and link are shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invite, code, link]
+                properties:
+                  invite: {$ref: "#/components/schemas/Invite"}
+                  code: {type: string}
+                  link: {type: string, description: For a QR code the app reads}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/invites/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete:
+      summary: Withdraw an invite
+      responses:
+        "204":
+          description: Done
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/audit:
+    get:
+      summary: Who did what, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: before, in: query, schema: {type: integer, description: The id of an entry; answers with older ones}}
+      responses:
+        "200":
+          description: The activity log
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries: {type: array, items: {$ref: "#/components/schemas/AuditEntry"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/state:
+    get:
+      summary: "The field app's GET /api/state"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/events:
+    get:
+      summary: "The field app's GET /api/events"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/timer:
+    get:
+      summary: "The field app's GET /api/timer"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+    post:
+      summary: "The field app's POST /api/timer"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/plan/{mode}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "The field app's GET /api/plan/{mode}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the view permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/preflight/{mode}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "The field app's GET /api/preflight/{mode}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/health:
+    get:
+      summary: "The field app's GET /api/health"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network:
+    get:
+      summary: "The field app's GET /api/network"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/mode:
+    post:
+      summary: "The field app's POST /api/mode"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/cancel:
+    post:
+      summary: "The field app's POST /api/cancel"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/confirm:
+    post:
+      summary: "The field app's POST /api/confirm"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/dismiss:
+    post:
+      summary: "The field app's POST /api/dismiss"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/undo:
+    post:
+      summary: "The field app's POST /api/undo"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the field_mode permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/fix/{mode}/{fix}:
+    parameters:
+      - {name: mode, in: path, required: true, schema: {type: string}}
+      - {name: fix, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "The field app's POST /api/fix/{mode}/{fix}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/health/reset:
+    post:
+      summary: "The field app's POST /api/health/reset"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/switch/identify:
+    post:
+      summary: "The field app's POST /api/switch/identify"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio:
+    get:
+      summary: "The field app's GET /api/radio"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/robot/check:
+    post:
+      summary: "The field app's POST /api/radio/robot/check"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/robot/program:
+    post:
+      summary: "The field app's POST /api/radio/robot/program"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/galaxia:
+    post:
+      summary: "The field app's POST /api/radio/galaxia"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/radio/field:
+    post:
+      summary: "The field app's POST /api/radio/field"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation:
+    get:
+      summary: "The field app's GET /api/automation"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/preview:
+    post:
+      summary: "The field app's POST /api/automation/preview"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/add:
+    post:
+      summary: "The field app's POST /api/automation/add"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/automation/remove:
+    post:
+      summary: "The field app's POST /api/automation/remove"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/port/{port}:
+    parameters:
+      - {name: port, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "The field app's PUT /api/network/port/{port}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/device/{mac}:
+    parameters:
+      - {name: mac, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "The field app's PUT /api/network/device/{mac}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/apply:
+    post:
+      summary: "The field app's POST /api/network/apply"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/network/confirm:
+    post:
+      summary: "The field app's POST /api/network/confirm"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/steps:
+    get:
+      summary: "The field app's GET /api/internet/steps"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet:
+    post:
+      summary: "The field app's POST /api/internet"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/check:
+    post:
+      summary: "The field app's POST /api/internet/check"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/field-app/internet/fix/{fix}:
+    parameters:
+      - {name: fix, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "The field app's POST /api/internet/fix/{fix}"
+      description: Passed on to the field app on the same computer. Needs a sign-in with the settings permission.
+      responses:
+        default: {description: What the field app answers}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/automations:
+    get:
+      summary: What the field does by itself, and how it stands
+      description: >
+        Every automation in words, whether it runs, when it last started; the moving parts and what keeps them still; the
+        field checks before a match; and the messages for the people running the field. The events automation.*, motion.*,
+        outputs.off and field.* say when to ask again.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/log:
+    get:
+      summary: What the automations did lately, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200":
+          description: The log
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [seq, time, kind, text]
+                      properties:
+                        seq: {type: integer}
+                        time: {type: string, format: date-time}
+                        kind: {type: string, enum: [started, step, done, ended, failed, skipped, person]}
+                        automation: {type: string}
+                        name: {type: string}
+                        text: {type: string}
+                        phase: {type: string}
+                        matchTime: {type: number}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/pause:
+    post:
+      summary: Pause every automation
+      description: >
+        Ends the ones that run and starts no more until resumed. Needs the stop, run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/resume:
+    post:
+      summary: Let the automations go on
+      description: >
+        Needs the run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/run:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Start an automation
+      description: >
+        As if its button was pressed. Needs the run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/end:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: End an automation that is running
+      description: >
+        What it moved stops. Needs the stop, run_matches or devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/on:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Switch an automation on
+      description: >
+        Needs the devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/automations/{id}/off:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Switch an automation off
+      description: >
+        Needs the devices permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/outputs:
+    post:
+      summary: Switch every output off, or let them work again
+      description: >
+        Every lamp, sound and motor of the field devices goes off and stays off. Stops go on working. Switching off needs
+        the stop, run_matches or devices permission; back on, run_matches or devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ["off"]
+              properties:
+                "off": {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/signal:
+    post:
+      summary: Tell the people around the field
+      description: >
+        volunteers may enter, field_reset (it is safe for everyone), or field_closed again. Not while a match is in
+        progress. Needs the run_matches, referee or devices permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signal]
+              properties:
+                signal: {type: string, enum: [volunteers, field_reset, field_closed]}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/dismiss:
+    post:
+      summary: Put a message away
+      description: >
+        On every page and app. seq 0 puts all of them away. Needs the stop, run_matches or devices permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seq]
+              properties:
+                seq: {type: integer}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/field_control/checks/{id}/ignore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Ignore a field check for this match
+      description: >
+        It counts again with the next match. Needs the run_matches or devices permission.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ignore: {type: boolean, default: true}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldControl"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
       type: http
       scheme: bearer
-      description: An API token made on Setup, Users and API Tokens. It carries a role.
+      description: An API token made on Setup, Accounts. It carries a role.
     session:
       type: apiKey
       in: cookie
@@ -1047,6 +2723,24 @@ components:
       scheme: bearer
       description: The own token of a field device (docs/devices.md), only for the routes under /devices.
   parameters:
+    DeviceChannel:
+      name: channel
+      in: path
+      required: true
+      description: The id of one of the channels of the device
+      schema: {type: string}
+    NewDeviceId:
+      name: new
+      in: path
+      required: true
+      description: The id of the device that takes over
+      schema: {type: string}
+    FirmwareFile:
+      name: file
+      in: path
+      required: true
+      description: A name of letters, digits, dashes and dots that ends in .bin
+      schema: {type: string}
     DeviceId:
       name: id
       in: path
@@ -1078,7 +2772,98 @@ components:
   schemas:
     Role:
       type: string
-      enum: [admin, scorer, referee, read-only]
+      enum: [admin, operator, technician, scorer, referee, team, read-only]
+    Permissions:
+      type: array
+      items: {type: string}
+      description: What may be done; /roles describes each
+    Account:
+      type: object
+      required: [id, username, name, role, roleName, team, extra, permissions, disabled, pending, createdAt, lastSeenAt]
+      properties:
+        id: {type: integer, description: 0 for the login of the admin password in the settings}
+        username: {type: string}
+        name: {type: string, description: What people call them}
+        role: {$ref: "#/components/schemas/Role"}
+        roleName: {type: string}
+        team: {type: integer, description: 0 for none}
+        extra: {$ref: "#/components/schemas/Permissions"}
+        permissions: {$ref: "#/components/schemas/Permissions"}
+        disabled: {type: boolean}
+        pending: {type: boolean, description: Waits for an admin to approve it}
+        createdAt: {type: [string, "null"], format: date-time}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+    FieldRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    Field:
+      type: object
+      required:
+        [id, name, version, api, event, signInRequired, openReading, hasAccounts, canSetUp, canRequest, fieldApp]
+      properties:
+        id: {type: string, description: Random; stays the same for this field}
+        name: {type: string}
+        version: {type: string}
+        api: {type: integer}
+        event: {type: string}
+        signInRequired: {type: boolean, description: Whether the FMS's own pages need a login}
+        openReading: {type: boolean, description: Whether what only shows the event is open without one}
+        hasAccounts: {type: boolean}
+        canSetUp: {type: boolean, description: Nobody has an account yet}
+        canRequest: {type: boolean}
+        fieldApp: {type: boolean}
+    SignIn:
+      type: object
+      required: [id, device, app, address, createdAt, lastSeenAt, current]
+      properties:
+        id: {type: integer}
+        device: {type: string}
+        app: {type: boolean, description: The app rather than a browser}
+        address: {type: string}
+        createdAt: {type: [string, "null"], format: date-time}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+        current: {type: boolean, description: The one this request came with}
+    SignedInDevice:
+      type: object
+      required: [address, username, name, role, team, permissions, lastSeenAt]
+      properties:
+        address: {type: string}
+        username: {type: string}
+        name: {type: string}
+        role: {$ref: "#/components/schemas/Role"}
+        team: {type: integer}
+        permissions: {$ref: "#/components/schemas/Permissions"}
+        lastSeenAt: {type: [string, "null"], format: date-time}
+    Invite:
+      type: object
+      required: [id, role, roleName, team, extra, name, uses, maxUses, createdBy, expiresAt]
+      properties:
+        id: {type: integer}
+        role: {$ref: "#/components/schemas/Role"}
+        roleName: {type: string}
+        team: {type: integer}
+        extra: {$ref: "#/components/schemas/Permissions"}
+        name: {type: string}
+        uses: {type: integer}
+        maxUses: {type: integer}
+        createdBy: {type: string}
+        expiresAt: {type: string, format: date-time}
+    AuditEntry:
+      type: object
+      required: [id, at, who, role, device, address, action, detail, ok]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        who: {type: string}
+        role: {type: string}
+        device: {type: string}
+        address: {type: string}
+        action: {type: string}
+        detail: {type: string}
+        ok: {type: boolean, description: false if it was refused}
     Webhook:
       type: object
       required: [id, name, url, events, enabled, createdAt, updatedAt, pending, lastDelivery]
@@ -1310,3 +3095,252 @@ components:
         line: {type: integer}
         column: {type: integer}
         message: {type: string}
+    DeviceList:
+      type: object
+      required: [summary, devices, motion]
+      properties:
+        summary:
+          type: object
+          required: [total, online, attention, waiting]
+          properties:
+            total: {type: integer, description: Devices that were let in}
+            online: {type: integer, description: Those that are connected}
+            attention: {type: integer, description: Those with a problem or a warning}
+            waiting: {type: integer, description: Devices that wait to be let in}
+        devices: {type: array, items: {$ref: "#/components/schemas/Device"}}
+        motion: {$ref: "#/components/schemas/DeviceMotion"}
+    DeviceMotion:
+      type: object
+      description: Whether the parts that move something may move
+      required: [parts, lock]
+      properties:
+        parts: {type: integer, description: How many moving parts there are}
+        lock:
+          type: [object, "null"]
+          description: Why all of them are kept still until somebody allows them to move, or null
+          required: [reason, since, active]
+          properties:
+            reason: {type: string}
+            since: {type: string, format: date-time}
+            active: {type: boolean, description: The cause is still there, so that they cannot be allowed to move yet}
+    DeviceAnswer:
+      type: object
+      required: [device, history]
+      properties:
+        device: {$ref: "#/components/schemas/Device"}
+        history:
+          type: array
+          description: What happened to it since the FMS started, oldest first
+          items:
+            type: object
+            required: [time, kind, text]
+            properties:
+              time: {type: string, format: date-time}
+              kind: {type: string}
+              text: {type: string}
+    Device:
+      type: object
+      required: [id, name, place, notes, state, online, required, builtIn, virtual, kind, board, firmware, canUpdate,
+        lastSeen, mapX, mapY, health, channels]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        place: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [pending, approved, blocked]}
+        online: {type: boolean}
+        required: {type: boolean}
+        builtIn: {type: boolean, description: The PLC}
+        virtual: {type: boolean, description: It is simulated by the FMS}
+        kind: {type: string, description: The ready-made design it is built from}
+        board: {type: string}
+        firmware: {type: string}
+        canUpdate: {type: boolean, description: It can load firmware over the network}
+        lastSeen: {type: [string, "null"], format: date-time}
+        mapX: {type: [number, "null"]}
+        mapY: {type: [number, "null"]}
+        health:
+          type: object
+          required: [level, items]
+          properties:
+            level: {$ref: "#/components/schemas/HealthLevel"}
+            items:
+              type: array
+              description: What to know about it, the worst first
+              items:
+                type: object
+                required: [level, code, text]
+                properties:
+                  level: {$ref: "#/components/schemas/HealthLevel"}
+                  code: {type: string}
+                  text: {type: string}
+                  fix: {type: string, description: What to do about it}
+        channels:
+          type: array
+          items:
+            type: object
+            required: [id, name, dir, type, unit, safety, moving, value, showing, job, check, checking]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              dir: {type: string, enum: [in, out]}
+              type: {type: string}
+              unit: {type: string}
+              safety: {type: boolean, description: It is a stop circuit}
+              moving: {type: boolean, description: It moves something}
+              value: {description: The last reading of an input, or null}
+              showing: {type: [object, "null"], description: The command an output shows}
+              job:
+                type: [object, "null"]
+                required: [channel, job, text, answers, bindings]
+                properties:
+                  channel: {type: string}
+                  job: {type: string, description: "custom for rules written by hand on the Bindings page"}
+                  text: {type: string, description: What it does, as a sentence}
+                  answers: {type: object}
+                  bindings: {type: array, items: {type: string}}
+                  problems: {type: array, items: {type: string}}
+              check:
+                type: [object, "null"]
+                required: [ok, time]
+                properties:
+                  ok: {type: boolean}
+                  time: {type: string, format: date-time}
+              checking: {type: string, enum: ["", waiting, half, ok, failed]}
+    HealthLevel: {type: string, enum: [good, note, warning, problem]}
+    DeviceJob:
+      type: object
+      required: [id, group, icon, title, about, suggested, questions]
+      properties:
+        id: {type: string}
+        group: {type: string, enum: [score, match, stop, show]}
+        icon: {type: string, description: The name of a Bootstrap icon}
+        title: {type: string}
+        about: {type: string}
+        warning: {type: string}
+        suggested: {type: boolean, description: The device says that the channel is made for it}
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, kind, label]
+            properties:
+              id: {type: string}
+              kind:
+                type: string
+                enum: [choice, many, number, text, yes_no, calibrate]
+                description: calibrate gives the answers scale and offset
+              label: {type: string}
+              help: {type: string}
+              optional: {type: boolean}
+              default: {}
+              onDemand: {type: boolean, description: Asked only if a chosen option lists it in needs}
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    needs: {type: array, items: {type: string}}
+    FirmwareFile:
+      type: object
+      required: [name, size, added, version, project]
+      properties:
+        name: {type: string}
+        size: {type: integer}
+        added: {type: string, format: date-time}
+        version: {type: string}
+        project: {type: string}
+    FieldControl:
+      type: object
+      required: [game, profile, revision, paused, lock, outputsOff, movingParts, automations, checks, notices,
+        matchState, match, volunteers, safeToEnter]
+      properties:
+        game: {type: string}
+        profile: {type: string, description: The field profile in force}
+        revision: {type: integer, description: Changes when what is set up does}
+        paused: {type: boolean}
+        broken: {type: string, description: Why the automations stopped working; matches go on without them}
+        loadError: {type: string}
+        stop: {type: string, description: The stop that is pressed now}
+        lock:
+          description: Why moving parts are kept still until somebody allows them to move (/device-motion/allow)
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [reason, since, active]
+              properties:
+                reason: {type: string}
+                since: {type: string, format: date-time}
+                active: {type: boolean, description: "Its cause is still there, so it cannot be lifted yet"}
+        outputsOff: {type: boolean}
+        movingParts:
+          type: array
+          description: Hold one with /devices/{device}/channels/{channel}/move
+          items:
+            type: object
+            required: [device, channel, name, type, during, onStop, maxOnMs, online, moving, level, held, noTimeout]
+            properties:
+              device: {type: string}
+              channel: {type: string}
+              name: {type: string}
+              type: {type: string}
+              during: {type: string, enum: [match, any]}
+              onStop: {type: string, enum: ["off", hold]}
+              maxOnMs: {type: integer}
+              online: {type: boolean}
+              moving: {type: boolean}
+              level: {type: number}
+              held: {type: boolean}
+              blocked: {type: string, description: Why it is kept still although something asks it to move}
+              noTimeout: {type: boolean, description: "Its board does not turn it off by itself, so only a person moves it"}
+        automations:
+          type: array
+          items:
+            type: object
+            required: [id, name, "off", button, broken, running, steps, count, failed, when, conditions, does, moves]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              "off": {type: boolean}
+              button: {type: boolean, description: Offer a button for it}
+              broken: {type: boolean, description: It has mistakes and does not run}
+              running: {type: boolean}
+              step: {type: integer}
+              steps: {type: integer}
+              count: {type: integer}
+              lastTime: {type: string, format: date-time}
+              lastText: {type: string}
+              failed: {type: boolean}
+              when: {type: string, description: In words}
+              conditions: {type: array, items: {type: string}}
+              does: {type: array, items: {type: string}, description: Its steps in words}
+              moves: {type: boolean, description: It moves something}
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, name, ok, onlyWarn, ignored]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              ok: {type: boolean}
+              problem: {type: string}
+              onlyWarn: {type: boolean, description: It does not keep a match from starting}
+              ignored: {type: boolean}
+        notices:
+          type: array
+          items:
+            type: object
+            required: [seq, time, text, warning]
+            properties:
+              seq: {type: integer}
+              time: {type: string, format: date-time}
+              text: {type: string}
+              warning: {type: boolean}
+        matchState: {type: string}
+        match: {type: string}
+        volunteers: {type: boolean, description: Volunteers may enter}
+        safeToEnter: {type: boolean}

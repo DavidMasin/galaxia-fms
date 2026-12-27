@@ -246,6 +246,9 @@ func (installation *Installation) backUp(to string) error {
 
 // IsData says whether a file at the top of a folder with Galaxia in it is data or settings by its name.
 func IsData(name string) bool {
+	if strings.Contains(strings.ToLower(name), ".state.") {
+		return true // The field app's own records, such as galaxia-field.state.network.
+	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".db", ".yaml", ".yml", ".state", ".pem", ".json":
 		return name != releaseFile

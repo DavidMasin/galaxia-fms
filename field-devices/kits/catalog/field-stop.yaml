@@ -1,0 +1,22 @@
+title: Field stop button
+group: Stops and buttons
+summary: One stop button at the scoring table that stops every robot at once.
+place: field
+boards: [eth, devkit]
+parts:
+  - { t: stop, id: field_stop, name: Field stop, job: field_stop, pins: { devkit: [25, 26], eth: [4, 14] } }
+  - t: lamp
+    id: lamp
+    name: Listening light
+    job: lamp
+    via: led
+    load: Green LED
+    optional: true
+    pins: { devkit: [33], eth: [17] }
+case: panel_base with panel_lid_1x22, in yellow
+build:
+  - It adds to the E-stops of the stations and never replaces them.
+  - Use the board with the network cable, on the same switch as the FMS.
+  - Losing this box in a match stops the match, so tape down its cable.
+  - Test it before each event day.
+without_fms: The FMS counts it as pressed when it does not hear it for one second.

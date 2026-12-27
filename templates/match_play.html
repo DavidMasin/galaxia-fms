@@ -206,6 +206,26 @@ UI for controlling match play and viewing team connection and field status.
     </div>
   </div>
 </div>
+<div id="confirmLoadMatch" class="modal" style="top: 20%;">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title">The result is not committed</h4>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p><span id="confirmLoadName"></span> has a result that is not committed. Loading another match throws it away,
+          and it cannot be brought back.</p>
+        <p class="mb-0">To keep it, cancel and press <b>Commit and post</b> first.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="discardAndLoadMatch();" data-bs-dismiss="modal">
+          Discard the result and load</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="confirmDiscardResults" class="modal" style="top: 20%;">
   <div class="modal-dialog">
     <div class="modal-content">

@@ -28,10 +28,24 @@ let lastMatchType = null;
 let lastArenaStatus = null;
 let lastTeams = {}; // The team number that the field has in each station, 0 for none.
 
-// Sends a websocket message to load the specified match.
+// The match that is loaded once the question about the result on the field is answered.
+let matchToLoad = 0;
+
+// Loads the specified match, and asks first if the one on the field is over and its result is not committed.
 const loadMatch = function (matchId) {
+  if (lastArenaStatus !== null && matchStates[lastArenaStatus.MatchState] === "POST_MATCH") {
+    matchToLoad = matchId;
+    $("#confirmLoadName").text($("#matchName").text());
+    $("#confirmLoadMatch").modal("show");
+    return;
+  }
   websocket.send("loadMatch", {matchId: matchId});
 }
+
+// Loads the match that was asked about, in place of the result that is not committed.
+const discardAndLoadMatch = function () {
+  websocket.send("loadMatch", {matchId: matchToLoad, discardResult: true});
+};
 
 // Sends a websocket message to load the results for the specified match into the display buffer.
 const showResult = function (matchId) {

@@ -2812,7 +2812,8 @@ paths:
               properties:
                 data:
                   description: >
-                    What the command needs: {"MatchId": 12} for load and show_result (0 is the test match),
+                    What the command needs: {"MatchId": 12} for load and show_result (0 is the test match; load is
+                    refused with 409 while a finished match is not committed, unless "DiscardResult" is true),
                     {"MuteMatchSounds": false} for start, a station for bypass, {"Red1": 5987, ..., "Blue3": 0} for
                     teams (with "AddTeams": true, teams missing from the team list are added to it), {"DurationSec": 480, "Description": "..."} for timeout, and a mode for the displays.
                 onMatch:

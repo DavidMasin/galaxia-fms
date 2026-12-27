@@ -114,3 +114,28 @@ func TestQueueOptions(t *testing.T) {
 	assert.NotEqual(t, 200, web.postHttpResponse("/practice/queue/options", "auto=false").Code)
 	assert.True(t, web.arena.EventSettings.QueueAutoLoad)
 }
+
+func TestLoadKeepsResultThatIsNotCommitted(t *testing.T) {
+	web := setupTestWeb(t)
+	match := model.Match{Type: model.Practice, ShortName: "P1", LongName: "Practice 1"}
+	require.Nil(t, web.arena.Database.CreateMatch(&match))
+
+	for _, matchId := range []int{0, match.Id} {
+		web.arena.MatchState = field.PostMatch
+		played := web.arena.CurrentMatch
+		err := web.matchPlayCommand("loadMatch", map[string]any{"matchId": matchId})
+		require.NotNil(t, err)
+		assert.Contains(t, err.Error(), "has a result that is not committed")
+		assert.Same(t, played, web.arena.CurrentMatch)
+		assert.Equal(t, field.PostMatch, web.arena.MatchState)
+
+		// A match that is not there does not cost the result either.
+		err = web.matchPlayCommand("loadMatch", map[string]any{"matchId": 9999, "discardResult": true})
+		assert.ErrorContains(t, err, "invalid match ID")
+		assert.Equal(t, field.PostMatch, web.arena.MatchState)
+
+		require.Nil(t, web.matchPlayCommand("loadMatch", map[string]any{"matchId": matchId, "discardResult": true}))
+		assert.Equal(t, field.PreMatch, web.arena.MatchState)
+		assert.Equal(t, matchId, web.arena.CurrentMatch.Id)
+	}
+}

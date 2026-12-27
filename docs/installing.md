@@ -145,6 +145,6 @@ release you signed.
   windows, runs old and new programs together, and goes back to the older folder. CI runs it on Windows with version 1.1.3
   and with the programs of 2026-12-26.
 - `sudo node tools/installer/test_mix.mjs v1.1.3` runs older and newer programs together on Linux in every mix, on the same
-  settings and database, and checks that the driver station's E-stop still stops the robot. CI runs it too.
+  settings and database, and checks that the driver station's E-stop still stops the robot. It needs the `ip` tool (iproute2). CI runs it too.
 - `go build -o galaxia-sign.exe ./cmd/galaxia-sign` (with `GOOS=windows`) builds the signing program.
 - The code is in `update/` (versions, download, change, way back) and `cmd/galaxia-setup/` (the setup program).

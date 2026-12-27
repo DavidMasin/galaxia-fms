@@ -104,7 +104,7 @@ const updateCard = (() => {
           "Everything stays as it is now. What only version " + status.version + " knows, such as a setting that is new in it, can be lost once version "
           + status.previous + " saves.") && press("back") }, "Today's"),
         status.copied ? el("button", { class: "btn", id: "update-back-before", onclick: () => sure("Go back to version " + status.previous + " and to the data of "
-          + moment(status.copied) + "?", "Everything done since then goes: " + (ds ? "settings of this program." : "matches, results, teams and settings.")) && press("back?data=before") },
+          + moment(status.copied) + "?", "Everything done since then goes: " + (ds ? "settings of this program." : "matches, results, teams and settings.") + " A copy of it stays in \"before updates\", in " + status.data + ".") && press("back?data=before") },
           "Those from before the update, " + moment(status.copied)) : null)));
     parts.push(...others());
     parts.push(el("p", { class: "hint" }, "Programs: " + status.folder + ". Settings and data: " + status.data + "."));

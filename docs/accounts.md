@@ -96,6 +96,10 @@ the sign-in settings or backups, whatever its role. An address is easily taken, 
 Changes that a page of another site asks for are refused, unless they bring a token. The exceptions are a stop and what a
 field device sends, so that a stop button made as a web page works from anywhere.
 
+Galaxia answers to an address, to a computer's name alone, and to names of private networks (`.local`, `.internal`,
+`.lan`, Tailscale's). A name that somebody on the internet can own is refused, since such a website could otherwise
+pass itself off as Galaxia's own page. A proxy with a public name in front of Galaxia has to send the address as `Host`.
+
 ## What it does not protect against
 
 Somebody who logs in with a browser over plain HTTP sends the password readable to others on the same Wi-Fi, and so does

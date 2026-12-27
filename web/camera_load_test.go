@@ -17,13 +17,13 @@ func cameraRequests() []*http.Request {
 	recording := `{"id":"2026-12-26 18-30-05 Practice 3","kind":"match","match":"Practice 3","cameras":["a","b","c"]}`
 	report := `{"computer":"GALAXIA","recorder":true,"cameras":[{"name":"a","live":true}],"recordings":[` +
 		strings.TrimSuffix(strings.Repeat(recording+",", maxReportedVideos), ",") + `]}`
-	post := httptest.NewRequest("POST", "/api/v1/cameras", strings.NewReader(report))
+	post := httptest.NewRequest("POST", "http://10.0.100.5:8080/api/v1/cameras", strings.NewReader(report))
 	post.Header.Set("Content-Type", "application/json")
 	return []*http.Request{
 		post,
-		httptest.NewRequest("GET", "/api/v1/cameras", nil),
-		httptest.NewRequest("GET", "/api/v1/match", nil),
-		httptest.NewRequest("GET", "/api/v1/events?types=match,score&since=0", nil),
+		httptest.NewRequest("GET", "http://10.0.100.5:8080/api/v1/cameras", nil),
+		httptest.NewRequest("GET", "http://10.0.100.5:8080/api/v1/match", nil),
+		httptest.NewRequest("GET", "http://10.0.100.5:8080/api/v1/events?types=match,score&since=0", nil),
 	}
 }
 

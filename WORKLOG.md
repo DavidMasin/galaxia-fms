@@ -3946,3 +3946,11 @@ line into the text. The other guides are links to GitHub, so they need internet.
 
 **Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
 Windows' own questions, a real radio.
+
+## 2026-12-28, night: Only the field's own names
+
+A website can let its name lead to the field computer after its page has loaded; the browser then takes the FMS for a
+part of that website. The FMS and the field app now refuse every name that somebody on the internet can own.
+
+**Decided:** by kind of name and not by a list, so a computer's own name and Tailscale go on working. Stops, devices and
+whatever brings a token are never refused. **Not checked:** the real field.

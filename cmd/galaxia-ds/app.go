@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -286,6 +287,7 @@ func (a *app) pollField(ctx context.Context) {
 		}
 		state = &fieldctl.FieldState{}
 		if err = a.fieldRequestAt(ctx, candidate, http.MethodGet, "/api/state", nil, state); err == nil {
+			completeOlderState(state)
 			address = candidate
 			break
 		}
@@ -328,6 +330,17 @@ func (a *app) pollField(ctx context.Context) {
 	}
 	a.mutex.Unlock()
 	a.panel.SetFms(fmsUrl)
+}
+
+// completeOlderState fills in what a field app up to version 1.1.3 does not say: which of its modes run the FMS. Without
+// it the stops would go to the space bar during matches.
+func completeOlderState(state *fieldctl.FieldState) {
+	if slices.ContainsFunc(state.Modes, func(mode fieldctl.ModeView) bool { return mode.UsesFms }) {
+		return
+	}
+	for i, mode := range state.Modes {
+		state.Modes[i].UsesFms = mode.Id == "fms" || mode.Id == "fms-ds"
+	}
 }
 
 // stopsThroughFms is the FMS address the stop panel sends its stops to, or "" for the Driver Station's space bar.

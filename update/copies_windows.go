@@ -48,8 +48,12 @@ func programPath(id uint32) string {
 // is gone.
 func (one *Copy) Close() bool {
 	gone := func() bool { return programPath(one.Id) == "" }
+	folder, err := windows.GetSystemDirectory()
+	if err != nil {
+		return false
+	}
 	for _, arguments := range [][]string{{}, {"/F"}} {
-		command := exec.Command("taskkill", append(arguments, "/PID", strconv.Itoa(int(one.Id)))...)
+		command := exec.Command(filepath.Join(folder, "taskkill.exe"), append(arguments, "/PID", strconv.Itoa(int(one.Id)))...)
 		command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 		_ = command.Run()
 		if waitFor(5*time.Second, gone) {

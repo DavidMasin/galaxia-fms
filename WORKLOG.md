@@ -3793,7 +3793,8 @@ Windows with a real release, as there is none with the packages yet.
 The first move from a copied Galaxia to the installed one was tried with the real older programs on a Windows computer at
 GitHub (`tools/installer/test_move.mjs`): version 1.1.3 and the programs of 2026-12-26, old and new together, and back.
 
-**Found and fixed:** Windows' firewall asks again for every version, as each has a folder of its own, so the setup program now
+**Found and fixed:** a new driver station app sent its stops to the space bar instead of Galaxia while the field ran 1.1.3,
+which does not say which modes use the FMS. Windows' firewall asks again for every version, as each has a folder of its own, so the setup program now
 makes the rule. An older copy that still ran passed for the installed one. A damaged version could not be repaired. Data
 that a failing new version had touched stayed so. Ending an update at any step, by force, leaves one whole version.
 **Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the

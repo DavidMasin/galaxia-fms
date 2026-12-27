@@ -14,10 +14,10 @@ Everything here is on **Match play** unless it says otherwise. Starting a match 
    not there still holds up the start until its own **Bypass** is pressed. A team that is put into an empty station
    later is not bypassed any more.
 3. **Start match.**
-4. When it is over, **Commit, same teams again** posts the result and puts the same teams back in the same stations,
-with
-   the empty ones bypassed. The next press is **Start match**. A practice match is repeated as a new practice match, so
-   every result is kept. A robot that was bypassed is not bypassed again: it has to be there, or be bypassed.
+4. When it is over, **Commit, same teams again** posts the result and puts the same teams back in the same
+   stations, with the empty ones bypassed. The next press is **Start match**. A practice match is repeated as a new
+   practice match, so every result is kept. A robot that was bypassed is not bypassed again: it has to be there, or be
+   bypassed.
 
 After an ordinary **Commit and post** the field is empty, and **Same teams again** brings the last teams back.
 **Discard results** of a test match keeps its teams too, as for any other match, for when a start went wrong.
@@ -36,6 +36,8 @@ The screen above a driver station says the same to the drive team before a match
 
 ## Putting something right
 
+- Pressing **Load** after a match whose result is not committed asks first, since that result would be gone for good.
+  The app is refused until the match is committed or discarded.
 - A scorer who committed too early presses **Not done yet: change the score** on the panel, until the match is posted.
 - A posted result is corrected with **Correct**, beside the shown match result, or in **Run > Match review**.
 - A team leaves the practice queue on the phone it joined with.

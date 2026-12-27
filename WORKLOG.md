@@ -3863,6 +3863,7 @@ presses. How it works: `docs/running-matches.md`.
 - Discarding a test match keeps its teams.
 - The practice queue can load the next match itself, off by default; it never starts one.
 - Whoever may run matches may add a missing team number from Match Play, as anyone may already queue one.
+- Loading a match over a result that is not committed asks first on Match Play, and is refused to the app.
 - Refusals on Match Play are a note on the page, as a browser alert held up the page and Abort with it.
 - A browser's sign-in ends 30 days after its last use, not after it was made, and a page that was signed out says so.
 

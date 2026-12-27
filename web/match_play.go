@@ -187,21 +187,22 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 	case "loadMatch":
 		args := struct {
 			MatchId int
+			// Whether a finished match that is not committed is thrown away for it.
+			DiscardResult bool
 		}{}
 		err := mapstructure.Decode(data, &args)
 		if err != nil {
 			return err
 		}
-		err = web.arena.ResetMatch()
-		if err != nil {
-			return err
+		if web.arena.MatchState == field.PostMatch && !args.DiscardResult {
+			return fmt.Errorf(
+				"%s has a result that is not committed. Commit or discard it before loading another match.",
+				web.arena.CurrentMatch.LongName,
+			)
 		}
-		web.applyPendingGameChange()
-		if args.MatchId == 0 {
-			err = web.arena.LoadTestMatch()
-		} else {
-			// err is assigned here, not declared, so that a match that fails to load is reported below.
-			var match *model.Match
+		// The match is looked up before the field is reset, so that one that is not there leaves the field as it was.
+		var match *model.Match
+		if args.MatchId != 0 {
 			match, err = web.arena.Database.GetMatchById(args.MatchId)
 			if err != nil {
 				return err
@@ -209,6 +210,15 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 			if match == nil {
 				return fmt.Errorf("invalid match ID %d", args.MatchId)
 			}
+		}
+		err = web.arena.ResetMatch()
+		if err != nil {
+			return err
+		}
+		web.applyPendingGameChange()
+		if match == nil {
+			err = web.arena.LoadTestMatch()
+		} else {
 			err = web.arena.LoadMatch(match)
 		}
 		if err != nil {

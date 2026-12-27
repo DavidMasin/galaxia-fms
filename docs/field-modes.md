@@ -109,6 +109,28 @@ work with this access point:
 
 A network where every port reaches every other port is normal mode: the ordinary radio firmware, one team's robot.
 
+## When something is wrong
+
+The top of the field app's Field tab says what is wrong now, what to do first, and has a button where the app can do it:
+
+- **This computer:** the field cable is out, the network adapter has another name (a USB adapter in another port), or it
+  does not have its field address.
+- **The switch:** it answers at another address than Setup says, its ports are set for another mode than the radio is in,
+  or it does not answer. Ports are compared on a ProCurve 1700.
+- **The field radio:** off or unplugged (from its switch port), starting, silent, on firmware of no mode, or in normal mode
+  set for another team or key than the Radio tab has.
+- **Galaxia:** not running in a mode that needs it, not set up for this radio, or not letting the app in.
+- **Around the field:** the firewall, the field Wi-Fi router, the internet, and a second Galaxia Field running on another
+  computer.
+
+One fault often hides everything behind it, so what only follows from another problem is not listed. Robots and driver
+stations that have not connected yet are listed apart, under what the field waits for. The number on the Field tab counts
+what is to be put right.
+
+The app only looks, every few seconds. Nothing is changed until somebody presses a button, on the field computer. Setting the
+switch is held like a mode, and whatever could cut robots off is refused while a match runs or when Galaxia does not say
+whether one does. The code is `fieldctl/problems.go`.
+
 ## Switching
 
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
@@ -365,6 +387,24 @@ station computer with an account that may change the field's mode, or allow the 
 where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
 [access.md](access.md). Setup itself is only open on the FMS computer.
 
+### Ready to drive?
+
+The top of the page goes through everything between this computer and the robot, in the order it has to work: the network
+cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's computer, the robot
+code, and where the E-stop button goes. The first that is not right says what to do; the ones behind it wait. The stop panel
+shows the same next step under its buttons. On a first start the app asks for the station.
+
+Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
+
+- **This is Blue 2:** the cable is in another station's port than the app is set to; the app, with its stops, moves there.
+- **Get the address by itself:** in an FMS mode a station's port gives the address, and a fixed one gets in its way. The
+  fixed address is kept in `galaxia-ds.yaml`.
+- **Put ... back:** puts that fixed address back in normal mode.
+- **Add an address for the robot:** in normal mode, adds a free address on the robot's network (10.TE.AM.x).
+
+Nothing is changed without a press. An older field app does not say which team normal mode is for; the robot's address,
+computer and code are then not looked at.
+
 ### Live health beside the stops
 
 Under the stop buttons the driver station app shows its station's links, refreshed every second: in the FMS modes
@@ -613,6 +653,9 @@ Nothing on the network is touched. Its beacon says it is simulated, and driver s
 ignore it, so trying the app on a laptop on the field network never draws the real driver stations to it (one on
 the same computer finds it as usual). The driver station app runs on any computer; away from Windows its screens are
 pretend.
+
+To see what the Field tab says when something is wrong, add `-simulate-fault` with `cable`, `adapter`, `address`,
+`switch-address`, `vlans`, `radio` or `second-app`. The buttons put the pretend field right.
 
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and

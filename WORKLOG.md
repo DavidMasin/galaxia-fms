@@ -3787,3 +3787,18 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27, night: The apps say what is wrong and what to do
+
+The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
+(`fieldctl/problems.go`). The driver station app begins with "Ready to drive": the cable, address, field app, Driver Station,
+robot radio, robot computer, robot code and stops, in that order (`cmd/galaxia-ds/check.go`). The faults are the ones met on
+the field: a switch at another address, ports set for the other mode, a renamed USB adapter, two field apps, a missing address,
+a robot without code. `galaxia-field -simulate -simulate-fault vlans` and the like show them.
+
+**Decided:** looking never changes anything; a fix is a press on the field computer, and is refused around a match when it could
+cut robots off. What follows from another fault is not listed. The fixed address of a driver station computer is kept before
+the app takes it off. New fields between the apps are optional, so either app may be the older one.
+
+**Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
+switch and radio, and the address buttons on a driver station computer with Windows' administrator question.

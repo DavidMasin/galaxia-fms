@@ -94,7 +94,8 @@ type slowFacts struct {
 var notCableAdapters = []string{"wi-fi", "wifi", "wlan", "bluetooth", "vethernet", "virtual", "vmware", "vpn",
 	"tailscale", "wireguard", "zerotier", "local area connection*", "loopback", "docker", "npcap", "tunnel"}
 
-func maybeCableAdapter(name string) bool {
+// MaybeCableAdapter says whether a field cable can go into the adapter with this name.
+func MaybeCableAdapter(name string) bool {
 	name = strings.ToLower(name)
 	return !slices.ContainsFunc(notCableAdapters, func(part string) bool { return strings.Contains(name, part) })
 }
@@ -106,7 +107,7 @@ func DescribeAdapters(adapters []AdapterState) (notes map[string]string, only st
 	cabled := 0
 	for _, adapter := range adapters {
 		switch {
-		case !maybeCableAdapter(adapter.Name):
+		case !MaybeCableAdapter(adapter.Name):
 			notes[adapter.Name] = "not a cable"
 		case adapter.Plugged:
 			notes[adapter.Name] = "cable is in"
@@ -168,7 +169,7 @@ func adapterProblem(facts problemFacts, mode *ModeConfig, add func(Problem)) boo
 		switch {
 		case adapter.Name == name:
 			found, plugged = true, adapter.Plugged
-		case adapter.Plugged && maybeCableAdapter(adapter.Name):
+		case adapter.Plugged && MaybeCableAdapter(adapter.Name):
 			others = append(others, adapter.Name)
 		}
 	}
@@ -522,8 +523,9 @@ type problemWatch struct {
 }
 
 // lookForProblems works out the problems from one look at the field.
-func (controller *Controller) lookForProblems(mode string, radio RadioView, radioStatus *RadioStatus, addresses []string,
-	fmsRunning bool, status *FieldStatus, statusErr error, health []StationHealth, internetErr string) []Problem {
+func (controller *Controller) lookForProblems(mode string, radio RadioView, radioStatus *RadioStatus,
+	addresses []string, fmsRunning bool, status *FieldStatus, statusErr error, health []StationHealth,
+	internetErr string) []Problem {
 	controller.problems.mutex.Lock()
 	slow := controller.problems.slow
 	controller.problems.mutex.Unlock()

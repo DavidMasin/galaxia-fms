@@ -4,6 +4,25 @@
 .card { padding: 20px; }
 .card h3 { margin-bottom: var(--s2); }
 
+/* Ready to drive: what works in one row, then what to do next, then what waits for that. */
+.ready-card { margin-bottom: var(--s4); border: 2px solid var(--amber); }
+.ready-card.has-fail { border-color: var(--red); }
+.ready-card.is-ready { border-color: var(--green); }
+.ready-title { font-size: var(--t-title); line-height: 1.25; font-weight: var(--w-title); }
+.ready-ok { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: var(--s2); }
+.ready-ok span { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+.ready-ok span::before { content: "✓"; color: var(--green); font-weight: var(--w-title); }
+.ready-list { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.ready-item { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.ready-item .pill { justify-content: center; }
+.ready-item.later { padding: 6px 0; border-top: 0; color: var(--muted); }
+.ready-name { font-weight: var(--w-title); }
+.later .ready-name { font-weight: var(--w-body); }
+.ready-first { margin-left: 10px; font-size: var(--t-small); font-weight: var(--w-strong); color: var(--brand-text); white-space: nowrap; }
+.ready-steps { margin: var(--s2) 0 0; padding-left: 22px; display: grid; gap: 4px; max-width: 78ch; }
+.ready-field { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); color: var(--muted); }
+@media (max-width: 760px) { .ready-item { grid-template-columns: 78px minmax(0, 1fr); } .ready-item .btn { grid-column: 2; justify-self: start; } }
+
 .field-card { display: flex; flex-direction: column; align-items: flex-start; }
 .field-card h3 { color: var(--muted); font-size: var(--t-body); font-weight: var(--w-body); margin: 0; }
 .field-mode { font-size: 34px; line-height: 1.2; font-weight: var(--w-title); letter-spacing: -.01em; }

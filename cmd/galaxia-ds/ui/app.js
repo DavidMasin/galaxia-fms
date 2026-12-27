@@ -46,6 +46,7 @@ async function refresh() {
 }
 
 function render() {
+  renderReady();
   renderField();
   renderStations();
   renderMonitors();
@@ -108,7 +109,7 @@ function renderField() {
     // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
     pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
       fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
-    fieldState.simulated ? pill("Simulated field", "warn") : null);
+    fieldState.simulated ? pill("Simulated field", "warn") : "");
 
   const change = fieldState.change;
   const progress = $("#field-progress");
@@ -160,12 +161,14 @@ function dsInControl() {
 
 function renderStations() {
   const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
+  // On a first start no station is chosen yet, so none is shown as this computer's.
+  const unchosen = state.settings.stationUnchosen;
   const key = state.settings.station;
-  if ($("#stations").dataset.key !== key) {
-    $("#stations").dataset.key = key;
+  if ($("#stations").dataset.key !== key + unchosen) {
+    $("#stations").dataset.key = key + unchosen;
     $("#stations").replaceChildren(...stations.map((station) => el("button", {
-      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key ? " active" : ""),
-      onclick: () => saveSettings({ station }),
+      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key && !unchosen ? " active" : ""),
+      onclick: () => saveSettings({ station, stationUnchosen: false }),
     }, station)));
   }
   // Where this computer's cable goes, from the field app's switch ports.

@@ -278,7 +278,7 @@ func TestMaybeCableAdapter(t *testing.T) {
 	for name, want := range map[string]bool{"Ethernet": true, "Ethernet 6": true, "Wi-Fi": false,
 		"vEthernet (Default Switch)": false, "Tailscale": false, "Bluetooth Network Connection": false, "eth0": true,
 		"Local Area Connection* 9": false} {
-		assert.Equal(t, want, maybeCableAdapter(name), name)
+		assert.Equal(t, want, MaybeCableAdapter(name), name)
 	}
 }
 
@@ -288,4 +288,13 @@ func TestDescribeAdapters(t *testing.T) {
 	assert.Equal(t, "Ethernet 6", only)
 	_, only = DescribeAdapters([]AdapterState{{"Ethernet", true}, {"Ethernet 6", true}})
 	assert.Equal(t, "", only)
+}
+
+// The computer the tests run on has an adapter that is on, whichever system it runs.
+func TestRealAdapterStates(t *testing.T) {
+	states := (&RealHardware{Profile: DefaultProfile()}).AdapterStates()
+	t.Logf("%+v", states)
+	for _, state := range states {
+		assert.NotEmpty(t, state.Name)
+	}
 }

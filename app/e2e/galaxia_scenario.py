@@ -15,6 +15,7 @@ OWNER, PASSWORD = "fta", "galaxy-5987-field"
 STATIONS = ["R1", "R2", "R3", "B1", "B2", "B3"]
 
 tokens = {}  # User name to a token of the test's own.
+stored = {}  # User name as typed to the one the field stored, where the app got that wrong.
 
 
 # What the test does behind the app's back.
@@ -29,7 +30,7 @@ def ask(simulated, method, path, body=None, user=OWNER):
 def token(simulated, user):
     if user not in tokens:
         status, answer = simulated.api("POST", "/api/v1/auth/login",
-                                       {"username": user, "password": PASSWORD, "device": "The test"})
+                                       {"username": stored.get(user, user), "password": PASSWORD, "device": "The test"})
         if status != 200:
             raise Problem(f"The test could not sign in as {user}: {status} {answer}")
         tokens[user] = answer["token"]
@@ -81,8 +82,26 @@ def enter(phone, simulated, user=OWNER):
     sign_in(phone, user)
 
 
+def check_owner(phone, simulated):
+    """The field must know the first account by the name that was on the screen."""
+    try:
+        token(simulated, OWNER)
+    except Problem:
+        for shorter in (OWNER[:length] for length in range(len(OWNER) - 1, 0, -1)):
+            stored[OWNER] = shorter
+            try:
+                token(simulated, OWNER)
+            except Problem:
+                continue
+            # The scenarios after this one go on with the name that was stored.
+            phone.note("broken", "Set up the field", f"The page showed the user name {OWNER!r}, the field got {shorter!r}.")
+            return
+        del stored[OWNER]
+        raise
+
+
 def sign_in(phone, user, password=PASSWORD):
-    phone.write(user, "login.username")
+    phone.write(stored.get(user, user), "login.username")
     phone.write(password, "login.password")
     phone.touch("login.submit")
     phone.wait("tab.field", seconds=15)
@@ -136,6 +155,7 @@ def first_run(phone, simulated):
     phone.wait("home.stopNote")
     phone.shot("Home, first time")
     phone.touch("home.stopNote.ok")
+    check_owner(phone, simulated)
 
 
 # Tab, what to press there, and the name of the picture. The stop bar has to be on every one of these.

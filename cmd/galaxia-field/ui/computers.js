@@ -3,8 +3,8 @@
 (() => {
   const choices = [
     ["", "Every computer, as today", "Nothing is kept out."],
-    ["none", "No other computer", "The field computer, the robot, the radio and the router still come in."],
-    ["chosen", "Only the ones I tick", "The field computer, the robot, the radio and the router come in as well."],
+    ["none", "No other computer", "Covers everything on it: shared files, remote desktop, every program. The field computer, the robot, the radio and the router still come in."],
+    ["chosen", "Only the ones I tick", "Covers everything on it: shared files, remote desktop, every program. The field computer, the robot, the radio and the router come in as well."],
   ];
   const states = { enforced: ["Holds", "ok"], waiting: ["Does not hold yet", ""], not_possible: ["Does not hold", "bad"] };
   let reaches = {};

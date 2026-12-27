@@ -152,6 +152,13 @@ type AccessChange struct {
 // knownByMac is the weakness of everything a device may do without anybody signing in on it.
 const knownByMac = "It is known only by its MAC address, which another device can copy. Signing in on it is safer."
 
+// keptByMac is the weakness of everything a device is kept out of.
+const keptByMac = "It goes by its MAC address: a device that changes it is asked who it is, like everybody."
+
+// notHereNow is why a device that is off is not kept out: nobody can tell that it is no driver station.
+const notHereNow = "It is not here now, so the field cannot tell whether a match or a stop button needs it. " +
+	"Turn it on first."
+
 var accessThings = []AccessThing{
 	{ReachGalaxia, "Galaxia", []AccessChoice{
 		{Value: "", Name: "Asks who they are"}, {Value: "read-only", Name: "Watches, without signing in"},
@@ -233,12 +240,16 @@ func closes(thing, value string) bool {
 // stops working because somebody tidied up a list is the worst thing this page could do.
 func neededBy(node *MapNode) string {
 	switch {
+	case node == nil:
+		return notHereNow
 	case node.Kind == "ds":
 		return "It is a driver station: its stop panel works through Galaxia and the field app."
 	case node.Kind == "device" || node.Kind == "phone" && strings.HasPrefix(node.Detail, "Phone or tablet as"):
 		return "It is a field device: it works through Galaxia."
 	case node.CollectsCameras:
 		return "It collects the cameras, and tells Galaxia about them."
+	case !node.Online:
+		return notHereNow
 	}
 	return ""
 }
@@ -404,7 +415,7 @@ func (controller *Controller) reachOf(networkMap *NetworkMap, node *MapNode, thi
 		case "":
 			reach.Level, reach.Text = LevelAsks, "Asks who they are"
 		case AddressBlocked:
-			reach.Level, reach.Text = LevelNo, "Kept out"
+			reach.Level, reach.Text, reach.Limit = LevelNo, "Kept out", keptByMac
 			needsAddress()
 		default:
 			reach.Level, reach.Text = LevelYes, capitalize(value)+", without signing in"
@@ -414,7 +425,7 @@ func (controller *Controller) reachOf(networkMap *NetworkMap, node *MapNode, thi
 	case ReachFieldApp:
 		switch {
 		case value == AddressBlocked:
-			reach.Level, reach.Text = LevelNo, "Kept out"
+			reach.Level, reach.Text, reach.Limit = LevelNo, "Kept out", keptByMac
 			needsAddress()
 		case value == "control":
 			reach.Level, reach.Text = LevelYes, "Changes it, without signing in"
@@ -443,6 +454,9 @@ func (controller *Controller) reachOf(networkMap *NetworkMap, node *MapNode, thi
 			needsAddress()
 		default:
 			reach.Level, reach.Text = LevelNo, "Kept out"
+			if value == "none" {
+				reach.Limit = "It goes by its MAC address: a device that changes it gets what its switch port allows."
+			}
 		}
 	case ReachInternet:
 		controller.internetReach(&reach, value, pass)
@@ -640,9 +654,9 @@ func (controller *Controller) ChangeAccess(ctx context.Context, mac string, chan
 			return nil, "", fmt.Errorf("%s: %q cannot be chosen", thing.Name, value)
 		}
 		if thing.Id == ReachGalaxia || thing.Id == ReachFieldApp {
-			if closes(thing.Id, value) && node != nil && *choice != value {
+			if closes(thing.Id, value) && *choice != value {
 				if needed := neededBy(node); needed != "" {
-					return nil, "", fmt.Errorf("%s cannot be kept out. %s", node.Name, needed)
+					return nil, "", fmt.Errorf("%s cannot be kept out. %s", cmp.Or(rule.Name, mac), needed)
 				}
 				if change.Asker != "" && sameAddress(change.Asker, node.Ip) {
 					return nil, "", errors.New("this is the device you are using: you would lock yourself out")

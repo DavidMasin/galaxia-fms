@@ -153,8 +153,12 @@ func TestSinglePermissionsOverTheApi(t *testing.T) {
 	assert.Equal(t, []any{"run_matches"}, account["withheld"])
 	assert.Equal(t, []any{"devices"}, account["extra"])
 	// It counts at once, for somebody who is signed in.
-	assert.Equal(t, 403, web.request("GET", "/match_play", "", bearer(operator)).Code)
+	refused := web.request("GET", "/match_play", "", bearer(operator))
+	assert.Equal(t, 403, refused.Code)
+	assert.Contains(t, refused.Body.String(), "taken away from your account")
 
+	code, _ = web.callApi(t, "PATCH", path, admin, fields{"permissions": fields{"run_match": true}})
+	assert.Equal(t, 400, code)
 	code, _ = web.callApi(t, "PATCH", path, admin, fields{"permissions": fields{"stop": false}})
 	assert.Equal(t, 400, code)
 	code, answer = web.callApi(t, "PATCH", path, admin, fields{"role": "admin"})

@@ -256,7 +256,9 @@ func robotListReach(reach *Reach, mac string, list *RobotList, view *RobotAccess
 		reach.Level, reach.Text = LevelAsks, "After signing in"
 		reach.Limit = "Only through the field's computer, and never to drive. The robot's list keeps the rest out."
 	default:
-		reach.Level, reach.Text, reach.Limit = LevelNo, "Kept out", "A USB cable to the robot always works."
+		reach.Level, reach.Text = LevelNo, "Kept out"
+		reach.Limit = "It goes by MAC address: a device that copies one on the list gets in. A USB cable to the robot " +
+			"always works."
 	}
 }
 

@@ -107,7 +107,7 @@ $(function () {
     $("#notes").append((view.network ? view.network.asking : []).map((asking) =>
       make("div", "alert alert-info py-2 d-flex flex-wrap align-items-center gap-2").append(
         make("span", "me-auto", asking.name + " (" + asking.address + ") asks to be guarded. Let it in only if its " +
-          "screen shows the code " + asking.code + "."),
+          "screen shows the code " + asking.code + ", then answer Yes on it."),
         make("button", "btn btn-sm btn-secondary", "Let it in").attr("type", "button")
           .on("click", () => answerGuard(asking.key, true)))));
 

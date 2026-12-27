@@ -20,7 +20,8 @@ There is one rule for each side, and the page puts them together:
   without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.
 - **Opened by** is which other computers may open this one. The switch cannot keep two computers on one network apart,
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
-  code to compare. Until it runs, the page says that everybody still can.
+  code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page
+  says that everybody still can.
 - **Robot** is the robot's own list, the same one as on the field app's Network tab
   ([field-modes.md](field-modes.md#who-can-reach-the-robot)). The line above the devices says whether the list is on, and
   switches it; a device is put on it or taken off in its panel. The robot is asked in normal mode only, and not while a
@@ -33,7 +34,7 @@ There is one rule for each side, and the page puts them together:
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the
-  cameras, and the device you are using. Stopping a robot can never be taken from a role that has it.
+  cameras, the device you are using, and a device that is not here now, which may be any of them. Stopping a robot can never be taken from a role that has it.
 
 The page is `web/setup_access.go` over `GET /api/v1/access`; the devices come from `fieldctl/accessoverview.go`.
 

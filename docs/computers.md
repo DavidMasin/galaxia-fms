@@ -10,10 +10,13 @@ choose a rule.
    administrator. It shows a code.
 2. On the field computer, open Galaxia Field, **Network**, and click that computer on the map. Under **Who can open
    this computer**, press **Let it in** if the code there is the same.
-3. Choose **No other computer** or **Only the ones I tick**, and press **Save**. Within about ten seconds it says
-   **Holds**.
+3. Back at the protected computer, answer **Yes** if the codes were the same (double-click the program again if you
+   closed it). Until then it follows nobody.
+4. On the field computer, choose **No other computer** or **Only the ones I tick**, and press **Save**. Within about ten
+   seconds it says **Holds**.
 
-On a Raspberry Pi or another Linux computer: `sudo ./galaxia-guard install`. It needs `nftables`.
+On a Raspberry Pi or another Linux computer: `sudo ./galaxia-guard install`, and in step 3 `sudo galaxia-guard confirm`
+with the code the field computer shows. It needs `nftables`.
 
 To undo it, choose **Every computer, as today**. To take the guard off, double-click `galaxia-guard.exe` again on that
 computer, or press **Stop guarding it** on the field computer. Each of these removes all its firewall rules.
@@ -23,6 +26,12 @@ computer, or press **Stop guarding it** on the field computer. Each of these rem
 The field computer, the robot and its radio, the field radio, the switch and the Wi-Fi router. The rule is only about
 connections that others open, so everything the guarded computer opens itself works as before: the FMS, the robot,
 stops, dashboards, the internet. Driver stations and matches do not depend on it.
+
+The guard itself holds this, whatever list the field sends. A guard that is older than the field's rule leaves its computer
+open and says so.
+
+**Somebody at the guarded computer can always switch it off, without the network:** double-click `galaxia-guard.exe` there,
+answer No to the first question and Yes to the second (on Linux, `sudo galaxia-guard remove`).
 
 Two things stay open to everybody: camera pictures and the page for phone cameras (TCP 8791 and 8796, UDP 8791), which
 have keys of their own, and ping.
@@ -44,7 +53,7 @@ have keys of their own, and ping.
 
 ## How sure it is
 
-- The guard follows only the field that let it in, by its key. Another computer that takes the field computer's
+- The guard follows only the field whose code a person confirmed, by its key. Another computer that takes the field computer's
   address changes nothing.
 - When the field app is closed or does not answer, the last list stays, also after a restart.
 - A chosen computer is known by its network adapter (MAC address) and address. Somebody who copies both gets in. If
@@ -63,7 +72,7 @@ have keys of their own, and ping.
 | The map or the guard says | Do this |
 |---|---|
 | Its guard does not run | See whether the computer is on. Double-click `galaxia-guard.exe` there: it says how things stand |
-| Another field computer answers | The field computer was replaced, or its private folder was lost. Double-click `galaxia-guard.exe`, answer Yes, and let it in again |
+| Another field computer answers | The field computer was replaced, or its private folder was lost. Double-click `galaxia-guard.exe`, answer Yes, let it in and confirm the code again |
 | Windows' firewall is switched off | Switch it on in Windows Security on that computer |
 | Not let in yet, because the field has not seen its address | Open any Galaxia page on the chosen computer once |
 
@@ -77,6 +86,7 @@ have keys of their own, and ping.
 - `POST /api/guard` is the only call from outside. Reports and answers are signed (Ed25519), an answer is bound to one report, and
   a report counts once. It is answered also for a computer that is kept out of the field app.
 - On Windows a block rule wins over every allow rule, so the guard does not touch the rules of other programs. Its own
-  are named `Galaxia guard ...`. IPv6 from neighbours is blocked too.
+  are named `Galaxia guard ...`. IPv6 from neighbours is blocked too, while the computer has
+  an address on one of the field's networks.
 - `TestComputersOnANetwork` (`fieldctl/computers_linux_test.go`) plays the network with real firewalls.
   `TestOnThisComputer` (`cmd/galaxia-guard/windows_test.go`) installs the real service on Windows.

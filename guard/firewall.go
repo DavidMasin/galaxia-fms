@@ -52,11 +52,3 @@ func ownAddresses() ([]Address, []netip.Prefix) {
 	}
 	return addresses, prefixes
 }
-
-func hosts(prefixes []netip.Prefix) []netip.Addr {
-	var list []netip.Addr
-	for _, prefix := range prefixes {
-		list = append(list, prefix.Addr())
-	}
-	return list
-}

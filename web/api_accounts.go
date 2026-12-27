@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -132,12 +134,10 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 	if changed.Role == model.RoleAdmin && request.Withheld == nil {
 		changed.Withheld = nil
 	}
-	for _, permission := range model.Permissions {
-		if allow, asked := request.Permissions[permission.Id]; asked {
-			if err := changed.SetPermission(permission.Id, allow); err != nil {
-				writeAccountError(w, err)
-				return
-			}
+	for _, permission := range slices.Sorted(maps.Keys(request.Permissions)) {
+		if err := changed.SetPermission(permission, request.Permissions[permission]); err != nil {
+			writeAccountError(w, err)
+			return
 		}
 	}
 	if request.Disabled != nil {

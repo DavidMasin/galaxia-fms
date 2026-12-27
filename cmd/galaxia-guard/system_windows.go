@@ -61,24 +61,54 @@ func interactive() error {
 		if err != nil {
 			status.Problem = err.Error()
 		}
+		if err == nil && status.State != "" && !status.Confirmed {
+			return confirm(status)
+		}
 		text := describe(status) + "\n\nPut this copy of the guard on and ask the field again?"
 		if messageBox(text, question|yesNo|secondButton) != yes {
-			if messageBox("Take the guard off this computer? Every computer of the field can then open it as before.",
-				question|yesNo|secondButton) == yes {
-				if err := uninstall(); err != nil {
-					messageBox("The guard could not be taken off: "+err.Error(), warning)
-					return err
-				}
-				messageBox("The guard is gone.", information)
-			}
-			return nil
+			return offerRemoval()
 		}
 	}
 	if err := install(""); err != nil {
 		messageBox("The guard could not be put on this computer: "+err.Error(), warning)
 		return err
 	}
-	messageBox(describe(waitForField()), information)
+	status := waitForField()
+	if status.State != "" && !status.Confirmed {
+		return confirm(status)
+	}
+	messageBox(describe(status), information)
+	return nil
+}
+
+// offerRemoval is how a person at this computer gets out of any list, whatever the field says.
+func offerRemoval() error {
+	const information, warning, question, yesNo, secondButton, yes = 0x40, 0x30, 0x20, 0x4, 0x100, 6
+	if messageBox("Take the guard off this computer? Every computer of the field can then open it as before.",
+		question|yesNo|secondButton) != yes {
+		return nil
+	}
+	if err := uninstall(); err != nil {
+		messageBox("The guard could not be taken off: "+err.Error(), warning)
+		return err
+	}
+	messageBox("The guard is gone.", information)
+	return nil
+}
+
+// confirm asks the person at this computer about the code.
+func confirm(status guard.Status) error {
+	const warning, question, yesNo, secondButton, yes = 0x30, 0x20, 0x4, 0x100, 6
+	if messageBox(describe(status)+"\n\nDoes the field computer show the same code?", question|yesNo|secondButton) != yes {
+		messageBox("Then this computer follows no field. Run galaxia-guard again to compare once more. If the codes "+
+			"differ, do not let this computer in: another computer may be answering in the field's place.", warning)
+		return offerRemoval()
+	}
+	if err := guard.Confirm(dataFolder(), status.Code); err != nil {
+		messageBox(err.Error(), warning)
+		return err
+	}
+	messageBox("Done. Who can open this computer is now chosen on the field computer.", 0x40)
 	return nil
 }
 

@@ -107,6 +107,7 @@ func TestComputersPolicy(t *testing.T) {
 	assert.Equal(t, ReachWaiting, reach().State)
 	ds.ask()
 	assert.Equal(t, ReachEnforced, reach().State)
+	assert.Len(t, reach().Weak, 1) // The laptop has no guard.
 
 	// Kept in the profile, and read again.
 	loaded, err := LoadProfile(profile.Path())

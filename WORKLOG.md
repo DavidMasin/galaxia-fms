@@ -3881,3 +3881,17 @@ presses. How it works: `docs/running-matches.md`.
 
 **Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
 **Not checked:** the real field, its access point and switch, real tablets and station screens.
+## 2026-12-27, night: The apps say what is wrong and what to do
+
+The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
+(`fieldctl/problems.go`). The driver station app begins with "Ready to drive": the cable, address, field app, Driver Station,
+robot radio, robot computer, robot code and stops, in that order (`cmd/galaxia-ds/check.go`). The faults are the ones met on
+the field: a switch at another address, ports set for the other mode, a renamed USB adapter, two field apps, a missing address,
+a robot without code. `galaxia-field -simulate -simulate-fault vlans` and the like show them.
+
+**Decided:** looking never changes anything; a fix is a press on the field computer, and is refused around a match when it could
+cut robots off. What follows from another fault is not listed. The fixed address of a driver station computer is kept before
+the app takes it off. New fields between the apps are optional, so either app may be the older one.
+
+**Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
+switch and radio, and the address buttons on a driver station computer with Windows' administrator question.

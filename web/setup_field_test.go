@@ -73,6 +73,21 @@ func TestFieldStations(t *testing.T) {
 	assert.Len(t, stations, 6)
 	assert.Equal(t, "R1", stations[0]["station"])
 	assert.Equal(t, false, stations[0]["driverStation"])
+	assert.Equal(t, false, stations[0]["radioLinked"])
+
+	// The access point's word counts before the driver station is there, and beside one that has not heard yet.
+	radioLinked := func() any {
+		assert.Nil(t, json.Unmarshal(web.getHttpResponse("/setup/field/stations").Body.Bytes(), &stations))
+		return stations[0]["radioLinked"]
+	}
+	web.arena.AllianceStations["R1"].WifiStatus.RadioLinked = true
+	assert.Equal(t, true, radioLinked())
+	web.arena.AllianceStations["R1"].DsConn = &field.DriverStationConnection{}
+	assert.Equal(t, true, radioLinked())
+	web.arena.AllianceStations["R1"].WifiStatus.RadioLinked = false
+	assert.Equal(t, false, radioLinked())
+	web.arena.AllianceStations["R1"].DsConn.RadioLinked = true
+	assert.Equal(t, true, radioLinked())
 }
 
 // The field app reads whether a match is under way, to refuse to switch the field's mode in the middle of one.

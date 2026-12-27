@@ -176,6 +176,7 @@ None of this has been tried with the real cameras yet. In this order, as each st
   WebSocket server.
 - **The internet drops**: OBS connects again by itself, and the page says that it is trying.
 - **OBS not connected**: it is closed, or its WebSocket server is off. **Open OBS** does both, when OBS is closed.
+  When OBS is open and does not answer, it may be asking something in its window, such as whether to start in safe mode.
 - **A camera is black in OBS**: if the page says that the receiver has no pages for OBS, the camera program is an older
   version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
   OBS again**.

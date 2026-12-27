@@ -3801,6 +3801,7 @@ can have any name.
 A recording says when a camera was away in the middle of it, and which one. A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
 When the FMS wants a sign-in also for watching, the stream program gets the match through the camera program, which has
 the token; it lost the chapters, the title scene and the replay before.
+An OBS that is open and waits for an answer in its own window was called closed; the page now says to look at it.
 **Checked** with simulated cameras: the new program with the one from main, either of them on the driver station PC, up to letting
 the computers in; `camera/browser/` (now with the setup page and the live stream page, whose programs are stood in for).
 **Not checked:** real cameras, Windows, a real OBS with these pages, and the new sentences on faults of a real camera.

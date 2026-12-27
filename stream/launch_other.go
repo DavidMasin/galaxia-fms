@@ -27,7 +27,8 @@ func startObs(options ...string) error {
 	if err := command.Start(); err != nil {
 		return err
 	}
-	return command.Process.Release()
+	go func() { _ = command.Wait() }() // Else it would still seem to run once it is closed.
+	return nil
 }
 
 // ByHand says that a person started this program in a window of its own.

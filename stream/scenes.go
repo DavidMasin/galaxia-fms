@@ -190,6 +190,12 @@ func (builder *builder) place(scene, input, kind string, settings object, at *bo
 		err := builder.call(builder.ctx, "CreateInput", object{
 			"sceneName": scene, "inputName": input, "inputKind": kind, "inputSettings": settings,
 		}, &item)
+		const unknownKind = 605
+		var refused *obs.RequestError
+		if kind == "browser_source" && errors.As(err, &refused) && refused.Code == unknownKind {
+			return 0, errors.New("this OBS cannot show web pages, which the cameras' pictures are. Install the OBS " +
+				"from obsproject.com")
+		}
 		if err != nil {
 			return 0, fmt.Errorf("could not make %q: %w", input, err)
 		}

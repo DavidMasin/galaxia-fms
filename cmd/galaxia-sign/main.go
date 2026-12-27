@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,8 +25,10 @@ func main() {
 	home, _ := os.UserHomeDir()
 	path := flag.String("key", filepath.Join(home, "Galaxia signing", "galaxia-signing-key.json"), "The key's file")
 	tag := flag.String("release", "", "The release to sign, such as v1.2.0; the newest one if left out")
+	keep := flag.Bool("keep-password", false, "Make the key with a password that Windows makes up and keeps, for "+
+		"whoever is signed in to Windows as you")
 	flag.Parse()
-	err := run(*path, *tag, home)
+	err := run(*path, *tag, home, *keep)
 	if err != nil {
 		fmt.Printf("\nNot done: %v.\n", err)
 	}
@@ -52,9 +55,12 @@ func askPassword(question string) (string, error) {
 	return string(password), err
 }
 
-func run(path, tag, home string) error {
+func run(path, tag, home string, keep bool) error {
 	key, err := readKey(path)
 	if errors.Is(err, os.ErrNotExist) {
+		if keep {
+			return firstTimeKept(path, credentialName)
+		}
 		return firstTime(path)
 	}
 	if err != nil {
@@ -86,13 +92,16 @@ func run(path, tag, home string) error {
 	if err != nil || typed != found.Tag {
 		return errors.New("the version was not typed, so nothing was signed")
 	}
-	password, err := askPassword("Password of your key: ")
+	private, err := key.open(keptPassword(credentialName))
 	if err != nil {
-		return err
-	}
-	private, err := key.open(password)
-	if err != nil {
-		return err
+		// Windows keeps none, or that of another key.
+		password, err := askPassword("Password of your key: ")
+		if err != nil {
+			return err
+		}
+		if private, err = key.open(password); err != nil {
+			return err
+		}
 	}
 	folder := filepath.Join(home, "Downloads")
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
@@ -109,6 +118,31 @@ func run(path, tag, home string) error {
 		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", edit).Start()
 		_ = exec.Command("explorer", "/select,", file).Start()
 	}
+	return nil
+}
+
+// firstTimeKept makes a key with nothing to type: the password is made up here and given to Windows, and never shown.
+func firstTimeKept(path, name string) error {
+	if keptPassword(name) != "" {
+		return fmt.Errorf("Windows keeps the password of another key already, under %q in Credential Manager: put "+
+			"that key back instead of making a new one", name)
+	}
+	if err := keepPassword(name, rand.Text()); err != nil {
+		return fmt.Errorf("Windows did not keep the password: %w", err)
+	}
+	// Read back, as the key is lost with a password that was not kept.
+	password := keptPassword(name)
+	if len(password) < shortestPassword {
+		return errors.New("Windows did not keep the password")
+	}
+	public, err := makeKey(path, password)
+	if err != nil {
+		forgetPassword(name)
+		return err
+	}
+	fmt.Printf("The signing key is ready: %s\n\nIts password is in Windows' Credential Manager, under Windows "+
+		"Credentials, %q. It was not shown here.\n\nThe public line, which is not a secret:\n\n     %s\n", path, name,
+		publicText(public))
 	return nil
 }
 

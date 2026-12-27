@@ -88,6 +88,12 @@ know.
 3. Add the public line it shows to `update/signing_keys.txt`. That line is not a secret. The file and the password are:
    they never go to GitHub, into a chat or to anybody else.
 
+With `galaxia-sign.exe -keep-password` there is nothing to type: the program makes up the password and Windows keeps it, for
+whoever is signed in to Windows as you. Signing then asks only for the version. Everything that runs as you on that computer can
+read the password, so it guards against somebody in the GitHub account, not against somebody at your computer. A copy of the
+key file is of no use without the password: look it up in Windows' **Credential Manager**, under **Windows Credentials**, "Galaxia
+signing key", and write it down apart from the copy.
+
 Until a key is in that file, the release workflow stops before it makes anything.
 
 **For each release:**

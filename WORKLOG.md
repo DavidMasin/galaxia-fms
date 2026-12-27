@@ -3921,3 +3921,14 @@ a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `devic
 
 **Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
 real boards.
+
+## 2026-12-27/28 (night): An evening with everything new switched on at once
+
+`tools/rehearsal -network` plays the parts made this night together, each program on a pretended computer with its own address:
+sign-in required, the access page changing rights during a match, a driver station let in by key and taken off the list, a
+guarded computer, the commands for the next match, and the check against pages of other sites with every program calling.
+
+**Decided:** it is a second evening beside the first one, since it needs root and Linux; it skips nothing of the first. Its robots
+measure when an order arrives, so a stop that waits for the next regular packet fails.
+**Checked:** every step was seen failing with its feature broken; the list is in the pull request. **Not checked:** Windows, a real
+switch, access point, radio or robot, a real browser, and the iPhone app.

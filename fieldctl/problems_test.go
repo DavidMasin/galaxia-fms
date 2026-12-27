@@ -12,6 +12,9 @@ func goodFacts(mode string) problemFacts {
 	profile := DefaultProfile()
 	profile.UseHP1700()
 	config := profile.Modes[mode]
+	if config.Radio.TeamAccessPoint != nil {
+		config.Radio.TeamAccessPoint.WpaKey6 = "robotKey5987"
+	}
 	link := func(state string) *Link { return &Link{State: state, Since: time.Unix(0, 0)} }
 	snapshot := &SwitchSnapshot{}
 	for port := 1; port <= 24; port++ {
@@ -125,6 +128,9 @@ func TestFindProblems(t *testing.T) {
 			facts.profile.RobotRadio = RobotRadioSettings{TeamNumber: 5987, WpaKey6: "robotKey5987"}
 			facts.radioStatus.TeamNumber = 1690
 		}, []string{"bad field-radio"}, "The field radio is set for team 1690", "Set the field radio"},
+		{"no key saved for the robot", "normal", func(facts *problemFacts) {
+			facts.profile.Modes["normal"].Radio.TeamAccessPoint.WpaKey6 = ""
+		}, []string{"warn robot-key"}, "The robot's Wi-Fi key is not saved in this app", ""},
 		{"Galaxia closed", "fms", func(facts *problemFacts) {
 			facts.fmsRunning, facts.status = false, nil
 		}, []string{"bad fms"}, "Galaxia FMS is not running", "Start Galaxia"},

@@ -381,6 +381,12 @@ func networkProblems(facts problemFacts, mode *ModeConfig, add func(Problem)) {
 				"differs.", mode.Title),
 			fix: "mode", value: facts.mode, FixLabel: "Hold to set the switch", Hold: true})
 	}
+	if mode.Radio.TeamAccessPoint != nil && mode.Radio.TeamAccessPoint.WpaKey6 == "" {
+		add(Problem{Id: "robot-key", Level: ProblemWarn, Title: "The robot's Wi-Fi key is not saved in this app",
+			Detail: "Without it, a change to " + mode.Title + " stops at the field radio.",
+			Steps:  []string{"Type the team number and the 6 GHz key your robot's radio has on the Radio tab, and save."},
+			Tab:    "radio", TabLabel: "Open Radio"})
+	}
 	status := facts.radioStatus
 	robot := facts.profile.RobotRadio
 	if mode.Radio.TeamAccessPoint == nil || status == nil || status.IsAccessPointFirmware() || !robot.Ready() {
@@ -556,7 +562,11 @@ func (controller *Controller) lookForProblems(mode string, radio RadioView, radi
 func (controller *Controller) watchProblems(ctx context.Context) {
 	firewallChecked := time.Time{}
 	for {
-		if !controller.Busy() {
+		wait := 30 * time.Second
+		if controller.Busy() {
+			// What was read before a change says nothing about the field after it: look again soon after it ends.
+			wait = time.Second
+		} else {
 			lookFirewall := time.Since(firewallChecked) > time.Minute
 			controller.findSlowFacts(ctx, lookFirewall)
 			if lookFirewall {
@@ -568,7 +578,7 @@ func (controller *Controller) watchProblems(ctx context.Context) {
 			return
 		case <-controller.problems.again:
 			firewallChecked = time.Time{}
-		case <-time.After(30 * time.Second):
+		case <-time.After(wait):
 		}
 	}
 }

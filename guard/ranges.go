@@ -95,3 +95,35 @@ func (policy Policy) blocked4(own []netip.Addr) []Range {
 	}
 	return without(ranges, allowed)
 }
+
+// withFloor adds who no list can keep out, whatever the field sent: the field computer, the field radio, and on the
+// robot's network its radio, the robot and the gateway. Without them a computer could lose its robot or the FMS.
+func (policy Policy) withFloor(field string) Policy {
+	usual, _ := netip.ParseAddrPort(DefaultField)
+	always := []netip.Addr{usual.Addr()}
+	if now, err := netip.ParseAddrPort(field); err == nil {
+		always = append(always, now.Addr())
+	}
+	for _, network := range policy.Networks {
+		prefix, err := netip.ParsePrefix(network)
+		if err != nil || !prefix.Addr().Is4() {
+			continue
+		}
+		hosts := []byte{1, 2, 4}
+		if slices.ContainsFunc(always, prefix.Contains) {
+			hosts = []byte{2}
+		}
+		address := prefix.Masked().Addr().As4()
+		for _, host := range hosts {
+			address[3] = host
+			always = append(always, netip.AddrFrom4(address))
+		}
+	}
+	policy.Allow = slices.Clone(policy.Allow)
+	for _, address := range always {
+		// Without an adapter, so that one the field named wrongly does not count against it either.
+		policy.Allow = slices.DeleteFunc(policy.Allow, func(peer Address) bool { return peer.Ip == address.String() })
+		policy.Allow = append(policy.Allow, Address{Ip: address.String()})
+	}
+	return policy
+}

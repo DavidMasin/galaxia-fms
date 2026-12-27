@@ -123,6 +123,8 @@ func TestOnThisComputer(t *testing.T) {
 
 	do(program, "install", "-field", listener.Addr().String())
 	assert.False(t, getsIn(), "putting it on again keeps the list")
+	// A person at the computer can take it off without the field.
+	listener.Close()
 	do(program, "remove")
 	assert.True(t, getsIn(), "without the guard this computer is as before")
 	assert.NotContains(t, do("powershell", "-NoProfile", "-Command", "(Get-NetFirewallRule).DisplayName"), "Galaxia guard")

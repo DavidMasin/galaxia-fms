@@ -36,7 +36,8 @@ const (
 	Out    = "out"    // Taken off the list at the field: everything the guard did is undone.
 )
 
-// The rules, as in the field app's Access.Computers.
+// The rules, as in the field app's Access.Computers. A new meaning needs a new name: a guard that does not know a rule
+// leaves its computer open.
 const (
 	Everybody = ""
 	Nobody    = "none"

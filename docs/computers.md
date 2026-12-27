@@ -24,6 +24,12 @@ The field computer, the robot and its radio, the field radio, the switch and the
 connections that others open, so everything the guarded computer opens itself works as before: the FMS, the robot,
 stops, dashboards, the internet. Driver stations and matches do not depend on it.
 
+The guard itself holds this, whatever list the field sends. A guard that is older than the field's rule leaves its computer
+open and says so.
+
+**Somebody at the guarded computer can always switch it off, without the network:** double-click `galaxia-guard.exe` there,
+answer No to the first question and Yes to the second (on Linux, `sudo galaxia-guard remove`).
+
 Two things stay open to everybody: camera pictures and the page for phone cameras (TCP 8791 and 8796, UDP 8791), which
 have keys of their own, and ping.
 

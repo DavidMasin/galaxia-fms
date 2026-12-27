@@ -64,6 +64,8 @@ type pretendFirewall struct {
 	off    bool
 }
 
+func (firewall *pretendFirewall) list() Policy { return *firewall.policy }
+
 func (firewall *pretendFirewall) Apply(_ context.Context, policy Policy, _ []netip.Prefix) error {
 	firewall.policy = &policy
 	return nil
@@ -119,29 +121,29 @@ func TestGuardFollowsOneField(t *testing.T) {
 	list := Policy{Rule: Chosen, Networks: []string{"10.0.100.0/24"}, Allow: []Address{{Ip: "10.0.100.5"}}}
 	verdict = Verdict{State: In, Policy: &list}
 	guard.step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 	guard.step(ctx)
 	assert.Equal(t, list.Revision(), last.Applied)
 
 	// Another computer at the field's address opens nothing.
 	key, verdict = second, Verdict{State: In, Policy: &Policy{}}
 	guard.step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 	verdict = Verdict{State: Out}
 	guard.step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 
 	// Nor does a field that is away, also when the computer starts again and somebody took the rules out.
 	down, firewall.policy = true, nil
 	guard = start()
 	guard.step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 	assert.True(t, guard.status.Enforced)
 
 	// In without a list is a field that has just started.
 	down, key, verdict = false, first, Verdict{State: In}
 	guard.step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
 
 	firewall.off = true
 	guard.step(ctx)
@@ -150,6 +152,16 @@ func TestGuardFollowsOneField(t *testing.T) {
 	assert.False(t, guard.status.Enforced)
 	firewall.off = false
 
+	// A rule from a newer field leaves the computer open, and says so.
+	verdict = Verdict{State: In, Policy: &Policy{Rule: "later"}}
+	guard.step(ctx)
+	assert.Nil(t, firewall.policy)
+	assert.Contains(t, guard.status.Problem, "too old")
+	assert.False(t, guard.status.Enforced)
+	verdict.Policy = &list
+	guard.step(ctx)
+	assert.NotNil(t, firewall.policy)
+
 	verdict = Verdict{State: Out}
 	guard.step(ctx)
 	assert.Nil(t, firewall.policy)
@@ -157,5 +169,32 @@ func TestGuardFollowsOneField(t *testing.T) {
 	require.NoError(t, FollowAnew(folder, ""))
 	key, verdict = second, Verdict{State: In, Policy: &list}
 	start().step(ctx)
-	assert.Equal(t, list, *firewall.policy)
+	assert.Equal(t, list.withFloor(guard.state.Address), firewall.list())
+}
+
+func TestNoListClosesTheFloor(t *testing.T) {
+	// The worst list a field could send: nobody at all, or the field computer under a wrong adapter.
+	for _, allow := range [][]Address{nil, {{Ip: "10.0.100.5", Mac: "02:00:00:00:00:66"}}} {
+		policy := Policy{Rule: Nobody, Networks: []string{"10.0.100.0/24", "10.59.87.0/24"}, Allow: allow}.
+			withFloor("10.0.100.7:8770")
+		blocked := func(ip string) bool {
+			address := netip.MustParseAddr(ip)
+			for _, r := range policy.blocked4(nil) {
+				if !address.Less(r.From) && !r.To.Less(address) {
+					return true
+				}
+			}
+			return false
+		}
+		for what, ip := range map[string]string{"the FMS": "10.0.100.5", "the field app": "10.0.100.7",
+			"the field radio": "10.0.100.2", "the robot's radio": "10.59.87.1", "the robot": "10.59.87.2",
+			"the robot's gateway": "10.59.87.4"} {
+			assert.False(t, blocked(ip), what)
+		}
+		assert.True(t, blocked("10.0.100.4"))
+		assert.True(t, blocked("10.59.87.20"))
+		for _, peer := range policy.Allow {
+			assert.Empty(t, peer.Mac)
+		}
+	}
 }

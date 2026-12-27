@@ -205,16 +205,22 @@ func (guard *Guard) enforce(ctx context.Context) (addresses []Address, applied, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if policy.Rule == Everybody {
+	if policy.Rule != Nobody && policy.Rule != Chosen {
 		if err := guard.Firewall.Clear(ctx); err != nil {
 			return addresses, "", err.Error()
 		}
+		if policy.Rule != Everybody {
+			// A field newer than this guard: half a rule could close what has to stay open.
+			return addresses, "", "this guard is too old for the field's rule, so this computer is open as without one: " +
+				"put the new galaxia-guard on"
+		}
 		return addresses, policy.Revision(), ""
 	}
-	err := guard.Firewall.Check(ctx, *policy, own)
+	floored := policy.withFloor(guard.state.Address)
+	err := guard.Firewall.Check(ctx, floored, own)
 	if errors.Is(err, errMissing) {
-		if err = guard.Firewall.Apply(ctx, *policy, own); err == nil {
-			err = guard.Firewall.Check(ctx, *policy, own)
+		if err = guard.Firewall.Apply(ctx, floored, own); err == nil {
+			err = guard.Firewall.Check(ctx, floored, own)
 		}
 	}
 	if err != nil {

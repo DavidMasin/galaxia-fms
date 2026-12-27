@@ -1,7 +1,6 @@
 // Who can reach what: people by their accounts, and computers and phones by what the field lets through for them.
 
 import { router } from 'expo-router';
-import { View } from 'react-native';
 import type { AccessDevice } from '@/api/types';
 import { Button, Empty, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { deviceName, inOrder, loadAccess, short } from '@/lib/access';
@@ -10,7 +9,6 @@ import { useAsk } from '@/store/dialog';
 import { useClient } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
-import { space } from '@/theme';
 
 export default function AccessScreen() {
   const client = useClient();
@@ -27,20 +25,21 @@ export default function AccessScreen() {
   const { network } = data;
   const devices = inOrder(network?.devices ?? []);
   const asking = network?.asking ?? [];
-  const answer = (key: string, letIn: boolean) => run(key, async () => {
-    await client.post(`/api/v1/access/asking/${encodeURIComponent(key)}`, { letIn });
+  const letIn = (key: string) => run(key, async () => {
+    await client.post(`/api/v1/access/asking/${encodeURIComponent(key)}`, { letIn: true });
     await reload();
   });
   const row = (device: AccessDevice) => (
     <Row
       key={device.mac} title={short(deviceName(device))} icon={device.kind === 'phone' ? 'radio' : 'computer'}
-      detail={[device.ip, short(device.person ?? ''), device.fixed ? t.access.fixed : device.changed ? t.access.changed : ''].filter(Boolean).join(', ')}
+      detail={[device.ip, short(device.person ?? ''), device.changed ? t.access.changed : ''].filter(Boolean).join(', ')}
       value={device.ip !== '' && device.ip === data.address ? t.access.thisPhone : ''} testID={`access.device.${device.mac}`}
       onPress={() => router.push({ pathname: '/more/access/[mac]', params: { mac: device.mac } })}
     />
   );
-  const here = devices.filter((device) => device.online);
-  const away = devices.filter((device) => !device.online);
+  const parts = devices.filter((device) => device.fixed);
+  const here = devices.filter((device) => !device.fixed && device.online);
+  const away = devices.filter((device) => !device.fixed && !device.online);
   return (
     <Screen id="access" onRefresh={reload}>
       {error !== null && <Notice text={error} />}
@@ -56,19 +55,13 @@ export default function AccessScreen() {
                 <Txt variant="heading">{name}</Txt>
                 <Txt variant="small" tone="muted">{one.address ?? ''}</Txt>
                 {one.code ? <Txt>{t.access.code(short(one.code))}</Txt> : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
-                  <Button
-                    small kind="primary" title={t.access.letIn} busy={busy === one.key} testID={`access.asking.${one.key}.yes`}
-                    onPress={() => ask({
-                      title: t.access.letInAsk(name), text: t.access.letInText, points: one.code ? [t.access.code(short(one.code))] : undefined,
-                      confirm: t.access.letIn, onConfirm: () => answer(one.key, true),
-                    })}
-                  />
-                  <Button
-                    small title={t.access.notNow} disabled={busy === one.key} testID={`access.asking.${one.key}.no`}
-                    onPress={() => ask({ title: t.access.refuseAsk(name), confirm: t.access.notNow, danger: true, onConfirm: () => answer(one.key, false) })}
-                  />
-                </View>
+                <Button
+                  small kind="primary" title={t.access.letIn} busy={busy === one.key} testID={`access.asking.${one.key}.yes`}
+                  onPress={() => ask({
+                    title: t.access.letInAsk(name), text: t.access.letInText, points: one.code ? [t.access.code(short(one.code))] : undefined,
+                    confirm: t.access.letIn, onConfirm: () => letIn(one.key),
+                  })}
+                />
               </Panel>
             );
           })}
@@ -77,7 +70,7 @@ export default function AccessScreen() {
       <Section title={t.access.devices} note={network?.simulated ? t.access.simulated : undefined}>
         {network == null
           ? <Notice tone="warn" text={data.devicesError ? sentence(data.devicesError) : t.access.noNetwork} testID="access.noNetwork" />
-          : devices.length === 0 ? <Empty text={t.access.noDevices} /> : here.length > 0 && <List>{here.map(row)}</List>}
+          : here.length + away.length === 0 ? <Empty text={t.access.noDevices} /> : here.length > 0 && <List>{here.map(row)}</List>}
       </Section>
       {away.length > 0 && <Section title={t.access.away}><List>{away.map(row)}</List></Section>}
       <Section title={t.access.people}>
@@ -93,6 +86,16 @@ export default function AccessScreen() {
           ))}
         </List>
       </Section>
+      {parts.length > 0 && (
+        <Section title={t.access.fixed}>
+          <List>
+            {parts.map((device, index) => (
+              // Not all of these have an address of their own.
+              <Row key={`${device.mac}.${device.ip}.${index}`} title={short(deviceName(device))} detail={[device.ip, sentence(device.fixed!)].filter(Boolean).join('\n')} />
+            ))}
+          </List>
+        </Section>
+      )}
       {(data.programs ?? []).length > 0 && (
         <Section title={t.access.programs} note={t.access.programsNote}>
           <List>

@@ -1,5 +1,5 @@
 import type { AccessDevice, DeviceChannel, GameView, Role } from '@/api/types';
-import { choicesFor, extraAfter, loadAccess, rightsOf, short } from '@/lib/access';
+import { choicesFor, extraAfter, loadAccess, otherComputers, rightsOf, short } from '@/lib/access';
 import { checkProgress, readingText } from '@/lib/channel';
 import { addFoul, applyChange, changeAlliance, editableState, sameState } from '@/lib/correct';
 import { askedNow, calibration, type DeviceJob, firstAnswers, unanswered } from '@/lib/jobs';
@@ -174,6 +174,20 @@ describe('who can reach what', () => {
     expect(choicesFor({ needed: 'It is the field.' } as AccessDevice, { ...thing, id: 'internet' })).toHaveLength(2);
     expect(choicesFor({ fixed: 'The switch.' } as AccessDevice, thing)).toEqual([]);
     expect(choicesFor({} as AccessDevice, { id: 'cameras', name: 'Cameras', choices: null })).toEqual([]);
+  });
+
+  test('a choice that is no longer given stays only where it is the choice now', () => {
+    const thing = { id: 'field', name: 'Field', choices: [{ value: '', name: 'Asks' }, { value: 'control', name: 'Changes it', old: true }] };
+    const device = (choice: string) => ({ reach: [{ thing: 'field', level: 'yes', text: '', choice }] }) as unknown as AccessDevice;
+    expect(choicesFor(device(''), thing)).toHaveLength(1);
+    expect(choicesFor(device('control'), thing)).toHaveLength(2);
+  });
+
+  test('only computers can be chosen to open a computer, and never itself or a part of the field', () => {
+    const device = (mac: string, kind: string, fixed = '') => ({ mac, kind, fixed, name: mac, ip: '', online: true }) as AccessDevice;
+    const one = { ...device('a', 'computer'), openedBy: { from: ['d'] } } as AccessDevice;
+    const all = [one, device('b', 'ds'), device('c', 'switch', 'Part of it.'), device('d', 'phone'), device('e', 'phone')];
+    expect(otherComputers(all, one).map((other) => other.mac)).toEqual(['b', 'd']);
   });
 
   test('a long name of a device stays on one short line', () => {

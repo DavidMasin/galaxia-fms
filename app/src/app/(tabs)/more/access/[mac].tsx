@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { AccessReach } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, type Tone, Txt, useAction } from '@/components/ui';
-import { choicesFor, deviceName, loadAccess, reachOf, short } from '@/lib/access';
+import { choicesFor, deviceName, loadAccess, otherComputers, reachOf, short, showsOpenedBy } from '@/lib/access';
 import { sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient } from '@/store/session';
@@ -47,24 +47,70 @@ export default function AccessDeviceScreen() {
     await reload();
   });
   // Closing asks first, and says who it is closed to.
-  const choose = (what: string, choice: string, closes: boolean | undefined, text: string | undefined, body: unknown) => {
+  const choose = (what: string, about: string, choice: string, closes: boolean | undefined, text: string | undefined, body: unknown) => {
     if (!closes) {
       change(what, body);
       return;
     }
     ask({
-      title: t.access.sure(choice, title), text, danger: true, confirm: choice,
-      points: [t.access.loses(device.person ? `${short(device.person)} (${title})` : title), ...(isMe ? [t.access.losesHere] : [])],
+      title: t.access.sure(about, title), text, danger: true, confirm: choice,
+      points: what === 'computers' ? [t.access.othersLose] : [t.access.loses(device.person ? `${short(device.person)} (${title})` : title), ...(isMe ? [t.access.losesHere] : [])],
       onConfirm: () => change(what, body),
     });
+  };
+  // The computer keeps the others out itself, so this also says what is still to be done on it.
+  const openedBy = () => {
+    const opened = device.openedBy!;
+    const from = opened.from ?? [];
+    const choice = reachOf(device, 'computers')?.choice ?? '';
+    return (
+      <>
+        {choice !== '' && !opened.guarded && <Notice tone="warn" text={[opened.why, opened.setup].filter(Boolean).map(sentence).join(' ')} testID="accessDevice.setup" />}
+        {(opened.tried ?? []).filter((tried) => tried.in !== tried.should).map((tried) => (
+          <Notice key={tried.name} tone="warn" text={(tried.in ? t.access.triedIn : t.access.triedOut)(short(tried.name))} />
+        ))}
+        {choice === 'chosen' && (
+          <Section title={t.access.chosen}>
+            <List>
+              {otherComputers(data.network?.devices ?? [], device).map((other) => {
+                const on = from.includes(other.mac);
+                return (
+                  <Row
+                    key={other.mac} title={short(deviceName(other))} detail={other.ip} icon={on ? 'check' : 'circle'} iconTone={on ? 'brand' : 'muted'}
+                    value={on ? t.yes : t.no} chevron={false} testID={`accessDevice.from.${other.mac}`}
+                    onPress={busy !== null ? undefined : () => change('computers', {
+                      computersFrom: on ? from.filter((one) => one !== other.mac) : [...from, other.mac],
+                    })}
+                  />
+                );
+              })}
+            </List>
+          </Section>
+        )}
+        {opened.guarded && (
+          <Button
+            small title={t.access.unguard} busy={busy === 'computers'} testID="accessDevice.unguard"
+            onPress={() => ask({
+              title: t.access.unguardAsk(title), text: t.access.unguardText, confirm: t.access.unguard, danger: true,
+              onConfirm: () => run('computers', async () => {
+                setWhere('computers');
+                await client.post(`/api/v1/access/asking/${encodeURIComponent(opened.key)}`, { letIn: false });
+                await reload();
+              }),
+            })}
+          />
+        )}
+      </>
+    );
   };
   return (
     <Screen id="accessDevice" onRefresh={reload}>
       <Stack.Screen options={{ title }} />
       <Panel>
         <Txt variant="heading">{title}</Txt>
-        <Txt variant="small" tone="muted">{[device.ip, device.mac, short(device.vendor ?? ''), short(device.detail ?? '')].filter(Boolean).join(' · ')}</Txt>
+        <Txt variant="small" tone="muted">{[device.ip, device.mac, short(device.vendor ?? ''), device.detail === device.ip ? '' : short(device.detail ?? '')].filter(Boolean).join(' · ')}</Txt>
         {device.person ? <Txt>{short(device.person)}</Txt> : null}
+        {(device.keptOutBy ?? []).length > 0 && <Txt variant="small">{t.access.keptOut(device.keptOutBy!.map((one) => short(one)).join(', '))}</Txt>}
         {isMe && <Txt tone="brand">{t.access.thisPhone}</Txt>}
         {!device.online && <Txt variant="small" tone="muted">{t.access.offline}</Txt>}
       </Panel>
@@ -91,7 +137,7 @@ export default function AccessDeviceScreen() {
             {data.network!.presets!.filter((preset) => !(device.needed && preset.closes)).map((preset) => (
               <Row
                 key={preset.id} title={preset.name} detail={preset.text} testID={`accessDevice.preset.${preset.id}`}
-                onPress={busy !== null ? undefined : () => choose('preset', preset.name, preset.closes, preset.text, { preset: preset.id })}
+                onPress={busy !== null ? undefined : () => choose('preset', preset.name, preset.name, preset.closes, preset.text, { preset: preset.id })}
               />
             ))}
           </List>
@@ -99,7 +145,7 @@ export default function AccessDeviceScreen() {
       )}
       {things.some((thing) => choicesFor(device, thing).length > 0) && <Txt variant="title" accessibilityRole="header">{t.access.single}</Txt>}
       {things.map((thing) => {
-        const choices = choicesFor(device, thing);
+        const choices = thing.id === 'computers' && !showsOpenedBy(device) ? [] : choicesFor(device, thing);
         return choices.length > 0 && (
           <Section key={thing.id} title={thing.name}>
             {refused(thing.id)}
@@ -109,10 +155,11 @@ export default function AccessDeviceScreen() {
               onSelect={(value) => {
                 const choice = choices.find((candidate) => candidate.value === value)!;
                 if (value !== (reachOf(device, thing.id)?.choice ?? '')) {
-                  choose(thing.id, `${thing.name}, ${choice.name}`, choice.closes, undefined, { things: { [thing.id]: value } });
+                  choose(thing.id, thing.name, choice.name, choice.closes, undefined, { things: { [thing.id]: value } });
                 }
               }}
             />
+            {thing.id === 'computers' && openedBy()}
           </Section>
         );
       })}
@@ -129,7 +176,7 @@ export default function AccessDeviceScreen() {
               }
             }}
           />
-          {device.person ? (
+          {data.network?.signInPage && (device.person || device.wifiOnly) ? (
             <Button
               title={t.access.signOut} kind="danger" busy={busy === 'signOut'} testID="accessDevice.signOut"
               onPress={() => ask({

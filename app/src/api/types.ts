@@ -246,8 +246,17 @@ export interface AccessDevice {
   fixed?: string;
   needed?: string;
   reach: AccessReach[] | null;
+  wifiOnly?: boolean;
+  // Who may open this computer. The computer keeps the others out itself, with a small program that is its guard.
+  openedBy?: {
+    from: string[] | null; why: string; setup: string; guarded: boolean; asking: boolean; key: string;
+    tried?: { name: string; in: boolean; should: boolean }[] | null;
+  } | null;
+  keptOutBy?: string[] | null;
 }
-export interface AccessThing { id: string; name: string; choices?: { value: string; name: string; closes?: boolean }[] | null }
+// An old choice is only kept where a device has it already.
+export interface AccessChoice { value: string; name: string; closes?: boolean; old?: boolean }
+export interface AccessThing { id: string; name: string; choices?: AccessChoice[] | null }
 export interface Access {
   signInRequired: boolean;
   address?: string;
@@ -263,6 +272,7 @@ export interface Access {
     asking?: { key: string; name: string; code?: string; address?: string }[] | null;
     problems?: string[] | null;
     simulated?: boolean;
+    signInPage?: boolean;
   } | null;
 }
 

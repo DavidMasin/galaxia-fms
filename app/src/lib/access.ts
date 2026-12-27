@@ -1,5 +1,5 @@
 import type { FieldClient } from '@/api/client';
-import type { Access, AccessDevice, AccessReach, AccessThing, Account, Role } from '@/api/types';
+import type { Access, AccessChoice, AccessDevice, AccessReach, AccessThing, Account, Role } from '@/api/types';
 
 // Who can reach what, or null when the field's computer runs a Galaxia that cannot say yet.
 export async function loadAccess(client: FieldClient): Promise<Access | null> {
@@ -13,8 +13,9 @@ export async function loadAccess(client: FieldClient): Promise<Access | null> {
   }
 }
 
-// No account is asked for these: the field decides them for a device. A switch for them would do nothing.
-const notAsked = ['network', 'internet', 'share'];
+// No account is asked for these: the field decides the first three for a device, and anybody may join the queue. A
+// switch for them would do nothing.
+const notAsked = ['network', 'internet', 'share', 'queue_own'];
 
 // What nobody can lose: everyone who is signed in may watch, and whoever may stop a robot keeps the stop.
 const kept = ['view', 'stop', 'stop_own'];
@@ -51,12 +52,27 @@ export function reachOf(device: AccessDevice, thing: string): AccessReach | unde
 }
 
 // The choices somebody can still make. Closing Galaxia or the field to a computer the field needs is refused there.
-export function choicesFor(device: AccessDevice, thing: AccessThing): { value: string; name: string; closes?: boolean }[] {
+export function choicesFor(device: AccessDevice, thing: AccessThing): AccessChoice[] {
   if (device.fixed) {
     return [];
   }
   const guarded = Boolean(device.needed) && ['galaxia', 'field'].includes(thing.id);
-  return (thing.choices ?? []).filter((choice) => !(guarded && choice.closes));
+  const now = reachOf(device, thing.id)?.choice ?? '';
+  return (thing.choices ?? []).filter((choice) => choice.value === now || !(choice.old || (guarded && choice.closes)));
+}
+
+// Whether to show who may open this computer: not where nothing could keep others out.
+export function showsOpenedBy(device: AccessDevice): boolean {
+  const opened = device.openedBy;
+  return Boolean(opened && (opened.setup || opened.guarded || reachOf(device, 'computers')?.choice));
+}
+
+// The computers that could open this one.
+export function otherComputers(devices: AccessDevice[], device: AccessDevice): AccessDevice[] {
+  const from = device.openedBy?.from ?? [];
+  return inOrder(devices.filter((other) => (
+    !other.fixed && other.mac !== device.mac && (['computer', 'ds'].includes(other.kind) || from.includes(other.mac))
+  )));
 }
 
 // Devices that are there now first, then by name.

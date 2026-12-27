@@ -1004,7 +1004,7 @@ func (e *evening) everyProgram() {
 			says(e.here(e.cameras, cameraPort), "/fms.json", e.matchName(), 5*time.Second, "match")())
 	})
 	e.check("the stream program follows the match", says(
-		e.here(e.cameras, streamPort), "/state.json", e.matchName(), 10*time.Second, "fms", "match", "name"))
+		e.here(e.cameras, streamPort), "/state.json", e.matchName(), 10*time.Second, "fms", "match", "match"))
 	e.check("the stops of the driver station's app are linked", e.stopsLinked)
 	e.check("the field app reads and changes the FMS", func() error {
 		page, err := e.admin.get("/api/v1/access")

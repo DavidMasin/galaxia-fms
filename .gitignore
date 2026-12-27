@@ -68,3 +68,5 @@ field-app.token
 # The key releases are signed with. It belongs on its owner's computer only.
 /galaxia-sign
 *galaxia-signing-key*.json
+/galaxia-guard
+/galaxia-guard.exe

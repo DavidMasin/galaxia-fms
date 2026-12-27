@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/guard"
 	"github.com/DavidMasin/galaxia-fms/look"
 	"github.com/DavidMasin/galaxia-fms/update"
 	"go.yaml.in/yaml/v3"
@@ -108,10 +109,22 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("GET /api/match", s.matchHandler)
+	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
+	mux.HandleFunc("GET /api/computers", s.local(s.computersHandler))
+	mux.HandleFunc("POST /api/computers/guard", s.local(s.computersGuardHandler))
+	mux.HandleFunc("POST /api/computers/test", s.local(s.computersTestHandler))
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
-	return sameOrigin(s.addressRules(s.hear(mux)))
+	rules := s.addressRules(s.hear(mux))
+	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
+			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
+			mux.ServeHTTP(w, r)
+			return
+		}
+		rules.ServeHTTP(w, r)
+	}))
 }
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
@@ -930,6 +943,73 @@ func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
+}
+
+// guardReportHandler answers the guard of another computer (package guard), which signs what it says.
+func (s *server) guardReportHandler(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var signed guard.Signed
+	if err := readJson(r, &signed); err != nil {
+		writeError(w, http.StatusBadRequest, "the report does not read")
+		return
+	}
+	address, _, _ := net.SplitHostPort(r.RemoteAddr)
+	answer, err := s.controller.Guard(signed, address)
+	if errors.Is(err, fieldctl.ErrGuardReport) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, answer)
+}
+
+// computersHandler is which computers may open which, by MAC address, and how sure that is.
+func (s *server) computersHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.RefreshComputers(ctx))
+}
+
+// computersGuardHandler lets a guard in, or takes it off the list: {"action": "accept"|"remove", "key": "..."}.
+func (s *server) computersGuardHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ Action, Key string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	change := map[string]func(string) error{"accept": s.controller.LetGuardIn, "remove": s.controller.RemoveGuard}[request.Action]
+	if change == nil {
+		writeError(w, http.StatusBadRequest, "the action is accept or remove")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := change(request.Key); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.computersHandler(w, r)
+}
+
+// computersTestHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}.
+// No from is this computer. It can take half a minute.
+func (s *server) computersTestHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ From, To string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	result, err := s.controller.TestComputers(ctx, fieldctl.NormalizeMac(request.From), fieldctl.NormalizeMac(request.To))
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, result)
 }
 
 func (s *server) networkApplyHandler(w http.ResponseWriter, r *http.Request) {

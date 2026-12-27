@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/guard"
 	"log"
 	"os"
 	"reflect"
@@ -172,6 +173,8 @@ type Controller struct {
 	ipMacs        ipMacCache
 	// Who has signed in on the field network; see access.go.
 	Access *LoginAccess
+	// The computers that keep others out; see computers.go.
+	guards computerGuards
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -190,6 +193,11 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.state.Simulated = simulated
 	controller.health = NewHealth(profile.healthPath(), time.Now())
 	controller.Access = newAccess(controller)
+	controller.guards.probe = guard.Probe
+	if simulated {
+		// The simulated field's addresses may be somebody's real ones.
+		controller.guards.probe = func(context.Context, []string) []guard.Answer { return nil }
+	}
 	return controller
 }
 

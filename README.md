@@ -151,6 +151,7 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   each field device) and what it is waiting for.
   Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
   ([docs/access.md](docs/access.md)).
+  `galaxia-guard` keeps other computers out of the one it is put on, as the map says ([docs/computers.md](docs/computers.md)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.

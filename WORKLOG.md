@@ -3834,3 +3834,17 @@ again a movement that it ended. This needs the devices' new programs (firmware 1
 real boards, and
 the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
 Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
+## 2026-12-27: Which computers can open which
+
+David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
+computer from another inside a VLAN, so the computer that is reached does it: `galaxia-guard` sets its firewall from a rule in the
+field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
+
+The map also tries, from the computer itself, whether one can open another now, and hands the list of who may look at the
+cameras to the camera program through the guard on that computer (`-viewers` stays, and adds to it).
+
+**Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
+always get in, which the guard itself holds. The last list stays when the field app is closed. A guard follows a field once
+the code was confirmed on both sides.
+**Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
+**Not checked:** David's computers, the real field.

@@ -46,6 +46,8 @@ type Web struct {
 	webTickets map[string]webTicket
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
+	// Teams whose names are still to be fetched; see team_info.go.
+	teamInfo teamInfoFetcher
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -131,6 +133,7 @@ func (web *Web) ServeWebInterface(port int) {
 	log.Printf("Serving HTTP requests on port %d", port)
 	web.renewFieldAppToken()
 	go web.announceField(context.Background(), port)
+	web.arena.Do(web.fetchMissingTeamInfo)
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.

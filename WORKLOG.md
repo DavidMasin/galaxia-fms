@@ -3685,3 +3685,12 @@ the FMS is started again. Against the FMS without the fix, each of the three fai
 without that part, found no data race.
 **Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
 **Not checked:** real devices, a real robot, the pages in a browser.
+## 2026-12-26: Adding teams does not wait for the internet
+
+Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
+seconds with slow internet. The numbers are now stored at once and `web/team_info.go` fetches the names afterwards,
+trying again (after 5 seconds, then up to 2 minutes apart) until it works. The page says what it is waiting for and shows
+the names as they come. Teams without a name are looked up again when the FMS starts.
+
+**Decided:** a fetched detail only fills in what is empty, so what somebody typed meanwhile stays. Numbers already in the
+list are skipped instead of stopping the rest. **Refresh Team Data from TBA** still waits and overwrites, as it did.

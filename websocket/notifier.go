@@ -11,11 +11,16 @@ import (
 	"sync"
 )
 
-// Allow the listeners to buffer a small number of notifications to streamline delivery.
-const notifyBufferSize = 5
+// How many messages wait for a listener that is busy. A state is worth only its newest message. An event, such as a
+// change of the score, is sent once, so that far more of them wait than a burst has.
+const (
+	stateBufferSize = 5
+	eventBufferSize = 200
+)
 
 type Notifier struct {
-	messageType     string
+	messageType string
+	// Makes the message of the state that the notifier is about; nil for a notifier of events.
 	messageProducer func() any
 	listeners       map[chan messageEnvelope]struct{} // The map is essentially a set; the value is ignored.
 	mutex           sync.Mutex
@@ -76,14 +81,23 @@ func (notifier *Notifier) notifyListener(listener chan messageEnvelope, message 
 		}
 	}()
 
-	// Do a non-blocking send. This guarantees that sending notifications won't interrupt the main event loop,
-	// at the risk of clients missing some messages if they don't read them all promptly.
+	// Never wait for the listener: that would hold up the main event loop.
 	select {
 	case listener <- message:
-		// The notification was sent and received successfully.
+		return
 	default:
-		log.Printf("Failed to send a '%s' notification due to blocked listener.", notifier.messageType)
 	}
+	if notifier.messageProducer == nil {
+		log.Printf("Failed to send a '%s' notification due to blocked listener.", notifier.messageType)
+		return
+	}
+	// The oldest state makes room for the newest. Without that a client that was busy for a moment would go on showing
+	// an old state until the next change. Only this method sends, under the mutex, so there is room afterwards.
+	select {
+	case <-listener:
+	default:
+	}
+	listener <- message
 }
 
 // Registers and returns a channel that can be read from to receive notification messages. The caller is
@@ -92,7 +106,11 @@ func (notifier *Notifier) listen() chan messageEnvelope {
 	notifier.mutex.Lock()
 	defer notifier.mutex.Unlock()
 
-	listener := make(chan messageEnvelope, notifyBufferSize)
+	size := stateBufferSize
+	if notifier.messageProducer == nil {
+		size = eventBufferSize
+	}
+	listener := make(chan messageEnvelope, size)
 	notifier.listeners[listener] = struct{}{}
 	return listener
 }

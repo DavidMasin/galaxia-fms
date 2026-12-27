@@ -15,6 +15,8 @@ UI for configuring event settings.
   {{end}}
   <div class="col-lg-8">
     <div class="card card-body bg-body-tertiary">
+      {{/* The publishing buttons stand inside the settings' form, and must not save it. */}}
+      <form id="publishForm" method="POST"></form>
       <form id="settingsForm" method="POST" action="/setup/settings">
         <input type="hidden" id="activeSettingsTab" name="activeSettingsTab" value="{{.ActiveSettingsTab}}">
         <ul class="nav nav-underline mb-3" id="settingsTabs" role="tablist">
@@ -667,18 +669,23 @@ UI for configuring event settings.
               {{if .TbaPublishingEnabled}}
               <legend>Publishing Operations</legend>
               <div>
-                <a href="/setup/settings/publish_teams" class="btn btn-primary">Publish Teams</a>
+                <button type="submit" form="publishForm" formaction="/setup/settings/publish_teams"
+                  class="btn btn-primary">Publish Teams</button>
               </div>
               <div class="mt-2">
-                <a href="/setup/settings/publish_matches" class="btn btn-primary">Publish Schedule/Results</a></div>
+                <button type="submit" form="publishForm" formaction="/setup/settings/publish_matches"
+                  class="btn btn-primary">Publish Schedule/Results</button></div>
               <div class="mt-2">
-                <a href="/setup/settings/publish_rankings" class="btn btn-primary">Publish Standings</a>
+                <button type="submit" form="publishForm" formaction="/setup/settings/publish_rankings"
+                  class="btn btn-primary">Publish Standings</button>
               </div>
               <div class="mt-2">
-                <a href="/setup/settings/publish_alliances" class="btn btn-primary">Publish Alliances</a>
+                <button type="submit" form="publishForm" formaction="/setup/settings/publish_alliances"
+                  class="btn btn-primary">Publish Alliances</button>
               </div>
               <div class="mt-2">
-                <a href="/setup/settings/publish_awards" class="btn btn-primary">Publish Awards</a>
+                <button type="submit" form="publishForm" formaction="/setup/settings/publish_awards"
+                  class="btn btn-primary">Publish Awards</button>
               </div>
               {{end}}
             </div>

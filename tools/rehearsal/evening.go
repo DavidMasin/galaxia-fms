@@ -213,6 +213,16 @@ func says(who *phone, path string, want any, timeout time.Duration, place ...str
 	}
 }
 
+func (e *evening) signIn(username string) (*phone, error) {
+	answer, err := e.nobody.post("/api/v1/auth/login", object{
+		"username": username, "password": "a-long-password", "device": "Rehearsal",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &phone{fms: e.fms, who: username, from: e.laptop, token: fmt.Sprint(answer["token"])}, nil
+}
+
 func (e *evening) switchOn() {
 	e.begin("Every program on a computer of its own")
 	e.must("the field radio answers", func() error {
@@ -240,13 +250,11 @@ func (e *evening) switchOn() {
 			}); err != nil {
 				return fmt.Errorf("%s: %w", role, err)
 			}
-			answer, err := e.nobody.post("/api/v1/auth/login", object{
-				"username": role, "password": "a-long-password", "device": "Rehearsal",
-			})
+			account, err := e.signIn(role)
 			if err != nil {
 				return fmt.Errorf("%s: %w", role, err)
 			}
-			*to = &phone{fms: e.fms, who: role, from: e.laptop, token: fmt.Sprint(answer["token"])}
+			*to = account
 		}
 		return nil
 	})
@@ -1043,8 +1051,50 @@ func (e *evening) everyProgram() {
 		}
 		return nil
 	})
+	e.check("an account that was made for a while ends by itself, with what it had open", e.accountEnds)
+	e.check("with watching closed to who does not sign in, the stream program still hears the FMS", func() error {
+		if _, err := e.admin.send("PATCH", "/api/v1/field", object{"openReading": false}); err != nil {
+			return err
+		}
+		return errors.Join(
+			refuses(401, "", func() (object, error) { return e.nobody.get("/api/v1/match") })(),
+			// It notices the closed connection first.
+			stays(2*time.Second, func() error { return nil })(),
+			says(e.here(e.cameras, streamPort), "/state.json", true, 15*time.Second, "fms", "connected")(),
+			says(e.here(e.cameras, streamPort), "/state.json", e.matchName(), 10*time.Second, "fms", "match", "match")(),
+		)
+	})
 	e.check("the button at the desk is linked", func() error { return e.boardIs("ready") })
 	e.check("a browser that signed in works, but not for a page of another site", e.browser)
+}
+
+// accountEnds makes an account with a few seconds to live. The FMS looks for ended ones every ten seconds.
+func (e *evening) accountEnds() error {
+	const lives = 3 * time.Second
+	if _, err := e.admin.post("/api/v1/accounts", object{
+		"username": "guest", "password": "a-long-password", "name": "Guest", "role": "scorer",
+		"ends": time.Now().Add(lives).Format(time.RFC3339Nano),
+	}); err != nil {
+		return err
+	}
+	guest, err := e.signIn("guest")
+	if err != nil {
+		return err
+	}
+	closed, end, err := guest.listen("/api/v1/app/live", func(string, json.RawMessage) {})
+	if err != nil {
+		return err
+	}
+	defer end()
+	select {
+	case <-closed:
+	case <-time.After(lives + 12*time.Second):
+		return errors.New("what it had open stays open")
+	}
+	if _, err = e.signIn("guest"); err == nil {
+		return errors.New("it can sign in again")
+	}
+	return refuses(401, "", func() (object, error) { return guest.get("/api/v1/match") })()
 }
 
 // matchName is what people call the match on the field.

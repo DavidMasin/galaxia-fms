@@ -6,12 +6,14 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"go.etcd.io/bbolt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -67,13 +69,21 @@ type Database struct {
 	webhookDeliveryTable *table[WebhookDelivery]
 	snapshotMutex        sync.Mutex
 	snapshotGames        map[string]*gamedef.Game // Parsed game snapshots by hash.
+	latestResultsMutex   sync.Mutex
+	latestResults        map[int]latestResult // The last result of each match by match id, nil until read.
 }
 
-// Opens the Bolt database at the given path, creating it if it doesn't exist.
+// ErrDamagedDatabase is what errors.Is finds in the error of opening a file that is no database, or no longer one.
+var ErrDamagedDatabase = errors.New("the database is damaged")
+
+// OpenDatabase opens the Bolt database at the given path, creating it if it doesn't exist.
 func OpenDatabase(filename string) (*Database, error) {
 	database := Database{Path: filename, snapshotGames: make(map[string]*gamedef.Game)}
-	var err error
-	database.bolt, err = bbolt.Open(database.Path, 0644, &bbolt.Options{NoSync: true, Timeout: time.Second})
+	err := openWholeFile(filename, func(options *bbolt.Options) (err error) {
+		options.NoSync = true
+		database.bolt, err = bbolt.Open(filename, 0644, options)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +177,42 @@ func OpenDatabase(filename string) (*Database, error) {
 	return &database, nil
 }
 
+// openWholeFile calls open for a database file after reading through it, and turns what Bolt does on a file whose pages
+// make no sense, which is to panic, into an error. A power cut can leave such a file. It is read before it is opened for
+// writing because it can then be closed again, and so be replaced, whatever is found in it.
+func openWholeFile(filename string, open func(options *bbolt.Options) error) (err error) {
+	defer func(previous bool) {
+		debug.SetPanicOnFault(previous)
+		if damage := recover(); damage != nil {
+			err = fmt.Errorf("%w: %s: %v", ErrDamagedDatabase, filename, damage)
+		} else if errors.Is(err, bbolt.ErrInvalid) || errors.Is(err, bbolt.ErrChecksum) ||
+			errors.Is(err, bbolt.ErrVersionMismatch) {
+			err = fmt.Errorf("%w: %s: %v", ErrDamagedDatabase, filename, err)
+		}
+	}(debug.SetPanicOnFault(true)) // Reading past the end of a file that was cut short is a fault.
+
+	if info, statErr := os.Stat(filename); statErr == nil && info.Size() > 0 {
+		if err = readThrough(filename); err != nil {
+			return err
+		}
+	}
+	return open(&bbolt.Options{Timeout: time.Second})
+}
+
+// readThrough visits every record of a database file.
+func readThrough(filename string) error {
+	bolt, err := bbolt.Open(filename, 0644, &bbolt.Options{ReadOnly: true, Timeout: time.Second})
+	if err != nil {
+		return err
+	}
+	defer bolt.Close()
+	return bolt.View(func(tx *bbolt.Tx) error {
+		return tx.ForEach(func(_ []byte, bucket *bbolt.Bucket) error {
+			return bucket.ForEach(func(_, _ []byte) error { return nil })
+		})
+	})
+}
+
 func (database *Database) Close() error {
 	return database.bolt.Close()
 }
@@ -181,7 +227,7 @@ func (database *Database) Backup(eventName, reason string) (string, error) {
 	filename := fmt.Sprintf(
 		"%s/%s_%s_%s.db",
 		backupsPath,
-		strings.Replace(eventName, " ", "_", -1),
+		strings.Map(fileNameRune, eventName),
 		time.Now().Format("20060102150405"),
 		reason,
 	)
@@ -191,12 +237,40 @@ func (database *Database) Backup(eventName, reason string) (string, error) {
 		return "", err
 	}
 
+	// The database itself is written without waiting for the disk, so the copy is what is left after a power cut.
 	err = database.WriteBackup(dest)
-	closeErr := dest.Close()
-	if err != nil {
-		return "", err
+	if err == nil {
+		err = dest.Sync()
 	}
-	return filename, closeErr
+	err = errors.Join(err, dest.Close())
+	if err != nil {
+		// Half a copy, as a full disk leaves, looks like a whole one in the folder.
+		return "", errors.Join(err, os.Remove(filename))
+	}
+	return filename, nil
+}
+
+// NewestBackup returns the path of the copy that Backup made last, or "" if there is none.
+func NewestBackup() string {
+	paths, err := filepath.Glob(DataPath(backupsDir, "*.db"))
+	if err != nil {
+		return ""
+	}
+	newest, newestTime := "", time.Time{}
+	for _, path := range paths {
+		if info, err := os.Stat(path); err == nil && info.ModTime().After(newestTime) {
+			newest, newestTime = path, info.ModTime()
+		}
+	}
+	return newest
+}
+
+// fileNameRune replaces what cannot be in the name of a file, here or on Windows. An event may be called "Finals 27/12".
+func fileNameRune(r rune) rune {
+	if r == ' ' || r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
+		return '_'
+	}
+	return r
 }
 
 // Takes a snapshot of Bolt database and writes it to the given writer.

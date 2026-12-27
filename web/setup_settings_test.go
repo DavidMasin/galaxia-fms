@@ -524,6 +524,11 @@ func TestSetupSettingsBackupRestoreDb(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Could not read uploaded database backup file")
 	assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
 
+	half := bytes.NewBuffer(bytes.Clone(backupBody.Bytes()[:backupBody.Len()/2]))
+	recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", half)
+	assert.Contains(t, recorder.Body.String(), "Could not read uploaded database backup file")
+	assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
+
 	// Check restoring with the backup retrieved before.
 	recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", backupBody)
 	assert.Equal(t, "Chezy Champs", web.arena.EventSettings.Name)

@@ -3796,3 +3796,11 @@ any other website, open on a computer the FMS lets in without a sign-in, could p
 
 **Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
 **Checked** by tests of every such route. **Not checked:** the real field.
+## 2026-12-27: Faults found by trying to break it
+
+Whole evenings, full disks, damaged files, a lost network, large events and nonsense sent to every page. The two that
+touch stops: a stop reached the robots with the next regular packet, up to half a second later, and reading the
+results of a long event held the arena loop for seconds. **For later:** work that grows with the event does not belong
+under the arena's lock (`web/arena_lock.go`); `The arena was held` in the log names who did it.
+
+**Checked** with the rehearsal, simulated driver stations and boards. **Not checked:** the real field, Windows.

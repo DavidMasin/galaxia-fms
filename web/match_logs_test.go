@@ -84,3 +84,16 @@ func TestGetMatchLogFromRequestParsesLegacyAndNewColumns(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchLogOfAnEmptyStationIsNotFound(t *testing.T) {
+	web := setupTestWeb(t)
+	match := &model.Match{Type: model.Qualification, ShortName: "Q1", Red1: 254}
+	assert.Nil(t, web.arena.Database.CreateMatch(match))
+
+	page := "/match_logs/" + strconv.Itoa(match.Id)
+	assert.Equal(t, 200, web.getHttpResponse(page+"/R1/log").Code)
+	recorder := web.getHttpResponse(page + "/R2/log")
+	assert.Equal(t, 404, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), "No team played in that station")
+	assert.Equal(t, 404, web.getHttpResponse("/match_logs/999/R1/log").Code)
+}

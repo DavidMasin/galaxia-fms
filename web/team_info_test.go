@@ -84,7 +84,8 @@ func TestAddTeamsWithoutInternet(t *testing.T) {
 
 func TestAddTeamsWithSlowInternet(t *testing.T) {
 	web := setupTestWeb(t)
-	asked, release := make(chan struct{}, 100), make(chan struct{})
+	asked := make(chan struct{}, 10)
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked <- struct{}{}
 		<-release
@@ -98,11 +99,11 @@ func TestAddTeamsWithSlowInternet(t *testing.T) {
 	assert.Equal(t, 303, recorder.Code)
 	recorder = web.getHttpResponse("/setup/teams")
 	assert.Contains(t, recorder.Body.String(), "Fetching the names of 1 team from")
-	// Deleted before the question is on its way, the team would not be asked about at all.
+	// Deleted before it is asked about, the team would be given up without an attempt.
 	select {
 	case <-asked:
 	case <-time.After(5 * time.Second):
-		t.Error("nobody asked for the team's details")
+		t.Fatal("The Blue Alliance was not asked about the team")
 	}
 	recorder = web.postHttpResponse("/setup/teams/254/delete", "")
 	assert.Equal(t, 303, recorder.Code)

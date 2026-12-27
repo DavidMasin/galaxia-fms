@@ -980,6 +980,24 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
   }
 }
 
+/* The rows of a match log have 18 columns: they move in a window of their own, with the header and the time in sight. */
+@media (max-width: 1199.98px) {
+  .log-rows {
+    max-height: 80vh;
+    overflow: auto;
+  }
+  .log-rows thead {
+    z-index: 1;
+  }
+  .log-rows th {
+    background-color: var(--gx-bg);
+  }
+  .log-rows tr > :first-child {
+    position: sticky;
+    left: 0;
+  }
+}
+
 /* The smallest phones: the other tables fit when their cells stand closer. */
 @media (max-width: 359.98px) {
   .page .table > :not(caption) > tr > * {

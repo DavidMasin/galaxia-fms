@@ -3791,8 +3791,9 @@ Windows with a real release, as there is none with the packages yet.
 ## 2026-12-27: The FMS pages fit a phone
 
 Every page made from `base.html`, the panels and the displays were opened at 390 pixels with a full event. Match
-review, editing a result, a team's logs, Teams and Displays reached past the side. Their rows are now small blocks on
-a phone, by CSS at the end of `static/css/galaxia.css`; only the two match log templates changed. Fields no longer
+review, editing a result, the match logs, Teams and Displays reached past the side. Their rows are now small blocks on
+a phone, by CSS at the end of `static/css/galaxia.css`; only the three match log templates changed. The rows of one
+log, 18 columns, move in a window of their own instead. Fields no longer
 make an iPhone enlarge the page. A new wide table takes `.table-stack` (see the top of that file).
 
 **Decided:** where another pull request of the night changes the template, the CSS finds the table by its links

@@ -3807,3 +3807,14 @@ Single permissions can be taken from an account, but never watching or stopping.
 mode without signing in is not newly given to a device. What cannot be blocked is called "Not blocked".
 **Checked** in a browser at computer and phone width against the simulated field, with a played guard.
 **Not checked:** the real field, its switch and its computers.
+
+## 2026-12-27: Which computers can open which
+
+David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
+computer from another inside a VLAN, so the computer that is reached does it: `galaxia-guard` sets its firewall from a rule in the
+field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
+
+**Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
+always get in. The last list stays when the field app is closed.
+**Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
+**Not checked:** David's computers, the real field.

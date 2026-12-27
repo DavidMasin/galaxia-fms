@@ -3653,3 +3653,20 @@ package is `backup`; `fieldctl/backup.go` has the field app's part.
 **Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
 the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
 real field, Windows, a real switch or radio after a restore, and phones joining again.
+## 2026-12-26, night: Each camera computer has a key
+
+Until now the receiver took `/picture`, `/video` and `/computer` from every private address: any device on the field's
+network could send pictures under a camera's name while the real one's computer was off, or under a new name at any time. Now
+each computer signs what it sends with a key of its own (Ed25519, `camera/keys.go`), and a person lets it in once on the cameras page.
+
+**Decided, for David to confirm:** a key for each computer and not one shared key, so that one can be taken back without
+touching the others and no secret has to be typed or sent. A person presses *Let it in*, as a computer that lets itself in would let a
+stranger in too. Cameras from before go on without a key until their computer is let in with one; also those of the first
+program, which left only its `status.json`.
+**No clocks:** a Raspberry Pi can start with a wrong one, so what is signed has a word of the receiver's in it that changes
+every five minutes, and a number that counts once.
+**Left:** a video is signed at its start only. Pictures still travel unencrypted.
+
+**Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
+receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
+**Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.

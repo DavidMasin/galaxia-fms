@@ -89,6 +89,9 @@
 
   <h2>Where the pictures go</h2>
   <p id="target"></p>
+  <p id="waiting" hidden><b>One step is left.</b> On the driver station PC, open the cameras page and press <b>Let it in</b>.
+    This computer's code there is <b class="code"></b>.</p>
+  <p id="code" class="quiet" hidden>This computer's code, if the driver station PC asks: <span class="code"></span></p>
   <div id="found" class="row"></div>
   <label class="check"><input type="checkbox" id="receive">
     <span>This is the driver station PC, which gets the pictures of all cameras. Windows asks for
@@ -243,6 +246,9 @@ function show() {
   const target = $("target"), there = state.reached ? "" : " It does not answer now; this keeps trying.";
   target.textContent = "";
   $("found").textContent = "";
+  $("waiting").hidden = !state.waiting;
+  $("code").hidden = state.waiting || state.receive;
+  for (const code of document.querySelectorAll(".code")) code.textContent = state.code;
   if (state.receive) {
     target.append("To this computer. ", element("a", {href: "http://localhost:8791", textContent: "See all cameras"}));
   } else if ((state.to || []).length) {

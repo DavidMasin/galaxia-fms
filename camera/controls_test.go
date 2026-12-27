@@ -107,6 +107,7 @@ func TestLock(t *testing.T) {
 func TestLockFromTheReceiver(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "a")
 	report := Report{ID: "pc", Name: "FIELD", Cameras: []ReportCamera{{Name: "a", Kind: KindUSB, CanLock: true, Locked: true,
 		SenderState: SenderState{State: StateLive, Since: time.Now()}}}}
 	sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", report)

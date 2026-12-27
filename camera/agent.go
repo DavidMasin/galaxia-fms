@@ -57,6 +57,8 @@ type Agent struct {
 
 	mutex    sync.Mutex
 	settings Settings
+	key      *ComputerKey
+	waiting  time.Time // When a receiver last said that nobody has let this computer in.
 	devices  []Device
 	listed   time.Time
 	mark     string
@@ -92,6 +94,9 @@ func NewAgent(ffmpeg, folder string) (*Agent, error) {
 	agent.listing = func() []Device { return Devices(ffmpeg) }
 	settings, err := LoadSettings(agent.settingsPath())
 	if err != nil {
+		return nil, err
+	}
+	if agent.key, err = newComputerKey(settings.ID, settings.Key); err != nil {
 		return nil, err
 	}
 	agent.settings = settings
@@ -334,7 +339,7 @@ func (agent *Agent) reconcile(ctx context.Context) {
 			continue
 		}
 		sender := &Sender{Name: name, Servers: servers, FFmpeg: agent.FFmpeg, Rate: agent.settings.Rate,
-			Source: source, Began: func() { agent.began(name) }}
+			Source: source, Key: agent.key, Began: func() { agent.began(name) }}
 		sender.setState(StateStarting, "")
 		cameraContext, cancel := context.WithCancel(ctx)
 		one := &runningCamera{sender: sender, cancel: cancel, done: make(chan struct{}), servers: servers}
@@ -376,6 +381,9 @@ func (agent *Agent) state(camera CameraSettings) SenderState {
 		if strings.Contains(state.Refused, nameTaken) {
 			state.State = StateError
 			state.Problem = "A camera on another computer is also called " + camera.Name + ". Give one of them another name."
+		} else if strings.Contains(state.Refused, notLetIn) {
+			state.State = StateError
+			state.Problem = "The driver station PC has not let this computer in yet. Open the cameras page there and press Let it in."
 		} else if state.Refused != "" {
 			state.State, state.Problem = StateError, "The driver station PC does not answer."
 		}
@@ -440,7 +448,12 @@ func (agent *Agent) keepReporting(ctx context.Context) {
 		var sending sync.WaitGroup
 		for _, server := range servers {
 			sending.Go(func() {
-				commands, err := sendReport(ctx, client, server, report)
+				commands, err := sendReport(ctx, client, server, report, agent.key)
+				if errors.Is(err, errNotLetIn) {
+					agent.mutex.Lock()
+					agent.reached, agent.waiting = time.Now(), time.Now()
+					agent.mutex.Unlock()
+				}
 				if err != nil {
 					return
 				}
@@ -463,20 +476,27 @@ func (agent *Agent) keepReporting(ctx context.Context) {
 	}
 }
 
-func sendReport(ctx context.Context, client *http.Client, server string, report []byte) ([]Command, error) {
+var errNotLetIn = errors.New(notLetIn)
+
+func sendReport(ctx context.Context, client *http.Client, server string, report []byte, key *ComputerKey) ([]Command, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+server+"/computer",
 		bytes.NewReader(report))
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := client.Do(request)
+	response, err := key.post(client, request, report)
 	if err != nil {
 		return nil, err
 	}
 	defer response.Body.Close()
 	var answer struct {
 		Commands []Command `json:"commands"`
+	}
+	if response.StatusCode == http.StatusForbidden {
+		if text, _ := io.ReadAll(io.LimitReader(response.Body, 300)); strings.Contains(string(text), notLetIn) {
+			return nil, errNotLetIn
+		}
 	}
 	if response.StatusCode != http.StatusOK {
 		// A receiver from before there were reports is there all the same.

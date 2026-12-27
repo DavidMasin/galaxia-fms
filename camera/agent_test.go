@@ -108,6 +108,7 @@ func TestMovedCameraIsToBeChecked(t *testing.T) {
 	folder := t.TempDir()
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "a")
 	report := func(id string, movedAt time.Time) string {
 		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: id, Name: "FIELD",
 			Cameras: []ReportCamera{{Name: "a", MovedAt: movedAt, SenderState: SenderState{State: StateLive}}}})
@@ -133,12 +134,14 @@ func TestFirstReportOfAKnownCamera(t *testing.T) {
 	folder := t.TempDir()
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "field-pc")
 	request(receiver, "POST", "/picture?name=field-pc", "10.0.100.5", "x", testPicture(t, 320))
 	receiver.status()
 	receiver, err = NewReceiver(folder)
 	assert.Nil(t, err)
+	from := map[string]string{"new": "10.0.100.5", "other": "127.0.0.1"} // This computer itself needs no key.
 	for _, id := range []string{"new", "new", "other"} {
-		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: id, Name: "FIELD",
+		sendJSON(t, receiver, "POST", "/computer", from[id], "x", Report{ID: id, Name: "FIELD",
 			Cameras: []ReportCamera{{Name: "field-pc", SenderState: SenderState{State: StateLive}}}})
 		if id == "new" {
 			assert.Empty(t, receiver.status().Cameras[0].Check)
@@ -314,6 +317,7 @@ func TestReportsAndChanges(t *testing.T) {
 	folder := t.TempDir()
 	receiver, err := NewReceiver(folder)
 	assert.Nil(t, err)
+	setUpBefore(receiver, "left", "right")
 	now := time.Now()
 	receiver.now = func() time.Time { return now }
 	report := func(names ...string) []Command {
@@ -465,6 +469,7 @@ func TestFirewallPermissionRefused(t *testing.T) {
 func TestNetworkUse(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "a")
 	picture := testPicture(t, 320)
 	for range 20 {
 		request(receiver, "POST", "/picture?name=a", "10.0.100.5", "x", picture)
@@ -481,7 +486,7 @@ func TestOlderProgramIsSaid(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
 	problem := func(version string) string {
-		sendJSON(t, receiver, "POST", "/computer", "10.0.100.5", "x", Report{ID: "pc", Name: "FIELD", Version: version})
+		sendJSON(t, receiver, "POST", "/computer", "127.0.0.1", "x", Report{ID: "pc", Name: "FIELD", Version: version})
 		return receiver.status().Computers[0].Problem
 	}
 	receiver.version = "2026-12-26T10:00:00Z"
@@ -542,6 +547,7 @@ func isFile(path string) bool {
 func TestACameraStaysItsComputers(t *testing.T) {
 	receiver, err := NewReceiver(t.TempDir())
 	assert.Nil(t, err)
+	setUpBefore(receiver, "a")
 	now := time.Now()
 	receiver.now = func() time.Time { return now }
 	report := Report{ID: "pc", Name: "FIELD", Cameras: []ReportCamera{{Name: "a", Kind: KindUSB,

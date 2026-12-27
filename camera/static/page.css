@@ -4,11 +4,11 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
-  display: grid; grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
+  display: grid; grid-template-rows: auto auto auto auto auto auto auto minmax(0, 1fr) auto; background: var(--bg); color: var(--text);
   font: 15px/1.45 var(--font);
 }
 galaxia-bar { grid-row: 1; } body > header { grid-row: 2; } #not-stopped { grid-row: 3; } #notice { grid-row: 4; }
-#problems { grid-row: 5; } #marking, #aiming { grid-row: 6; } main { grid-row: 7; } footer { grid-row: 8; }
+#asking { grid-row: 5; } #problems { grid-row: 6; } #marking, #aiming { grid-row: 7; } main { grid-row: 8; } footer { grid-row: 9; }
 h1 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 h2 { font-size: 17px; margin: 0 0 6px; }
 p { margin: 0; }
@@ -45,6 +45,9 @@ nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--
 #match { flex-wrap: wrap; row-gap: 2px; } #match .robot b { font-size: inherit; }
 #match .robot { font-size: 13px; color: var(--muted); } #match .robot.good { color: var(--green); } #match .robot.bad { color: var(--red); }
 #match .side { border-bottom: 3px solid var(--side); padding: 0 4px; }
+#asking { background: var(--panel-2); border-bottom: 1px solid var(--line); } #asking div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; }
+#asking p { flex: 1 1 340px; }
+#asking output { font-size: 26px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 #not-stopped { background: var(--stop); color: #fff; padding: 14px 16px; font-size: 20px; }
 #not-stopped button { background: var(--ink); border-color: #fff; font-size: 16px; margin-left: 8px; }
 #notice { background: var(--panel-2); border-bottom: 2px solid var(--red); padding: 10px 16px; font-weight: 500; }

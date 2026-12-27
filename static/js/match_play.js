@@ -122,7 +122,26 @@ const startMatch = function () {
 
 // Sends a websocket message to abort the match.
 const abortMatch = function () {
-  websocket.send("abortMatch");
+  abortPress.press();
+};
+
+// An Abort that has not taken effect yet, and whether the next status is the first one of a new connection.
+const abortPress = AbortPress.create(() => websocket.send("abortMatch"), Date.now);
+let isNewConnection = true;
+
+// Whether something runs that Abort ends.
+const isAbortable = function () {
+  return lastArenaStatus !== null &&
+    ["COUNTDOWN", "IN_MATCH", "TIMEOUT_ACTIVE"].includes(matchStates[lastArenaStatus.MatchState]);
+};
+
+// Returns after how many silent seconds the connection is given up. While a match runs the clock comes every second,
+// and an Abort is answered at once.
+const quietLimitSec = function () {
+  if (abortPress.isWaiting()) {
+    return 1;
+  }
+  return lastArenaStatus !== null && matchStates[lastArenaStatus.MatchState] === "IN_MATCH" ? 4 : Infinity;
 };
 
 // Sends a websocket message to signal to the volunteers that they may enter the field.
@@ -327,6 +346,8 @@ const updateStationCheck = function (station, check, isPreMatch) {
 // Handles a websocket message to update the team connection status.
 const handleArenaStatus = function (data) {
   lastArenaStatus = data;
+  abortPress.status(isAbortable(), isNewConnection);
+  isNewConnection = false;
   const isPreMatch = matchStates[data.MatchState] === "PRE_MATCH";
   // The field app turns driver station control on and off while this page is open.
   $("#driverStationsInControl").toggleClass("d-none", !data.DriverStationsInControl);
@@ -763,6 +784,14 @@ $(function () {
     },
     scoringStatus: function (event) {
       handleScoringStatus(event.data);
+    },
+  }, {
+    open: function () { isNewConnection = true; },
+    quietLimitSec: quietLimitSec,
+    lostText: function () {
+      return abortPress.isWaiting() ? "ABORT HAS NOT REACHED GALAXIA. It is sent as soon as the connection is back. " +
+        "If a robot has to stop now, use an emergency stop." :
+        "Lost the connection to Galaxia; reconnecting. Of what is pressed on this page only Abort is sent later.";
     },
   });
 });

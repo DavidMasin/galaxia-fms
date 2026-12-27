@@ -47,6 +47,9 @@ is never started or stopped late. Anything else pressed meanwhile, such as a car
 A tablet that had committed, or a line referee who was done, is still so when it comes back, and it counts as one tablet
 all the time. Reloading the page forgets what was kept.
 
+**Abort** on Match Play is also kept, for 30 seconds, and sent as soon as the connection is back while the match still
+runs. Until then a red bar says that it has not reached Galaxia: use an emergency stop if a robot has to stop now.
+
 ## Putting something right
 
 - Pressing **Load** after a match whose result is not committed asks first, since that result would be gone for good.

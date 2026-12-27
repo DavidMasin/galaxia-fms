@@ -58,7 +58,6 @@ type evening struct {
 	button *board // The field stop, at the desk.
 	key    string // The driver station app's.
 
-	back time.Time // When the FMS was there again after it went down.
 }
 
 // errNoNetwork says that this computer cannot have others inside it.
@@ -456,6 +455,7 @@ func (e *evening) stationAt() (object, error) {
 
 func (e *evening) letIn() {
 	e.begin("The driver station is let in by its key")
+	var code string
 	e.must("its app asks, and both computers show the same code", func() error {
 		return within(10*time.Second, func() error {
 			there, err := e.stationAt()
@@ -466,7 +466,7 @@ func (e *evening) letIn() {
 			if err != nil {
 				return err
 			}
-			e.key = fmt.Sprint(there["key"])
+			e.key, code = fmt.Sprint(there["key"]), fmt.Sprint(there["code"])
 			if there["state"] != "asking" || at(here, "key", "state") != "asking" || there["code"] == "" ||
 				there["code"] != at(here, "key", "code") {
 				return fmt.Errorf("the field has %v and %v, the driver station %v", there["state"], there["code"], here["key"])
@@ -476,7 +476,8 @@ func (e *evening) letIn() {
 	})
 	e.check("until then it cannot change the field", func() error {
 		return errors.Join(
-			refuses(502, "let this computer in first", func() (object, error) { return e.changeMode("fms-ds") })(),
+			// What it is told to do has the code to look for there.
+			refuses(502, "with the code "+code, func() (object, error) { return e.changeMode("fms-ds") })(),
 			e.inControl(false),
 		)
 	})
@@ -686,7 +687,11 @@ func (e *evening) powerCut() {
 		e.fms.kill()
 		return e.fms.start()
 	})
-	e.back = time.Now()
+	back := time.Now()
+	// The FMS forgets what computers may do when it goes down; the field app sees that and says it again.
+	e.check("the computer that was kept out before is soon kept out again", func() error {
+		return within(15*time.Second, refuses(403, "not let into Galaxia", e.reads))
+	})
 	e.check("nobody can change anything without a sign-in", func() error {
 		return errors.Join(
 			refuses(401, "", func() (object, error) { return e.nobody.post("/api/v1/match/start", object{}) })(),
@@ -697,7 +702,7 @@ func (e *evening) powerCut() {
 		return errors.Join(
 			within(15*time.Second, func() error { return e.boardIs("ready") }),
 			says(e.atStation(), "/api/panel", "fms", 15*time.Second, "panel", "route")(),
-			e.camerasReport(e.back),
+			e.camerasReport(back),
 			says(e.here(e.cameras, streamPort), "/state.json", true, 15*time.Second, "fms", "connected")(),
 		)
 	})
@@ -1092,10 +1097,6 @@ func (e *evening) browser() error {
 
 func (e *evening) afterwards() {
 	e.begin("Afterwards")
-	// The FMS forgets what computers may do when it goes down, and the field app says it again every minute.
-	e.check("the computer that was kept out before the FMS went down is kept out again", func() error {
-		return within(time.Until(e.back.Add(75*time.Second)), refuses(403, "not let into Galaxia", e.reads))
-	})
 	e.check("the activity log names who changed what computers can reach, and who took the right away", func() error {
 		log, err := e.admin.get("/api/v1/audit?limit=500")
 		if err != nil {

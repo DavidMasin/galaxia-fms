@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/secrets"
 	"log"
 	"net"
@@ -227,6 +228,23 @@ func crossSiteGuard(next http.Handler) http.Handler {
 		}
 		log.Printf("Refused %s %s: a page of %q asked for it", r.Method, r.URL.Path, r.Header.Get("Origin"))
 		writeJsonError(w, http.StatusForbidden, "requests from other sites' pages are refused")
+	})
+}
+
+// hostGuard refuses pages of a website whose name was made to lead to this computer (DNS rebinding): to the browser they
+// are the FMS's own, so crossSiteGuard cannot tell. What brings a token of its own cannot be such a page's doing.
+func hostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		device := r.URL.Path == "/api/v1/devices/ws" || strings.HasPrefix(r.URL.Path, "/api/v1/devices/") &&
+			strings.HasSuffix(r.URL.Path, "/out")
+		if !network.IsWebsiteName(r.Host) || r.Header.Get("Authorization") != "" || device ||
+			isStopOrInput(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		log.Printf("Refused %s %s: %q is not a name of this field", r.Method, r.URL.Path, r.Host)
+		writeJsonError(w, http.StatusMisdirectedRequest, "open Galaxia by its address, such as http://10.0.100.5:8080, or "+
+			"as galaxiafms.local: "+r.Host+" is not a name of this field")
 	})
 }
 

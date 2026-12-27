@@ -106,3 +106,36 @@ func TestAddressNeverManagesAccounts(t *testing.T) {
 	assert.Empty(t, tokens)
 	assert.Empty(t, web.arena.EventSettings.AdminPassword)
 }
+
+// A website can let its name lead to this computer after its page has loaded, and is then of the same origin.
+func TestHostGuard(t *testing.T) {
+	web := setupTestWeb(t)
+	refused := func(method, host, path string, headers map[string]string) bool {
+		recorder := web.requestFrom(method, "http://"+host+path, "127.0.0.1", "{}", headers)
+		return recorder.Code == http.StatusMisdirectedRequest
+	}
+	own := map[string]string{"Origin": "http://evil.example:8080", "Sec-Fetch-Site": "same-origin"}
+	assert.True(t, refused("POST", "evil.example:8080", "/api/v1/match/start", own))
+	assert.True(t, refused("GET", "evil.example:8080", "/setup/settings", nil))
+	assert.True(t, refused("GET", "evil.example:8080", "/match_play/websocket", own))
+
+	// How the field's own programs, pages, devices and the phone come: by an address, or a name of the field.
+	for _, host := range []string{
+		"localhost:8080", "127.0.0.1:8080", "10.0.100.5:8080", "10.0.100.5:8443", "galaxiafms.local:8080",
+		"galaxiafms.internal:8080", "field-pc:8080", "field-pc.tail1234.ts.net:8080",
+	} {
+		for _, path := range []string{
+			"/", "/api/v1/field", "/api/v1/match", "/setup/field/clients", "/displays/audience", "/setup/settings",
+		} {
+			assert.False(t, refused("GET", host, path, nil), "%s %s", host, path)
+		}
+		assert.False(t, refused("POST", host, "/api/v1/cameras", map[string]string{"User-Agent": cameraUserAgent}), host)
+	}
+	// A stop, a device and a token are never held up by a name.
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/stop", nil))
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/devices/pad/in/stop", nil))
+	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/ws", nil))
+	assert.False(t, refused("GET", "evil.example:8080", "/api/v1/devices/pad/out", nil))
+	assert.False(t, refused("POST", "evil.example:8080", "/api/v1/match/start",
+		map[string]string{"Authorization": "Bearer gfms_x"}))
+}

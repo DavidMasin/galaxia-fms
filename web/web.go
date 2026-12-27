@@ -194,7 +194,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.addressGuard(crossSiteGuard(web.newRoutes()))
+	return hostGuard(web.addressGuard(crossSiteGuard(web.newRoutes())))
 }
 
 // newRoutes registers every route of the server.

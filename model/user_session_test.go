@@ -68,3 +68,15 @@ func TestForgetAccounts(t *testing.T) {
 	assert.Equal(t, "Event", settings.Name)
 	assert.Empty(t, settings.AdminPassword)
 }
+
+func TestBrowserSessionInUseDoesNotExpire(t *testing.T) {
+	now, day := time.Now(), 24*time.Hour
+	session := UserSession{CreatedAt: now.Add(-100 * day), LastSeenAt: now.Add(-29 * day)}
+	assert.False(t, session.Expired(now))
+	session.LastSeenAt = now.Add(-31 * day)
+	assert.True(t, session.Expired(now))
+	// A record without a last use counts from when it was made, and a fixed end stays one.
+	assert.False(t, (&UserSession{CreatedAt: now.Add(-29 * day)}).Expired(now))
+	assert.True(t, (&UserSession{CreatedAt: now.Add(-31 * day)}).Expired(now))
+	assert.True(t, (&UserSession{CreatedAt: now, LastSeenAt: now, ExpiresAt: now.Add(-day)}).Expired(now))
+}

@@ -108,6 +108,9 @@ const refresh = function () {
   });
   $("#commit").prop("disabled", committed || clock.state !== "POST_MATCH");
   $("#commit").text(committed ? "Committed" : "Commit");
+  $("#uncommit").toggle(committed && clock.state === "POST_MATCH");
+  $("#commitHint").text(clock.state !== "POST_MATCH" ? "" : committed ? "The match is posted once everybody is done." :
+    "The match is over. Check the score, then commit.");
   renderClock();
   renderChanges();
 };
@@ -229,6 +232,14 @@ const commitMatchScore = function () {
   websocket.send("commitMatch");
 
   committed = true;
+  refresh();
+};
+
+// Takes the commit back, to correct something, as long as the match has not been posted.
+const uncommitMatchScore = function () {
+  websocket.send("uncommitMatch");
+
+  committed = false;
   refresh();
 };
 

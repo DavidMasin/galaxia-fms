@@ -62,6 +62,8 @@ var handleMatchLoad = function (data) {
       $("#teamRank").attr("data-alliance-bg", station[0]).text("");
     }
 
+    fitTeamName();
+
     // Populate extra alliance info if this is a playoff match.
     let playoffAlliance = data.Match.PlayoffRedAlliance;
     let offFieldTeams = data.RedOffFieldTeams;
@@ -81,9 +83,48 @@ var handleMatchLoad = function (data) {
   }
 };
 
+// What a drive team can do about each item of the pre-match check, by the item's name; field/pre_match_check.go names
+// them. An item that is not here is shown as the check words it.
+const stationNeedTexts = {
+  "Field radio": function () { return "Wait: the field radio is being set up"; },
+  "Driver station": function (detail) {
+    return detail === "not connected" ? "Connect the driver station" : "Wrong station: " + detail;
+  },
+  "Robot radio": function () { return "Turn the robot on: its radio is not linked"; },
+  "Robot": function () { return "The radio is linked, the robot is not: wait, or check its code"; },
+  "Battery": function (detail) { return "Change the battery: " + detail; },
+};
+
+// Shows the first thing the station still lacks for the match, or that it is ready.
+var renderStationNeeds = function (check) {
+  let text = "";
+  const ready = check && check.Light === "green";
+  if (ready) {
+    text = "Ready";
+  } else if (check && check.Light === "red") {
+    const item = check.Items.find(item => !item.Ok);
+    const words = stationNeedTexts[item.Name];
+    // Without a voltage there is nothing to say about the battery.
+    text = words && !(item.Name === "Battery" && item.Detail.startsWith("no reading")) ? words(item.Detail) :
+      `${item.Name}: ${item.Detail}`;
+  }
+  $("#stationNeeds").text(text).attr("data-ready", ready === true);
+};
+
+// Makes the team's name fit in one line, whatever its length.
+var fitTeamName = function () {
+  const bar = $("#teamName").css("font-size", "");
+  const name = document.getElementById("teamNameText");
+  const available = window.innerWidth * 0.94;
+  if (name.offsetWidth > available) {
+    bar.css("font-size", Math.floor(parseFloat(bar.css("font-size")) * available / name.offsetWidth) + "px");
+  }
+};
+
 // Handles a websocket message to update the team connection status.
 var handleArenaStatus = function (data) {
   stationStatus = data.AllianceStations[station];
+  renderStationNeeds(data.StationChecks ? data.StationChecks[station] : null);
   var blink = false;
   if (stationStatus && stationStatus.Bypass) {
     $("#match").attr("data-status", "bypass");
@@ -150,6 +191,10 @@ $(function () {
       return document.getElementById("timeRemaining");
     },
   });
+
+  // The font may arrive after the name, and the screen may be turned.
+  $(window).on("resize", fitTeamName);
+  document.fonts.ready.then(fitTeamName);
 
   // Draw the clock and the scores again when the game arrives or changes.
   GameView.onChange(function () {

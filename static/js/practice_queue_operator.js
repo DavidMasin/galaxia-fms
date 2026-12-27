@@ -13,6 +13,9 @@ const showMessage = function (element, result, success) {
 };
 
 const render = function (state) {
+  $("#autoLoad").prop("checked", state.AutoLoad);
+  $("#rejoin").prop("checked", state.Rejoin);
+  $("#teamCount").val(state.MatchSize);
   const matches = $("#matches").empty();
   if (state.Matches.length === 0) {
     matches.append(`<li class="list-group-item text-body-secondary">None.</li>`);
@@ -54,15 +57,11 @@ $(function () {
   $("#joinUrl").attr("href", PracticeQueue.joinUrl()).text(PracticeQueue.joinUrl());
   PracticeQueue.drawJoinQr("#joinQr", 4);
 
-  try {
-    $("#rejoin").prop("checked", localStorage.getItem("practiceQueueRejoin") === "true");
-  } catch (e) {
-  }
-  $("#rejoin").on("change", function () {
-    try {
-      localStorage.setItem("practiceQueueRejoin", this.checked ? "true" : "false");
-    } catch (e) {
-    }
+  // The choices are the field's, not this browser's: a match that loads by itself is made with them too.
+  $("#autoLoad, #rejoin, #teamCount").on("change", function () {
+    post("/practice/queue/options", {
+      auto: $("#autoLoad").prop("checked"), rejoin: $("#rejoin").prop("checked"), teams: $("#teamCount").val(),
+    }).then(result => showMessage("#makeMessage", result));
   });
 
   $("#makeMatch").on("click", function () {

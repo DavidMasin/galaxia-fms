@@ -15,6 +15,9 @@ import (
 // plain identifiers.
 const LineRefereePosition = "referee:line"
 
+// HeadRefereePosition is the position the head referee's panels are registered under, only to know whether one is open.
+const HeadRefereePosition = "referee:head"
+
 type ScoringPanelRegistry struct {
 	scoringPanels map[string]map[*websocket.Websocket]bool // The score committed state for each panel.
 	mutex         sync.Mutex

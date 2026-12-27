@@ -67,45 +67,47 @@ UI for configuring the team list for an event.
       {{end}}
     </div>
     {{end}}
-    <table class="table table-striped table-hover ">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Name</th>
-          <th>Nickname</th>
-          <th>School</th>
-          <th>Location</th>
-          <th>Rookie Year</th>
-          <th>Robot Name</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range $team := .Teams}}
-        <tr>
-          <td>{{$team.Id}}</td>
-          <td>{{$team.Name}}</td>
-          <td>{{$team.Nickname}}</td>
-          <td>{{$team.SchoolName}}</td>
-          <td>{{$team.City}}, {{$team.StateProv}}, {{$team.Country}}</td>
-          <td>{{$team.RookieYear}}</td>
-          <td>{{$team.RobotName}}</td>
-          <td class="text-center nowrap">
-            <form action="/setup/teams/{{$team.Id}}/delete" method="POST">
-              <a href="/setup/teams/{{$team.Id}}/edit">
-                <button type="button" class="btn btn-secondary btn-sm">
-                  <i class="bi-pencil-square"></i>
+    <div class="table-responsive">
+      <table class="table table-striped table-hover ">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Nickname</th>
+            <th>School</th>
+            <th>Location</th>
+            <th>Rookie Year</th>
+            <th>Robot Name</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range $team := .Teams}}
+          <tr>
+            <td>{{$team.Id}}</td>
+            <td>{{$team.Name}}</td>
+            <td>{{$team.Nickname}}</td>
+            <td>{{$team.SchoolName}}</td>
+            <td>{{$team.City}}, {{$team.StateProv}}, {{$team.Country}}</td>
+            <td>{{$team.RookieYear}}</td>
+            <td>{{$team.RobotName}}</td>
+            <td class="text-center nowrap">
+              <form action="/setup/teams/{{$team.Id}}/delete" method="POST">
+                <a href="/setup/teams/{{$team.Id}}/edit">
+                  <button type="button" class="btn btn-secondary btn-sm">
+                    <i class="bi-pencil-square"></i>
+                  </button>
+                </a>
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <i class="bi-trash"></i>
                 </button>
-              </a>
-              <button type="submit" class="btn btn-danger btn-sm">
-                <i class="bi-trash"></i>
-              </button>
-            </form>
-          </td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
     <b>{{len .Teams}} teams</b>
   </div>
 </div>

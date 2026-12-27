@@ -205,3 +205,14 @@ func startTestMatch(t *testing.T, web *Web) {
 		assert.Equal(t, field.InMatch, web.arena.MatchState)
 	})
 }
+
+// A wide table scrolls inside the page on a phone, instead of making the whole page wider than the screen.
+func TestWideTablesScrollOnAPhone(t *testing.T) {
+	web := setupTestWeb(t)
+	for _, path := range []string{"/match_review", "/setup/teams", "/setup/displays"} {
+		body := web.getHttpResponse(path).Body.String()
+		tables := strings.Count(body, "<table class=\"table table-striped")
+		assert.Positive(t, tables, path)
+		assert.Equal(t, tables, strings.Count(body, "<div class=\"table-responsive\">"), path)
+	}
+}

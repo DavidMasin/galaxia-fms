@@ -75,7 +75,8 @@ Network and Health tabs take the same as changing the field, since they list eve
 
 1. Start Galaxia Driver Station on that computer. Under **Field** it shows a code.
 2. On the field computer, open Galaxia Field, **Access**. The computer is under **Driver stations**. If the code is the
-   same, press **Let it in**.
+   same, press **Let it in**. Read the code on that computer's own screen: any program on the network can ask under any name,
+   and only the code tells them apart.
 
 From then on that app may switch the field's mode, whatever address or network port the computer has, also after
 restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's

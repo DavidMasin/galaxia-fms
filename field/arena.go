@@ -38,6 +38,8 @@ const (
 	arenaLoopWarningMs       = 5
 	dsPacketPeriodMs         = 500
 	dsPacketWarningMs        = 550
+	dsPacketRepeatMs         = 50 // How soon a new order to the robots is repeated, and
+	dsPacketRepeats          = 2  // how many times, before the usual period: a packet may be lost on the way.
 	teamLogPeriodMs          = 500
 	periodicTaskPeriodSec    = 15
 	matchEndScoreDwellSec    = 3
@@ -115,6 +117,7 @@ type Arena struct {
 	expressionErrorsLogged            map[*gamedef.Expr]bool
 	lastStationStatuses               map[string]stationStatus
 	lastDsPacketTime                  time.Time
+	dsRepeatsLeft                     int // How often the last new order to the robots is still to be repeated soon.
 	lastTeamLogTime                   time.Time
 	lastPeriodicTaskTime              time.Time
 	EventStatus                       EventStatus
@@ -906,6 +909,12 @@ func (arena *Arena) update() {
 
 	// Send a packet if at a period transition point or if it's been long enough since the last one.
 	msSinceLastDsPacket := int(time.Since(arena.lastDsPacketTime).Seconds() * 1000)
+	if sendDsPacket {
+		arena.dsRepeatsLeft = dsPacketRepeats
+	} else if arena.dsRepeatsLeft > 0 && msSinceLastDsPacket >= dsPacketRepeatMs {
+		arena.dsRepeatsLeft--
+		sendDsPacket = true
+	}
 	if sendDsPacket || msSinceLastDsPacket >= dsPacketPeriodMs {
 		if msSinceLastDsPacket >= dsPacketWarningMs && arena.lastDsPacketTime.After(time.Time{}) {
 			log.Printf("Warning: Long time since last driver station packet: %dms", msSinceLastDsPacket)
@@ -924,6 +933,9 @@ func (arena *Arena) update() {
 
 	// Handle field sensors/lights/actuators.
 	arena.handlePlcInputOutput()
+
+	// A stop, an abort or a bypass reaches the robots now, and not when the next packet happens to be due.
+	arena.sendChangedOrders()
 
 	// Every stop also stops what moves on the field, in the same cycle and whatever else is going on.
 	arena.updateMotionStop()
@@ -1444,16 +1456,48 @@ func (arena *Arena) robotConnected(station *AllianceStation) bool {
 	return station.DsConn != nil && station.DsConn.RobotLinked
 }
 
+// robotOrder is what a driver station is told to do with its robot.
+type robotOrder struct {
+	auto, enabled, eStop, aStop bool
+}
+
+// orderFor returns what the driver station of the given station is to be told, while the field is in the given mode.
+func (allianceStation *AllianceStation) orderFor(auto, enabled bool) robotOrder {
+	return robotOrder{
+		auto: auto,
+		enabled: enabled && !allianceStation.EStop && !(auto && allianceStation.AStop) &&
+			!allianceStation.Bypass,
+		eStop: allianceStation.EStop,
+		aStop: allianceStation.AStop,
+	}
+}
+
+// sendChangedOrders sends the driver stations a packet if any of them was last told something else than what holds
+// now, and has it repeated soon.
+func (arena *Arena) sendChangedOrders() {
+	auto, enabled := arena.robotMode()
+	for _, allianceStation := range arena.AllianceStations {
+		dsConn := allianceStation.DsConn
+		if dsConn == nil {
+			continue
+		}
+		told := robotOrder{auto: dsConn.Auto, enabled: dsConn.Enabled, eStop: dsConn.EStop, aStop: dsConn.AStop}
+		if told != allianceStation.orderFor(auto, enabled) {
+			arena.sendDsPacket(auto, enabled)
+			arena.dsRepeatsLeft = dsPacketRepeats
+			arena.ArenaStatusNotifier.Notify()
+			return
+		}
+	}
+}
+
 func (arena *Arena) sendDsPacket(auto bool, enabled bool) {
 	for stationId, allianceStation := range arena.AllianceStations {
 		allianceStation.GameData = arena.stationGameData(stationId)
 		dsConn := allianceStation.DsConn
 		if dsConn != nil {
-			dsConn.Auto = auto
-			dsConn.Enabled = enabled && !allianceStation.EStop && !(auto && allianceStation.AStop) &&
-				!allianceStation.Bypass
-			dsConn.EStop = allianceStation.EStop
-			dsConn.AStop = allianceStation.AStop
+			order := allianceStation.orderFor(auto, enabled)
+			dsConn.Auto, dsConn.Enabled, dsConn.EStop, dsConn.AStop = order.auto, order.enabled, order.eStop, order.aStop
 			err := dsConn.update(arena, allianceStation.GameData)
 			if err != nil {
 				log.Printf("Unable to send driver station packet for team %d.", allianceStation.Team.Id)

@@ -1172,7 +1172,7 @@ func (r *rehearsal) stops() {
 		return r.boards["field-stop"].hit("field_stop", true)
 	}))
 	r.check("and every robot, and ends the match", func() error {
-		return errors.Join(r.drives(300*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
+		return errors.Join(r.drives(150*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
 	})
 	r.check("the warning light is on while it is pressed", r.lights("stack", "red", true, time.Second))
 	r.check("nobody can let the stage move while it is pressed", refuses(409, "field stop", func() (object, error) {
@@ -1196,7 +1196,7 @@ func (r *rehearsal) stops() {
 		return done(r.technician.post("/api/v1/stop", object{"target": "match"}))
 	}))
 	r.check("and every robot, and ends the match", func() error {
-		return errors.Join(r.drives(300*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
+		return errors.Join(r.drives(150*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
 	})
 	r.check("the stage stays where it is", stays(time.Second, r.still))
 	r.discard("Q3")
@@ -1205,7 +1205,7 @@ func (r *rehearsal) stops() {
 	r.check("a team's E-stop button stops the stage too", r.stopsStage(300*time.Millisecond, func() error {
 		return r.boards["stop-r1"].hit("estop", true)
 	}))
-	r.check("and its own robot, and no other", r.drives(300*time.Millisecond, "R2", "R3", "B1", "B2"))
+	r.check("and its own robot, and no other", r.drives(150*time.Millisecond, "R2", "R3", "B1", "B2"))
 	r.check("the button is let go, and the robot stays stopped for the match", func() error {
 		return errors.Join(
 			r.boards["stop-r1"].hit("estop", false), stays(500*time.Millisecond, r.drives(0, "R2", "R3", "B1", "B2"))(),

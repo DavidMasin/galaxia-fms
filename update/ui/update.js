@@ -16,7 +16,7 @@ const updateCard = (() => {
     const minutes = Math.round((Date.now() - new Date(text)) / 60000);
     return minutes < 60 ? minutes + " min ago" : minutes < 2880 ? Math.round(minutes / 60) + " hours ago" : Math.round(minutes / 1440) + " days ago";
   };
-  const label = (one) => one.title + (one.name ? " " + one.name : "");
+  const label = (one) => one.title + (one.name || one.id ? " " + (one.name || one.id) : "");
   const fits = (one) => one.order === 0 && one.version;
   const here = (one) => !one.address; // Galaxia FMS runs on this same computer.
   function advice(one) {

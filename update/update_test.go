@@ -533,10 +533,10 @@ func TestOthers(t *testing.T) {
 		r.Header.Set(versionHeader, version)
 		return r
 	}
-	others.Heard(request("10.0.100.20", "DS-1", "1.0.0"), "Driver station", false)
-	others.Heard(request("10.0.100.21", "DS\n2", "x"), "Driver station", false)
-	others.Heard(request("10.0.100.22", "", ""), "Driver station", true)
-	others.Heard(request("10.0.100.23", "", ""), "Driver station", false) // A phone's browser.
+	others.Heard(request("10.0.100.20", "DS-1", "1.0.0"), "Driver station")
+	others.Heard(request("10.0.100.21", "DS\n2", "x"), "Driver station")
+	others.Joined(request("10.0.100.22", "", ""), "Driver station", "ds-3")
+	others.Heard(request("10.0.100.23", "", ""), "Driver station") // A phone's browser.
 	updater := &Updater{Installation: installed(t, "1.1.0"), Version: "1.1.0", Others: others.List}
 	var lines []string
 	for _, other := range updater.Status().Others {
@@ -554,14 +554,17 @@ func TestOthersAreKept(t *testing.T) {
 		r.RemoteAddr = address + ":1234"
 		r.Header.Set(computerHeader, name)
 		r.Header.Set(versionHeader, version)
-		others.Heard(r, "Driver station", name == "")
+		others.Joined(r, "Driver station", "ds-1")
 	}
 	var others Others
 	others.Keep(file)
 	hear(&others, "10.0.100.20", "", "")
-	hear(&others, "10.0.100.20", "DS-1", "1.0.0") // The same computer, updated.
+	hear(&others, "10.0.100.21", "DS-1", "1.0.0") // The same computer, updated and on another address.
 	hear(&others, "10.1.0.5", "DS-1", "1.0.0")    // Now on its station's network.
 
+	r := httptest.NewRequest("GET", "/api/state", nil)
+	Announce(r, "1.0.0", "ds-1")
+	assert.Equal(t, "ds-1", r.Header.Get(idHeader))
 	var again Others
 	again.Keep(file)
 	list := again.List()
@@ -571,7 +574,7 @@ func TestOthersAreKept(t *testing.T) {
 	hear(&again, "10.1.0.5", "", "") // Back to a program that says nothing.
 	require.Len(t, again.List(), 1)
 	assert.Empty(t, again.List()[0].Version)
-	again.heard["10.1.0.5"] = Other{Address: "10.1.0.5", Seen: time.Now().Add(-time.Hour)}
+	again.heard["id ds-1"] = Other{Address: "10.1.0.5", Seen: time.Now().Add(-time.Hour)}
 	assert.True(t, again.List()[0].Away)
 	again.Forget("10.1.0.5")
 	assert.Empty(t, again.List())

@@ -170,6 +170,8 @@ type Controller struct {
 	ipMacs        ipMacCache
 	// Who has signed in on the field network; see access.go.
 	Access *LoginAccess
+	// The computers that keep others out; see computers.go.
+	guards computerGuards
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {

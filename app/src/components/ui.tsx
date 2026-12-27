@@ -1,6 +1,6 @@
 // The building blocks of every screen: flat panels, rows and buttons in Galaxia's colours.
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, Pressable, RefreshControl, ScrollView, type StyleProp, StyleSheet, Text,
   TextInput, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
@@ -366,38 +366,53 @@ export function Empty({ text, loading, error, onRetry, testID }: {
   );
 }
 
-export function Field({ label, hint, error, testID, ...input }: TextInputProps & {
-  label: string; hint?: string; error?: string;
+// A password can be looked at while it is typed: nobody can read a mistake in dots, and a new one is typed only once.
+export function Field({ label, hint, error, testID, inputRef, secureTextEntry, ...input }: TextInputProps & {
+  label: string; hint?: string; error?: string; inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const colors = useColors();
+  const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const latest = useRef(input);
   latest.current = input;
   return (
     <View style={{ gap: 6 }}>
       <Txt variant="small" style={{ fontWeight: '600' }}>{label}</Txt>
-      <TextInput
-        {...input} testID={testID} accessibilityLabel={label} placeholderTextColor={colors.faint}
-        onFocus={() => setFocused(true)}
-        onEndEditing={(event) => {
-          // What is on the screen counts, also if the app missed a letter of it.
-          const { text } = event.nativeEvent;
-          if (text !== undefined && text !== latest.current.value) {
-            latest.current.onChangeText?.(text);
-          }
-          setTimeout(() => latest.current.onEndEditing?.(event), 0);
-        }}
-        onBlur={() => {
-          setFocused(false);
-          typingEnded();
-        }}
-        onSubmitEditing={input.onSubmitEditing && ((event) => afterTyping(() => latest.current.onSubmitEditing?.(event)))}
-        style={[
-          variants.body, styles.input,
-          { color: colors.text, backgroundColor: colors.panel, borderColor: error ? colors.red : focused ? colors.brand : colors.line2 },
-          input.multiline && { minHeight: 88, textAlignVertical: 'top' },
-        ]}
-      />
+      <View>
+        <TextInput
+          {...input} ref={inputRef} testID={testID} accessibilityLabel={label} placeholderTextColor={colors.faint}
+          secureTextEntry={secureTextEntry && !visible}
+          {...(secureTextEntry && { autoCapitalize: 'none', autoCorrect: false, spellCheck: false })}
+          onFocus={() => setFocused(true)}
+          onEndEditing={(event) => {
+            // What is on the screen counts, also if the app missed a letter of it.
+            const { text } = event.nativeEvent;
+            if (text !== undefined && text !== latest.current.value) {
+              latest.current.onChangeText?.(text);
+            }
+            setTimeout(() => latest.current.onEndEditing?.(event), 0);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            typingEnded();
+          }}
+          onSubmitEditing={input.onSubmitEditing && ((event) => afterTyping(() => latest.current.onSubmitEditing?.(event)))}
+          style={[
+            variants.body, styles.input,
+            { color: colors.text, backgroundColor: colors.panel, borderColor: error ? colors.red : focused ? colors.brand : colors.line2 },
+            input.multiline && { minHeight: 88, textAlignVertical: 'top' },
+            secureTextEntry && { paddingRight: target.normal + space.s },
+          ]}
+        />
+        {secureTextEntry && (
+          <Pressable
+            testID={testID && `${testID}.show`} accessibilityRole="button" onPress={() => setVisible(!visible)}
+            accessibilityLabel={visible ? t.hidePassword : t.showPassword} style={styles.show}
+          >
+            <Icon name={visible ? 'hide' : 'show'} color={colors.muted} />
+          </Pressable>
+        )}
+      </View>
       {(error ?? hint) !== undefined && (
         <Txt variant="tiny" tone={error ? 'bad' : 'muted'}>{error ?? hint ?? ''}</Txt>
       )}
@@ -496,6 +511,9 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', gap: space.m },
   empty: { paddingVertical: space.xxl, paddingHorizontal: space.l, alignItems: 'center' },
   input: { borderWidth: 1, borderRadius: radius.s, minHeight: 48, paddingHorizontal: space.m, paddingVertical: space.s },
+  show: {
+    position: 'absolute', right: 0, top: 0, bottom: 0, minWidth: target.normal, alignItems: 'center', justifyContent: 'center',
+  },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   choice: {
     minHeight: target.normal, borderRadius: radius.s, borderWidth: 1, paddingHorizontal: space.m,

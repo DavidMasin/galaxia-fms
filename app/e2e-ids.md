@@ -38,19 +38,20 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/score/[panel].tsx` | `screen.scorePanel` | `score.commit`, `score.message` |
 | `app/(tabs)/score/index.tsx` | `screen.score` | `panel.<id>`, `referee.head`, `referee.line`, `referee.name` |
 | `app/(tabs)/score/referee.tsx` | `screen.referee` | `called.<id>`, `called.<id>.remove`, `called.<id>.robot`, `card.<station>`, `foul.<id>.<id>`, `referee.commit`, `referee.done`, `referee.mark`, `referee.message`, `referee.reset`, `referee.volunteers` |
-| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.join`, `fields.scan` |
-| `app/join.tsx` | `screen.join` | `join.add`, `join.address`, `join.code`, `join.error`, `join.name`, `join.next`, `join.password`, `join.submit`, `join.username` |
-| `app/login.tsx` | `screen.login` | `login.error`, `login.fields`, `login.join`, `login.password`, `login.request`, `login.setup`, `login.submit`, `login.username` |
+| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.error`, `fields.join`, `fields.scan`, `fields.trouble` |
+| `app/join.tsx` | `screen.join` | `join.add`, `join.address`, `join.away`, `join.code`, `join.error`, `join.name`, `join.next`, `join.password`, `join.submit`, `join.username` |
+| `app/login.tsx` | `screen.login` | `login.away`, `login.error`, `login.fields`, `login.join`, `login.password`, `login.request`, `login.setup`, `login.submit`, `login.username` |
 | `app/request.tsx` | `screen.request` | `request.error`, `request.name`, `request.password`, `request.sent`, `request.submit`, `request.team`, `request.username` |
 | `app/scan.tsx` | `screen.scan` | `scan.allow` |
 | `app/setup.tsx` | `screen.setup` | `setup.code`, `setup.error`, `setup.fieldName`, `setup.name`, `setup.password`, `setup.submit`, `setup.username` |
-| `components/connection.tsx` |  | `connection.fields`, `connection.lost` |
+| `components/connection.tsx` |  | `connection.fields`, `connection.lost`, `connection.settings`, `connection.signIn` |
+| `components/trouble.tsx` |  | `trouble.settings` |
 | `components/match-list.tsx` |  | `match.<shortName>`, `matches.kind`, `matches.team` |
 | `components/match.tsx` |  | `match.clock`, `match.state`, `match.time` |
 | `components/score-controls.tsx` |  | `<id>.minus`, `<id>.plus`, `<id>.value`, `score.<allianceId>.0.<id>` |
 | `components/stop.tsx` |  | `stop.<station>`, `stop.again`, `stop.bar`, `stop.barWarning`, `stop.close`, `stop.failed`, `stop.kind`, `stop.match`, `stop.sheet` |
 | `components/tab-bar.tsx` |  | `tab.<tab>` |
-| `components/ui.tsx` |  | `screen.<id>` |
+| `components/ui.tsx` |  | `screen.<id>`, `<password field>.show` |
 | `store/dialog.tsx` |  | `dialog`, `dialog.cancel`, `dialog.confirm` |
 | `components/motion.tsx` |  | `motion.allow`, `motion.locked`, `motion.stop` |
 | `app/(tabs)/more/health.tsx` | `screen.health` | `health.<id>` |

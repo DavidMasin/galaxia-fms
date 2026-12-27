@@ -4,6 +4,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FieldClient, FieldError, messageOf } from '@/api/client';
+import { TroubleNotice } from '@/components/trouble';
+import { useAgain } from '@/lib/use-again';
+import { explain, type Trouble } from '@/store/find';
 import type { Account } from '@/api/types';
 import { Button, Empty, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { CheckCode } from '@/components/check-code';
@@ -28,11 +31,13 @@ export default function Join() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Nothing answers at the address of a scanned code. The app goes on asking.
+  const [away, setAway] = useState<Trouble | null>(null);
 
   const known = useRef(fields);
   known.current = fields;
 
-  const look = useCallback(async (typed: string, typedCode: string) => {
+  const look = useCallback(async (typed: string, typedCode: string, again = false) => {
     const host = parseAddress(typed);
     if (host === null) {
       setError(t.connect.badAddress);
@@ -44,10 +49,14 @@ export default function Join() {
       setError(t.scan.wrong);
       return;
     }
-    setBusy(true);
+    if (!again) {
+      setBusy(true);
+      setAway(null);
+    }
     setError(null);
     try {
       const info = await askField(host, scanned);
+      setAway(null);
       if (params.field && params.field !== info.id) {
         setError(t.join.otherField(params.name || t.connect.unnamedField, info.name));
         return;
@@ -70,7 +79,12 @@ export default function Join() {
       setFound({ host, info, invite });
     } catch (failure) {
       const other = scanned !== '' && failure instanceof FieldError && failure.otherCertificate;
-      setError(other ? t.join.otherCertificate : messageOf(failure));
+      if (failure instanceof FieldError && failure.noAnswer) {
+        setAway(await explain(failure, host, scanned));
+      } else {
+        setAway(null);
+        setError(other ? t.join.otherCertificate : messageOf(failure));
+      }
     } finally {
       setBusy(false);
     }
@@ -81,6 +95,11 @@ export default function Join() {
       look(params.host, normalizeCode(params.code ?? ''));
     }
   }, [params.host, params.code, look]);
+
+  // Whoever scans the code with the iPhone's camera is asked about the local network only now, and may have to join the
+  // Wi-Fi first. What was typed waits for the person.
+  const trying = away !== null && found === null && !busy && address === params.host;
+  useAgain(() => look(address, code, true), 3000, trying);
 
   const scanned = found !== null && found.info.cert !== '' && found.info.cert === params.cert;
   const enter = async () => {
@@ -131,6 +150,7 @@ export default function Join() {
             <Button title={t.next} kind="primary" testID="join.next" busy={busy} onPress={() => look(address, code)} />
           </Section>
         )}
+        {away !== null && <TroubleNotice trouble={away} trying={trying} testID="join.away" />}
         {error !== null && <Notice text={error} testID="join.error" />}
       </Screen>
     );

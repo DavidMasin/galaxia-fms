@@ -193,4 +193,15 @@ queue.async { right.closeSocket(id: 1) }
 let refused = socket(wrong, id: 2) { if case .close = $0 { return true } else { return false } }
 check("a websocket with another certificate only closes", refused == ["close"], refused)
 
+// Finding fields.
+let around: Nearby? = wait { lookForFields(type: "_galaxia-fms._tcp", timeout: 8, done: $0) }
+check("a field that announces itself is found, by its address",
+  around.map { $0.fields.contains { $0.hasSuffix(":18090") && $0.split(separator: ".").count == 4 } } ?? false, around as Any)
+took = seconds {
+  let nobody: Nearby? = wait { lookForFields(type: "_galaxia-none._tcp", timeout: 1, done: $0) }
+  check("nobody is found where nobody is", nobody?.fields == [] && nobody?.denied == false, nobody as Any)
+}
+check("and the look ends in time", took < 2, took)
+check("this computer has an address", ownAddress().split(separator: ".").count == 4, ownAddress())
+
 exit(failed == 0 ? 0 : 1)

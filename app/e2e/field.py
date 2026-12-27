@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,7 +64,7 @@ class Link:
     def listen(self):
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", self.port))
+        listener.bind(("", self.port))  # Also at the address the Mac has, where a phone finds the field by itself.
         listener.listen(64)
         self.listener = listener
         threading.Thread(target=self.accept, args=(listener,), daemon=True).start()
@@ -200,6 +201,16 @@ class OtherField(http.server.ThreadingHTTPServer):
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
 
+class OldGalaxia(http.server.ThreadingHTTPServer):
+    """A Galaxia from before accounts and HTTPS, as far as the app asks it. It lets everybody in."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Old)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
 def own_certificate(folder):
     """A certificate as anybody can make one: right in form, and not the field's."""
     path = Path(folder) / "stranger.pem"
@@ -226,6 +237,19 @@ class Stranger(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Old(Stranger):
+    def do_GET(self):
+        known = self.path == "/api/v1/auth"
+        body = json.dumps({"required": False} if known else {"error": "not here"}).encode()
+        self.send_response(200 if known else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_POST = do_GET
+
+
 def close(connection):
     try:
         connection.shutdown(socket.SHUT_RDWR)
@@ -250,8 +274,7 @@ class Field:
 
     def start(self):
         subprocess.run([self.programs / "seed", self.folder / "event.db"], check=True, cwd=REPOSITORY)
-        self.run("galaxia-fms", "-dev", "-simulate-access-point", "-no-window", "-port", str(FMS_PORT),
-                 "-db", str(self.folder / "event.db"))
+        self.run_fms()
         self.run("galaxia-field", "-simulate", "-no-window", "-port", str(FIELD_APP_PORT),
                  "-profile", str(self.folder / "galaxia-field.yaml"))
         for address in (self.address, self.field_app_address):
@@ -260,6 +283,18 @@ class Field:
         self.post("/setup/schedule/generate?matchType=qualification", numScheduleBlocks=1,
                   startTime0="2026-12-27 09:00:00 AM", numMatches0=10, matchSpacingSec0=480)
         self.post("/setup/schedule/save?matchType=qualification")
+
+    def run_fms(self):
+        self.run("galaxia-fms", "-dev", "-simulate-access-point", "-no-window", "-port", str(FMS_PORT),
+                 "-db", str(self.folder / "event.db"))
+
+    def restart_fms(self):
+        fms = self.running.pop(0)
+        fms.terminate()
+        fms.wait(timeout=20)
+        self.run_fms()
+        self.running.insert(0, self.running.pop())
+        self.wait(self.address)
 
     def run(self, name, *arguments):
         # From the repository, where the FMS finds its templates and games.
@@ -317,6 +352,17 @@ class Field:
                 own = own_certificate(self.folder) if has_certificate else None
             self.fms.certificate = own
         self.link(UP)
+
+    @contextmanager
+    def announced(self):
+        """The field is found on the network by itself. Its own answers do not reach the computer it runs on."""
+        saying = subprocess.Popen(["dns-sd", "-R", "Practice field", "_galaxia-fms._tcp", "local", str(self.fms.port)],
+                                  stdout=subprocess.DEVNULL)
+        try:
+            yield
+        finally:
+            saying.kill()
+            saying.wait()
 
     def link(self, state):
         self.fms.set(state)

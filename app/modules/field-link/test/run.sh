@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 folder="$(mktemp -d)"
 cd "$here/../../../.."
 go build -o "$folder/galaxia-fms" .
-swiftc -O "$here"/../ios/{PinnedLink,AnswerReader}.swift "$here"/{main,reader}.swift -o "$folder/try"
+swiftc -O "$here"/../ios/{PinnedLink,AnswerReader,Nearby}.swift "$here"/{main,reader}.swift -o "$folder/try"
 # Its own home, so that its certificate does not stay in yours.
 HOME="$folder" "$folder/galaxia-fms" -dev -no-window -port 18090 -db "$folder/event.db" > "$folder/fms.log" 2>&1 &
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
@@ -38,6 +38,8 @@ def listen(port, silent):
         threading.Thread(target=serve, args=(plain, number, silent), daemon=True).start()
 threading.Thread(target=listen, args=(18094, True), daemon=True).start()
 listen(18093, False)' "$key" &
+# As the field announces itself. Its own answer is not used here, as it does not answer the computer it runs on.
+dns-sd -R "Field of this test" _galaxia-fms._tcp local 18090 > /dev/null &
 hash="$(openssl x509 -in "$key" -outform der | openssl dgst -sha256 -binary |
 	base64 | tr '+/' '-_' | tr -d '=')"
 "$folder/try" 127.0.0.1:18090 "$hash" 127.0.0.1:18091 127.0.0.1:18092 127.0.0.1:18093 127.0.0.1:18094

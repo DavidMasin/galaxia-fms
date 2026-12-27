@@ -47,6 +47,20 @@ func TestIsFieldComputer(t *testing.T) {
 	}
 }
 
+// A code made on a page that was opened by name leads phones to the address, as not every access point passes names on.
+func TestFieldHost(t *testing.T) {
+	for host, expected := range map[string]string{
+		"10.0.100.5:8080": "10.0.100.5:8080", "10.0.100.5": "10.0.100.5:80", "galaxiafms.local:8080": "10.0.100.7:8080",
+		"field-pc:8080": "10.0.100.7:8080", "field.example.com": "field.example.com:80",
+	} {
+		request := httptest.NewRequest("GET", "/", nil)
+		request.Host = host
+		request = request.WithContext(context.WithValue(
+			request.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(10, 0, 100, 7), Port: 8080}))
+		assert.Equal(t, expected, fieldHost(request))
+	}
+}
+
 func (web *Web) requestAtField(method, path, body string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
 	request, _ := http.NewRequest(method, "http://localhost:8080"+path, strings.NewReader(body))

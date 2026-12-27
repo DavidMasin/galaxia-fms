@@ -51,6 +51,8 @@ const names = {
   film: ['film', 'movie'],
   settings: ['gearshape', 'settings'],
   search: ['magnifyingglass', 'search'],
+  show: ['eye', 'visibility'],
+  hide: ['eye.slash', 'visibility_off'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type IconName = keyof typeof names;

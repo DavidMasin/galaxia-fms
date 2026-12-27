@@ -329,6 +329,9 @@ func (arena *Arena) endMatch(aborted bool) {
 	arena.MatchState = PostMatch
 	arena.PhaseIndex = -1
 	arena.matchAborted = aborted
+	if aborted {
+		arena.Devices.StopMotion("the match was aborted")
+	}
 
 	// A timer nobody stopped would otherwise never count the time it ran.
 	arena.stopRunningTimers()

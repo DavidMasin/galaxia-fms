@@ -435,6 +435,8 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 		// A team's phone, without an account, and devices, which send a token of their own.
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
 		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",
+		// The boards fetch their firmware here, and have no login; the files hold no passwords.
+		"GET /api/v1/device-firmware/{file}",
 		// What the displays show, open since before there were logins.
 		"GET /api/alliances", "GET /api/arena/websocket", "GET /api/bracket/svg", "GET /api/matches/{type}",
 		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar", "GET /setup/teams/progress",

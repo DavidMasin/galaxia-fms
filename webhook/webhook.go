@@ -130,6 +130,8 @@ var EventTypes = []EventType{
 	{Type: "device.fault", Group: "Devices", Description: "A safety binding faulted."},
 	{Type: "device.fault_cleared", Group: "Devices", Description: "A device fault was cleared."},
 	{Type: "device.refused", Group: "Devices", Description: "A binding refused a device's input."},
+	{Type: "device.checking", Group: "Devices", Description: "The field check saw an input change once."},
+	{Type: "device.checked", Group: "Devices", Description: "A device's part was tried in the field check."},
 	{Type: "device.input", Group: "Devices", Description: "A device input changed.", HighRate: true},
 	{Type: "device.output", Group: "Devices", Description: "An output command was sent to a device.",
 		HighRate: true},

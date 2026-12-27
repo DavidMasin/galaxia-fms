@@ -3449,6 +3449,25 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+## 2026-12-26, night: field electronics are easy to add
+
+David asked for this, thinking of every feature he might need. The new page **Setup → Field electronics** adds a device
+step by step (find it, see it blink, name and place it, choose its jobs, try it), says in plain words what is wrong
+with one and what to do, checks the whole field before an event, replaces a broken board by a new one, copies a
+device's jobs to the next station, shows a map, prints labels and updates firmware over the network. The iPhone app
+gets the same through `/api/v1/devices`. The technical Devices, Bindings and Lighting pages stay, and show the same
+settings.
+
+**Decided:** nothing is let in by itself. Testing an output by hand ends after 30 seconds and is refused in a match;
+jobs cannot be changed in a match. During the field check the start and other field buttons do nothing, but stops and
+aborts always work. Moving parts are kept still after a stop and after each start of the FMS until a person lets them
+move, and a relay never "holds" through a stop. Phones cannot start or stop anything. A replaced device is forgotten. Firmware files are served
+without a login, as boards have none. A device's history is kept in memory only.
+
+**Checked** in Chromium at desktop and phone size with simulated devices, and with a stand-in for a board over real
+MQTT: found, blinked, given its job, checked, a moving part held and let go, a new key accepted, replaced by another.
+**Not checked:** real boards, a real firmware update, a real phone.
+
 ## 2026-12-26: Accounts of each field, and the API the app signs in with
 
 David asked for accounts that the field manages, different on each field, for the iPhone app to do everything with.

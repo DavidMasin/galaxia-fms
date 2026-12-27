@@ -24,6 +24,20 @@ func wait<T>(_ start: (@escaping (T) -> Void) -> Void) -> T? {
   return done.wait(timeout: .now() + 20) == .success ? result : nil
 }
 
+// How many TCP connections this program has now.
+func openConnections() -> Int {
+  let lsof = Process()
+  let output = Pipe()
+  lsof.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+  lsof.arguments = ["-a", "-nP", "-p", "\(getpid())", "-iTCP", "-Fn"]
+  lsof.standardOutput = output
+  guard (try? lsof.run()) != nil else {
+    return -1
+  }
+  let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+  return text.split(separator: "\n").filter { $0.hasPrefix("n") }.count
+}
+
 func ask(_ host: String, _ timeout: TimeInterval = 4) -> Result<String, LinkError>? {
   wait { askCertificate(host: host, timeout: timeout, done: $0) }
 }
@@ -61,6 +75,10 @@ func seconds(_ work: () -> Void) -> Double {
 
 checkReader()
 check("a computer shows its certificate", ask(host) == .success(hash))
+let shownAgain = seconds { check("and 50 times more", (0..<50).allSatisfy { _ in ask(host) == .success(hash) }) }
+check("without waiting", shownAgain < 5, shownAgain)
+Thread.sleep(forTimeInterval: 0.5)
+check("and keeps no connection open", openConnections() == 0, openConnections())
 var answer: Result<String, LinkError>?
 var took = seconds { answer = ask(plainHost) }
 check("plain HTTP has none, said soon", answer == .failure(.noAnswer) && took < 3, took)
@@ -83,6 +101,7 @@ for turn in 1...2 {
     check("the right one is taken, time \(turn)", false)
   }
 }
+check("a connection stays open for the next request", openConnections() > 0, openConnections())
 check("the certificate is kept for the web views", queue.sync { right.certificate.map(certificateHash) } == hash)
 if case .failure(.otherCertificate)? = get(wrong, host) {
   check("the wrong one is still refused after that", true)

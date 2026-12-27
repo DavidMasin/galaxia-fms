@@ -4,6 +4,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -47,6 +48,21 @@ func TestCrossSiteGuard(t *testing.T) {
 	users, err := web.arena.Database.GetAllUsers()
 	assert.Nil(t, err)
 	assert.Empty(t, users)
+}
+
+// A link or a picture on another site's page is a GET, which the guard lets through: it must not change anything.
+func TestLinksChangeNothing(t *testing.T) {
+	web := setupTestWeb(t)
+	for _, path := range []string{
+		"/logout", "/setup/teams/generate_wpa_keys?all=true", "/setup/teams/refresh", "/setup/settings/publish_teams",
+		"/setup/settings/publish_matches", "/setup/settings/publish_rankings", "/setup/settings/publish_alliances",
+		"/setup/settings/publish_awards",
+	} {
+		route, _, _ := strings.Cut(path, "?")
+		assert.NotContains(t, web.newRoutes().patterns, "GET "+route)
+		assert.Equal(t, http.StatusForbidden,
+			web.request("POST", path, "", map[string]string{"Origin": "https://evil.example"}).Code, path)
+	}
 }
 
 // An address is easily taken, so it never gives what would outlast it: accounts, tokens, invites, the sign-in settings

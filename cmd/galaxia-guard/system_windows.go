@@ -232,7 +232,7 @@ func uninstall() error {
 		return err
 	}
 	_ = run("netsh", "advfirewall", "firewall", "delete", "rule", "name="+triesRule)
-	err := errors.Join(clearFirewall(), os.RemoveAll(dataFolder()))
+	err := errors.Join(clearFirewall(), os.RemoveAll(dataFolder()), guard.RemoveViewers(guard.ViewersPath()))
 	if self, _ := os.Executable(); strings.EqualFold(self, programPath()) {
 		// A program cannot delete itself in Windows; it goes at the next start.
 		path, _ := windows.UTF16PtrFromString(programPath())

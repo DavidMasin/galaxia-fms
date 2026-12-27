@@ -78,14 +78,18 @@ type Access struct {
 	// it, with galaxia-guard: see computers.go. Only for a device, never for a port.
 	Computers     string `yaml:"computers,omitempty" json:"computers"`
 	ComputersFrom string `yaml:"computers_from,omitempty" json:"computersFrom"`
+	// Who may look at the live cameras of this computer, which collects them: MAC addresses with commas between, and
+	// CamerasField for this app's own computer. Its guard hands the list to the camera program.
+	CamerasFrom string `yaml:"cameras_from,omitempty" json:"camerasFrom"`
 	// When what the device was given or kept from ends by itself, as 2027-01-31T18:00:00Z; empty for never. Its name
-	// and who may open it stay. Only for a device.
+	// and who may open it or look at its cameras stay. Only for a device.
 	Until string `yaml:"until,omitempty" json:"until"`
 }
 
 // lasting is the part of a rule that stays when its time is over.
 func (access Access) lasting() Access {
-	return Access{Name: access.Name, Computers: access.Computers, ComputersFrom: access.ComputersFrom}
+	return Access{Name: access.Name, Computers: access.Computers, ComputersFrom: access.ComputersFrom,
+		CamerasFrom: access.CamerasFrom}
 }
 
 // forever is the rule without its end.
@@ -203,7 +207,7 @@ func (profile *Profile) SetDeviceAccess(mac string, rule *Access) error {
 	}
 	if rule != nil {
 		rule.Name = strings.TrimSpace(rule.Name)
-		rule.ComputersFrom = tidyMacs(rule.ComputersFrom)
+		rule.ComputersFrom, rule.CamerasFrom = tidyMacs(rule.ComputersFrom), tidyMacs(rule.CamerasFrom)
 		if rule.lasting() == rule.forever() {
 			rule.Until = ""
 		}
@@ -333,7 +337,7 @@ func (profile *Profile) validateNetwork() []string {
 		if problem := validateAccess(where, rule.Access); problem != "" {
 			problems = append(problems, problem)
 		}
-		if rule.Computers != "" || rule.ComputersFrom != "" {
+		if rule.Computers != "" || rule.ComputersFrom != "" || rule.CamerasFrom != "" {
 			problems = append(problems, where+": which computers may open another is set on the computer, not on its port")
 		}
 		if containsInt(profile.Internet.ports(), port) && rule.Network != NetworkLeave {

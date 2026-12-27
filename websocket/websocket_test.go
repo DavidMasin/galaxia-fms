@@ -189,7 +189,8 @@ func TestAMessagePastTheLimitIsRefused(t *testing.T) {
 	select {
 	case err := <-results:
 		assert.Error(t, err)
-	case <-time.After(10 * time.Second):
+	// Long, since the race detector makes reading this much slow. A refusal ends the wait at once.
+	case <-time.After(2 * time.Minute):
 		t.Fatal("the message past the limit was not refused")
 	}
 }

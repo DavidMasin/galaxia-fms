@@ -1,0 +1,12 @@
+title: Check that a part is at its start before the match
+group: Before the match
+description: The match cannot start until the switch says that the part is where it belongs. The scorekeeper can ignore it for one match.
+fields:
+  - { id: switch, kind: input, label: Start switch, types: [digital] }
+  - { id: part, kind: text, label: What the part is called, default: the part }
+config:
+checks:
+  - id: at-start
+    name: "At its start: {{.part}}"
+    that: "{{on .switch}}"
+    say: "{{.part}} is not at its start"

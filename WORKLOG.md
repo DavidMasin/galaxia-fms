@@ -3449,6 +3449,7 @@ began again with every clock line, so it hung for ten minutes instead of failing
 one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
 
 **Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+
 ## 2026-12-26, night: field electronics are easy to add
 
 David asked for this, thinking of every feature he might need. The new page **Setup → Field electronics** adds a device
@@ -3517,3 +3518,27 @@ namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in 
 ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
 and everything switched off again.
 **Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.
+## 2026-12-26: The field works by itself
+
+David asked to get "everything sorted out about the field automation". Setup → Automation sets up what lights, sounds,
+sensors and moving parts do; Run → Field Control is for the person beside the field.
+[docs/automation.md](docs/automation.md) explains both. The new package is `automation`.
+
+**Decided:**
+- An automation cannot start a match, press the start button, commit a score or let locked parts move. Only a person can.
+- A failing field check keeps a match from starting and can be ignored for that match. If the checks themselves cannot
+  run, that holds a match back in the same way, rather than letting it start with the gate open.
+- In a rehearsal no station can be taken out of bypass, so no robot is enabled by a click.
+- Moving parts and checks belong to the field and count in every game; automations belong to their game.
+- A part on a board that does not turn itself off without the FMS moves only while a person holds its button.
+- The dry run takes the engine's own code with virtual devices, so that what it shows is what will happen.
+- Binding a stop to a plain input or a phone now gives a warning, and the field app's stop recipe takes safety channels
+  only.
+
+**Found on the way:** two connections on one page shared their handlers (the jQuery WebSocket plugin), so a second feed
+on Match Play took the first one's place. Each has its own now, with a test. This jQuery does not copy the fields of
+pointer events: use `originalEvent`.
+
+**Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
+gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
+real tablet, and the start conditions with real robots.

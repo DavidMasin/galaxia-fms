@@ -312,6 +312,9 @@ func (arena *Arena) MatchSounds() []string {
 	for _, sound := range []string{"abort", "match_result", "pick_clock", "pick_clock_expired", "field_reset"} {
 		add(sound)
 	}
+	for _, sound := range arena.Automation.Sounds() {
+		add(sound)
+	}
 	return sounds
 }
 

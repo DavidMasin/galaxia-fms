@@ -771,14 +771,16 @@ Added:
 ### Moving parts
 
 An output that moves something (a motor, a gate, a solenoid, a servo) is not a lamp. The manifest marks it with
-`"moving": true`, on a `digital`, `relay` or `pwm` output, and people can mark any such output on the Automation page.
+`"moving": true`, on a `digital`, `relay` or `pwm` output, and people can mark any such output on the Automation page
+([automation.md](automation.md#moving-parts)).
 Every command to a marked output passes one guard in the FMS, whoever sends it: a binding, the Lighting page, an
 automation or a person's button.
 
 A moving part is kept still:
 
 - while an emergency stop, the field stop or a stop device's fault is active, and after an aborted match. **It stays
-  still until a person presses "Let them move" on the Field electronics page**, and even then a command that was in force has to be given anew;
+  still until a person presses "Let them move"** on the Field control or the Field electronics page, and even then a
+  command that was in force has to be given anew;
 - after each start of the FMS, until a person lets it move in the same way;
 - outside a match, unless it is set to move at any time. A person holding its button may move it between matches;
 - while the field is marked safe to enter;
@@ -805,7 +807,8 @@ On the wire:
 - A part set to **hold** when it must stop (a servo, whose 0 is a position; only a `pwm` output can be) stays at its level, gets no `ttl` and no
   longest time, and is sent a command only when it changes.
 - An output of the type `digital`, `relay` or `pwm` that people marked, on a device that does not say `moving` itself,
-  is guarded by the FMS but has no timeout of its own. The pages say so.
+  is guarded by the FMS but has no timeout of its own: nothing would turn it off if the FMS went away. It therefore moves
+  only while a person holds its button, never for a binding or an automation. The pages say so.
 - A moving part is not tested by hand on the Devices page: it moves while its button is held (`HoldMoving`, repeated by
   the page; 0.7 seconds of silence stop it).
 
@@ -856,6 +859,9 @@ Devices publish on the event bus:
 | `device.refused` | `id`, `binding`, `reason`: an input the FMS would not apply |
 | `device.checking` (added) | `id`, `channel`: the field check saw the first half of an input's change |
 | `device.checked` (added) | `id`, `channel`, `ok`: a part was tried in the field check |
+| `motion.stopped`, `motion.allowed` | Moving parts are kept still (`reason`), or may move again |
+| `motion.limit` | A moving part reached its longest time |
+| `outputs.off` | Every output was switched off, or let go again |
 
 Added: `device.pending` is published when an unknown device first connects, with its id as its name (the manifest
 comes later), and when restoring a backup makes a connected device pending again. `device.input` is published for every input message, and for a heartbeat's channel only when its

@@ -36,7 +36,9 @@ var deviceApiRoutes = []apiRoute{
 	{"PUT", "/api/v1/devices/{id}/channels/{channel}/job", deviceManager((*Web).apiDeviceJobSetHandler)},
 	{"DELETE", "/api/v1/devices/{id}/channels/{channel}/job", deviceManager((*Web).apiDeviceJobClearHandler)},
 	{"POST", "/api/v1/devices/{id}/channels/{channel}/show", deviceManager((*Web).apiDeviceShowHandler)},
-	{"POST", "/api/v1/devices/{id}/channels/{channel}/move", deviceManager((*Web).apiDeviceMoveHandler)},
+	{"POST", "/api/v1/devices/{id}/channels/{channel}/move", deviceRoute(
+		(*Web).apiDeviceMoveHandler, model.PermDevices, model.PermRunMatches,
+	)},
 	{"POST", "/api/v1/devices/{id}/channels/{channel}/checked", deviceManager((*Web).apiDeviceCheckedHandler)},
 	{"POST", "/api/v1/device-check", deviceManager((*Web).apiDeviceCheckStartHandler)},
 	{"DELETE", "/api/v1/device-check", deviceManager((*Web).apiDeviceCheckEndHandler)},
@@ -366,7 +368,18 @@ func (web *Web) apiDeviceMoveHandler(w http.ResponseWriter, r *http.Request) {
 	if !decodeDevicesPageRequest(w, r, &request) {
 		return
 	}
-	if err := web.arena.Devices.HoldMoving(channelRefOf(r), request.Level); err != nil {
+	ref := channelRefOf(r)
+	goesOn := request.Level <= 0 || slices.ContainsFunc(web.arena.Devices.MovingParts(),
+		func(part device.MovingPartStatus) bool {
+			return part.Held && part.Device == ref.Device && part.Channel == ref.Channel
+		})
+	err := web.arena.Devices.HoldMoving(ref, request.Level)
+	if goesOn {
+		web.notAudited(r) // The activity log has the press already: this one comes four times a second.
+	} else {
+		web.audit(r, "devices.move", ref.String(), err)
+	}
+	if err != nil {
 		writeJsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}

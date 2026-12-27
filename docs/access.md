@@ -96,6 +96,7 @@ between the VLANs. The Archer C80's guest network keeps guests from the field, b
 - `fieldctl/access.go`: sign-ins and the page's port. `robotrelay.go`: the way to the robot and every check on it.
   `robottunnel.go`: robot keys (WireGuard and gVisor's TCP stack, inside the app). `fieldcontrol.go`: who may change
   the field. `cmd/galaxia-field/welcome.go`: the page.
-- Sign-ins are kept in memory. Robot keys are in a file beside the profile, without their private halves.
+- Sign-ins are kept in memory. Robot keys are kept with this user's secrets
+  (`%LOCALAPPDATA%\Galaxia\private`), without their private halves, since the profile's folder may be shared.
 - Never switch on forwarding, Internet Connection Sharing or NAT on the field computer: it would join the teams'
   networks. The way to the robot refuses to open when forwarding is on.

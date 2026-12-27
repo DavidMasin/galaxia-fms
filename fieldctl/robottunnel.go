@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
@@ -31,9 +32,11 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/stack"
 	"gvisor.dev/gvisor/pkg/tcpip/transport/tcp"
 	"gvisor.dev/gvisor/pkg/waiter"
+	"log"
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -74,6 +77,34 @@ type robotKeys struct {
 type robotKeysFile struct {
 	Private string     `json:"private"`
 	Keys    []robotKey `json:"keys"`
+}
+
+// robotKeysPath is where the keys of the field whose state is in the file are kept: with this user's secrets, since
+// whoever has the app's own key can pass for the field, and the folder of the state may be shared on the network.
+// They were beside the state before, and are moved from there.
+func robotKeysPath(statePath string) string {
+	before := statePath + ".robot-keys"
+	folder, err := secrets.Folder()
+	if err != nil {
+		log.Printf("Keeping the robot keys beside the profile: %v", err)
+		return before
+	}
+	path := filepath.Join(folder, filepath.Base(before))
+	if _, err = os.Stat(path); err == nil {
+		return path
+	}
+	data, err := os.ReadFile(before)
+	if err != nil {
+		return path
+	}
+	if err = WriteFileAtomic(path, data, 0o600); err != nil {
+		log.Printf("Keeping the robot keys beside the profile: %v", err)
+		return before
+	}
+	if err = os.Remove(before); err != nil {
+		log.Printf("The robot keys were moved to %s, but the old file could not be removed: %v", path, err)
+	}
+	return path
 }
 
 func (keys *robotKeys) load(path string) {

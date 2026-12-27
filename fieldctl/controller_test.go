@@ -3,12 +3,27 @@ package fieldctl
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
+	"log"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+// TestMain keeps the tests out of this user's own folder of secrets.
+func TestMain(m *testing.M) {
+	folder, err := os.MkdirTemp("", "galaxia-secrets")
+	if err != nil {
+		log.Fatal(err)
+	}
+	secrets.Base = folder
+	code := m.Run()
+	_ = os.RemoveAll(folder)
+	os.Exit(code)
+}
 
 func simulatedController(t *testing.T, start string) (*Controller, *SimulatedHardware) {
 	profile := DefaultProfile()

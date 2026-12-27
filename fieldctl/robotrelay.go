@@ -110,7 +110,7 @@ type robotRelay struct {
 func newRobotRelay(access *LoginAccess) *robotRelay {
 	relay := &robotRelay{access: access, connections: map[*robotConnection]struct{}{}}
 	relay.dial = relay.dialRobot
-	relay.keys.load(access.controller.statePath + ".robot-keys")
+	relay.keys.load(robotKeysPath(access.controller.statePath))
 	return relay
 }
 

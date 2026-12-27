@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.zx2c4.com/wireguard/device"
@@ -17,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -102,6 +104,9 @@ const (
 )
 
 func newAccessField(t *testing.T) (*accessField, *Controller, *LoginAccess) {
+	base := secrets.Base
+	secrets.Base = t.TempDir()
+	t.Cleanup(func() { secrets.Base = base })
 	profile := DefaultProfile()
 	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
 	profile.Internet = InternetSettings{Router: "10.0.100.9", Wifi: true}
@@ -585,6 +590,35 @@ func TestRobotKey(t *testing.T) {
 	assert.Empty(t, access.relay.counts())
 	_, through = reach("10.59.87.2:5810")
 	assert.False(t, through)
+}
+
+func TestRobotKeysMoveOutOfTheProfilesFolder(t *testing.T) {
+	base := secrets.Base
+	secrets.Base = t.TempDir()
+	defer func() { secrets.Base = base }()
+	statePath := filepath.Join(t.TempDir(), "galaxia-field.state")
+	before := statePath + ".robot-keys"
+	var old robotKeys
+	old.load(before)
+	key, _, server, err := old.make("dana", "laptop")
+	require.NoError(t, err)
+
+	// The keys, and the field's own, go on working from the folder which is not shared.
+	path := robotKeysPath(statePath)
+	assert.Equal(t, filepath.Join(secrets.Base, "private", "galaxia-field.state.robot-keys"), path)
+	assert.NoFileExists(t, before)
+	var moved robotKeys
+	moved.load(path)
+	assert.True(t, moved.owned(key.Public, "dana"))
+	_, _, again, err := moved.make("dana", "phone")
+	require.NoError(t, err)
+	assert.Equal(t, server, again)
+	assert.Equal(t, path, robotKeysPath(statePath))
+
+	// Without a folder for secrets they stay where they are.
+	secrets.Base = filepath.Join(secrets.Base, "file")
+	require.NoError(t, os.WriteFile(secrets.Base, nil, 0o600))
+	assert.Equal(t, before, robotKeysPath(statePath))
 }
 
 func TestRobotKeysAreKeptAndCounted(t *testing.T) {

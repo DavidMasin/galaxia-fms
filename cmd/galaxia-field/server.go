@@ -68,6 +68,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/problems/fix/{id}", s.local(s.problemFixHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
 	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
@@ -295,6 +296,15 @@ func (s *server) fixHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// problemFixHandler presses a problem's button on the Field tab.
+func (s *server) problemFixHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.FixProblem(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 // lockHandler sets Galaxia's admin password; the field app keeps the admin token Galaxia gives it.
 func (s *server) lockHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
@@ -396,7 +406,11 @@ type profileView struct {
 	Profile  map[string]any  `json:"profile"`
 	Secrets  map[string]bool `json:"secrets"`
 	Adapters []string        `json:"adapters"`
-	Path     string          `json:"path"`
+	// Each adapter's cable, in a word or two for the list, and the one the field's cable seems to be in ("" when
+	// it is not clear).
+	AdapterNotes     map[string]string `json:"adapterNotes"`
+	SuggestedAdapter string            `json:"suggestedAdapter"`
+	Path             string            `json:"path"`
 	// For each mode, the firmware file the app would flash, found by name in the firmware folder when none is
 	// chosen; empty when there is none.
 	Firmware map[string]string `json:"firmware"`
@@ -420,8 +434,9 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	notes, suggested := fieldctl.DescribeAdapters(s.controller.Hardware.AdapterStates())
 	writeJson(w, http.StatusOK, profileView{
-		Profile: plain,
+		Profile: plain, AdapterNotes: notes, SuggestedAdapter: suggested,
 		Secrets: map[string]bool{
 			"radioPassword":  s.profile.Radio.Password != "",
 			"switchPassword": s.profile.Switch.Password != "",

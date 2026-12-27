@@ -37,6 +37,8 @@ func main() {
 		"or in the data folder of an installed one)")
 	simulate := flag.Bool("simulate", false, "Run against a pretend field, to try the app anywhere")
 	port := flag.Int("port", fieldctl.FieldAppPort, "The port the app and its API listen on")
+	simulateFault := flag.String("simulate-fault", "", "With -simulate, what is wrong with the pretend field, to try "+
+		"the Field tab's advice: "+strings.Join(fieldctl.SimulatedFaults, ", "))
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
 	withFms := flag.Bool(withFmsFlag, false, "Start Galaxia FMS too, once the field is seen to be in FMS mode")
 	flag.Parse()
@@ -90,6 +92,9 @@ func main() {
 		profile.ShareRadios()
 		simulated := fieldctl.NewSimulatedHardware(profile, "normal")
 		simulated.Speed = 4
+		if err = simulated.SetFault(*simulateFault); err != nil {
+			fail(err)
+		}
 		hardware = simulated
 	}
 	controller := fieldctl.NewController(profile, hardware, *simulate)

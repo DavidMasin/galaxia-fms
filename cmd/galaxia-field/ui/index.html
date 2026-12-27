@@ -18,7 +18,7 @@
     </div>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="field">Field</button>
+    <button class="tab active" data-tab="field">Field <span class="tab-count hidden" id="tab-problems"></span></button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
     <button class="tab" data-tab="access">Access</button>
@@ -39,6 +39,9 @@
       <div class="hero-mode" id="hero-mode">…</div>
       <div class="hero-desc" id="hero-desc"></div>
     </div>
+
+    <!-- What is wrong now, and what to do about it. -->
+    <div class="problems hidden" id="problems" aria-live="polite"></div>
 
     <div class="modes" id="modes"></div>
 
@@ -246,6 +249,7 @@
 <script src="icons.js"></script>
 <script src="update.js"></script>
 <script src="app.js"></script>
+<script src="problems.js"></script>
 <script src="network.js"></script>
 <script src="access.js"></script>
 <script src="health.js"></script>

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { AccessReach } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, type Tone, Txt, useAction } from '@/components/ui';
+import { HowLong } from '@/components/how-long';
 import { choicesFor, deviceName, loadAccess, opensWithoutSignIn, otherComputers, reachOf, short, showsOpenedBy } from '@/lib/access';
 import { sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
@@ -117,6 +118,7 @@ export default function AccessDeviceScreen() {
       <Panel>
         <Txt variant="heading">{title}</Txt>
         <Txt variant="small" tone="muted">{[device.ip, device.mac, short(device.vendor ?? ''), device.detail === device.ip ? '' : short(device.detail ?? '')].filter(Boolean).join(' · ')}</Txt>
+        {device.can ? <Txt variant="small">{sentence(device.can)}</Txt> : null}
         {device.person ? <Txt>{short(device.person)}</Txt> : null}
         {(device.keptOutBy ?? []).length > 0 && <Txt variant="small">{t.access.keptOut(device.keptOutBy!.map((one) => short(one)).join(', '))}</Txt>}
         {isMe && <Txt tone="brand">{t.access.thisPhone}</Txt>}
@@ -171,6 +173,15 @@ export default function AccessDeviceScreen() {
           </Section>
         );
       })}
+      {!device.fixed && device.endsAt !== undefined && (
+        <>
+          {refused('ends')}
+          <HowLong
+            endsAt={device.endsAt} note={t.ends.device} disabled={busy !== null} testID="accessDevice.ends"
+            onSelect={(ends) => change('ends', { ends })}
+          />
+        </>
+      )}
       {!device.fixed && (
         <Section>
           {refused('name')}

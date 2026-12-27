@@ -81,12 +81,17 @@ function OpenSheet() {
   // When the buttons came to where they are now: at the opening, and when NOT STOPPED takes their place or gives it back.
   const settledAt = useRef(Date.now());
   const settled = () => sheetTakesPresses(settledAt.current, Date.now());
-  // What the field confirmed before the connection was lost must not hide that it is lost.
+  // What the field confirmed before the connection was lost must not hide that it is lost. It is back with the
+  // connection: somebody who looks up only then has to see that the stop was confirmed.
+  const [outdated, setOutdated] = useState(false);
+  useEffect(() => setOutdated(!online), [online]);
+  // A stop of the match before says nothing about the one that starts now.
+  const running = matchState(time) === 'running';
   useEffect(() => {
-    if (!online) {
+    if (running) {
       setShown((now) => (now !== null && now.result !== null && isGood(now.result) ? null : now));
     }
-  }, [online]);
+  }, [running]);
 
   const stop = async (what: string, how: StopKind, again = false) => {
     if (!settled()) {
@@ -102,6 +107,7 @@ function OpenSheet() {
         settledAt.current = Date.now();
       }
       setShown({ target: what, kind: how, result, again });
+      setOutdated(false);
       if (good) {
         haptics.good();
       } else {
@@ -119,7 +125,7 @@ function OpenSheet() {
   }
 
   const phase = game?.phases[time?.PhaseIndex ?? -1];
-  const autoIsOver = matchState(time) === 'running' && phase !== undefined && phase.robots === 'teleop';
+  const autoIsOver = running && phase !== undefined && phase.robots === 'teleop';
   // The field refuses an A-stop once the autonomous period is over, and the robot has to stop all the same.
   const kind = autoIsOver ? 'estop' : chosen;
   const ordered = (game?.stations ?? allStations).filter((station) => stations.includes(station));
@@ -129,7 +135,7 @@ function OpenSheet() {
       style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: insets.top + space.s, paddingBottom: insets.bottom + space.s }]}
     >
       <View style={styles.head}>
-        <SheetHead shown={shown} />
+        <SheetHead shown={outdated && shown?.result ? null : shown} />
         <Button title={t.close} onPress={hide} testID="stop.close" small />
       </View>
       <ScrollView contentContainerStyle={styles.sheetContent} bounces={false}>

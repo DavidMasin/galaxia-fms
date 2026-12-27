@@ -17,6 +17,7 @@ export class LiveField {
   private listeners = new Set<() => void>();
   private socket: WebSocket | null = null;
   private lastHeard = 0;
+  private openedAt = 0;
   private wait = 300;
   private reconnect: ReturnType<typeof setTimeout> | null = null;
   private pulse: ReturnType<typeof setInterval> | null = null;
@@ -65,9 +66,12 @@ export class LiveField {
     if (this.socket?.readyState === 1) {
       this.socket.send('{"type":"ping"}');
     }
-    this.setOnline(Date.now() - this.lastHeard < silentAfterMs);
+    // Only a word from the field makes it online. A socket that is still being opened says nothing about that.
+    if (Date.now() - this.lastHeard >= silentAfterMs) {
+      this.setOnline(false);
+    }
     // A phone that changed networks keeps a dead socket open for minutes.
-    if (this.socket !== null && this.lastHeard > 0 && Date.now() - this.lastHeard > 3 * silentAfterMs) {
+    if (this.socket !== null && Date.now() - Math.max(this.lastHeard, this.openedAt) > 3 * silentAfterMs) {
       this.close();
       this.later();
     }
@@ -125,7 +129,7 @@ export class LiveField {
     }
     const socket = this.client.socket('/api/v1/app/live');
     this.socket = socket;
-    this.lastHeard = Date.now();
+    this.openedAt = Date.now();
     socket.onmessage = (event) => {
       if (this.socket !== socket) {
         return;

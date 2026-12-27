@@ -1,2 +1,1 @@
 # Branches to test together with this one, one on each line. See branches.sh.
-claude/project-thread-q7fcpa the app with HTTPS; it holds the app's own branch

@@ -3741,3 +3741,14 @@ no other, for requests, websockets and the FMS's pages it shows, through a nativ
 - After a typed address the password field says that the check code is still to be compared, until a code is scanned.
 - The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
   certificate service, which stood still for three minutes on a new simulator.
+## 2026-12-26 and 27, night: the iPhone app tested on simulators
+
+`.github/workflows/iphone.yml` builds the iPhone app on GitHub's Macs and drives it on an iPhone SE, 17, 17 Pro Max and an
+iPad, in light and dark, against the real FMS program and a simulated field. It uses the simulator skill David named,
+fetched at one commit that was read first. How it works: [app/e2e/README.md](app/e2e/README.md).
+
+**Found by it, and fixed in the app:** a token could reach another field at the same address; the first account was once
+stored as "f" for "fta"; "Stopped" went away again after a stop on a slow link; on a new phone nothing connected for
+minutes while iOS updated its lists of certificates. For the last one the tests now pause that service on purpose.
+**Decided:** it runs only when something in `app/` changes, as it takes about 90 minutes. A failed test fails the run.
+**Not checked:** a real iPhone, a real field Wi-Fi, the camera's QR code scan.

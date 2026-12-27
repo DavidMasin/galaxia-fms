@@ -38,6 +38,16 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 		_, _, err := controller.AnswerAsking(r.Context(), r.PathValue("key"), true)
 		writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
 	})
+	mux.HandleFunc("POST /api/computers/test", func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ From, To string }
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		if request.To != testLaptop {
+			writeJsonError(w, http.StatusUnprocessableEntity, fieldctl.ErrTest.Error())
+			return
+		}
+		writeJson(w, http.StatusOK, fieldctl.ComputerTest{Answer: fieldctl.TestNo, Tried: true, AsChosen: true,
+			Text: "This computer tried and did not get in."})
+	})
 	server := httptest.NewServer(mux)
 	previous := fieldAppUrl
 	fieldAppUrl = server.URL
@@ -76,6 +86,10 @@ func TestAccessPageAndApi(t *testing.T) {
 	do("PATCH", path, device, `{"things":{"galaxia":"admin"}}`, 400)
 	do("PATCH", path, device, `{"things":`, 400)
 	do("POST", "/api/v1/access/asking/nobody", asking, `{"letIn":true}`, 400)
+	const try = "/api/v1/access/try"
+	assert.Equal(t, "The field's computer tried and did not get in.",
+		do("POST", try, try, `{"to":"`+testLaptop+`"}`, 200)["text"])
+	do("POST", try, try, `{"to":"nothing"}`, 400)
 	entries, err := web.arena.Database.GetAuditEntries(0, 100)
 	require.NoError(t, err)
 	assert.Contains(t, fmt.Sprint(entries), "Scoring laptop ("+testLaptop+"): Galaxia: Scorer, without signing in")
@@ -89,6 +103,7 @@ func TestAccessPageAndApi(t *testing.T) {
 		assert.Equal(t, 403, web.request("GET", all, "", bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("PATCH", path, `{"preset":"usual"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("POST", "/api/v1/access/asking/x", `{"letIn":true}`, bearer(token)).Code, role)
+		assert.Equal(t, 403, web.request("POST", try, `{"to":"x"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("GET", "/setup/access", "", bearer(token)).Code, role)
 	}
 	assert.Equal(t, 401, web.getHttpResponse(all).Code)

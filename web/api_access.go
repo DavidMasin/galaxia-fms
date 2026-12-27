@@ -79,6 +79,7 @@ func (web *Web) addAccessRoutes(mux *routeMux) {
 	mux.HandleUnlocked("GET /api/v1/access", web.apiAccessHandler)
 	mux.HandleUnlocked("PATCH /api/v1/access/devices/{mac}", web.apiAccessDeviceHandler)
 	mux.HandleUnlocked("POST /api/v1/access/asking/{key}", web.apiAccessAskingHandler)
+	mux.HandleUnlocked("POST /api/v1/access/try", web.apiAccessTryHandler)
 }
 
 func (web *Web) apiAccessHandler(w http.ResponseWriter, r *http.Request) {
@@ -249,7 +250,39 @@ func (web *Web) apiAccessDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// apiAccessAskingHandler lets a computer's guard in, or takes it off the list: {"letIn": true}.
+// apiAccessTryHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}. No
+// from is the field's computer. It can take half a minute, and changes nothing.
+func (web *Web) apiAccessTryHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
+		return web.userMayManageAccounts(w, r) && readApiJson(w, r, &request)
+	}) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
+	defer cancel()
+	var result fieldctl.ComputerTest
+	if err := askFieldApp(ctx, "POST", "/api/computers/test", request, &result); err != nil {
+		writeFieldAppError(w, err)
+		return
+	}
+	// The field app says it to whoever sits at it; this answer may be read on a phone.
+	result.Text = strings.Replace(result.Text, "This computer", "The field's computer", 1)
+	writeJson(w, http.StatusOK, result)
+}
+
+func writeFieldAppError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	if errors.Is(err, errFieldAppOff) {
+		status = http.StatusBadGateway
+	}
+	writeJsonError(w, status, err.Error())
+}
+
+// apiAccessAskingHandler lets a computer in that asks, or takes it off the list: {"letIn": true}.
 func (web *Web) apiAccessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	var answer struct {
 		LetIn bool `json:"letIn"`
@@ -284,11 +317,7 @@ func (web *Web) changeAccess(
 	}
 	web.arena.Do(func() { web.audit(r, action, answer.Said, err) })
 	if err != nil {
-		status := http.StatusBadRequest
-		if errors.Is(err, errFieldAppOff) {
-			status = http.StatusBadGateway
-		}
-		writeJsonError(w, status, err.Error())
+		writeFieldAppError(w, err)
 		return
 	}
 	web.answerAccess(w, r, answer.Overview, nil)

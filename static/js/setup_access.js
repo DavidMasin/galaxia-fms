@@ -397,7 +397,43 @@ $(function () {
       part.append(make("button", "btn btn-sm btn-secondary mt-2", "Stop guarding it").attr("type", "button")
         .on("click", () => answerAsking(opened.key, false)));
     }
-    body.append(part);
+    body.append(part, drawTry(device));
+  };
+
+  // Whether one computer can open another now. The panel is drawn again every few seconds and a try takes longer, so
+  // what was chosen and answered is kept here, by the computer to open.
+  const tries = {};
+  const drawTry = function (device) {
+    const trying = tries[device.mac] = tries[device.mac] || {from: "", busy: false, failed: false, text: ""};
+    const id = "tryFrom" + toggle.count++;
+    const from = make("select", "form-select").attr("id", id).append(
+      make("option", "", "The field's computer").val(""),
+      view.network.devices.filter((other) => !other.fixed && other.online && other.mac !== device.mac &&
+        ["computer", "ds"].includes(other.kind)).map((other) => make("option", "",
+        [other.name, other.ip].filter(Boolean).join(" · ")).val(other.mac)));
+    from.val(trying.from).prop("disabled", trying.busy).on("change", function () {
+      Object.assign(trying, {from: this.value, text: "", failed: false});
+      this.blur();
+      drawPanel();
+    });
+    const press = async function () {
+      Object.assign(trying, {busy: true, failed: false, text: "Trying. This takes up to half a minute…"});
+      drawPanel();
+      try {
+        const result = await ask("POST", "/api/v1/access/try", {from: trying.from, to: device.mac});
+        const answer = {yes: "Yes. ", no: "No. ", unknown: "Not known. "}[result.answer] || "";
+        Object.assign(trying, {failed: !result.asChosen, text: (result.tried ? answer : "Not tried. ") + result.text});
+      } catch (error) {
+        Object.assign(trying, {failed: true, text: error.message});
+      }
+      trying.busy = false;
+      drawPanel();
+    };
+    return make("div", "access-choice").append(
+      make("label", "form-label mb-1", "Can another computer open it now?").attr("for", id),
+      make("div", "input-group").append(from, make("button", "btn btn-secondary", "Try it").attr("type", "button")
+        .prop("disabled", trying.busy).on("click", press)),
+      make("div", "form-text" + (trying.failed ? " access-failed" : ""), trying.text).attr("role", "status"));
   };
 
   // --- Reading ---

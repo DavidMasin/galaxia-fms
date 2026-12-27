@@ -39,4 +39,4 @@ button.access-line:focus-visible { outline: 2px solid var(--gx-brand); outline-o
 .access-choice .form-switch { min-height: 1.75rem; }
 .access-said { min-height: 2.75rem; padding: var(--gx-s2) var(--gx-s4); border-top: 1px solid var(--gx-line);
   color: var(--gx-muted); }
-.access-said.failed { color: var(--gx-red); }
+.access-failed, .access-said.failed { color: var(--gx-red); }

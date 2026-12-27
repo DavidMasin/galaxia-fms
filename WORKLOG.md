@@ -3855,3 +3855,7 @@ How it works and what it does not give: `docs/access.md`.
 matches never look at the key; no clock is needed, since these computers have no internet.
 **Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
 **Not checked:** Windows, David's computers, a station's port in FMS mode.
+
+**Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
+that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
+the simulated field app; the try had no computer to reach there.

@@ -593,8 +593,16 @@ func (controller *Controller) cameraReach(reach *Reach, networkMap *NetworkMap, 
 	if len(node.Cameras) > 0 {
 		reach.Text = "Sends its own"
 	}
+	rules := controller.Profile.NetworkRules()
 	for _, other := range networkMap.Nodes {
 		if other.CollectsCameras {
+			if rule := rules.Devices[other.Mac]; rule != nil && node.Mac != "" &&
+				slices.Contains(splitMacs(rule.CamerasFrom), node.Mac) {
+				reach.Level, reach.Text = LevelYes, "Looks at the pictures"
+				reach.Limit = "It was chosen on the field app's Network tab, and counts once " + other.Name +
+					" has galaxia-guard and has taken the list."
+				return
+			}
 			reach.Limit = "The pictures stay on " + other.Name + ", unless its camera program was started with a list " +
 				"of computers that may watch."
 			return

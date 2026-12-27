@@ -1982,6 +1982,37 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "502": {$ref: "#/components/responses/Error"}
+  /api/v1/access/try:
+    post:
+      summary: Try whether one computer can open another now
+      description: It can take half a minute. It changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                from: {type: string, description: "The MAC address of the computer that tries, or empty for the field's"}
+                to: {type: string, description: The MAC address of the one to open}
+      responses:
+        "200":
+          description: What came of it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answer, tried, asChosen, text]
+                properties:
+                  answer: {type: string, enum: ["yes", "no", unknown]}
+                  tried: {type: boolean, description: "Really tried, and not worked out from the rules"}
+                  asChosen: {type: boolean, description: "It agrees with the rule, or there is nothing to agree with"}
+                  text: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/access/asking/{key}:
     parameters:
       - {name: key, in: path, required: true, schema: {type: string}}

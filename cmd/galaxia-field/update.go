@@ -68,7 +68,8 @@ func (s *server) newUpdater(installation *update.Installation, version string, p
 			}
 			release()
 		},
-		Quit: func() { quit(0) },
+		Quit:   func() { quit(0) },
+		Others: s.others.List,
 	}
 }
 

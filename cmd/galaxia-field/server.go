@@ -46,6 +46,7 @@ type server struct {
 	timerGames []fieldctl.TimerGame
 	gamesOnce  sync.Once
 	updater    *update.Updater
+	others     update.Others // The driver station apps that ask this one.
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -108,7 +109,7 @@ func (s *server) routes() http.Handler {
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
-	return sameOrigin(s.addressRules(mux))
+	return sameOrigin(s.addressRules(s.hear(mux)))
 }
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
@@ -132,6 +133,14 @@ func isLocal(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// hear notes the version of each driver station app that asks for something.
+func (s *server) hear(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.others.Heard(r, "Driver station", r.URL.Path == "/api/ds/join")
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // addressRules keeps out the computers the network map keeps out of this app.

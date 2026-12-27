@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -23,6 +24,9 @@ type Plan struct {
 	To string `json:"to"`
 	// Programs are the ones that ran, in the order they are started again.
 	Programs []Running `json:"programs"`
+	// Restore is the copy of the data to put back, by its folder's name: the one from before the update that is
+	// undone. Without it the data stays as it is.
+	Restore string `json:"restore,omitempty"`
 }
 
 // Running is a program that ran and is to run again.
@@ -41,6 +45,9 @@ var (
 
 // keptBackups is how many copies of the data from before an update are kept.
 const keptBackups = 5
+
+// copyTime is how the name of a copy begins.
+const copyTime = "2006-01-02 15-04-05"
 
 // WritePlan leaves a plan for galaxia-setup.
 func (installation *Installation) WritePlan(plan Plan) error {
@@ -68,11 +75,13 @@ func (installation *Installation) ReadPlan() (Plan, error) {
 // Switch changes the version in use. The programs have been told to close. In order:
 //
 //  1. Wait until they are closed. If one stays, start what closed and leave everything as it was.
-//  2. Copy the settings and the database to a folder of their own.
-//  3. Put the new version in installed.json. This is the one moment at which anything changes.
+//  2. Copy the settings and the database to a folder of their own, and put an older copy back if that was asked for.
+//  3. Put the new version in installed.json. This is the one moment at which the version changes.
 //  4. Start the programs that ran, and watch that they answer and stay.
-//  5. If one does not, close them, put the version from before back and start that.
+//  5. If one does not, close them, put the version and the data from before back and start that.
 //
+// Ended at any moment, by a power cut say, it leaves one whole version in use, which starts as always: the one from
+// before until step 3, and the new one after it.
 // It returns how it went, which is also kept in installed.json for the program to show.
 func (installation *Installation) Switch(plan Plan) *Result {
 	from := installation.Current
@@ -106,9 +115,27 @@ func (installation *Installation) Switch(plan Plan) *Result {
 			return finish(false, "Nothing was changed: %s did not close.", title(program.Name))
 		}
 	}
-	if err := installation.backUp(plan.To); err != nil {
+	atStep("closed")
+	kept, err := installation.backUp(plan.To, plan.Restore)
+	if err != nil {
 		reopen()
 		return finish(false, "Nothing was changed: the copy of your data could not be made (%v).", err)
+	}
+	atStep("copied")
+	// putBack undoes what happened to the data since. It is seconds old: nobody has worked with it.
+	putBack := func() {
+		if err := installation.restore(kept); err != nil {
+			log.Printf("The data from before could not be put back (%v); it is in %s", err,
+				filepath.Join(installation.backupsFolder(), kept))
+		}
+	}
+	if plan.Restore != "" {
+		if err := installation.restore(plan.Restore); err != nil {
+			putBack()
+			reopen()
+			return finish(false, "Nothing was changed: the data from before the update could not be put back (%v).", err)
+		}
+		atStep("restored")
 	}
 
 	before := installation.Previous
@@ -116,9 +143,11 @@ func (installation *Installation) Switch(plan Plan) *Result {
 	installation.Last = nil
 	if err := installation.Save(); err != nil {
 		installation.Previous, installation.Current = before, from
+		putBack()
 		reopen()
 		return finish(false, "Nothing was changed: %v.", err)
 	}
+	atStep("saved")
 	if err := installation.startAndWatch(plan.Programs); err != nil {
 		log.Printf("Version %s: %v; going back to %s", plan.To, err, from)
 		installation.Previous, installation.Current = before, from
@@ -126,6 +155,7 @@ func (installation *Installation) Switch(plan Plan) *Result {
 			return finish(false, "Version %s does not work here (%v), and %s could not be put back (%v).",
 				plan.To, err, from, saveErr)
 		}
+		putBack()
 		if again := installation.startAndWatch(plan.Programs); again != nil {
 			return finish(false, "Version %s does not work here (%v). Version %s is back but does not start "+
 				"either (%v). A copy of your data from before is in %s.", plan.To, err, from, again,
@@ -217,31 +247,88 @@ func (installation *Installation) backupsFolder() string {
 	return filepath.Join(installation.Data, "before updates")
 }
 
-// backUp copies the databases and settings, which lie at the top of the data folder.
-func (installation *Installation) backUp(to string) error {
+// atStep is called at each step of a switch, for a test that ends it there.
+var atStep = func(string) {}
+
+// backUp copies the databases and settings, which lie at the top of the data folder, and returns the copy's name. The
+// oldest copies go, but not the one that is about to be put back.
+func (installation *Installation) backUp(to, wanted string) (string, error) {
 	entries, err := os.ReadDir(installation.Data)
 	if err != nil {
-		return err
+		return "", err
 	}
-	name := time.Now().Format("2006-01-02 15-04-05") + " to " + to
+	name := time.Now().Format(copyTime) + " to " + to
 	folder := filepath.Join(installation.backupsFolder(), name)
 	if err = os.MkdirAll(folder, 0o700); err != nil {
-		return err
+		return "", err
 	}
 	for _, entry := range entries {
 		if entry.Type().IsRegular() && IsData(entry.Name()) {
 			if err = copyFile(filepath.Join(installation.Data, entry.Name()), filepath.Join(folder, entry.Name())); err != nil {
-				return err
+				_ = os.RemoveAll(folder) // Half a copy is not to be put back later.
+				return "", err
 			}
 		}
 	}
-	// The oldest go; the names begin with the time.
+	// The names begin with the time.
 	if old, err := os.ReadDir(installation.backupsFolder()); err == nil {
 		for i := 0; i < len(old)-keptBackups; i++ {
+			if old[i].Name() == wanted {
+				continue
+			}
 			_ = os.RemoveAll(filepath.Join(installation.backupsFolder(), old[i].Name()))
 		}
 	}
+	return name, nil
+}
+
+// restore puts a copy of the data back. All of it is written beside the data first, so that a full disk or a copy that
+// does not read changes nothing.
+func (installation *Installation) restore(name string) error {
+	folder := filepath.Join(installation.backupsFolder(), name)
+	if name == "" || name != filepath.Base(name) {
+		return errors.New("there is no such copy")
+	}
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return err
+	}
+	const beside = ".putback"
+	var names []string
+	defer func() {
+		for _, name := range names {
+			_ = os.Remove(filepath.Join(installation.Data, name+beside))
+		}
+	}()
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !IsData(entry.Name()) {
+			continue
+		}
+		target := filepath.Join(installation.Data, entry.Name()+beside)
+		_ = os.Remove(target)
+		names = append(names, entry.Name())
+		if err = copyFile(filepath.Join(folder, entry.Name()), target); err != nil {
+			return err
+		}
+	}
+	for _, name := range names {
+		if err = rename(filepath.Join(installation.Data, name+beside), filepath.Join(installation.Data, name)); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// beforeUpdate is the copy of the data from before the change to the version in use, and when it was made, or "".
+func (installation *Installation) beforeUpdate() (string, time.Time) {
+	entries, _ := os.ReadDir(installation.backupsFolder())
+	for _, entry := range slices.Backward(entries) {
+		at, to, ok := strings.Cut(entry.Name(), " to ")
+		if made, err := time.ParseInLocation(copyTime, at, time.Local); ok && err == nil && to == installation.Current {
+			return entry.Name(), made
+		}
+	}
+	return "", time.Time{}
 }
 
 // IsData says whether a file at the top of a folder with Galaxia in it is data or settings by its name.
@@ -266,7 +353,9 @@ func copyFile(from, to string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(out, in)
+	if _, err = io.Copy(out, in); err == nil {
+		err = out.Sync() // The programs are changed right after this, and the power can go right after that.
+	}
 	return errors.Join(err, out.Close())
 }
 

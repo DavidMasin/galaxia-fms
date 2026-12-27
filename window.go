@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/field"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"io"
 	"log"
 	"net"
@@ -25,6 +26,15 @@ func prepareWindow(port int, dbPath string) bool {
 		return true
 	}
 	if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port)); err != nil {
+		if installation, _ := update.Find(); installation != nil {
+			if stranger := installation.Stranger("fms"); stranger != nil {
+				// Its window would pass for this one's, with the teams and matches of another folder.
+				desktop.Say(windowTitle, "A Galaxia FMS that was copied by hand runs from\n"+stranger.Folder+
+					"\n\nIt has the matches of that folder, not the installed ones. When no match is running, close "+
+					"its window and start Galaxia FMS again.")
+				return false
+			}
+		}
 		if desktop.ShowExisting(windowTitle) {
 			return false
 		}

@@ -82,6 +82,8 @@ async function closeAll() {
 const windows = () => powershell("Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle + ' <' + $_.Path + '>' }").text;
 const programPath = (name) => powershell(`(Get-Process ${name} -ErrorAction SilentlyContinue).Path`).text.trim();
 
+console.log(powershell("Set-DisplayResolution -Width 1920 -Height 1080 -Force").text.trim()); // To see whole windows.
+
 // ---- the field around it: this computer has the FMS computer's address, and a radio in FMS mode answers
 for (const address of ["10.0.100.5", "10.0.100.2"]) {
   console.log(run("netsh", "interface", "ipv4", "add", "address", "Loopback Pseudo-Interface 1", address, "255.255.255.0").text.trim());
@@ -112,11 +114,21 @@ async function stopWorks(what) {
   await until(what + ": the driver station finds the field", async () => (await ask(ds + "/api/state")).body.field?.found, 40);
   const state = await until(what + ": its stops go through Galaxia", async () => {
     const answer = (await ask(ds + "/api/state")).body;
-    return answer.panel.bound && answer;
-  }, 60).catch(async (error) => { throw new Error(error.message + " " + JSON.stringify((await ask(ds + "/api/state")).body)); });
-  const answer = await post(ds + "/api/stop", { kind: "astop" });
-  check(what + ": a stop is sent", answer.status === 200, answer.body);
-  console.log("    by " + answer.body.route + ", mode " + state.field.state.mode);
+    const { connected, approved, bound, route } = answer.panel;
+    return connected && approved && route === "fms" && bound !== false && answer; // Version 1.1.3 has no "bound".
+  }, 60).catch(async (error) => { throw new Error(error.message + " " + JSON.stringify((await ask(ds + "/api/state")).body.panel)); });
+  const socket = new WebSocket(fms.replace("http", "ws") + "/match_play/websocket");
+  let stopped = false;
+  socket.onmessage = ({ data }) => {
+    const { type, data: status } = JSON.parse(data);
+    if (type === "arenaStatus") stopped ||= status.AllianceStations.R1.EStop;
+  };
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  const answer = await post(ds + "/api/stop", { kind: "estop" });
+  check(what + ": a stop is sent through Galaxia", answer.status === 200 && answer.body.route === "fms", answer.body);
+  await until(what + ": Galaxia FMS stops the robot in R1", () => stopped, 5);
+  socket.close();
+  console.log("    in mode " + state.field.state.mode);
 }
 
 async function move(older, name) {
@@ -203,6 +215,31 @@ async function move(older, name) {
   look("all-new");
   const answer = await post(ds + "/api/update/check");
   console.log("    looking for a new version now: " + JSON.stringify(answer.body).slice(0, 400));
+
+  console.log("\n==== " + name + ": the older copies started once more, by habit");
+  await closeAll();
+  for (const [title, address, program, link] of [["Galaxia Field", field, path.join(home, "galaxia-field.exe"), "$env:PUBLIC 'Desktop\\Galaxia Field.lnk'"],
+    ["Galaxia Driver Station", ds, path.join(dsHome, "galaxia-ds.exe"), "([Environment]::GetFolderPath('Desktop')) 'Galaxia Driver Station.lnk'"]]) {
+    await open(program);
+    await until(`the older ${title} runs`, () => runs(address + "/api/state"));
+    await sleep(2000);
+    powershell(`Start-Process -FilePath (Join-Path ${link})`);
+    await until("the installed one tells of it", () => windows().includes(`An older ${title} is running`));
+    look("older-runs");
+    powershell(`$shell = New-Object -ComObject WScript.Shell; [void]$shell.AppActivate('An older ${title} is running'); Start-Sleep 1; $shell.SendKeys('y')`);
+    const image = path.basename(program, ".exe");
+    await until("and takes its place on Yes", async () => {
+      const running = programPath(image).toLowerCase();
+      return running && !running.includes("documents") && await runs(address + "/api/state");
+    });
+  }
+  await open(path.join(home, "galaxia-fms.exe"));
+  await until("the older FMS runs", () => runs(fms + "/api/v1/games"));
+  await sleep(2000);
+  powershell("Start-Process -FilePath (Join-Path $env:PUBLIC 'Desktop\\Galaxia FMS.lnk')");
+  await sleep(4000);
+  look("older-fms-runs");
+  console.log(windows());
 
   console.log("\n==== " + name + ": signing in to Windows");
   await closeAll();

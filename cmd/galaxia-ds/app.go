@@ -51,6 +51,7 @@ type app struct {
 	// When the field app last answered, for the update's question whether a match may be running.
 	lastFound time.Time
 	updater   *update.Updater
+	version   string // The installed version, or "".
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -243,6 +244,7 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
+	update.Announce(request, a.version)
 	a.mutex.Lock() // the key can be changed from the page while the field is polled
 	key := a.settings.FieldKey
 	a.mutex.Unlock()

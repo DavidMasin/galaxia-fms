@@ -17,12 +17,16 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed payload
 var payload embed.FS
 
 const windowTitle = "Galaxia Setup"
+
+// goBackTitle is in the Start menu for the day when the program with the Go back button does not start.
+const goBackTitle = "Galaxia - go back to the version before"
 
 // atSignIn is how Windows starts it for the user who signs in.
 const atSignIn = "-at-sign-in"
@@ -41,6 +45,8 @@ func main() {
 		err = start(arguments)
 	case "switch":
 		err = change()
+	case "back":
+		err = back(len(arguments) > 0 && arguments[0] == "-quiet")
 	case "uninstall":
 		err = uninstall(len(arguments) > 0 && arguments[0] == "-quiet")
 	default:
@@ -89,7 +95,8 @@ func start(arguments []string) error {
 		}
 	}
 	if _, err = installation.Start(name, rest...); err != nil {
-		return fmt.Errorf("Galaxia does not start: %w. Run the setup program again; your settings and data stay", err)
+		return fmt.Errorf("Galaxia does not start: %w. Run the setup program of this version again, which repairs it, or "+
+			"use \"%s\" in the Start menu. Your settings and data stay", err, goBackTitle)
 	}
 	return nil
 }
@@ -105,11 +112,51 @@ func change() error {
 	if err != nil {
 		return fmt.Errorf("there is no change of version to make: %w", err)
 	}
+	if err = openFirewall(installation, plan.To); err != nil {
+		log.Print(err) // Windows then asks, as it does without a rule.
+	}
 	result := installation.Switch(plan)
+	if err = openFirewall(installation, ""); err != nil {
+		log.Print(err)
+	}
 	if result.Ok || len(plan.Programs) > 0 && plan.Programs[len(plan.Programs)-1].Answers() {
 		return nil // The program is back and tells it itself.
 	}
 	return errors.New(result.Message)
+}
+
+// back goes back to the version before, for when the program with the button for it does not start any more.
+func back(withoutQuestions bool) error {
+	quiet = withoutQuestions
+	installation, err := here()
+	if err != nil {
+		return err
+	}
+	if installation.Previous == "" {
+		return fmt.Errorf("there is no earlier version on this computer: %s is the first", installation.Current)
+	}
+	if installation.Kind == update.FieldPc && !quiet {
+		if started, err := asAdministrator([]string{"back"}); started || err != nil {
+			return err
+		}
+	}
+	job := &Job{release: &update.Release{Kind: installation.Kind}}
+	if open := job.open(); len(open) > 0 {
+		return fmt.Errorf("%s runs now: press Go back there, under Version and updates, or close it first",
+			strings.Join(open, " and "))
+	}
+	if !quiet && !ask(windowTitle, fmt.Sprintf("Go back from Galaxia %s to %s?\n\nSettings and data stay as they are "+
+		"now, and a copy of them is made first.", installation.Current, installation.Previous)) {
+		return nil
+	}
+	desktop.StartLog(filepath.Join(installation.Root(), "switch.log"))
+	if result := installation.Switch(update.Plan{To: installation.Previous}); !result.Ok {
+		return errors.New(result.Message)
+	}
+	if quiet {
+		return nil
+	}
+	return start(nil)
 }
 
 // carried is the package inside this program, or nil.

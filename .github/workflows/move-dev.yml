@@ -50,3 +50,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: pictures, path: pictures}
+  installer:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: {go-version-file: go.mod}
+      - shell: bash
+        run: |
+          go test ./autostart ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./desktop ./dsctl ./fieldctl ./update .
+          node tools/installer/test_update.mjs "$RUNNER_TEMP/builds"

@@ -39,14 +39,17 @@ func main() {
 	desktop.StartLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
-	if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port)); err != nil {
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil && replaceStranger(installation) {
+		listener, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	}
+	if err != nil {
 		if !*noWindow && !desktop.ShowExisting(windowTitle) {
 			_, _ = desktop.Open(mainWindow(url))
 		}
 		return
-	} else {
-		listener.Close()
 	}
+	listener.Close()
 	dsctl.SetDpiAware()
 
 	settings, err := loadSettings(*settingsPath)
@@ -56,6 +59,7 @@ func main() {
 	}
 	app := newApp(settings, *port)
 	app.updater = app.newUpdater(installation, version)
+	app.version = version
 	if installation != nil {
 		go installation.RefreshSetup()
 	}
@@ -88,6 +92,19 @@ func main() {
 	if err = server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fail(err)
 	}
+}
+
+// replaceStranger is for a start of the installed app that finds a copy from another folder running, started by an old
+// shortcut or by hand. It offers to close that one, and says whether it did.
+func replaceStranger(installation *update.Installation) bool {
+	if installation == nil {
+		return false
+	}
+	stranger := installation.Stranger("ds")
+	return stranger != nil && dsctl.Ask("An older Galaxia Driver Station is running", fmt.Sprintf(
+		"A Galaxia Driver Station that was copied by hand runs from\n%s\n\nIt has the settings of that folder, not "+
+			"the installed ones. Close it and start the installed one?\n\nDisable the robot first: the stop panel is "+
+			"away for a moment.", stranger.Folder)) && stranger.Close()
 }
 
 // fail says why the app cannot start, in the log and, since the app has no console, in a message box.

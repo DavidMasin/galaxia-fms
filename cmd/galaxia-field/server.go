@@ -109,6 +109,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("GET /api/access/overview", s.local(s.accessOverviewHandler))
 	mux.HandleFunc("PUT /api/access/device/{mac}", s.local(s.accessDeviceHandler))
+	mux.HandleFunc("PUT /api/access/robot", s.local(s.accessRobotHandler))
 	mux.HandleFunc("PUT /api/access/asking/{key}", s.local(s.accessAskingHandler))
 	mux.HandleFunc("GET /api/match", s.matchHandler)
 	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
@@ -943,11 +944,41 @@ func (s *server) accessDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the change does not read")
 		return
 	}
+	if change.ForRobot() {
+		// Without the lock: a robot that does not answer would hold up every other change.
+		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+		defer cancel()
+		overview, said, err := s.controller.ChangeRobotDevice(ctx, r.PathValue("mac"), change)
+		answerAccessChange(w, overview, said, err)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	overview, said, err := s.controller.ChangeAccess(ctx, r.PathValue("mac"), change)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+}
+
+// accessRobotHandler sets the robot up for its list, or switches the list on or off: {"action": "on"}.
+func (s *server) accessRobotHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotListRequest
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the change does not read")
+		return
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	overview, said, err := s.controller.ChangeRobotList(ctx, request)
+	answerAccessChange(w, overview, said, err)
+}
+
+func answerAccessChange(w http.ResponseWriter, overview *fieldctl.AccessOverview, said string, err error) {
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1116,6 +1147,15 @@ func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
 }
 
+// saveRobotLogin keeps what the app learned of the robot, whoever asked.
+func (s *server) saveRobotLogin() {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := s.profile.Save(); err != nil {
+		log.Printf("Could not save the robot's login: %v", err)
+	}
+}
+
 // robotAccessHandler reads which devices can reach the robot, and with a POST changes it first:
 // {"action": "add", "name": "Davids-laptop", "mac": "..."}; see fieldctl.RobotAccessRequest.
 func (s *server) robotAccessHandler(w http.ResponseWriter, r *http.Request) {
@@ -1129,16 +1169,7 @@ func (s *server) robotAccessHandler(w http.ResponseWriter, r *http.Request) {
 	// Longer than the robot's one-minute trial of the list.
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	before := s.profile.RobotLoginSettings()
 	view, err := s.controller.RobotAccess(ctx, request)
-	if s.profile.RobotLoginSettings() != before {
-		s.mutex.Lock()
-		saveErr := s.profile.Save()
-		s.mutex.Unlock()
-		if saveErr != nil {
-			log.Printf("Could not save the robot's login: %v", saveErr)
-		}
-	}
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

@@ -181,6 +181,8 @@ func TestRobotAccess(t *testing.T) {
 	s.profile.RobotLogin.Password = "robotSecret"
 	handler := s.routes()
 	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/robot-access", "10.0.100.20:5000", "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusForbidden, request(handler, "PUT", "/api/access/robot", "10.0.100.20:5000", "10.0.100.5:8770", nil))
+	assert.Equal(t, http.StatusUnprocessableEntity, request(handler, "PUT", "/api/access/robot", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/robot-access", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/robot-access", "127.0.0.1:5000", "localhost:8770", nil))
 

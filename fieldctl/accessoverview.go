@@ -46,6 +46,8 @@ type AccessOverview struct {
 	Devices []DeviceReach  `json:"devices"`
 	// Computers whose guard waits to be let in; see computers.go.
 	Asking []AskingComputer `json:"asking"`
+	// The robot's own list; see robotlist.go.
+	Robot *RobotList `json:"robot"`
 	// The sign-in page on the field's Wi-Fi is on.
 	SignInPage bool `json:"signInPage"`
 	Simulated  bool `json:"simulated"`
@@ -354,6 +356,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 				Address: computer.Address, Code: computer.Code})
 		}
 	}
+	robotList, robotView := controller.robotListNow()
+	for _, node := range controller.robotOnlyNodes(robotView, seen) {
+		add(&node)
+	}
+	controller.joinRobotList(overview, robotList, robotView)
 	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac, b.Mac) })
 	keptOut(overview.Devices)
 	slices.SortStableFunc(overview.Devices, func(a, b DeviceReach) int {

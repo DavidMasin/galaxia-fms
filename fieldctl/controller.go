@@ -149,7 +149,11 @@ type Controller struct {
 	share   shareState
 	// One look at or change to who can reach the robot at a time; see robotaccess.go.
 	robotMutex sync.Mutex
-	held       bool // The programs are about to close for an update; see hold.go.
+	// What the robot said last about that, for the pages; see robotlist.go.
+	robotList robotListState
+	// Called when the robot's login or its host key was learned, to save the profile. Set before anything runs.
+	RobotLoginChanged func()
+	held              bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
 	// How that went over the whole event; see health.go.

@@ -21,6 +21,15 @@ There is one rule for each side, and the page puts them together:
 - **Opened by** is which other computers may open this one. The switch cannot keep two computers on one network apart,
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
   code to compare. Until it runs, the page says that everybody still can.
+- **Robot** is the robot's own list, the same one as on the field app's Network tab
+  ([field-modes.md](field-modes.md#who-can-reach-the-robot)). The line above the devices says whether the list is on, and
+  switches it; a device is put on it or taken off in its panel. The robot is asked in normal mode only, and not while a
+  match runs. Taking a device off, or switching the list on, asks once more, since it may cut off a robot that drives.
+  The field's own computer is always on the list. **Keep out** does not touch the robot's list. When the robot does not
+  answer, or wants a password, the page says so; the password is typed on the field's computer.
+
+  ![The robot's list, switched on](images/access-robot.png)
+
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the

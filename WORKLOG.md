@@ -3857,3 +3857,12 @@ script over real SSH with a stand-in firewall. Not tried on the robot.
 
 David looked for the choice in the device's own panel on the map, so it is there too, under **The robot**. The radios'
 addresses on the team's network (10.TE.AM.1 and .4) and the robot's are no longer offered as devices to allow.
+
+## 2026-12-27, night: The robot's list on Who can reach what
+
+The robot's own list (PR 144) can be seen and changed in the Robot column of Galaxia's page (PR 191), so that access is
+chosen in one place (`fieldctl/robotlist.go`). Normal mode only, never during a match, and the field PC stays on it.
+
+**Decided:** the page shows the robot's last answer and asks again meanwhile, as SSH takes seconds. The robot's password
+and a robot that changed are still settled on the field PC only.
+**Checked** in a browser against the simulated field and robot. **Not checked:** the real robot.

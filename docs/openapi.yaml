@@ -1977,6 +1977,28 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "502": {$ref: "#/components/responses/Error"}
+  /api/v1/access/robot:
+    post:
+      summary: Set the robot up for its own list, or switch the list on or off
+      description: >
+        Normal mode only, and not while a match runs. One device is put on the list with PATCH /access/devices/{mac}
+        and {"things": {"robot": "listed"}}, or taken off with "", and nothing else in that change. Both wait on the
+        robot: a device up to 45 seconds, the list up to 95.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [prepare, "on", "off", look], description: look only asks the robot again}
+      responses:
+        "200": {$ref: "#/components/responses/Access"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/access/asking/{key}:
     parameters:
       - {name: key, in: path, required: true, schema: {type: string}}
@@ -3139,6 +3161,20 @@ components:
               mac: {type: string}
               address: {type: string}
               code: {type: string, description: Must be the one on that computer's screen}
+        robot:
+          description: >
+            The robot's own list, or null from a field app that does not know it. The thing "robot" has choices only
+            while its state is ready.
+          type: [object, "null"]
+          required: [state, on, text, actions]
+          properties:
+            state:
+              type: string
+              enum: [closed, asking, team, unreachable, login, hostkey, prepare, ready]
+              description: closed is not now, because of the mode or a match
+            "on": {type: boolean}
+            text: {type: string, description: The state in plain words}
+            actions: {type: array, items: {type: string}, description: What POST /access/robot takes now}
         signInPage: {type: boolean}
         simulated: {type: boolean}
         problems: {type: [array, "null"], items: {type: string}}

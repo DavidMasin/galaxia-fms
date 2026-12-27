@@ -102,6 +102,7 @@ func main() {
 	})
 
 	s := &server{controller: controller, profile: profile, recipeDir: recipeDir}
+	controller.RobotLoginChanged = s.saveRobotLogin
 	s.updater = s.newUpdater(installation, version, *port)
 	if installation != nil {
 		go installation.RefreshSetup()

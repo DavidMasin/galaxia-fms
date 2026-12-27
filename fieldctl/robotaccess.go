@@ -223,9 +223,9 @@ func readRobotReport(shell RobotShell) (robotReport, error) {
 	return parseRobotReport(output), nil
 }
 
-// RobotAccess changes who can reach the robot, if the request asks for a change, and says how it is afterwards. A
+// robotAccess changes who can reach the robot, if the request asks for a change, and says how it is afterwards. A
 // robot that cannot be read is part of the view; a change that did not work is an error.
-func (controller *Controller) RobotAccess(ctx context.Context, request RobotAccessRequest) (*RobotAccessView, error) {
+func (controller *Controller) robotAccess(ctx context.Context, request RobotAccessRequest) (*RobotAccessView, error) {
 	controller.robotMutex.Lock()
 	defer controller.robotMutex.Unlock()
 	profile := controller.Profile

@@ -11,17 +11,54 @@ const updateCard = (() => {
   const megabytes = (bytes) => (bytes / 1e6).toFixed(0) + " MB";
   const day = (text) => new Date(text).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
 
-  // Whether the field's computers have versions that fit together.
+  // Every computer of the field that is known, with its version, and whether they are the same.
+  const ago = (text) => {
+    const minutes = Math.round((Date.now() - new Date(text)) / 60000);
+    return minutes < 60 ? minutes + " min ago" : minutes < 2880 ? Math.round(minutes / 60) + " hours ago" : Math.round(minutes / 1440) + " days ago";
+  };
+  const label = (one) => one.title + (one.name || one.id ? " " + (one.name || one.id) : "");
+  const fits = (one) => one.order === 0 && one.version;
+  const here = (one) => !one.address; // Galaxia FMS runs on this same computer.
+  function advice(one) {
+    if (one.order > 0 && one.version) return "newer than here. Update this computer.";
+    if (here(one)) return "not the installed one. When no match is running, close it and start Galaxia FMS from the desktop.";
+    return "older than here. " + (status.kind === "driver station computer" ? "Update the field computer." : "Update it at that computer, or run its setup program there once.");
+  }
   function others() {
-    const ds = status.kind === "driver station computer";
-    return (status.others || []).map((one) => {
-      let words;
-      if (one.order === 0 && one.version) words = "version " + one.version + ", the same as here.";
-      else if (one.order > 0) words = el("strong", {}, "version " + one.version + ", newer than here. Update this computer.");
-      else words = el("strong", {}, (one.version ? "version " + one.version + ", older than here. " : "a copy that does not say its version. ")
-        + (ds ? "Update the field computer." : "Update it there, or run its setup program once."));
-      return el("p", { class: "muted" }, one.title + (one.address ? " (" + one.address + ")" : "") + ": ", words);
-    });
+    const known = status.others || [];
+    if (!known.length) return [el("p", { class: "muted", style: "margin-top:12px" }, status.kind === "driver station computer" ? "The field computer is not found, so its version is not known."
+      : "No driver station computer has been heard from yet. Each shows here once its Galaxia Driver Station has found the field.")];
+    const wrong = known.filter((one) => !fits(one)).length;
+    return [
+      el("h4", { style: "margin:16px 0 8px" }, "Computers of the field"),
+      el("div", { class: "notice " + (wrong ? "error" : "ok"), id: "update-fit" }, wrong
+        ? "Not all have the same version. Old and new work together, but give them the same one before an event."
+        : "All have version " + status.version + "."),
+      el("table", { id: "update-computers", style: "width:100%;border-collapse:collapse" }, ...known.map((one) => el("tr", {},
+        el("td", { style: "padding:6px 12px 6px 0;vertical-align:top" }, el("strong", {}, label(one)),
+          el("div", { class: "muted" }, [one.address, one.away ? "last seen " + ago(one.seen) : ""].filter(Boolean).join(", "))),
+        el("td", { style: "padding:6px 12px 6px 0;vertical-align:top" }, one.version ? "Version " + one.version : "Does not say its version",
+          fits(one) ? null : el("div", { class: "muted" }, one.version ? capital(advice(one)) : "So it is " + advice(one))),
+        el("td", { style: "padding:6px 0;text-align:right;vertical-align:top" }, one.away && one.address
+          ? el("button", { class: "btn small ghost", title: "It is no computer of this field any more", onclick: () => press("forget?address=" + encodeURIComponent(one.address)) }, "Forget") : null)))),
+    ];
+  }
+
+  // On the first page of each program: a line when a computer that runs now has another version.
+  function watch(node, open) {
+    const look = async () => {
+      try {
+        const response = await fetch("/api/update");
+        if (response.status === 403) return; // Only this computer's own page can do something about it.
+        const fresh = await response.json();
+        const wrong = fresh.installed && !fresh.phase ? (fresh.others || []).filter((one) => !one.away && !fits(one)) : [];
+        node.replaceChildren(...(wrong.length ? [el("div", { class: "notice info", id: "versions-differ", style: "margin-bottom:16px" },
+          "Different versions of Galaxia: this computer has " + fresh.version + ", " + wrong.map((one) => label(one) + " has " + (one.version || "an older one")).join(", ") + ". ",
+          el("button", { class: "btn small", onclick: open }, "Show"))] : []));
+      } catch { /* The program is away; its page says so. */ }
+      setTimeout(look, 60000);
+    };
+    look();
   }
 
   async function press(path) {
@@ -113,5 +150,5 @@ const updateCard = (() => {
 
   const capital = (text) => { text = text.charAt(0).toUpperCase() + text.slice(1); return /[.!?]$/.test(text) ? text : text + "."; };
 
-  return { show(node) { root = node; refresh(); } };
+  return { watch, show(node) { root = node; refresh(); } };
 })();

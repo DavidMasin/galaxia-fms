@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/autostart"
@@ -244,13 +245,31 @@ func unsettleWindows(installation *update.Installation) error {
 	return err
 }
 
-// removeSelf removes what is left when everything else is gone: this program, which runs, and its folder. Windows
-// does it at the next start of the computer, which only an administrator can ask for; otherwise they stay, empty.
+// removeSelf removes what is left when everything else is gone: this program, which runs, and its folder. Windows does not
+// delete a program that runs, but it can be moved out of the way. It goes at the next start of the computer, which only an
+// administrator can ask for; otherwise it stays in the folder for temporary files.
+// It must not be left under its own name: Galaxia can be installed again before that start, which would then delete the
+// new one, and with it every shortcut and the start at sign-in.
 func removeSelf(root string) {
-	self, _ := windows.UTF16PtrFromString(filepath.Join(root, update.Program(update.SetupName)))
-	folder, _ := windows.UTF16PtrFromString(root)
-	_ = windows.MoveFileEx(self, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
-	_ = windows.MoveFileEx(folder, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
+	self := filepath.Join(root, update.Program(update.SetupName))
+	name := "galaxia-setup-removed-" + rand.Text() + ".exe"
+	for _, folder := range []string{os.TempDir(), root} { // The first can be on another drive.
+		away := filepath.Join(folder, name)
+		if os.Rename(self, away) == nil {
+			deleteAtRestart(away)
+			break
+		}
+	}
+	if os.Remove(root) != nil {
+		deleteAtRestart(root) // Windows leaves a folder with something in it alone, such as a new installation.
+	}
+}
+
+func deleteAtRestart(path string) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err == nil {
+		_ = windows.MoveFileEx(name, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
+	}
 }
 
 // openFirewall lets the programs of the versions on this computer, and of the one about to come, through Windows'

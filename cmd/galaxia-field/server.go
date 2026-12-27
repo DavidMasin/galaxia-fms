@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,6 +49,7 @@ type server struct {
 	gamesOnce  sync.Once
 	updater    *update.Updater
 	others     update.Others // The driver station apps that ask this one.
+	fmsVersion atomic.Pointer[string]
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -157,7 +159,7 @@ func isLocal(r *http.Request) bool {
 // hear notes the version of each driver station app that asks for something.
 func (s *server) hear(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.others.Heard(r, "Driver station", r.URL.Path == "/api/ds/join")
+		s.others.Heard(r, "Driver station")
 		handler.ServeHTTP(w, r)
 	})
 }
@@ -887,6 +889,7 @@ func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
+	s.others.Joined(r, "Driver station", panel.DeviceId)
 	if err := fieldctl.JoinStopPanel(r.Context(), s.fms(), panel); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

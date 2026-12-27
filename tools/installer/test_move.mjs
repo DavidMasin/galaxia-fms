@@ -214,11 +214,20 @@ async function move(older, name) {
   await open(path.join(dsHome, "galaxia-ds.exe"));
   await until("the older driver station app runs again", () => runs(ds + "/api/state"));
   await stopWorks("old driver station with new field");
+  await until("the field computer tells that the driver station app is an older one", async () => {
+    const { version, others } = (await ask(field + "/api/update")).body;
+    return others?.some((one) => one.title === "Driver station" && !one.version && one.order < 0) &&
+      others.some((one) => one.title.startsWith("Galaxia FMS") && one.version === version);
+  }, 45);
   kill("galaxia-ds");
   await sleep(1500);
   powershell("Start-Process -FilePath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Galaxia Driver Station.lnk')");
   await until("the shortcut starts the driver station app", () => runs(ds + "/api/state"));
   await stopWorks("new with new");
+  await until("the field computer sees that all have the same version", async () => {
+    const { version, others } = (await ask(field + "/api/update")).body;
+    return others?.length === 2 && others.every((one) => one.version === version && one.order === 0);
+  }, 45);
   await sleep(3000);
   look("all-new");
   const answer = await post(ds + "/api/update/check");

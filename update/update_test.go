@@ -533,15 +533,51 @@ func TestOthers(t *testing.T) {
 		r.Header.Set(versionHeader, version)
 		return r
 	}
-	others.Heard(request("10.0.100.20", "DS-1", "1.0.0"), "Driver station", false)
-	others.Heard(request("10.0.100.21", "DS\n2", "x"), "Driver station", false)
-	others.Heard(request("10.0.100.22", "", ""), "Driver station", true)
-	others.Heard(request("10.0.100.23", "", ""), "Driver station", false) // A phone's browser.
+	others.Heard(request("10.0.100.20", "DS-1", "1.0.0"), "Driver station")
+	others.Heard(request("10.0.100.21", "DS\n2", "x"), "Driver station")
+	others.Joined(request("10.0.100.22", "", ""), "Driver station", "ds-3")
+	others.Heard(request("10.0.100.23", "", ""), "Driver station") // A phone's browser.
 	updater := &Updater{Installation: installed(t, "1.1.0"), Version: "1.1.0", Others: others.List}
 	var lines []string
 	for _, other := range updater.Status().Others {
-		lines = append(lines, fmt.Sprintf("%s|%s|%s|%d", other.Address, other.Title, other.Version, min(1, max(-1, other.Order))))
+		lines = append(lines, fmt.Sprintf("%s|%s|%s|%d", other.Address, strings.TrimSpace(other.Title+" "+other.Name), other.Version, min(1, max(-1, other.Order))))
 	}
 	assert.Equal(t, []string{"10.0.100.20|Driver station DS-1|1.0.0|-1", "10.0.100.21|Driver station DS2||-1",
 		"10.0.100.22|Driver station||-1"}, lines)
+}
+
+// The computers that are off right after this one was updated are the ones to remember.
+func TestOthersAreKept(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "computers.json")
+	hear := func(others *Others, address, name, version string) {
+		r := httptest.NewRequest("GET", "/api/state", nil)
+		r.RemoteAddr = address + ":1234"
+		r.Header.Set(computerHeader, name)
+		r.Header.Set(versionHeader, version)
+		others.Joined(r, "Driver station", "ds-1")
+	}
+	var others Others
+	others.Keep(file)
+	hear(&others, "10.0.100.20", "", "")
+	hear(&others, "10.0.100.21", "DS-1", "1.0.0") // The same computer, updated and on another address.
+	hear(&others, "10.1.0.5", "DS-1", "1.0.0")    // Now on its station's network.
+
+	r := httptest.NewRequest("GET", "/api/state", nil)
+	Announce(r, "1.0.0", "ds-1")
+	assert.Equal(t, "ds-1", r.Header.Get(idHeader))
+	var again Others
+	again.Keep(file)
+	list := again.List()
+	require.Len(t, list, 1)
+	assert.Equal(t, "10.1.0.5", list[0].Address)
+	assert.False(t, list[0].Away)
+	hear(&again, "10.1.0.5", "", "") // Back to a program that says nothing.
+	require.Len(t, again.List(), 1)
+	assert.Empty(t, again.List()[0].Version)
+	again.heard["id ds-1"] = Other{Address: "10.1.0.5", Seen: time.Now().Add(-time.Hour)}
+	assert.True(t, again.List()[0].Away)
+	again.Forget("10.1.0.5")
+	assert.Empty(t, again.List())
+	again.heard["x"] = Other{Seen: time.Now().Add(-2 * forgetAfter)}
+	assert.Empty(t, again.List())
 }

@@ -375,3 +375,14 @@ func firstLine(data []byte) string {
 	}
 	return text
 }
+
+// Version is the version the FMS says it is, or "" for one from before it did.
+func (fms *Fms) Version(ctx context.Context) string {
+	var field struct {
+		Version string `json:"version"`
+	}
+	if err := fms.request(ctx, http.MethodGet, "/api/v1/field", nil, &field); err != nil {
+		return ""
+	}
+	return field.Version
+}

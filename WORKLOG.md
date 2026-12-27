@@ -3827,3 +3827,14 @@ a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `devic
 
 **Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
 real boards.
+## 2026-12-27: Which computers can open which
+
+David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
+computer from another inside a VLAN, so the computer that is reached does it: `galaxia-guard` sets its firewall from a rule in the
+field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
+
+**Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
+always get in, which the guard itself holds. The last list stays when the field app is closed. A guard follows a field once
+the code was confirmed on both sides.
+**Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
+**Not checked:** David's computers, the real field.

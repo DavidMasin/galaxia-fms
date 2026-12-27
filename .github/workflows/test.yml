@@ -36,6 +36,11 @@ jobs:
         run: go build ./...
       - name: Test
         run: go test ./...
+      - name: Keep computers out of each other on a played network
+        # Network namespaces on a bridge, with the real firewall in each. It needs root.
+        run: |
+          go test -c -o "$RUNNER_TEMP/fieldctl.test" ./fieldctl
+          cd fieldctl && sudo GALAXIA_NETWORK_TEST=1 "$RUNNER_TEMP/fieldctl.test" -test.run OnANetwork -test.v
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/countdown_display_test.js static/js/stream_displays_test.js static/js/websocket_test.js
@@ -84,6 +89,24 @@ jobs:
           go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
           Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
           ./field-devices/camera/test_start.ps1 $folder
+
+  guard-windows:
+    name: The guard on Windows
+    # It sets the machine's own firewall and tries to get in from a container, on a machine that is thrown away.
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        shell: bash
+        env:
+          GALAXIA_GUARD_TEST: "1"
+        run: go test -v ./guard ./cmd/galaxia-guard
 
   installer:
     name: Install, update and go back on Windows

@@ -54,6 +54,8 @@ type NetworkSettings struct {
 	Ports map[int]*PortAccess `yaml:"ports,omitempty" json:"ports"`
 	// Devices by MAC address, lowercase with colons.
 	Devices map[string]*Access `yaml:"devices,omitempty" json:"devices"`
+	// The computers whose guard was let in, by its key; see computers.go.
+	Guards map[string]*GuardedComputer `yaml:"guards,omitempty" json:"guards,omitempty"`
 }
 
 // Access is what a computer may do in Galaxia and in this app.
@@ -68,6 +70,11 @@ type Access struct {
 	// The shared folder on this computer: "read", "write", or "none" to keep a device out that its port lets in;
 	// empty follows the port, and a port without it has no access. See share.go.
 	Share string `yaml:"share,omitempty" json:"share"`
+	// Which other computers may open this one: empty leaves it as Windows has it, "none" keeps them all out, and
+	// "chosen" lets in only those in ComputersFrom, by MAC address with commas between. The computer itself keeps
+	// it, with galaxia-guard: see computers.go. Only for a device, never for a port.
+	Computers     string `yaml:"computers,omitempty" json:"computers"`
+	ComputersFrom string `yaml:"computers_from,omitempty" json:"computersFrom"`
 }
 
 // PortAccess is one port's rule.
@@ -108,6 +115,15 @@ func (profile *Profile) NetworkRules() NetworkSettings {
 	for mac, rule := range profile.Network.Devices {
 		value := *rule
 		copied.Devices[mac] = &value
+	}
+	for key, known := range profile.Network.Guards {
+		if known != nil {
+			value := *known
+			if copied.Guards == nil {
+				copied.Guards = map[string]*GuardedComputer{}
+			}
+			copied.Guards[key] = &value
+		}
 	}
 	return copied
 }
@@ -152,6 +168,7 @@ func (profile *Profile) SetDeviceAccess(mac string, rule *Access) error {
 	}
 	if rule != nil {
 		rule.Name = strings.TrimSpace(rule.Name)
+		rule.ComputersFrom = tidyMacs(rule.ComputersFrom)
 		if problem := validateAccess("device "+normalized, *rule); problem != "" {
 			return fmt.Errorf("%s", problem)
 		}
@@ -213,6 +230,9 @@ func validateAccess(where string, access Access) string {
 	if !containsString(ShareAccessChoices, access.Share) {
 		return fmt.Sprintf("%s: shared folder access %q is not none, read or write", where, access.Share)
 	}
+	if problem := validateComputers(access); problem != "" {
+		return where + ": " + problem
+	}
 	return ""
 }
 
@@ -253,6 +273,9 @@ func (profile *Profile) validateNetwork() []string {
 		}
 		if problem := validateAccess(where, rule.Access); problem != "" {
 			problems = append(problems, problem)
+		}
+		if rule.Computers != "" || rule.ComputersFrom != "" {
+			problems = append(problems, where+": which computers may open another is set on the computer, not on its port")
 		}
 		if containsInt(profile.Internet.ports(), port) && rule.Network != NetworkLeave {
 			problems = append(problems, fmt.Sprintf("%s is the internet's port (Setup → Internet): it stays on the "+

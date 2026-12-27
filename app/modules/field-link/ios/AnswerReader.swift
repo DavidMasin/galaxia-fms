@@ -62,7 +62,7 @@ struct AnswerReader {
     return LinkAnswer(status: status, type: type, body: body)
   }
 
-  // The computer has closed the connection. For an answer without a length that is its end.
+  // The computer has closed the connection. For an answer of HTTP/1.0 without a length that is its end.
   func atEnd() -> LinkAnswer? {
     if case .untilTheEnd = length {
       return LinkAnswer(status: status, type: type, body: rest)
@@ -130,8 +130,10 @@ struct AnswerReader {
         throw Broken()
       }
       length = .exactly(count)
+    } else if first[0] == "HTTP/1.1" {
+      // Its end could not be told from a connection that was cut. The FMS always says how long an answer is.
+      throw Broken()
     } else {
-      staysOpen = false
       length = .untilTheEnd
     }
     return true

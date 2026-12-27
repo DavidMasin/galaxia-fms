@@ -7,6 +7,7 @@ let hash = CommandLine.arguments[2]
 let plainHost = CommandLine.arguments[3] // Something that only speaks HTTP.
 let silentHost = CommandLine.arguments[4] // Something that takes connections and says nothing.
 let forgetfulHost = CommandLine.arguments[5] // Has the field's certificate, and drops a connection at its second request.
+let deadHost = CommandLine.arguments[6] // The same, but says nothing at the second request and stays.
 let wrongHash = String(repeating: "A", count: 43)
 let queue = DispatchQueue(label: "test")
 var failed = 0
@@ -102,6 +103,28 @@ check("a first connection", text(get(right, forgetfulHost)) == "1")
 check("a question goes out again if an idle connection was dropped", text(get(right, forgetfulHost)) == "2")
 check("a command does not", text(request(right, forgetfulHost, "POST", "/", body: "{}")) == "ERR_NO_ANSWER")
 check("and the next request has a new connection", text(get(right, forgetfulHost)) == "3")
+// Three connections idle, and all of them dead. A stop goes out, and again when it had no answer.
+var deadAnswers: [String] = []
+let stopped: [String]? = wait { done in
+  queue.async {
+    let url = fieldAddress("https", deadHost, "/")!
+    for _ in 0..<3 {
+      right.request(url: url, method: "GET", headers: [:], body: nil, timeout: 4) { deadAnswers.append(text($0)) }
+    }
+    for start in [2.0, 4.3] {
+      queue.asyncAfter(deadline: .now() + start) {
+        right.request(url: url, method: "POST", headers: [:], body: "{}", timeout: 3) {
+          deadAnswers.append(text($0))
+          if deadAnswers.count == 5 {
+            done(deadAnswers)
+          }
+        }
+      }
+    }
+  }
+}
+check("a second try does not take another dead connection",
+  stopped.map { Set($0.prefix(3)) == ["1", "2", "3"] && $0.suffix(2) == ["4", "ERR_NO_ANSWER"] } ?? false, stopped ?? [])
 let many = DispatchGroup()
 var good = 0
 queue.async {

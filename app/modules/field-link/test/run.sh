@@ -18,21 +18,26 @@ for _ in $(seq 100); do
 	sleep 0.2
 done
 key="$(ls "$folder/Library/Application Support/galaxia/private/"https-*.key)"
-# With the field's certificate too, and drops a connection as its second request comes. It says which connection it is.
+# Two with the field's certificate too, which answer one request on each connection with the connection's number. At the
+# second one the first drops the connection, and the other says nothing, like one that died without a word.
 python3 -c 'import socket, ssl, sys, threading
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(sys.argv[1])
-server = socket.create_server(("127.0.0.1", 18093))
-def serve(plain, number):
+def serve(plain, number, silent):
     with context.wrap_socket(plain, server_side=True) as phone:
         phone.recv(65536)
         phone.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {len(str(number))}\r\n\r\n{number}".encode())
-        phone.recv(65536)
-number = 0
-while True:
-    plain, _ = server.accept()
-    number += 1
-    threading.Thread(target=serve, args=(plain, number), daemon=True).start()' "$key" &
+        while phone.recv(65536) and silent:
+            pass
+def listen(port, silent):
+    server = socket.create_server(("127.0.0.1", port))
+    number = 0
+    while True:
+        plain, _ = server.accept()
+        number += 1
+        threading.Thread(target=serve, args=(plain, number, silent), daemon=True).start()
+threading.Thread(target=listen, args=(18094, True), daemon=True).start()
+listen(18093, False)' "$key" &
 hash="$(openssl x509 -in "$key" -outform der | openssl dgst -sha256 -binary |
 	base64 | tr '+/' '-_' | tr -d '=')"
-"$folder/try" 127.0.0.1:18090 "$hash" 127.0.0.1:18091 127.0.0.1:18092 127.0.0.1:18093
+"$folder/try" 127.0.0.1:18090 "$hash" 127.0.0.1:18091 127.0.0.1:18092 127.0.0.1:18093 127.0.0.1:18094

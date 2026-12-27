@@ -194,6 +194,10 @@ final class PinnedLink {
   // A connection that was idle for longer may have been dropped somewhere without a word. The app sends something every 15
   // seconds.
   private static let longestIdle = 40.0
+  // After this long without an answer on a connection that was idle before, the other idle ones are given up too. When the
+  // phone changes to another access point they all die at once and still look alive, and each try of a stop would take the
+  // next dead one. Shorter than the 2.3 seconds between two tries (app/src/lib/stop.ts).
+  private static let silentFor = 1.5
   private static let socketOpensWithin = 10.0
   private static let agent = "GalaxiaFMS/"
     + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
@@ -271,6 +275,11 @@ final class PinnedLink {
         wire.start(queue)
       } else {
         wire.send(message)
+        queue.asyncAfter(deadline: .now() + Self.silentFor) { [weak self] in
+          if !finished && !heard {
+            self?.idle.removeValue(forKey: address)?.forEach { $0.end() }
+          }
+        }
       }
     }
     attempt()

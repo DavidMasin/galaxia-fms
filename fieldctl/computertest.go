@@ -277,9 +277,9 @@ func (facts testFacts) say() ComputerTest {
 
 // workOut is the answer when the computer that wants in could not try.
 func (facts testFacts) workOut() ComputerTest {
-	why := fmt.Sprintf(" This was not tried: %s has no guard to try it with.", facts.from)
+	why := fmt.Sprintf(" %s has no guard to try it with.", facts.from)
 	if facts.asked {
-		why = fmt.Sprintf(" This was not tried: the guard on %s did not answer, so that computer may be off.", facts.from)
+		why = fmt.Sprintf(" The guard on %s did not answer, so that computer may be off.", facts.from)
 	}
 	say := func(answer, text string, arguments ...any) ComputerTest {
 		return ComputerTest{Answer: answer, AsChosen: true, Text: fmt.Sprintf(text, arguments...) + why}
@@ -297,6 +297,6 @@ func (facts testFacts) workOut() ComputerTest {
 		result.AsChosen = false
 		return result
 	}
-	return say(TestYes, "It should: nothing you chose keeps %s out of %s. Only Windows' own firewall there may.",
+	return say(TestYes, "It should be able to: nothing you chose keeps %s out of %s. Only Windows' own firewall there may.",
 		facts.from, facts.to)
 }

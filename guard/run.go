@@ -54,7 +54,10 @@ type Status struct {
 type Guard struct {
 	Firewall Firewall
 	// How often the field is asked; the other computers are tried a quarter as often.
-	Every  time.Duration
+	Every time.Duration
+	// Where the camera program's list goes, or "" for none; see ViewersPath.
+	ViewersFile string
+
 	folder string
 	client *http.Client
 	key    ed25519.PrivateKey
@@ -155,6 +158,9 @@ func (guard *Guard) step(ctx context.Context) {
 	}
 	report := Report{Key: guard.key.Public().(ed25519.PublicKey), Nonce: newNonce(), System: runtime.GOOS,
 		Addresses: addresses, Applied: applied, Problem: problem, Field: guard.state.Field}
+	if guard.ViewersFile != "" {
+		report.Viewers = ReadViewers(guard.ViewersFile)
+	}
 	report.Name, _ = os.Hostname()
 	guard.mutex.Lock()
 	report.Tried, report.Tested = guard.tried, guard.tested
@@ -186,8 +192,12 @@ func (guard *Guard) step(ctx context.Context) {
 		if verdict.Policy != nil {
 			guard.state.Policy = verdict.Policy
 		}
+		if err = guard.setViewers(verdict.Viewers); err != nil {
+			log.Printf("The camera program's list: %v", err)
+		}
 		guard.test(ctx, verdict.Test)
 	case Out:
+		_ = guard.setViewers([]string{})
 		if guard.state.Policy != nil {
 			// Kept as a rule and not forgotten, so that it is tried again when the firewall refuses.
 			guard.state.Policy = &Policy{Rule: Everybody}

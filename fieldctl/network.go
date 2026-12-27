@@ -75,6 +75,9 @@ type Access struct {
 	// it, with galaxia-guard: see computers.go. Only for a device, never for a port.
 	Computers     string `yaml:"computers,omitempty" json:"computers"`
 	ComputersFrom string `yaml:"computers_from,omitempty" json:"computersFrom"`
+	// Who may look at the live cameras of this computer, which collects them: MAC addresses with commas between, and
+	// CamerasField for this app's own computer. Its guard hands the list to the camera program.
+	CamerasFrom string `yaml:"cameras_from,omitempty" json:"camerasFrom"`
 }
 
 // PortAccess is one port's rule.
@@ -168,7 +171,7 @@ func (profile *Profile) SetDeviceAccess(mac string, rule *Access) error {
 	}
 	if rule != nil {
 		rule.Name = strings.TrimSpace(rule.Name)
-		rule.ComputersFrom = tidyMacs(rule.ComputersFrom)
+		rule.ComputersFrom, rule.CamerasFrom = tidyMacs(rule.ComputersFrom), tidyMacs(rule.CamerasFrom)
 		if problem := validateAccess("device "+normalized, *rule); problem != "" {
 			return fmt.Errorf("%s", problem)
 		}
@@ -274,7 +277,7 @@ func (profile *Profile) validateNetwork() []string {
 		if problem := validateAccess(where, rule.Access); problem != "" {
 			problems = append(problems, problem)
 		}
-		if rule.Computers != "" || rule.ComputersFrom != "" {
+		if rule.Computers != "" || rule.ComputersFrom != "" || rule.CamerasFrom != "" {
 			problems = append(problems, where+": which computers may open another is set on the computer, not on its port")
 		}
 		if containsInt(profile.Internet.ports(), port) && rule.Network != NetworkLeave {

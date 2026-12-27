@@ -35,6 +35,9 @@ import (
 // ComputersAccessChoices are the choices for Access.Computers.
 var ComputersAccessChoices = []string{guard.Everybody, guard.Nobody, guard.Chosen}
 
+// CamerasField stands for the field computer in Access.CamerasFrom.
+const CamerasField = "field"
+
 const (
 	maxAsking        = 16
 	maxAskingFromOne = 3
@@ -80,6 +83,9 @@ type ComputerReach struct {
 	Address string `json:"address"`
 	// The chosen computers that have no guard: they are known by their addresses alone, which can be copied.
 	Weak []string `json:"weak"`
+	// Who may look at its cameras, as in Access.CamerasFrom, and how that stands.
+	Cameras    []string `json:"cameras"`
+	CamerasWhy string   `json:"camerasWhy"`
 	// What came of trying, from the other guarded computers.
 	Tried []ReachTry `json:"tried"`
 }
@@ -145,6 +151,11 @@ func validateComputers(access Access) string {
 	for _, mac := range splitMacs(access.ComputersFrom) {
 		if NormalizeMac(mac) != mac {
 			return fmt.Sprintf("%q is not a MAC address like aa:bb:cc:dd:ee:ff", mac)
+		}
+	}
+	for _, mac := range splitMacs(access.CamerasFrom) {
+		if mac != CamerasField && NormalizeMac(mac) != mac {
+			return fmt.Sprintf("%q, who may look at the cameras, is not a MAC address like aa:bb:cc:dd:ee:ff", mac)
 		}
 	}
 	return ""
@@ -260,6 +271,7 @@ func (controller *Controller) Guard(signed guard.Signed, address string) (guard.
 		// Before the first map the addresses are not known, and the guard keeps the list it has.
 		policy := controller.guardPolicy(id, rules, networkMap)
 		seen.given, verdict.Policy = policy.Revision(), &policy
+		verdict.Viewers = controller.cameraViewers(guards.macsOf(id, rules), rules, networkMap)
 	} else if previous != nil {
 		seen.given = previous.given
 	}
@@ -410,6 +422,35 @@ func (controller *Controller) guardPolicy(id string, rules NetworkSettings, netw
 	return policy
 }
 
+// cameraViewers are the addresses that may look at the cameras of a computer, sorted and never nil. The caller holds the
+// guards' mutex.
+func (controller *Controller) cameraViewers(macs []string, rules NetworkSettings, networkMap *NetworkMap) []string {
+	viewers := []string{}
+	var addresses map[string][]string
+	for _, mac := range macs {
+		if rules.Devices[mac] == nil {
+			continue
+		}
+		for _, viewer := range splitMacs(rules.Devices[mac].CamerasFrom) {
+			if viewer == CamerasField {
+				own, _, _ := controller.Profile.fieldAddressing()
+				viewers = append(viewers, own)
+				continue
+			}
+			if addresses == nil {
+				addresses = controller.computerAddresses(rules, networkMap)
+			}
+			for _, ip := range addresses[viewer] {
+				if controller.onGuardedNetwork(ip) {
+					viewers = append(viewers, ip)
+				}
+			}
+		}
+	}
+	slices.Sort(viewers)
+	return slices.Compact(viewers)
+}
+
 // computerAddresses are the addresses of the computers named in a rule, by MAC address. For one with a guard they are
 // what its guard says and signs, and nothing once it is gone, so that another computer cannot step into its place. For
 // the others they are the map's, and otherwise the last that were known, until another computer has them. The caller
@@ -464,7 +505,7 @@ func (controller *Controller) computerAddresses(rules NetworkSettings, networkMa
 	changed := false
 	named := map[string]bool{}
 	for _, rule := range rules.Devices {
-		for _, mac := range splitMacs(rule.ComputersFrom) {
+		for _, mac := range append(splitMacs(rule.ComputersFrom), splitMacs(rule.CamerasFrom)...) {
 			named[mac] = true
 		}
 	}
@@ -641,6 +682,13 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 				reach.Why += " Known by address only, which another computer can copy: " + strings.Join(reach.Weak, ", ") +
 					". Put the guard on it as well to be sure."
 			}
+			if networkMap != nil && seen != nil && time.Since(seen.at) <= guardQuiet {
+				if viewers := controller.cameraViewers(macs, rules, networkMap); slices.Equal(viewers, seen.report.Viewers) {
+					reach.CamerasWhy = "That computer has the list. A camera program from before galaxia-guard does not read it."
+				} else {
+					reach.CamerasWhy = "That computer is taking the new list."
+				}
+			}
 			reach.Tried = controller.tries(id, seen, from, rules, nameOf)
 			if reach.State == ReachEnforced {
 				for _, try := range reach.Tried {
@@ -689,6 +737,13 @@ func (controller *Controller) ComputerReach(networkMap *NetworkMap) map[string]C
 		reach.From, reach.Tried, reach.Weak = []string{}, orEmpty(reach.Tried), orEmpty(reach.Weak)
 		if rule := rules.Devices[mac]; rule != nil {
 			reach.Computers, reach.From = rule.Computers, orEmpty(splitMacs(rule.ComputersFrom))
+			reach.Cameras = splitMacs(rule.CamerasFrom)
+		}
+		if reach.Cameras = orEmpty(reach.Cameras); len(reach.Cameras) == 0 {
+			reach.CamerasWhy = ""
+		} else if reach.CamerasWhy == "" {
+			reach.CamerasWhy = "The camera program there does not have the list yet: that computer needs galaxia-guard, " +
+				"let in here and running."
 		}
 		reaches[mac] = reach
 	}

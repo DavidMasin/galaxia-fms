@@ -123,7 +123,7 @@ func TestOnThisComputer(t *testing.T) {
 	apply := func(policy guard.Policy) {
 		t.Helper()
 		mutex.Lock()
-		verdict = guard.Verdict{State: guard.In, Policy: &policy}
+		verdict = guard.Verdict{State: guard.In, Policy: &policy, Viewers: []string{"10.0.100.5"}}
 		mutex.Unlock()
 		require.Eventually(t, func() bool {
 			mutex.Lock()
@@ -156,6 +156,10 @@ func TestOnThisComputer(t *testing.T) {
 	assert.Contains(t, do(program, "status"), "does NOT hold")
 	do("netsh", "advfirewall", "set", "publicprofile", "state", "on")
 
+	// The camera program, which runs as whoever is signed in, can read who may look.
+	assert.Equal(t, []string{"10.0.100.5"}, guard.ReadViewers(guard.ViewersPath()))
+	assert.Contains(t, do("icacls", guard.ViewersPath()), "Users:(I)(RX)")
+
 	// The guard's things are closed to other users.
 	assert.NotContains(t, do("icacls", dataFolder()), "Users")
 
@@ -172,4 +176,5 @@ func TestOnThisComputer(t *testing.T) {
 	assert.True(t, getsIn(), "without the guard this computer is as before")
 	assert.NotContains(t, do("powershell", "-NoProfile", "-Command", "(Get-NetFirewallRule).DisplayName"), "Galaxia guard")
 	assert.NoDirExists(t, dataFolder())
+	assert.NoFileExists(t, guard.ViewersPath())
 }

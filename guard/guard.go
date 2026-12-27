@@ -86,6 +86,8 @@ type Report struct {
 	Field []byte `json:"field,omitempty"`
 	// Which of the computers it was asked to try let it in, by address.
 	Tried map[string]bool `json:"tried,omitempty"`
+	// The addresses that its camera program lets look.
+	Viewers []string `json:"viewers,omitempty"`
 	// The last test it was asked for.
 	Tested *Tested `json:"tested,omitempty"`
 }
@@ -100,6 +102,8 @@ type Verdict struct {
 	Policy *Policy `json:"policy,omitempty"`
 	// Addresses of other computers with a guard, to try: whether one can open another is best known by trying.
 	Try []string `json:"try,omitempty"`
+	// The addresses that may look at its cameras, or null when the field does not know yet.
+	Viewers []string `json:"viewers"`
 	// Something to try now.
 	Test *Test `json:"test,omitempty"`
 }

@@ -104,6 +104,7 @@ type Account struct {
 	Role      model.Role         `json:"role"`
 	Team      int                `json:"team,omitempty"`
 	Extra     []model.Permission `json:"extra,omitempty"`
+	Withheld  []model.Permission `json:"withheld,omitempty"`
 	Disabled  bool               `json:"disabled,omitempty"`
 	Pending   bool               `json:"pending,omitempty"` // Only in the copy that stays on the computer.
 	CreatedAt time.Time          `json:"createdAt"`

@@ -1,0 +1,419 @@
+// The page Who can reach what: people and devices against what they reach, from /api/v1/access. A line opens a panel
+// where each change is saved as it is made; an undo is the same press again.
+
+$(function () {
+  let view = null;      // The last answer.
+  let roles = {};       // The roles and permissions there are.
+  let open = null;      // What the panel shows: {person: id} or {device: mac}.
+  let saving = false;
+  let refusal = "";     // Why the last change made outside the panel was refused.
+  let asked = 0;        // Counts the readings, so that an old answer does not cover a newer one.
+
+  const icons = {yes: "bi-check-lg", no: "bi-dash", asks: "bi-person", open: "bi-unlock"};
+  const make = function (tag, classes, text) {
+    const node = $(document.createElement(tag)).addClass(classes || "");
+    return text === undefined ? node : node.text(text);
+  };
+  const sentence = (text) => text ? text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.!?])$/, "$1.") : "";
+
+  const ask = async function (method, path, body) {
+    let response;
+    try {
+      response = await fetch(path, {
+        method: method, body: body && JSON.stringify(body), headers: body ? {"Content-Type": "application/json"} : {},
+      });
+    } catch (error) {
+      throw new Error("Galaxia does not answer. Check that it is running on the field's computer.");
+    }
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(sentence(answer.error) || "Galaxia answered " + response.status + ".");
+    }
+    return answer;
+  };
+
+  // --- The list ---
+
+  const cell = function (label, level, text, limit) {
+    const node = make("span", "access-cell access-" + level).attr("title", limit || null);
+    // "no" and what is only a tick are left out on a phone, where a line would get too long.
+    node.toggleClass("access-quiet", level === "no" && text !== "Kept out");
+    return node.append(make("i", "bi " + icons[level]).attr("aria-hidden", "true"),
+      make("span").append(make("span", "access-label", label + (text === "Yes" ? "" : ": ")),
+        make("span", text === "Yes" ? "access-value" : "", text)));
+  };
+
+  const line = function (name, details, cells, press) {
+    const node = make(press ? "button" : "div", "access-line").attr("style", "--columns: " + Math.max(cells.length, 1));
+    const who = make("span", "access-who").append(make("span", "", name));
+    if (details) {
+      who.append(make("small", "", details));
+    }
+    node.append(who, cells);
+    return press ? node.attr("type", "button").on("click", press) : node;
+  };
+
+  const head = (first, names) => make("div", "access-head").attr("style", "--columns: " + names.length)
+    .append(make("span", "", first), names.map((name) => make("span", "", name)));
+
+  // Which thing a permission opens, for "who reaches the robot" over people and devices alike.
+  const permissionOf = {robot: "robot", field: "field_mode"};
+
+  const wanted = function (words) {
+    const search = $("#search").val().trim().toLowerCase();
+    return !search || words.filter(Boolean).join(" ").toLowerCase().includes(search);
+  };
+
+  const personLine = function (person) {
+    const cells = view.columns.map(function (column) {
+      const may = !person.disabled && !person.pending && person.permissions.includes(column.id);
+      return cell(shortName(column), may ? "yes" : "no", may ? "Yes" : "No");
+    });
+    const state = person.pending ? "waits for your answer" : person.disabled ? "turned off" : "";
+    const details = [person.roleName + (person.team ? " " + person.team : ""), state,
+      [...new Set(person.devices)].join(", ")];
+    return line(person.name, details.filter(Boolean).join(" · "), cells, () => show({person: person.id}));
+  };
+
+  const shortNames = {
+    run_matches: "Matches", score: "Scores", devices: "Devices", field_mode: "Field's mode", robot: "Robot",
+    robot_code: "Robot code", settings: "Settings", accounts: "Accounts",
+  };
+  const shortName = (permission) => shortNames[permission.id] || permission.name;
+
+  const deviceDetails = (device) => [
+    device.person || (device.wifiOnly ? "Wi-Fi only" : ""), device.ip,
+    device.port ? (device.wireless ? "Wi-Fi" : "port " + device.port) : "",
+    device.ip === view.address ? "this is you" : "",
+  ].filter(Boolean).join(" · ");
+
+  const deviceLine = function (device) {
+    if (device.fixed) {
+      return line(device.name, [device.ip, device.fixed].filter(Boolean).join(" · "), [], null);
+    }
+    const cells = device.reach.map((reach) => cell(thing(reach.thing).name, reach.level, reach.text, reach.limit));
+    return line(device.name, deviceDetails(device), cells, () => show({device: device.mac}));
+  };
+
+  const thing = (id) => view.network.things.find((known) => known.id === id);
+
+  const draw = function () {
+    $("#notes").empty().append(view.notes.map((note) => make("div", "alert alert-warning py-2").append(
+      document.createTextNode(note.text + " "),
+      note.link ? make("a", "alert-link", "Change it").attr("href", note.link) : "")));
+
+    // A computer that asks to be guarded is answered here, after a look at its screen.
+    $("#notes").append((view.network ? view.network.asking : []).map((asking) =>
+      make("div", "alert alert-info py-2 d-flex flex-wrap align-items-center gap-2").append(
+        make("span", "me-auto", asking.name + " (" + asking.address + ") asks to be guarded. Let it in only if its " +
+          "screen shows the code " + asking.code + ", then answer Yes on it."),
+        make("button", "btn btn-sm btn-secondary", "Let it in").attr("type", "button")
+          .on("click", () => answerGuard(asking.key, true)))));
+
+    $("#watching").text(!view.signInRequired ? "" : view.openReading ?
+      "Without an account, everybody on the field's network can watch: displays, results, reports, and what happened. " +
+      "Accounts has the switch." : "Without an account, nobody sees anything.");
+    const reaches = $("#reaches").val();
+    const people = view.people.filter((person) => wanted([person.name, person.username, person.roleName]) &&
+      (!reaches || !person.disabled && !person.pending && person.permissions.includes(permissionOf[reaches])));
+    $("#people").empty().append(people.length ? [head("", view.columns.map(shortName)), ...people.map(personLine)] :
+      make("p", "text-secondary mb-0", view.people.length ? "Nobody." : "Nobody has an account yet."));
+    $("#people").closest("section").toggleClass("d-none", !!reaches && !permissionOf[reaches]);
+
+    drawDevices(reaches);
+
+    $("#programsPart").toggleClass("d-none", !view.programs.length || !!reaches);
+    $("#programs").empty().append(view.programs.map((program) => line(program.name,
+      program.roleName + " · " + (program.lastUsedAt ? "last used " + when(program.lastUsedAt) : "never used"),
+      [], null)));
+  };
+
+  const drawDevices = function (reaches) {
+    const problems = view.network ? view.network.problems : [
+      sentence(view.devicesError) + " Without it, only people are shown.",
+    ];
+    $("#networkProblem").toggleClass("d-none", !problems.length).empty().append(problems.map((text) =>
+      make("div", "", text)));
+    if (!view.network) {
+      $("#devices").empty();
+      $("#awayPart, #fieldPart").addClass("d-none");
+      return;
+    }
+    if ($("#reaches option").length === 1) {
+      $("#reaches").append(view.network.things.filter((known) => known.id !== "computers").map((known) =>
+        make("option", "", "Who reaches: " + known.name).val(known.id)));
+    }
+    const devices = view.network.devices.filter((device) =>
+      wanted([device.name, device.ip, device.mac, device.person, device.vendor]) &&
+      (!reaches || device.reach.some((reach) => reach.thing === reaches && reach.level !== "no")));
+    const names = view.network.things.map((known) => known.name);
+    const list = (lines) => lines.length ? [head("", names), ...lines.map(deviceLine)] :
+      make("p", "text-secondary mb-0", "None.");
+    const fixed = devices.filter((device) => device.fixed);
+    const away = devices.filter((device) => !device.fixed && !device.online);
+    $("#devices").empty().append(list(devices.filter((device) => !device.fixed && device.online)));
+    $("#awayPart").toggleClass("d-none", !away.length);
+    $("#away").empty().append(list(away));
+    $("#fieldPart").toggleClass("d-none", !fixed.length);
+    $("#fixed").empty().append(fixed.map(deviceLine));
+  };
+
+  const when = (at) => new Date(at).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit",
+    minute: "2-digit"});
+
+  // --- The panel ---
+
+  const panel = new bootstrap.Offcanvas("#panel");
+  document.getElementById("panel").addEventListener("hidden.bs.offcanvas", () => { open = null; });
+
+  const say = (text, failed) => $("#said").text(text).toggleClass("failed", !!failed);
+
+  const show = function (what) {
+    open = what;
+    say("");
+    drawPanel();
+    panel.show();
+  };
+
+  const showProblem = () => $("#problem").toggleClass("d-none", !refusal).text(refusal);
+
+  // Sends a change, and shows how things are afterwards: also when it was refused, so that no switch stands wrong.
+  const change = async function (send) {
+    if (saving) {
+      return;
+    }
+    saving = true;
+    refusal = "";
+    asked++;
+    say("Saving…");
+    $("#panelBody").find("button, input, select").prop("disabled", true);
+    try {
+      const answer = await send();
+      view = answer.people ? answer : await ask("GET", "/api/v1/access");
+      say("Saved.");
+    } catch (error) {
+      say(error.message, true);
+      refusal = open ? "" : error.message;
+    }
+    saving = false;
+    showProblem();
+    draw();
+    drawPanel();
+  };
+
+  const changePerson = (person, body) => change(() => ask("PATCH", "/api/v1/accounts/" + person.id, body));
+  const changeDevice = (device, body) => change(() =>
+    ask("PATCH", "/api/v1/access/devices/" + encodeURIComponent(device.mac), body));
+
+  const answerGuard = (key, letIn) => change(() =>
+    ask("POST", "/api/v1/access/asking/" + encodeURIComponent(key), {letIn: letIn}));
+
+  const toggle = function (label, on, help, press) {
+    const id = "toggle" + toggle.count++;
+    const input = make("input", "form-check-input").attr({type: "checkbox", role: "switch", id: id}).prop("checked", on)
+      .prop("disabled", !press).on("change", function () { press(this.checked); });
+    return make("div", "access-choice").append(make("div", "form-check form-switch mb-0").append(input,
+      make("label", "form-check-label", label).attr("for", id)), help ? make("div", "form-text", help) : "");
+  };
+  toggle.count = 0;
+
+  const select = function (label, options, value, help, press) {
+    const id = "select" + toggle.count++;
+    const input = make("select", "form-select").attr("id", id).append(options.map((option) =>
+      make("option", "", option.name).val(option.value).prop("disabled", !!option.disabled)));
+    input.val(value).on("change", function () { press(this.value); });
+    return make("div", "access-choice").append(make("label", "form-label mb-1", label).attr("for", id), input,
+      help.filter(Boolean).map((text) => make("div", "form-text", text)));
+  };
+
+  const drawPanel = function () {
+    if (!open) {
+      return;
+    }
+    const body = $("#panelBody");
+    const top = body.scrollTop();
+    if (open.person) {
+      const person = view.people.find((other) => other.id === open.person);
+      if (!person) {
+        return panel.hide();
+      }
+      drawPerson(body, person);
+    } else {
+      const device = view.network && view.network.devices.find((other) => other.mac === open.device);
+      if (!device) {
+        return panel.hide();
+      }
+      drawDevice(body, device);
+    }
+    body.scrollTop(top);
+  };
+
+  // What an account always keeps when its role has it; the FMS refuses it too.
+  const always = ["view", "stop", "stop_own"];
+
+  const drawPerson = function (body, person) {
+    $("#panelTitle").text(person.name);
+    body.empty().append(make("p", "text-secondary", person.username));
+    if (person.pending) {
+      body.append(make("p", "", "This person asked for an account. Choose a role for them on the Accounts page."),
+        make("a", "btn btn-primary", "Answer").attr("href", "/setup/users"));
+      return;
+    }
+    body.append(toggle("Can sign in", !person.disabled, "", (on) => changePerson(person, {disabled: !on})));
+    // A team account needs its number, which the Accounts page asks for.
+    body.append(select("Role", (roles.roles || []).map((role) => ({
+      value: role.id, name: role.name, disabled: role.id === "team" && !person.team,
+    })), person.role, [((roles.roles || []).find((role) => role.id === person.role) || {}).description],
+    (value) => changePerson(person, {role: value})));
+    if (person.role === "admin") {
+      body.append(make("p", "access-choice mb-0",
+        "An admin can do everything. Choose another role to choose single things."));
+      return;
+    }
+    // Nothing asks an account for these: the first three are decided for a device, and anybody may join the queue.
+    const byDevice = ["network", "internet", "share", "queue_own"];
+    body.append(make("p", "access-choice mb-0 form-text",
+      "The internet and the shared folder are not decided for a person, but for each device."));
+    (roles.permissions || []).filter((permission) => !byDevice.includes(permission.id)).forEach(function (permission) {
+      const has = person.permissions.includes(permission.id);
+      const role = person.rolePermissions.includes(permission.id);
+      const kept = role && always.includes(permission.id);
+      const help = kept ? "Always, with this role" : has && !role ? "Added for this person" :
+        !has && role ? "Taken away from this person" : "";
+      body.append(toggle(permission.name, has, help, kept ? null : (on) =>
+        changePerson(person, {permissions: {[permission.id]: on}})));
+    });
+  };
+
+  const drawDevice = function (body, device) {
+    $("#panelTitle").text(device.name);
+    body.empty().append(make("p", "text-secondary mb-2",
+      [device.ip, device.mac, device.vendor].filter(Boolean).join(" · ")));
+    if (device.person) {
+      body.append(make("p", "mb-2", device.person + " is signed in on it."));
+    }
+    if (device.keptOutBy.length) {
+      body.append(make("p", "mb-2", "It cannot open " + device.keptOutBy.join(", ") + "."));
+    }
+    const presets = make("div", "access-presets mb-2").append(view.network.presets.map((preset) =>
+      make("button", "btn btn-secondary", preset.name).attr({type: "button", title: preset.text})
+        .prop("disabled", preset.closes && !!device.needed)
+        .on("click", () => changeDevice(device, {preset: preset.id}))));
+    body.append(presets, device.needed ? make("p", "form-text", "It cannot be kept out. " + device.needed) : "");
+
+    device.reach.forEach(function (reach) {
+      const known = thing(reach.thing);
+      if (reach.thing === "computers") {
+        drawOpenedBy(body, device, reach, known);
+        return;
+      }
+      if (!known.choices.length) {
+        body.append(make("div", "access-choice").append(make("div", "", known.name),
+          make("div", "text-secondary", reach.text), reach.limit ? make("div", "form-text", reach.limit) : ""));
+        return;
+      }
+      const options = known.choices.filter((choice) => !choice.old || choice.value === reach.choice).map((choice) => ({
+        value: choice.value, name: choice.name,
+        disabled: choice.closes && !!device.needed && ["galaxia", "field"].includes(known.id) &&
+          reach.choice !== choice.value,
+      }));
+      const now = reach.choice || known.choices[0].name === reach.text ? "" : "Now: " + reach.text.charAt(0).toLowerCase() + reach.text.slice(1) +
+        (reach.fromPort ? ", from the rule of port " + reach.fromPort : "") + ".";
+      body.append(select(known.name, options, reach.choice, [now, reach.limit],
+        (value) => changeDevice(device, {things: {[known.id]: value}})));
+    });
+
+    if (view.network.signInPage) {
+      body.append(toggle("Never ask it to sign in on the Wi-Fi", device.skipsSignIn,
+        "For things with no browser of their own.", (on) => changeDevice(device, {skipsSignIn: on})));
+    }
+    const name = make("input", "form-control").attr({type: "text", id: "deviceName", maxlength: 60}).val(device.name);
+    body.append(make("form", "access-choice").append(make("label", "form-label mb-1", "Name").attr("for", "deviceName"),
+      make("div", "input-group").append(name, make("button", "btn btn-secondary", "Save").attr("type", "submit")))
+      .on("submit", function (event) {
+        event.preventDefault();
+        changeDevice(device, {name: name.val()});
+      }));
+    if (view.network.signInPage && (device.person || device.wifiOnly)) {
+      body.append(make("div", "access-choice").append(make("button", "btn btn-secondary w-100", "Sign it out")
+        .attr("type", "button").on("click", () => changeDevice(device, {signOut: true}))));
+    }
+  };
+
+  // Who may open this computer. The computer keeps it itself, so the page says whether it does.
+  const drawOpenedBy = function (body, device, reach, known) {
+    const opened = device.openedBy;
+    if (!opened || !opened.setup && !opened.guarded && !reach.choice) {
+      return;
+    }
+    const part = select("Who may open this computer", known.choices, reach.choice,
+      [reach.limit, reach.choice && !opened.guarded && !opened.asking ? opened.setup : ""],
+      (value) => changeDevice(device, {things: {computers: value}}));
+    if (reach.choice === "chosen") {
+      const others = view.network.devices.filter((other) => !other.fixed && other.mac !== device.mac &&
+        (["computer", "ds"].includes(other.kind) || opened.from.includes(other.mac)));
+      part.append(make("div", "pt-2").append(others.map((other) => toggle(
+        [other.name, other.ip].filter(Boolean).join(" · "), opened.from.includes(other.mac), "",
+        (on) => changeDevice(device, {computersFrom: on ? [...opened.from, other.mac] :
+          opened.from.filter((mac) => mac !== other.mac)})))));
+    }
+    const wrong = opened.tried.filter((tried) => tried.in !== tried.should);
+    part.append(wrong.map((tried) => make("div", "form-text", tried.name + (tried.in ? " tried and got in." :
+      " tried and did not get in."))));
+    if (opened.guarded) {
+      part.append(make("button", "btn btn-sm btn-secondary mt-2", "Stop guarding it").attr("type", "button")
+        .on("click", () => answerGuard(opened.key, false)));
+    }
+    body.append(part);
+  };
+
+  // --- Reading ---
+
+  const read = async function () {
+    if (saving || document.hidden) {
+      return;
+    }
+    const number = ++asked;
+    try {
+      const answer = await ask("GET", "/api/v1/access");
+      if (number !== asked) {
+        return;
+      }
+      view = answer;
+      showProblem();
+      draw();
+      // Not under the hand of whoever is choosing something in it.
+      if (!$("#panelBody").find(":focus").is("select, input")) {
+        drawPanel();
+      }
+    } catch (error) {
+      if (number === asked) {
+        $("#problem").removeClass("d-none").text(error.message);
+      }
+    }
+  };
+
+  $("#search").on("input", () => view && draw());
+  $("#reaches").on("change", () => view && draw());
+
+  $("#historyPart").on("toggle", async function () {
+    if (!this.open) {
+      return;
+    }
+    try {
+      const answer = await ask("GET", "/api/v1/audit?limit=300");
+      const entries = answer.entries.filter((entry) => /^(access|accounts|tokens|invites)\./.test(entry.action));
+      $("#history").empty().append(entries.length ? entries.slice(0, 50).map((entry) => line(
+        entry.detail || entry.action, [entry.who || "Somebody", when(entry.at), entry.ok ? "" : "refused"]
+          .filter(Boolean).join(" · "), [], null)) : make("p", "text-secondary mb-0", "Nothing yet."));
+    } catch (error) {
+      $("#history").text(error.message);
+    }
+  });
+
+  ask("GET", "/api/v1/roles").then(function (answer) {
+    roles = answer;
+    drawPanel();
+  }, () => {}).then(read);
+  setInterval(read, 5000);
+});

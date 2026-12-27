@@ -79,6 +79,7 @@ type apiAccount struct {
 	RoleName    string             `json:"roleName"`
 	Team        int                `json:"team"`
 	Extra       []model.Permission `json:"extra"`
+	Withheld    []model.Permission `json:"withheld"`
 	Permissions []model.Permission `json:"permissions"`
 	Disabled    bool               `json:"disabled"`
 	Pending     bool               `json:"pending"`
@@ -100,9 +101,14 @@ func describeAccount(user *model.User) *apiAccount {
 	if extra == nil {
 		extra = []model.Permission{}
 	}
+	withheld := user.Withheld
+	if withheld == nil {
+		withheld = []model.Permission{}
+	}
 	return &apiAccount{
 		Id: user.Id, Username: user.Username, Name: user.DisplayName(), Role: user.Role, RoleName: user.Role.Info().Name,
-		Team: user.Team, Extra: extra, Permissions: user.Permissions(), Disabled: user.Disabled, Pending: user.Pending,
+		Team: user.Team, Extra: extra, Withheld: withheld, Permissions: user.Permissions(), Disabled: user.Disabled,
+		Pending:   user.Pending,
 		CreatedAt: timeOrNil(user.CreatedAt), LastSeenAt: timeOrNil(user.LastSeenAt),
 	}
 }
@@ -117,6 +123,7 @@ func (who *identity) account() *apiAccount {
 	}
 	return &apiAccount{
 		Username: who.Name, Name: "Admin", Role: who.Role, RoleName: who.Role.Info().Name, Extra: []model.Permission{},
+		Withheld:    []model.Permission{},
 		Permissions: who.Permissions,
 	}
 }

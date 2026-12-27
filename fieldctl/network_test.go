@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/stretchr/testify/assert"
@@ -417,4 +418,54 @@ func TestNetworkMapLeavesOutTheVenue(t *testing.T) {
 	nodes, ports = build()
 	assert.Equal(t, 23, nodes[school].Port)
 	assert.False(t, ports[23].Venue)
+}
+
+// restartingFms is Galaxia as far as its access rules go: it forgets them when it starts again.
+type restartingFms struct {
+	*SimulatedHardware
+	set    *bool
+	grants []AddressGrant
+	pushes int
+}
+
+func (fms *restartingFms) FmsClients(ctx context.Context) (*FmsClients, error) {
+	clients, err := fms.SimulatedHardware.FmsClients(ctx)
+	if clients != nil {
+		clients.AccessSet = fms.set
+	}
+	return clients, err
+}
+
+func (fms *restartingFms) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
+	fms.pushes++
+	fms.grants = grants
+	if fms.set != nil {
+		*fms.set = true
+	}
+	return nil
+}
+
+func TestRulesAreSentAgainWhenGalaxiaRestarts(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	fms := &restartingFms{SimulatedHardware: hardware, set: new(bool)}
+	controller.Hardware = fms
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Nil(t, controller.Profile.SetDeviceAccess(laptopMac, &Access{Galaxia: AddressBlocked}))
+	controller.RefreshNetwork(t.Context())
+	sent := fms.pushes
+	assert.True(t, *fms.set)
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent, fms.pushes)
+
+	*fms.set, fms.grants = false, nil
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent+1, fms.pushes)
+	assert.Contains(t, fms.grants, AddressGrant{Address: "10.0.100.30", Name: "Computer 10.0.100.30",
+		Access: AddressBlocked})
+
+	// An older Galaxia does not say, and gets them once a minute as before.
+	fms.set = nil
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent+1, fms.pushes)
 }

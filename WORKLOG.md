@@ -3787,3 +3787,14 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27: Field devices stop safely, what was left
+
+The gaps S1 to S5 of the 12-26 review were closed in main in their main parts. Tests for each found smaller cases, now
+closed: a part or a horn that started because its board came back, an A-stop lifted or the field unmarked; a servo that
+travelled when a stop was lifted; relays switched on before it was known that people marked them as moving; a horn's longest
+time kept only by its board; an off command overtaken by an on; outputs left on when the FMS closes. The page warns about
+a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `device/safe_state_test.go`.
+
+**Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
+real boards.

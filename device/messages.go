@@ -53,6 +53,9 @@ type Command struct {
 	// Transient marks a command that must not be replayed to a device that connects later, such as a sound. It is
 	// not part of the message.
 	Transient bool `json:"-"`
+	// Pausing marks the dark half of a blink: the output is off for a moment, and still asked to be on. It is not part
+	// of the message.
+	Pausing bool `json:"-"`
 }
 
 // Segment is one part of a led_strip with a pattern of its own.
@@ -70,7 +73,7 @@ func (c *Command) Equal(other *Command) bool {
 	if c == nil || other == nil {
 		return c == nil && other == nil
 	}
-	if c.Transient != other.Transient {
+	if c.Transient != other.Transient || c.Pausing != other.Pausing {
 		return false
 	}
 	a, _ := json.Marshal(c)

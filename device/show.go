@@ -181,16 +181,17 @@ func (show *Show) Command(eval func(*rules.Program) (any, error), elapsed time.D
 	if level = math.Max(0, math.Min(1, level)); show.channelType != TypePWM && level != 0 {
 		level = 1
 	}
+	pausing := false
 	if show.look != nil {
 		period := time.Duration(show.look.look.Ms) * time.Millisecond
 		if period <= 0 {
 			period = defaultBlinkPeriod
 		}
 		if elapsed%period >= period/2 {
-			level = 0
+			level, pausing = 0, level != 0
 		}
 	}
-	return &Command{V: number(level)}, nil
+	return &Command{V: number(level), Pausing: pausing}, nil
 }
 
 // CheckEvent checks that a match event is one of the device package's, or of the game's phases and cues.

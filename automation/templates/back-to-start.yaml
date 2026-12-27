@@ -1,0 +1,19 @@
+title: Put a part back to its start between matches
+group: Moving parts
+description: A button on the Field control page runs the part until its start switch is pressed. It never moves between matches by itself, and not while the field is marked safe to enter.
+moving: output
+fields:
+  - { id: output, kind: output, label: Motor that moves it back, types: [digital, relay, pwm] }
+  - { id: switch, kind: input, label: Start switch, types: [digital] }
+  - { id: seconds, kind: number, label: Seconds at most, default: 8, min: 0.1, max: 60 }
+config:
+automations:
+  - id: back
+    name: "Put back: {{name .output}}"
+    every_game: true
+    when: { hand: true }
+    if: "!({{on .switch}})"
+    steps:
+      - { output: "{{.output}}", level: "1", for: {{.seconds}}, until: "{{on .switch}}" }
+moving_parts:
+  - { output: "{{.output}}", name: "{{name .output}}", during: any, max_on: {{.seconds}} }

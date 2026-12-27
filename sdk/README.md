@@ -10,6 +10,9 @@ status, heartbeat, the field clock, scheduled outputs and LED strip patterns.
 | MicroPython module `galaxia` | Raspberry Pi Pico W and Pico 2 W | [micropython/](micropython/) |
 | Python package `galaxia-device` | Raspberry Pi, vision programs, scripts on any computer | [python/](python/) |
 
+If all you need is a stop button, a team light, a timer or a sensor, take one of the
+[ready-made devices](../field-devices/kits/): they need no programming.
+
 Start with the [first sensor tutorial](../docs/tutorial-first-sensor.md) and the [examples](../examples/).
 
 The SDKs are released under the MIT licence ([LICENSE](LICENSE)), so they can go into any team's code. The FMS
@@ -90,7 +93,8 @@ Every 5 seconds, retained: `{"online":true,"up":8123,"rssi":-58,"ip":"10.0.100.6
 
 - Always `"type":"digital"` with `"safety":true`. Wired normally closed: 1 while the circuit is closed (safe), 0
   when it opens. With a pin, the contact goes from the pin to ground with the internal pull-up, so a cut wire reads
-  as a stop.
+  as a stop. A button's second, normally open contact can go to a second pin (`alsoOpen`, `open_pin`): both closed at
+  once, as with a crushed cable or a stuck contact, is a stop too.
 - A stop is sent at once. A return to safe must hold for 50 ms first. Until the first reading the channel reports 0.
 - `dev/{id}/hb` carries `{"seq":n,"ch":{"stop":1}}` every 200 ms, plus one extra heartbeat at the moment a safety
   channel changes. Its `seq` is a separate counter from the inputs' **(SDK choice)**. The change is also sent on
@@ -112,6 +116,36 @@ Every 5 seconds, retained: `{"online":true,"up":8123,"rssi":-58,"ip":"10.0.100.6
   with the retained flag, so a restart can never replay one.
 - `digital`/`relay`: any non-zero `v` is on. `pwm`: `v` clamped to 0 to 1. `display`: `text`, or `v` formatted
   with `%g` (`{"v":92}` shows `92`).
+
+### Without the FMS
+
+An output never stays on because nobody is left to switch it off. The three SDKs keep the same times:
+
+| What happens | Moving parts, and outputs with a longest time on | Every other output |
+|--------------|--------------------------------------------------|--------------------|
+| The connection is lost | Off at once | Off after 1 s |
+| Still connected, but the FMS has said nothing for 2.5 s (it tells the time every second) | Off | Off |
+| Nothing for 8 s | The SDK drops the connection and makes a new one | |
+| Heard again on the same connection | Stay off until a new command | Their last command again; a sound is not played again |
+| A new connection | Stay off until a new command | What the FMS sends again within 1.5 s stays, the rest goes off |
+| Waiting for approval | Off | Off, as if there were no FMS |
+
+"Off" is 0, a dark strip or a blank display. The exceptions are chosen by the program:
+
+- **A moving part** (`moving`): the FMS repeats its command every 250 ms with a time to live (`ttl`, 1000 ms), and the
+  part stops when that runs out. It never moves right after a start.
+- **A longest time on** (`onLimits`, `on_limits`): when it is up the output goes off, and stays off until the FMS has
+  switched it off once. A shortest rest can follow each time on.
+- **A part with a position** (`holdsPlace`, `holds_place`), such as a servo: stays where it is, because going back to
+  0 would be a move nobody asked for.
+- **An interlock** (`onlyWhile`, `only_while`): on only while a function of the program says so, such as an end
+  switch.
+- **A lamp that keeps its command** (`keepWhenOffline`, `keep_when_offline`): not possible for the first two.
+- **A strip's own look** (`whenOffline`, `when_offline`), so that a waiting strip does not look like a dead one.
+
+The ESP32 checks the limits of moving parts every 10 ms from a timer of its own, so they hold even when the sketch
+hangs. On a Pico and in Python they are as good as the README of each says. None of this replaces a guard, a fuse or a
+stop button that cuts the power of something that can hurt.
 
 ### LED strips
 
@@ -158,11 +192,11 @@ estimate starts again from them.
 Kept as the last message: `state`, `phase`, `phase_remaining`, `match_remaining` and `scores`. Between messages,
 while `state` is `running`, the SDKs count `phase_remaining` down locally so a timer display moves smoothly.
 
-While `state` is `countdown` the message also carries `t0`, the moment the match starts in UTC milliseconds on the
-FMS clock, and `beats`, when each beat of the countdown falls relative to it in milliseconds, ending with the start
-itself at 0. The Python and MicroPython SDKs give them as `field_state.t0` and `field_state.beats`; compare `t0`
-with `field_time_ms()` to act on the beat. The Arduino library does not read them yet: a sketch that wants to act
-on the countdown lets the FMS do the timing, with an output bound to `countdown.beat` or `countdown.go`.
+While `state` is `countdown` the message also carries `t0`, the moment the match starts in UTC milliseconds on the FMS
+clock, and `beats`, when each beat of the countdown falls relative to it in milliseconds, ending with the start itself
+at 0. The Python and MicroPython SDKs give them as `field_state.t0` and `field_state.beats`; compare `t0` with
+`field_time_ms()` to act on the beat. The Arduino library reads `t0` (`field().t0`) but not the beats: for those a
+sketch lets the FMS do the timing, with an output bound to `countdown.beat` or `countdown.go`.
 
 ## Tests
 
@@ -170,6 +204,6 @@ on the countdown lets the FMS do the timing, with an output bound to `countdown.
 |------|---------|-------|
 | Python SDK: an in-memory broker for the protocol, the reference cases for LED patterns, and 3 tests with the real paho-mqtt over a local socket | `python -m pytest sdk/python` | `pip install paho-mqtt pytest gpiozero` |
 | MicroPython SDK under CPython, with stand-ins for `machine`, `network`, `neopixel` and `mqtt_as` | `python -m pytest sdk/micropython/tests` | `pytest` |
-| Arduino library logic on a PC: patterns against the reference cases, JSON reading, schedule, clock | `python sdk/arduino/test/native/run_native_tests.py --arduinojson <ArduinoJson/src>` | a C++17 compiler, or `pip install ziglang` |
+| Arduino library logic on a PC: patterns against the reference cases, JSON reading, schedule, clock, time limits | `python sdk/arduino/test/native/run_native_tests.py --arduinojson <ArduinoJson/src>` | a C++17 compiler, or `pip install ziglang` |
 | Every Arduino example builds for the ESP32, with no warnings in our code | `python examples/build_all.py --strict` | `pip install platformio` |
 | The reference cases | `node sdk/testdata/make_led_cases.js` | Node.js |

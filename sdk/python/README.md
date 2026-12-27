@@ -68,6 +68,40 @@ Outputs:
 
 `galaxia.render(command, pixels, t)` draws any `led_strip` command, for previews and tests.
 
+### Without the FMS
+
+Outputs do not stay on when nobody is in charge of them:
+
+- **Connection lost:** moving parts and outputs with a longest time on go off at once, everything else after a second.
+- **FMS silent:** it tells the time every second. After 2.5 s without a word all of them go off, even if the connection
+  still looks open, and after 8 s the SDK makes the connection again.
+- **Heard again** on the same connection: lamps get their last command back; moving and limited parts wait for a new
+  one. On a new connection only what the FMS sends again comes on, and what it does not send within 1.5 s goes off.
+- A device that waits for approval has no FMS yet. `dev.fms_heard` tells.
+
+| Call | |
+|------|---|
+| `dev.moving(id)` | The output moves something. The FMS repeats its command every 250 ms with a time to live, and the part stops when that runs out. |
+| `dev.on_limits(id, max_on_ms=0, min_off_ms=0)` | The longest time on, after which the FMS has to switch it off once, and the shortest rest. For a solenoid that must not burn out, say. |
+| `dev.holds_place(id)` | A moving part that goes to a position, such as a servo: without the FMS it stays where it is. |
+| `dev.keep_when_offline(id)` | A lamp that keeps its last command. Refused (`ValueError`) for moving and limited parts. |
+| `dev.only_while(id, fn)` | A digital or relay output that is on only while `fn()` returns true: a door switch, an end stop. Once held back it waits for a new command. |
+| `strip.when_offline({"p":"blink","c":["#ff6e00"],"ms":2000,"br":0.4})` | What a strip shows without the FMS, also before the first connection; dark otherwise. |
+
+The background thread looks after the limits every 10 ms, whatever your own program does. With `background=False` they
+hold only as often as you call `loop()`, and a callback that blocks holds them up in either case. When the program
+itself dies nothing is left to switch the output off (gpiozero releases the pins on a normal exit), so a part that can
+hurt someone needs its own hardware stop.
+
+### What the FMS is told
+
+| | |
+|------|---|
+| `dev.kind = "stack-light"`, `dev.place = "R1"` | What it is and where it stands (`R1` to `B3`, `red`, `blue`, `field`). Set them before connecting. |
+| `dev.job(id, "count")` | What a channel is for; the FMS suggests how to use it. The jobs are in docs/devices.md. |
+| `dev.battery(percent)` | The battery's charge, for a device that has one. |
+| `dev.ota = True`, `dev.update_status("37%")` | Only if your program installs updates itself: the `update` command then comes to `dev.on_command(fn)`. |
+
 ## Raspberry Pi GPIO
 
 `galaxia.gpio` wires channels to pins with [gpiozero](https://gpiozero.readthedocs.io) (BCM numbers):
@@ -79,11 +113,14 @@ dev = Device("arcade-1", "Start button")
 gpio.digital_input(dev, "button", 17)            # button from GPIO 17 to ground: 1 while pressed
 gpio.counter_input(dev, "count", 27)              # counts presses (a beam break pulling the pin low)
 gpio.safety_input(dev, "stop", 22)                # normally-closed stop contact from GPIO 22 to ground
+gpio.safety_input(dev, "stop2", 23, open_pin=24)  # a button with a second, normally-open contact on GPIO 24
 gpio.digital_output(dev, "lamp", 5)               # an LED or a relay; active_high=False for most relay boards
 gpio.pwm_output(dev, "fan", 13)
 dev.connect("10.0.100.5", "device-token")
 dev.run_forever()
 ```
+
+With `open_pin`, both contacts closed at once (one is stuck, or wires touch) is a stop too.
 
 ## Tests
 
@@ -93,5 +130,5 @@ python -m pytest sdk/python
 ```
 
 The tests run without the FMS: `tests/fake_broker.py` is an in-memory broker with the FMS's access rules (and
-paho's own callback types), `tests/mini_broker.py` a small MQTT broker on a local socket for three tests with the
+paho's own callback types), `tests/mini_broker.py` a small MQTT broker on a local socket for the tests with the
 real paho-mqtt client, and the LED tests compare against the cases rendered by the FMS's reference implementation.

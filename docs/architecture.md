@@ -22,6 +22,8 @@ upstream's hard-coded 2026 game (packages `game` and `led`) is gone.
 | `partner` | The Blue Alliance, Nexus, Blackmagic, Companion |
 | `plc` | The field PLC: stops, stack lights, field reset. No game-specific inputs or outputs. |
 | `device` | Field devices: registry, transports (MQTT, virtual), bindings, safety. Does not import `field`. |
+| `automation` | What the field does by itself: triggers, steps, field checks, the dry run. Asks the arena through an interface; does not import `field`. |
+| `camera` | The field cameras' own program (`cmd/galaxia-camera`). It follows the FMS over its API; the FMS never calls it. |
 | `web` | HTTP handlers, templates, WebSockets |
 
 Nothing outside `games/` may name a scoring element, phase or rule of a particular game.
@@ -81,7 +83,7 @@ Nothing outside `games/` may name a scoring element, phase or rule of a particul
   button is the PLC's or a field device's (both reach `handleTeamStop` as the same level): letting go of the button
   releases a software A-stop made before the match too. Without a PLC, the arena loop releases software stops at
   the same points as it releases the PLC's.
-- The display shows its buttons to anyone, but only a login with the admin or referee role (or no logins at all)
+- The display shows its buttons to anyone, but only a login that may stop robots (or no logins at all)
   can use them; it says so with a banner and a link to log in. A login made from the display lasts 16 hours,
   across browser restarts; other logins are unchanged. Every stop command, carried out or refused, is logged with
   the display that sent it and published as `station.stop_command` with the login that sent it, so that the
@@ -574,6 +576,9 @@ in `field/arena_lock.go`. Since 2026-11-21 the race detector is clean on every p
   so the caller checks again whatever it relied on.
 - The lock is not reentrant. Code that holds it must not call `Update`, `Do`, or `Websocket.WriteNotifier`.
 
+On Windows the FMS runs at above normal priority (`priority_windows.go`), so that the loop keeps its pace when other
+programs, such as the field cameras' video, fill the processor.
+
 **The web layer** (`web/arena_lock.go`). The router wraps every handler (`routeMux.HandleFunc`):
 - the request body is read into memory first (at most 10 MB), so a slow upload is not waited for under the lock;
 - the handler runs with the lock held;
@@ -584,9 +589,9 @@ in `field/arena_lock.go`. Since 2026-11-21 the race detector is clean on every p
 - a handler that streams (the event stream, a journal download, a database download) calls `streamResponse` once
   it has what it needs from the arena.
 
-Five routes are registered with `HandleUnlocked` instead: the four device transport endpoints, which only talk to
-the device manager, and the database restore, whose upload can be larger than 10 MB. The restore takes the lock
-to check the login and again to swap the database in.
+Some routes are registered with `HandleUnlocked` instead: the four device transport endpoints, which only talk to the
+device manager; what is passed on to the field app, which may take minutes; and the database restore, whose upload can
+be larger than 10 MB. The last two take the lock to check the login, and the restore again to swap the database in.
 
 What handlers do without the lock, through `Unlocked`: talking to The Blue Alliance and Nexus, hashing and
 checking passwords, generating a schedule, writing a PDF out, writing a database backup, asking Windows for the
@@ -677,32 +682,29 @@ written from several requests; and several upstream tests shared variables with 
 - `TestApiAnswersMatchTheDescription` sends real requests and validates each answer, errors included, against the
   schema the description gives for that status.
 
-**Who a request comes from** (`web/auth.go`). `requestIdentity` reads an API token from
-`Authorization: Bearer <token>`, or else the login session cookie. A request that sends a token is judged by the
-token alone.
+**Who a request comes from** (`web/auth.go`). `requestIdentity` reads a token from `Authorization: Bearer <token>`
+(`gfms_…` is an API token, `gapp_…` an app's sign-in), or else the login session cookie. A request that sends a token is
+judged by the token alone.
 
-**Whether it may proceed.** Every handler that needs a role starts with one of three checks:
+**Whether it may proceed.** A role is a set of permissions (`model/permission.go`), and an account can have more.
+`userMay(w, r, permissions...)` lets through whoever has any of them; `userIsAdmin` and `userCanRead` are short for the
+`settings` and `view` permissions. It answers the request itself when it refuses: a page sends nobody-in-particular to
+`/login` and shows a logged-in person a "Not allowed" page (403), while paths under `/api/` get 401 or 403 with a JSON
+error. `TestEveryRouteAsksWhoIsThere` walks every registered route, so a new one that forgets to ask fails.
 
-| Check | Lets through |
-|-------|--------------|
-| `userIsAdmin(w, r)` | admin |
-| `userHasRole(w, r, roles...)` | admin, and the roles named |
-| `userCanRead(w, r)` | any role |
+**When logins are on.** `authEnabled` is true once the settings have an admin password, or there is an account and its
+maker did not leave the pages open (`FieldInfo.PagesOpen`). While it is false every check passes, as in Cheesy Arena,
+with two exceptions: the app is always held to its account's permissions, and accounts, API tokens, the admin password
+and the database file are only for an account that manages accounts or the field's own computer
+(`mayManageAccounts`). `FieldInfo.OpenReading` lets everybody read while logins are on. What each role opens is in
+[accounts.md](accounts.md).
 
-Each check answers the request itself when it refuses: a page sends nobody-in-particular to `/login` and shows a
-logged-in person a "Not allowed" page (403), while paths under `/api/` get 401 or 403 with a JSON error.
+**What stays open** (`web/accounts.go`). A websocket or stream is remembered with what its sender could do when it was
+let in. `recheckConnections`, called after each change to accounts and sign-ins, closes those that differ now, and
+`withArena` drops a command read just before. Nobody is signed out by time during a match: they may need to stop it.
 
-**When logins are on.** `authEnabled` is true once the settings have an admin password or any user exists. While
-it is false every check passes, as in Cheesy Arena.
-
-**What each role opens:**
-
-| Role | Opens |
-|------|-------|
-| admin | Everything |
-| scorer | Scoring panels and their websockets; match review edits |
-| referee | The referee panel and its websocket; the buttons of a team E-stop display |
-| read-only | Every API read |
+**The activity log.** `audit` writes who did what; `lockedHandler` writes a line for a signed-in person's change whose
+handler said nothing. `galaxiafms.local` is answered by the `discovery` package.
 
 - Every route in the API table (`web/routes_api.go`) only reads, and is wrapped in `readerOnly` unless it is in
   `publicApiPaths` (the clock, health, the description, who am I).
@@ -717,17 +719,19 @@ it is false every check passes, as in Cheesy Arena.
 - `model.ApiToken` keeps only a SHA-256 hash of the token and its first characters. The token is shown once, on
   the answer that creates it.
 - The settings' admin password still logs in as `admin`, a name no user may take.
-- A session stores the username; the role is looked up on every request, so a changed role or a deleted user
-  takes effect at once. Only a login made from a team E-stop display has an end (`UserSession.ExpiresAt`, 16 hours
-  on); a session past it is refused and deleted.
+- A session stores the username and a hash of its token; the role is looked up on every request, so a changed role or a
+  deleted user takes effect at once. The app's ends after 90 days without use, a browser's after 30 days, and one made
+  from a team E-stop display after 16 hours.
 
 **Guessing passwords** (`web/login_throttle.go`). After ten failed logins from one address within a minute, the
 login page answers 429 to that address until the minute has passed. The address is the connection's own; headers
 that claim another are not believed. User passwords are also slow to check by design; the settings' admin
-password is compared directly, so this limit is what slows guessing it.
+password is compared directly, so this limit is what slows guessing it. Guesses at one account from many addresses
+wait too, up to 30 seconds and never for good; addresses it has logged in from do not. At most two passwords are
+hashed at once, so that logins cannot keep the computer from the match.
 
 **Not locking everyone out.** `checkAdminRemains` refuses any change that would leave logins on with no admin:
-making a first user that is not an admin, demoting or deleting the last admin, or clearing the admin password
+turning off, demoting or deleting the last admin, or clearing the admin password
 while no user is an admin.
 
 **Templates do not escape.** Pages are rendered with `text/template`, as upstream does. Anything a person typed
@@ -878,6 +882,28 @@ opens a port; `LoadSettings` configures the manager and restarts the broker if i
   a per-port lock keeps what the manager hears about a device in order, whether it comes from the port or from an
   access change.
 - The PLC is read on the arena goroutine (`UpdatePlc`), where the arena reads it anyway.
+
+### Automations
+
+`automation` ([automation.md](automation.md)) runs on the arena's loop, after the outputs of the bindings and the Lighting
+page (`Manager.OnOutputTick`). A run borrows the outputs it uses and returns them, so what drove them before shows
+again. What it asks of the arena (load the next match, signal the volunteers) is done after the engine's lock is
+released, in the same pass. A panic in it is caught: the automations stop, their outputs go back, and the match goes on.
+
+`Compile` turns the YAML into a program and lists what is wrong; an automation with a mistake is left out, not the whole
+set. `DryRun` plays the compiled program against a manager of its own with virtual devices and a clock that it moves, so
+that it takes the same code as a real match. `field/arena_automation.go` is what the arena gives it.
+
+Lock order: the arena's, `storeMu`, the engine's `mu`, `Manager.mu`, `scoreMutex`.
+
+### Moving parts and borrowed outputs
+
+`device/motion.go`. A device keeps two commands per output: `base`, what the binding or claimant that drives it wants,
+and `outputs`, what is in force. `sendOutput` records the first; `applyOutput` works out the second and is the only
+place that sends it. What is asked of a channel is a person's hand (`HoldMoving`) first, then what borrowed it
+(`BorrowOutput`, on top of its driver until `ReturnOutput`), then `base`. `guard` then keeps a moving part still when it
+must be. The arena reports what stops all movement on every pass (`Arena.updateMotionStop`), right after
+`handlePlcInputOutput`; this path runs no expression and touches no database.
 
 ### A replaced database
 

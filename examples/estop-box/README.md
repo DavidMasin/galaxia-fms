@@ -16,6 +16,8 @@ How it fails safe, as far as it can:
   disconnects, or is unplugged. The fault stays until an operator clears it, and only clears once the box is back
   and reports safe. A match cannot start while the box is offline or faulted.
 
+Without programming: the ready-made device "Team stop buttons" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |
@@ -33,7 +35,11 @@ How it fails safe, as far as it can:
 | Terminal 1 | GND | GND, pin 23 |
 | Terminal 2 | GPIO 25 | GP16, pin 21 |
 
-Do not use the NO block: a cut wire would then read as "safe".
+Never use an NO block on its own: a cut wire would then read as "safe".
+
+If the button has an NC **and** an NO block, wire both. The NO one goes to a second pin (GPIO 26, or GP17 on the Pico) and
+to ground, and the line for it in the program loses its comment marks. The box then also stops when a crushed cable or a
+stuck contact holds the NC circuit closed.
 
 ## Flash
 

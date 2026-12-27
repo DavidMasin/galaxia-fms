@@ -1,0 +1,318 @@
+// The shapes of what the field's computer sends. Those of the FMS's own messages keep the names Go gives them.
+
+export interface Alliance { id: string; name: string; short: string; color: string }
+export interface Phase { id: string; name: string; duration: number; robots: string; start: number }
+export interface GameOption { id: string; name: string }
+export interface GameElement {
+  id: string;
+  name: string;
+  type: 'counter' | 'boolean' | 'enum' | 'timer' | 'number';
+  scope: 'alliance' | 'robot' | 'field';
+  options?: GameOption[];
+  edit: string[];
+  phases: string[];
+  phasePoints?: boolean;
+  group: string;
+  widget: string;
+  order: number;
+  hidden?: boolean;
+  row?: string;
+  column?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+}
+export interface Panel { id: string; name: string; alliances: string[]; groups: string[] }
+export interface GameView {
+  id: string;
+  name: string;
+  hash: string;
+  allianceSize: number;
+  alliances: Alliance[];
+  stations: string[];
+  phases: Phase[];
+  scoreGrace: number;
+  elements: GameElement[];
+  foulTypes: { id: string; name: string; points: number }[];
+  rules: { id: string; name: string; text: string; foul: string }[];
+  cards: { id: string; name: string; color: string; secondBecomes: string; disqualifies: boolean }[];
+  breakdown: { id: string; name: string }[];
+  rankingPoints: { id: string; name: string }[];
+  panels: Panel[];
+}
+
+export interface RawValue {
+  counts?: Record<string, number>;
+  bool?: boolean;
+  option?: string;
+  phase?: string;
+  number?: number;
+  seconds?: number;
+  running?: boolean;
+  since?: number;
+}
+export interface Foul { id: number; type: string; robot?: number; rule?: string }
+export interface AllianceState {
+  elements: Record<string, RawValue>;
+  robots: Record<string, RawValue>[];
+  fouls: Foul[];
+  cards: Record<string, string>;
+}
+export interface AllianceScore {
+  score: number;
+  foulPoints: number;
+  breakdown: { id: string; name: string; value: number }[];
+  rp: Record<string, number>;
+  rpTotal: number;
+  state?: AllianceState;
+}
+export interface RealtimeScore {
+  gameHash: string;
+  seq: number;
+  winner: string;
+  field?: { state: Record<string, RawValue> };
+  alliances: Record<string, AllianceScore>;
+}
+export interface ScoreChange {
+  seq: number;
+  alliance?: string;
+  robot?: number;
+  element: string;
+  op: string;
+  value?: unknown;
+  bucket?: string;
+  phase?: string;
+  source?: { kind: string; name?: string };
+}
+export interface Clock { state: string; phaseIndex: number; matchTimeSec: number }
+
+export interface MatchTime {
+  MatchState: number;
+  MatchTimeSec: number;
+  PhaseIndex: number;
+  PhaseId: string;
+  TimeoutDurationSec: number;
+}
+export interface StationTeam { Id: number; Nickname: string; YellowCard?: boolean; FtaNotes?: string }
+export interface DsConn {
+  DsLinked: boolean;
+  RadioLinked: boolean;
+  RioLinked: boolean;
+  RobotLinked: boolean;
+  BatteryVoltage: number;
+  Enabled: boolean;
+  WrongStation: string;
+  DsRobotTripTimeMs: number;
+  MissedPacketCount: number;
+}
+export interface Station {
+  DsConn: DsConn | null;
+  Ethernet: boolean;
+  AStop: boolean;
+  EStop: boolean;
+  Bypass: boolean;
+  Team: StationTeam | null;
+  WifiStatus: { RadioLinked: boolean; MBits: number; SignalNoiseRatio: number; ConnectionQuality: number };
+}
+export interface StationCheck { Light: string; Items: { Name: string; Ok: boolean; Detail: string }[] }
+export interface ArenaStatus {
+  MatchId: number;
+  AllianceStations: Record<string, Station>;
+  MatchState: number;
+  CanStartMatch: boolean;
+  StartMatchConditions: string[] | null;
+  StationChecks: Record<string, StationCheck> | null;
+  AccessPointStatus: string;
+  SwitchStatus: string;
+  PlcIsHealthy: boolean;
+  FieldEStop: boolean;
+  DriverStationsInControl?: boolean;
+}
+export interface FmsMatch {
+  Id: number;
+  Type: number;
+  LongName: string;
+  ShortName: string;
+  PlayoffRedAlliance: number;
+  PlayoffBlueAlliance: number;
+}
+export interface MatchLoad {
+  Match: FmsMatch;
+  AllowSubstitution: boolean;
+  IsReplay: boolean;
+  Teams: Record<string, StationTeam | null>;
+  PlayoffRedAllianceYellowCard: boolean;
+  PlayoffBlueAllianceYellowCard: boolean;
+}
+export interface PanelStatus { Ready: boolean; NumPanels: number; NumPanelsReady: number }
+export interface ScoringStatus {
+  RefereeScoreReady: boolean;
+  PositionStatuses: Record<string, PanelStatus>;
+  LineReferees?: PanelStatus;
+}
+export interface DeviceFault { device: string; binding: string; reason: string; time: string }
+export interface QueueEntry { Id: number; TeamId: number; Note: string; JoinedAt: string; Position: number }
+export interface QueueMatch { Id: number; ShortName: string; Alliances: number[][]; OnField: boolean }
+export interface QueueState { Entries: QueueEntry[] | null; MatchSize: number; Matches?: QueueMatch[] | null }
+export interface PostedScore {
+  match: FmsMatch;
+  alliances: Record<string, { name: string; score: number; rpTotal: number; teams: number[] }>;
+}
+
+export interface LiveMessages {
+  game: GameView;
+  matchTime: MatchTime;
+  matchLoad: MatchLoad;
+  arenaStatus: ArenaStatus;
+  realtimeScore: RealtimeScore;
+  scoringStatus: ScoringStatus;
+  scorePosted: PostedScore;
+  practiceQueue: QueueState;
+  deviceFaults: DeviceFault[];
+  audienceDisplayMode: string;
+  allianceStationDisplayMode: string;
+  eventStatus: { CycleTime: string; EarlyLateMessage: string };
+}
+
+// Version 1 API.
+export interface ApiMatch {
+  id: number;
+  type: string;
+  shortName: string;
+  longName: string;
+  time: string;
+  startedAt: string | null;
+  status: string;
+  teams: Record<string, number[]>;
+  result: { winner: string; tiebreak: string; scores: Record<string, number> } | null;
+}
+export interface ApiTeam {
+  id: number;
+  name: string;
+  nickname: string;
+  city: string;
+  stateProv: string;
+  country: string;
+  schoolName: string;
+  rookieYear: number;
+  robotName: string;
+}
+
+export interface FieldInfo {
+  id: string;
+  name: string;
+  version?: string;
+  event?: string;
+  signInRequired?: boolean;
+  hasAccounts: boolean;
+  canSetUp: boolean;
+  canRequest: boolean;
+}
+export interface Account {
+  id: number;
+  username: string;
+  name: string;
+  role: string;
+  roleName: string;
+  team: number;
+  extra?: string[] | null;
+  permissions: string[];
+  disabled?: boolean;
+  pending?: boolean;
+  createdAt?: string;
+  lastSeenAt?: string;
+}
+export interface Role { id: string; name: string; description: string; permissions: string[] }
+
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  state: string;
+  required: boolean;
+  notes: string;
+  online: boolean;
+  lastSeen: string;
+  manifest: {
+    fw?: string;
+    board?: string;
+    channels: { id: string; dir: string; type: string; name?: string; safety?: boolean; unit?: string }[];
+  } | null;
+  status: { rssi?: number; ip?: string; up?: number; batt?: number; update?: string } | null;
+  inputs: Record<string, { value: unknown }> | null;
+  faults: DeviceFault[] | null;
+  stopBound: boolean;
+}
+
+export type HealthLevel = 'good' | 'note' | 'warning' | 'problem';
+export interface DeviceHealth { level: HealthLevel; items: { level: HealthLevel; code: string; text: string; fix?: string }[] }
+export interface DeviceMotion { parts: number; lock: { reason: string; since: string; active: boolean } | null }
+export interface DeviceSummary {
+  id: string;
+  name: string;
+  place: string;
+  state: string;
+  online: boolean;
+  required: boolean;
+  board: string;
+  lastSeen: string | null;
+  health: DeviceHealth;
+}
+export interface DeviceList { devices: DeviceSummary[]; motion: DeviceMotion }
+
+export interface ModeView {
+  id: string;
+  title: string;
+  description: string;
+  blocker?: string;
+  driverStationsInControl?: boolean;
+}
+export interface FieldStep {
+  id: string;
+  title: string;
+  detail: string;
+  state: string;
+  error?: string;
+  manual?: string[];
+}
+export interface FieldAppState {
+  fieldName: string;
+  mode: string;
+  modes: ModeView[];
+  radio: { reachable: boolean; detail: string; linked: number };
+  switch: { model: string; detail: string };
+  change: { target: string; state: string; steps: FieldStep[] } | null;
+  simulated: boolean;
+}
+
+export interface Automation {
+  id: string;
+  name: string;
+  off: boolean;
+  broken: boolean;
+  running: boolean;
+  step?: number;
+  steps: number;
+  count: number;
+  lastTime?: string;
+  lastText?: string;
+  failed: boolean;
+  when: string;
+  conditions: string[] | null;
+  does: string[] | null;
+  moves: boolean;
+}
+
+// What the field does by itself, and how it stands.
+export interface FieldControl {
+  paused: boolean;
+  broken?: string;
+  loadError?: string;
+  stop?: string;
+  lock: DeviceMotion['lock'];
+  outputsOff: boolean;
+  movingParts: unknown[] | null;
+  automations: Automation[] | null;
+  checks: { id: string; name: string; ok: boolean; problem?: string; onlyWarn: boolean; ignored: boolean }[] | null;
+  notices: { seq: number; time: string; text: string; warning: boolean }[] | null;
+}

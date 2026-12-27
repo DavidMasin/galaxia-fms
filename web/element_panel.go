@@ -10,7 +10,7 @@ import (
 )
 
 func (web *Web) elementPanelHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleScorer, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermScore, model.PermReferee) {
 		return
 	}
 	template, err := web.parseFiles("templates/element_panel.html")

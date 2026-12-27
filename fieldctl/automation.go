@@ -46,6 +46,8 @@ type Need struct {
 	Types    []string `yaml:"types,omitempty" json:"types"`
 	Choices  []string `yaml:"choices,omitempty" json:"choices"`
 	Optional bool     `yaml:"optional,omitempty" json:"optional"`
+	// Safety asks for a safety channel, a circuit that is closed until somebody presses the button.
+	Safety bool `yaml:"safety,omitempty" json:"safety"`
 }
 
 // InstallRecipes writes the built-in recipes into dir, leaving any David has changed.
@@ -154,6 +156,10 @@ func (recipe *Recipe) Render(answers map[string]any, game *gamedef.Game) ([]*dev
 			ref, ok := answer.(map[string]any)
 			if !ok {
 				return nil, fmt.Errorf("%s: choose a device channel", need.Label)
+			}
+			if need.Safety && ref["safety"] != true {
+				return nil, fmt.Errorf("%s: choose a safety channel, whose button is normally closed: with any other "+
+					"input a broken wire looks like a button nobody presses", need.Label)
 			}
 			values[need.Id] = map[string]any{"device": ref["device"], "channel": ref["channel"], "type": ref["type"]}
 		case "phases":

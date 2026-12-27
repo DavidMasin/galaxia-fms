@@ -1,0 +1,88 @@
+name: Livestream with OBS
+
+# Whether the newest OBS still does what galaxia-stream asks of it. Once a day, as OBS changes without anything
+# changing here. Nothing goes live, and there is no stream key.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  pull_request:
+    paths: [stream/**, obs/**, camera/**, cmd/galaxia-stream/**, cmd/galaxia-camera/**, .github/workflows/obs.yml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version of OBS, such as 33.0.3 or 33.1.0-beta1. Empty for the newest release.
+
+permissions:
+  contents: read
+
+env:
+  # The last version that is known to work. It is tried when the newest one fails, to tell a change in OBS from one here.
+  KNOWN_GOOD: 33.0.3
+
+jobs:
+  obs:
+    name: Check everything with the newest OBS
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the programs
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          go build -o "$env:RUNNER_TEMP\programs\" ./cmd/galaxia-camera ./cmd/galaxia-stream
+          if ($LASTEXITCODE) { exit 1 }
+          $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/8.1/ffmpeg-8.1-essentials_build.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '8748283d821613d930b0e7be685aaa9df4ca6f0ad4d0c42fd02622b3623463c6') { throw 'This is another ffmpeg.' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ffmpeg"
+          Copy-Item "$env:RUNNER_TEMP\ffmpeg\*\bin\ffmpeg.exe" "$env:RUNNER_TEMP\programs"
+      - name: Find the newest OBS
+        id: newest
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          $version = $env:WANTED
+          if (-not $version) { $version = gh api repos/obsproject/obs-studio/releases/latest --jq .tag_name }
+          if (-not $version) { throw 'GitHub does not say which OBS is the newest.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "OBS $version" >> $env:GITHUB_STEP_SUMMARY
+      - name: Check everything with OBS ${{ steps.newest.outputs.version }}
+        id: check
+        env:
+          VERSION: ${{ steps.newest.outputs.version }}
+        run: ./stream/test_obs.ps1 -Programs "$env:RUNNER_TEMP\programs" -Version $env:VERSION -Results "$env:RUNNER_TEMP\results\newest"
+      - name: Say whether OBS or this repository broke it
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          VERSION: ${{ steps.newest.outputs.version }}
+        run: |
+          if ($env:VERSION -eq $env:KNOWN_GOOD) {
+            $verdict = "The livestream fails with OBS $env:VERSION, which worked before: something here changed, not OBS."
+          } else {
+            try {
+              ./stream/test_obs.ps1 -Programs "$env:RUNNER_TEMP\programs" -Version $env:KNOWN_GOOD -Results "$env:RUNNER_TEMP\results\known-good"
+              $verdict = "OBS $env:VERSION breaks the livestream; $env:KNOWN_GOOD still works. Stay with that one until this is mended."
+            } catch {
+              $verdict = "The livestream fails with OBS $env:VERSION and with $env:KNOWN_GOOD too ($_), so it is probably not the new OBS."
+            }
+          }
+          $verdict >> $env:GITHUB_STEP_SUMMARY
+          Write-Host "::error::$verdict"
+      - name: Keep the pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: obs-${{ steps.newest.outputs.version }}
+          path: ${{ runner.temp }}/results
+          retention-days: 14
+          if-no-files-found: ignore

@@ -58,6 +58,7 @@
     { name: "Field hardware", match: (item) => ["radio", "switch", "fms", "router"].includes(item.kind) },
     { name: "Robots", match: (item) => item.kind === "robot" },
     { name: "Field devices", match: (item) => item.kind === "device" || item.kind === "phone" },
+    { name: "Cameras", match: (item) => item.kind === "camera" },
   ];
 
   function render() {
@@ -142,7 +143,7 @@
     const expanded = open.has(item.id);
     const row = el("div", { class: "health-row " + level + (expanded ? " open" : "") },
       el("button", { class: "health-row-main", onclick: () => { expanded ? open.delete(item.id) : open.add(item.id); render(); } },
-        el("div", { class: "health-icon" }, linkIcons[item.kind] || "💻"),
+        el("div", { class: "health-icon" }, linkIcon(item.kind)),
         el("div", { class: "health-name" },
           el("div", {}, item.name),
           el("div", { class: "muted" }, [item.target, item.detail].filter(Boolean).join(" · "))),
@@ -191,7 +192,7 @@
     $("#health-log").replaceChildren(...(events.length ? events.map((event) =>
       el("div", { class: "health-event " + ((linkStates[event.state] || {}).level || "off") },
         el("span", { class: "health-event-time" }, dateTime(event.time)),
-        el("span", { class: "health-event-icon" }, linkIcons[event.kind] || (event.kind === "port" ? "🔌" : "🖥️")),
+        el("span", { class: "health-event-icon" }, linkIcon(event.kind)),
         el("span", { class: "health-event-name" }, event.name),
         el("span", { class: "health-event-text" }, event.text)))
       : [el("div", { class: "muted health-empty" }, "Nothing yet.")]));

@@ -48,7 +48,8 @@ type playExport struct {
 	Match      *model.Match     // nil for a test match.
 	Summary    *apiMatchSummary // nil for a test match.
 	Events     []bus.Event
-	MatchStart time.Time // When the match clock started: time zero of the log.
+	MatchStart time.Time          // When the match clock started: time zero of the log.
+	Recording  *reportedRecording // What the field cameras recorded; nil when they did not.
 }
 
 // playEvents picks out of a journal the events of one play of a match. The play is found by its start event, which
@@ -185,6 +186,9 @@ func (web *Web) finishPlayExport(export *playExport) error {
 	export.Log = matchLog
 	export.Station = playStation(matchLog)
 	export.Report = connectionReport(matchLog)
+	if recording, ok := web.cameras.recordingOf(export.Play.Started); ok {
+		export.Recording = &recording
+	}
 	durationSec := 0.0
 	if len(matchLog.Rows) > 0 {
 		durationSec = matchLog.Rows[len(matchLog.Rows)-1].MatchTimeSec
@@ -325,6 +329,7 @@ type exportSummary struct {
 	Scheduled  *apiMatchSummary       `json:"scheduled"` // The stored match and its result; null for a test match.
 	Connection *diag.ConnectionReport `json:"connection"`
 	Events     int                    `json:"events"`
+	Recording  *reportedRecording     `json:"recording,omitempty"` // The field cameras' film of it, which is not in here.
 }
 
 // writePlayExport writes the files of one play into a zip, each name starting with prefix.
@@ -373,6 +378,7 @@ func (web *Web) writePlayExport(zipWriter *zip.Writer, prefix string, export *pl
 			Team: export.Play.Team, Station: export.Station, MatchType: export.Play.MatchType.String(),
 			Match: export.Play.ShortName, LogStarted: export.Play.Started, MatchStart: export.MatchStart,
 			Scheduled: export.Summary, Connection: export.Report, Events: len(export.Events),
+			Recording: export.Recording,
 		})
 	}); err != nil {
 		return err
@@ -418,6 +424,10 @@ func exportReadme(export *playExport) string {
 			report.TripTimeMs.Average, report.TripTimeMs.P95, report.TripTimeMs.Max)
 	}
 	fmt.Fprintf(&out, "Robot disconnected: %.1f s\n", report.RobotDownSec)
+	if recording := export.Recording; recording != nil && len(recording.Cameras) > 0 {
+		fmt.Fprintf(&out, "Film: recorded by the field cameras (%s). It is not in this file; at the field it is called \"%s\".\n",
+			strings.Join(recording.Cameras, ", "), recording.Id)
+	}
 	for _, outage := range report.Outages {
 		fmt.Fprintf(&out, "  - %s down from %.1f s to %.1f s\n", outage.Link, outage.StartSec, outage.EndSec)
 	}

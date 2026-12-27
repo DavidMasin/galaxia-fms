@@ -149,6 +149,7 @@ type Controller struct {
 	share   shareState
 	// One look at or change to who can reach the robot at a time; see robotaccess.go.
 	robotMutex sync.Mutex
+	held       bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
 	// How that went over the whole event; see health.go.
@@ -169,6 +170,8 @@ type Controller struct {
 	internetError string
 	dns           *DnsRelay
 	ipMacs        ipMacCache
+	// Who has signed in on the field network; see access.go.
+	Access *LoginAccess
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -186,6 +189,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.state.FieldName = profile.FieldName
 	controller.state.Simulated = simulated
 	controller.health = NewHealth(profile.healthPath(), time.Now())
+	controller.Access = newAccess(controller)
 	return controller
 }
 
@@ -265,6 +269,7 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchSwitch(ctx)
 	go controller.health.KeepSaved(ctx)
 	go controller.startInternet(ctx)
+	go controller.Access.Run(ctx)
 	go func() {
 		for {
 			select {
@@ -401,6 +406,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	}
 	controller.trackField(profile.Modes[mode], radio, failures, fms)
 	controller.trackDevices(clients)
+	controller.trackCameras(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()
@@ -637,6 +643,10 @@ func (controller *Controller) start(target string, undo bool) error {
 	if matchRunning {
 		controller.matchRunning = true
 	}
+	if controller.held {
+		controller.mutex.Unlock()
+		return errHeld
+	}
 	if controller.state.Change != nil && controller.state.Change.State == "running" {
 		controller.mutex.Unlock()
 		return ErrBusy
@@ -710,6 +720,8 @@ func (controller *Controller) DismissChange() {
 }
 
 func (controller *Controller) run(ctx context.Context, change *Change) {
+	// The way to the robot closes before anything is touched: it is for normal mode only.
+	controller.Access.relay.shut(ctx, "the field is changing mode")
 	failed, cancelled := false, false
 	for _, step := range change.Steps {
 		if ctx.Err() != nil {

@@ -211,6 +211,38 @@ func (web *Web) apiMatchHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, response)
 }
 
+// apiRobot is one station's robot in the current match, as anybody may see it.
+type apiRobot struct {
+	Station   string  `json:"station"`
+	Team      int     `json:"team"`
+	Connected bool    `json:"connected"`
+	Enabled   bool    `json:"enabled"`
+	Battery   float64 `json:"battery"` // Volts; 0 when there is no reading.
+	Bypassed  bool    `json:"bypassed"`
+	Stopped   bool    `json:"stopped"` // By an E-stop or an A-stop.
+}
+
+// apiRobots lists the robots of the stations that the game uses and that have a team.
+func (web *Web) apiRobots() []apiRobot {
+	robots := []apiRobot{}
+	for index := range web.arena.Game.Alliances.List {
+		for _, id := range web.arena.AllianceStationIds(index) {
+			station := web.arena.AllianceStations[id]
+			if station == nil || station.Team == nil {
+				continue
+			}
+			robot := apiRobot{
+				Station: id, Team: station.Team.Id, Bypassed: station.Bypass, Stopped: station.EStop || station.AStop,
+			}
+			if ds := station.DsConn; ds != nil && ds.RobotLinked {
+				robot.Connected, robot.Enabled, robot.Battery = true, ds.Enabled, ds.BatteryVoltage
+			}
+			robots = append(robots, robot)
+		}
+	}
+	return robots
+}
+
 // apiCurrentMatchHandler returns the match on the field now: what it is, the clock, and the live score.
 func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 	arena := web.arena
@@ -224,6 +256,9 @@ func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 		"phaseRemainingSec":  matchTime.PhaseRemainingSec,
 		"timeoutDurationSec": matchTime.TimeoutDurationSec,
 		"score":              arena.RealtimeScoreSnapshot(),
+		"robots":             web.apiRobots(),
+		// For programs that could drive OBS too: only one may.
+		"drivesObs": arena.EventSettings.ObsEnabled,
 	}
 	if countdown := arena.CountdownInfo(); countdown != nil {
 		response["countdown"] = map[string]any{"t0": countdown.GoAt.UnixMilli(), "beats": countdown.Beats}
@@ -252,7 +287,8 @@ func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		response["match"] = current
 	}
-	writeJson(w, http.StatusOK, response)
+	// What is in the answer is a copy, so it is written without keeping the arena loop waiting.
+	writeJson(streamResponse(w), http.StatusOK, response)
 }
 
 // apiRankingsHandler returns the qualification rankings with the active game's ranking columns.

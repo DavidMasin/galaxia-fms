@@ -1,0 +1,11 @@
+title: Team number or score sign
+group: Lights, clocks and signs
+summary: A row of dots that shows the team number at a station, or an alliance's score.
+boards: [devkit]
+parts:
+  - { t: matrix, id: sign, name: Sign, job: team, n: 4, show: text, limit: 0.4, pins: { devkit: [5] } }
+case: matrix_frame
+build:
+  - For a score, give it the job "Score" on the FMS's page.
+  - Four blocks fit five digits. Take eight for words.
+without_fms: It goes dark rather than show the last team.

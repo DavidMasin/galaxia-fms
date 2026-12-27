@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -70,6 +71,7 @@ var simulatedThings = []struct {
 	{9, "7a:11:22:33:44:55", "10.0.100.60"},
 	{12, "b8:af:67:00:00:12", "10.0.100.20"},
 	{14, "8c:16:45:00:00:14", "10.0.100.30"},
+	{15, "2c:cf:67:00:00:43", "10.0.100.43"},
 }
 
 func NewSimulatedHardware(profile *Profile, startMode string) *SimulatedHardware {
@@ -116,6 +118,20 @@ func (sim *SimulatedHardware) AdapterAddresses(adapter string) ([]string, error)
 	defer sim.mutex.Unlock()
 	return append([]string(nil), sim.addresses...), nil
 }
+
+func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return address == ip+"/24" })
+	if on {
+		sim.addresses = append(sim.addresses, ip+"/24")
+	}
+	return nil
+}
+
+func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
+
+func (sim *SimulatedHardware) Forwarding() bool { return false }
 
 func (sim *SimulatedHardware) SetAddress(ctx context.Context, adapter string, address AddressMode) error {
 	time.Sleep(sim.wait(800 * time.Millisecond))
@@ -309,7 +325,13 @@ func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, erro
 			{"id": "phone-a1b2c3", "name": "Referee phone", "state": "approved", "sdk": "galaxia-phone",
 			 "online": true, "address": "10.0.100.60"}],
 		"web": [{"address": "10.0.100.20", "lastSeen": %[3]q, "who": "", "page": "/panels/scoring/red_near"},
-			{"address": "10.0.100.60", "lastSeen": %[4]q, "who": "", "page": "/panels/element"}]}`,
+			{"address": "10.0.100.60", "lastSeen": %[4]q, "who": "", "page": "/panels/element"}],
+		"cameras": {"receivers": [{"address": "10.0.100.20", "computer": "GALAXIA", "live": true, "recording": false,
+			"cameras": [
+				{"name": "field-pc", "from": "10.0.100.5", "live": true, "width": 1280, "height": 720},
+				{"name": "field-pc-2", "from": "10.0.100.5", "live": true, "width": 1280, "height": 720},
+				{"name": "pi", "label": "Bench side", "from": "10.0.100.43", "live": %[2]t, "width": 1280,
+				 "height": 720, "problem": ""}]}]}}`,
 		map[bool]string{true: "", false: `{"station": "R1", "team": 5987, "address": "10.59.87.20",
 			"robotLinked": true, "radioLinked": true},
 			{"station": "B2", "team": 1690, "address": "10.16.90.20", "robotLinked": false, "radioLinked": false}`}[sim.dsControl],

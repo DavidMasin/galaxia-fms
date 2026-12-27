@@ -1,0 +1,24 @@
+title: Motor gate with end switches
+group: Things that move
+summary: A gate or lift on a linear actuator that opens, closes and stops by itself at both ends.
+boards: [devkit]
+volts: 12
+amps: 5
+parts:
+  - { t: relay, id: open, name: Open, job: pulse, via: relays, low: true, moving: true, max: 15000, until: opened, never: close, pins: { devkit: [16] } }
+  - { t: relay, id: close, name: Close, job: pulse, via: relays, low: true, moving: true, max: 15000, until: closed, never: open, pins: { devkit: [17] } }
+  - { t: button, id: opened, name: Fully open, open: true, load: Roller limit switch, pins: { devkit: [32] } }
+  - { t: button, id: closed, name: Fully closed, open: true, load: Roller limit switch, pins: { devkit: [33] } }
+buy:
+  - { name: 12 V linear actuator or gear motor of 3 A or less, count: 1, price: 35 }
+  - { name: 1.5 mm2 wire for the motor and its supply, count: 1, price: 5 }
+case: node_base
+build:
+  - After each start of the FMS nothing moves until a person presses "Let them move" on its Field electronics page.
+  - Put a fence or a cover where a hand could be squeezed. Software is not a guard.
+  - Wire the end switches to their closed (NC) contact, as drawn. Then a broken wire stops the motor.
+  - Do not use these two switches to let a match start. A broken wire reads as "reached". Use the gate switch kit.
+  - Pull the 12 V fuse before you reach in.
+  - Wire a stop button that cuts the 12 V by hand where a person stands next to it.
+without_fms: The motor stops at once when the connection is lost, and within one second when the FMS goes silent.
+recipes: [move-at-moment, button-moves, part-at-start-check]

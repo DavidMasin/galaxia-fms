@@ -3,6 +3,8 @@
 A red, amber and green tower light with a buzzer, switched by a 4-channel relay board. The device only switches
 what it is told; what each lamp means is set in the FMS, on Setup → Lighting or with output bindings.
 
+Without programming: the ready-made device "Stack light" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |
@@ -29,6 +31,8 @@ what it is told; what each lamp means is set in the FMS, on Setup → Lighting o
 | COM1 to COM4 (joined) | 12 V supply + | | |
 | NO1, NO2, NO3, NO4 | stack light red, amber, green, buzzer | | |
 | Stack light common | 12 V supply − | | |
+
+Without the FMS all four go off within about two seconds, and the buzzer never sounds longer than five.
 
 If the relays do not click from 3.3 V, remove the JD-VCC jumper and feed JD-VCC from 5 V (VIN on the ESP32, VBUS
 on the Pico), keeping VCC on 3.3 V.

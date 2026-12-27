@@ -10,6 +10,8 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"io"
 	"io/fs"
 	"log"
@@ -46,6 +48,9 @@ type app struct {
 	// both can hold at once (that address keeps the panel from reaching Galaxia), so the page shows both.
 	message  string
 	conflict string
+	// When the field app last answered, for the update's question whether a match may be running.
+	lastFound time.Time
+	updater   *update.Updater
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -291,8 +296,11 @@ func (a *app) pollField(ctx context.Context) {
 		}
 	}
 	a.mutex.Lock()
-	if err == nil && a.settings.Field == "" {
-		a.answered = address
+	if err == nil {
+		a.lastFound = time.Now()
+		if a.settings.Field == "" {
+			a.answered = address
+		}
 	}
 	a.mutex.Unlock()
 	view := fieldView{Address: address, Found: err == nil}
@@ -653,6 +661,7 @@ func (a *app) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
 	})
@@ -777,6 +786,9 @@ func (a *app) routes() http.Handler {
 		}
 		writeJson(w, http.StatusOK, result)
 	})
+	if a.updater != nil {
+		a.updater.Register(mux, func(handler http.HandlerFunc) http.HandlerFunc { return handler })
+	}
 	return localOnly(mux)
 }
 

@@ -20,18 +20,20 @@
 
   const W = 1200;
   const SWITCH = { x0: 40, x1: 1160, top: 318, bottom: 432 };
-  const icons = { fms: "🖥️", switch: "🔀", radio: "📡", robot: "🤖", ds: "🎮", device: "📟", phone: "📱",
-    router: "📶", computer: "💻" };
+  const nodeIcon = (kind, attributes) => icon(kind === "fms" ? "monitor" : iconDrawings[kind] ? kind : "computer", attributes);
+  const badgeIcons = { "read-only": "look", referee: "referee", scorer: "scorer", admin: "admin" };
   const kindNames = { fms: "This computer", radio: "Field radio", robot: "Robot", ds: "Driver station",
-    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer" };
+    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer",
+    camera: "Computer with field cameras" };
   // The field's own things, which have no rules of their own.
   const fieldKinds = ["fms", "radio", "robot", "switch"];
   const flowKinds = {
-    control: { name: "Driver station ↔ FMS", color: "#f5a524" },
-    drive: { name: "Driver station ↔ robot", color: "#22c55e" },
-    device: { name: "Field devices", color: "#22d3ee" },
-    web: { name: "Galaxia pages", color: "#c084fc" },
-    config: { name: "FMS ↔ radio", color: "#4f8cff" },
+    control: { name: "Driver station ↔ FMS", color: "#f2b233" },
+    drive: { name: "Driver station ↔ robot", color: "#45c986" },
+    device: { name: "Field devices", color: "#4fb9d8" },
+    web: { name: "Galaxia pages", color: "#b79cf0" },
+    config: { name: "FMS ↔ radio", color: "#edf3f5" },
+    camera: { name: "Field cameras", color: "#f08bb4" },
   };
   const networkChoices = [
     ["", "As the mode sets it", "The port stays as the field modes leave it."],
@@ -129,8 +131,8 @@
   function portCount() { return map.switch.ports.length; }
   function portX(port) {
     const columns = Math.ceil(portCount() / 2);
-    const step = (SWITCH.x1 - SWITCH.x0 - 200) / Math.max(1, columns - 1);
-    return SWITCH.x0 + 175 + (Math.ceil(port / 2) - 1) * step;
+    const step = (SWITCH.x1 - SWITCH.x0 - 255) / Math.max(1, columns - 1);
+    return SWITCH.x0 + 230 + (Math.ceil(port / 2) - 1) * step;
   }
   function portY(port) { return port % 2 === 1 ? 353 : 397; }
 
@@ -183,16 +185,19 @@
   }
 
   // -------------------------------------------------------------- drawing
+  // Lighter than the alliance colours of buttons: thin lines on a dark ground.
+  const cableColors = { field: "#8fa6b0", red: "#f0575c", blue: "#6f94ff", trunk: "#b79cf0", off: "#566a74", other: "#c9b38a" };
+
   function vlanColor(port) {
-    if (!port) return "#6366f1";
-    if (!port.enabled) return "#334155";
-    if (port.trunk) return "#a78bfa";
+    if (!port) return cableColors.field;
+    if (!port.enabled) return cableColors.off;
+    if (port.trunk) return cableColors.trunk;
     const name = port.vlanName || "";
-    if (name.startsWith("RED")) return "#ef4444";
-    if (name.startsWith("BLUE")) return "#3b82f6";
-    if (name === "FIELD") return "#6366f1";
-    if (name === "ISOLATED") return "#64748b";
-    return "#94a3b8";
+    if (name.startsWith("RED")) return cableColors.red;
+    if (name.startsWith("BLUE")) return cableColors.blue;
+    if (name === "FIELD") return cableColors.field;
+    if (name === "ISOLATED") return cableColors.off;
+    return cableColors.other;
   }
 
   function cablePath(from, to) {
@@ -231,8 +236,8 @@
         onclick: () => { hiddenKinds.has(kind) ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); render(); },
       }, el("span", { class: "dot" }), info.name, counts[kind] ? el("b", {}, counts[kind]) : null)),
       el("span", { class: "net-vlans" },
-        ...[["Field network", "#6366f1"], ["Red stations", "#ef4444"], ["Blue stations", "#3b82f6"],
-          ["Trunk to the radio", "#a78bfa"], ["Isolated or off", "#64748b"]]
+        ...[["Field network", cableColors.field], ["Red stations", cableColors.red], ["Blue stations", cableColors.blue],
+          ["Trunk to the radio", cableColors.trunk], ["Isolated or off", cableColors.off]]
           .map(([name, color]) => el("span", { class: "vlan-key" }, el("i", { style: `background:${color}` }), name))),
     );
   }
@@ -246,14 +251,6 @@
       if (id === "switch" || !node) return null;
       return positions[id];
     };
-
-    const defs = svgEl("defs", {},
-      svgEl("linearGradient", { id: "switch-body", x1: 0, y1: 0, x2: 0, y2: 1 },
-        svgEl("stop", { offset: "0", "stop-color": "#252d42" }), svgEl("stop", { offset: "1", "stop-color": "#151a28" })),
-      svgEl("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" },
-        svgEl("feGaussianBlur", { stdDeviation: 4, result: "blur" }),
-        svgEl("feMerge", {}, svgEl("feMergeNode", { in: "blur" }), svgEl("feMergeNode", { in: "SourceGraphic" }))),
-    );
 
     // Cables and radio links.
     const cables = svgEl("g", { class: "cables" });
@@ -278,7 +275,7 @@
     // The switch, its ports and their links.
     const body = svgEl("g", { class: "switch" },
       svgEl("rect", { x: SWITCH.x0, y: SWITCH.top, width: SWITCH.x1 - SWITCH.x0, height: SWITCH.bottom - SWITCH.top,
-        rx: 14, fill: "url(#switch-body)", stroke: "rgba(255,255,255,.12)" }),
+        rx: 14, class: "switch-body" }),
       svgEl("text", { x: SWITCH.x0 + 20, y: SWITCH.top + 34, class: "switch-name" }, map.switch.model || "Switch"),
       svgEl("text", { x: SWITCH.x0 + 20, y: SWITCH.top + 56, class: "switch-sub" },
         map.switch.read ? "● live" : (map.switch.driver === "manual" ? "set by hand" : "not read")),
@@ -289,18 +286,17 @@
       const at = socket(port.port);
       const color = vlanColor(port);
       const isSelected = selected && selected.type === "port" && selected.id === port.port;
-      const led = !port.known ? "#475569" : port.up ? "#22c55e" : "#1e293b";
       const title = `Port ${port.port}${port.label ? " · " + port.label : ""}\n` +
         (port.vlan ? `VLAN ${port.vlan} ${port.vlanName || ""}\n` : "") + (port.reach || "");
       body.append(svgEl("g", { class: "port" + (isSelected ? " selected" : "") + (port.rule ? " ruled" : ""),
         onclick: () => select({ type: "port", id: port.port }) },
         svgEl("title", {}, title),
         svgEl("rect", { x: at.x - 19, y: at.y - 16, width: 38, height: 32, rx: 6,
-          fill: color + "33", stroke: color, "stroke-width": isSelected ? 3 : 1.5 }),
+          class: "port-box", stroke: color }),
         svgEl("text", { x: at.x, y: at.y + 5, class: "port-num" }, port.port),
-        svgEl("circle", { cx: at.x + 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: led }),
-        port.rule ? svgEl("circle", { cx: at.x - 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: "#f5a524" }) : null,
-        !port.enabled ? svgEl("path", { d: `M${at.x - 11},${at.y - 10} L${at.x + 11},${at.y + 10}`, stroke: "#ef4444",
+        svgEl("circle", { cx: at.x + 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 4, class: port.known && port.up ? "led on" : "led" }),
+        port.rule ? svgEl("circle", { cx: at.x - 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: "var(--amber)" }) : null,
+        !port.enabled ? svgEl("path", { d: `M${at.x - 11},${at.y - 10} L${at.x + 11},${at.y + 10}`, stroke: "var(--red)",
           "stroke-width": 2 }) : null,
       ));
     }
@@ -316,7 +312,7 @@
       const dimmed = selected && selected.type === "node" && !involved;
       flows.append(svgEl("g", { class: "flow" + (dimmed ? " dim" : "") + (involved ? " lit" : "") },
         svgEl("title", {}, flow.label),
-        svgEl("path", { d, class: "flow-glow", stroke: color }),
+        svgEl("path", { d, class: "flow-line", stroke: color }),
         svgEl("path", { d, class: "flow-dots", stroke: color }),
         svgEl("path", { d, class: "flow-dots back", stroke: color }),
       ));
@@ -333,11 +329,10 @@
       const at = positions[node.id];
       if (!at || node.kind === "switch") continue;
       const isSelected = selected && selected.type === "node" && selected.id === node.id;
-      const ring = node.kind === "robot" ? (node.station && node.station.startsWith("red") ? "#ef4444" : "#3b82f6") :
-        node.kind === "fms" ? "#a78bfa" : node.port ? vlanColor(portByNumber(node.port)) : "#6366f1";
+      const ring = node.kind === "robot" ? (node.station && node.station.startsWith("red") ? cableColors.red : cableColors.blue) :
+        node.kind === "fms" ? "var(--brand)" : node.port ? vlanColor(portByNumber(node.port)) : cableColors.field;
       const access = node.effective || {};
-      const badge = access.galaxia === "blocked" || access.fieldApp === "blocked" ? "⛔" :
-        access.galaxia ? ({ "read-only": "👁", referee: "🏳", scorer: "✎", admin: "★" })[access.galaxia] : null;
+      const badge = access.galaxia === "blocked" || access.fieldApp === "blocked" ? "blocked" : badgeIcons[access.galaxia];
       const label = (node.name || kindNames[node.kind] || "").slice(0, 22);
       const big = node.kind === "fms" || node.kind === "radio";
       const trying = reaching(node);
@@ -345,13 +340,14 @@
         class: "node" + (trying ? " " + node.link.state : node.online ? "" : " offline") + (isSelected ? " selected" : ""),
         transform: `translate(${at.x},${at.y})`, onclick: () => select({ type: "node", id: node.id }),
       },
-        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac].filter(Boolean).join("\n")),
+        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac,
+          node.cameras && "Cameras: " + node.cameras.join(", "), node.collectsCameras && "Collects the cameras' pictures"].filter(Boolean).join("\n")),
         trying ? svgEl("circle", { r: big ? 44 : 37, class: "link-ring" }) : null,
-        svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring,
-          filter: isSelected ? "url(#glow)" : null }),
-        svgEl("text", { class: "node-icon", y: big ? 10 : 9 }, icons[node.kind] || "💻"),
+        svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring }),
+        nodeIcon(node.kind, big ? { x: -16, y: -16, width: 32, height: 32 } : { x: -13, y: -13, width: 26, height: 26 }),
         svgEl("circle", { cx: big ? 26 : 21, cy: big ? -26 : -21, r: 6, class: node.online ? "led on" : "led" }),
-        badge ? svgEl("text", { x: big ? -28 : -24, y: big ? -22 : -17, class: "node-badge" }, badge) : null,
+        badge ? svgEl("g", { class: "node-badge", transform: big ? "translate(-26,-26)" : "translate(-21,-21)" },
+          svgEl("circle", { r: 11 }), icon(badge, { x: -7, y: -7, width: 14, height: 14 })) : null,
         svgEl("text", { y: big ? 58 : 50, class: "node-name" }, label),
         svgEl("text", { y: big ? 76 : 67, class: "node-sub" + (trying ? " " + node.link.state : "") },
           trying ? reachingText(node.link) :
@@ -359,7 +355,7 @@
       ));
     }
 
-    svg.replaceChildren(defs, cables, body, flows, things);
+    svg.replaceChildren(cables, body, flows, things);
   }
 
   // flowPath follows a flow's path along the cables: from a thing down its cable to its port, along the switch to
@@ -472,7 +468,7 @@
 
   function nodeLine(node) {
     return el("button", { class: "net-node-line", onclick: () => select({ type: "node", id: node.id }) },
-      el("span", {}, icons[node.kind] || "💻"), el("span", {}, node.name),
+      nodeIcon(node.kind), el("span", {}, node.name),
       el("span", { class: "muted" }, node.ip || node.mac || ""),
       el("i", { class: "led-dot" + (node.online ? " on" : "") }));
   }
@@ -567,13 +563,15 @@
     const flows = map.flows.filter((flow) => flow.from === node.id || flow.to === node.id);
     const info = [
       ["Kind", kindNames[node.kind] || node.kind],
+      ["Cameras", (node.cameras || []).join(", ")],
+      ["Collects", node.collectsCameras ? "All cameras' pictures, and records the matches" : ""],
       ["Address", node.ip], ["MAC address", node.mac], ["Made by", node.vendor],
       ["Port", node.port ? `${node.port}${port && port.label ? " · " + port.label : ""}${node.wireless ? " (over Wi-Fi)" : ""}` : node.kind === "robot" ? "Over the air, through the field radio" : "Not known"],
       ["Team", node.team || ""], ["Station", node.station ? stationName(node.station) : ""],
       ["In Galaxia", node.page ? `${node.page}${node.who ? " as " + node.who : ""}` : ""],
     ].filter(([, value]) => value);
     const parts = [
-      el("div", { class: "net-panel-title" }, el("span", { class: "net-big-icon" }, icons[node.kind] || "💻"), node.name),
+      el("div", { class: "net-panel-title" }, nodeIcon(node.kind), node.name),
       el("div", { class: "net-tags" }, reaching(node) ? null : tag(node.online ? "Online" : "Not seen lately", node.online ? "ok" : ""),
         node.detail && node.detail !== node.ip ? tag(node.detail) : null),
       node.link && node.link.state !== "off" ? el("div", { class: "net-link " + linkLevel(node.link) },
@@ -681,7 +679,7 @@
       el("span", { class: "net-label" }, label),
       el("code", {}, user), el("span", {}, " password "), el("code", {}, password || "made when it is first shared"));
     const parts = [
-      el("div", { class: "net-panel-title" }, "📁 Shared folder"),
+      el("div", { class: "net-panel-title" }, icon("folder"), "Shared folder"),
       el("div", { class: "net-tags" }, tag(share.on ? "Shared" : "Not shared", share.on ? "ok" : "")),
       el("p", { class: "muted" }, "A folder on this computer that other computers on the field network open as a network folder. " +
         "Choose who may open it on each port or device: no access, read, or read and write."),
@@ -810,7 +808,7 @@
     const busy = !!robotWorking;
     const again = el("button", { class: "btn ghost", disabled: busy, onclick: () => askRobot() }, "Look again");
     const parts = [
-      el("div", { class: "net-panel-title" }, "🤖 Who can reach the robot"),
+      el("div", { class: "net-panel-title" }, nodeIcon("robot"), "Who can reach the robot"),
       el("div", { class: "net-tags" },
         info.team ? tag("Team " + info.team) : null,
         info.state === "ready" ? tag(info.on ? "Only the devices below" : "Every device on the field", info.on ? "ok" : "bad") : null),
@@ -841,7 +839,7 @@
     // Phones and new laptops can make up an address for each Wi-Fi; the second digit gives those away.
     const madeUp = (mac) => /^.[26ae]/.test(mac);
     const line = (device, name, button) => el("div", { class: "net-robot-line" },
-      el("span", {}, icons[device.kind] || "💻"),
+      nodeIcon(device.kind || "computer"),
       el("div", {}, el("div", {}, name), el("div", { class: "muted small" }, [device.ip, device.mac].filter(Boolean).join(" · ")),
         madeUp(device.mac) ? el("div", { class: "warn small" }, "A private Wi-Fi address, which may change: turn that off on the device for this Wi-Fi.") : null),
       button);

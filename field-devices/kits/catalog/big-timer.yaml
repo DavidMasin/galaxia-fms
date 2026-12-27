@@ -1,0 +1,11 @@
+title: Big match timer
+group: Lights, clocks and signs
+summary: Four digits, 17 cm tall, that the whole hall can read.
+boards: [devkit, eth]
+parts:
+  - { t: digits, id: clock, name: Big match timer, job: "", n: 3, show: clock, limit: 0.5, pins: { devkit: [4], eth: [4] } }
+case: digit_body, digit_screen and digit_mask four times, and the colon
+build:
+  - Cut the strip into 28 pieces of 3 LEDs and 2 single ones. The cases' page shows the way the strip runs.
+  - Feed 5 V to the strip at both ends, or the far digits turn yellow.
+without_fms: It shows ---- in dim amber.

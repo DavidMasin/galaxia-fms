@@ -1,0 +1,42 @@
+package main
+
+import (
+	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/update"
+	"os"
+	"path/filepath"
+)
+
+// useDataFolder keeps the data apart from the program when a data folder is given, and for a Galaxia that was
+// installed: its programs are replaced as a whole by each update. Otherwise both are in the working folder.
+func useDataFolder(folder string, eventDbPath *string) error {
+	if folder == "" {
+		installation, _ := update.Find()
+		if installation == nil {
+			return nil
+		}
+		folder = installation.Data
+	}
+	folder, err := filepath.Abs(folder)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(folder, 0o755); err != nil {
+		return err
+	}
+	model.DataDir = folder
+	if *eventDbPath == defaultEventDbPath {
+		*eventDbPath = filepath.Join(folder, filepath.Base(defaultEventDbPath))
+	} else if *eventDbPath, err = filepath.Abs(*eventDbPath); err != nil {
+		return err
+	}
+	// The program's own files are found from the working folder, wherever a shortcut starts it.
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if _, err = os.Stat(filepath.Join(filepath.Dir(exe), "templates")); err == nil {
+		return os.Chdir(filepath.Dir(exe))
+	}
+	return nil
+}

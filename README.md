@@ -20,13 +20,20 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
+without robots. See [docs/new-field.md](docs/new-field.md).
+
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
+- [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
+
+Cameras around the field show the field live on one page, record each match and can be streamed;
+[docs/cameras.md](docs/cameras.md) says which program is for what and how to start.
 
 A match starts with a countdown ("Drivers, behind the lines", 3, 2, 1, GO) that the audience display, the alliance
 station displays, field devices and lighting all count down to the same moment; robots are enabled at the end of
@@ -34,7 +41,7 @@ it. A game says what is counted, and Setup → Settings → Game can shorten it 
 
 A touch screen at each station can be a team E-stop display (Display → Team E-Stop): the team there E-stops its
 robot during the match, or A-stops it before the match to sit out autonomous. The PLC's and field devices' stop
-buttons always win over it. Its buttons work for a referee's or admin's login, made from the display's own banner
+buttons always win over it. Its buttons work for a login that may stop robots, made from the display's own banner
 and kept for 16 hours; every press is logged and kept in the journal.
 
 Every robot's battery voltage, lost packets and round trip are logged every half second of every match, test
@@ -51,14 +58,18 @@ they are set up on Setup → Webhooks and explained in [docs/webhooks.md](docs/w
 Matches can be recorded and streamed with OBS Studio: Galaxia switches OBS's scenes as the match goes, records each
 match to a file named after it, puts the score bar over the camera as a transparent browser source, and starts and
 stops a YouTube stream. It is set up on Setup → OBS and Streaming and explained in
-[docs/obs-and-streaming.md](docs/obs-and-streaming.md).
+[docs/obs-and-streaming.md](docs/obs-and-streaming.md). With the field cameras, `galaxia-stream` sets OBS up, chooses
+cameras and draws the match and the robot's values: [docs/live-stream.md](docs/live-stream.md).
 
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
-- They turn on with an admin password (Setup → Settings) or with the first user (Setup → Users and API Tokens).
-- Users have a role: admin, scorer (scoring panels and match review edits), referee (the referee panel and the
-  team E-stop displays' buttons) or read-only.
+- They turn on with the first account (Setup → Accounts, on the field's own computer) or with an admin password (Setup →
+  Settings). Displays, results and cameras stay open.
+- Each field has its own accounts, with a role each: admin, field operator, field technician, scorer, referee, team or
+  viewer. People join by scanning a QR code. The iPhone app signs in with them. See [docs/accounts.md](docs/accounts.md).
 - Programs use the API with an API token, made on the same page.
-- Displays, rankings, reports and match logs stay open, so a TV or a team's phone never needs a login.
+
+Setup → Back up and move puts the whole field in one file and restores it on another computer:
+[docs/backup.md](docs/backup.md).
 
 ## Building and running
 
@@ -77,6 +88,7 @@ Startup options:
 | `-server-ip` | `10.0.100.5` | The address driver stations connect to |
 | `-port` | `8080` | The web port |
 | `-db` | `./event.db` | The event database file |
+| `-forget-accounts` | off | Delete every account, for when nobody can log in ([docs/accounts.md](docs/accounts.md)) |
 
 Driver stations look for the FMS at `10.0.100.5`, an address fixed in the FRC Driver Station software, so on the
 field the network adapter that goes to the field network needs that static address. Started on a computer that does
@@ -137,9 +149,15 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   device what it can reach (the field, one robot, nothing) and what it may do in Galaxia and in the app. Its
   Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
   each field device) and what it is waiting for.
+  Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
+  ([docs/access.md](docs/access.md)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.
+
+Each release has a setup program for the field computer and one for the driver station computer. They keep your
+settings, start the programs with Windows, and the programs then have an Update button:
+[docs/installing.md](docs/installing.md).
 
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the

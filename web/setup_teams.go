@@ -32,7 +32,7 @@ func (web *Web) teamsGetHandler(w http.ResponseWriter, r *http.Request) {
 	web.renderTeams(w, r, false)
 }
 
-// Adds teams to the team list.
+// Adds teams to the team list. Their names follow when The Blue Alliance answers; see team_info.go.
 func (web *Web) teamsPostHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userIsAdmin(w, r) {
 		return
@@ -46,31 +46,41 @@ func (web *Web) teamsPostHandler(w http.ResponseWriter, r *http.Request) {
 	var teamNumbers []int
 	for _, teamNumberString := range strings.Split(r.PostFormValue("teamNumbers"), "\r\n") {
 		teamNumber, err := strconv.Atoi(teamNumberString)
-		if err == nil {
+		if err == nil && teamNumber > 0 {
 			teamNumbers = append(teamNumbers, teamNumber)
 		}
 	}
 
-	progressPercentage = 5
-	progressIncrement := 95.0 / float64(len(teamNumbers))
-	for _, teamNumber := range teamNumbers {
-		team := model.Team{Id: teamNumber}
-		if web.arena.EventSettings.TbaDownloadEnabled {
-			if err := web.populateOfficialTeamInfo(&team); err != nil {
-				handleWebErr(w, err)
-				return
-			}
-		}
-		if err := web.arena.Database.CreateTeam(&team); err != nil {
-			handleWebErr(w, err)
-			return
-		}
-
-		progressPercentage += progressIncrement
+	// Each team is a write to the disk, so a long list is stored without the arena's lock.
+	var err error
+	database := web.arena.Database
+	web.arena.Unlocked(func() {
+		err = createMissingTeams(database, teamNumbers)
+	})
+	if err != nil {
+		handleWebErr(w, err)
+		return
 	}
-	progressPercentage = 100
+	web.fetchTeamInfoLater(teamNumbers...)
 
 	http.Redirect(w, r, "/setup/teams", 303)
+}
+
+// createMissingTeams adds the teams with only their numbers, leaving alone those that are in the list already.
+func createMissingTeams(database *model.Database, teamNumbers []int) error {
+	for _, teamNumber := range teamNumbers {
+		team, err := database.GetTeamById(teamNumber)
+		if err != nil {
+			return err
+		}
+		if team != nil {
+			continue
+		}
+		if err = database.CreateTeam(&model.Team{Id: teamNumber}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Re-downloads the data for all teams from TBA and overwrites any local edits.
@@ -282,7 +292,11 @@ func (web *Web) renderTeams(w http.ResponseWriter, r *http.Request, showErrorMes
 		*model.EventSettings
 		Teams            []model.Team
 		ShowErrorMessage bool
-	}{web.arena.EventSettings, teams, showErrorMessage}
+		TeamInfoPending  int
+		TeamInfoError    string
+	}{
+		web.arena.EventSettings, teams, showErrorMessage, len(web.teamInfo.pending), web.teamInfo.lastError,
+	}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)

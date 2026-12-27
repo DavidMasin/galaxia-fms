@@ -67,10 +67,14 @@ func TestRecipeAsksForWhatIsMissing(t *testing.T) {
 	if assert.NotNil(t, err) {
 		assert.Contains(t, err.Error(), "Button")
 	}
-	bindings, err := findRecipe(t, "station-stop").Render(map[string]any{
-		"button":  map[string]any{"device": "box", "channel": "stop", "type": "digital"},
-		"station": "B2", "stop": "astop",
-	}, nil)
+	button := map[string]any{"device": "box", "channel": "stop", "type": "digital", "safety": false}
+	answers := map[string]any{"button": button, "station": "B2", "stop": "astop"}
+	_, err = findRecipe(t, "station-stop").Render(answers, nil)
+	if assert.NotNil(t, err) {
+		assert.Contains(t, err.Error(), "safety channel")
+	}
+	button["safety"] = true
+	bindings, err := findRecipe(t, "station-stop").Render(answers, nil)
 	assert.Nil(t, err)
 	assert.Equal(t, "astop-b2-box", bindings[0].ID)
 	assert.Equal(t, "astop", bindings[0].Action.Field)

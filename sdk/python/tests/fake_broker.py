@@ -162,6 +162,20 @@ class FakeBroker:
         return [m for m in self.published if m.topic == topic]
 
 
+class FakeSocket:
+    """Shutting it down breaks the connection, and paho's network thread then connects again."""
+
+    def __init__(self, client):
+        self.client = client
+
+    def getsockname(self):
+        return ("10.0.100.61", 50000)
+
+    def shutdown(self, how):
+        self.client.broker.drop(self.client.client_id)
+        self.client.broker.later(self.client.reconnect)
+
+
 class FakeClient:
     """The subset of paho.mqtt.client.Client that the SDK uses."""
 
@@ -214,7 +228,7 @@ class FakeClient:
         return self.connected
 
     def socket(self):
-        return None
+        return FakeSocket(self) if self.connected else None
 
     def _next_mid(self):
         self._mid += 1

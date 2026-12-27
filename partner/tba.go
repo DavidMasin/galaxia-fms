@@ -21,6 +21,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -138,6 +139,12 @@ func (client *TbaClient) GetTeam(teamNumber int) (*TbaTeam, error) {
 		return nil, err
 	}
 
+	// A team that The Blue Alliance does not know is "not found", which callers tell by its number being zero. Any
+	// other failure says nothing about the team.
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+		return nil, fmt.Errorf("The Blue Alliance answered %s", resp.Status)
+	}
+
 	var teamData TbaTeam
 	err = json.Unmarshal(body, &teamData)
 
@@ -244,7 +251,10 @@ func (client *TbaClient) DownloadTeamAvatar(teamNumber, year int) error {
 			}
 
 			// Store the avatar to disk as a PNG file.
-			avatarPath := fmt.Sprintf("%s/%d.png", AvatarsDir, teamNumber)
+			avatarPath := model.DataPath(AvatarsDir, fmt.Sprintf("%d.png", teamNumber))
+			if err = os.MkdirAll(filepath.Dir(avatarPath), 0755); err != nil {
+				return err
+			}
 			return os.WriteFile(avatarPath, avatarBytes, 0644)
 		}
 	}

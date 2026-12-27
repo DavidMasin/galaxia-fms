@@ -32,10 +32,10 @@ const (
 
 // RobotLogin is how the app signs in to the robot. Empty fields are the SystemCore image's own login.
 type RobotLogin struct {
-	User     string `yaml:"user,omitempty"`
-	Password string `yaml:"password,omitempty"`
+	User     string `yaml:"user,omitempty" json:"user"`
+	Password string `yaml:"password,omitempty" json:"-"`
 	// The robot's host key, kept from the first time, so that another computer at its address does not pass for it.
-	HostKey string `yaml:"host_key,omitempty"`
+	HostKey string `yaml:"host_key,omitempty" json:"-"`
 }
 
 func (login RobotLogin) user() string { return cmp.Or(login.User, "systemcore") }

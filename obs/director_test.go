@@ -2,6 +2,7 @@ package obs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/stretchr/testify/assert"
@@ -238,4 +239,18 @@ func TestDirectorNotStarted(t *testing.T) {
 	assert.Error(t, director.Command(context.Background(), CommandConnect))
 	director.Stop() // Does nothing, and does not hang.
 	assert.True(t, director.Status().Enabled)
+}
+
+func TestBeginningHeardAfterTheStop(t *testing.T) {
+	director := NewDirector(bus.New(1))
+	event := func(state string) {
+		director.onObsEvent(Event{Type: "RecordStateChanged",
+			Data: json.RawMessage(`{"outputState": "OBS_WEBSOCKET_OUTPUT_` + state + `"}`)})
+	}
+	director.stopping = true
+	event("STARTED")
+	assert.False(t, director.Status().Recording)
+	event("STOPPED")
+	event("STARTED") // Somebody starts one in OBS.
+	assert.True(t, director.Status().Recording)
 }

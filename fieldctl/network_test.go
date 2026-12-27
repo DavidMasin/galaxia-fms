@@ -141,6 +141,14 @@ func TestNetworkMapAndGrants(t *testing.T) {
 	assert.Equal(t, []string{"mac:24:0a:c4:12:34:56", "mac:50:c7:bf:aa:00:09", "switch", "fms"},
 		flows["mac:24:0a:c4:12:34:56>fms"].Path)
 	assert.True(t, flows["fms>radio"].Active)
+	// The cameras' computers, and the one that collects the pictures; each keeps what else it is.
+	pi := nodes["mac:2c:cf:67:00:00:43"]
+	assert.Equal(t, []string{"camera", "Camera Bench side"}, []string{pi.Kind, pi.Name})
+	assert.Equal(t, "fms", nodes["fms"].Kind)
+	assert.Equal(t, []string{"field-pc", "field-pc-2"}, nodes["fms"].Cameras)
+	assert.True(t, nodes["mac:b8:af:67:00:00:12"].CollectsCameras)
+	assert.Equal(t, "camera", flows["mac:2c:cf:67:00:00:43>mac:b8:af:67:00:00:12"].Kind)
+	assert.True(t, flows["fms>mac:b8:af:67:00:00:12"].Active)
 
 	assert.Equal(t, []AddressGrant{
 		{Address: "10.0.100.20", Name: "Scoring laptop", Access: "scorer"},

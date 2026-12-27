@@ -5,6 +5,7 @@ import logging
 import os
 import platform
 import re
+import socket
 import sys
 import threading
 import time
@@ -12,7 +13,7 @@ import time
 from . import channels as ch
 from .timing import FieldClock
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 SDK = "galaxia-python/" + __version__
 
 PREFIX = "galaxia/v1/"
@@ -21,6 +22,10 @@ STATUS_INTERVAL_MS = 5000
 HEARTBEAT_INTERVAL_MS = 200
 IDENTIFY_MS = 5000
 TICK_S = 0.01
+LOST_MS = 1000  # without a connection for this long, the FMS is gone
+SILENT_MS = 2500  # the FMS tells the time every second; silent for this long, it is gone too
+DEAD_MS = 8000  # and then for this long, the connection is dropped and made again
+CONFIRM_MS = 1500  # how long the FMS has to send an output again on a new connection
 
 DEVICE_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 CHANNEL_ID = re.compile(r"^[a-z0-9_]{1,32}$")
@@ -123,6 +128,9 @@ class Device:
         self.name = name
         self.fw = fw
         self.board = board if board is not None else _default_board()
+        self.kind = None  # what it is, such as "stack-light" (see docs/devices.md)
+        self.place = None  # where it stands: "R1" to "B3", "red", "blue" or "field"
+        self.ota = False  # set it only if the program handles the update command (on_command)
         self._client_factory = client_factory or paho_client
         self._monotonic = monotonic or time.monotonic
         self._wall = wall or time.time
@@ -135,7 +143,16 @@ class Device:
         self._client = None
         self._connected = False
         self._approved = False
+        self._pending = False
         self._subscribe_mid = None
+        # Whether the FMS is there. _gone starts true: outputs show their safe state until the first connection.
+        self._gone = True
+        self._lost_ms = 0
+        self._heard_ms = 0
+        self._next_drop = 0
+        self._confirm_at = None
+        self._battery = None
+        self._update = None
         self._next_status = 0
         self._next_heartbeat = 0
         self._refusal = None
@@ -203,6 +220,77 @@ class Device:
     def channels(self):
         return list(self._channels.values())
 
+    # What the outputs may do
+
+    def _find(self, channel_id, kind, what):
+        channel = self._channels.get(channel_id)
+        if channel is None:
+            raise ValueError("there is no channel %r" % channel_id)
+        if not isinstance(channel, kind):
+            raise ValueError("%r is not %s" % (channel_id, what))
+        return channel
+
+    def _limited(self, channel_id):
+        return self._find(channel_id, (ch.DigitalOut, ch.PwmOut), "a digital, relay or pwm output")
+
+    def job(self, channel_id, job):
+        """What a channel is for, such as "count" or "lamp" (see docs/devices.md)."""
+        self._find(channel_id, ch.Channel, "a channel").job = job
+
+    def moving(self, channel_id):
+        """The output moves something (a motor, a solenoid). It goes off as soon as the connection is lost, and when
+        the FMS stops repeating its command."""
+        with self._lock:
+            channel = self._limited(channel_id)
+            channel.limits.moving = True
+            channel.keep_offline = channel.limits.holds
+
+    def holds_place(self, channel_id):
+        """A moving part on a pwm output that goes to a position and stays there, such as a servo. Without the FMS it
+        does not move. A relay has no position, so it cannot hold one: a motor would run on with nobody to stop it."""
+        with self._lock:
+            channel = self._find(channel_id, ch.PwmOut, "a pwm output, so it cannot hold a position")
+            channel.limits.moving = True
+            channel.limits.holds = True
+            channel.keep_offline = True
+
+    def on_limits(self, channel_id, max_on_ms=0, min_off_ms=0):
+        """The longest time the output may be on (0: no limit), after which the FMS has to switch it off before it
+        goes on again, and the shortest rest in between."""
+        with self._lock:
+            channel = self._limited(channel_id)
+            channel.limits.max_on_ms = int(max_on_ms)
+            channel.limits.min_off_ms = int(min_off_ms)
+            if max_on_ms > 0:
+                channel.keep_offline = False
+
+    def keep_when_offline(self, channel_id):
+        """Every output goes off about a second after the FMS is gone. A lamp may keep its last command instead."""
+        with self._lock:
+            channel = self._find(channel_id, ch.Output, "an output")
+            if channel._restless and not channel._holds:
+                raise ValueError("%r moves or may not stay on, so it cannot keep its command without the FMS"
+                                 % channel_id)
+            channel.keep_offline = True
+
+    def only_while(self, channel_id, allowed):
+        """The output is on only while allowed() returns True, whatever the FMS says. It is asked before switching
+        on and every 10 ms while on, on the SDK's threads: keep it short. Once it was held back, the output waits
+        for a new command."""
+        self._find(channel_id, ch.DigitalOut, "a digital or relay output").allowed = allowed
+
+    # Status
+
+    def battery(self, percent):
+        """The battery's charge, 0 to 100, for the Devices page. None: no battery."""
+        self._battery = None if percent is None else max(0, min(100, int(round(percent))))
+
+    def update_status(self, text):
+        """How an update is going, such as "37%" or "failed: no space". Sent at once; None when there is none."""
+        with self._lock:
+            self._update = text or None
+            self._next_status = self._now_ms()
+
     # Callbacks
 
     def on_field_state(self, callback):
@@ -217,7 +305,7 @@ class Device:
 
     def on_command(self, callback):
         """callback(command: dict) for cmd messages the SDK does not handle itself (it handles identify and
-        reboot)."""
+        reboot). An update command comes here too, if `ota` is set."""
         self._command_callbacks.append(callback)
         return callback
 
@@ -242,6 +330,11 @@ class Device:
         """True once the FMS has accepted this device's output and command subscriptions, which it does for an
         approved device."""
         return self._approved
+
+    @property
+    def fms_heard(self):
+        """True while the FMS is really heard, and not only the connection still open."""
+        return not self._gone
 
     @property
     def refusal(self):
@@ -298,6 +391,12 @@ class Device:
         manifest["sdk"] = SDK
         if self.board:
             manifest["board"] = self.board
+        if self.kind:
+            manifest["kind"] = self.kind
+        if self.place:
+            manifest["place"] = self.place
+        if self.ota:
+            manifest["ota"] = True
         manifest["channels"] = [channel.manifest() for channel in self._channels.values()]
         return manifest
 
@@ -350,6 +449,9 @@ class Device:
                 client.publish(self._topic("status"), OFFLINE, qos=0, retain=True)
             self._connected = False
             self._approved = False
+            # loop() stops here, so the outputs go to their safe state now.
+            self._link_lost()
+            self._set_gone(True)
         self._stop.set()
         client.disconnect()
         client.loop_stop()
@@ -375,6 +477,10 @@ class Device:
                 status["ip"] = sock.getsockname()[0]
         except (AttributeError, OSError):
             pass
+        if self._battery is not None:
+            status["batt"] = self._battery
+        if self._update:
+            status["update"] = self._update
         return status
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
@@ -390,7 +496,12 @@ class Device:
             self._refusal = None
             self._connected = True
             self._approved = False
+            self._pending = False
             now = self._now_ms()
+            self._heard_ms = now
+            self._next_drop = now + DEAD_MS
+            for channel in self._outputs():
+                channel._expect_confirmation()
             self._publish("manifest", self.manifest(), retain=True)
             self._publish("status", self._status(), retain=True)
             # Every input's current value right after the manifest: the first total the FMS hears from a counter
@@ -412,6 +523,8 @@ class Device:
             was_connected = self._connected
             self._connected = False
             self._approved = False
+            if was_connected:
+                self._link_lost()
             self._state_changed.notify_all()
         if was_connected:
             log.warning("Disconnected from the FMS (%s); reconnecting", reason_code)
@@ -422,9 +535,66 @@ class Device:
                 return
             self._subscribe_mid = None
             if any(code.is_failure for code in reason_codes):
+                self._pending = True
                 log.info("Waiting for approval on the FMS Devices page")
                 return
             self._approved = True
+            self._confirm_at = self._now_ms() + CONFIRM_MS
+
+    # Without the FMS
+
+    def _outputs(self):
+        return [channel for channel in self._channels.values() if isinstance(channel, ch.Output)]
+
+    def _link_lost(self):
+        self._lost_ms = self._now_ms()
+        self._confirm_at = None
+        for channel in self._outputs():
+            channel._link_lost()
+            if self._gone and channel._last is not None:
+                channel._fms_gone()  # it may show a command that came while the FMS did not tell the time
+
+    def _set_gone(self, gone):
+        if gone == self._gone:
+            return
+        self._gone = gone
+        for channel in self._outputs():
+            if gone:
+                channel._fms_gone()
+            else:
+                channel._fms_back()
+
+    def _watch_fms(self, now):
+        """Notices that the FMS is gone, and that it is back. A connection can stay open for many seconds after the
+        FMS computer went to sleep or a cable was pulled, so what counts is whether the FMS still tells the time."""
+        silent = now - self._heard_ms > SILENT_MS
+        if self._connected and self._approved:
+            self._set_gone(silent)
+        elif self._connected and (self._pending or silent):
+            # A device that waits for approval gets no outputs, so for them there is no FMS yet.
+            self._set_gone(True)
+        else:
+            self._set_gone(self._gone or now - self._lost_ms >= LOST_MS)
+        # Outputs the FMS no longer wants are not mentioned on a new connection, so those it does not send again go
+        # off.
+        if self._confirm_at is not None and now >= self._confirm_at and not self._gone:
+            self._confirm_at = None
+            for channel in self._outputs():
+                channel._drop_unconfirmed()
+        if self._connected and now - self._heard_ms > DEAD_MS and now >= self._next_drop:
+            self._next_drop = now + DEAD_MS
+            log.warning("Nothing heard from the FMS for %d s", DEAD_MS // 1000)
+            self._drop_connection()
+
+    def _drop_connection(self):
+        """Breaks the connection under paho, whose network thread then notices and connects again by itself."""
+        sock = self._client.socket() if self._client is not None else None
+        if sock is None:
+            return
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # it is broken already
 
     def _republish_inputs(self):
         for channel in self._channels.values():
@@ -451,6 +621,7 @@ class Device:
             return
         with self._lock:
             if topic.startswith(PREFIX + "field/"):
+                self._heard_ms = self._now_ms()
                 self._field_message(topic[len(PREFIX) + 6:], payload)
             elif topic.startswith(self._topic("out/")):
                 channel = self._channels.get(topic[len(self._topic("out/")):])
@@ -536,6 +707,7 @@ class Device:
             field_ms = self.field_time_ms()
             for channel in self._channels.values():
                 channel._tick(now, field_ms)
+            self._watch_fms(now)
             if not self._connected:
                 return
             if now >= self._next_status:

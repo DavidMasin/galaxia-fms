@@ -104,6 +104,13 @@ const addFoul = function (allianceId, foulType) {
   showMessage(`${type ? type.name : foulType}: ${alliance ? alliance.name : allianceId}`, true);
 };
 
+// Marks this moment in the cameras' film of the match, to look at it again later.
+const markMoment = function () {
+  websocket.send("mark");
+  buzz();
+  showMessage("Marked in the film", true);
+};
+
 // Changes the type, the robot or the rule of a foul. changed holds the properties to change.
 const updateFoul = function (allianceId, foulId, changed) {
   const state = allianceState(allianceId);
@@ -382,6 +389,7 @@ const refresh = function () {
 
   // A foul can be called from the start of the match until it is committed.
   $(".foul-button").prop("disabled", clock.state === "PRE_MATCH" || clock.state === "COUNTDOWN");
+  $("#markButton").prop("disabled", clock.state !== "IN_MATCH");
 
   let title = "Cards";
   if (!isPostMatch) {

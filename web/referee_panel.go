@@ -95,7 +95,7 @@ type refereeFoul struct {
 
 // Renders the referee interface for assigning fouls.
 func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -107,8 +107,9 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		*model.EventSettings
-		HeadReferee bool
-	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee}
+		HeadReferee   bool
+		CamerasRecord bool
+	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee, web.cameras.record()}
 	err = template.ExecuteTemplate(w, "base_no_navbar", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -118,7 +119,7 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template for when the foul list is updated.
 func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -201,7 +202,7 @@ func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult, role ref
 
 // The websocket endpoint for the refereee interface client to send control commands and receive status updates.
 func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -260,6 +261,7 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 				writeWebsocketError(ws, "Only the head referee's panel can do that.")
 				return
 			}
+			web.auditCommand(r, "referee", messageType, data)
 			switch messageType {
 			case "done":
 				if web.arena.MatchState != field.PostMatch {
@@ -337,6 +339,13 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					writeWebsocketError(ws, err.Error())
 					return
 				}
+			case "mark":
+				// It changes nothing here: the camera program puts it in its recording of the match.
+				if web.arena.MatchState != field.InMatch {
+					writeWebsocketError(ws, "A moment can be marked only during a match.")
+					return
+				}
+				web.arena.Bus.Publish("match.marked", map[string]any{"by": source.Name})
 			case "signalVolunteers":
 				web.arena.SignalVolunteers()
 			case "signalReset":

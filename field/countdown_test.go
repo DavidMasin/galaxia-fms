@@ -1,6 +1,7 @@
 package field
 
 import (
+	"github.com/DavidMasin/galaxia-fms/automation"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
@@ -65,6 +66,7 @@ func TestCountdownRunsToTheStart(t *testing.T) {
 	selectGame(t, arena, "ball-count", nil)
 	useCountdown(arena, model.CountdownGame)
 	bypassAllStations(arena)
+	assert.Equal(t, []string{automation.EventMatchLoaded}, arena.takeDeviceEvents())
 	arena.AudienceDisplayMode = "intro"
 	arena.FieldReset = true
 	events := arena.Bus.Subscribe([]string{"match"}, 100)
@@ -160,6 +162,7 @@ func TestCountdownIsCalledOff(t *testing.T) {
 	selectGame(t, arena, "ball-count", nil)
 	useCountdown(arena, model.CountdownGame)
 	bypassAllStations(arena)
+	assert.Equal(t, []string{automation.EventMatchLoaded}, arena.takeDeviceEvents())
 	events := arena.Bus.Subscribe([]string{"match"}, 100)
 	defer events.Close()
 	cancelled := func(reason string) {
@@ -225,6 +228,7 @@ func TestMatchWithoutCountdownStartsOnTheNextPass(t *testing.T) {
 	selectGame(t, arena, "ball-count", nil)
 	assert.Equal(t, model.CountdownOff, arena.EventSettings.CountdownMode, "the test arena does without")
 	bypassAllStations(arena)
+	assert.Equal(t, []string{automation.EventMatchLoaded}, arena.takeDeviceEvents())
 	events := arena.Bus.Subscribe([]string{"match"}, 100)
 	defer events.Close()
 

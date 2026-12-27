@@ -97,14 +97,22 @@ func TestRefereePanelWebsocket(t *testing.T) {
 	// Nothing can be called before the match has started.
 	ws.Write("foul", map[string]any{"alliance": "red", "type": "major"})
 	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "the match has not started")
+	ws.Write("mark", nil)
+	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "only during a match")
 
 	// Test foul addition. A foul has the type the referee picked and nothing else until it is filled in.
 	startTestMatch(t, web)
+	since := web.arena.Bus.LastSeq()
+	ws.Write("mark", nil)
 	ws.Write("foul", map[string]any{"alliance": "red", "type": "major"})
 	ws.Write("foul", map[string]any{"alliance": "blue", "type": "minor"})
 	ws.Write("foul", map[string]any{"alliance": "red", "type": "minor"})
 	ws.Write("foul", map[string]any{"alliance": "red", "type": "nonexistent"})
 	assert.Contains(t, readWebsocketUntil(t, ws, "error"), "there is no foul type")
+	marked, _ := web.arena.Bus.Since(since, []string{"match.marked"})
+	if assert.Len(t, marked, 1) {
+		assert.Equal(t, map[string]any{"by": refereeSource.Name}, marked[0].Data)
+	}
 	state := liveState(t, web)
 	if assert.Equal(t, 2, len(state.Alliances["red"].Fouls)) {
 		assert.Equal(t, "major", state.Alliances["red"].Fouls[0].Type)

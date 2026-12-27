@@ -3113,6 +3113,681 @@ are there only while the router answers, so FMS mode is left as it was. `galaxia
 files, which the image's wget and git cannot, with Mozilla's certificate list from the kit. Tests:
 mock-systemcore/kit_test.go, and TestInternet there in a network namespace (root on Linux only).
 
+## 2026-12-25: Field cameras that Claude can look through
+
+David wants Claude to see the field through two USB cameras, one on the field PC and one on a Raspberry Pi. New:
+galaxia-camera (camera/, cmd/galaxia-camera). Each camera's computer sends a picture a second to the driver station PC,
+which keeps the newest and the last two minutes in Documents\field-cameras, a folder Claude can read there. One computer can send several cameras. The cameras
+send, rather than being asked, so only one address has to be known and one firewall opened. A silent camera's last
+picture is deleted, so an old one is never taken for the field now. See field-devices/camera/README.md. Tests:
+camera/camera_test.go, and a run on Linux with a pretend ffmpeg camera. The live
+view is H.264 video at 30 pictures a second, after David found pictures too slow; as JPEGs that would have filled the
+driver station PC's 100 Mbit/s switch port. The folder still gets one picture a second.
+
+## 2026-12-25: Field cameras: a RealSense as a colour camera
+
+David wants a RealSense as one of the field cameras, without its depth for now. galaxia-camera leaves out the depth and
+infrared sensors that Windows lists beside its colour one. Windows only: on a Pi the first of its entries is the depth.
+Test: TestOnlyColour, with names as written from memory of a D435i; not yet run with the real camera.
+
+## 2026-12-25: Field cameras: where they are relative to each other
+
+David wants the cameras' places worked out from AprilTags, and has the FRC tags. New: field-devices/camera/positions, a
+Python tool. Boards with a tag on each side, so that cameras facing each other share them, stand on the floor at 8 to 12
+spots; from those it solves the cameras' places, headings, heights and lenses together. Tests: test_positions.py, a
+pretend field with three cameras. FRC tags are read there at 9 m, about 10 cm off with lenses that are not known. Not
+yet run with the real cameras.
+
+## 2026-12-25: Field cameras: placed from a person instead of tags
+
+An FRC tag flat on the floor could not be read from David's cameras, and he asked to be recognized himself. New:
+person.py beside positions.py. It finds a person who stands still by the difference from the empty field, and solves the
+cameras from the feet, the head where it is in the picture, and measured distances and heights. Tests: test_person.py, a
+pretend field: with those measured, cameras agree on a floor point to about 10 cm. Run on the real field the same day:
+only 7 places were shared by two cameras, which left over 1 m of doubt, so the tape line's crosses were added as points on
+the floor (now part of person.py). Result: about 35 cm of doubt at most; two cameras put the same pebbles within 7 cm.
+That result came from a separate script on the Galaxia PC; person.py's own version then gave the same within 2 cm.
+
+## 2026-12-25: The robot follows a person and goes where they point
+
+David wants the cameras to know where he and the robot are, and the robot to follow him, go where he points and listen.
+New: field-devices/follow, a Python program beside the cameras' receiver, and robot/CameraDrive.kt for the robot. The
+robot has no marker, as David does not want one: it is found by matching what moves in the pictures with its odometry,
+after a short drive by hand. It drives only while L1 on the controller is held, so a mistake of the cameras ends when a
+hand opens. Whoever was in the picture before is looked for by RTMPose alone, because YOLOX loses people whose legs the
+robot hides. After a stop an arm has to come down before it counts again. Everything runs on that computer, speech too.
+Tests: test_follow.py on a pretend field, and a run of the real programs with a pretend field's video, a photographed
+person, speech and NetworkTables. Not tried yet: a real person in the tent, the real robot, a real microphone.
+
+## 2026-12-25: Everybody live on the drawn field
+
+David drew the field and placed the cameras in a page of his own, and wants to see where he is on it in real time. New:
+the page /map of the follow program (field-devices/follow/map.html). It has the people already; the page only turns
+and shifts their places onto the drawing, by the cameras that are in both. The drawing is pasted in once and kept in
+field-map.json beside follow.json. It is a page on that computer because the drawing's own page, on the internet,
+cannot reach the cameras, and where people stand should not leave the tent. Tests: test_follow.py, and the page with
+pretend people in a browser. Not tried yet: a real person.
+
+## 2026-12-25: The follow program reads gestures when one camera is wrong
+
+David's first walk in the tent: his place was right within about 11 cm, but a raised hand and pointing were missed. The
+Pi's camera saw him from behind, cut off, and guessed his arms wrong with fair scores, and all cameras were averaged. Now
+the largest group of cameras that agree counts, and arms at a picture's edge are left out. Gestures are also read at
+about 3 pictures a second, and on Windows the graphics card is used. Test: test_a_camera_that_guesses_the_arms_wrong.
+
+Later the same day: his raised hand was above the top of both field PC pictures, so there the upper arm alone tells that
+it is up (test_a_raised_hand_above_the_picture). The search for objects uses OpenCV instead of numpy (3 times faster,
+same result) and runs beside the person finder, as does drawing the page's pictures.
+
+And in the first test with the real robot: whatever stood still for 20 s became a part of the floor, so a waiting robot
+was lost and a box that was put down was no longer in the way. Now only bare floor that the robot or a person
+hid at the start is taken into the floor. Tests: class Standing.
+
+Later the same evening the robot was drawn 2 m and 28 degrees away from where it stood: the spot it had left was taken
+for the robot and pulled the place and the direction along. Now what stays put while the robot drives is never used, a
+direction that no longer fits starts the search again, so does a lost robot that is driven on, and a small jump of the
+gyro is noticed. The page takes up to 100 corners of the area and says what is wrong with them.
+
+The robot's arm (0.65 m in front of its middle, 0.25 m above the floor) showed up as a thing on the carpet beside the
+robot, and the distances to people did not know of it. Now `robot_reach` in follow.json widens every distance, and what
+a camera sees where the arm must appear is not an obstacle, unless it was there while the robot was elsewhere.
+
+The first dry run (somebody holds L1, the program only looks) showed four things, all changed: a raised hand cut off at the
+top of the picture was missed when the arm was bent; a spot near the edge of the area was refused; one camera alone
+misjudged a spot 5 m away by 4 m, so then it asks for a nearer one; and a hand that reached into a second camera's
+picture counted as an obstacle.
+
+The second dry run: both hands up were once read as one hand, so it followed instead of stopping. Now any raised hand
+stops a robot that drives, and it has to come down before it means anything again. Goals near an inward corner of the
+area could end up outside it (`pull_inside`), and the floor under the robot at the start stayed an obstacle when the
+robot drove off slowly.
+
+The first drive by the cameras on the floor worked, with two faults. The turning switched on and off, now it starts at 10
+degrees, ends at 3 and is evened out. And the robot's drawn place ended 34 cm off: its arm moves the middle of what the
+cameras see, and its wheels say 10 to 20% too much way. Now `shape()` in robot.py, the robot's measured outline, corrects
+the first, a robot that is seen only partly no longer moves the place, and `learn_scale` learns the second while driving.
+
+## 2026-12-25: One page for the cameras, the map and the follow program
+
+David wants a better page for the cameras; until now the live view (8791), the follow page and the map (8794) were
+separate. The receiver's page now has them all: the cameras with one large and zoom, the live map with what each camera
+looks at, the follow program's messages and buttons with Stop always at the top, and looking back over the last two
+minutes on all cameras and the map at once. The receiver passes on only what the page needs from the follow program,
+which stays as it was, its own pages too; its status now also says which way each camera looks. The video goes over
+WebSockets (/live/<name>), because a browser opens only six ordinary requests to one address at a time and a seventh
+camera, or even the status, would have waited for ever. /view/<name> and /view/all are bare pages for OBS. Tests:
+camera_test.go, and the page in a browser with a pretend field's video, people and robot. Not tried yet: the real cameras,
+the real follow program, Windows.
+
+A camera that may have been moved has an amber bar on its picture and an amber ring on the map, and *Compare* shows the
+picture from before and the one of now in turn. With no camera yet the page says what to plug in and start. Tried with 16
+simulated cameras, at the size of a phone, and with the livestream program and a stand-in for OBS.
+
+Four programs around the cameras have a page each now. `camera/static/bar.js` is one bar for all of them, which links the
+pages and shows which run; a page takes it with one script line from port 8791. docs/cameras.md is the one guide on top of
+the others: what runs where, the first morning, what each warning means, and one name for each thing.
+
+The page was left open for 8 minutes with 4 simulated cameras (memory level at 2 MB), and the camera program was restarted
+under it. Each restart kept the players of the removed cameras, as their frame counter went on; they are let go now.
+
+A camera that gets a third of the time it needs looked healthy on the page for seconds at a time: before the camera
+program's warning came, and between the video breaking off and the camera being started again, when the last picture stood
+there as "1 picture a second". Now the page dims a picture that is more than a second old and says how late it is, on the
+tile and at the top, and from 3 seconds on the picture is hidden, until the camera starts again or is well. Tried with an ffmpeg slowed to a third.
+
+## 2026-12-26: Cameras that are easy to add, start by themselves and recover
+
+David asked to automate the cameras, after a day in which each step was done by hand. Now every computer runs one
+program (`galaxia-camera`) that is set up once in a page (localhost:8793): it starts at sign-in from its own folder,
+finds the receiver by a UDP question (only on 10.0.100.x without asking, and then always the same one by its ID), uses
+what is plugged in, and restarts what fails. A hung camera is back in about 6 seconds, before 23. New kinds: network
+cameras, the Raspberry Pi's own camera, simulated ones (`galaxia-camera demo`), and phones: they open a page by a QR
+code (HTTPS on 8796 with a certificate made on the spot, as browsers ask for it), which encodes H.264 itself. A Pi's
+card is made in one step (`card`), and the Pi watches its network, power and itself, as one had dropped off that day
+with no trace. The receiver remembers the cameras, with labels, and says why one is missing, also when it is Windows'
+own firewall; a camera whose picture shifts, or that turns up on another port, is to be checked, as the measured places
+hang on it. The receiver works out how late each video comes from the times in the video, as the computers' clocks
+differ (`late.go`), and a USB camera's exposure and focus can be locked (`controls*.go`). The positions are measured in
+a page (`positions/measure.py`). Tests: camera/*_test.go, positions/test_measure.py. The start, the restarts and the
+stop were tried on a Windows PC with a simulated camera, and a made card on an emulated Pi 3 with the newest Raspberry
+Pi OS (ffmpeg's installing was not). Network cameras are found by ONVIF (`onvif.go`, tried with a stand-in only). The
+phone's page was tried in Chromium with its test camera. CI now has a Windows job for the packages with files of their
+own for Windows, which also opens the firewall for real, and an arm64 job that installs the Pi's program with systemd,
+kills it and goes back to the version from before (`pi/test_install.sh`). A Windows job starts, breaks, renews and ends
+the whole program there (`test_start.ps1`). A Pi's card can be protected (`pi/check.sh protect`, Raspberry Pi OS' own
+overlayroot), so that a pulled plug finds nothing half written; the settings are kept on its first partition.
+`TestBadDay` breaks the network and the receiver in every way at once. It showed that the video waited for a connection
+that was dead after a pulled cable, for as long as the system went on trying; now it is given up after 5 seconds. With
+the processor full, a video could fall a minute behind while it kept coming, as only one that stops was started again;
+now its computer starts it again when it is late (`behind` in `late.go`), and a slow network's queue is thrown away.
+While that happens the camera is not said to be live: `late_ms` goes on counting from the newest single picture.
+Nothing of this has met the real cameras, a real phone, the real Pi or the field PC yet.
+
+## 2026-12-26: the field cameras follow the match
+
+The camera program now follows the match in the FMS (`camera/fms.go`) and records every match from every camera
+(`recorder.go`, `mp4.go`, `recordings.go`), with a mark for every phase, score and foul. It asks the FMS twice a second and
+reports its cameras every 2 seconds, so the FMS needs no address of it, a restart of either heals by itself, and no
+picture leaves that computer. A video is the camera's own H.264 with a new table of contents, not encoded again. The
+recorder is one more watcher of the live video, dropped when it falls behind, so a stuck disk cannot slow the
+video that the follow program uses (tested).
+
+In the FMS: `GET` and `POST /api/v1/cameras`, the page Run, Cameras, a warning under Start Match when a camera is off,
+"Video" on Match Review, the events `camera.offline` and `camera.online`, and `robots` in `/api/v1/match`. In the field app: the
+cameras in Health and on the network map.
+
+In normal mode, where the FMS runs no matches, the field app's practice timer starts and ends the recordings
+(`practice.go`).
+
+A phone's video is saved the same way; when the phone is turned, a second file goes on (tried in Chromium with its test
+camera).
+
+A film's beginning is when its first picture was taken (`taken` in `recorder.go`, by `late.go`), so the cameras are in step
+and the marks are right also when a video comes late.
+
+"Mark this moment in the film" on the referee panel is the event `match.marked`; the camera program sets the mark 3 seconds
+earlier.
+
+The addresses that the camera program asks let go of the arena's lock before they read or write JSON, so the arena loop
+does not wait for them (`camera_load_test.go`).
+
+Tried with three simulated cameras, a real FMS and a shortened match with a foul, not on the real field.
+
+## 2026-12-26: the film and the robots' match log on one time line
+
+The reviewer of the night's camera work proposed it: a click on the battery's graph should bring the film to that moment. The
+page is on the camera program (`camera/review.html`, `review.js`, at `/recordings/review`), as the films may be seen only
+on the driver station PC. So the logs come to the films: after a match the camera program asks the FMS's new
+`GET /api/v1/match_logs?from=&to=` (`web/api_match_logs.go`) and keeps the answer beside the films (`camera/robotlog.go`).
+It asks by time and not by match, so clips, recordings by hand and test matches have it too. A log's name has its start only
+to the second; the exact one is in the journal. The FMS's clock is compared with this computer's, as for the marks, and
+what it was during the match is kept with the recording.
+
+Found on the way: the connection report counted a driver station's whole count of lost packets as lost in the match's
+first half second when that count had begun before, as the FMS begins at 0. `LostPackets` in `diag/connection.go` now
+leaves out the first count after a break and more than can have been sent. The report also called the radio signal weak (0 dB)
+where no access point tells; now that is no data. It is not known whether David's Driver Station counts on between matches.
+
+Tried with three simulated cameras, a real FMS and a program that acts as six driver stations. A battery that fell, a
+connection that broke and an emergency stop were on the time line up to 0.4 s after they happened, as a log with a sample
+every half second has them. Not tried with a real robot, the real cameras or on Windows.
+
+## 2026-12-26: The driver station app vanished, with an empty log
+
+On the home PC galaxia-ds.exe was gone two minutes after it started, and its log was empty. Two faults, found by
+reproducing both signs with the real app under Wine; that the same crash happened at home is likely, not proven. The search for windows kept what it found in one list for the whole app, so the page's
+search emptied it under the loop that keeps the windows in place, which crashed the app (`listWindows` in dsctl now
+holds a lock and returns its own list; the search for screens had the same fault). And the log went to standard error
+before the file; without a console that fails, and the file got nothing. `desktop.StartLog`, for this app and the field
+app, writes the file first, and puts what Go says at a crash in it too. dsctl's new test needs Windows (or Wine), so CI
+does not run it.
+
+## 2026-12-26: The device MQTT broker closes without a race
+
+The race detector failed once in CI, in a test that had nothing to do with it. The MQTT library counts a connection only
+when its own goroutine runs, which can be while Close already waits for the count to reach zero: a data race, and at
+worst a panic (`WaitGroup is reused before previous Wait has returned`). The broker now counts connections itself as they
+are accepted, and takes none once it closes (`mochiArrivals` in device/mqtt_mochi.go). Test:
+TestTheBrokerClosesWhileConnectionsComeAndGo, which failed at once without the fix.
+
+Closing could also hang for good, seen once in CI (TestMqttReconnectLoop, 10 minutes). The library lists a listener's
+clients with a lock it takes twice (`Clients.GetByListener` calls `Len`), and a client that leaves in between makes both
+wait for ever. The broker now goes through the clients itself (`countedListener.Close`). Test:
+TestTheBrokerClosesWhileItsClientsLeave, which hung without the fix.
+
+## 2026-12-26: The FMS goes ahead of other programs on Windows
+
+With the field cameras' programs on the same PC, the arena loop had up to 110 short delays in 15 minutes. At above normal
+priority (`priority_windows.go`) it had none, also with the processor full for two minutes, and the cameras lost nothing:
+same late times, whole films. Lowering the video's priority instead cost up to a third of a film. One run of each, on one
+Windows PC with simulated cameras, with the priority set from outside; not on the field PC.
+
+## 2026-12-26: A page that had just connected could miss a message
+
+`HandleNotifiers` sent the first notifier's state before it listened to the later ones, so a scoring panel could miss a
+score change in that moment and had no undo entry for it; the score itself was right. Now it listens to all of them first.
+The same fault made the race detector job fail at random in `TestScoringPanelWebsocketBallCount`.
+
+## 2026-12-26: The live map without the pictures' delay
+
+David found the live map laggy. The follow program counted a picture from when it came. Now `Times` in view.py takes
+`video_zero` from the camera program's `/cameras.json`, so each picture has the time it was taken. A person's place and
+speed go by that time, also with cameras that are not equally late, and the map draws them on to now (`Person.at`, and
+`map.html` between two answers). The robot's place uses the time too: what it learns for each camera (`Finder.lag`) is
+then only what the camera itself needs. Gestures, the stops and "is this camera still there" go by when pictures come,
+as before. In a browser, with somebody pretended who walks 1.2 m/s and pictures 0.25 s late, the dot was 0.02 m off
+instead of 0.49 m; when they stop at once it runs on by up to 0.6 m for half a second. Tried with simulated cameras
+only. For the robot's distance to people the last measured place counts too (`Brain.step`), as somebody who stops is not
+where the map shows them: tried with people who walk 1.5 m/s towards it or away and stop at once. Pictures taken more than
+a second ago are not used, and a camera that sends only such counts as silent, so the robot stands.
+
+Arms were read from the pictures that came together, and one camera alone guesses. Two computers' pictures never come
+together: half a picture apart, only 60% of pointings were read right in a simulation and 14% gave a wrong spot. Now
+`Person.pointing_arms` pairs pictures by when they were taken and waits for the latest camera, up to half a second: 99%
+or more right and none wrong, at every offset tried up to 0.2 s. Pairing each camera's newest picture instead gave more
+wrong spots while an arm still moved. Raised hands do not wait, as they stop the robot. Without the times all is as before.
+
+## 2026-12-26: The cameras page tested in a browser
+
+CI opens the cameras page in Google Chrome with simulated cameras (`camera/browser/`, Playwright). It checks that the
+video of each is on the screen and moves; that a camera whose program is ended by force shows as off, with the reason and
+without its last picture, and comes back by itself; that pausing stands still, goes to earlier moments and leads back to
+live; that a camera at a third of its speed is dimmed and marked with how late it is, hidden from about 3 seconds on and
+while it is started again, and back without a mark, with no mark on the others at any time; that Stop reaches the follow
+program, and says in red when it did not; and that Stop is refused from any other origin.
+The follow program is a stand-in that takes every order, so what is refused was refused by the receiver. Each check was seen
+to fail with that part of the page or the receiver broken on purpose. It found no fault in the page. Not covered: real
+cameras, the map, recordings, the stream, other browsers.
+
+## 2026-12-26 (night): livestreaming the field cameras
+
+David asked for OBS integration and an easy livestream of the cameras with things from the FMS and DogLog.
+
+**New: `galaxia-stream`** (`stream/`, `cmd/galaxia-stream/`, guide in [docs/live-stream.md](docs/live-stream.md)). Beside
+OBS on the computer with the camera receiver, page on port 8792. It opens OBS and reads its password from OBS's own settings,
+makes a scene collection and profile of its own, switches cameras by hand or by movement, plays the last seconds again,
+draws the match and values from the robot's NetworkTables, and goes live only after a second question.
+
+**Fixed in `obs/`, also for the FMS:** a match's recording kept OBS's ordinary file name. OBS answers `StartRecord`
+before it reads the name, and the person's own name format was already back by then. Seen with OBS 32.2.0; now the
+Director waits until OBS records.
+
+**Found:** `SetVideoSettings` over the WebSocket can hang OBS 32.2.0, so the size goes through the profile. Movement
+is measured in colour too: a red robot can be exactly as bright as the carpet. DogLog stops publishing while an FMS is
+connected unless `withNtPublish(true)` is set.
+
+**Checked** with a real OBS on Linux, simulated cameras and robot, a real FMS, and a stream to the same computer.
+Then on Windows with a separate portable OBS 32.2.2, which showed that OBS answers `CreateProfile` before it changes
+the profile (the settings went into the person's own one; now it waits, and refuses to write into any other profile),
+that recordings made during a stream began up to 8 seconds late, and that a new scene collection has no sound at all.
+Again with OBS 33.0.3. Intel's hardware encoder saves little there and put a key frame only every 8 seconds, so x264
+stays.
+**Later that night:** a short film of each match from the camera receiver's recordings (off until somebody turns it on;
+made only while nothing is played, recorded or streamed), and cameras near the robot are preferred while the follow
+program knows where it is. Any camera can be kept off the stream; one that joins during a stream, such as a phone,
+starts out kept off. **Check everything** tries the pictures, a recording, a replay, the disk and the internet. It found
+that OBS puts the page of a camera that is not on air to sleep, so each cut began with up to a second of black: all
+cameras now stand beside the canvas in every scene.
+**Decided:** OBS records each match only when that is turned on, as the camera program records every camera anyway;
+those recordings and the replays have a cap of 20 GB. Only the camera program starts `galaxia-stream.exe` with Windows; it has no autostart of its own.
+**Not checked:** the real cameras and robot, the follow program running beside it, YouTube, a film of a real match on Windows.
+
+**2026-12-26, midday: the robot's values no longer lie over a camera.** With all cameras shown they covered part of the
+first camera. When the values are on, they now have a column of their own at the left, and the cameras also stay clear
+of the match. Checked in OBS 32.2.0 with 2, 3 and 8 simulated cameras. One camera, and one camera with small ones, are
+as before: there the values lie over the large picture. With the values off, the cameras fill the whole picture.
+
+## 2026-12-26: The livestream is tried with each new OBS
+
+`galaxia-stream` hangs on details of OBS's versions, so `.github/workflows/obs.yml` runs the newest release on Windows
+every day and with each change to the livestream or the cameras. `stream/test_obs.ps1` starts three simulated cameras,
+lets `galaxia-stream` open OBS, sets it up, and wants every line of **Check everything** and every layout. If it fails,
+`KNOWN_GOOD` in the workflow is tried too, which tells a change in OBS from one here; raise it when a newer one passes.
+Nothing goes live. The runner has no graphics card: OBS draws with Windows' software renderer there, so this says
+nothing about speed or a hardware encoder. The simulated cameras send small pictures, as OBS otherwise took the whole
+processor and they fell out. Tried with a damaged OBS too (without its browser plugin), which it reported.
+
+## 2026-12-26: The cameras page says which way to tilt a camera
+
+David asked for the program to tell him whether to tilt the cameras up or down, to see the most of the field. **Aim the
+cameras** does: `camera/static/aim.js` works out from the measured places and the drawn field which tilt sees the most floor, and
+`camera/aim.go` reads from the picture how far a camera has been turned since it was measured, so it follows while somebody
+turns it. `measure.py` hands its result over when it is saved.
+
+**Decided:** the most floor counts, as asked. Whole people is a choice beside it, as it can want the opposite: with the places
+of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole people want them 4 to 6 degrees up.
+
+**Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
+within 0.3 degrees in the tests, up to 14 degrees.
+**Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26, evening: two tests that failed by chance
+
+Two of the day's failed runs on main were tests, not the program. `TestSerialDevice` went on once the board was
+online, a moment before its manifest was taken, so the lamp had no channel yet and its line never came; and its wait
+began again with every clock line, so it hung for ten minutes instead of failing. It now waits for the manifest and has
+one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
+
+**Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.
+
+## 2026-12-26: Ready-made field devices
+
+David asked for electronics that are easy to add to the field. `field-devices/kits/` has 22 devices (stops, lights, clocks,
+sensors, a horn, gates), each with a parts list, a wiring drawing and mostly a printable case. One firmware runs on all of
+them; `cmd/galaxia-device-setup` loads it over USB, gives the board its job and tries it, also without hardware.
+
+The three SDKs (now 0.2.0) switch outputs off when the FMS is gone. Before, a relay stayed on when the FMS closed.
+
+**Decided for David:** one firmware rather than one for each device; only the original ESP32 (DevKit) and the WT32-ETH01;
+settings change only over USB or on the board's own page; both stops have two contacts; a servo stays where it is without the
+FMS; nothing loud or moving at the start.
+**Checked:** the firmware on a simulated ESP32 against a real FMS, loading through the simulated chip's boot loader, the page
+in a browser.
+**Not checked:** any real board, Wi-Fi, network cable, LEDs, displays, sensors, motors, the cases. The list is in
+`field-devices/kits/README.md`. The firmware image in `firmware/images` adds 0.9 MB each time it is built again.
+
+## 2026-12-26, night: field electronics are easy to add
+
+David asked for this, thinking of every feature he might need. The new page **Setup → Field electronics** adds a device
+step by step (find it, see it blink, name and place it, choose its jobs, try it), says in plain words what is wrong
+with one and what to do, checks the whole field before an event, replaces a broken board by a new one, copies a
+device's jobs to the next station, shows a map, prints labels and updates firmware over the network. The iPhone app
+gets the same through `/api/v1/devices`. The technical Devices, Bindings and Lighting pages stay, and show the same
+settings.
+
+**Decided:** nothing is let in by itself. Testing an output by hand ends after 30 seconds and is refused in a match;
+jobs cannot be changed in a match. During the field check the start and other field buttons do nothing, but stops and
+aborts always work. Moving parts are kept still after a stop and after each start of the FMS until a person lets them
+move, and a relay never "holds" through a stop. Phones cannot start or stop anything. A replaced device is forgotten. Firmware files are served
+without a login, as boards have none. A device's history is kept in memory only.
+
+**Checked** in Chromium at desktop and phone size with simulated devices, and with a stand-in for a board over real
+MQTT: found, blinked, given its job, checked, a moving part held and let go, a new key accepted, replaced by another.
+**Not checked:** real boards, a real firmware update, a real phone.
+
+## 2026-12-26: Accounts of each field, and the API the app signs in with
+
+David asked for accounts that the field manages, different on each field, for the iPhone app to do everything with.
+Setup → Accounts is where they are; [docs/accounts.md](docs/accounts.md) explains them.
+
+**Decided:**
+- The first account is made on the field's own computer, or with a code shown there. Anybody on the Wi-Fi could otherwise
+  take the field.
+- It turns logins on for control and leaves watching open, with a switch to leave everything open as before. Fields that
+  have users or an admin password already keep working as they did.
+- Seven roles made of permissions. Every role that works on the field may stop robots; a scorer could not before.
+- What is open closes when an account loses its access. Nobody is signed out by time during a match.
+- The app reaches the field app through the FMS, from a written list of routes, so there is one sign-in.
+- Restoring a backup keeps the accounts of the field.
+- The FMS answers to `galaxiafms.local` itself (`discovery`), without a new dependency.
+
+- What is secret and not in the database lies in the user's own folder (`secrets`), as Galaxia's folder may be shared on
+  the network. The Accounts page warns when the database itself is in a shared folder.
+
+**Known limit:** no HTTPS, so passwords cross the field's Wi-Fi readable to whoever has its password. An iPhone would
+have to be told to trust each field.
+
+**Checked:** all tests, the race detector on the parts changed, and the page in Chromium, from the field's computer and
+from another address. **Not checked:** a real iPhone, `galaxiafms.local` on Windows and through the C80, and the real field.
+
+## 2026-12-26, night: the guide shows the ready-made devices
+
+**Setup → Field electronics → Add a device → A new, empty board** lists the devices of `field-devices/kits` with what each
+needs, and opens `galaxia-device-setup` at the chosen one. `GET /api/v1/device-kits` gives the same to the iPhone app.
+**Checked** in Chromium at desktop and phone size. **Not checked:** a real board loaded this way.
+
+## 2026-12-26: Signing in on the field's Wi-Fi, and a way to the robot
+
+David asked that every device can technically reach every device, that people log in with their account to get
+permissions, for a way to reach the robot (10.59.87.x) while on 10.0.100.x, and that joining the Wi-Fi leads to a login
+page with a "Just use Wifi" button. [docs/access.md](docs/access.md) explains it, with what cannot be enforced.
+
+**Decided:**
+- All of it is in the field app and off until switched on. Nothing on the switch, the router or the robot changes.
+- The robot is reached through a relay inside the app, never by routing in Windows, and only in normal mode with no
+  match running. Driving does not pass.
+- Programs that insist on 10.59.87.2 use a WireGuard key made on the page. WireGuard and gVisor's TCP stack are new
+  dependencies; the field app grows by a few megabytes.
+- SSH to the robot is a permission of its own, which only admins have at first.
+- Changing the field from another computer now takes a sign-in, a computer allowed by name, or the field key. Without a
+  key, any computer could do it before. A driver station computer that does so today has to be allowed once.
+- After the security review: a browser proves who may change the field with its own sign-in and not its address, the
+  Network and Health tabs take a sign-in from another computer, and field devices that come later are not sent to the page.
+- A device's sign-in never gives it a role on Galaxia's pages; the browser that signed in gets that.
+
+**Checked:** all tests, the race detector on the field app, and the app with the real FMS between Linux network
+namespaces (a phone, a laptop, a robot, a router and a driver station): sign-in in Chromium, Wi-Fi only, the robot both
+ways with the ordinary WireGuard program, the FMS stopped, a change to FMS mode with connections open, the app killed,
+and everything switched off again.
+**Not checked:** Windows (addresses, firewall, port 80), a real phone's pop-up, the Archer C80, the real robot.
+
+## 2026-12-26: The field works by itself
+
+David asked to get "everything sorted out about the field automation". Setup → Automation sets up what lights, sounds,
+sensors and moving parts do; Run → Field Control is for the person beside the field.
+[docs/automation.md](docs/automation.md) explains both. The new package is `automation`.
+
+**Decided:**
+- An automation cannot start a match, press the start button, commit a score or let locked parts move. Only a person can.
+- A failing field check keeps a match from starting and can be ignored for that match. If the checks themselves cannot
+  run, that holds a match back in the same way, rather than letting it start with the gate open.
+- In a rehearsal no station can be taken out of bypass, so no robot is enabled by a click.
+- Moving parts and checks belong to the field and count in every game; automations belong to their game.
+- A part on a board that does not turn itself off without the FMS moves only while a person holds its button.
+- The dry run takes the engine's own code with virtual devices, so that what it shows is what will happen.
+- Binding a stop to a plain input or a phone now gives a warning, and the field app's stop recipe takes safety channels
+  only.
+
+**Found on the way:** two connections on one page shared their handlers (the jQuery WebSocket plugin), so a second feed
+on Match Play took the first one's place. Each has its own now, with a test. This jQuery does not copy the fields of
+pointer events: use `originalEvent`.
+
+**Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
+gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
+real tablet, and the start conditions with real robots.
+## 2026-12-26: New logos and icons, after the team's own logo
+
+David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
+now a planet drawn as one ring, cut by a tilted orbit, in ink, white and the team's blue (#2999BA, the average of the blue in
+the logo on the team's GitHub account). Each program keeps the orbit and has something else in the planet's place: a
+radio mast (field app), a joystick (driver station), a camera and a play sign. Pictures of 40 pixels and less are drawn
+bolder, and only the FMS keeps the orbit there. Its letters start at 64 pixels.
+
+- `tools/brand/shapes.py` holds the shapes and `make_logos.py` draws everything: the `.ico` files, `icon.svg` of each
+  program, the logos in `static/img`, the favicon, the phone app's icons. It needs no Windows font any more: Rubik
+  (free licence) is beside it.
+- `galaxia-camera.exe` and `galaxia-stream.exe` have an icon, name and version too, and their pages a favicon.
+- The favicon, the tablet icon and the picture that closes over the audience display were still Cheesy Arena's.
+- The logo display is black, so it shows `galaxia-logo.svg`, in white; the dark logo could not be seen there.
+
+**Decided:** the letters are on the FMS's icon on the computer as well as on the phone. The team's lettering, number and
+dedication are not used: this is the program's mark, not the team's.
+**Checked:** each icon at 16 to 256 pixels on white, dark and grey; the logo, alliance station and audience displays in Chromium.
+**Not checked:** the icons in Windows' own taskbar and Explorer.
+
+## 2026-12-26, evening: A new look for the FMS pages
+
+David asked for a better UI, with team 5987's look as inspiration. `static/css/tokens.css` holds the colours, type and
+sizes (`--gx-*`), `static/css/galaxia.css` turns them into Bootstrap's buttons, tables and forms, and every page and
+display uses them. A page written with plain Bootstrap classes gets the look by itself.
+
+**Decided:** blue is what can be pressed or is open; solid red is only for stopping robots or a match; a state always has a
+word, never colour alone. One main button on a page. The menus are grouped and their names shorter; no page was dropped.
+On Match Play the clock and the scores are on top with Start, Commit and Abort under them, always in the same place, and
+one line says why a match can't start. The font is Rubik (SIL Open Font License) in place of Futura, also in the bracket.
+The chroma-key green, the audience overlay's layout and the referee panel's button places are as they were.
+
+**Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
+simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
+**Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+## 2026-12-26: One look for the field, driver station, camera and stream programs
+
+David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now
+share the colours, sizes and font in `look/`, the same as the FMS's own screens: flat, one blue for what can be pressed or
+is chosen, red and blue only for alliances, and every state with a word beside its colour. Only the look changed; what the
+buttons do did not.
+
+**Decided:** the modes have no colours of their own any more: the one in use is marked "In use now". Drawn icons (Lucide)
+stand in place of the emoji. The programs stay dark only. Solid red is only for a stop. A stop that does nothing now is grey
+and dashed, with the reason, on the stop panel and on the driver station app's page; on the page it can still be pressed, and
+the app then tries. "Go live" is the main button and "End stream" a red outline. The stream's overlay went from amber to the
+same blue. It does not load `look/tokens.css`, as `color-scheme` there would make the FMS's display opaque in OBS.
+**Checked** in Chromium with the simulated field and cameras: every tab, a whole switch to FMS mode, and both stops accepted
+by a running Galaxia FMS.
+The Access tab and the sign-in page on the Wi-Fi have the look too; the sign-in page brings the font itself.
+**Not checked:** Windows, where the title bar should now be dark too; a real robot; OBS with the new overlay; the follow
+program's own pages, which are not restyled. The pictures in `docs/` still show the old look.
+
+## 2026-12-26, night: Setting up a new field step by step
+
+Accounts, devices, automations and the rehearsal each had a page of their own, and nothing said where a new field starts.
+Setup → Set up step by step (`web/setup_guide.go`) is the path through them; [docs/new-field.md](docs/new-field.md)
+explains it. It adds no other feature: each step ends on the page that was there already.
+
+**Decided:**
+- The guide reads from the field what is done, and keeps only what it cannot see: that the name was confirmed, that a
+  rehearsal ran to its end, which steps were left out, and whether the home page still offers it.
+- A step can be left out, so that a missing phone or board does not hold up the rest.
+- Suggested automations never use an output that moves something or a safety channel.
+- HTTPS is a pull request of its own (181). The guide shows the check code of its certificate once that is in, and says
+  until then that sign-ins can be read on the Wi-Fi.
+
+**Checked** in Chromium, from an empty database to the end of a rehearsal, with a simulated stack light; and with 181 merged
+in, a sign-in over HTTPS as the app does it. **Not checked:** a real phone, a real board, a real field.
+
+## 2026-12-26, night: The whole field in one file
+
+Setup → Back up and move makes a file with the accounts, devices, bindings, lights, automations, settings, changed games
+and the field app's setup, and restores it on another computer. [docs/backup.md](docs/backup.md) explains it. The new
+package is `backup`; `fieldctl/backup.go` has the field app's part.
+
+**Decided:**
+- Passwords travel only in a file with a password of its own, locked with it. Tokens, sign-ins, invites and keys never do,
+  so phones join again. The camera computers' keys do not travel either: the FMS has none of them.
+- The new computer keeps its own field id. What is added to `model.FieldInfo` later travels by itself, unless it is named in
+  `notInRecord`; a new setting with Password, Secret or Key in its name is locked by itself.
+- A restore replaces and does not mix, part by part, in a copy of the database that is swapped in when all of it went in.
+- What was there is copied first, unlocked, on the same computer. Without it, going back would need every password again.
+  The newest five are kept, and an upload with passwords in the open is refused.
+- The page says which accounts get more rights and what opens to everybody, as a backup may come from somebody else.
+
+**Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
+the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
+real field, Windows, a real switch or radio after a restore, and phones joining again.
+## 2026-12-26, night: Each camera computer has a key
+
+Until now the receiver took `/picture`, `/video` and `/computer` from every private address: any device on the field's
+network could send pictures under a camera's name while the real one's computer was off, or under a new name at any time. Now
+each computer signs what it sends with a key of its own (Ed25519, `camera/keys.go`), and a person lets it in once on the cameras page.
+
+**Decided, for David to confirm:** a key for each computer and not one shared key, so that one can be taken back without
+touching the others and no secret has to be typed or sent. A person presses *Let it in*, as a computer that lets itself in would let a
+stranger in too. Cameras from before go on without a key until their computer is let in with one; also those of the first
+program, which left only its `status.json`.
+**No clocks:** a Raspberry Pi can start with a wrong one, so what is signed has a word of the receiver's in it that changes
+every five minutes, and a number that counts once.
+**Left:** a video is signed at its start only. Pictures still travel unencrypted.
+
+**Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
+receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
+**Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.
+## 2026-12-26, night: a rehearsal of a whole evening
+
+`go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
+devices, a moving stage, automations, driver stations and signed-in people using the app's API. Devices drop out, every
+stop is pressed, and the FMS is ended by force and started again. It lists what does not work.
+
+**Found,** both in the automations and fixed there: "Rehearse on the real field" could not start while the start button is
+required, and an automation started just after its device came back gave a wrong reason for refusing.
+**Added after a fault it had missed:** for a moment after the automations were loaded anew, a match could start with the
+field gate open. The rehearsal now tries to start one all the time while automations are saved, the game is changed and
+the FMS is started again. Against the FMS without the fix, each of the three fails.
+**Checked:** 177 of 177 things are right with the night's pull requests together. An earlier run under the race detector,
+without that part, found no data race.
+**Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
+**Not checked:** real devices, a real robot, the pages in a browser.
+## 2026-12-26: Adding teams does not wait for the internet
+
+Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
+seconds with slow internet. The numbers are now stored at once and `web/team_info.go` fetches the names afterwards,
+trying again (after 5 seconds, then up to 2 minutes apart) until it works. The page says what it is waiting for and shows
+the names as they come. Teams without a name are looked up again when the FMS starts.
+
+**Decided:** a fetched detail only fills in what is empty, so what somebody typed meanwhile stays. Numbers already in the
+list are skipped instead of stopping the rest. **Refresh Team Data from TBA** still waits and overwrites, as it did.
+
+
+## 2026-12-26: The iPhone app
+
+David asked for an iOS app that can do everything, looks official, is clean and practical, uses the accounts of the field,
+and goes to TestFlight on the account of FRCBOM and Cheesefork. It is in `app/`; [docs/app.md](docs/app.md) has the table
+of what it does and what stays on the field's computer.
+
+**Decided:**
+- Expo and React Native, like FRCBOM. Bundle id `com.frcbom.galaxiafms`, Expo project `@davidmasin/galaxia-fms`.
+- A red stop bar on every screen; the first tap opens a sheet, the second stops. "Stopped" is only said on the answer of
+  the field. It is a second stop, and the app says so before anything else.
+- Pages that are used once per event open as the FMS's own pages, signed in.
+- A field from before accounts can be used without signing in, as its pages can.
+- The WPA keys of teams are no longer in the messages that every display gets.
+- `/api/v1/stop` and `/api/v1/match/{command}` are requests with an answer, so that the app never says that something
+  happened because it was sent. Each is written to the activity log.
+- A camera's newest picture goes through the FMS to signed-in admins and field technicians only, because people are on it,
+  and only if the camera computer has the FMS's computer among its viewers.
+- A backup saved from the app stays on the field's computer: it holds the accounts and passwords.
+- Automations can be watched, switched, paused and run once from the app; moving a part by holding a button stays on the
+  Field control page.
+
+**Checked:** the tests of the FMS and of the app; the app's browser version against a running FMS with accounts and a
+simulated field app: set-up, sign-in, invitations, a match from start to stop, scoring, fouls, field mode, automations with
+virtual devices, pretend cameras, and an FMS that goes away during a match. **Not checked:** a real iPhone, the real
+field, a real robot, a real camera.
+
+## 2026-12-26, night: encrypted sign-in
+
+Passwords and tokens of the accounts crossed the field's Wi-Fi in plain HTTP. Galaxia now makes a certificate of its own
+once, answers HTTPS on the port it always had (`web/https.go` tells the two
+apart by the first byte), and puts the certificate's hash in the code a phone scans. The app accepts that certificate and
+no other, for requests, websockets and the FMS's pages it shows, through a native module (`app/modules/field-link`).
+
+**Decided:**
+- The same port, so that no firewall rule, address or guide changes. Displays, field devices and scripts stay on HTTP.
+- The app sends no password or token without encryption, and does not fall back. A typed address is believed the first
+  time, with a check code to compare; a known field with another certificate is refused until its code is scanned, and the
+  old token is thrown away.
+- A stop does not first ask who is there: the certificate alone keeps it from another field.
+- Browsers cannot know the certificate, so they warn. The login page offers the HTTPS address and does not force it.
+- The key is not in the database, whose backups are passed around, but in `secrets`, named after the field's id.
+- After a typed address the password field says that the check code is still to be compared, until a code is scanned.
+- The app's requests and websockets use Network.framework, with a small HTTP reader of our own: `URLSession` waits for iOS's
+  certificate service, which stood still for three minutes on a new simulator.
+
+## 2026-12-26 and 27, night: the iPhone app tested on simulators
+
+`.github/workflows/iphone.yml` builds the iPhone app on GitHub's Macs and drives it on an iPhone SE, 17, 17 Pro Max and an
+iPad, in light and dark, against the real FMS program and a simulated field. It uses the simulator skill David named,
+fetched at one commit that was read first. How it works: [app/e2e/README.md](app/e2e/README.md).
+
+**Found by it, and fixed in the app:** a token could reach another field at the same address; the first account was once
+stored as "f" for "fta"; "Stopped" went away again after a stop on a slow link; on a new phone nothing connected for
+minutes while iOS updated its lists of certificates. For the last one the tests now pause that service on purpose.
+**Decided:** it runs only when something in `app/` changes, as it takes about 90 minutes. A failed test fails the run.
+**Not checked:** a real iPhone, a real field Wi-Fi, the camera's QR code scan.
+
+## 2026-12-26: Setup programs and an Update button
+
+David copied .exe files by hand. Now `galaxia-field-setup.exe` and `galaxia-ds-setup.exe` install to a folder that is not
+shared, take settings and data along, and start the programs with Windows. **Version and updates** in Galaxia Field and
+Galaxia Driver Station changes the version and goes back. How it works: `docs/installing.md`.
+
+**Decided:** the older folder is copied, never changed. Nothing is updated without a press, or around a match. A version
+that does not start is taken back by itself. Going back keeps today's data.
+
+**Checked** by `tools/installer/test_update.mjs`, with real programs on Linux and on a Windows computer at GitHub: damaged
+download, match during the download, program ended in the middle, broken version, no internet, uninstall.
+**Not checked:** David's computers, a real sign-in after a restart, Windows' administrator, SmartScreen and firewall
+questions, the real field. The button works from the first release made with this workflow; v1.1.3 has no package for it.
+
+## 2026-12-27: The iPhone app's first Connect
+
+On new simulators the first Connect sometimes said that the field does not answer. The app's log had 6 seconds between
+iOS's refusal of the certificate, which the app only wanted to see, and the end of that connection, and the connection to
+the field came after it. The app now drops that connection without refusing.
+
+**Checked:** the native half on a Mac. **Not checked:** the cause itself, which was read from the log and not reproduced.
+
+## 2026-12-27: The Update button takes only signed releases
+
+David said yes to signing before the first release. `galaxia-sign` makes a key on David's computer and signs a release's list
+of checksums there, so getting into the GitHub account is not enough to put a program on the field computers. The
+programs carry the public key (`update/signing_keys.txt`). Steps: "Signing a release" in `docs/installing.md`.
+
+**Decided:** the key stays with David, protected by a password (typed, or made up and kept by Windows), and not in GitHub's secrets, which the same account can
+use. Without a key in the file the release workflow stops.
+David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
+**Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
+Windows with a real release, as there is none with the packages yet.
+
 ## 2026-12-24: Driving the robot from home
 
 David asked how someone can drive the robot from home. `galaxia-sc remote on` puts the robot itself on a Tailscale

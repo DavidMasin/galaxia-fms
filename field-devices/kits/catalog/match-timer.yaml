@@ -1,0 +1,11 @@
+title: Match timer
+group: Lights, clocks and signs
+summary: A small clock for the table or a driver station that shows the time left in the match.
+boards: [devkit]
+parts:
+  - { t: matrix, id: clock, name: Match timer, job: "", n: 4, show: clock, limit: 0.4, pins: { devkit: [5] } }
+case: matrix_frame
+build:
+  - It keeps its own clock between messages, so it does not jump. The FMS has to say nothing about it.
+  - The blocks have an arrow or DIN on one end. The wires go there.
+without_fms: It shows ---- so that nobody takes an old number for the time.

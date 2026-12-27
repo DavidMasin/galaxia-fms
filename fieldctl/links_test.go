@@ -2,6 +2,7 @@ package fieldctl
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/stretchr/testify/assert"
 	"testing"
@@ -177,4 +178,39 @@ func TestStationsInUseKeepsADriverStationThatReachedGalaxiaInNormalMode(t *testi
 	assert.Equal(t, health, stationsInUse(nil, health))
 	assert.Equal(t, health[:1], stationsInUse(profile.Modes["normal"], health),
 		"a driver station Galaxia controls stays; a team that will never connect goes")
+}
+
+func TestCamerasAreFollowed(t *testing.T) {
+	controller, _ := simulatedController(t, "fms")
+	report := func(text string) map[string]Link {
+		clients := &FmsClients{}
+		assert.Nil(t, json.Unmarshal([]byte(`{"cameras": {"receivers": [`+text+`]}}`), clients))
+		controller.trackCameras(clients)
+		links := map[string]Link{}
+		controller.mutex.Lock()
+		defer controller.mutex.Unlock()
+		for _, link := range controller.linksLocked() {
+			links[link.Id] = *link
+		}
+		return links
+	}
+	links := report(`{"address": "10.0.100.20", "computer": "GALAXIA", "live": true, "recording": true, "cameras": [
+		{"name": "pi", "label": "Bench", "from": "10.0.100.207", "live": true, "width": 1280, "height": 720},
+		{"name": "spare", "live": false, "state": "off"}]}`)
+	assert.Equal(t, LinkConnected, links["cameras:10.0.100.20"].State)
+	assert.Equal(t, "Recording.", links["cameras:10.0.100.20"].Detail)
+	assert.Equal(t, "Camera Bench", links["camera:10.0.100.20:pi"].Name)
+	assert.Equal(t, LinkConnected, links["camera:10.0.100.20:pi"].State)
+	assert.Equal(t, LinkOff, links["camera:10.0.100.20:spare"].State)
+
+	links = report(`{"address": "10.0.100.20", "live": true, "cameras": [
+		{"name": "pi", "live": false, "problem": "It was unplugged."}]}`)
+	assert.Equal(t, LinkLost, links["camera:10.0.100.20:pi"].State)
+	assert.Equal(t, "It was unplugged.", links["camera:10.0.100.20:pi"].Error)
+	assert.NotContains(t, links, "camera:10.0.100.20:spare")
+
+	links = report(`{"address": "10.0.100.20", "live": false, "cameras": [{"name": "pi", "live": false}]}`)
+	assert.Equal(t, LinkLost, links["cameras:10.0.100.20"].State)
+	assert.Equal(t, LinkOff, links["camera:10.0.100.20:pi"].State)
+	assert.NotContains(t, report(``), "cameras:10.0.100.20")
 }

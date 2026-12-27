@@ -312,6 +312,9 @@ func (arena *Arena) MatchSounds() []string {
 	for _, sound := range []string{"abort", "match_result", "pick_clock", "pick_clock_expired", "field_reset"} {
 		add(sound)
 	}
+	for _, sound := range arena.Automation.Sounds() {
+		add(sound)
+	}
 	return sounds
 }
 
@@ -329,6 +332,9 @@ func (arena *Arena) endMatch(aborted bool) {
 	arena.MatchState = PostMatch
 	arena.PhaseIndex = -1
 	arena.matchAborted = aborted
+	if aborted {
+		arena.Devices.StopMotion("the match was aborted")
+	}
 
 	// A timer nobody stopped would otherwise never count the time it ran.
 	arena.stopRunningTimers()
@@ -339,4 +345,7 @@ func (arena *Arena) endMatch(aborted bool) {
 	}
 	arena.Bus.Publish(eventType, map[string]any{"matchTime": arena.matchEndTimeSec})
 	arena.recordDeviceEvent(deviceEvent)
+	if arena.rehearsing && !aborted {
+		arena.noteRehearsal()
+	}
 }

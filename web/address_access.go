@@ -16,6 +16,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -110,6 +111,10 @@ func isLoopback(address string) bool {
 // addressGuard turns blocked addresses away and notes who asks for pages.
 func (web *Web) addressGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			// iOS keeps an answer that may be kept in a file of the app, together with the request and its token.
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		address := clientAddress(r)
 		if isLoopback(address) {
 			next.ServeHTTP(w, r)
@@ -120,7 +125,9 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 		if granted {
 			who = grant.Name
 		}
-		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") {
+		// Field devices and the cameras' computer ask all the time, and are listed on their own.
+		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") &&
+			!(r.UserAgent() == cameraUserAgent && slices.Contains(cameraPaths, r.URL.Path)) {
 			web.access.note(address, who, r.URL.Path, time.Now())
 		}
 		if granted && grant.Access == AddressBlocked {
@@ -197,6 +204,7 @@ func (web *Web) addressAccessPutHandler(w http.ResponseWriter, r *http.Request) 
 	web.access.mutex.Lock()
 	web.access.grants = grants
 	web.access.mutex.Unlock()
+	web.recheckConnections()
 	web.addressAccessGetHandler(w, r)
 }
 
@@ -205,6 +213,7 @@ type fieldClient struct {
 	DriverStations []driverStationClient `json:"driverStations"`
 	Devices        []deviceClient        `json:"devices"`
 	Web            []webClient           `json:"web"`
+	Cameras        camerasView           `json:"cameras"`
 }
 
 type driverStationClient struct {
@@ -259,5 +268,6 @@ func (web *Web) fieldClientsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, clients.Web = web.access.list()
+	clients.Cameras = web.cameras.view(clientAddress(r))
 	writeJson(w, http.StatusOK, clients)
 }

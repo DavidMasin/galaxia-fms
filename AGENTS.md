@@ -12,16 +12,24 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `games/` | Example game definitions (`<id>/game.yaml`, `<id>/tests.yaml`), embedded in the binary |
 | `bus/` | The internal event bus |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
+| `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |
 | `model/` | Stored records (BoltDB) |
 | `tournament/`, `playoff/` | Schedules, rankings, brackets |
 | `partner/`, `network/`, `plc/` | The Blue Alliance, Nexus, access point and switch, PLC |
 | `web/`, `templates/`, `static/` | HTTP handlers, pages, browser code |
 | `cmd/galaxia-field/`, `fieldctl/` | The field app: field modes (radio firmware, switch VLANs, addresses), automation recipes |
+| `look/` | The colours, sizes and font that the field, driver station, camera and stream programs' pages share |
 | `desktop/`, `tools/winres/` | The apps' own windows on Windows (WebView2), and the icons and names in the .exe files |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
 | `cmd/galaxia-relay/` | A small relay for the field computer: lets the robot reach Tailscale, and only that, through its Wi-Fi |
+| `update/`, `cmd/galaxia-setup/`, `cmd/galaxia-sign/`, `tools/installer/` | Installing on Windows, the Update button, the way back, and signing releases ([docs/installing.md](docs/installing.md)) |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
+| `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
+| `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
+| `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
+| `field-devices/kits/`, `cmd/galaxia-device-setup` | Ready-made field devices: the catalog, their one ESP32 firmware, wiring, cases, and the program that loads and tries them. After a change to `firmware/` or `sdk/arduino/src`, run `firmware/build.py` |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
+| `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.
@@ -59,12 +67,23 @@ reasons. Don't use goimports.
 
 Browser code is plain JavaScript with jQuery and no build step. The UI, documentation and code are English only.
 
+Colours, type and sizes come from `static/css/tokens.css` (`--gx-*`); `static/css/galaxia.css` gives Bootstrap's
+classes the look. Use one `btn-primary` on a page, `btn-secondary` for the rest, `btn-outline-danger` to delete, and
+`btn-stop` (solid red) only to stop robots or a match. A state has a word beside its colour.
+
 ## Testing Guidelines
 Tests are Go `*_test.go` files co-located with packages. Use `go test ./...` for the full suite and
 `go test ./field -run TestName` to target specific areas. When adding new behavior, add or update tests in the same
 package and prefer table-driven tests for coverage. Tests that need a game load one of the examples from `games/`;
 use `ball-count` when a tiny game makes the test clearer. A rule that is easy to get wrong in a game belongs in that
 game's `tests.yaml`.
+
+`go run ./tools/rehearsal` plays an evening of matches on the real program with simulated devices, a moving part,
+automations, driver stations and people with the app, and lists what does not work. It takes two minutes, is part of
+`go test ./...`, and is not for the field's computer.
+
+The cameras page is also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
+`npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 
 ## Commit & Pull Request Guidelines
 Commit messages are short, imperative sentences (for example "Fix driver station TCP reads"), with a body when the

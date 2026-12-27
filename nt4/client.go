@@ -48,10 +48,19 @@ type Client struct {
 	syncedOnce  sync.Once
 	topics      map[int64]topic
 	subscribers []subscriber
+	announced   []func(Topic)
 	nextUid     int
 	err         error
 	done        chan struct{}
 	closeOnce   sync.Once
+}
+
+// Topic is what the server says about a topic when it announces it.
+type Topic struct {
+	Name string
+	Type string
+	// The unit that the robot program gave, if any.
+	Unit string
 }
 
 type topic struct {
@@ -214,15 +223,23 @@ func (client *Client) read() {
 
 func (client *Client) handleControl(m message) {
 	id, _ := m.Params["id"].(float64)
-	client.lock.Lock()
-	defer client.lock.Unlock()
 	switch m.Method {
 	case "announce":
 		name, _ := m.Params["name"].(string)
 		kind, _ := m.Params["type"].(string)
+		properties, _ := m.Params["properties"].(map[string]any)
+		unit, _ := properties["unit"].(string)
+		client.lock.Lock()
 		client.topics[int64(id)] = topic{name: name, kind: kind}
+		handlers := append([]func(Topic){}, client.announced...)
+		client.lock.Unlock()
+		for _, handle := range handlers {
+			handle(Topic{Name: name, Type: kind, Unit: unit})
+		}
 	case "unannounce":
+		client.lock.Lock()
 		delete(client.topics, int64(id))
+		client.lock.Unlock()
 	}
 }
 
@@ -277,13 +294,37 @@ func (sub subscriber) matches(name string) bool {
 // Subscribe asks for every update of the named topics, or of every topic that starts with one of the names when
 // prefix is set. handle runs on the connection's reading goroutine, so it must not block.
 func (client *Client) Subscribe(names []string, prefix bool, handle func(Value)) error {
+	return client.subscribe(names, handle, map[string]any{"prefix": prefix, "all": true})
+}
+
+// SubscribeEvery asks for the newest value of each named topic, at most once in every period. It takes less of the
+// robot's network than Subscribe. handle runs on the connection's reading goroutine, so it must not block.
+func (client *Client) SubscribeEvery(names []string, period time.Duration, handle func(Value)) error {
+	return client.subscribe(names, handle, map[string]any{"periodic": period.Seconds()})
+}
+
+// Browse tells handle which topics the server has whose names start with prefix, now and as they come, without their
+// values. handle runs on the connection's reading goroutine, so it must not block.
+func (client *Client) Browse(prefix string, handle func(Topic)) error {
+	client.lock.Lock()
+	client.nextUid++
+	uid := client.nextUid
+	client.announced = append(client.announced, handle)
+	client.lock.Unlock()
+	return client.send("subscribe", map[string]any{
+		"topics": []string{prefix}, "subuid": uid, "options": map[string]any{"prefix": true, "topicsonly": true},
+	})
+}
+
+func (client *Client) subscribe(names []string, handle func(Value), options map[string]any) error {
+	prefix, _ := options["prefix"].(bool)
 	client.lock.Lock()
 	client.nextUid++
 	uid := client.nextUid
 	client.subscribers = append(client.subscribers, subscriber{names: names, prefix: prefix, handle: handle})
 	client.lock.Unlock()
 	return client.send("subscribe", map[string]any{
-		"topics": names, "subuid": uid, "options": map[string]any{"prefix": prefix, "all": true},
+		"topics": names, "subuid": uid, "options": options,
 	})
 }
 

@@ -16,6 +16,8 @@ SafetyStop stop = dev.safetyStop("stop", 25, INPUT_PULLUP, "E-stop");
 
 void setup() {
   Serial.begin(115200);
+  // With a second, normally open contact of the same button between GPIO 26 and ground, a crushed cable is a stop too:
+  // stop.alsoOpen(26);
   dev.wifi("field-devices", "wifi-password");
   dev.connect("10.0.100.5", "device-token");
 }

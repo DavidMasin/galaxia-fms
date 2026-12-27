@@ -10,7 +10,8 @@ html {
 }
 body {
   background-color: #000;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
 }
 
@@ -79,6 +80,7 @@ body[data-alliance=B] #teamBar {
   border: 0;
   border-radius: 3vh;
   font-family: inherit;
+  font-weight: inherit;
   font-size: 12vh;
   color: #fff;
   touch-action: manipulation;
@@ -156,7 +158,7 @@ body[data-authorized=false] #stopButtons button {
   border-radius: 2vh;
   background-color: rgba(0, 0, 0, 0.85);
   color: #fff;
-  font-family: sans-serif;
+  font-family: var(--gx-font);
   font-size: 3.5vh;
   text-align: center;
   pointer-events: none;

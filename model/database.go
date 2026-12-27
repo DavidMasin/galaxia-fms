@@ -21,17 +21,34 @@ const backupsDir = "db/backups"
 
 var BaseDir = "." // Mutable for testing
 
+// DataDir is where files are written that must outlive an update of the program: games, match logs, avatars and
+// backups. It is empty where the program and its data share one folder (BaseDir), as when Galaxia runs from its zip.
+var DataDir = ""
+
+// DataPath is a path below the data folder.
+func DataPath(elements ...string) string {
+	base := DataDir
+	if base == "" {
+		base = BaseDir
+	}
+	return filepath.Join(append([]string{base}, elements...)...)
+}
+
 type Database struct {
 	Path                 string
 	bolt                 *bbolt.DB
 	allianceTable        *table[Alliance]
 	apiTokenTable        *table[ApiToken]
+	auditEntryTable      *table[AuditEntry]
+	automationSetTable   *table[AutomationSet]
 	awardTable           *table[Award]
 	bindingSetTable      *table[BindingSet]
 	deviceTable          *table[Device]
 	eventSettingsTable   *table[EventSettings]
+	fieldInfoTable       *table[FieldInfo]
 	fieldProfileTable    *table[FieldProfile]
 	gameSnapshotTable    *table[GameSnapshot]
+	inviteTable          *table[Invite]
 	judgingSlotTable     *table[JudgingSlot]
 	lightingFixtureTable *table[LightingFixture]
 	lightingScenesTable  *table[LightingScenes]
@@ -68,6 +85,12 @@ func OpenDatabase(filename string) (*Database, error) {
 	if database.apiTokenTable, err = newTable[ApiToken](&database); err != nil {
 		return nil, err
 	}
+	if database.auditEntryTable, err = newTable[AuditEntry](&database); err != nil {
+		return nil, err
+	}
+	if database.automationSetTable, err = newTable[AutomationSet](&database); err != nil {
+		return nil, err
+	}
 	if database.awardTable, err = newTable[Award](&database); err != nil {
 		return nil, err
 	}
@@ -80,10 +103,16 @@ func OpenDatabase(filename string) (*Database, error) {
 	if database.eventSettingsTable, err = newTable[EventSettings](&database); err != nil {
 		return nil, err
 	}
+	if database.fieldInfoTable, err = newTable[FieldInfo](&database); err != nil {
+		return nil, err
+	}
 	if database.fieldProfileTable, err = newTable[FieldProfile](&database); err != nil {
 		return nil, err
 	}
 	if database.gameSnapshotTable, err = newTable[GameSnapshot](&database); err != nil {
+		return nil, err
+	}
+	if database.inviteTable, err = newTable[Invite](&database); err != nil {
 		return nil, err
 	}
 	if database.judgingSlotTable, err = newTable[JudgingSlot](&database); err != nil {
@@ -143,11 +172,11 @@ func (database *Database) Close() error {
 }
 
 // Creates a copy of the current database and saves it to the backups directory.
-func (database *Database) Backup(eventName, reason string) error {
-	backupsPath := filepath.Join(BaseDir, backupsDir)
+func (database *Database) Backup(eventName, reason string) (string, error) {
+	backupsPath := DataPath(backupsDir)
 	err := os.MkdirAll(backupsPath, 0755)
 	if err != nil {
-		return err
+		return "", err
 	}
 	filename := fmt.Sprintf(
 		"%s/%s_%s_%s.db",
@@ -159,15 +188,15 @@ func (database *Database) Backup(eventName, reason string) error {
 
 	dest, err := os.Create(filename)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	err = database.WriteBackup(dest)
 	closeErr := dest.Close()
 	if err != nil {
-		return err
+		return "", err
 	}
-	return closeErr
+	return filename, closeErr
 }
 
 // Takes a snapshot of Bolt database and writes it to the given writer.
@@ -178,4 +207,43 @@ func (database *Database) WriteBackup(writer io.Writer) error {
 			return err
 		},
 	)
+}
+
+// CarryAccountsTo copies what belongs to the field rather than to the event into another database, one that is about
+// to be restored: the field's id and name and its activity log always, and its accounts, sign-ins, invites and API
+// tokens if it has any accounts. A field without accounts takes those of the restored database.
+func (database *Database) CarryAccountsTo(other *Database) error {
+	if _, err := database.GetFieldInfo(); err != nil {
+		return err
+	}
+	users, err := database.GetAllUsers()
+	if err != nil {
+		return err
+	}
+	buckets := [][]byte{database.fieldInfoTable.bucketKey, database.auditEntryTable.bucketKey}
+	if len(users) > 0 {
+		buckets = append(buckets, database.userTable.bucketKey, database.userSessionTable.bucketKey,
+			database.inviteTable.bucketKey, database.apiTokenTable.bucketKey)
+	}
+	return database.bolt.View(func(from *bbolt.Tx) error {
+		return other.bolt.Update(func(to *bbolt.Tx) error {
+			for _, name := range buckets {
+				if err := to.DeleteBucket(name); err != nil {
+					return err
+				}
+				bucket, err := to.CreateBucket(name)
+				if err != nil {
+					return err
+				}
+				source := from.Bucket(name)
+				if err = bucket.SetSequence(source.Sequence()); err != nil {
+					return err
+				}
+				if err = source.ForEach(bucket.Put); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	})
 }

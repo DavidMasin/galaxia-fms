@@ -5,7 +5,7 @@ the queueing display, match logs and reports treat them the same.
 
 ## A fixed practice schedule
 
-**Setup > Match Scheduling > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
+**Setup > Match schedule > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
 Use it when you know who is coming and want everyone to get the same number of matches.
 
 ## The self-serve queue
@@ -15,7 +15,7 @@ For an open practice field, where teams turn up when they are ready:
 1. Teams join from a phone at `http://<field computer>/queue` (no login), or by scanning the QR code on the
    queueing display. They type their team number and, if they like, a note such as who is driving. A team can be in
    the line once. The page then shows the line and the practice matches still to play, with their own team marked.
-2. The operator opens **Run > Practice Queue**. It lists who is waiting, lets the operator add a team by hand, move
+2. The operator opens **Run > Practice queue**. It lists who is waiting, lets the operator add a team by hand, move
    teams up or down, or take them out, and has one button: **Make the next match from the front of the line**.
 3. That button takes the first teams in line (as many as the game has stations, or fewer if chosen) and makes the
    next practice match, alternating between the alliances: the first team to the first station of the first alliance,

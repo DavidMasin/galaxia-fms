@@ -40,3 +40,36 @@ cmd/galaxia-sc-setup/agent/galaxia-sc-agent
 # drive-from-home.cmd keeps these beside itself
 mock-systemcore/drive-from-home.team.txt
 mock-systemcore/tailscale_*.tgz
+
+/galaxia-device-setup
+
+# The field camera program, built into its folder.
+/field-devices/camera/galaxia-camera.exe
+/field-devices/camera/ffmpeg.exe
+/field-devices/camera/pi/galaxia-camera-arm*
+
+# What field-devices/follow downloads, and its settings.
+/field-devices/follow/__pycache__/
+/field-devices/follow/.venv/
+/field-devices/follow/models/
+/field-devices/follow/follow.json
+
+# The cameras page test in a browser.
+node_modules/
+/camera/browser/test-results/
+/cmd/galaxia-setup/payload/package.zip
+/firmware/
+
+# The certificate the field proves itself with to the app, and its private key, when it is not in the user's own folder.
+field-certificate.pem*
+
+# The API token Galaxia leaves for the field app, beside the database.
+field-app.token
+
+# Backups of a whole field, and the copies kept before a restore, which hold passwords.
+*.galaxia-field.json
+*-before-restore-*.yaml
+
+# The key releases are signed with. It belongs on its owner's computer only.
+/galaxia-sign
+*galaxia-signing-key*.json

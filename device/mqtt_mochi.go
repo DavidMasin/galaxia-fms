@@ -11,7 +11,9 @@ import (
 	"github.com/mochi-mqtt/server/v2/packets"
 	"log"
 	"log/slog"
+	"net"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,6 +28,62 @@ type mochiBroker struct {
 	server    *mqtt.Server
 	listeners []listeners.Listener
 	handler   brokerHandler
+	arrivals  mochiArrivals
+}
+
+// mochiArrivals counts connections in from the moment they are accepted. The library counts one only once its own
+// goroutine runs, which can be while Close is already waiting for the count to reach zero: a data race, and Close can
+// return with that connection still being served. Counting it earlier, and none once the broker closes, avoids both.
+type mochiArrivals struct {
+	mutex  sync.Mutex
+	closed bool
+}
+
+// admit counts a connection in, unless the broker is closing.
+func (arrivals *mochiArrivals) admit(connections *sync.WaitGroup) bool {
+	arrivals.mutex.Lock()
+	defer arrivals.mutex.Unlock()
+	if arrivals.closed {
+		return false
+	}
+	connections.Add(1)
+	return true
+}
+
+func (arrivals *mochiArrivals) close() {
+	arrivals.mutex.Lock()
+	defer arrivals.mutex.Unlock()
+	arrivals.closed = true
+}
+
+// countedListener is a listener whose connections go through mochiArrivals, and that closes without the library's hang.
+type countedListener struct {
+	listeners.Listener
+	broker *mochiBroker
+}
+
+func (listener countedListener) Serve(establish listeners.EstablishFn) {
+	connections := &listener.broker.server.Listeners.ClientsWg
+	listener.Listener.Serve(func(id string, conn net.Conn) error {
+		if !listener.broker.arrivals.admit(connections) {
+			return conn.Close()
+		}
+		defer connections.Done()
+		return establish(id, conn)
+	})
+}
+
+// Close closes the listener and disconnects its clients. It does not use the function the library gives for that: it
+// takes the lock of the list of clients twice, and hangs for good when a client leaves the list in between.
+func (listener countedListener) Close(listeners.CloseFn) {
+	server := listener.broker.server
+	listener.Listener.Close(func(id string) {
+		for _, client := range server.Clients.GetAll() {
+			if client.Net.Listener == id && !client.Closed() {
+				_ = server.DisconnectClient(client, packets.ErrServerShuttingDown)
+			}
+		}
+	})
 }
 
 // mochiConn is a client of the library. It is a comparable value, so that two of them are equal exactly when they
@@ -62,7 +120,7 @@ func startMochiBroker(config MqttConfig, handler brokerHandler) (broker, error) 
 		b.listeners = append(b.listeners, newWebsocketListener("ws", config.WSAddress))
 	}
 	for _, listener := range b.listeners {
-		if err := server.AddListener(listener); err != nil {
+		if err := server.AddListener(countedListener{listener, b}); err != nil {
 			_ = server.Close()
 			return nil, fmt.Errorf("cannot listen on %s for MQTT: %w", listener.Address(), err)
 		}
@@ -153,6 +211,7 @@ func (b *mochiBroker) resendRetained(client *mqtt.Client, subscription packets.S
 }
 
 func (b *mochiBroker) Close() {
+	b.arrivals.close()
 	_ = b.server.Close()
 }
 

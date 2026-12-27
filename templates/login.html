@@ -6,37 +6,29 @@ UI for authenticating with the server.
 */}}
 {{define "title"}}Log In{{end}}
 {{define "body"}}
-<div class="row justify-content-center">
-  <div class="col-lg-4">
-    {{if .ErrorMessage}}
-    <div class="alert alert-dismissible alert-danger">
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-      {{.ErrorMessage}}
-    </div>
-    {{end}}
-    <div class="card card-body bg-body-tertiary">
-      <form method="POST">
-        <legend>Log In</legend>
-        <div class="row mb-3">
-          <label class="col-lg-4 control-label">Username</label>
-          <div class="col-lg-8">
-            <input type="text" class="form-control" name="username" autofocus/>
-          </div>
-        </div>
-        <div class="row mb-3">
-          <label class="col-lg-4 control-label">Password</label>
-          <div class="col-lg-8">
-            <input type="password" class="form-control" name="password"/>
-          </div>
-        </div>
-        <div class="row justify-content-center">
-          <div class="col-lg-3">
-            <button type="submit" class="btn btn-primary">Log In</button>
-          </div>
-        </div>
-      </form>
-    </div>
+<div class="login-box">
+  <img src="/static/img/galaxia-mark.svg" alt="" width="72" height="72">
+  <h1>Log in</h1>
+  <p class="text-secondary">{{.EventSettings.Name}}</p>
+  {{if .ErrorMessage}}
+  <div class="alert alert-danger" role="alert">{{.ErrorMessage}}</div>
+  {{end}}
+  <form method="POST" class="card card-body text-start">
+    <label class="form-label" for="username">Username</label>
+    <input type="text" class="form-control form-control-lg mb-3" id="username" name="username" autocomplete="username"
+      autocapitalize="none" autofocus>
+    <label class="form-label" for="password">Password</label>
+    <input type="password" class="form-control form-control-lg mb-4" id="password" name="password"
+      autocomplete="current-password">
+    <button type="submit" class="btn btn-primary btn-lg w-100">Log in</button>
+  </form>
+  {{if .SecureAddress}}
+  <div class="small text-secondary mt-3">
+    <i class="bi bi-unlock"></i> On this page others on the same Wi-Fi may be able to read your password.
+    <a href="{{html .SecureAddress}}">Log in encrypted instead</a>. The browser warns that it does not know this
+    field's certificate, because only the field itself vouches for it; choose to go on.
   </div>
+  {{end}}
 </div>
 {{end}}
 {{define "script"}}

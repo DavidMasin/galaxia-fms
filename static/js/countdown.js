@@ -25,7 +25,7 @@ const GalaxiaCountdown = (function () {
   const RESOLVE_MS = 650;       // How long it takes to resolve into the match timer.
   const PARTICLES = 260;
   const GO_TEXT = "GO!";
-  const NUMERAL_FONT = "\"FuturaLTBold\", \"Futura\", \"Segoe UI\", \"Helvetica Neue\", Arial, sans-serif";
+  const NUMERAL_FONT = "\"Rubik\", \"Segoe UI\", \"Helvetica Neue\", Arial, sans-serif";
   // Sizes of the numerals, in units (hundredths of the shorter side of the container).
   const NUMERAL_SIZE = 40;
   const NUMERAL_PADDING = 10;   // Room around a numeral for its glow.
@@ -224,7 +224,7 @@ const GalaxiaCountdown = (function () {
     // The numerals are drawn in the page's own typeface, which has to have arrived before they can be.
     const that = this;
     const fontsLoaded = document.fonts && document.fonts.load ?
-      document.fonts.load("10px " + NUMERAL_FONT).catch(function () {
+      document.fonts.load("700 10px " + NUMERAL_FONT).catch(function () {
       }) : Promise.resolve();
     this.fontLoaded = fontsLoaded.then(function () {
       that.fontReady = true;
@@ -291,7 +291,7 @@ const GalaxiaCountdown = (function () {
     const ratio = this.pixelRatio;
     const size = NUMERAL_SIZE * unit;
     const padding = NUMERAL_PADDING * unit;
-    const font = size * ratio + "px " + NUMERAL_FONT;
+    const font = "700 " + size * ratio + "px " + NUMERAL_FONT;
 
     const measure = document.createElement("canvas").getContext("2d");
     measure.font = font;

@@ -104,8 +104,11 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 		Role     *model.Role         `json:"role"`
 		Team     *int                `json:"team"`
 		Extra    *[]model.Permission `json:"extra"`
-		Disabled *bool               `json:"disabled"`
-		Pending  *bool               `json:"pending"`
+		Withheld *[]model.Permission `json:"withheld"`
+		// Single permissions to give or take away, whatever the role says: {"robot": false}.
+		Permissions map[model.Permission]bool `json:"permissions"`
+		Disabled    *bool                     `json:"disabled"`
+		Pending     *bool                     `json:"pending"`
 	}
 	if !readApiJson(w, r, &request) {
 		return
@@ -122,6 +125,20 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if request.Extra != nil {
 		changed.Extra = *request.Extra
+	}
+	if request.Withheld != nil {
+		changed.Withheld = *request.Withheld
+	}
+	if changed.Role == model.RoleAdmin && request.Withheld == nil {
+		changed.Withheld = nil
+	}
+	for _, permission := range model.Permissions {
+		if allow, asked := request.Permissions[permission.Id]; asked {
+			if err := changed.SetPermission(permission.Id, allow); err != nil {
+				writeAccountError(w, err)
+				return
+			}
+		}
 	}
 	if request.Disabled != nil {
 		changed.Disabled = *request.Disabled
@@ -152,6 +169,7 @@ func describeAccountChange(before, after *model.User) string {
 	add(before.Role != after.Role, "role %s, was %s", after.Role, before.Role)
 	add(before.Team != after.Team, "team %d", after.Team)
 	add(fmt.Sprint(before.Extra) != fmt.Sprint(after.Extra), "extra permissions %v", after.Extra)
+	add(fmt.Sprint(before.Withheld) != fmt.Sprint(after.Withheld), "taken away %v", after.Withheld)
 	add(before.Pending && !after.Pending, "approved")
 	add(!before.Disabled && after.Disabled, "turned off")
 	add(before.Disabled && !after.Disabled, "turned on")

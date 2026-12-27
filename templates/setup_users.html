@@ -287,6 +287,7 @@ for programs, and who did what.
           <legend class="form-label small">May also, whatever the role</legend>
           <div class="row">
             {{range $permission := $.Permissions}}
+            {{if or $permission.Id.Asked ($user.HasExtra $permission.Id)}}
             <div class="col-sm-6 col-lg-4">
               <div class="form-check">
                 <input class="form-check-input" type="checkbox" name="extra" value="{{$permission.Id}}"
@@ -295,7 +296,12 @@ for programs, and who did what.
               </div>
             </div>
             {{end}}
+            {{end}}
           </div>
+          <p class="form-text mb-0">
+            {{if $user.Withheld}}Something of the role was taken away from this account.{{end}}
+            <a href="/setup/access">Who can reach what</a> takes single things away, and has the devices too.
+          </p>
         </fieldset>
         <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
           <div class="form-check form-switch">

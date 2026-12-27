@@ -3796,3 +3796,14 @@ any other website, open on a computer the FMS lets in without a sign-in, could p
 
 **Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
 **Checked** by tests of every such route. **Not checked:** the real field.
+
+## 2026-12-27, night: Who can reach what
+
+David wants it to be easy to say who can have access to what, also between computers. Setup, "Who can reach what" has every
+person, computer, phone and device with what each reaches, and changes it with a press. How it works: `docs/access.md`.
+
+**Decided:** no new store: people stay accounts, devices stay the field app's rules, and the rules there are taken over.
+Single permissions can be taken from an account, but never watching or stopping. Being an admin or changing the field's
+mode without signing in is not newly given to a device. What cannot be blocked is called "Not blocked".
+**Checked** in a browser at computer and phone width against the simulated field, with a played guard.
+**Not checked:** the real field, its switch and its computers.

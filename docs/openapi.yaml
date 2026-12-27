@@ -1935,6 +1935,70 @@ paths:
                   devices: {type: array, items: {$ref: "#/components/schemas/SignedInDevice"}}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/access:
+    get:
+      summary: Who can reach what
+      description: >
+        Every person, computer, phone and device, and what each can reach. This and what is below it needs the accounts
+        permission. Changes to a person go through /accounts/{id}.
+      responses:
+        "200": {$ref: "#/components/responses/Access"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /api/v1/access/devices/{mac}:
+    parameters:
+      - {name: mac, in: path, required: true, schema: {type: string}, description: The device's MAC address}
+    patch:
+      summary: Change what a device can reach
+      description: What is not sent stays as it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                things:
+                  type: object
+                  additionalProperties: {type: string}
+                  description: A choice for each thing to change, from the thing's choices
+                computersFrom:
+                  type: array
+                  items: {type: string}
+                  description: The MAC addresses that may open this computer, when "computers" is "chosen"
+                preset: {type: string, description: A set of choices in place of what the device has}
+                skipsSignIn: {type: boolean, description: Never ask it to sign in on the Wi-Fi}
+                signOut: {type: boolean}
+      responses:
+        "200": {$ref: "#/components/responses/Access"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/access/asking/{key}:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Let a computer be guarded, or stop guarding it
+      description: >
+        A computer with galaxia-guard asks once; the code in the answer of /access must be the one on its screen.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [letIn]
+              properties:
+                letIn: {type: boolean}
+      responses:
+        "200": {$ref: "#/components/responses/Access"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
   /api/v1/auth/web-session:
     post:
       summary: An address that opens one of the FMS pages signed in
@@ -2023,6 +2087,13 @@ paths:
                 role: {$ref: "#/components/schemas/Role"}
                 team: {type: integer, description: Needed for the team role}
                 extra: {$ref: "#/components/schemas/Permissions"}
+                withheld: {$ref: "#/components/schemas/Permissions"}
+                permissions:
+                  type: object
+                  additionalProperties: {type: boolean}
+                  description: >
+                    Single permissions to give or take away, whatever the role says, such as {"robot": false}. An
+                    account always keeps view, stop and stop_own if its role has them, and an admin has everything.
                 disabled: {type: boolean}
                 pending: {type: boolean, description: false approves the account}
       responses:
@@ -2932,6 +3003,11 @@ components:
       description: Comma-separated event type prefixes, such as "match,score.changed". Empty means every event.
       schema: {type: string}
   responses:
+    Access:
+      description: Everything as it is now
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Access"}
     Error:
       description: An error
       content:
@@ -2953,7 +3029,7 @@ components:
       description: What may be done; /roles describes each
     Account:
       type: object
-      required: [id, username, name, role, roleName, team, extra, permissions, disabled, pending, createdAt, lastSeenAt]
+      required: [id, username, name, role, roleName, team, extra, withheld, permissions, disabled, pending, createdAt, lastSeenAt]
       properties:
         id: {type: integer, description: 0 for the login of the admin password in the settings}
         username: {type: string}
@@ -2962,11 +3038,157 @@ components:
         roleName: {type: string}
         team: {type: integer, description: 0 for none}
         extra: {$ref: "#/components/schemas/Permissions"}
+        withheld:
+          type: array
+          items: {type: string}
+          description: Permissions of the role that this account does not get
         permissions: {$ref: "#/components/schemas/Permissions"}
         disabled: {type: boolean}
         pending: {type: boolean, description: Waits for an admin to approve it}
         createdAt: {type: [string, "null"], format: date-time}
         lastSeenAt: {type: [string, "null"], format: date-time}
+    Access:
+      type: object
+      required:
+        [signInRequired, openReading, address, columns, people, programs, notes, devicesError, network]
+      properties:
+        signInRequired: {type: boolean}
+        openReading: {type: boolean}
+        address: {type: string, description: Of whoever asks}
+        columns: {type: array, items: {$ref: "#/components/schemas/FieldRef"}, description: Permissions worth a column}
+        people:
+          type: array
+          items:
+            allOf:
+              - {$ref: "#/components/schemas/Account"}
+              - type: object
+                required: [rolePermissions, devices]
+                properties:
+                  rolePermissions: {$ref: "#/components/schemas/Permissions"}
+                  devices: {type: array, items: {type: string}, description: Signed in on}
+        programs:
+          type: array
+          description: API tokens
+          items:
+            type: object
+            required: [id, name, role, roleName, lastUsedAt]
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              role: {$ref: "#/components/schemas/Role"}
+              roleName: {type: string}
+              lastUsedAt: {type: [string, "null"], format: date-time}
+        notes:
+          type: array
+          description: What is worth a look
+          items:
+            type: object
+            required: [text, link]
+            properties:
+              text: {type: string}
+              link: {type: string, description: The page to change it on, or empty}
+        devicesError: {type: string, description: Why network is null}
+        network:
+          anyOf:
+            - {type: "null"}
+            - {$ref: "#/components/schemas/AccessNetwork"}
+    AccessNetwork:
+      type: object
+      required: [things, presets, devices, asking, signInPage, simulated, problems]
+      properties:
+        things:
+          type: array
+          items:
+            type: object
+            required: [id, name, choices]
+            properties:
+              id: {type: string, description: "galaxia, field, robot, cameras, share, internet or computers"}
+              name: {type: string}
+              choices:
+                type: array
+                description: Empty when it is not decided device by device
+                items:
+                  type: object
+                  required: [value, name, closes, old]
+                  properties:
+                    value: {type: string}
+                    name: {type: string}
+                    closes: {type: boolean, description: It keeps the device out}
+                    old: {type: boolean, description: Kept where it was chosen before and refused for others}
+        presets:
+          type: array
+          items:
+            type: object
+            required: [id, name, text, things, closes]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              text: {type: string}
+              things: {type: object, additionalProperties: {type: string}}
+              closes: {type: boolean}
+        devices: {type: array, items: {$ref: "#/components/schemas/AccessDevice"}}
+        asking:
+          type: array
+          description: Computers whose guard waits to be let in
+          items:
+            type: object
+            required: [key, name, mac, address, code]
+            properties:
+              key: {type: string}
+              name: {type: string}
+              mac: {type: string}
+              address: {type: string}
+              code: {type: string, description: Must be the one on that computer's screen}
+        signInPage: {type: boolean}
+        simulated: {type: boolean}
+        problems: {type: [array, "null"], items: {type: string}}
+    AccessDevice:
+      type: object
+      required: [mac, ip, name, kind, online, fixed, needed, reach, openedBy, keptOutBy]
+      properties:
+        mac: {type: string}
+        ip: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        detail: {type: string}
+        vendor: {type: string}
+        port: {type: integer}
+        wireless: {type: boolean}
+        online: {type: boolean}
+        person: {type: string, description: Who is signed in on it}
+        wifiOnly: {type: boolean}
+        changed: {type: boolean, description: It has choices of its own}
+        skipsSignIn: {type: boolean}
+        fixed: {type: string, description: Why nothing can be chosen about it, or empty}
+        needed: {type: string, description: Why it cannot be kept out of Galaxia and the field app, or empty}
+        reach:
+          type: array
+          items:
+            type: object
+            required: [thing, level, text, choice, fromPort, limit]
+            properties:
+              thing: {type: string}
+              level: {type: string, enum: ["yes", "no", "asks", "open"], description: open is not held back by anything}
+              text: {type: string}
+              choice: {type: string}
+              fromPort: {type: integer, description: The switch port whose rule decides it, or 0}
+              limit: {type: string, description: What it does not hold against}
+        openedBy:
+          description: Who may open this computer, and whether that holds
+          type: [object, "null"]
+          required: [computers, from, state, why, setup, guarded, asking, code, key, tried]
+          properties:
+            computers: {type: string, enum: ["", none, chosen]}
+            from: {type: array, items: {type: string}}
+            state: {type: string, enum: [enforced, waiting, not_possible]}
+            why: {type: string}
+            setup: {type: string}
+            guarded: {type: boolean}
+            asking: {type: boolean}
+            code: {type: string}
+            key: {type: string}
+            tried: {type: array, items: {type: object}}
+        keptOutBy: {type: array, items: {type: string}, description: The computers it cannot open}
     FieldRef:
       type: object
       required: [id, name]

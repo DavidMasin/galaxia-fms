@@ -1,3 +1,33 @@
+# Who can reach what
+
+Setup → **Who can reach what** (`/setup/access`) lists every person, computer, phone and device, and what each can
+reach. Press a line to change it; every change is saved at once, and "Who changed what" keeps it. It needs an account
+that manages accounts.
+
+![Who can reach what](images/access-page.png)
+
+There is one rule for each side, and the page puts them together:
+
+| | Decided by | Kept in |
+|---|---|---|
+| **People** | their account: the role, and single permissions added or taken away | Galaxia's database |
+| **Computers, phones, devices** | a rule for the device, and under it one for its switch port | the field app's profile, the same rules as on its Network tab |
+
+- A device has four quick choices (**As everybody**, **Trusted computer**, **Internet only**, **Keep out**) and one
+  choice for each thing below them.
+- **Asks who they are** means that whoever uses it signs in, and their account decides. That is the safe choice: a
+  device is only known by its MAC address, which another one can copy. So being an admin, or changing the field's mode,
+  without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.
+- **Opened by** is which other computers may open this one. The switch cannot keep two computers on one network apart,
+  so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
+  code to compare. Until it runs, the page says that everybody still can.
+- Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
+  enforce is listed [below](#what-it-enforces-and-what-it-cannot).
+- It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the
+  cameras, and the device you are using. Stopping a robot can never be taken from a role that has it.
+
+The page is `web/setup_access.go` over `GET /api/v1/access`; the devices come from `fieldctl/accessoverview.go`.
+
 # Signing in on the field network
 
 People join the field devices' Wi-Fi, sign in with their account of this field, and their account decides what their

@@ -71,6 +71,7 @@ func Collect(
 		}
 		contents.Accounts.Users = append(contents.Accounts.Users, Account{
 			Username: user.Username, Name: user.Name, Role: user.Role, Team: user.Team, Extra: user.Extra,
+			Withheld: user.Withheld,
 			Disabled: user.Disabled, Pending: user.Pending, CreatedAt: user.CreatedAt,
 		})
 		if user.PasswordHash != "" {

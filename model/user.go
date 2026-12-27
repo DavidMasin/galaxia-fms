@@ -61,6 +61,7 @@ type User struct {
 	Name         string       // What people call the person or team; the username if empty.
 	Team         int          // The team of a team account, whose robot it may reach and stop.
 	Extra        []Permission // Permissions on top of the role's.
+	Withheld     []Permission // Permissions of the role that this account does not get.
 	Disabled     bool         // Cannot sign in.
 	Pending      bool         // Asked for on a phone, and cannot sign in until an admin approves it.
 	LastSeenAt   time.Time
@@ -83,7 +84,8 @@ func (user *User) Active() bool {
 func (user *User) Permissions() []Permission {
 	var permissions []Permission
 	for _, permission := range Permissions {
-		if user.Role.Can(permission.Id) || slices.Contains(user.Extra, permission.Id) {
+		if (user.Role.Can(permission.Id) || slices.Contains(user.Extra, permission.Id)) &&
+			!(user.Role != RoleAdmin && slices.Contains(user.Withheld, permission.Id)) {
 			permissions = append(permissions, permission.Id)
 		}
 	}
@@ -93,6 +95,50 @@ func (user *User) Permissions() []Permission {
 // HasExtra reports whether the account was given the permission on top of its role.
 func (user *User) HasExtra(permission Permission) bool {
 	return slices.Contains(user.Extra, permission)
+}
+
+// alwaysWithRole are the permissions no account can be without when its role has them: whoever sees something go wrong
+// must be able to stop a robot, and an account that may not even watch is one to turn off.
+var alwaysWithRole = []Permission{PermView, PermStop, PermStopOwn}
+
+// SetPermission gives the account one permission or takes it away, whatever its role says about it.
+func (user *User) SetPermission(permission Permission, allow bool) error {
+	switch {
+	case !permission.Valid():
+		return fmt.Errorf("%q is not a permission", permission)
+	case user.Role == RoleAdmin:
+		return fmt.Errorf("an admin can do everything: choose another role first")
+	}
+	without := func(list []Permission) []Permission {
+		return slices.DeleteFunc(slices.Clone(list), func(other Permission) bool { return other == permission })
+	}
+	extra, withheld := without(user.Extra), without(user.Withheld)
+	if allow && !user.Role.Can(permission) {
+		extra = append(extra, permission)
+	} else if !allow && user.Role.Can(permission) {
+		withheld = append(withheld, permission)
+	}
+	if err := CheckWithheld(user.Role, withheld); err != nil {
+		return err
+	}
+	user.Extra, user.Withheld = extra, withheld
+	return nil
+}
+
+// CheckWithheld refuses taking away what an account of the role has to keep.
+func CheckWithheld(role Role, withheld []Permission) error {
+	for _, permission := range withheld {
+		if !permission.Valid() {
+			return fmt.Errorf("%q is not a permission", permission)
+		}
+		if slices.Contains(alwaysWithRole, permission) {
+			return fmt.Errorf("an account always keeps %q if its role has it", permission)
+		}
+	}
+	if role == RoleAdmin && len(withheld) > 0 {
+		return fmt.Errorf("an admin can do everything: choose another role first")
+	}
+	return nil
 }
 
 // CheckAccess refuses a role, team and extra permissions that do not make sense together.
@@ -184,6 +230,9 @@ func (database *Database) AddUser(user *User) error {
 	if err := CheckAccess(user.Role, user.Team, user.Extra); err != nil {
 		return err
 	}
+	if err := CheckWithheld(user.Role, user.Withheld); err != nil {
+		return err
+	}
 	return database.userTable.create(user)
 }
 
@@ -221,6 +270,9 @@ func (database *Database) UpdateUser(user *User) error {
 		return err
 	}
 	if err := CheckAccess(user.Role, user.Team, user.Extra); err != nil {
+		return err
+	}
+	if err := CheckWithheld(user.Role, user.Withheld); err != nil {
 		return err
 	}
 	return database.userTable.update(user)

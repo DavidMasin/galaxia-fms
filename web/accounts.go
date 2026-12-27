@@ -315,6 +315,9 @@ func (web *Web) changeUser(user *model.User, changed *model.User) error {
 	if err := model.CheckAccess(changed.Role, changed.Team, changed.Extra); err != nil {
 		return err
 	}
+	if err := model.CheckWithheld(changed.Role, changed.Withheld); err != nil {
+		return err
+	}
 	if err := web.checkAdminRemainsAfter(user, changed); err != nil {
 		return err
 	}

@@ -1,0 +1,73 @@
+{{/*
+Who can reach what: every person, computer, phone and device, what each can reach, and changing it. Everything on it
+comes from /api/v1/access; setup_access.js draws it.
+*/}}
+{{define "title"}}Who can reach what{{end}}
+{{define "body"}}
+<link href="/static/css/setup_access.css" rel="stylesheet">
+<div id="accessPage">
+  <h3 class="mb-1">Who can reach what</h3>
+  <p class="text-secondary">
+    People get what their account allows, on every device. Computers and phones can have rules of their own on top.
+    Press a line to change it.
+  </p>
+  <div id="problem" class="alert alert-danger d-none" role="alert"></div>
+  <div id="notes"></div>
+
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <input type="search" id="search" class="form-control access-search" placeholder="Find a person or a device"
+      aria-label="Find a person or a device" autocomplete="off">
+    <select id="reaches" class="form-select w-auto" aria-label="Show only who reaches something">
+      <option value="">Everybody</option>
+    </select>
+  </div>
+
+  <section class="card card-body bg-body-tertiary mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="me-auto mb-0">People</h5>
+      <a href="/setup/users" class="btn btn-sm btn-secondary">Accounts and invites</a>
+    </div>
+    <p id="watching" class="small text-secondary"></p>
+    <div id="people"><p class="text-secondary mb-0">Reading&hellip;</p></div>
+  </section>
+
+  <section class="card card-body bg-body-tertiary mb-4">
+    <h5>Computers, phones and devices</h5>
+    <div id="networkProblem" class="alert alert-warning d-none" role="status"></div>
+    <div id="devices"><p class="text-secondary mb-0">Reading&hellip;</p></div>
+    <details id="awayPart" class="access-more d-none">
+      <summary>Not here now</summary>
+      <div id="away"></div>
+    </details>
+    <details id="fieldPart" class="access-more d-none">
+      <summary>The field's own equipment</summary>
+      <div id="fixed"></div>
+    </details>
+  </section>
+
+  <section class="card card-body bg-body-tertiary mb-4" id="programsPart">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="me-auto mb-0">Programs</h5>
+      <a href="/setup/users" class="btn btn-sm btn-secondary">API tokens</a>
+    </div>
+    <div id="programs"></div>
+  </section>
+
+  <details class="card card-body bg-body-tertiary mb-4" id="historyPart">
+    <summary>Who changed what</summary>
+    <div id="history" class="pt-3"></div>
+  </details>
+</div>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="panel" aria-labelledby="panelTitle">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title" id="panelTitle"></h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body" id="panelBody"></div>
+  <div class="access-said" id="said" role="status"></div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_access.js"></script>
+{{end}}

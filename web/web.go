@@ -48,6 +48,8 @@ type Web struct {
 	setupCode string
 	// One-time addresses that open a page signed in, by their ticket; see api_auth.go. Guarded by the arena's lock.
 	webTickets map[string]webTicket
+	// What the phones that joined the practice queue leave it with, by entry. Guarded by the arena's lock.
+	queueLeaveKeys map[int]string
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
 	// What the field proves itself with over HTTPS, set before the server starts; see https.go. Nil without HTTPS.
@@ -57,7 +59,7 @@ type Web struct {
 }
 
 func NewWeb(arena *field.Arena) *Web {
-	web := &Web{arena: arena, webTickets: map[string]webTicket{}}
+	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {
 		log.Fatalf("Failed to make a setup code: %v", err)
@@ -276,6 +278,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /practice/queue", web.practiceQueueGetHandler)
 	mux.HandleFunc("POST /practice/queue/add", web.practiceQueueAddPostHandler)
 	mux.HandleFunc("POST /practice/queue/make_match", web.practiceQueueMakeMatchPostHandler)
+	mux.HandleFunc("POST /practice/queue/options", web.practiceQueueOptionsPostHandler)
 	mux.HandleFunc("POST /practice/queue/{id}/{action}", web.practiceQueueEntryPostHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}", web.scoringPanelHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}/manifest", web.scoringPanelManifestHandler)
@@ -301,6 +304,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /reports/pdf/teams", web.teamsPdfReportHandler)
 	mux.HandleFunc("GET /queue", web.queueJoinPageHandler)
 	mux.HandleFunc("POST /queue/join", web.queueJoinPostHandler)
+	mux.HandleFunc("POST /queue/leave", web.queueLeavePostHandler)
 	mux.HandleFunc("GET /queue/state", web.queueStateHandler)
 	mux.HandleFunc("GET /queue/websocket", web.queueWebsocketHandler)
 	mux.HandleFunc("GET /setup/awards", web.awardsGetHandler)

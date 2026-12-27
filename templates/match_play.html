@@ -30,7 +30,17 @@ UI for controlling match play and viewing team connection and field status.
       <button type="button" id="abortMatch" class="btn btn-stop btn-match-play" onclick="abortMatch();" disabled>
         <i class="bi bi-octagon-fill"></i> Abort match</button>
     </div>
-    <div id="matchHint" class="match-hint"></div>
+    <div class="match-next">
+      <div id="matchHint" class="match-hint"></div>
+      <div class="match-next-actions">
+        <button type="button" id="bypassEmpty" class="btn btn-secondary d-none" onclick="bypassEmptyStations();"
+          title="The stations without a team take no part in this match">Bypass empty stations</button>
+        <button type="button" id="sameTeams" class="btn btn-secondary d-none" onclick="loadSameTeams();">
+          Same teams again</button>
+        <button type="button" id="commitAgain" class="btn btn-secondary d-none" onclick="confirmCommit(true);"
+          title="Commit and post this match, and load another with the same teams">Commit, same teams again</button>
+      </div>
+    </div>
     <div id="driverStationsInControl"
          class="alert alert-warning py-2{{if not .EventSettings.DriverStationsInControl}} d-none{{end}}">
       <strong>Driver stations are in control.</strong> Each Driver Station enables its own robot; the FMS's stops do
@@ -66,7 +76,7 @@ UI for controlling match play and viewing team connection and field status.
     </div>
     <div class="match-actions">
       <button type="button" id="substituteTeams" class="btn btn-secondary" onclick="substituteTeams();" disabled>
-        Substitute</button>
+        Set teams</button>
       <button type="button" id="showOverlay" class="btn btn-secondary" onclick="showOverlay();" disabled>
         Show overlay</button>
       <button type="button" id="signalVolunteers" class="btn btn-secondary" onclick="signalVolunteers();" disabled>
@@ -143,6 +153,7 @@ UI for controlling match play and viewing team connection and field status.
         <div class="d-flex align-items-center gap-2">
           <span class="badge badge-saved-match" id="savedMatchName">None</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="showResult(0);">Clear</button>
+          <a class="btn btn-secondary btn-sm d-none" id="editSavedMatch">Correct</a>
         </div>
       </section>
       <section class="card card-body">
@@ -171,6 +182,7 @@ UI for controlling match play and viewing team connection and field status.
   </div>
   <div id="matchListColumn"></div>
 </div>
+<div id="matchNotice" class="match-notice d-none" role="alert"></div>
 <div id="confirmCommitResults" class="modal" style="top: 20%;">
   <div class="modal-dialog">
     <div class="modal-content">
@@ -180,8 +192,8 @@ UI for controlling match play and viewing team connection and field status.
       </div>
       <div class="modal-body">
         <p id="confirmCommitReplay">This is a replay. Are you sure you want to overwrite the previous results?</p>
-        <p id="confirmCommitNotReady">Not all scoring sources are ready yet. Are you sure you want to
-          commit the results?</p>
+        <div id="confirmCommitNotReady">Commit and post anyway? Still waiting for:
+          <ul id="confirmCommitWaiting" class="mt-2 mb-0"></ul></div>
       </div>
       <div class="modal-footer">
         <form class="form-horizontal" action="/setup/teams/clear" method="POST">
@@ -222,7 +234,10 @@ UI for controlling match play and viewing team connection and field status.
 <script>
   // Whether a team stays on the access point after its station empties (a setting).
   const accessPointKeepsTeams = {{.EventSettings.ApKeepTeams}};
+  // Whether Galaxia sets up the access point for each match (a setting).
+  const accessPointManaged = {{.EventSettings.NetworkSecurityEnabled}};
 </script>
+<script src="/static/js/commit_check.js"></script>
 <script src="/static/js/match_play.js"></script>
 <script src="/static/js/field_notes.js"></script>
 <script src="/static/js/cameras.js"></script>
@@ -239,8 +254,7 @@ UI for controlling match play and viewing team connection and field status.
 {{define "matchPlayTeam"}}
 <div class="station-row" id="status{{.color}}{{.position}}">
   <div class="station-check" title="Pre-match check">{{.position}}</div>
-  <input type="number" class="team-number form-control num" aria-label="Team in station {{.color}}{{.position}}"
-    onchange="$('#substituteTeams').prop('disabled', false);">
+  <input type="number" class="team-number form-control num" aria-label="Team in station {{.color}}{{.position}}">
   <div class="ds-status" data-bs-toggle="tooltip" title="Bandwidth Consumed"></div>
   <div class="radio-status" data-bs-toggle="tooltip" title="AP SSID"></div>
   <div class="robot-status" data-bs-toggle="tooltip" title="Battery / Time Since Link Lost"></div>

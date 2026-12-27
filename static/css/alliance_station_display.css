@@ -160,6 +160,7 @@ body[data-position=middle] #inMatch #phaseName {
   font-weight: 400;
   font-size: 120px;
   color: #fff;
+  white-space: nowrap;
 }
 #preMatch .databar#disabled {
   font-family: var(--gx-font);
@@ -168,6 +169,25 @@ body[data-position=middle] #inMatch #phaseName {
 }
 #preMatch sub {
   font-size: 50px;
+}
+/* What the team still has to do before the match, at the top, over the number. */
+#stationNeeds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 2vh 2vw;
+  color: #000;
+  background-color: #ffc53d;
+  font-size: min(5vw, 12vh);
+  line-height: 1.15;
+  text-align: center;
+}
+#stationNeeds[data-ready=true] {
+  background-color: #3ecf8e;
+}
+#stationNeeds:empty, #match:not([data-state=PRE_MATCH]) #stationNeeds {
+  display: none;
 }
 #match[data-status=bypass] #disabled {
   display: block;

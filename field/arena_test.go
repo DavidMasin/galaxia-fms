@@ -67,7 +67,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	// Check robot state constraints.
 	err := arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "cannot start match: not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "cannot start match: stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	arena.AllianceStations["R2"].Bypass = true
@@ -76,7 +76,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	arena.AllianceStations["B2"].Bypass = true
 	err = arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "cannot start match: not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "cannot start match: stations without a team are not bypassed")
 	}
 	arena.AllianceStations["B3"].Bypass = true
 	assert.Nil(t, arena.checkCanStartMatch())
@@ -159,7 +159,7 @@ func TestMatchStartRobotLinkEnforcement(t *testing.T) {
 	assert.Nil(t, err)
 	err = arena.StartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	err = arena.StartMatch()
@@ -170,7 +170,7 @@ func TestMatchStartRobotLinkEnforcement(t *testing.T) {
 	arena.LoadMatch(new(model.Match))
 	err = arena.StartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	arena.AllianceStations["R2"].Bypass = true
@@ -289,7 +289,7 @@ func TestSubstituteTeam(t *testing.T) {
 	// Check that loading a nonexistent team fails.
 	err = arena.SubstituteTeams(101, 102, 103, 104, 105, 108)
 	if assert.NotNil(t, err) {
-		assert.Equal(t, err.Error(), "Team 108 is not present at the event.")
+		assert.Equal(t, err.Error(), "Team 108 is not in the team list.")
 	}
 }
 

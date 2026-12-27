@@ -173,6 +173,14 @@ func (web *Web) scoringPanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 				}
 				web.arena.ScoringPanelRegistry.SetScoreCommitted(position, ws)
 				web.arena.ScoringStatusNotifier.Notify()
+			case "uncommitMatch":
+				// Pressed too early: the panel can score again until the match is committed for good.
+				if web.arena.MatchState != field.PostMatch {
+					writeWebsocketError(ws, "The match has been committed already.")
+					return
+				}
+				web.arena.ScoringPanelRegistry.ClearScoreCommitted(position, ws)
+				web.arena.ScoringStatusNotifier.Notify()
 			case "score", "undo":
 				if err = web.handleScoreCommand(command, data, source); err != nil {
 					writeWebsocketError(ws, err.Error())

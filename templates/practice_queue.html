@@ -16,7 +16,7 @@ match from the front of the line.
         <div class="col-auto">
           <select id="teamCount" class="form-select">
             {{range $i := seq .MatchSize}}
-            <option value="{{$i}}"{{if eq $i $.MatchSize}} selected{{end}}>{{$i}}</option>
+            <option value="{{$i}}">{{$i}}</option>
             {{end}}
           </select>
         </div>
@@ -27,7 +27,17 @@ match from the front of the line.
           </div>
         </div>
       </div>
-      <button id="makeMatch" class="btn btn-success w-100">Make the next match from the front of the line</button>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="autoLoad">
+        <label class="form-check-label" for="autoLoad">Load the next match by itself</label>
+        <div class="text-body-secondary small">
+          When a match is posted and no practice match is waiting, the front of the line comes on the field. On an empty
+          field, a match is loaded as soon as enough teams for it are in line, also when they join from a phone, whether or
+          not they are in the team list. Loading sets up the access point and the switch, as it always does. Starting
+          the match stays a press on Match Play.
+        </div>
+      </div>
+      <button id="makeMatch" class="btn btn-primary w-100">Make the next match from the front of the line</button>
       <div id="makeMessage" class="mt-2"></div>
       <p class="text-body-secondary small mt-2 mb-0">
         The match is added after the practice schedule. If only the test match is on the field it is loaded at once;
@@ -64,7 +74,7 @@ match from the front of the line.
           <input type="text" class="form-control" name="note" maxlength="40" placeholder="Note (optional)"/>
         </div>
         <div class="col-3">
-          <button type="submit" class="btn btn-primary w-100">Add to line</button>
+          <button type="submit" class="btn btn-secondary w-100">Add to line</button>
         </div>
       </form>
       <div id="queueMessage"></div>

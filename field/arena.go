@@ -22,6 +22,7 @@ import (
 	"log"
 	"net"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,6 +142,7 @@ type Arena struct {
 	matchStopTime                     time.Time
 	breakDescription                  string
 	breakNextMatchName                string
+	lastPlayed                        *playedMatch
 	preloadedTeams                    *[6]*model.Team
 	DriverStationUdpSocket            *net.UDPConn
 	Devices                           *device.Manager               // Field devices: registry, bindings, safety.
@@ -580,6 +582,13 @@ func (arena *Arena) LoadNextMatch(startScheduledBreak bool) error {
 		return err
 	}
 	if nextMatch == nil {
+		if canPlayAgain(arena.CurrentMatch.Type) {
+			if loaded, err := arena.loadMatchFromQueue(); loaded {
+				return err
+			} else if err != nil {
+				log.Printf("Failed to make a match from the practice queue: %v", err)
+			}
+		}
 		return arena.LoadTestMatch()
 	}
 	err = arena.LoadMatch(nextMatch)
@@ -617,6 +626,15 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 
 	if err := arena.validateTeams(red1, red2, red3, blue1, blue2, blue3); err != nil {
 		return err
+	}
+	// A station that was bypassed for being empty is not left bypassed when a team is put there before a match: its
+	// robot would stand still for no reason anybody sees.
+	if arena.MatchState == PreMatch && !arena.Rehearsing() {
+		for i, team := range [6]int{red1, red2, red3, blue1, blue2, blue3} {
+			if station := arena.AllianceStations[accessPointStationIds[i]]; station.Team == nil && team != 0 {
+				station.Bypass = false
+			}
+		}
 	}
 	if err := arena.assignTeam(red1, "R1"); err != nil {
 		return err
@@ -699,6 +717,7 @@ func (arena *Arena) StartMatch() error {
 // openMatchRecords does the bookkeeping of a match that has just started. It runs in the pass of the arena loop that
 // starts the match, after the robots have been enabled, so that none of it delays them.
 func (arena *Arena) openMatchRecords() {
+	arena.rememberPlayedMatch()
 	arena.recordBypassedStations()
 	arena.resetBandwidthRecords()
 	arena.updateCycleTime(arena.CurrentMatch.StartedAt)
@@ -1115,8 +1134,9 @@ func (arena *Arena) Run() {
 
 // Checks that the given teams are present in the database, allowing team ID 0 which indicates an empty spot.
 func (arena *Arena) validateTeams(teamIds ...int) error {
+	var missing []int
 	for _, teamId := range teamIds {
-		if teamId == 0 {
+		if teamId == 0 || slices.Contains(missing, teamId) {
 			continue
 		}
 		team, err := arena.Database.GetTeamById(teamId)
@@ -1124,8 +1144,11 @@ func (arena *Arena) validateTeams(teamIds ...int) error {
 			return err
 		}
 		if team == nil {
-			return fmt.Errorf("Team %d is not present at the event.", teamId)
+			missing = append(missing, teamId)
 		}
+	}
+	if len(missing) > 0 {
+		return &TeamsNotListedError{Teams: missing}
 	}
 	return nil
 }
@@ -1424,7 +1447,7 @@ func (arena *Arena) checkAllianceStationsReady(stations ...string) error {
 }
 
 func (arena *Arena) getAllianceStationStartConditions(stations ...string) []string {
-	var eStoppedStations, aStopNotResetStations, disconnectedStations []string
+	var eStoppedStations, aStopNotResetStations, disconnectedStations, emptyStations []string
 	for _, station := range stations {
 		allianceStation := arena.AllianceStations[station]
 		if allianceStation.EStop {
@@ -1434,7 +1457,11 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 			aStopNotResetStations = append(aStopNotResetStations, station)
 		}
 		if !allianceStation.Bypass && !arena.robotConnected(allianceStation) {
-			disconnectedStations = append(disconnectedStations, station)
+			if allianceStation.Team == nil {
+				emptyStations = append(emptyStations, station)
+			} else {
+				disconnectedStations = append(disconnectedStations, arena.describeMissingRobot(station))
+			}
 		}
 	}
 
@@ -1463,7 +1490,25 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 			),
 		)
 	}
+	if len(emptyStations) > 0 {
+		conditions = append(
+			conditions,
+			fmt.Sprintf("stations without a team are not bypassed (%s)", strings.Join(emptyStations, ", ")),
+		)
+	}
 	return conditions
+}
+
+// describeMissingRobot says which team's robot is not there and the first thing it lacks, such as "5987 in R1: driver
+// station not connected".
+func (arena *Arena) describeMissingRobot(stationId string) string {
+	text := fmt.Sprintf("%d in %s", arena.AllianceStations[stationId].Team.Id, stationId)
+	for _, item := range arena.stationCheck(stationId).Items {
+		if !item.Ok {
+			return fmt.Sprintf("%s: %s %s", text, strings.ToLower(item.Name), item.Detail)
+		}
+	}
+	return text
 }
 
 // robotConnected says whether a station's robot is there for a match. With the driver stations in control Galaxia

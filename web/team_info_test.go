@@ -108,6 +108,34 @@ func TestAddTeamsWithSlowInternet(t *testing.T) {
 	assert.Nil(t, team)
 }
 
+// A refresh without internet answers at once, and is carried out when there is internet again.
+func TestRefreshTeamsWithoutInternet(t *testing.T) {
+	web := setupTestWeb(t)
+	var online atomic.Bool
+	startFakeTba(t, web, &online)
+	for _, id := range []int{254, 1114} {
+		team := model.Team{Id: id, Nickname: "Old", RobotName: "Ours", WpaKey: "12345678"}
+		assert.Nil(t, web.arena.Database.CreateTeam(&team))
+	}
+
+	recorder := web.getHttpResponse("/setup/teams/refresh")
+	assert.Equal(t, 303, recorder.Code)
+	assert.Eventually(
+		t, locked(web, func() bool { return web.teamInfo.lastError != "" }), 5*time.Second, time.Millisecond,
+	)
+	assert.Contains(t, web.getHttpResponse("/setup/teams").Body.String(), "can't be reached")
+	recorder = web.postHttpResponse("/setup/teams/1114/edit", "nickname=Typed")
+	assert.Equal(t, 303, recorder.Code)
+
+	online.Store(true)
+	retryTeamInfo(t, web)
+	waitForTeamInfo(t, web)
+	team, _ := web.arena.Database.GetTeamById(254)
+	assert.Equal(t, [3]string{"Nickname 254", "Ours", "12345678"}, [3]string{team.Nickname, team.RobotName, team.WpaKey})
+	team, _ = web.arena.Database.GetTeamById(1114)
+	assert.Equal(t, "Typed", team.Nickname)
+}
+
 func TestFetchMissingTeamInfo(t *testing.T) {
 	web := setupTestWeb(t)
 	var online atomic.Bool

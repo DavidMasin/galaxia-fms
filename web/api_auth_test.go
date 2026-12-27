@@ -446,7 +446,7 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 		"GET /api/v1/device-firmware/{file}",
 		// What the displays show, open since before there were logins.
 		"GET /api/alliances", "GET /api/arena/websocket", "GET /api/bracket/svg", "GET /api/matches/{type}",
-		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar", "GET /setup/teams/progress",
+		"GET /api/rankings", "GET /api/sponsor_slides", "GET /api/teams/{teamId}/avatar",
 		// How somebody comes in; /api/v1/auth/login says 401 to an empty one.
 		"POST /login", "POST /api/v1/auth/setup", "POST /api/v1/auth/invite",
 		"POST /api/v1/auth/join", "POST /api/v1/auth/request",

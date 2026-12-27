@@ -172,6 +172,8 @@ type Controller struct {
 	Access *LoginAccess
 	// The computers that keep others out; see computers.go.
 	guards computerGuards
+	// The driver station apps with a key; see driverstations.go.
+	stations driverStations
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {

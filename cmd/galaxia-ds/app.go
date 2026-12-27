@@ -51,6 +51,7 @@ type app struct {
 	// When the field app last answered, for the update's question whether a match may be running.
 	lastFound time.Time
 	updater   *update.Updater
+	key       stationKey
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -89,6 +90,7 @@ func (a *app) run(ctx context.Context) {
 		})
 	}()
 	go a.panel.Run(ctx, a.joinField)
+	go a.runKey(ctx)
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -225,6 +227,14 @@ func localNetworks() []*net.IPNet {
 	return networks
 }
 
+// refusal is the field app's answer when it does not do what it was asked.
+type refusal struct {
+	status  int
+	message string
+}
+
+func (refused *refusal) Error() string { return refused.message }
+
 func (a *app) fieldRequest(ctx context.Context, method, path string, body any, result any) error {
 	return a.fieldRequestAt(ctx, a.fieldAddress(), method, path, body, result)
 }
@@ -233,12 +243,11 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 	if address == "" {
 		return errNoField
 	}
-	var reader io.Reader
+	var sent []byte
 	if body != nil {
-		data, _ := json.Marshal(body)
-		reader = bytes.NewReader(data)
+		sent, _ = json.Marshal(body)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, "http://"+address+path, reader)
+	request, err := http.NewRequestWithContext(ctx, method, "http://"+address+path, bytes.NewReader(sent))
 	if err != nil {
 		return err
 	}
@@ -248,6 +257,9 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 	a.mutex.Unlock()
 	if key != "" {
 		request.Header.Set("X-Field-Key", key)
+	}
+	if method != http.MethodGet {
+		a.sign(request, address, path, sent)
 	}
 	response, err := a.client.Do(request)
 	if err != nil {
@@ -260,7 +272,7 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 			Error string `json:"error"`
 		}
 		_ = json.Unmarshal(data, &problem)
-		return fmt.Errorf("%s", nonEmpty(problem.Error, response.Status))
+		return &refusal{response.StatusCode, nonEmpty(problem.Error, response.Status)}
 	}
 	if result != nil {
 		if err := json.Unmarshal(data, result); err != nil {
@@ -620,6 +632,7 @@ type appState struct {
 	Message   string                 `json:"message"`
 	Supported bool                   `json:"supported"`
 	Fields    []fieldctl.Beacon      `json:"fields"`
+	Key       keyView                `json:"key"`
 }
 
 type programView struct {
@@ -647,7 +660,7 @@ func (a *app) state() appState {
 	return appState{
 		Settings: a.settings, Monitors: monitors, Chosen: chosen.Id, Preview: dsctl.ComputeLayout(chosen, options),
 		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: strings.TrimSpace(a.conflict + " " + a.message),
-		Supported: dsctl.Supported, Fields: fields,
+		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(),
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},
 			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
@@ -780,7 +793,7 @@ func (a *app) routes() http.Handler {
 		var body any
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
 		var result any
-		if err := a.fieldRequest(r.Context(), http.MethodPost, "/api/"+action, body, &result); err != nil {
+		if err := a.changeField(r.Context(), "/api/"+action, body, &result); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
 			return
 		}

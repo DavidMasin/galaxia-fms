@@ -34,3 +34,6 @@ const Supported = false
 
 // ShowError has no dialog away from Windows; the log has the message.
 func ShowError(title, message string) {}
+
+// Ask has no dialog away from Windows either.
+func Ask(title, message string) bool { return false }

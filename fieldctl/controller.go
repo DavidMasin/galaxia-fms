@@ -67,8 +67,10 @@ type FieldState struct {
 	// Each station's driver station and robot link, from Galaxia, while it runs.
 	Health    []StationHealth `json:"health,omitempty"`
 	Simulated bool            `json:"simulated"`
-	Checked   time.Time       `json:"checked"`
-	Stations  []string        `json:"stations"`
+	// Version is the installed version of this app, for the driver station app to compare with its own.
+	Version  string    `json:"version,omitempty"`
+	Checked  time.Time `json:"checked"`
+	Stations []string  `json:"stations"`
 	// The switch port each station's driver station computer plugs into, by role (red1..blue3), so the driver
 	// station app can say where its cable goes.
 	StationPorts map[string]int `json:"stationPorts,omitempty"`

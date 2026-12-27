@@ -226,6 +226,9 @@ func isGalaxiaAnswer(response *http.Response) bool {
 func (real *RealHardware) StartFms(ctx context.Context) error {
 	galaxia, other := probeFms(ctx, real.Profile.Fms.Url)
 	if galaxia {
+		if folder := real.Profile.StrangeFms(); folder != "" {
+			return strangeFmsError(folder)
+		}
 		return nil
 	}
 	if other {

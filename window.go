@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/field"
+	"github.com/DavidMasin/galaxia-fms/update"
+	bbolterrors "go.etcd.io/bbolt/errors"
 	"io"
 	"log"
 	"net"
@@ -25,6 +28,15 @@ func prepareWindow(port int, dbPath string) bool {
 		return true
 	}
 	if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port)); err != nil {
+		if installation, _ := update.Find(); installation != nil {
+			if stranger := installation.Stranger("fms"); stranger != nil {
+				// Its window would pass for this one's, with the teams and matches of another folder.
+				desktop.Say(windowTitle, "A Galaxia FMS that was copied by hand runs from\n"+stranger.Folder+
+					"\n\nIt has the matches of that folder, not the installed ones. When no match is running, close "+
+					"its window and start Galaxia FMS again.")
+				return false
+			}
+		}
 		if desktop.ShowExisting(windowTitle) {
 			return false
 		}
@@ -71,4 +83,31 @@ func closeQuestion(state field.MatchState) string {
 		question = "A match is running. Closing Galaxia FMS now stops it.\n\n" + question
 	}
 	return question
+}
+
+// sayCannotStart tells, for a start by double-click whose log nobody sees, why the event did not open and what to do.
+func sayCannotStart(dbPath string, err error) {
+	desktop.Say(windowTitle, cannotStart(dbPath, err))
+}
+
+func cannotStart(dbPath string, err error) string {
+	if path, absErr := filepath.Abs(dbPath); absErr == nil {
+		dbPath = path
+	}
+	text := "Galaxia FMS cannot start:\n" + err.Error() + "\n\nThe event is in " + dbPath + "\n\n"
+	if errors.Is(err, bbolterrors.ErrTimeout) {
+		return text + "Another program uses it. Is Galaxia FMS running already?"
+	}
+	var copies string
+	for _, name := range []string{filepath.Join("db", "backups"), "before updates"} {
+		folder := filepath.Join(filepath.Dir(dbPath), name)
+		if entries, readErr := os.ReadDir(folder); readErr == nil && len(entries) > 0 {
+			copies += "\n" + folder
+		}
+	}
+	if copies == "" {
+		return text + "If that file is damaged: rename it, do not delete it. Galaxia FMS then starts with an empty event."
+	}
+	return text + "If that file is damaged: rename it, do not delete it, and put the newest earlier one in its place with " +
+		"the name " + filepath.Base(dbPath) + ". Earlier ones are in:" + copies
 }

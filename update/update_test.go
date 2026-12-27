@@ -291,7 +291,7 @@ func TestUpdaterKeepsToTheMatch(t *testing.T) {
 	assert.NoError(t, updater.Check(t.Context()))
 	assert.ErrorContains(t, updater.Install(t.Context()), "a match is running")
 	assert.Empty(t, updater.Status().Phase)
-	assert.ErrorContains(t, updater.Back(t.Context()), "no earlier version")
+	assert.ErrorContains(t, updater.Back(t.Context(), false), "no earlier version")
 
 	<-match
 	match <- nil
@@ -333,7 +333,7 @@ func TestNotInstalled(t *testing.T) {
 	assert.False(t, updater.Status().Installed)
 	assert.ErrorIs(t, updater.Check(t.Context()), errNotInstalled)
 	assert.ErrorIs(t, updater.Install(t.Context()), errNotInstalled)
-	assert.ErrorIs(t, updater.Back(t.Context()), errNotInstalled)
+	assert.ErrorIs(t, updater.Back(t.Context(), false), errNotInstalled)
 }
 
 func TestSwitchWithoutPrograms(t *testing.T) {
@@ -396,4 +396,152 @@ func TestSigningKeysRead(t *testing.T) {
 		}
 	}
 	assert.Len(t, SigningKeys(), lines)
+}
+
+// files sets the data folder's files, and data reads one.
+func files(t *testing.T, installation *Installation, content string) {
+	for _, name := range []string{"event.db", "galaxia-field.yaml"} {
+		require.NoError(t, os.WriteFile(filepath.Join(installation.Data, name), []byte(content), 0o644))
+	}
+}
+
+func data(t *testing.T, installation *Installation) string {
+	event, err := os.ReadFile(filepath.Join(installation.Data, "event.db"))
+	require.NoError(t, err)
+	settings, err := os.ReadFile(filepath.Join(installation.Data, "galaxia-field.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, string(event), string(settings), "from one moment")
+	return string(event)
+}
+
+func stage(t *testing.T, installation *Installation, version string) {
+	_, err := installation.Stage(t.Context(), open(t, packageOf(t, FieldPc, version, map[string]string{"a": version})))
+	require.NoError(t, err)
+}
+
+func TestBackWithTheDataFromBefore(t *testing.T) {
+	installation := installed(t, "1.0.0")
+	stage(t, installation, "1.1.0")
+	files(t, installation, "before")
+	require.True(t, installation.Switch(Plan{To: "1.1.0"}).Ok)
+	files(t, installation, "after")
+	updater := &Updater{Installation: installation, Version: "1.1.0"}
+	require.NotNil(t, updater.Status().Copied)
+	name, _ := installation.beforeUpdate()
+
+	assert.False(t, installation.Switch(Plan{To: "1.0.0", Restore: "../x"}).Ok)
+	assert.False(t, installation.Switch(Plan{To: "1.0.0", Restore: "nothing"}).Ok)
+	assert.Equal(t, "1.1.0", installation.Current)
+	assert.Equal(t, "after", data(t, installation))
+
+	for i := range keptBackups { // Updates that did not work left copies too.
+		failed := time.Now().Format(copyTime) + fmt.Sprintf(" to 1.2.%d", i)
+		require.NoError(t, os.Mkdir(filepath.Join(installation.backupsFolder(), failed), 0o700))
+	}
+	time.Sleep(1100 * time.Millisecond) // The copies are named after the second.
+	result := installation.Switch(Plan{To: "1.0.0", Restore: name})
+	assert.True(t, result.Ok, result.Message)
+	assert.Equal(t, "before", data(t, installation))
+	left, _ := filepath.Glob(filepath.Join(installation.Data, "*.putback"))
+	assert.Empty(t, left)
+	// And what was done since is kept too.
+	name, _ = installation.beforeUpdate()
+	event, err := os.ReadFile(filepath.Join(installation.backupsFolder(), name, "event.db"))
+	assert.NoError(t, err)
+	assert.Equal(t, "after", string(event))
+}
+
+// A version that does not start may have written to the data already.
+func TestAVersionThatDoesNotStartGivesTheDataBack(t *testing.T) {
+	installation := installed(t, "1.0.0")
+	stage(t, installation, "1.1.0")
+	files(t, installation, "before")
+	atStep = func(step string) {
+		if step == "saved" {
+			files(t, installation, "touched")
+		}
+	}
+	t.Cleanup(func() { atStep = func(string) {} })
+	// The packages here hold no program.
+	result := installation.Switch(Plan{To: "1.1.0", Programs: []Running{{Name: "field", Url: "http://127.0.0.1:1/"}}})
+	assert.False(t, result.Ok)
+	assert.Equal(t, "1.0.0", installation.Current)
+	assert.Equal(t, "before", data(t, installation))
+}
+
+// A switch that is ended at any step, as by a power cut, leaves one whole version and data from one moment.
+func TestSwitchEndedAtEachStep(t *testing.T) {
+	t.Cleanup(func() { atStep = func(string) {} })
+	for _, step := range []string{"closed", "copied", "restored", "saved"} {
+		installation := installed(t, "1.0.0")
+		stage(t, installation, "1.1.0")
+		files(t, installation, "old")
+		require.True(t, installation.Switch(Plan{To: "1.1.0"}).Ok)
+		files(t, installation, "new")
+		name, _ := installation.beforeUpdate()
+		time.Sleep(1100 * time.Millisecond)
+		atStep = func(at string) {
+			if at == step {
+				panic("the power is gone")
+			}
+		}
+		assert.Panics(t, func() { installation.Switch(Plan{To: "1.0.0", Restore: name}) }, step)
+		atStep = func(string) {}
+		after, err := Open(installation.root)
+		require.NoError(t, err, step)
+		assert.NoError(t, after.Verify(after.Current), step)
+		want := map[string]string{"closed": "1.1.0 new", "copied": "1.1.0 new", "restored": "1.1.0 old", "saved": "1.0.0 old"}
+		assert.Equal(t, want[step], after.Current+" "+data(t, installation), step)
+		// The next change goes as ever.
+		time.Sleep(1100 * time.Millisecond)
+		assert.True(t, after.Switch(Plan{To: map[string]string{"1.0.0": "1.1.0", "1.1.0": "1.0.0"}[after.Current]}).Ok, step)
+	}
+}
+
+func TestRepair(t *testing.T) {
+	installation := installed(t, "1.0.0")
+	pack := packageOf(t, FieldPc, "1.0.0", map[string]string{"a.txt": "1.0.0"})
+	require.NoError(t, os.WriteFile(filepath.Join(installation.VersionFolder("1.0.0"), "a.txt"), []byte("x"), 0o644))
+	require.Error(t, installation.Verify("1.0.0"))
+	other := packageOf(t, FieldPc, "1.1.0", map[string]string{"a.txt": "1.1.0"})
+	assert.ErrorContains(t, installation.Repair(t.Context(), open(t, other)), "its own setup program")
+	assert.NoError(t, installation.Repair(t.Context(), open(t, pack)))
+	assert.NoError(t, installation.Verify("1.0.0"))
+	require.NoError(t, os.RemoveAll(installation.VersionFolder("1.0.0")))
+	assert.NoError(t, installation.Repair(t.Context(), open(t, pack)), "all of it is gone")
+	assert.NoError(t, installation.Verify("1.0.0"))
+	assert.Equal(t, "1.0.0", versions(t, installation))
+}
+
+func TestStranger(t *testing.T) {
+	installation := New("/programs/Galaxia", "/data", FieldPc)
+	ours := Copy{Name: "fms", Folder: filepath.Join("/programs/galaxia", "versions", "1.0.0")}
+	copied := Copy{Name: "fms", Folder: "/documents/galaxia"}
+	assert.Nil(t, installation.stranger("fms", []Copy{ours}))
+	assert.Nil(t, installation.stranger("field", []Copy{ours, copied}))
+	assert.Equal(t, "/documents/galaxia", installation.stranger("fms", []Copy{ours, copied}).Folder)
+	assert.Equal(t, "ds", nameOf(Program("Galaxia-DS")))
+	assert.Empty(t, nameOf("notepad"))
+}
+
+func TestOthers(t *testing.T) {
+	var others Others
+	request := func(address, name, version string) *http.Request {
+		r := httptest.NewRequest("GET", "/api/state", nil)
+		r.RemoteAddr = address + ":1234"
+		r.Header.Set(computerHeader, name)
+		r.Header.Set(versionHeader, version)
+		return r
+	}
+	others.Heard(request("10.0.100.20", "DS-1", "1.0.0"), "Driver station", false)
+	others.Heard(request("10.0.100.21", "DS\n2", "x"), "Driver station", false)
+	others.Heard(request("10.0.100.22", "", ""), "Driver station", true)
+	others.Heard(request("10.0.100.23", "", ""), "Driver station", false) // A phone's browser.
+	updater := &Updater{Installation: installed(t, "1.1.0"), Version: "1.1.0", Others: others.List}
+	var lines []string
+	for _, other := range updater.Status().Others {
+		lines = append(lines, fmt.Sprintf("%s|%s|%s|%d", other.Address, other.Title, other.Version, min(1, max(-1, other.Order))))
+	}
+	assert.Equal(t, []string{"10.0.100.20|Driver station DS-1|1.0.0|-1", "10.0.100.21|Driver station DS2||-1",
+		"10.0.100.22|Driver station||-1"}, lines)
 }

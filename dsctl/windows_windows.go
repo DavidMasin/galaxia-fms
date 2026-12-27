@@ -282,6 +282,16 @@ func PressSpace() {
 // Supported says whether this computer can arrange windows.
 const Supported = true
 
+// Ask puts a question up and says whether Yes was pressed.
+func Ask(title, message string) bool {
+	t, _ := windows.UTF16PtrFromString(title)
+	m, _ := windows.UTF16PtrFromString(message)
+	// MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND; IDYES is 6.
+	answer, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)),
+		0x4|0x20|0x10000)
+	return answer == 6
+}
+
 // ShowError puts a message box up, since the app has no console of its own.
 func ShowError(title, message string) {
 	t, _ := windows.UTF16PtrFromString(title)

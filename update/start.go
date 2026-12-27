@@ -46,6 +46,9 @@ func (installation *Installation) Start(name string, arguments ...string) (*Proc
 	folder := installation.VersionFolder(installation.Current)
 	command := exec.Command(filepath.Join(folder, Program(file)), arguments...)
 	command.Dir = folder
+	if installation.watching {
+		command.Env = append(os.Environ(), watchedVariable+"=1")
+	}
 	goOn(command)
 	if err := command.Start(); err != nil {
 		return nil, err
@@ -56,6 +59,15 @@ func (installation *Installation) Start(name string, arguments ...string) (*Proc
 		close(process.exited)
 	}()
 	return process, nil
+}
+
+// watchedVariable tells a program that galaxia-setup watches whether it starts.
+const watchedVariable = "GALAXIA_WATCHED"
+
+// Watched says that a change of version started this program: if it cannot start it has to end at once, since the version
+// before then comes back, and not wait on a message for somebody to read it.
+func Watched() bool {
+	return os.Getenv(watchedVariable) != ""
 }
 
 // HandOver is for the start of a program of an installation: when the version in use is another one, as for a

@@ -6,6 +6,8 @@ package fieldctl
 import (
 	"context"
 	"errors"
+	"fmt"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"log"
 	"path/filepath"
 	"runtime"
@@ -32,6 +34,30 @@ func (profile *Profile) FmsProgram() string {
 	return filepath.Join(profile.programs, name)
 }
 
+// StrangeFms is the folder of a running Galaxia FMS that is not the installed one, or "". It has the matches of that
+// folder, so this app must not take it for its own.
+func (profile *Profile) StrangeFms() string {
+	installation, _ := update.Find()
+	if profile.programs == "" || installation == nil {
+		return ""
+	}
+	if stranger := installation.Stranger("fms"); stranger != nil {
+		return stranger.Folder
+	}
+	return ""
+}
+
+// strangeFmsError says what to do about it.
+func strangeFmsError(folder string) error {
+	return fmt.Errorf("a Galaxia FMS that was copied by hand runs from %s, with the matches of that folder: when no "+
+		"match is running, close its window and start the installed Galaxia FMS", folder)
+}
+
+// SetVersion notes the version of this app, for the driver station apps.
+func (controller *Controller) SetVersion(version string) {
+	controller.update(func(state *FieldState) { state.Version = version })
+}
+
 // ProgramFile is a file that comes with the programs, by its path below their folder.
 func (profile *Profile) ProgramFile(path string) string {
 	if profile.programs == "" {
@@ -43,6 +69,9 @@ func (profile *Profile) ProgramFile(path string) string {
 // Interruptible says why the field app and Galaxia FMS must not be closed now, if they must not. It asks Galaxia
 // itself, and takes no answer for a no.
 func (controller *Controller) Interruptible() error {
+	if folder := controller.Profile.StrangeFms(); folder != "" && !controller.Simulated {
+		return strangeFmsError(folder)
+	}
 	running, err := controller.liveMatchState()
 	if err != nil {
 		return errors.New("Galaxia FMS is running, but does not say whether a match is under way (" + err.Error() + ")")

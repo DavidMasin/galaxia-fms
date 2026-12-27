@@ -47,6 +47,7 @@ type server struct {
 	timerGames []fieldctl.TimerGame
 	gamesOnce  sync.Once
 	updater    *update.Updater
+	others     update.Others // The driver station apps that ask this one.
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -119,7 +120,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
 	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
 	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
-	rules := s.addressRules(s.stationKeys(mux))
+	rules := s.addressRules(s.stationKeys(s.hear(mux)))
 	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
 			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
@@ -151,6 +152,14 @@ func isLocal(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// hear notes the version of each driver station app that asks for something.
+func (s *server) hear(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.others.Heard(r, "Driver station", r.URL.Path == "/api/ds/join")
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // addressRules keeps out the computers the network map keeps out of this app.

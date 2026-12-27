@@ -984,7 +984,7 @@ func (s *server) accessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	overview, said, err := s.controller.AnswerGuard(ctx, r.PathValue("key"), request.LetIn)
+	overview, said, err := s.controller.AnswerAsking(ctx, r.PathValue("key"), request.LetIn)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

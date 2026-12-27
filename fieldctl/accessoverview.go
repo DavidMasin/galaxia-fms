@@ -44,8 +44,10 @@ type AccessOverview struct {
 	Things  []AccessThing  `json:"things"`
 	Presets []AccessPreset `json:"presets"`
 	Devices []DeviceReach  `json:"devices"`
-	// Computers whose guard waits to be let in; see computers.go.
+	// Computers that wait to be let in: a guard, see computers.go, or a driver station app, see driverstations.go.
 	Asking []AskingComputer `json:"asking"`
+	// The driver station apps that were let in, by their own key.
+	Stations []StationView `json:"stations"`
 	// The sign-in page on the field's Wi-Fi is on.
 	SignInPage bool `json:"signInPage"`
 	Simulated  bool `json:"simulated"`
@@ -53,8 +55,15 @@ type AccessOverview struct {
 	Problems []string `json:"problems"`
 }
 
-// AskingComputer is a computer whose guard waits to be let in, after comparing the code with the one on it.
+// What asks to be let in.
+const (
+	AskingGuard   = "guard"
+	AskingStation = "station"
+)
+
+// AskingComputer is a computer that waits to be let in, after comparing the code with the one on its screen.
 type AskingComputer struct {
+	Kind    string `json:"kind"`
 	Key     string `json:"key"`
 	Name    string `json:"name"`
 	Mac     string `json:"mac"`
@@ -294,11 +303,27 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 	profile := controller.Profile
 	rules, settings := profile.NetworkRules(), profile.AccessSettings()
 	overview := &AccessOverview{Things: accessThings, Presets: accessPresets, Devices: []DeviceReach{},
-		Asking: []AskingComputer{}, SignInPage: settings.On, Simulated: networkMap.Simulated,
+		Asking: []AskingComputer{}, Stations: []StationView{}, SignInPage: settings.On, Simulated: networkMap.Simulated,
 		Problems: slices.Clone(networkMap.Problems)}
 	people := map[string]*accessPass{}
 	for _, pass := range controller.Access.all() {
 		people[pass.address] = pass
+	}
+	stations, err := controller.DriverStations()
+	if err != nil {
+		overview.Problems = append(overview.Problems, "The driver stations' keys cannot be read: "+err.Error())
+	}
+	keyed := map[string]bool{}
+	for _, station := range stations {
+		if station.State == StationAsking {
+			overview.Asking = append(overview.Asking, AskingComputer{Kind: AskingStation, Key: station.Key,
+				Name: station.Name, Mac: station.Mac, Address: station.Address, Code: station.Code})
+			continue
+		}
+		overview.Stations = append(overview.Stations, station)
+		if station.Here && station.Mac != "" {
+			keyed[station.Mac] = true
+		}
 	}
 	computers := controller.ComputerReach(networkMap)
 	seen := map[string]bool{}
@@ -341,7 +366,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 						profile.Network.isolatedVlan()))
 					continue
 				}
-				device.Reach = append(device.Reach, controller.reachOf(networkMap, node, thing.Id, own, *port, pass))
+				reach := controller.reachOf(networkMap, node, thing.Id, own, *port, pass)
+				if thing.Id == ReachFieldApp && reach.Level == LevelAsks && keyed[node.Mac] {
+					reach.Level, reach.Text = LevelYes, "Its driver station app, by its key"
+				}
+				device.Reach = append(device.Reach, reach)
 			}
 		}
 		overview.Devices = append(overview.Devices, device)
@@ -367,11 +396,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 			add(&MapNode{Kind: "computer", Mac: mac, Vendor: Vendor(mac), Name: computer.Name})
 		}
 		if computer.Asking {
-			overview.Asking = append(overview.Asking, AskingComputer{Key: computer.Key, Name: computer.Name, Mac: mac,
-				Address: computer.Address, Code: computer.Code})
+			overview.Asking = append(overview.Asking, AskingComputer{Kind: AskingGuard, Key: computer.Key,
+				Name: computer.Name, Mac: mac, Address: computer.Address, Code: computer.Code})
 		}
 	}
-	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac, b.Mac) })
+	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac+a.Key, b.Mac+b.Key) })
 	keptOut(overview.Devices)
 	for i := range overview.Devices {
 		overview.Devices[i].Can = overview.Devices[i].can()
@@ -765,9 +794,24 @@ func (controller *Controller) namesOf(networkMap *NetworkMap, macs []string) str
 	return strings.Join(names, ", ")
 }
 
-// AnswerGuard lets a computer's guard in, or takes one off the list, and gives the list as it is then.
-func (controller *Controller) AnswerGuard(ctx context.Context, key string, letIn bool) (*AccessOverview, string,
+// AnswerAsking lets a computer's guard or driver station app in, or takes one off the list, and gives the list as it is
+// then. Each has a key of its own, which says which of the two it is.
+func (controller *Controller) AnswerAsking(ctx context.Context, key string, letIn bool) (*AccessOverview, string,
 	error) {
+	stations, err := controller.DriverStations()
+	if err != nil {
+		return nil, "", err
+	}
+	if at := slices.IndexFunc(stations, func(station StationView) bool { return station.Key == key }); at >= 0 {
+		answer, said := controller.LetStationIn, "driver station let in"
+		if !letIn {
+			answer, said = controller.RemoveStation, "driver station taken off the list"
+		}
+		if err = answer(key); err != nil {
+			return nil, "", err
+		}
+		return controller.accessOverview(controller.recentMap(ctx)), stations[at].Name + ": " + said, nil
+	}
 	name, said := "", "guard let in"
 	for _, computer := range controller.ComputerReach(controller.recentMap(ctx)) {
 		if computer.Key == key {

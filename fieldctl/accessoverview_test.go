@@ -177,9 +177,9 @@ func TestOneComputerKeepsAnotherOut(t *testing.T) {
 	require.Len(t, overview.Asking, 1)
 	assert.Equal(t, ds.id(), overview.Asking[0].Key)
 	assert.NotEmpty(t, overview.Asking[0].Code)
-	_, _, err = controller.AnswerGuard(ctx, "nobody", true)
+	_, _, err = controller.AnswerAsking(ctx, "nobody", true)
 	assert.Error(t, err)
-	_, _, err = controller.AnswerGuard(ctx, ds.id(), true)
+	_, _, err = controller.AnswerAsking(ctx, ds.id(), true)
 	require.NoError(t, err)
 	ds.ask()
 	ds.ask()
@@ -198,7 +198,7 @@ func TestOneComputerKeepsAnotherOut(t *testing.T) {
 	_, _, err = controller.ChangeAccess(ctx, dsMac, AccessChange{Things: map[string]string{ReachComputers: ""}})
 	require.NoError(t, err)
 	assert.Empty(t, controller.Profile.NetworkRules().Devices[dsMac].ComputersFrom)
-	_, _, err = controller.AnswerGuard(ctx, ds.id(), false)
+	_, _, err = controller.AnswerAsking(ctx, ds.id(), false)
 	assert.NoError(t, err)
 }
 
@@ -253,4 +253,37 @@ func TestDeviceInWords(t *testing.T) {
 	for _, device := range overview.Devices {
 		assert.Equal(t, device.Fixed == "", device.Can != "", device.Name)
 	}
+}
+
+func TestDriverStationIsLetInOnTheAccessPage(t *testing.T) {
+	controller := newComputersField(t)
+	ctx := t.Context()
+	key := stationKeyIn(t, t.TempDir())
+	_, code := sayHello(t, controller, key, "DS-PC", "10.0.100.20")
+	overview := controller.AccessOverview(ctx)
+	require.Len(t, overview.Asking, 1)
+	asking := overview.Asking[0]
+	assert.Equal(t, AskingComputer{Kind: AskingStation, Key: asking.Key, Name: "DS-PC", Mac: dsMac,
+		Address: "10.0.100.20", Code: code}, asking)
+	assert.Empty(t, overview.Stations)
+	assert.Equal(t, LevelAsks, overviewDevice(t, overview, dsMac).to(ReachFieldApp).Level)
+
+	overview, said, err := controller.AnswerAsking(ctx, asking.Key, true)
+	require.NoError(t, err)
+	assert.Equal(t, "DS-PC: driver station let in", said)
+	assert.Empty(t, overview.Asking)
+	require.Len(t, overview.Stations, 1)
+	ds := overviewDevice(t, overview, dsMac)
+	assert.Equal(t, LevelYes, ds.to(ReachFieldApp).Level)
+	assert.Contains(t, ds.Can, "change the field's mode with the driver station app")
+
+	// A computer that is kept out stays out, whatever key it has.
+	require.NoError(t, controller.Profile.SetDeviceAccess(dsMac, &Access{FieldApp: AddressBlocked}))
+	assert.Equal(t, LevelNo, overviewDevice(t, controller.AccessOverview(ctx), dsMac).to(ReachFieldApp).Level)
+
+	overview, _, err = controller.AnswerAsking(ctx, asking.Key, false)
+	require.NoError(t, err)
+	assert.Empty(t, overview.Stations)
+	_, _, err = controller.AnswerAsking(ctx, "nobody", true)
+	assert.Error(t, err)
 }

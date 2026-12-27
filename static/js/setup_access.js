@@ -106,10 +106,12 @@ $(function () {
     // A computer that asks to be guarded is answered here, after a look at its screen.
     $("#notes").append((view.network ? view.network.asking : []).map((asking) =>
       make("div", "alert alert-info py-2 d-flex flex-wrap align-items-center gap-2").append(
-        make("span", "me-auto", asking.name + " (" + asking.address + ") asks to be guarded. Let it in only if its " +
-          "screen shows the code " + asking.code + ", then answer Yes on it."),
+        make("span", "me-auto", asking.name + " (" + asking.address + ") " + (asking.kind === "station" ?
+          "asks to change the field from its driver station app. Let it in only if the app there shows the code " +
+          asking.code + "." : "asks to be guarded. Let it in only if its screen shows the code " + asking.code +
+          ", then answer Yes on it.")),
         make("button", "btn btn-sm btn-secondary", "Let it in").attr("type", "button")
-          .on("click", () => answerGuard(asking.key, true)))));
+          .on("click", () => answerAsking(asking.key, true)))));
 
     $("#watching").text(!view.signInRequired ? "" : view.openReading ?
       "Without an account, everybody on the field's network can watch: displays, results, reports, and what happened. " +
@@ -123,6 +125,15 @@ $(function () {
     $("#people").closest("section").toggleClass("d-none", !!reaches && !permissionOf[reaches]);
 
     drawDevices(reaches);
+
+    const stations = view.network && !reaches ? view.network.stations : [];
+    $("#stationsPart").toggleClass("d-none", !stations.length);
+    $("#stations").empty().append(stations.map((station) => line(station.name,
+      [station.nameNow ? "now called " + station.nameNow : "", station.address, station.here ? "" : "not running now",
+        station.byAddress ? "also let in by its address, which another computer can copy" : ""]
+        .filter(Boolean).join(" · "),
+      [make("button", "btn btn-sm btn-secondary", "Take it off").attr({type: "button",
+        "aria-label": "Take " + station.name + " off"}).on("click", () => answerAsking(station.key, false))], null)));
 
     $("#programsPart").toggleClass("d-none", !view.programs.length || !!reaches);
     $("#programs").empty().append(view.programs.map((program) => line(program.name,
@@ -207,7 +218,7 @@ $(function () {
   const changeDevice = (device, body) => change(() =>
     ask("PATCH", "/api/v1/access/devices/" + encodeURIComponent(device.mac), body));
 
-  const answerGuard = (key, letIn) => change(() =>
+  const answerAsking = (key, letIn) => change(() =>
     ask("POST", "/api/v1/access/asking/" + encodeURIComponent(key), {letIn: letIn}));
 
   const toggle = function (label, on, help, press) {
@@ -384,7 +395,7 @@ $(function () {
       " tried and did not get in."))));
     if (opened.guarded) {
       part.append(make("button", "btn btn-sm btn-secondary mt-2", "Stop guarding it").attr("type", "button")
-        .on("click", () => answerGuard(opened.key, false)));
+        .on("click", () => answerAsking(opened.key, false)));
     }
     body.append(part);
   };

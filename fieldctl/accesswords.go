@@ -77,6 +77,9 @@ func (reach *Reach) words(able, asks, kept []string) ([]string, []string, []stri
 		}
 	case ReachFieldApp:
 		word = "change the field's mode"
+		if reach.Choice == "" && strings.HasPrefix(reach.Text, "Its driver station app") {
+			word += " with the driver station app"
+		}
 	case ReachRobot:
 		word = "reach the robot"
 	case ReachShare:

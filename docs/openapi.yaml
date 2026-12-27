@@ -1986,9 +1986,9 @@ paths:
     parameters:
       - {name: key, in: path, required: true, schema: {type: string}}
     post:
-      summary: Let a computer be guarded, or stop guarding it
+      summary: Let a computer that asks in, or take it off the list
       description: >
-        A computer with galaxia-guard asks once; the code in the answer of /access must be the one on its screen.
+        A computer with galaxia-guard, or a driver station app, asks once; the code in the answer of /access must be the one on its screen.
       requestBody:
         required: true
         content:
@@ -3113,7 +3113,7 @@ components:
             - {$ref: "#/components/schemas/AccessNetwork"}
     AccessNetwork:
       type: object
-      required: [things, presets, devices, asking, signInPage, simulated, problems]
+      required: [things, presets, devices, asking, stations, signInPage, simulated, problems]
       properties:
         things:
           type: array
@@ -3148,16 +3148,35 @@ components:
         devices: {type: array, items: {$ref: "#/components/schemas/AccessDevice"}}
         asking:
           type: array
-          description: Computers whose guard waits to be let in
+          description: Computers that wait to be let in
           items:
             type: object
-            required: [key, name, mac, address, code]
+            required: [kind, key, name, mac, address, code]
             properties:
+              kind: {type: string, description: "guard, to be guarded, or station, for a driver station app"}
               key: {type: string}
               name: {type: string}
               mac: {type: string}
               address: {type: string}
               code: {type: string, description: Must be the one on that computer's screen}
+        stations:
+          type: array
+          description: Driver station apps that may change the field by their own key
+          items:
+            type: object
+            required: [key, name, state, here, address, byAddress]
+            properties:
+              key: {type: string}
+              name: {type: string}
+              nameNow: {type: string, description: "What it calls itself now, if that is another name"}
+              state: {type: string}
+              code: {type: string}
+              here: {type: boolean, description: It runs now}
+              address: {type: string}
+              mac: {type: string}
+              byAddress: {type: boolean, description: "Its address lets it change the field, too"}
+              addressRule: {type: boolean}
+              works: {type: boolean}
         signInPage: {type: boolean}
         simulated: {type: boolean}
         problems: {type: [array, "null"], items: {type: string}}

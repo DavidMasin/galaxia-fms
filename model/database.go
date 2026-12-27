@@ -6,6 +6,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"go.etcd.io/bbolt"
@@ -193,12 +194,17 @@ func (database *Database) Backup(eventName, reason string) (string, error) {
 		return "", err
 	}
 
+	// The database itself is written without waiting for the disk, so the copy is what is left after a power cut.
 	err = database.WriteBackup(dest)
-	closeErr := dest.Close()
-	if err != nil {
-		return "", err
+	if err == nil {
+		err = dest.Sync()
 	}
-	return filename, closeErr
+	err = errors.Join(err, dest.Close())
+	if err != nil {
+		// Half a copy, as a full disk leaves, looks like a whole one in the folder.
+		return "", errors.Join(err, os.Remove(filename))
+	}
+	return filename, nil
 }
 
 // Takes a snapshot of Bolt database and writes it to the given writer.

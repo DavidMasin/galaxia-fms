@@ -5,6 +5,7 @@ package model
 
 import (
 	"github.com/stretchr/testify/assert"
+	"os"
 	"testing"
 )
 
@@ -15,4 +16,22 @@ func TestOpenUnreachableDatabase(t *testing.T) {
 
 func setupTestDb(t *testing.T) *Database {
 	return SetupTestDb(t)
+}
+
+func useTestDataDir(t *testing.T) {
+	previous := DataDir
+	DataDir = t.TempDir()
+	t.Cleanup(func() { DataDir = previous })
+}
+
+func TestBackupThatFailsLeavesNoFile(t *testing.T) {
+	db := setupTestDb(t)
+	useTestDataDir(t)
+	assert.Nil(t, db.Close())
+
+	_, err := db.Backup("Event", "test")
+	assert.NotNil(t, err)
+	files, err := os.ReadDir(DataPath(backupsDir))
+	assert.Nil(t, err)
+	assert.Empty(t, files)
 }

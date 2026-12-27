@@ -3971,3 +3971,30 @@ line into the text. The other guides are links to GitHub, so they need internet.
 
 **Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
 Windows' own questions, a real radio.
+## 2026-12-27 (night): The iPhone app's first minutes
+
+David asked to check that the app works the first time. No simulator shows what a real iPhone does first, so the way in
+was gone through by reading and trying, and each bad moment now ends in words that say what to do.
+
+- The app finds the field by itself (Bonjour, which the FMS already announces) and goes on looking. Before, it looked once,
+  while iOS was still asking whether it may use the local network.
+- When nothing answers it says why, as far as the phone can tell: no Wi-Fi, no permission (with the way to Settings), a
+  VPN, another Wi-Fi, or a Galaxia that is too old. It goes on by itself once that is put right.
+- With a Galaxia from before accounts, such as 1.1.3, it opened a field whose screens stayed empty. It says now that
+  Galaxia has to be updated there.
+- A password can be looked at while it is typed. A screen opened by a scanned code has a way back.
+- A code on a page opened as galaxiafms.local holds the address, as not every access point passes names on.
+
+**Not checked:** a real iPhone. Simulators do not ask about the local network and have no camera.
+
+## 2026-12-27: More in the iPhone app
+
+David asked for more in the app. New: a practice match typed on the phone, robot logs with the battery through a match
+(test matches too), correcting a result, adding a field device and choosing what it does, trying all devices by hand,
+single permissions for an account, and "Who can reach what" for admins.
+
+**Decided:** nothing here needs a newer Galaxia. The access screen shows only what `/api/v1/access` answers, and its row is
+hidden where there is no such answer. A practice match is a test match, so its score is not kept, and empty stations are
+bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
+not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
+**Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.

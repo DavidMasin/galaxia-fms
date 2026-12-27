@@ -12,13 +12,26 @@ field's computer, and each field has its own [accounts](accounts.md).
 1. Scan the code on Setup → Accounts of the FMS, or type the address of the field's computer (usually `10.0.100.5:8080`).
    With the code the phone knows the field for certain. After typing, compare the check code on the screen with the one
    beside the code on Setup → Accounts.
+   A field that is on the same Wi-Fi is mostly in the list by itself after a few seconds.
 1. The first person makes the field's admin account, with the setup code shown on the field's own computer. Everybody
    else joins with an invitation, or asks for an account.
 
 The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
 the app says so and sends it nothing of the first one's account. It asks for the id before the first request and after each
 break in the connection. A phone that knows more than one field shows the name and
-colour of the one it is on above the stop. A field whose Galaxia is from before accounts lets everybody in, as its pages do.
+colour of the one it is on above the stop.
+
+When nothing answers, the app says why as far as the phone can tell, and goes on trying, so nothing has to be pressed
+again once it is put right:
+
+| The app says | What to do |
+|---|---|
+| The phone is on no Wi-Fi | Join the field's Wi-Fi. |
+| Galaxia may not use the local network | Press Open Settings and turn on Local Network. iOS asks only once. |
+| A VPN is on | Turn it off, or let it leave the field's network alone. |
+| The phone may be on another Wi-Fi | Join the field's. The phone's own address there begins like the field's. |
+| The Galaxia there is too old | Update it on the field's computer. The app needs one from 2026-12-27 or later. |
+| Is Galaxia running? | Look at the field's computer: Galaxia has to be open, and Windows must let it answer on private networks. |
 
 ## The stop
 
@@ -49,6 +62,7 @@ go on working.
 | Station, robot, radio and battery state, why a robot is not ready | yes |
 | Load, start and stop a match, bypass, change teams, test match | yes |
 | E-stop, A-stop, release of an A-stop before a match | yes |
+| Practice match: type the teams, and it is on the field | yes; a test match, so its score is not kept |
 | Commit or discard, let volunteers or teams enter | yes |
 | Timeout | yes |
 | Alerts while the app is open: a robot lost its link in a match, a device failed, your team is next in the queue | yes; none while the phone is locked |
@@ -56,19 +70,22 @@ go on working.
 | Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
 | Head referee and line referee: fouls, rules, cards | yes |
 | Schedule, results, rankings, alliances | yes |
-| Bracket, alliance selection, correcting a result | the FMS's page, opened signed in |
+| Correcting a result | yes, for a match of the game that is set now; an older game on the FMS's page |
+| Bracket, alliance selection | the FMS's page, opened signed in |
 | Teams: add, change, remove | yes |
 | Practice queue, making a match of it | yes |
 | Field devices: health, what to do about it, approve, name, identify, restart | yes |
+| Adding a ready-made device, choosing what each button, sensor and light does, trying them all by hand | yes; putting the program on a new board needs a computer |
 | Moving parts of the field: keep still, let them move | yes, letting them move asks first |
 | Automations: how they stand, on and off, run once, pause all, outputs off, field checks and ignoring one | yes; running one, ignoring a check and letting outputs work ask first |
-| Adding a device, changing automations, moving a part by holding a button | the FMS's page |
+| Changing automations, moving a part by holding a button | the FMS's page |
 | Cameras: state of the camera program, a new picture every second | view only; the pictures for admins and field technicians |
 | The field's radio, switch, routers and switch ports: how they have been | view only, through the field app |
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |
 | Practice timer | yes, through the field app |
-| Match logs of a team | the FMS's page |
-| Accounts, invitations, approvals, activity log, own password and devices | yes |
+| Robot logs: battery and connection through a match, test matches included | yes, of today and yesterday, and of each match; older test matches on the FMS's page |
+| Who can reach what: people, computers and phones, letting a waiting computer in | yes, with a Galaxia that answers `/api/v1/access`; hidden with an older one |
+| Accounts, single permissions for one account, invitations, approvals, activity log, own password and devices | yes |
 | Who is signed in where, signing somebody out on a lost phone | yes |
 | Saving a backup of the database on the field's computer | yes |
 | Event settings, games, making a schedule, breaks, displays, lower thirds, sponsors, awards, judging, lights, OBS, webhooks | the FMS's pages |
@@ -88,7 +105,7 @@ Between the phone and the field everything is encrypted, and the app accepts onl
 ([accounts.md](accounts.md#encrypted-sign-in)). iOS and React Native would refuse a certificate that no authority vouches for,
 so `modules/field-link` makes the connections: a small native module that compares the certificate with the one from the
 code. The app never falls back to plain HTTP with a password or token. It uses plain HTTP only to ask an address without
-HTTPS what is there, and for a Galaxia from before accounts, where there is nothing to hide.
+HTTPS what is there, to tell a Galaxia that is too old for the app from a field that does not answer.
 
 `modules/field-link` speaks HTTP over iOS's Network.framework itself. `URLSession`, the usual way, asks iOS's certificate
 service about every new connection, and while that service updates its lists (seen for minutes on new simulators) nothing

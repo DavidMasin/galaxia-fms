@@ -162,6 +162,10 @@ def first_run(phone, simulated):
                               (OWNER, "setup.username"), (PASSWORD, "setup.password")):
         phone.write(value, identifier)
     phone.shot("Set up the field, filled in")
+    phone.touch("setup.password.show")
+    if not phone.sees(PASSWORD, seconds=3):
+        phone.note("broken", "Set up the field", "The password cannot be looked at.")
+    phone.shot("Set up the field, password shown")
     phone.touch("setup.submit")
     phone.wait("tab.field", seconds=15)
     phone.user = OWNER
@@ -639,7 +643,7 @@ def steady_then_silent(phone, simulated):
     simulated.fms.requests.clear()
     phone.touch("stop.match")
     phone.sleep(2.5)
-    if not phone.sees("No answer yet"):
+    if not phone.sees("No answer yet") and not phone.by_id("stop.failed"):
         phone.note("poor", "Stop", "After 3 seconds without an answer the app does not send people to the field's button.")
     phone.shot("Stop, no answer yet", check=False)
     phone.wait("stop.failed", "stop.result", seconds=16)
@@ -768,6 +772,104 @@ def links(phone, simulated):
     phone.wait("tab.field", seconds=30)
 
 
+def comes_by_itself(phone, identifier, what, seconds=20):
+    """What has to be put right without the person touching anything."""
+    try:
+        phone.wait(identifier, seconds=seconds)
+    except Problem:
+        phone.note("broken", what, f"The app does not go on by itself: {identifier} did not come.")
+
+
+def code_before_the_field(phone, simulated):
+    """The iPhone's camera opens the app with a field's code, before the phone is on the field's Wi-Fi."""
+    enter(phone, simulated)
+    sign_out(phone)
+    phone.terminate()
+    simulated.link(field.DOWN)
+    phone.open(f"galaxia://join?host={ADDRESS}&name=Practice%20field")
+    phone.wait("join.away", seconds=30)
+    phone.shot("Code scanned, no field")
+    simulated.link(field.UP)
+    comes_by_itself(phone, "join.add", "Code scanned, no field")
+    phone.shot("Code scanned, field found")
+    if not phone.by_id("BackButton"):
+        phone.note("poor", "Code scanned", "There is no way back from the screen a code opens.")
+    phone.touch("join.add")
+    phone.wait("login.username")
+
+
+def sign_in_before_the_field(phone, simulated):
+    """The app is opened where the field does not answer yet, and the field comes back while the person looks."""
+    enter(phone, simulated)
+    sign_out(phone)
+    simulated.link(field.DOWN)
+    phone.launch()
+    phone.wait("login.away", seconds=30)
+    phone.shot("Sign in, no field")
+    simulated.link(field.UP)
+    deadline = time.monotonic() + 20
+    while phone.elements() and phone.by_id("login.away"):
+        if time.monotonic() > deadline:
+            raise Problem("The sign-in page still says that the field is away, 20 s after it came back.")
+    sign_in(phone, OWNER)
+
+
+def field_found(phone, simulated):
+    """The field is in the list by itself, and pressing it needs no address and no new sign-in."""
+    enter(phone, simulated)
+    with simulated.announced():
+        phone.touch("tab.more")
+        phone.touch("more.fields")
+        phone.wait("field.found", seconds=25)
+        phone.shot("Fields, one found")
+        phone.touch("field.found")
+        phone.wait("tab.field", seconds=15)
+        phone.wait("home.stations")
+    phone.touch("tab.more")
+    phone.touch("more.fields")
+    phone.write(ADDRESS, "fields.address")  # The tests after this one mean the usual address.
+    phone.touch("fields.connect")
+    phone.wait("tab.field", seconds=20)
+
+
+def older_galaxia(phone, simulated):
+    """The field's computer runs an older Galaxia: where the phone was signed in, and where it adds a field."""
+    enter(phone, simulated)
+    old = field.OldGalaxia()
+    try:
+        simulated.give_address_to(old, has_certificate=False)
+        phone.wait("connection.lost", seconds=10)
+        if not phone.sees("too old for this app", seconds=20):
+            phone.note("broken", "Older Galaxia", "The app does not say that the Galaxia there is too old.")
+        phone.shot("Older Galaxia than before")
+        phone.touch("connection.fields")
+        phone.write(ADDRESS, "fields.address")
+        phone.touch("fields.connect")
+        phone.wait("fields.error", seconds=20)
+        if not phone.sees("too old for this app"):
+            phone.note("broken", "Older Galaxia", "A new field with an old Galaxia is not told apart from one that is off.")
+        phone.shot("Fields, Galaxia too old")
+    finally:
+        simulated.give_address_to(None)
+        old.shutdown()
+    phone.touch("fields.connect")
+    phone.wait("tab.field", seconds=20)  # Known since before, and still signed in.
+
+
+def fms_starts_again(phone, simulated):
+    """The field's program ends and starts, as after an update. Nobody has to sign in again."""
+    enter(phone, simulated)
+    phone.touch("tab.field")
+    simulated.restart_fms()
+    since = time.monotonic()
+    phone.wait("home.stations", seconds=20)
+    while phone.elements() and phone.by_id("connection.lost"):
+        if time.monotonic() - since > 25:
+            raise Problem("The app did not find the field again within 25 s after its program started again.")
+    if not phone.by_id("tab.field"):
+        phone.note("broken", "Field starts again", "The phone was signed out when the field's program started again.")
+
+
 def wrong_passwords(phone, simulated):
     """After too many wrong passwords the field makes the phone wait, and the app says so."""
     if phone.look == "light":
@@ -815,5 +917,10 @@ def secrets(phone, simulated):
 
 SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_screen, stop_match, two_fast_taps,
              still_stop_sheet, failed_stops, slow_after_a_break, steady_then_silent, stop_at_another_access_point,
-             quiet_then_stop, connection, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets,
+             quiet_then_stop, connection, fms_starts_again, code_before_the_field, sign_in_before_the_field, field_found,
+             older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets,
              wrong_passwords]
+
+import more_scenarios  # noqa: E402  It uses the names above.
+
+SCENARIOS += more_scenarios.SCENARIOS

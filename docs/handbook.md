@@ -296,7 +296,7 @@ merges one moves its line into the part it belongs to.
 |--------------|-------------------------|
 | [#188](https://github.com/DavidMasin/galaxia-fms/pull/188) Closed holes in the accounts | Nothing. **Log out** works only from the menu, no longer from a saved link |
 | [#195](https://github.com/DavidMasin/galaxia-fms/pull/195) Faster stops and other faults | Nothing. Stops reach the robots sooner, and every page warns when the disk is nearly full |
-| [#198](https://github.com/DavidMasin/galaxia-fms/pull/198) Field devices stop safely | After a stop, or after a device was away, a motor or horn waits until somebody asks for it again |
+| [#198](https://github.com/DavidMasin/galaxia-fms/pull/198) Field devices stop safely | After a stop, or after a device was away, a motor or horn waits until it is asked for again. The start of a match counts as asking, so keep clear of moving parts then |
 | [#197](https://github.com/DavidMasin/galaxia-fms/pull/197) Safer installing and updating | Part 1: the setup program opens the firewall by itself. **Go back to ...** asks whether to keep today's data. If Galaxia does not open at all: Start menu, **Galaxia - go back to the version before** |
 | [#190](https://github.com/DavidMasin/galaxia-fms/pull/190) Which computers may open which | Part 2: on the **Network** tab, click a computer and choose who may open it. That computer needs `galaxia-guard` first |
 | [#196](https://github.com/DavidMasin/galaxia-fms/pull/196) Each driver station let in once | Part 2: a new driver station shows a code. On the field computer, **Access** tab, press **Let it in**. It may then change the field's mode |
@@ -310,6 +310,8 @@ merges one moves its line into the part it belongs to.
 None of them changes what stops a robot: the space bar and the wired buttons stay the stops to rely on.
 
 ## More to read
+
+These open on GitHub, so they need internet.
 
 [Field modes and the two programs](field-modes.md) ·
 [The practice queue](practice-queue.md) ·

@@ -3440,3 +3440,12 @@ of 12-25 the floor wants all three cameras 3 to 8 degrees further down, whole pe
 **Checked** with simulated cameras that hang where the real ones do, one of them tilted step by step; the angle was right
 within 0.3 degrees in the tests, up to 14 degrees.
 **Not checked:** the real cameras, a real field's picture, other light.
+
+## 2026-12-26, evening: two tests that failed by chance
+
+Two of the day's failed runs on main were tests, not the program. `TestSerialDevice` went on once the board was
+online, a moment before its manifest was taken, so the lamp had no channel yet and its line never came; and its wait
+began again with every clock line, so it hung for ten minutes instead of failing. It now waits for the manifest and has
+one limit. `test_paho_end_to_end.py` read the board's goodbye from the broker without waiting for it.
+
+**Checked:** the serial tests 300 times in a row (before: one failure in 400), the Python test 8 times.

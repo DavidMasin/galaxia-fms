@@ -17,12 +17,14 @@ import (
 const (
 	versionHeader  = "X-Galaxia-Version"
 	computerHeader = "X-Galaxia-Computer"
+	idHeader       = "X-Galaxia-Id"
 )
 
 // Other is a program of Galaxia on another computer.
 type Other struct {
 	Title   string    `json:"title"`             // What it is, for people.
 	Name    string    `json:"name,omitempty"`    // The computer's name, if it says so.
+	Id      string    `json:"id,omitempty"`      // What it is known by here, which older programs say too.
 	Address string    `json:"address,omitempty"` // The computer's.
 	Version string    `json:"version,omitempty"` // "" for one that does not say.
 	Order   int       `json:"order"`             // Negative when it is older than this program, positive when newer.
@@ -42,7 +44,7 @@ const (
 type Others struct {
 	mutex sync.Mutex
 	file  string
-	heard map[string]Other // By computer name, or by address for one that does not say its name.
+	heard map[string]Other // By computer name, or by id for one that does not say its name.
 	saved time.Time
 }
 
@@ -75,41 +77,54 @@ func (others *Others) saveLocked() {
 	}
 }
 
-// Announce puts this program's version on a request to another program.
-func Announce(request *http.Request, version string) {
+// Announce puts this program's version, and the id it joins under, on a request to another program.
+func Announce(request *http.Request, version, id string) {
+	request.Header.Set(idHeader, id)
 	request.Header.Set(versionHeader, version)
 	if name, err := os.Hostname(); err == nil {
 		request.Header.Set(computerHeader, name)
 	}
 }
 
-// Heard notes who a request to this program came from. known says that it is a Galaxia program even when it does not
-// say so itself, as one from before does not.
-func (others *Others) Heard(r *http.Request, title string, known bool) {
-	address, _, _ := net.SplitHostPort(r.RemoteAddr)
-	name, version := r.Header.Get(computerHeader), r.Header.Get(versionHeader)
-	// What another computer says is shown on this one's page: no more than a name is taken.
-	name = strings.Map(func(r rune) rune {
+// plain is what is taken of what another computer says, since it is shown on this one's page: no more than a name.
+func plain(text string) string {
+	return strings.Map(func(r rune) rune {
 		if r < ' ' || r > '~' {
 			return -1
 		}
 		return r
-	}, name[:min(len(name), 40)])
+	}, text[:min(len(text), 40)])
+}
+
+// Heard notes who a request to this program came from.
+func (others *Others) Heard(r *http.Request, title string) {
+	others.note(r, title, plain(r.Header.Get(idHeader)))
+}
+
+// Joined is for a request that only a Galaxia program makes, with the id it joins under. The id stays the same when the
+// computer's program or its address changes, and older programs, which do not say their name, have it too.
+func (others *Others) Joined(r *http.Request, title, id string) { others.note(r, title, plain(id)) }
+
+func (others *Others) note(r *http.Request, title, id string) {
+	address, _, _ := net.SplitHostPort(r.RemoteAddr)
+	name, version := plain(r.Header.Get(computerHeader)), r.Header.Get(versionHeader)
 	if !ValidVersion(version) {
 		version = ""
 	}
 	others.mutex.Lock()
 	defer others.mutex.Unlock()
-	if name == "" && !known {
-		if before, was := others.heard[address]; was {
-			before.Seen = time.Now()
-			others.heard[address] = before
+	if name == "" && id == "" {
+		for key, entry := range others.heard {
+			if entry.Address == address && entry.Name == "" {
+				entry.Seen = time.Now()
+				others.heard[key] = entry
+			}
 		}
 		return
 	}
 	key := name
 	if key == "" {
-		key = address
+		key = "id " + id
 	}
 	before, was := others.heard[key]
 	if !was && len(others.heard) >= 100 {
@@ -118,15 +133,18 @@ func (others *Others) Heard(r *http.Request, title string, known bool) {
 	if others.heard == nil {
 		others.heard = map[string]Other{}
 	}
-	changed := !was || before.Version != version || before.Address != address
+	if id == "" {
+		id = before.Id
+	}
+	changed := !was || before.Version != version || before.Address != address || before.Id != id
 	for other, entry := range others.heard {
-		if other != key && entry.Address == address && (entry.Name == "" || name == "") {
+		if other != key && id != "" && entry.Id == id && (entry.Name == "" || name == "") {
 			// The same computer, from before its program said a name or after it went back to one that does not.
 			delete(others.heard, other)
 			changed = true
 		}
 	}
-	others.heard[key] = Other{Title: title, Name: name, Address: address, Version: version, Seen: time.Now()}
+	others.heard[key] = Other{Title: title, Name: name, Id: id, Address: address, Version: version, Seen: time.Now()}
 	if changed || time.Since(others.saved) > saveAfter {
 		others.saveLocked()
 	}

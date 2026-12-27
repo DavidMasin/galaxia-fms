@@ -2092,6 +2092,7 @@ paths:
                 role: {$ref: "#/components/schemas/Role"}
                 team: {type: integer, description: Needed for the team role}
                 extra: {$ref: "#/components/schemas/Permissions"}
+                ends: {type: string, description: "When it stops by itself, as in PATCH. Not for an admin"}
       responses:
         "201":
           description: The account
@@ -3099,11 +3100,12 @@ components:
     Access:
       type: object
       required:
-        [signInRequired, openReading, address, columns, people, programs, notes, devicesError, network]
+        [signInRequired, openReading, address, clock, columns, people, programs, notes, devicesError, network]
       properties:
         signInRequired: {type: boolean}
         openReading: {type: boolean}
         address: {type: string, description: Of whoever asks}
+        clock: {type: string, description: "What the field computer's clock shows; ends go by it"}
         columns: {type: array, items: {$ref: "#/components/schemas/FieldRef"}, description: Permissions worth a column}
         people:
           type: array

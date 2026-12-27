@@ -538,6 +538,30 @@ def still_stop_sheet(phone, simulated):
     compare("when the field confirmed the stop")
 
 
+def slow_after_a_break(phone, simulated):
+    """The field is back after a break, but each new connection takes seconds. A stop still has to get through."""
+    enter(phone, simulated)
+    fresh_match(simulated)
+    start(simulated)
+    phone.touch("stop.bar")
+    phone.wait("stop.match")
+    simulated.link(field.DOWN)
+    phone.wait("stop.lost", seconds=8)
+    simulated.fms.handshake = 3.5
+    simulated.fms.requests.clear()
+    simulated.link(field.UP)
+    phone.touch("stop.match")
+    pressed = time.monotonic()
+    shown = phone.wait("stop.failed", "stop.result", seconds=16)
+    print(f"  stop on a slow link after a break: {shown} after {time.monotonic() - pressed:.1f} s, "
+          f"{len(simulated.fms.asked('POST /api/v1/stop'))} tries seen", flush=True)
+    phone.shot("Stop, slow link after a break")
+    if shown == "stop.failed":
+        phone.note("broken", "Stop", "No stop got through a link whose connections take 3.5 s to begin.")
+    elif running(simulated):
+        phone.note("broken", "Stop", "The app says stopped, and the match runs.")
+
+
 def steady_then_silent(phone, simulated):
     """After a long steady connection the Wi-Fi goes: the stop is sent at once, without asking the field who it is."""
     enter(phone, simulated)
@@ -679,5 +703,5 @@ def secrets(phone, simulated):
 
 
 SCENARIOS = [first_run, other_field, secrets, every_screen, stop_match, two_fast_taps, still_stop_sheet, failed_stops,
-             steady_then_silent, connection, scoring, keyboard_and_landscape, large_text, links, roles, turned_off,
-             secrets, wrong_passwords]
+             slow_after_a_break, steady_then_silent, connection, scoring, keyboard_and_landscape, large_text, links,
+             roles, turned_off, secrets, wrong_passwords]

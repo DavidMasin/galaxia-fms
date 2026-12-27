@@ -48,6 +48,7 @@ class Link:
         self.target_is_secure = True
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
+        self.handshake = 0.0  # Seconds until a new HTTPS connection is answered, as on a weak Wi-Fi.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
         self.requests = []  # What the phone asked for: (request line, headers).
         self.history = []  # Each connection and how far it came, to tell a phone that never asks from a field that hangs.
@@ -85,6 +86,7 @@ class Link:
                 self.connections.update(ends)
             if self.certificate and phone.recv(1, socket.MSG_PEEK) == TLS_HANDSHAKE:
                 self.tell("wants HTTPS")
+                time.sleep(self.handshake)
                 phone, program = self.unlock(phone, program)
                 self.tell("has HTTPS")
                 with self.lock:
@@ -157,7 +159,7 @@ class Link:
 
     def well(self):
         """No fault, no delay, and up."""
-        self.faults, self.delay = {}, 0.0
+        self.faults, self.delay, self.handshake = {}, 0.0, 0.0
         self.set(UP)
 
     def set(self, state):

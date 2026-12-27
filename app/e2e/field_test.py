@@ -81,6 +81,16 @@ class FieldTest(unittest.TestCase):
             self.assertEqual(len(json.load(answer)), 10)
         self.assertEqual(len(self.field.fms.asked("GET /api/matches/qualification")), 1)
 
+    def test_slow_handshake(self):
+        if not self.field.fms.certificate:
+            self.skipTest("This FMS has no HTTPS.")
+        self.addCleanup(self.field.well)
+        self.field.fms.handshake = 1
+        trusted = ssl.create_default_context(cafile=self.field.fms.certificate)
+        start = time.monotonic()
+        with urllib.request.urlopen(f"https://127.0.0.1:{self.field.fms.port}/api/v1/field", timeout=5, context=trusted):
+            self.assertGreaterEqual(time.monotonic() - start, 1)
+
     def test_another_field_has_another_certificate(self):
         stranger = field.OtherField()
         self.addCleanup(stranger.server_close)

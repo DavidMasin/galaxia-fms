@@ -2,8 +2,8 @@
 // page Who can reach what shows it and changes it.
 //
 // The list is on the robot, and asking takes seconds over SSH, or longer when the robot is off. So the page gets the
-// answer of the last time, and the robot is asked again meanwhile. It is only asked where the list can be kept: in
-// normal mode, and not while a match runs.
+// answer of the last time, and the robot is asked again meanwhile, while somebody looks (LookAtRobot). It is only asked
+// where the list can be kept: in normal mode, and not while a match runs.
 
 package fieldctl
 
@@ -29,18 +29,22 @@ const (
 
 // RobotList is how the robot's list stands, for a page.
 type RobotList struct {
-	// closed (not now: the mode, a match), asking, or as in RobotAccessView.
+	// closed (not now: the mode, a match), notAsked, asking, or as in RobotAccessView.
 	State string `json:"state"`
 	On    bool   `json:"on"`
 	// The state in plain words.
 	Text string `json:"text"`
 	// What can be asked of the list now: prepare, on, off, look.
 	Actions []string `json:"actions"`
+	// When the robot said so, which is all this can be true of; or null.
+	Checked *time.Time `json:"checked"`
 }
 
 // RobotListRequest changes the whole list, or asks the robot again.
 type RobotListRequest struct {
 	Action string `json:"action"`
+	// Whoever asks knows that it leaves no computer to drive the robot from.
+	Confirm bool `json:"confirm"`
 }
 
 // robotListState is the robot's last answer. Guarded by Controller.mutex.
@@ -79,6 +83,7 @@ func (controller *Controller) robotListClosed() (why string, known bool) {
 	controller.mutex.Lock()
 	modeId, checked, match := controller.state.Mode, controller.state.Checked, controller.matchRunning
 	changing := controller.state.Change != nil && controller.state.Change.State == "running"
+	lastSwitchMode := controller.lastSwitchMode
 	controller.mutex.Unlock()
 	mode := controller.Profile.Modes[modeId]
 	switch {
@@ -89,40 +94,63 @@ func (controller *Controller) robotListClosed() (why string, known bool) {
 			"reach it.", false
 	case mode.Radio.TeamAccessPoint == nil || mode.Fms == "start":
 		return "The robot's list is for normal mode. In this mode every team has a network of its own.", false
+	case switchBehind(controller.Profile, modeId, lastSwitchMode):
+		return "The switch is still set for another mode than the field's radio, so what reaches the robot is not known. " +
+			"Choose the field's mode again in the field app.", false
 	case match:
 		return "A match is running. The robot's list can be changed when it is over.", true
 	}
 	return "", true
 }
 
-// robotListNow is the list as last heard, with the robot's own answer when it gave one. It never waits: an answer that
-// is getting old is asked for again meanwhile.
+// LookAtRobot asks the robot for its list when the last answer is getting old, and does not wait for it.
+func (controller *Controller) LookAtRobot() {
+	if closed, _ := controller.robotListClosed(); closed != "" {
+		return
+	}
+	controller.mutex.Lock()
+	defer controller.mutex.Unlock()
+	list := &controller.robotList
+	if list.asking || list.current(controller.Profile.RobotRadio.TeamNumber) != nil &&
+		time.Since(list.at) < robotListFresh {
+		return
+	}
+	list.asking = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), robotListWait)
+		defer cancel()
+		// An error is kept as the answer.
+		_, _ = controller.RobotAccess(ctx, RobotAccessRequest{})
+		controller.mutex.Lock()
+		controller.robotList.asking = false
+		controller.mutex.Unlock()
+	}()
+}
+
+// current is the robot's last answer while it is worth showing, or nil. The caller holds Controller.mutex.
+func (list *robotListState) current(team int) *RobotAccessView {
+	if list.view == nil || list.view.Team != team || time.Since(list.at) > robotListOld {
+		return nil
+	}
+	return list.view
+}
+
+// robotListNow is the list as last heard, with the robot's own answer when it gave one. It asks nothing.
 func (controller *Controller) robotListNow() (*RobotList, *RobotAccessView) {
 	closed, known := controller.robotListClosed()
-	team := controller.Profile.RobotRadio.TeamNumber
-	controller.mutex.Lock()
-	list := &controller.robotList
-	view, age := list.view, time.Since(list.at)
-	if view != nil && (view.Team != team || age > robotListOld) {
-		view = nil
-	}
-	if closed == "" && !list.asking && (view == nil || age > robotListFresh) {
-		list.asking = true
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), robotListWait)
-			defer cancel()
-			// An error is kept as the answer.
-			_, _ = controller.RobotAccess(ctx, RobotAccessRequest{})
-			controller.mutex.Lock()
-			controller.robotList.asking = false
-			controller.mutex.Unlock()
-		}()
-	}
-	controller.mutex.Unlock()
 	if !known {
 		return &RobotList{State: "closed", Text: closed, Actions: []string{}}, nil
 	}
+	controller.mutex.Lock()
+	view := controller.robotList.current(controller.Profile.RobotRadio.TeamNumber)
+	at, asking := controller.robotList.at, controller.robotList.asking
+	controller.mutex.Unlock()
 	result := describeRobotList(view)
+	if view != nil {
+		result.Checked = &at
+	} else if asking {
+		result = &RobotList{State: "asking", Text: "Asking the robot who may reach it.", Actions: []string{}}
+	}
 	if closed != "" {
 		result.State, result.Text, result.Actions = "closed", closed, []string{}
 	}
@@ -135,7 +163,8 @@ func (controller *Controller) robotListNow() (*RobotList, *RobotAccessView) {
 func describeRobotList(view *RobotAccessView) *RobotList {
 	const atFieldComputer = " On the field's computer, open the field app, Network, Who can reach the robot."
 	if view == nil {
-		return &RobotList{State: "asking", Text: "Asking the robot who may reach it.", Actions: []string{}}
+		return &RobotList{State: "notAsked", Text: "The robot was not asked lately who may reach it.",
+			Actions: []string{"look"}}
 	}
 	list := &RobotList{State: view.State, On: view.On, Actions: []string{"look"}}
 	switch view.State {
@@ -287,7 +316,36 @@ func (controller *Controller) readyRobotList(ctx context.Context) (*RobotAccessV
 	if view.State != "ready" {
 		return nil, errors.New(describeRobotList(view).Text)
 	}
+	// Reading took a while: a match may have started meanwhile.
+	if closed, _ := controller.robotListClosed(); closed != "" {
+		return nil, errors.New(closed)
+	}
 	return view, nil
+}
+
+// nobodyLeftToDrive says who loses the robot when a list with nothing but the field's computer on it is switched on, or
+// "" when there is another device on it.
+func (controller *Controller) nobodyLeftToDrive(view *RobotAccessView) string {
+	own := controller.Hardware.OwnMacs()
+	if slices.ContainsFunc(view.Devices, func(device RobotDevice) bool {
+		return !device.This && !slices.Contains(own, device.Mac)
+	}) {
+		return ""
+	}
+	var names []string
+	for _, device := range view.Nearby {
+		name := cmp.Or(device.Name, "a device")
+		if device.Ip != "" {
+			name += " (" + device.Ip + ")"
+		}
+		names = append(names, name)
+	}
+	losing := "Every other device loses it at once, also while it drives."
+	if len(names) > 0 {
+		losing = "These lose it at once, also while they drive: " + strings.Join(names, ", ") + "."
+	}
+	return "nothing but the field's own computer is on the robot's list, so no computer could drive the robot. " +
+		losing + " Put the computers that drive on the list first, or confirm"
 }
 
 // ChangeRobotDevice puts one device on the robot's list or takes it off. The field's own computer stays on it.
@@ -335,6 +393,10 @@ func (controller *Controller) ChangeRobotDevice(ctx context.Context, mac string,
 	case wanted == "" && at >= 0:
 		said = "taken off the robot's list"
 		name = cmp.Or(name, view.Devices[at].Name)
+		if view.On && !change.Confirm {
+			return nil, "", fmt.Errorf("%s loses the robot at once, also while it drives. Confirm to take it off the "+
+				"robot's list", name)
+		}
 		_, err = controller.RobotAccess(ctx, RobotAccessRequest{Action: "remove", Name: view.Devices[at].Name})
 	}
 	if err != nil {
@@ -365,7 +427,13 @@ func (controller *Controller) ChangeRobotList(ctx context.Context, request Robot
 			err = errors.New(describeRobotList(view).Text)
 		}
 	default:
-		if _, err = controller.readyRobotList(ctx); err == nil {
+		var view *RobotAccessView
+		if view, err = controller.readyRobotList(ctx); err == nil {
+			if request.Action == "on" && !view.On && !request.Confirm {
+				if losing := controller.nobodyLeftToDrive(view); losing != "" {
+					return nil, "", errors.New(losing)
+				}
+			}
 			_, err = controller.RobotAccess(ctx, RobotAccessRequest{Action: request.Action})
 		}
 	}

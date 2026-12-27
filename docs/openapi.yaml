@@ -1938,6 +1938,13 @@ paths:
   /api/v1/access:
     get:
       summary: Who can reach what
+      parameters:
+        - name: robot
+          in: query
+          schema: {type: string}
+          description: >
+            With 1 the robot is asked for its own list too, when its last answer is getting old. This answer does not
+            wait for it; ask again after a few seconds.
       description: >
         Every person, computer, phone and device, and what each can reach. This and what is below it needs the accounts
         permission. Changes to a person go through /accounts/{id}.
@@ -1971,6 +1978,11 @@ paths:
                 preset: {type: string, description: A set of choices in place of what the device has}
                 skipsSignIn: {type: boolean, description: Never ask it to sign in on the Wi-Fi}
                 signOut: {type: boolean}
+                confirm:
+                  type: boolean
+                  description: >
+                    Needed to take a device off the robot's list while that is on, which cuts it off at once. Without
+                    it the change is refused, and the error says what is lost.
       responses:
         "200": {$ref: "#/components/responses/Access"}
         "400": {$ref: "#/components/responses/Error"}
@@ -1993,6 +2005,10 @@ paths:
               required: [action]
               properties:
                 action: {type: string, enum: [prepare, "on", "off", look], description: look only asks the robot again}
+                confirm:
+                  type: boolean
+                  description: >
+                    Needed for on while nothing but the field's own computer is on the list, so nobody could drive.
       responses:
         "200": {$ref: "#/components/responses/Access"}
         "400": {$ref: "#/components/responses/Error"}
@@ -3166,15 +3182,16 @@ components:
             The robot's own list, or null from a field app that does not know it. The thing "robot" has choices only
             while its state is ready.
           type: [object, "null"]
-          required: [state, on, text, actions]
+          required: [state, on, text, actions, checked]
           properties:
             state:
               type: string
-              enum: [closed, asking, team, unreachable, login, hostkey, prepare, ready]
+              enum: [closed, notAsked, asking, team, unreachable, login, hostkey, prepare, ready]
               description: closed is not now, because of the mode or a match
             "on": {type: boolean}
             text: {type: string, description: The state in plain words}
             actions: {type: array, items: {type: string}, description: What POST /access/robot takes now}
+            checked: {type: [string, "null"], format: date-time, description: When the robot said so}
         signInPage: {type: boolean}
         simulated: {type: boolean}
         problems: {type: [array, "null"], items: {type: string}}

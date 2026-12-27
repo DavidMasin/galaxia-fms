@@ -930,10 +930,14 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	s.saveNetwork(w, r)
 }
 
-// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer.
+// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer. With ?robot=1 the
+// robot is asked for its own list too, for the next time.
 func (s *server) accessOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
+	if r.URL.Query().Get("robot") != "" {
+		s.controller.LookAtRobot()
+	}
 	writeJson(w, http.StatusOK, s.controller.AccessOverview(ctx))
 }
 

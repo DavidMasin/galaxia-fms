@@ -145,6 +145,8 @@ type AccessChange struct {
 	Preset      string `json:"preset"`
 	SkipsSignIn *bool  `json:"skipsSignIn"`
 	SignOut     bool   `json:"signOut"`
+	// Whoever asks knows that the device loses the robot; see ChangeRobotDevice.
+	Confirm bool `json:"confirm"`
 	// The address of whoever asks, who is not to lock themselves out.
 	Asker string `json:"asker"`
 }

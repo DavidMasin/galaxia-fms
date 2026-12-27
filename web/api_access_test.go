@@ -23,6 +23,9 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 	controller := fieldctl.NewController(profile, fieldctl.NewSimulatedHardware(profile, "normal"), true)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/access/overview", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("robot") != "" {
+			controller.LookAtRobot()
+		}
 		writeJson(w, http.StatusOK, controller.AccessOverview(r.Context()))
 	})
 	mux.HandleFunc("PUT /api/access/device/{mac}", func(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +104,9 @@ func TestAccessPageAndApi(t *testing.T) {
 	do("POST", robot, robot, `{"action":"prepare"}`, 200)
 	do("PATCH", path, device, `{"things":{"robot":"listed"}}`, 200)
 	answer = do("POST", robot, robot, `{"action":"on"}`, 200)
+	assert.NotNil(t, answer["network"].(fields)["robot"].(fields)["checked"])
+	do("PATCH", path, device, `{"things":{"robot":""}}`, 400)
+	do("PATCH", path, device, `{"things":{"robot":""},"confirm":true}`, 200)
 	assert.Equal(t, true, answer["network"].(fields)["robot"].(fields)["on"])
 	assert.Equal(t, 45*time.Second, accessLimit(&fieldctl.AccessChange{Things: map[string]string{"robot": ""}}))
 	assert.Equal(t, accessChangeLimit, accessLimit(&fieldctl.AccessChange{Preset: "out"}))

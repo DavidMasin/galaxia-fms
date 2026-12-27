@@ -37,6 +37,9 @@ func TestRobotListInTheOverview(t *testing.T) {
 
 	// The page does not wait for the robot, which is asked meanwhile.
 	overview := controller.AccessOverview(ctx)
+	assert.Equal(t, "notAsked", overview.Robot.State, "only a page that shows it asks the robot")
+	controller.LookAtRobot()
+	overview = controller.AccessOverview(ctx)
 	assert.Equal(t, "asking", overview.Robot.State)
 	assert.Equal(t, "Not known", reach(overview, laptopMac).Text)
 	assert.Zero(t, choices(overview))
@@ -69,7 +72,12 @@ func TestRobotListInTheOverview(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, LevelYes, reach(overview, laptopMac).Level)
 
-	overview, _, err = controller.ChangeRobotDevice(ctx, laptopMac, toRobot(false))
+	// Nobody loses the robot by one careless request.
+	_, _, err = controller.ChangeRobotDevice(ctx, laptopMac, toRobot(false))
+	assert.ErrorContains(t, err, "loses the robot at once")
+	sure := toRobot(false)
+	sure.Confirm = true
+	overview, _, err = controller.ChangeRobotDevice(ctx, laptopMac, sure)
 	require.NoError(t, err)
 	assert.Equal(t, LevelNo, reach(overview, laptopMac).Level)
 
@@ -100,6 +108,9 @@ func TestTheRobotListRefuses(t *testing.T) {
 	_, _, err := controller.ChangeRobotList(ctx, RobotListRequest{Action: "prepare"})
 	require.NoError(t, err)
 	_, _, err = controller.ChangeRobotList(ctx, RobotListRequest{Action: "on"})
+	assert.ErrorContains(t, err, "10.0.100.20", "it says who loses the robot")
+	assert.False(t, controller.AccessOverview(ctx).Robot.On)
+	_, _, err = controller.ChangeRobotList(ctx, RobotListRequest{Action: "on", Confirm: true})
 	require.NoError(t, err)
 
 	// The field's own computer, whether the list is on or not, and the field's equipment.
@@ -138,6 +149,9 @@ func TestTheRobotListRefuses(t *testing.T) {
 	controller.state.Change = &Change{State: "running"}
 	refused("a change", "closed")
 	controller.state.Change = nil
+	controller.lastSwitchMode = "fms"
+	refused("a switch left in another mode", "closed")
+	controller.lastSwitchMode = ""
 	for _, mode := range []string{"fms", "", "normal"} {
 		if controller.state.Mode = mode; mode == "normal" {
 			controller.state.Checked = time.Now().Add(-time.Minute)

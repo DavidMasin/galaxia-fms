@@ -87,7 +87,11 @@ func (web *Web) apiAccessHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	overview := &fieldctl.AccessOverview{}
-	fieldAppError := askFieldApp(ctx, "GET", "/api/access/overview", nil, overview)
+	path := "/api/access/overview"
+	if r.URL.Query().Get("robot") != "" {
+		path += "?robot=1"
+	}
+	fieldAppError := askFieldApp(ctx, "GET", path, nil, overview)
 	if fieldAppError != nil {
 		overview = nil
 	}

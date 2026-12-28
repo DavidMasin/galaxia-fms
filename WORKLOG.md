@@ -4113,3 +4113,8 @@ off until somebody opens it and chooses a rule.
 
 **Decided:** an update of Galaxia leaves a guard that is on as it is, and removing Galaxia does too, since taking it off opens
 the computer again. Both are in `docs/installing.md`. **Not checked:** opening it from the Start menu on a real computer.
+
+## 2026-12-28: Version 1.2.0
+
+The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
+`release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.

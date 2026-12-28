@@ -4091,3 +4091,7 @@ and a robot that changed are still settled on the field PC only.
 **Merged with the rest of the night (2026-12-28):** the setup program of the field computer did not bring `galaxia-relay.exe`,
 which driving from home needs on some networks; now it does. Letting a driver station in by its key does not put its
 computer on the robot's list, and the guides say so.
+
+**Found by the checks on this merge (2026-12-28):** the FMS and the stream program could connect to an OBS that was still
+starting. It refuses every request then, so its version, scenes and running recording stayed empty until something changed. Both now
+wait until OBS answers (`obs/director.go`). The cameras page's test of a recording with a gap now makes the gap long enough.

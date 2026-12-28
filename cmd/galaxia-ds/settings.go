@@ -15,6 +15,8 @@ type settings struct {
 	Monitor string `yaml:"monitor" json:"monitor"`
 	// The station this driver station plays at, R1 to B3: the stops are bound to it.
 	Station string `yaml:"station" json:"station"`
+	// Nobody has chosen the station yet: a first start begins at R1, which may be another computer's.
+	StationUnchosen bool `yaml:"station_unchosen,omitempty" json:"stationUnchosen"`
 	// The field app's address, host:port; empty finds it on the network.
 	Field    string `yaml:"field" json:"field"`
 	FieldKey string `yaml:"field_key,omitempty" json:"-"`
@@ -28,6 +30,8 @@ type settings struct {
 	// The stop panel's identity in Galaxia.
 	DeviceId string `yaml:"device_id" json:"deviceId"`
 	Token    string `yaml:"token" json:"-"`
+	// The address typed into Windows by hand, kept when the app set the adapter to get one by itself; see check.go.
+	FixedAddress *dsctl.FixedAddress `yaml:"fixed_address,omitempty" json:"fixedAddress"`
 
 	path string
 }
@@ -43,6 +47,7 @@ func loadSettings(path string) (*settings, error) {
 			return nil, err
 		}
 	}
+	loaded.StationUnchosen = loaded.StationUnchosen || err != nil
 	loaded.path = path
 	loaded.Field = normalizeFieldAddress(loaded.Field) // typed by hand in the file, perhaps without its port
 	// Typed by hand too, perhaps as "r2": the stops, the station buttons and the switch port all go by "R2".

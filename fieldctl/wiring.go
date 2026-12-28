@@ -118,7 +118,8 @@ func (profile *Profile) Wiring() Wiring {
 	}
 	if profile.Switch.Driver == "hp1700" {
 		wiring.OtherPorts = fmt.Sprintf("Every other port is on the field network (VLAN %d) in every mode: a "+
-			"spare port there reaches Galaxia and the switch's page.", nonZero(field, 1))
+			"spare port there reaches Galaxia and the switch's page. One that somebody put in a VLAN the app does not "+
+			"know stays there.", nonZero(field, 1))
 		wiring.Notes = append(wiring.Notes, fmt.Sprintf("The switch's own address (%s) is in VLAN %d only, so "+
 			"this computer reaches its page from its own port, in every mode.",
 			nonEmpty(profile.Switch.Address, "10.0.100.3"), nonZero(field, 1)))

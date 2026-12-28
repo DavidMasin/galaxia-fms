@@ -53,7 +53,11 @@ async function refresh() {
       document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"
         : "Stop the robot";
     }
-    document.getElementById("field").textContent = mode ? `${field.fieldName} · ${mode.title}` : "Field app not found";
+    // The first thing that keeps this computer from driving, in the place of the field's name until it is right.
+    const checks = (data.ready && data.ready.checks) || [];
+    const next = checks.find((check) => check.id === data.ready.next);
+    document.getElementById("field").textContent = (next ? `Next: ${next.title}. ${next.detail}`
+      : mode ? `${field.fieldName} · ${mode.title}` : "Field app not found");
     showHealth(field, data.station);
   } catch (error) {
     document.getElementById("route-text").textContent = "App closed";

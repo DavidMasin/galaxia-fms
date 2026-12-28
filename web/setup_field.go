@@ -129,13 +129,14 @@ func (web *Web) fieldStationsHandler(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		health := stationHealth{Station: id, Bypassed: station.Bypass, EStop: station.EStop, AStop: station.AStop,
-			SignalNoise: station.WifiStatus.SignalNoiseRatio}
+			// The access point knows of the robot's radio before a driver station does, and without one.
+			RadioLinked: station.WifiStatus.RadioLinked, SignalNoise: station.WifiStatus.SignalNoiseRatio}
 		if station.Team != nil {
 			health.Team = station.Team.Id
 		}
 		if ds := station.DsConn; ds != nil {
 			health.DriverStation = true
-			health.RadioLinked, health.RobotLinked = ds.RadioLinked, ds.RobotLinked
+			health.RadioLinked, health.RobotLinked = health.RadioLinked || ds.RadioLinked, ds.RobotLinked
 			health.Battery, health.TripTimeMs, health.MissedPackets = ds.BatteryVoltage, ds.DsRobotTripTimeMs,
 				ds.MissedPacketCount
 			health.SecondsSinceUp = ds.SecondsSinceLastRobotLink

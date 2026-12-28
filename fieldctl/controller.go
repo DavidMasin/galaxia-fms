@@ -80,6 +80,10 @@ type FieldState struct {
 	Links []Link `json:"links"`
 	// The internet through the field devices' Wi-Fi router; see internet.go.
 	Internet InternetView `json:"internet"`
+	// What is wrong now and what to do about it, the first to fix first; see problems.go.
+	Problems []Problem `json:"problems,omitempty"`
+	// The team whose robot the field radio serves in a mode for one team (normal mode).
+	Team int `json:"team,omitempty"`
 }
 
 type ModeView struct {
@@ -153,6 +157,8 @@ type Controller struct {
 	held    bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
+	// What takes a while to find out about what is wrong; see problems.go.
+	problems problemWatch
 	// How that went over the whole event; see health.go.
 	health *Health
 	// From the last look at the field, for blocker: the modes whose firmware the radio already runs, and whether
@@ -184,6 +190,8 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 		Profile: profile, Hardware: hardware, Simulated: simulated, manualDone: make(chan string, 4),
 		subscribers: map[chan FieldState]struct{}{}, dns: NewDnsRelay(),
 	}
+	controller.problems.again = make(chan struct{}, 1)
+	controller.problems.asked = map[string]time.Time{}
 	controller.statePath = profile.statePath()
 	if data, err := os.ReadFile(controller.statePath); err == nil {
 		controller.lastSwitchMode = strings.TrimSpace(string(data))
@@ -277,6 +285,7 @@ func (controller *Controller) update(change func(state *FieldState)) {
 func (controller *Controller) Run(ctx context.Context) {
 	go controller.watchNetwork(ctx)
 	go controller.watchSwitch(ctx)
+	go controller.watchProblems(ctx)
 	go controller.health.KeepSaved(ctx)
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
@@ -324,6 +333,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	seen := map[string]bool{}
 	radioReady := map[string]bool{}
 	var tried, failures []string
+	var radioStatus *RadioStatus
 	for _, id := range profile.ModeIds() {
 		if address := profile.Modes[id].Radio.Address; address != "" && !seen[address] {
 			seen[address] = true
@@ -339,6 +349,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 			failures = append(failures, address+": "+shortError(err))
 			continue
 		}
+		radioStatus = status
 		radio = RadioView{Reachable: true, Address: address, Version: status.Version}
 		if status.IsAccessPointFirmware() {
 			radio.Firmware = "Field access point firmware"
@@ -405,13 +416,17 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	var health []StationHealth
 	var clients *FmsClients
 	matchRunning := false
+	var fieldStatus *FieldStatus
+	var fieldStatusErr error
 	if fms.Running {
 		if all, err := controller.Hardware.StationHealth(ctx); err == nil {
 			health = stationsInUse(profile.Modes[mode], all)
 		}
 		clients, _ = controller.Hardware.FmsClients(ctx)
-		if status, err := controller.Hardware.FieldStatus(ctx); err == nil && status != nil {
-			matchRunning = status.MatchRunning
+		if fieldStatus, fieldStatusErr = controller.Hardware.FieldStatus(ctx); fieldStatusErr != nil {
+			fieldStatus = nil
+		} else if fieldStatus != nil {
+			matchRunning = fieldStatus.MatchRunning
 		}
 	}
 	controller.trackField(profile.Modes[mode], radio, failures, fms)
@@ -459,7 +474,17 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	// The setup may have changed the field address or the router since the last look.
 	controller.configureDns()
 	internet := controller.internetView()
-	controller.update(func(state *FieldState) { state.Internet = internet })
+	problems := controller.lookForProblems(mode, radio, radioStatus, addresses, fms.Running, fieldStatus, fieldStatusErr,
+		health, internet.Error)
+	team := 0
+	if m := profile.Modes[mode]; m != nil && m.Radio.TeamAccessPoint != nil {
+		team = m.Radio.TeamAccessPoint.TeamNumber
+	}
+	controller.update(func(state *FieldState) {
+		state.Internet = internet
+		state.Problems = problems
+		state.Team = team
+	})
 }
 
 // usesGalaxiaStations says whether robots connect through Galaxia's stations in a mode: only where the mode starts
@@ -776,6 +801,7 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			change.State = "done"
 		}
 	})
+	controller.lookAgain()
 }
 
 // errSkip ends a step that had nothing to do.

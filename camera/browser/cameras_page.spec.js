@@ -91,6 +91,8 @@ test("a recording says when a camera was away, and has its films from before and
   await page.waitForTimeout(4000);
   await stack.pullThePlug();
   await expect(tile(page, DROPS).locator(".off")).toBeVisible();
+  // The page passes over a gap of up to 3 seconds, and a quick computer has the camera back within that.
+  await page.waitForTimeout(3000);
   stack.plugIn();
   await expectLive(page, DROPS);
   await page.waitForTimeout(3000);

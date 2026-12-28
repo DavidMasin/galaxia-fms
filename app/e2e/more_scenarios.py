@@ -106,6 +106,8 @@ def who_may_do_what(phone, simulated):
         phone.wait("screen.access")
         phone.shot("Who can reach what")
         phone.touch("tab.more")
+        phone.wait("more.accounts")
+        phone.sleep(2)  # A touch while the page still glides back only stops it.
     elif phone.by_id("more.access"):
         phone.note("broken", "More", "There is a row for access, and this Galaxia has no such page.")
     name = next(each for each in (f"helper{number}" for number in range(1, 99)) if account(simulated, each) is None)

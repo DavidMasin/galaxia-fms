@@ -142,6 +142,7 @@ func (web *Web) ServeWebInterface(port int) {
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
 	web.renewFieldAppToken()
+	go web.watchEnds(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -195,7 +196,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.addressGuard(crossSiteGuard(web.newRoutes()))
+	return web.hostGuard(web.addressGuard(crossSiteGuard(web.newRoutes())))
 }
 
 // newRoutes registers every route of the server.
@@ -352,6 +353,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addObsRoutes(mux)
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
+	web.addAccessRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addAuthRoutes(mux)
 	web.addSetupGuideRoutes(mux)

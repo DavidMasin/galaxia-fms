@@ -3834,6 +3834,18 @@ again a movement that it ended. This needs the devices' new programs (firmware 1
 real boards, and
 the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
 Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
+
+## 2026-12-27, night: Who can reach what
+
+David wants it to be easy to say who can have access to what, also between computers. Setup, "Who can reach what" has every
+person, computer, phone and device with what each reaches, and changes it with a press. How it works: `docs/access.md`.
+
+**Decided:** no new store: people stay accounts, devices stay the field app's rules, and the rules there are taken over.
+Single permissions can be taken from an account, but never watching or stopping. Being an admin or changing the field's
+mode without signing in is not newly given to a device. What cannot be blocked is called "Not blocked".
+**Checked** in a browser at computer and phone width against the simulated field, with a played guard.
+**Not checked:** the real field, its switch and its computers.
+
 ## 2026-12-27: Which computers can open which
 
 David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
@@ -3849,6 +3861,28 @@ the code was confirmed on both sides.
 **Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
 **Not checked:** David's computers, the real field.
 
+## 2026-12-28, night: Only the field's own names
+
+A website can let its name lead to the field computer after its page has loaded; the browser then takes the FMS for a
+part of that website. The FMS and the field app now refuse every name that somebody on the internet can own.
+
+**Decided:** by kind of name and not by a list, so a computer's own name and Tailscale go on working. Stops, devices and
+whatever brings a token are never refused. **Not checked:** the real field.
+
+**Access for one evening (2026-12-27, night, still PR 191)**
+- An account, the accounts of an invite, and what is chosen for a device can end by themselves: tonight (5:00 by the
+  field computer's clock), in a week, or at a time given over the API. Accounts keep `EndsAt`, a device's rule `until`.
+  An ended account cannot sign in and loses what it has open within 10 seconds; it stays in the list. A device is as
+  everybody again. An admin's account cannot end, so that nobody is locked out of the field.
+- Accounts, Invite someone: three buttons fill the form in for volunteers, a team or visitors tonight. They make nothing
+  by themselves. Buttons that switch the sign-in settings for an evening were left out: one press that opens every page
+  to everybody is easy to forget.
+- The panel of a person or a device starts with what they can do, in words (`can` in `/api/v1/access`).
+- From the review: a website's name passed the check with any `Authorization` header. Now only with a token this field
+  gave out.
+- Checked with tests and in a browser at 1400 and 390 px with the simulated field app. Not tried on the real field. An
+  older Galaxia does not know the ends: after going back to one, what was for a time stays.
+
 ## 2026-12-27: Each driver station is let in once
 
 Until now the driver station app could change the field only by its computer's address, a sign-in on that computer or the
@@ -3859,3 +3893,7 @@ How it works and what it does not give: `docs/access.md`.
 matches never look at the key; no clock is needed, since these computers have no internet.
 **Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
 **Not checked:** Windows, David's computers, a station's port in FMS mode.
+
+**Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
+that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
+the simulated field app; the try had no computer to reach there.

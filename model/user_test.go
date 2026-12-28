@@ -168,3 +168,28 @@ func TestRoles(t *testing.T) {
 	assert.False(t, Role("").Valid())
 	assert.False(t, Role("Admin").Valid())
 }
+
+func TestSinglePermissions(t *testing.T) {
+	user := User{Role: RoleTechnician}
+	require.Nil(t, user.SetPermission(PermRobot, false))
+	require.Nil(t, user.SetPermission(PermRunMatches, true))
+	assert.NotContains(t, user.Permissions(), PermRobot)
+	assert.Contains(t, user.Permissions(), PermRunMatches)
+	assert.Contains(t, user.Permissions(), PermDevices)
+	// Back as the role has it, with nothing left over.
+	require.Nil(t, user.SetPermission(PermRobot, true))
+	require.Nil(t, user.SetPermission(PermRunMatches, false))
+	assert.Empty(t, user.Extra)
+	assert.Empty(t, user.Withheld)
+	assert.Equal(t, RoleTechnician.Info().Permissions, user.Permissions())
+
+	// Whoever watches can stop, whatever is taken away.
+	assert.NotNil(t, user.SetPermission(PermStop, false))
+	assert.NotNil(t, user.SetPermission(PermView, false))
+	assert.NotNil(t, user.SetPermission("nonsense", true))
+	assert.Contains(t, user.Permissions(), PermStop)
+	admin := User{Role: RoleAdmin, Withheld: []Permission{PermAccounts}}
+	assert.NotNil(t, admin.SetPermission(PermRobot, false))
+	assert.Contains(t, admin.Permissions(), PermAccounts)
+	assert.NotNil(t, CheckWithheld(RoleAdmin, admin.Withheld))
+}

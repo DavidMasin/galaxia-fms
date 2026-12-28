@@ -69,3 +69,17 @@ func TestAddressAccess(t *testing.T) {
 	assert.Equal(t, 307, web.requestFrom("GET", "/panels/scoring/red_near", "10.0.100.20", "", nil).Code)
 	assert.Equal(t, 200, web.requestFrom("GET", "/", "10.0.100.30", "", nil).Code)
 }
+
+// The field app asks for this every few seconds, and sends the rules again when Galaxia has started without them.
+func TestAccessSetIsToldAfterAStart(t *testing.T) {
+	web := setupTestWeb(t)
+	accessSet := func() bool {
+		var clients fieldClient
+		recorder := web.requestFrom("GET", "/setup/field/clients", "127.0.0.1", "", nil)
+		assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &clients))
+		return clients.AccessSet
+	}
+	assert.False(t, accessSet())
+	assert.Equal(t, 200, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1", `[]`, nil).Code)
+	assert.True(t, accessSet())
+}

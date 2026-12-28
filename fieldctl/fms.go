@@ -314,6 +314,8 @@ type FmsClients struct {
 	Cameras struct {
 		Receivers []CameraReceiver `json:"receivers"`
 	} `json:"cameras"`
+	// Whether Galaxia was given the access rules since it started; nil from an older one, which does not say.
+	AccessSet *bool `json:"accessSet"`
 }
 
 // CameraReceiver is a computer that collects the field cameras' pictures, as it reports to Galaxia.

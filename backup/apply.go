@@ -186,8 +186,11 @@ func applyAccounts(
 			continue
 		}
 		user := model.User{
-			Username: account.Username, Name: account.Name, Role: account.Role, Team: account.Team, Extra: account.Extra,
+			Username: account.Username, Name: account.Name, Role: account.Role, Team: account.Team,
+			Extra:    account.Extra,
+			Withheld: account.Withheld,
 			Disabled: account.Disabled, Pending: account.Pending, CreatedAt: account.CreatedAt,
+			EndsAt: account.EndsAt,
 		}
 		if hash := secrets.Accounts[account.Username]; hash != "" {
 			if !model.ValidPasswordHash(hash) {
@@ -281,6 +284,13 @@ func sayAccess(outcome *Outcome, user, existing *model.User, wasHere bool) {
 	for _, permission := range user.Extra {
 		if !wasHere || !existing.HasExtra(permission) {
 			more = append(more, string(permission))
+		}
+	}
+	if wasHere {
+		for _, permission := range existing.Withheld {
+			if slices.Contains(user.Permissions(), permission) && !slices.Contains(more, string(permission)) {
+				more = append(more, string(permission))
+			}
 		}
 	}
 	if len(more) > 0 {

@@ -38,6 +38,8 @@ build "$work/field/galaxia-device-setup" ./cmd/galaxia-device-setup
 # For driving from home. Whoever needs it starts it by hand, and it opens the firewall for the robot itself.
 build "$work/field/galaxia-relay" ./cmd/galaxia-relay
 build "$work/ds/galaxia-ds" ./cmd/galaxia-ds "$window"
+build "$work/ds/galaxia-guard" ./cmd/galaxia-guard # With its console, for its commands.
+cp "$work/ds/galaxia-guard$ext" "$work/field/"
 cp -r LICENSE NOTICE.md README.md font schedules static switch_config.txt templates "$work/field/"
 echo "$version" > "$work/field/VERSION"
 mkdir -p "$work/field/docs"

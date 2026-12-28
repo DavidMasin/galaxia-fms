@@ -6,7 +6,7 @@ choose a rule.
 
 ## Setting it up
 
-1. Copy `galaxia-guard.exe` to the computer you want to protect and double-click it. Windows asks for an
+1. On a computer with the installed Galaxia, open **Galaxia Guard** from the Start menu. On any other one, copy `galaxia-guard.exe` to it and double-click it. Windows asks for an
    administrator. It shows a code.
 2. On the field computer, open Galaxia Field, **Network**, and click that computer on the map. Under **Who can open
    this computer**, press **Let it in** if the code there is the same.

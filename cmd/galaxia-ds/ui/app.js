@@ -108,7 +108,7 @@ function renderField() {
     // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
     pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
       fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
-    fieldState.simulated ? pill("Simulated field", "warn") : null);
+    ...(fieldState.simulated ? [pill("Simulated field", "warn")] : []));
 
   const change = fieldState.change;
   const progress = $("#field-progress");

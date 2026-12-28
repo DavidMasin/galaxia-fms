@@ -17,6 +17,9 @@ func (native *nativeWindow) close() {}
 
 func (native *nativeWindow) show() {}
 
+// Say has no message box away from Windows; the program goes on and says it in its log.
+func Say(title, text string) {}
+
 // ShowExisting finds no native window away from Windows.
 func ShowExisting(title string) bool { return false }
 

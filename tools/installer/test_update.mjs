@@ -31,6 +31,8 @@ function check(what, holds, detail = "") {
   console.log("ok  " + what);
   checks++;
 }
+// The installed programs' rules in Windows' firewall.
+const firewall = () => run("netsh", "advfirewall", "firewall", "show", "rule", "name=Galaxia (installed programs)", "verbose").text;
 const read = (file) => fs.readFileSync(file, "utf8");
 const installed = () => JSON.parse(read(path.join(root, "installed.json")));
 const run = (program, ...args) => {
@@ -155,6 +157,7 @@ try {
     check("starts at sign-in, as administrator, on battery and at normal priority", task.ok && task.text.includes("HighestAvailable") &&
       /<DisallowStartIfOnBatteries>false/.test(task.text) && /<Priority>5/.test(task.text), task.text);
     check("has shortcuts", fs.existsSync(path.join(process.env.ProgramData, "Microsoft/Windows/Start Menu/Programs/Galaxia Field.lnk")));
+    check("lets the field in through the firewall without a question", ["fms", "field"].every((name) => firewall().includes(`9.1.0\\galaxia-${name}.exe`)), firewall());
     const rights = run("icacls", data).text;
     check("keeps the data from other users", !/\\Users:|Everyone:|CREATOR OWNER/.test(rights), rights);
     const programs = run("icacls", path.join(root, "versions", "9.1.0")).text;
@@ -248,6 +251,8 @@ try {
   const copies = fs.readdirSync(path.join(data, "before updates"));
   check("the data from before was copied", copies.length === 1 && ["event.db", "galaxia-field.yaml"].every((file) => fs.existsSync(path.join(data, "before updates", copies[0], file))));
 
+  if (windows) check("the firewall knows the new version", firewall().includes("9.2.0\\galaxia-fms.exe"), firewall());
+
   // ---- an old program started by a shortcut that still leads to it
   spawn(path.join(root, "versions", "9.1.0", "galaxia-field" + exe), ["-no-window"], { detached: true, stdio: "ignore" }).unref();
   await sleep(1500);
@@ -257,6 +262,59 @@ try {
   check("going back begins", (await post(field + "/api/update/back")).status === 200);
   await until("9.1.0 is in use again", async () => (await update()).version === "9.1.0" && installed().last?.to === "9.1.0" && installed().last.ok, 120);
   check("with the data", await runs(fms) && /5987/.test(await (await fetch(fms + "/setup/teams")).text()));
+
+  // ---- back and forth with the power going away at different moments: galaxia-setup and the programs end at once
+  const both = ["galaxia-setup", "galaxia-field", "galaxia-fms"];
+  for (const wait of [0, 400, 1000, 2000, 4000, 8000]) {
+    const from = (await update()).version, to = from === "9.1.0" ? "9.2.0" : "9.1.0";
+    check(`a change from ${from} to ${to} begins`, (await post(field + "/api/update/use", { version: to })).status === 200);
+    await until("the programs close", async () => !(await runs(field)));
+    await sleep(wait);
+    for (const name of both) run(windows ? "taskkill" : "pkill", ...(windows ? ["/F", "/IM", name + ".exe"] : ["-9", "-x", name.slice(0, 15)]));
+    await until("all is dark", async () => !(await runs(field)) && !(await runs(fms)));
+    const current = installed().current;
+    begin("start", "field", "-no-window");
+    await until(`cut after ${wait} ms, ${current} starts`, async () => (await update()).version === current);
+    begin("start", "fms", "-dev", "-no-window");
+    await until("with Galaxia FMS", () => runs(fms + "/api/v1/games"));
+    check("and the data", /5987/.test(await (await fetch(fms + "/setup/teams")).text()));
+  }
+
+  // ---- back with the data from before the update, and the way back without a program
+  if ((await update()).version === "9.1.0") {
+    await post(field + "/api/update/use", { version: "9.2.0" });
+    await until("9.2.0 is in use once more", async () => (await update()).version === "9.2.0" && installed().last?.ok, 120);
+  } else {
+    // The copy of the data has to be of a whole change.
+    await post(field + "/api/update/use", { version: "9.1.0" });
+    await until("9.1.0 is in use", async () => (await update()).version === "9.1.0" && installed().last?.ok, 120);
+    await post(field + "/api/update/use", { version: "9.2.0" });
+    await until("9.2.0 is in use once more", async () => (await update()).version === "9.2.0" && installed().last?.ok, 120);
+  }
+  await fetch(fms + "/setup/teams", { method: "POST", body: new URLSearchParams({ teamNumbers: "1690" }) });
+  check("a team is added after the update", /1690/.test(await (await fetch(fms + "/setup/teams")).text()));
+  check("the way back in the Start menu waits for the programs", /press Go back there/.test(run(setup, "back", "-quiet").text));
+  check("going back to the data from before begins", (await post(field + "/api/update/back?data=before")).status === 200);
+  await until("9.1.0 is in use with it", async () => (await update()).version === "9.1.0" && installed().last?.to === "9.1.0" && installed().last.ok, 120);
+  const teams = await (await fetch(fms + "/setup/teams")).text();
+  check("the data is the one from before", /5987/.test(teams) && !/1690/.test(teams));
+  await post(fms + "/setup/field/close");
+  await post(field + "/api/quit");
+  await until("both are closed", async () => !(await runs(field)) && !(await runs(fms)));
+  await sleep(1000);
+  answer = run(setup, "back", "-quiet");
+  check("the way back in the Start menu works", answer.ok && installed().current === "9.2.0", answer.text);
+  answer = run(setup, "back", "-quiet");
+  check("both ways", answer.ok && installed().current === "9.1.0", answer.text);
+
+  // ---- damaged programs, which the setup program of the same version repairs
+  fs.writeFileSync(path.join(root, "versions", "9.1.0", "templates", "base.html"), "damaged");
+  answer = install("9.1.0");
+  check("damaged programs are repaired", answer.ok && /repaired/.test(answer.text), answer.text);
+  begin("start", "field", "-no-window");
+  await until("Galaxia Field runs again", () => runs(field + "/api/state"));
+  begin("start", "fms", "-dev", "-no-window");
+  await until("Galaxia FMS too", () => runs(fms + "/api/v1/games"));
 
   // ---- accounts, after which Galaxia FMS asks for a login: the field app still gets in
   const account = await fetch(fms + "/setup/users", { method: "POST", redirect: "manual", body: new URLSearchParams(
@@ -328,7 +386,15 @@ try {
   check("uninstalls", removed.ok, removed.text);
   check("the programs are gone", !fs.existsSync(path.join(root, "versions")) && !fs.existsSync(path.join(root, "installed.json")));
   check("the data stays", fs.existsSync(path.join(data, "event.db")));
+  if (windows) check("the firewall's rules are gone", !/galaxia/.test(firewall()), firewall());
   if (windows) check("nothing starts at sign-in any more", !run("schtasks", "/Query", "/TN", "Galaxia\\Start the field programs").ok);
+  if (windows) {
+    const pending = run("reg", "query", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "/v", "PendingFileRenameOperations").text;
+    check("the setup program is out of the way", !fs.existsSync(setup));
+    check("the next restart deletes no program that is installed again before it", /galaxia-setup-removed/.test(pending) && !pending.toLowerCase().includes(setup.toLowerCase()), pending);
+  }
+  answer = install("9.2.0");
+  check("it installs again without a restart", answer.ok && fs.existsSync(setup) && installed().current === "9.2.0", answer.text);
   check("the older copy is as it was", /Our field/.test(read(settings)) && fs.existsSync(old) && fs.existsSync(path.join(older, "firmware", "radio.img.enc")));
   console.log(`All ${checks} checks hold.`);
   process.exit(0);

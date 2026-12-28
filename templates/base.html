@@ -196,7 +196,9 @@ Base template used by most pages to include common resources and optionally rend
               <span class="nav-link text-body-secondary pe-none" id="navIdentityName"></span>
             </li>
             <li class="navbar-item d-none" id="navLogout">
-              <a class="nav-link" href="/logout">Log out</a>
+              <form action="/logout" method="POST">
+                <button type="submit" class="nav-link">Log out</button>
+              </form>
             </li>
             <li class="navbar-item d-none" id="navLogin">
               <a class="nav-link" href="/login">Log in</a>

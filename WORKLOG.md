@@ -3787,3 +3787,12 @@ use. Without a key in the file the release workflow stops.
 David's key was made on the HOME computer on 2026-12-27; its public line is in the file.
 **Checked** with real builds: no signature, a stranger's signature, a good one. **Not checked:** `galaxia-sign` on
 Windows with a real release, as there is none with the packages yet.
+
+## 2026-12-27, night: Two ways past the accounts closed
+
+A computer made admin by its address on the field app's map could make accounts and change the admin's password, and
+addresses are easily taken. It now never manages accounts, tokens, invites, sign-in settings or backups. And a page of
+any other website, open on a computer the FMS lets in without a sign-in, could press its buttons; that is now refused.
+
+**Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
+**Checked** by tests of every such route. **Not checked:** the real field.

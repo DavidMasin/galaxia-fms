@@ -163,8 +163,8 @@ func TestLoginOverHttpsHasACookieOfItsOwn(t *testing.T) {
 		require.Len(t, response.Cookies(), 1)
 		return response.Cookies()[0]
 	}
-	status := func(address string, cookie *http.Cookie) (int, []*http.Cookie) {
-		request, err := http.NewRequest("GET", address, nil)
+	status := func(method, address string, cookie *http.Cookie) (int, []*http.Cookie) {
+		request, err := http.NewRequest(method, address, nil)
 		require.Nil(t, err)
 		request.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
 		response, err := client.Do(request)
@@ -178,14 +178,14 @@ func TestLoginOverHttpsHasACookieOfItsOwn(t *testing.T) {
 	assert.Equal(t, secureSessionTokenCookie, secure.Name)
 	assert.True(t, secure.Secure)
 
-	code, _ := status("https://"+host+"/setup/settings", secure)
+	code, _ := status("GET", "https://"+host+"/setup/settings", secure)
 	assert.Equal(t, 200, code)
 	// Over HTTP it counts for nothing, whoever sends it.
-	code, _ = status("http://"+host+"/setup/settings", secure)
+	code, _ = status("GET", "http://"+host+"/setup/settings", secure)
 	assert.Equal(t, 307, code)
-	_, cleared := status("https://"+host+"/logout", secure)
+	_, cleared := status("POST", "https://"+host+"/logout", secure)
 	assert.Len(t, cleared, 2)
-	code, _ = status("https://"+host+"/setup/settings", secure)
+	code, _ = status("GET", "https://"+host+"/setup/settings", secure)
 	assert.Equal(t, 307, code)
 }
 

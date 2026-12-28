@@ -656,33 +656,33 @@ func TestSetupSettingsPublishToTba(t *testing.T) {
 	web.arena.TbaClient.BaseUrl = tbaServer.URL
 	web.arena.EventSettings.TbaPublishingEnabled = true
 
-	recorder := web.getHttpResponse("/setup/settings/publish_teams")
+	recorder := web.postHttpResponse("/setup/settings/publish_teams", "")
 	assert.Equal(t, 303, recorder.Code)
 	assert.Equal(t, "/setup/settings#publishing", recorder.Header().Get("Location"))
 
 	web.arena.TbaClient.BaseUrl = "fakeurl"
 
-	recorder = web.getHttpResponse("/setup/settings/publish_alliances")
+	recorder = web.postHttpResponse("/setup/settings/publish_alliances", "")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish alliances")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_awards")
+	recorder = web.postHttpResponse("/setup/settings/publish_awards", "")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish awards")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_matches")
+	recorder = web.postHttpResponse("/setup/settings/publish_matches", "")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to delete published matches")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_rankings")
+	recorder = web.postHttpResponse("/setup/settings/publish_rankings", "")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish rankings")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")
 
-	recorder = web.getHttpResponse("/setup/settings/publish_teams")
+	recorder = web.postHttpResponse("/setup/settings/publish_teams", "")
 	assert.Equal(t, 500, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "Failed to publish teams")
 	assert.Contains(t, recorder.Body.String(), "hash = \"#publishing\"")

@@ -178,6 +178,11 @@ func (web *Web) addressAccessPutHandler(w http.ResponseWriter, r *http.Request) 
 	if !web.userIsAdmin(w, r) {
 		return
 	}
+	if who := web.requestIdentity(r); who != nil && who.byAddress {
+		// What an address was given does not let it give the same to others.
+		writeJsonError(w, http.StatusForbidden, "sign in to change what other computers may do")
+		return
+	}
 	var request []addressGrant
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil {
 		writeJsonError(w, http.StatusBadRequest, "send a list of {address, name, access}")

@@ -287,10 +287,10 @@ Look first at **Connections** in Galaxia Field. It names what is missing.
 Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log`, in
 `C:\ProgramData\Galaxia` on the field computer and `%LOCALAPPDATA%\Galaxia` on the driver station computer.
 
-## What changes with the open pull requests
+## What changed on 2026-12-28
 
-Everything above is how Galaxia works without them. Each line below is true once that pull request is merged and installed. Whoever
-merges one moves its line into the part it belongs to.
+These pull requests went into Galaxia on 2026-12-28, after version 1.1.3. Each line below is true once a Galaxia with them is
+installed on the field's computers; the parts above do not name them all yet. The last line is still open.
 
 | Pull request | What you do differently |
 |--------------|-------------------------|

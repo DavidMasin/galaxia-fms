@@ -290,10 +290,10 @@ Look first at **Connections** in Galaxia Field. It names what is missing.
 Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log`, in
 `C:\ProgramData\Galaxia` on the field computer and `%LOCALAPPDATA%\Galaxia` on the driver station computer.
 
-## What changes with the open pull requests
+## What changed on 2026-12-28
 
-Everything above is how Galaxia works without them. Each line below is true once that pull request is merged and installed. Whoever
-merges one moves its line into the part it belongs to.
+These pull requests went into Galaxia on 2026-12-28, after version 1.1.3. Each line below is true once a Galaxia with them is
+installed on the field's computers; the parts above do not name them all yet.
 
 | Pull request | What you do differently |
 |--------------|-------------------------|
@@ -308,6 +308,7 @@ merges one moves its line into the part it belongs to.
 | [#193](https://github.com/DavidMasin/galaxia-fms/pull/193) What is wrong and how to fix it | Part 3: the **Field** tab begins with what is wrong and what to do first. The driver station has **Ready to drive?** |
 | [#192](https://github.com/DavidMasin/galaxia-fms/pull/192) Easier cameras and stream | The camera and stream pages say at the top what to do next |
 | [#187](https://github.com/DavidMasin/galaxia-fms/pull/187) The iPhone app the first time | Part 2: the app finds the field by itself, and says why when it cannot |
+| [#144](https://github.com/DavidMasin/galaxia-fms/pull/144), [#194](https://github.com/DavidMasin/galaxia-fms/pull/194) The robot's own list | Part 5: choose which computers the robot answers. Somebody can also drive it from home |
 
 None of them changes what stops a robot: the space bar and the wired buttons stay the stops to rely on.
 

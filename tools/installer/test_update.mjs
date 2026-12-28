@@ -151,11 +151,14 @@ try {
   for (const file of ["galaxia-field.yaml", "games/mine/game.yaml", "firmware/radio.img.enc", "static/logs/20261224120000_Practice_Match_P1_5987.csv"]) {
     check("took along " + file, read(path.join(data, file)) === read(path.join(older, file)));
   }
+  check("has the guard, and leaves it off", fs.existsSync(path.join(root, "versions", "9.1.0", "galaxia-guard" + exe)) &&
+    !(windows && fs.existsSync(path.join(process.env.ProgramFiles, "Galaxia Guard"))));
   check("left the rest", !fs.existsSync(path.join(data, "notes.txt")) && !fs.existsSync(path.join(data, "galaxia-field" + exe)));
   if (windows) {
     const task = run("schtasks", "/Query", "/TN", "Galaxia\\Start the field programs", "/XML");
     check("starts at sign-in, as administrator, on battery and at normal priority", task.ok && task.text.includes("HighestAvailable") &&
       /<DisallowStartIfOnBatteries>false/.test(task.text) && /<Priority>5/.test(task.text), task.text);
+    check("has the guard in the Start menu", fs.existsSync(path.join(process.env.ProgramData, "Microsoft/Windows/Start Menu/Programs/Galaxia Guard.lnk")));
     check("has shortcuts", fs.existsSync(path.join(process.env.ProgramData, "Microsoft/Windows/Start Menu/Programs/Galaxia Field.lnk")));
     check("lets the field in through the firewall without a question", ["fms", "field"].every((name) => firewall().includes(`9.1.0\\galaxia-${name}.exe`)), firewall());
     const rights = run("icacls", data).text;

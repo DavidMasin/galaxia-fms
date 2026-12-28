@@ -4095,3 +4095,11 @@ computer on the robot's list, and the guides say so.
 **Found by the checks on this merge (2026-12-28):** the FMS and the stream program could connect to an OBS that was still
 starting. It refuses every request then, so its version, scenes and running recording stayed empty until something changed. Both now
 wait until OBS answers (`obs/director.go`). The cameras page's test of a recording with a gap now makes the gap long enough.
+
+## 2026-12-28: The guard comes with the setup programs
+
+Both setup programs bring `galaxia-guard`, with **Galaxia Guard** in the Start menu, so nobody has to copy it by hand. It stays
+off until somebody opens it and chooses a rule.
+
+**Decided:** an update of Galaxia leaves a guard that is on as it is, and removing Galaxia does too, since taking it off opens
+the computer again. Both are in `docs/installing.md`. **Not checked:** opening it from the Start menu on a real computer.

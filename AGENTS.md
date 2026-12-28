@@ -83,6 +83,11 @@ game's `tests.yaml`.
 automations, driver stations and people with the app, and lists what does not work. It takes two minutes, is part of
 `go test ./...`, and is not for the field's computer.
 
+`sudo go run ./tools/rehearsal -network` plays another evening, on Linux as root: every program of the field runs on a
+pretended computer of its own (network namespaces on one bridge), with sign-in required, a driver station let in by its key,
+a guarded computer, rights that change during a match and pages of other sites. CI runs it. What says who may do what, or
+passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
+
 The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 

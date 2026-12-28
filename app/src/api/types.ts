@@ -220,6 +220,9 @@ export interface Account {
   // What comes with the role and was taken away from this account. Not there before the Galaxia of 2026-12-28.
   withheld?: string[] | null;
   permissions: string[];
+  // When the account stops by itself. Not there before the Galaxia of 2026-12-28.
+  endsAt?: string | null;
+  ended?: boolean;
   disabled?: boolean;
   pending?: boolean;
   createdAt?: string;
@@ -229,7 +232,7 @@ export interface Role { id: string; name: string; description: string; permissio
 export interface Roles { roles: Role[]; permissions: { id: string; name: string }[] }
 
 // What a person or a device of the field can reach. Not there before the Galaxia of 2026-12-28.
-export interface AccessPerson extends Account { rolePermissions?: string[] | null; devices?: string[] | null }
+export interface AccessPerson extends Account { can?: string; rolePermissions?: string[] | null; devices?: string[] | null }
 export interface AccessReach { thing: string; level: 'yes' | 'no' | 'asks' | 'open'; text: string; choice?: string; limit?: string }
 export interface AccessDevice {
   mac: string;
@@ -247,6 +250,8 @@ export interface AccessDevice {
   needed?: string;
   reach: AccessReach[] | null;
   wifiOnly?: boolean;
+  can?: string;
+  endsAt?: string | null;
   // Who may open this computer. The computer keeps the others out itself, with a small program that is its guard.
   openedBy?: {
     from: string[] | null; why: string; setup: string; guarded: boolean; asking: boolean; key: string;
@@ -269,7 +274,9 @@ export interface Access {
     things: AccessThing[] | null;
     presets: { id: string; name: string; text?: string; things?: Record<string, string> | null; closes?: boolean }[] | null;
     devices: AccessDevice[] | null;
-    asking?: { key: string; name: string; code?: string; address?: string }[] | null;
+    // A guard keeps others out of its computer; a station is a driver station app that wants to change the field.
+    asking?: { key: string; name: string; kind?: 'guard' | 'station'; code?: string; address?: string }[] | null;
+    stations?: { key: string; name: string; nameNow?: string; here: boolean; address?: string; byAddress?: boolean }[] | null;
     problems?: string[] | null;
     simulated?: boolean;
     signInPage?: boolean;

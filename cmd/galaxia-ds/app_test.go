@@ -309,3 +309,16 @@ func TestStopsThroughAnOlderField(t *testing.T) {
 	assert.Empty(t, stopsThroughFms(older("fms-ds"), nil, "R1"))
 	assert.Empty(t, stopsThroughFms(older("normal"), nil, "R1"))
 }
+
+func TestListenSoonWaitsForThePort(t *testing.T) {
+	older, err := net.Listen("tcp", "127.0.0.1:0")
+	assert.NoError(t, err)
+	port := older.Addr().(*net.TCPAddr).Port
+	_, err = listenSoon(port, 150*time.Millisecond)
+	assert.Error(t, err)
+	time.AfterFunc(300*time.Millisecond, func() { older.Close() })
+	listener, err := listenSoon(port, 10*time.Second)
+	if assert.NoError(t, err) {
+		listener.Close()
+	}
+}

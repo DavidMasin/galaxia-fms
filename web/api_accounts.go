@@ -43,15 +43,21 @@ func (web *Web) apiAccountCreateHandler(w http.ResponseWriter, r *http.Request) 
 		Role     model.Role         `json:"role"`
 		Team     int                `json:"team"`
 		Extra    []model.Permission `json:"extra"`
+		Ends     string             `json:"ends"` // See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
 	}
+	endsAt, err := endTime(request.Ends, time.Now())
+	if err != nil {
+		writeAccountError(w, err)
+		return
+	}
 	user := model.User{
 		Username: strings.TrimSpace(request.Username), Name: request.Name, Role: request.Role, Team: request.Team,
-		Extra: request.Extra,
+		Extra: request.Extra, EndsAt: endsAt,
 	}
-	err := web.createAccount(r, &user, request.Password)
+	err = web.createAccount(r, &user, request.Password)
 	web.audit(r, "accounts.create", fmt.Sprintf("%s, %s", request.Username, request.Role), err)
 	if err != nil {
 		writeAccountError(w, err)

@@ -193,6 +193,7 @@ func (studio *Studio) takeCommand(w http.ResponseWriter, r *http.Request) {
 	case "open-obs":
 		if err = openObs(); err == nil {
 			studio.applyConfig()
+			studio.lookForObs()
 		}
 	case "refresh":
 		err = studio.RefreshPages()
@@ -253,6 +254,7 @@ type State struct {
 type obsState struct {
 	Connected      bool   `json:"connected"`
 	Installed      bool   `json:"installed"`
+	Open           bool   `json:"open"` // It runs here, and is not connected.
 	Version        string `json:"version,omitempty"`
 	Problem        string `json:"problem,omitempty"`
 	Scene          string `json:"scene"`
@@ -303,7 +305,10 @@ func (studio *Studio) State() State {
 	if studio.match != nil {
 		state.Fms.DrivesObs = studio.match.DrivesObs
 	}
-	if studio.obsProblem != "" && !status.Connected {
+	state.Obs.Open = !status.Connected && !studio.obsOpen.IsZero()
+	if state.Obs.Open {
+		state.Obs.Problem = studio.silentObs()
+	} else if studio.obsProblem != "" && !status.Connected {
 		state.Obs.Problem = studio.obsProblem
 	} else if strings.Contains(status.Problem, "refused") && isLocal(studio.config.Obs.Address) {
 		// Nothing listens there, in the words of Windows or of Linux.
@@ -312,7 +317,11 @@ func (studio *Studio) State() State {
 		state.Obs.Problem = "OBS stopped answering."
 	}
 	if studio.cutOff {
-		state.Obs.Problem = "OBS went away during the stream, so viewers see nothing new. Open it, then go live again."
+		what := "Open it, then go live again."
+		if state.Obs.Open {
+			what = state.Obs.Problem
+		}
+		state.Obs.Problem = "OBS went away during the stream, so viewers see nothing new. " + what
 	}
 	state.Layout, state.Camera = studio.onAir(status.Scene)
 	return state

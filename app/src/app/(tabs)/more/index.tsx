@@ -59,7 +59,7 @@ export default function MoreScreen() {
             {/* Last, as it comes a moment later: it must not push another row under the finger. */}
             {access.data != null && (
               <Row
-                title={t.titles.more.access} icon="shield" testID="more.access" value={asking > 0 ? `${t.access.asking}: ${asking}` : ''}
+                title={t.titles.more.access} icon="shield" testID="more.access" value={asking > 0 ? `${t.access.waiting}: ${asking}` : ''}
                 valueTone="warn" onPress={() => router.push('/more/access')}
               />
             )}

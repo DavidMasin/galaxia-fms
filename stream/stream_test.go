@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/nt4"
+	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"image"
@@ -511,6 +512,23 @@ func TestHealth(t *testing.T) {
 	assert.Contains(t, run(500_000, 30, 0, 30, 15).Advice, "computer")
 }
 
+func TestAnObsThatIsOpenAndSilentIsNotCalledClosed(t *testing.T) {
+	studio := newTestStudio(t)
+	now := time.Now()
+	studio.now = func() time.Time { return now }
+	studio.obsOpen, studio.obsThere, studio.obsProblem = now, true, ""
+	assert.Equal(t, "OBS is starting.", studio.State().Obs.Problem)
+	now = now.Add(time.Minute)
+	state := studio.State()
+	assert.True(t, state.Obs.Open)
+	assert.Contains(t, state.Obs.Problem, "Look at its window")
+	assert.Empty(t, state.Checks[0].Fix, "opening it again does not help")
+	studio.obsProblem = serverOff
+	assert.Contains(t, studio.State().Obs.Problem, "tick Enable WebSocket server")
+	studio.cutOff = true
+	assert.Regexp(t, "^OBS went away during the stream.*tick Enable", studio.State().Obs.Problem)
+}
+
 func newTestStudio(t *testing.T) *Studio {
 	studio, err := NewStudio(filepath.Join(t.TempDir(), "stream.json"))
 	require.NoError(t, err)
@@ -633,4 +651,13 @@ func TestReadMatch(t *testing.T) {
 	assert.NotNil(t, readMatch([]byte(`{"connected": false}`)))
 	_, err = json.Marshal(readMatch([]byte(`{"alliances": [{"id": "red"}]}`)))
 	assert.NoError(t, err)
+}
+
+func TestAnObsWithoutTheBrowserSource(t *testing.T) {
+	builder := &builder{ctx: context.Background(), inputs: map[string]bool{},
+		call: func(_ context.Context, request string, _, _ any) error {
+			return &obs.RequestError{Request: request, Code: 605}
+		}}
+	_, err := builder.place("Camera gate", "Picture gate", "browser_source", nil, nil)
+	assert.ErrorContains(t, err, "Install the OBS from obsproject.com")
 }

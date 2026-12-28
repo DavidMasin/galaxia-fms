@@ -95,3 +95,16 @@ export function short(text: string, most = 48): string {
   const letters = [...line];
   return letters.length > most ? `${letters.slice(0, most - 1).join('')}…` : line;
 }
+
+// Whether this Galaxia lets an account end by itself.
+export function knowsEnds(access: Access | null | undefined): boolean {
+  return access?.people?.some((person) => person.endsAt !== undefined) ?? false;
+}
+
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// By the phone's clock: "28 Dec, 5:00".
+export function moment(iso: string): string {
+  const at = new Date(iso);
+  return `${at.getDate()} ${months[at.getMonth()]}, ${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+}

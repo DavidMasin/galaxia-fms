@@ -50,9 +50,10 @@ type Studio struct {
 	motions       map[string]*motion
 	pictures      map[string][]byte
 	match         *matchState
-	obsProblem    string // Why this program cannot reach OBS, when it knows better than the Director.
-	practice      bool   // A match of the practice timer has started.
-	obsThere      bool   // OBS is installed, or on another computer.
+	obsProblem    string    // Why this program cannot reach OBS, when it knows better than the Director.
+	practice      bool      // A match of the practice timer has started.
+	obsThere      bool      // OBS is installed, or on another computer.
+	obsOpen       time.Time // Since when it has been seen running on this computer without being connected, or zero.
 	wasConnected  bool
 	wasStreaming  bool
 	cutOff        bool // OBS went away in the middle of a stream.
@@ -237,7 +238,7 @@ func (studio *Studio) applyConfig() {
 			if err == nil {
 				settings.Address, settings.Password = address, password
 			} else if errors.Is(err, errServerOff) {
-				studio.obsProblem = "OBS's WebSocket server is off."
+				studio.obsProblem = serverOff
 			} else {
 				studio.obsProblem = "OBS has not been used on this computer yet."
 			}
@@ -722,7 +723,7 @@ func (studio *Studio) checks() []check {
 		}
 	}
 	open := ""
-	if studio.obsThere {
+	if studio.obsThere && studio.obsOpen.IsZero() {
 		open = "open-obs"
 	}
 	noObs := "OBS is not connected."
@@ -814,6 +815,36 @@ func (studio *Studio) checks() []check {
 	return checks
 }
 
+// lookForObs notes whether OBS runs on this computer, though it is not connected.
+func (studio *Studio) lookForObs() {
+	studio.lock.Lock()
+	open := isLocal(studio.config.Obs.Address)
+	studio.lock.Unlock()
+	if open {
+		running, err := obsRunning()
+		open = running && err == nil
+	}
+	studio.lock.Lock()
+	defer studio.lock.Unlock()
+	if !open {
+		studio.obsOpen = time.Time{}
+	} else if studio.obsOpen.IsZero() {
+		studio.obsOpen = studio.now()
+	}
+}
+
+// silentObs is what to say of an OBS that is open and not connected. The caller holds the lock.
+func (studio *Studio) silentObs() string {
+	switch {
+	case studio.obsProblem == serverOff:
+		return serverOffHelp + "."
+	case studio.now().Sub(studio.obsOpen) < obsStarts:
+		return "OBS is starting."
+	}
+	return "OBS is open, but does not answer. Look at its window: it may be asking something first, such as whether to " +
+		"start in safe mode. If it asks nothing, close OBS and open it from here."
+}
+
 // watchObs keeps up with OBS once a second; thorough asks also for what changes seldom.
 func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	status := studio.director.Status()
@@ -826,7 +857,9 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	} else if studio.wasStreaming {
 		studio.wasStreaming, studio.cutOff = false, true
 	}
-	if !status.Connected {
+	if status.Connected {
+		studio.obsOpen = time.Time{}
+	} else {
 		studio.ready, studio.replayReady, studio.health = false, false, health{}
 		studio.sound, studio.service = []soundInput{}, serviceState{}
 	}
@@ -837,6 +870,7 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	if !status.Connected {
 		if thorough {
 			studio.applyConfig() // OBS may have been given another password, or been installed, meanwhile.
+			studio.lookForObs()
 		}
 		return
 	}

@@ -918,9 +918,8 @@ def secrets(phone, simulated):
 SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_screen, stop_match, two_fast_taps,
              still_stop_sheet, failed_stops, slow_after_a_break, steady_then_silent, stop_at_another_access_point,
              quiet_then_stop, connection, fms_starts_again, code_before_the_field, sign_in_before_the_field, field_found,
-             older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets,
-             wrong_passwords]
+             older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets]
 
 import more_scenarios  # noqa: E402  It uses the names above.
 
-SCENARIOS += more_scenarios.SCENARIOS
+SCENARIOS += more_scenarios.SCENARIOS + [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

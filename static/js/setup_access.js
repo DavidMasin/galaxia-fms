@@ -246,7 +246,8 @@ $(function () {
     if (endsAt) {
       options.splice(1, 0, {value: "now", name: "Until " + when(endsAt)});
     }
-    return select("For how long", options, endsAt ? "now" : "", [help], (value) => value !== "now" && press(value));
+    return select("For how long", options, endsAt ? "now" : "",
+      [help, "It goes by the field computer's clock, which shows " + view.clock + "."], (value) => value !== "now" && press(value));
   };
 
   const drawPanel = function () {

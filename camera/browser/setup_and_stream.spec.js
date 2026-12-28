@@ -161,6 +161,14 @@ test("stream page: without OBS there is one step to do and no empty picture", as
   await expect(page.locator("#layouts")).toBeHidden();
 });
 
+test("stream page: an OBS that is open and asks something is not to be opened again", async ({ page }) => {
+  answers = stream({ obs: { connected: false, open: true, problem: "OBS is open, but does not answer. Look at its window." }, ready: false });
+  await page.goto("/stream");
+  await expect(page.locator("#start-heading")).toHaveText("Look at OBS");
+  await expect(page.locator("#start-text")).toContainText("Look at its window");
+  await expect(page.locator("#start-button")).toBeHidden();
+});
+
 test("stream page: a camera that goes off while live is named", async ({ page }) => {
   const camera = (name, more) => ({ name, label: name, live: false, activity: 0, off: false, ...more });
   answers = stream({ obs: { streaming: true }, cameras: [camera("gate", { live: true }), camera("tent", { problem: "The camera is not plugged in." }), camera("spare", { state: "off" })] });

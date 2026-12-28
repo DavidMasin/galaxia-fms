@@ -3,7 +3,7 @@
 import { router } from 'expo-router';
 import type { AccessDevice } from '@/api/types';
 import { Button, Empty, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
-import { deviceName, inOrder, loadAccess, short } from '@/lib/access';
+import { deviceName, inOrder, loadAccess, moment, short } from '@/lib/access';
 import { ago, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient } from '@/store/session';
@@ -25,14 +25,15 @@ export default function AccessScreen() {
   const { network } = data;
   const devices = inOrder(network?.devices ?? []);
   const asking = network?.asking ?? [];
-  const letIn = (key: string) => run(key, async () => {
-    await client.post(`/api/v1/access/asking/${encodeURIComponent(key)}`, { letIn: true });
+  const stations = network?.stations ?? [];
+  const answer = (key: string, letIn: boolean) => run(key, async () => {
+    await client.post(`/api/v1/access/asking/${encodeURIComponent(key)}`, { letIn });
     await reload();
   });
   const row = (device: AccessDevice) => (
     <Row
       key={device.mac} title={short(deviceName(device))} icon={device.kind === 'phone' ? 'radio' : 'computer'}
-      detail={[device.ip, short(device.person ?? ''), device.changed ? t.access.changed : ''].filter(Boolean).join(', ')}
+      detail={[device.ip, short(device.person ?? ''), device.endsAt ? t.ends.until(moment(device.endsAt)) : device.changed ? t.access.changed : ''].filter(Boolean).join(', ')}
       value={device.ip !== '' && device.ip === data.address ? t.access.thisPhone : ''} testID={`access.device.${device.mac}`}
       onPress={() => router.push({ pathname: '/more/access/[mac]', params: { mac: device.mac } })}
     />
@@ -47,21 +48,23 @@ export default function AccessScreen() {
       {!data.signInRequired && <Notice tone="warn" title={t.access.openTitle} text={t.access.open} testID="access.open" />}
       {(network?.problems ?? []).map((problem) => <Notice key={problem} tone="warn" text={sentence(problem)} />)}
       {asking.length > 0 && (
-        <Section title={t.access.asking} note={t.access.askingNote}>
+        <Section title={t.access.waiting}>
           {asking.map((one) => {
             const name = short(one.name || one.address || one.key);
+            const station = one.kind === 'station';
             return (
               <Panel key={one.key} testID={`access.asking.${one.key}`}>
                 <Txt variant="heading">{name}</Txt>
-                <Txt variant="small" tone="muted">{one.address ?? ''}</Txt>
+                <Txt variant="small" tone="muted">{[station ? t.access.stationAsks : t.access.asking, one.address].filter(Boolean).join(', ')}</Txt>
                 {one.code ? <Txt>{t.access.code(short(one.code))}</Txt> : null}
                 <Button
                   small kind="primary" title={t.access.letIn} busy={busy === one.key} testID={`access.asking.${one.key}.yes`}
                   onPress={() => ask({
-                    title: t.access.letInAsk(name), text: t.access.letInText, points: one.code ? [t.access.code(short(one.code))] : undefined,
-                    confirm: t.access.letIn, onConfirm: () => letIn(one.key),
+                    title: t.access.letInAsk(name), text: station ? t.access.stationText : t.access.letInText, points: one.code ? [t.access.code(short(one.code))] : undefined,
+                    confirm: t.access.letIn, onConfirm: () => answer(one.key, true),
                   })}
                 />
+                <Txt variant="small" tone="muted">{station ? t.access.stationNote : t.access.askingNote}</Txt>
               </Panel>
             );
           })}
@@ -73,6 +76,30 @@ export default function AccessScreen() {
           : here.length + away.length === 0 ? <Empty text={t.access.noDevices} /> : here.length > 0 && <List>{here.map(row)}</List>}
       </Section>
       {away.length > 0 && <Section title={t.access.away}><List>{away.map(row)}</List></Section>}
+      {stations.length > 0 && (
+        <Section title={t.access.stations}>
+          <List>
+            {stations.map((station) => (
+              <Row
+                key={station.key} title={short(station.name)} icon="computer" testID={`access.station.${station.key}`}
+                detail={[
+                  station.nameNow ? t.access.stationNow(short(station.nameNow)) : '', station.address, station.here ? '' : t.access.offline,
+                  station.byAddress ? t.access.stationAddress : '',
+                ].filter(Boolean).join(', ')}
+                right={(
+                  <Button
+                    small kind="danger" title={t.access.takeOff} busy={busy === station.key}
+                    onPress={() => ask({
+                      title: t.access.takeOffAsk(short(station.name)), text: t.access.takeOffText, confirm: t.access.takeOff, danger: true,
+                      onConfirm: () => answer(station.key, false),
+                    })}
+                  />
+                )}
+              />
+            ))}
+          </List>
+        </Section>
+      )}
       <Section title={t.access.people}>
         <List>
           {(data.people ?? []).map((person) => (
@@ -80,7 +107,7 @@ export default function AccessScreen() {
               key={person.id} title={short(person.name || person.username)} icon="person" testID={`access.person.${person.username}`}
               detail={person.role === 'admin' ? t.access.everything
                 : data.columns.filter((column) => person.permissions.includes(column.id)).map((column) => column.name).join(', ')}
-              value={person.disabled ? t.accounts.off : person.roleName} valueTone={person.disabled ? 'warn' : 'muted'}
+              value={person.disabled ? t.accounts.off : person.ended ? t.ends.ended : person.roleName} valueTone={person.disabled || person.ended ? 'warn' : 'muted'}
               onPress={() => router.push({ pathname: '/more/accounts/[id]', params: { id: person.id } })}
             />
           ))}

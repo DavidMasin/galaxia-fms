@@ -25,6 +25,9 @@ const (
 	DefaultMotionMaxOn = 10 * time.Second
 	// MotionMaxOnLimit is the longest anyone may choose.
 	MotionMaxOnLimit = 5 * time.Minute
+	// closeTime is how long the FMS waits for its last commands to reach the devices before it closes.
+	closeTime = 200 * time.Millisecond
+	heldUp    = "the FMS was held up for a moment and did not repeat that it may move"
 )
 
 // When a moving part may move by itself.
@@ -83,11 +86,17 @@ type motion struct {
 	parts      map[ChannelRef]MovingPart
 	state      map[ChannelRef]*partState
 	lock       *MotionLock
-	stop       string // What stops all movement right now, as the arena last reported.
-	safe       bool   // The field is marked safe to enter.
-	outputsOff bool   // Everything is switched off by hand.
-	borrowed   map[ChannelRef]*Command
-	held       map[ChannelRef]handHold
+	stop       string          // What stops all movement right now, as the arena last reported.
+	safe       bool            // The field is marked safe to enter.
+	outputsOff bool            // Everything is switched off by hand.
+	closing    bool            // Everything is switched off because the FMS closes.
+	aStops     map[string]bool // The stations whose A-stop is pressed.
+	// awaited is set once somebody promises to say which outputs people marked as moving parts, and unread while that
+	// is not known for the field profile in use: any relay could be a motor then.
+	awaited  bool
+	unread   bool
+	borrowed map[ChannelRef]*Command
+	held     map[ChannelRef]handHold
 }
 
 type handHold struct {
@@ -103,6 +112,16 @@ type partState struct {
 	// tripped keeps it still until nothing asks it to move any more: it moved for too long, or its device went away
 	// in the middle of a movement. Without it, the same command would start it again.
 	tripped string
+	// waits says that it was asked to move at a moment when it could not, and what has passed since is no reason to
+	// start: it has to be asked anew. The start of a match counts as that, because a person starts it. waitsFor is
+	// the command a part that holds its place was given then, and waitsHand whether a person's button gave it.
+	waits     string
+	waitsFor  *Command
+	waitsHand bool
+}
+
+func (state *partState) stopWaiting() {
+	state.waits, state.waitsFor, state.waitsHand = "", nil, false
 }
 
 func newMotion() motion {
@@ -162,11 +181,43 @@ func (m *Manager) partState(ref ChannelRef) *partState {
 	return state
 }
 
-// SetMovingParts replaces the list of moving parts that people have set up. Channels their devices declare as moving
-// are guarded whether or not they are listed. A channel that becomes a moving part is stopped first.
-func (m *Manager) SetMovingParts(parts []MovingPart) {
+// AwaitMovingParts says that SetMovingPartsOf will be called for every field profile that is used. Until it has been,
+// no digital, relay or pwm output is switched on, because it may be one that people marked as a moving part.
+func (m *Manager) AwaitMovingParts() {
 	m.mu.Lock()
 	defer m.unlock()
+	m.motion.awaited, m.motion.unread = true, true
+}
+
+// AwaitsMovingParts reports whether the moving parts of the field profile in use are not known yet.
+func (m *Manager) AwaitsMovingParts() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.motion.unread
+}
+
+// forgetMovingParts is for a change of the field profile: the parts known are those of another one. They stay guarded
+// until the new ones are there. The caller holds mu.
+func (m *Manager) forgetMovingParts() {
+	m.motion.unread = m.motion.awaited
+}
+
+// SetMovingParts is SetMovingPartsOf for the field profile in use.
+func (m *Manager) SetMovingParts(parts []MovingPart) {
+	m.SetMovingPartsOf(m.Profile(), parts)
+}
+
+// SetMovingPartsOf replaces the list of moving parts that people have set up, with that of a field profile. Channels
+// their devices declare as moving are guarded whether or not they are listed. A channel that becomes a moving part is
+// stopped first.
+func (m *Manager) SetMovingPartsOf(profile string, parts []MovingPart) {
+	m.mu.Lock()
+	defer m.unlock()
+	if profile == m.profile && m.motion.unread {
+		m.motion.unread = false
+		// What was held back meanwhile is shown once the list is in force.
+		defer m.applyAll()
+	}
 	previous := m.motion.parts
 	m.motion.parts = make(map[ChannelRef]MovingPart, len(parts))
 	for _, part := range parts {
@@ -233,7 +284,7 @@ func (m *Manager) AllowMotion() error {
 		return nil
 	}
 	for _, ref := range m.movingRefs() {
-		if isOn(m.wantedOutput(ref)) {
+		if asked(m.wantedOutput(ref)) {
 			m.partState(ref).tripped = "it was moving when everything was stopped"
 		}
 	}
@@ -280,7 +331,7 @@ func (m *Manager) SetOutputsOff(off bool) {
 		}
 		for _, channel := range sortedKeys(channels) {
 			ref := ChannelRef{Device: id, Channel: channel}
-			if _, moving := m.movingPart(ref); moving && !off && isOn(m.wantedOutput(ref)) {
+			if m.guarded(ref) && !off && asked(m.wantedOutput(ref)) {
 				m.partState(ref).tripped = "it was moving when all outputs were switched off"
 			}
 			m.applyOutput(ref)
@@ -317,7 +368,7 @@ func (m *Manager) BorrowOutput(ref ChannelRef, command *Command) error {
 		return fmt.Errorf("output %s: %v", ref, err)
 	}
 	if channel.Type == TypeSound {
-		if !m.motion.outputsOff {
+		if !m.motion.outputsOff && !m.motion.closing {
 			command = command.Clone()
 			command.Transient = true
 			m.transmit(ref, command)
@@ -440,6 +491,12 @@ func (m *Manager) movingRefs() []ChannelRef {
 // updateMotion runs what depends on time passing. The caller holds mu.
 func (m *Manager) updateMotion(snapshot *Snapshot) {
 	m.motion.safe = snapshot.FieldReset
+	m.motion.aStops = make(map[string]bool)
+	for id, station := range snapshot.Stations {
+		if station.AStop {
+			m.motion.aStops[id] = true
+		}
+	}
 	now := m.now()
 	for ref, hold := range m.motion.held {
 		if !now.Before(hold.until) {
@@ -450,14 +507,54 @@ func (m *Manager) updateMotion(snapshot *Snapshot) {
 }
 
 func (m *Manager) applyMotion() {
-	for _, ref := range m.movingRefs() {
+	for _, ref := range m.guardedRefs() {
 		m.applyOutput(ref)
+	}
+}
+
+// applyAll works out every output again. The caller holds mu.
+func (m *Manager) applyAll() {
+	for _, id := range sortedKeys(m.devices) {
+		channels := make(map[string]bool)
+		for channel := range m.devices[id].base {
+			channels[channel] = true
+		}
+		for channel := range m.devices[id].outputs {
+			channels[channel] = true
+		}
+		for ref := range m.motion.borrowed {
+			if ref.Device == id {
+				channels[ref.Channel] = true
+			}
+		}
+		for _, channel := range sortedKeys(channels) {
+			m.applyOutput(ChannelRef{Device: id, Channel: channel})
+		}
+	}
+}
+
+// SwitchOffToClose switches every output off because the FMS is about to close, and returns once the devices have had
+// the time to hear it. Boards with Galaxia's own programs do that by themselves when the FMS is gone; others keep what
+// they were last told.
+func (m *Manager) SwitchOffToClose() {
+	m.mu.Lock()
+	m.motion.closing = true
+	clear(m.motion.held)
+	m.applyAll()
+	m.unlock()
+	time.Sleep(closeTime)
+}
+
+// askAnew lets what waits to be asked anew move, because a person started a match. The caller holds mu.
+func (m *Manager) askAnew() {
+	for _, state := range m.motion.state {
+		state.stopWaiting()
 	}
 }
 
 // tripMoving keeps the parts of a device that were moving still, because the device went away. The caller holds mu.
 func (m *Manager) tripMoving(deviceID, reason string) {
-	for _, ref := range m.movingRefs() {
+	for _, ref := range m.guardedRefs() {
 		if ref.Device != deviceID {
 			continue
 		}
@@ -469,9 +566,46 @@ func (m *Manager) tripMoving(deviceID, reason string) {
 	}
 }
 
+// movementEnded takes a device's word that it ended movements by itself, so that they are not shown as going on. What
+// it says of a movement that is over is old news. The caller holds mu.
+func (m *Manager) movementEnded(dev *device, stopped map[string]float64) {
+	for _, channel := range sortedKeys(stopped) {
+		ref := ChannelRef{Device: dev.record.DeviceId, Channel: channel}
+		state := m.motion.state[ref]
+		if state == nil || state.onSince.IsZero() || state.onSince.UnixMilli() != int64(stopped[channel]) {
+			continue
+		}
+		delete(m.motion.held, ref)
+		state.tripped = "its device heard nothing from the FMS for a moment and stopped it"
+		m.applyOutput(ref)
+	}
+}
+
+func inSeconds(duration time.Duration) string {
+	if duration == time.Second {
+		return "1 second"
+	}
+	return fmt.Sprintf("%g seconds", duration.Seconds())
+}
+
 // isOn reports whether a command makes a digital, relay or pwm output do something.
 func isOn(command *Command) bool {
 	return command != nil && command.V != nil && *command.V != 0
+}
+
+// shown is the command as its device sees it, which knows nothing of pauses.
+func (c *Command) shown() *Command {
+	if c == nil || !c.Pausing {
+		return c
+	}
+	shown := c.Clone()
+	shown.Pausing = false
+	return shown
+}
+
+// asked reports whether a command asks an output to do something, if not at this very moment.
+func asked(command *Command) bool {
+	return isOn(command) || (command != nil && command.Pausing)
 }
 
 // wantedOutput is what a channel is asked to show, before the guard: a person's hand first, then what borrowed it,
@@ -496,23 +630,41 @@ func (m *Manager) applyOutput(ref ChannelRef) {
 		return
 	}
 	command := m.wantedOutput(ref)
+	if m.motion.closing {
+		command = nil
+	}
 	part, moving := m.movingPart(ref)
 	if !moving {
-		delete(m.motion.state, ref)
 		if m.motion.outputsOff {
 			command = nil
 		}
+		channel := dev.manifest.Channel(ref.Channel)
+		limited := channel.limited()
+		if limited {
+			command = m.limit(channel, m.partState(ref), dev, command)
+		} else {
+			delete(m.motion.state, ref)
+		}
+		command = command.shown()
 		if command.Equal(dev.outputs[ref.Channel]) {
 			return
 		}
+		if m.motion.unread && isOn(command) && (channel == nil || movable(channel.Type)) {
+			return // It may be a moving part; SetMovingPartsOf comes back to it.
+		}
 		m.setInForce(dev, ref, command)
+		if limited && isOn(command) {
+			// A broker must not keep it: the board would switch it on again whenever it comes back.
+			command = command.Clone()
+			command.Transient = true
+		}
 		m.transmit(ref, command)
 		return
 	}
 
 	now := m.now()
 	state := m.partState(ref)
-	command = m.guard(part, state, dev, command, now)
+	command = m.guard(part, state, dev, command, now).shown()
 	previous := dev.outputs[ref.Channel]
 	changed := !command.Equal(previous)
 	m.setInForce(dev, ref, command)
@@ -529,6 +681,7 @@ func (m *Manager) applyOutput(ref ChannelRef) {
 			state.sentAt = now
 			sent := command.Clone()
 			sent.TTL = int(MotionTTL.Milliseconds())
+			sent.Since = state.onSince.UnixMilli()
 			sent.Transient = true
 			if changed {
 				m.transmit(ref, sent)
@@ -546,26 +699,34 @@ func (m *Manager) applyOutput(ref ChannelRef) {
 func (m *Manager) guard(
 	part MovingPart, state *partState, dev *device, command *Command, now time.Time,
 ) *Command {
+	_, held := m.motion.held[part.ChannelRef]
+	if !held {
+		state.waitsHand = false // Whoever presses the button from now on asks anew.
+	}
 	if part.OnStop == OnStopHold {
-		state.blocked = m.motionBlocked(part, dev)
-		current := dev.outputs[part.Channel]
-		if state.blocked != "" && command != nil && !command.Equal(current) {
-			return current
-		}
-		state.blocked = ""
-		return command
+		return m.guardPlace(part, state, dev, command, held)
 	}
 
 	if !isOn(command) {
-		state.tripped, state.blocked = "", ""
+		state.blocked = ""
+		if !asked(command) {
+			state.tripped = ""
+			state.stopWaiting()
+		}
 		if !state.onSince.IsZero() {
 			state.onSince, state.offSince = time.Time{}, now
 		}
 		return command
 	}
 	blocked := m.motionBlocked(part, dev)
+	if passing := m.passingBlock(part, dev); passing != "" {
+		state.wait(passing, nil, held)
+	}
+	if blocked == "" && !state.onSince.IsZero() && now.Sub(state.sentAt) >= MotionTTL {
+		state.tripped = heldUp // Its device has turned it off by now, and must not hear the command again.
+	}
 	if blocked == "" && !state.onSince.IsZero() && now.Sub(state.onSince) >= part.MaxOn {
-		state.tripped = fmt.Sprintf("it moved for %g seconds, the longest it may", part.MaxOn.Seconds())
+		state.tripped = fmt.Sprintf("it moved for %s, the longest it may", inSeconds(part.MaxOn))
 		m.emit("motion.limit", map[string]any{
 			"id": part.Device, "channel": part.ChannelRef.Channel, "name": part.Name, "reason": state.tripped,
 		})
@@ -574,8 +735,10 @@ func (m *Manager) guard(
 	case blocked != "":
 	case state.tripped != "":
 		blocked = state.tripped
+	case state.waits != "" && (!held || state.waitsHand):
+		blocked = state.waits
 	case state.onSince.IsZero() && !state.offSince.IsZero() && now.Sub(state.offSince) < part.MinOff:
-		blocked = fmt.Sprintf("it rests for %g seconds between movements", part.MinOff.Seconds())
+		blocked = fmt.Sprintf("it rests for %s between movements", inSeconds(part.MinOff))
 	case state.onSince.IsZero():
 		blocked = m.otherMoving(part)
 	}
@@ -590,6 +753,139 @@ func (m *Manager) guard(
 		state.onSince = now
 	}
 	return command
+}
+
+func (state *partState) wait(reason string, command *Command, held bool) {
+	state.waits = "it was asked to move while " + reason + ", and has to be asked anew"
+	state.waitsFor, state.waitsHand = command.Clone(), held
+}
+
+// guardPlace is guard for a part that holds its place: while it must be still it keeps the command it has, and one it
+// was refused then is not carried out later. The caller holds mu.
+func (m *Manager) guardPlace(part MovingPart, state *partState, dev *device, command *Command, held bool) *Command {
+	state.blocked = ""
+	command = command.shown()
+	current := dev.outputs[part.Channel]
+	if command == nil || command.Equal(current) {
+		state.stopWaiting()
+		return command
+	}
+	if state.blocked = m.motionBlocked(part, dev); state.blocked != "" {
+		reason := m.passingBlock(part, dev)
+		if m.motion.lock != nil || m.motion.stop != "" || m.motion.outputsOff {
+			reason = "everything was stopped"
+		}
+		if reason != "" {
+			state.wait(reason, command, held)
+		}
+		return current
+	}
+	if state.waitsFor != nil && state.waitsFor.Equal(command) && (!held || state.waitsHand) {
+		state.blocked = state.waits
+		return current
+	}
+	state.stopWaiting()
+	return command
+}
+
+// passingBlock names what keeps a part still and goes away without anybody meaning the part to move: its device comes
+// back, or a mark or an A-stop is lifted. The caller holds mu.
+func (m *Manager) passingBlock(part MovingPart, dev *device) string {
+	switch {
+	case !dev.approved() || !dev.online():
+		return "its device was away"
+	case m.motion.safe:
+		return "the field was marked safe to enter"
+	}
+	if station := m.aStopAt(dev); station != "" {
+		return "the A-stop of " + station + " was pressed"
+	}
+	return ""
+}
+
+// aStopAt returns the station a device stands at if its A-stop is pressed. The caller holds mu.
+func (m *Manager) aStopAt(dev *device) string {
+	if len(m.motion.aStops) == 0 {
+		return ""
+	}
+	// People know better than the device where they put it.
+	station := placeID(dev.record.Place, Environment{Stations: m.stations})
+	if station == "" && dev.manifest != nil {
+		station = dev.manifest.Place
+	}
+	if m.motion.aStops[station] {
+		return station
+	}
+	return ""
+}
+
+// limited reports whether an output that moves nothing may not stay on, such as a horn.
+func (c *Channel) limited() bool {
+	return c != nil && c.Dir == DirOut && !c.Moving && movable(c.Type) && (c.MaxOnMs > 0 || c.MinOffMs > 0)
+}
+
+// limit returns the command a limited output gets instead of the one asked for. Its device keeps the same limits, if
+// its program knows them. The caller holds mu.
+func (m *Manager) limit(channel *Channel, state *partState, dev *device, command *Command) *Command {
+	now := m.now()
+	still := func() {
+		if !state.onSince.IsZero() {
+			state.onSince, state.offSince = time.Time{}, now
+		}
+	}
+	if !isOn(command) {
+		state.blocked = ""
+		if !asked(command) {
+			state.tripped = ""
+		}
+		still()
+		return command
+	}
+	longest, rest := time.Duration(channel.MaxOnMs)*time.Millisecond, time.Duration(channel.MinOffMs)*time.Millisecond
+	switch {
+	case state.tripped != "":
+	case !dev.approved() || !dev.online():
+		state.tripped = "its device was away when it was switched on"
+	case longest > 0 && !state.onSince.IsZero() && now.Sub(state.onSince) >= longest:
+		state.tripped = fmt.Sprintf("it was on for %s, the longest it may", inSeconds(longest))
+	}
+	state.blocked = state.tripped
+	if state.blocked == "" && state.onSince.IsZero() && !state.offSince.IsZero() && now.Sub(state.offSince) < rest {
+		state.blocked = fmt.Sprintf("it rests for %s in between", inSeconds(rest))
+	}
+	if state.blocked != "" {
+		still()
+		return &Command{V: number(0)}
+	}
+	if state.onSince.IsZero() {
+		state.onSince = now
+	}
+	return command
+}
+
+// guarded reports whether an output moves something or may not stay on. The caller holds mu.
+func (m *Manager) guarded(ref ChannelRef) bool {
+	_, moving := m.movingPart(ref)
+	dev := m.devices[ref.Device]
+	return moving || (dev != nil && !dev.builtIn && dev.manifest.Channel(ref.Channel).limited())
+}
+
+// guardedRefs returns the channels of the moving parts and of the outputs that may not stay on. The caller holds mu.
+func (m *Manager) guardedRefs() []ChannelRef {
+	refs := m.movingRefs()
+	for _, id := range sortedKeys(m.devices) {
+		dev := m.devices[id]
+		if dev.builtIn || dev.manifest == nil {
+			continue
+		}
+		for _, channel := range dev.manifest.Channels {
+			ref := ChannelRef{Device: id, Channel: channel.ID}
+			if _, moving := m.movingPart(ref); !moving && channel.limited() {
+				refs = append(refs, ref)
+			}
+		}
+	}
+	return refs
 }
 
 // motionBlocked says why a part may not move now, whatever asks it to. The caller holds mu.
@@ -609,6 +905,9 @@ func (m *Manager) motionBlocked(part MovingPart, dev *device) string {
 		return "the field is marked safe to enter"
 	case part.During == MoveDuringMatch && !held && !m.match.Running:
 		return "it only moves during a match"
+	}
+	if station := m.aStopAt(dev); station != "" {
+		return "the A-stop of " + station + " is pressed"
 	}
 	if channel := dev.manifest.Channel(part.ChannelRef.Channel); !held && (channel == nil || !channel.Moving) {
 		return "its device does not turn it off by itself when it loses the FMS, so it moves only while a person holds " +

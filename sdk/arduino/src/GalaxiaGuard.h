@@ -16,9 +16,12 @@ class OutputLimits {
   uint32_t maxOnMs = 0;   // the longest time on; 0: no limit
   uint32_t minOffMs = 0;  // the shortest rest after having been on
 
-  // A command to be on or off, with the time the command is good for (0: until the next one). Returns whether the output
-  // is to be on.
-  bool ask(bool on, uint32_t ttlMs, uint32_t now) {
+  int64_t ended = 0;     // the last movement that stopped because the FMS did not repeat its command in time
+  bool refused = false;  // the FMS goes on asking for that movement; the status tells it
+
+  // A command to be on or off, with the time the command is good for (0: until the next one) and the movement it
+  // belongs to (the command's "since"; 0: not said). Returns whether the output is to be on.
+  bool ask(bool on, uint32_t ttlMs, uint32_t now, int64_t movement = 0) {
     if (!on) {
       if (on_) offSince_ = now;
       if (on_) rested_ = false;
@@ -29,6 +32,11 @@ class OutputLimits {
     }
     if (holds) ttlMs = 0;
     if (spent_) return false;  // used up its time: the FMS has to switch it off once first
+    if (movement != 0 && movement == ended) {
+      refused = true;
+      return false;  // repeated after a silence: nobody asked anew
+    }
+    movement_ = movement;
     if (!on_) {
       if (!rested_ && minOffMs > 0 && now - offSince_ < minOffMs) return false;
       on_ = true;
@@ -56,6 +64,10 @@ class OutputLimits {
     rested_ = false;
     offSince_ = now;
     spent_ = spends_;
+    if (!spends_) {
+      ended = movement_;
+      refused = false;
+    }
     return true;
   }
 
@@ -66,6 +78,7 @@ class OutputLimits {
   bool on_ = false;
   bool spent_ = false;
   bool rested_ = true;  // it has not been on yet
+  int64_t movement_ = 0;
   uint32_t onSince_ = 0;
   uint32_t offSince_ = 0;
 };

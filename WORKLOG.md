@@ -3817,3 +3817,20 @@ that a failing new version had touched stayed so. Ending an update at any step, 
 **Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the
 others but is updated at that computer, since only the person there can see whether the robot is disabled.
 **Not checked:** David's computers, SmartScreen, the administrator's question, a real restart, the real field.
+## 2026-12-27: Field devices stop safely, what was left
+
+The gaps S1 to S5 of the 12-26 review were closed in main in their main parts. Tests for each found smaller cases, now
+closed: a part or a horn that started because its board came back, an A-stop lifted or the field unmarked; a servo that
+travelled when a stop was lifted; relays switched on before it was known that people marked them as moving; a horn's longest
+time kept only by its board; an off command overtaken by an on; outputs left on when the FMS closes. The page warns about
+a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `device/safe_state_test.go`.
+
+Trying the pretended board with its cable out, its power out, restarted and hanging in the middle of a movement
+(`field-devices/kits/pretend/movement_test.go`) found one more: after a silence of one to a few seconds the motor, which had
+stopped by itself, went on by itself. Every repeat of a command now names its movement (`since`), and a device does not take up
+again a movement that it ended. This needs the devices' new programs (firmware 1.0.1); older ones do as before.
+
+**Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
+real boards, and
+the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
+Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).

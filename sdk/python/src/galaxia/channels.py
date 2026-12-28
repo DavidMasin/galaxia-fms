@@ -363,6 +363,10 @@ def _ttl(payload):
     return int(min(ttl, LONGEST_TTL_MS)) if ttl > 0 else 0
 
 
+def _since(payload):
+    return int(_number(payload.get("since"), 0)) if payload else 0
+
+
 class DigitalOut(Output):
     """On or off: {"v":1} or {"v":0}. on_change(on) is called when the state changes."""
 
@@ -387,7 +391,7 @@ class DigitalOut(Output):
         now = self._device._now_ms()
         self._guard(now)  # a command that comes after its time was up is a new one
         on = bool(payload) and bool(_number(payload.get("v"), 0)) and self._may_be_on()
-        self._set(self.limits.ask(on, _ttl(payload), now))
+        self._set(self.limits.ask(on, _ttl(payload), now, _since(payload)))
 
     def _guard(self, now_ms):
         stop = bool(self.value) and not self._may_be_on()
@@ -422,7 +426,7 @@ class PwmOut(Output):
         self._guard(now)
         level = float(_number(payload.get("v"), 0)) if payload else 0.0
         level = 0.0 if level < 0 else 1.0 if level > 1 else level
-        self._set(level if self.limits.ask(level > 0, _ttl(payload), now) else 0.0)
+        self._set(level if self.limits.ask(level > 0, _ttl(payload), now, _since(payload)) else 0.0)
 
     def _guard(self, now_ms):
         if self.limits.cut(now_ms):

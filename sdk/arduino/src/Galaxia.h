@@ -278,6 +278,7 @@ class OutputChannel : public Channel {
 struct OnOff {
   bool on = false;
   uint32_t ttl = 0;  // switch off this many milliseconds after the command unless another comes; 0: no limit
+  int64_t since = 0;  // when the FMS began this movement, the same in every repeat; 0: not said
 };
 
 class DigitalOutChannel : public OutputChannel<OnOff> {
@@ -315,6 +316,7 @@ class DigitalOutChannel : public OutputChannel<OnOff> {
 struct Level {
   float level = 0;
   uint32_t ttl = 0;
+  int64_t since = 0;
 };
 
 class PwmChannel : public OutputChannel<Level> {

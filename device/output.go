@@ -241,6 +241,7 @@ func (binding *outputBinding) level(on bool, eval func(*rules.Program) (any, err
 			if now.Sub(binding.since)%period >= period/2 {
 				level = 0
 			}
+			return &Command{V: number(level), Pausing: level == 0 && high != 0}, nil
 		}
 	}
 	return &Command{V: number(level)}, nil
@@ -334,7 +335,7 @@ func (m *Manager) sendOutput(deviceID, channel string, command *Command) {
 	ref := ChannelRef{Device: deviceID, Channel: channel}
 	dev := m.devices[deviceID]
 	if command.isTransient() || dev == nil {
-		if !m.motion.outputsOff {
+		if !m.motion.outputsOff && !m.motion.closing {
 			m.transmit(ref, command)
 		}
 		return

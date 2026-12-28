@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <Galaxia.h>
 
-#define KIT_FIRMWARE "1.0.0"
+#define KIT_FIRMWARE "1.0.1"
 
 // What this board is and how it reaches the FMS, kept in flash. The parts stay as JSON: parts.cpp reads them.
 struct Settings {

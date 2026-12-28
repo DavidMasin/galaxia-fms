@@ -139,8 +139,8 @@ has four quick choices: **As everybody**, **Trusted computer**, **Internet only*
 
 ![Who can reach what, with the choices for one computer](images/handbook/reach.jpg)
 
-To choose which computers may open another computer, that one needs `galaxia-guard`, a small program that the setup programs do not
-bring yet: [Which computers can open which](computers.md). More about the page is in [Who can reach what](access.md).
+To choose which computers may open another computer, that one needs a small program of its own, Galaxia Guard.
+[Which computers can open which](computers.md) says where it is and has the steps. More about the page is in [Who can reach what](access.md).
 
 ### Galaxia Driver Station
 

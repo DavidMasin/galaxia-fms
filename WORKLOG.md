@@ -4079,6 +4079,16 @@ script over real SSH with a stand-in firewall. Not tried on the robot.
 David looked for the choice in the device's own panel on the map, so it is there too, under **The robot**. The radios'
 addresses on the team's network (10.TE.AM.1 and .4) and the robot's are no longer offered as devices to allow.
 
+## 2026-12-28: The handbook takes in the night's changes
+
+The table "What changed on 2026-12-28" is gone from `docs/handbook.md`: its lines are now steps in the parts they belong to, and the
+pictures of the field app, the driver station app, the queue and Match play are new. Added: who can reach what, the
+robot's own list, and driving from home.
+
+**Checked** by following the changed steps on the programs with a simulated field and pretended driver stations: a match from
+the queue to **Commit, same teams again**, an unknown team, Load over a result, letting a driver station in, and the robot's
+list. **Not checked:** Windows, installing and going back, the real field, a real robot's list, the iPhone app, driving from home.
+
 ## 2026-12-27, night: The robot's list on Who can reach what
 
 The robot's own list (PR 144) can be seen and changed in the Robot column of Galaxia's page (PR 191), so that access is
@@ -4095,13 +4105,3 @@ computer on the robot's list, and the guides say so.
 **Found by the checks on this merge (2026-12-28):** the FMS and the stream program could connect to an OBS that was still
 starting. It refuses every request then, so its version, scenes and running recording stayed empty until something changed. Both now
 wait until OBS answers (`obs/director.go`). The cameras page's test of a recording with a gap now makes the gap long enough.
-
-## 2026-12-28: The handbook takes in the night's changes
-
-The table "What changed on 2026-12-28" is gone from `docs/handbook.md`: its lines are now steps in the parts they belong to, and the
-pictures of the field app, the driver station app, the queue and Match play are new. Added: who can reach what, the
-robot's own list, and driving from home. `galaxia-guard` is named with a note that the setup programs do not bring it.
-
-**Checked** by following the changed steps on the programs with a simulated field and pretended driver stations: a match from
-the queue to **Commit, same teams again**, an unknown team, Load over a result, letting a driver station in, and the robot's
-list. **Not checked:** Windows, installing and going back, the real field, a real robot's list, the iPhone app, driving from home.

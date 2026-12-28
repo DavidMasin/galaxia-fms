@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,24 +32,30 @@ type agentCamera struct {
 	LockProblem string `json:"lock_problem,omitempty"`
 }
 
+var isLaptop = sync.OnceValue(hasBattery)
+
 type agentState struct {
-	Program      bool          `json:"galaxia_camera"` // Tells this page from another program on the port.
-	Name         string        `json:"name"`
-	SetUp        bool          `json:"set_up"`
-	AddPlugged   bool          `json:"add_plugged"`
-	Receive      bool          `json:"receive"`
-	To           []string      `json:"to"`
-	Receiver     Found         `json:"receiver"`
-	ReceiverAt   string        `json:"receiver_at"`
-	Reached      bool          `json:"reached"`
-	Waiting      bool          `json:"waiting"` // For a person to let this computer in, on the receiver's.
-	Code         string        `json:"code"`    // Of this computer's key.
-	Found        []foundOnPage `json:"found"`
-	Cameras      []agentCamera `json:"cameras"`
-	Health       Health        `json:"health"`
-	Autostart    bool          `json:"autostart"`
-	CanAutostart bool          `json:"can_autostart"`
-	CanMakeCards bool          `json:"can_make_cards"`
+	Program    bool          `json:"galaxia_camera"` // Tells this page from another program on the port.
+	Name       string        `json:"name"`
+	SetUp      bool          `json:"set_up"`
+	AddPlugged bool          `json:"add_plugged"`
+	Receive    bool          `json:"receive"`
+	To         []string      `json:"to"`
+	Receiver   Found         `json:"receiver"`
+	ReceiverAt string        `json:"receiver_at"`
+	Reached    bool          `json:"reached"`
+	Waiting    bool          `json:"waiting"` // For a person to let this computer in, on the receiver's.
+	Code       string        `json:"code"`    // Of this computer's key.
+	Found      []foundOnPage `json:"found"`
+	Cameras    []agentCamera `json:"cameras"`
+	Health     Health        `json:"health"`
+	// OffField is why this computer cannot reach the field's others.
+	OffField string `json:"off_field,omitempty"`
+	// Laptop: it has a battery, so one of its cameras can be its own, whatever that is called.
+	Laptop       bool `json:"laptop,omitempty"`
+	Autostart    bool `json:"autostart"`
+	CanAutostart bool `json:"can_autostart"`
+	CanMakeCards bool `json:"can_make_cards"`
 }
 
 type foundOnPage struct {
@@ -58,12 +65,13 @@ type foundOnPage struct {
 
 func (agent *Agent) pageState() agentState {
 	autostart := agent.Autostart != nil && agent.Autostart()
+	offField := OffField()
 	agent.mutex.Lock()
 	defer agent.mutex.Unlock()
 	settings := agent.settings
 	state := agentState{Program: true, Name: settings.Name, SetUp: settings.SetUp, AddPlugged: settings.AddPlugged,
 		Receive: settings.Receive, To: settings.To, Receiver: settings.Receiver, ReceiverAt: settings.ReceiverAt,
-		Reached: time.Since(agent.reached) < 10*time.Second, Health: agent.health, Autostart: autostart,
+		Reached: time.Since(agent.reached) < 10*time.Second, Health: agent.health, OffField: offField, Laptop: isLaptop(), Autostart: autostart,
 		Waiting: time.Since(agent.waiting) < 5*time.Second, Code: agent.key.Code(),
 		CanAutostart: agent.SetAutostart != nil, CanMakeCards: agent.PiFolder != "", Found: []foundOnPage{}, Cameras: []agentCamera{}}
 	for _, one := range agent.found {

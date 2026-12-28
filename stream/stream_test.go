@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/nt4"
+	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"image"
@@ -430,7 +431,7 @@ func TestFmsEventsReachTheBus(t *testing.T) {
 	link := newFmsLink(func(kind string) { heard <- kind })
 	subscription := link.bus.Subscribe([]string{"match"}, 4)
 	defer subscription.Close()
-	link.setAddress(server.URL)
+	link.setAddress(server.URL, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go link.run(ctx)
@@ -438,6 +439,54 @@ func TestFmsEventsReachTheBus(t *testing.T) {
 	assert.Equal(t, "match.started", event.Type)
 	assert.Equal(t, "P3", event.Match, "recordings are named after it")
 	assert.Equal(t, "match.started", <-heard)
+}
+
+// With watching closed the FMS answers only who signs in, and the camera program passes on what it hears.
+func TestEventsOfAnFmsThatWantsASignIn(t *testing.T) {
+	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer closed.Close()
+	hold := make(chan struct{})
+	cameras := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/fms/events", r.URL.Path)
+		_, _ = w.Write([]byte(`data: {"seq": 4, "type": "match.started", "match": "P3"}` + "\n\n"))
+		_ = http.NewResponseController(w).Flush()
+		<-hold
+	}))
+	defer cameras.Close()
+	defer close(hold)
+
+	studio := newTestStudio(t)
+	texts := func() string {
+		all := ""
+		for _, check := range studio.checks() {
+			all += check.Text + "\n"
+		}
+		return all
+	}
+	studio.receiver = newReceiver(cameras.URL)
+	studio.config.Fms.Show, studio.config.Fms.Address = MatchFms, closed.URL
+	studio.applyConfig()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go studio.fms.run(ctx)
+	require.Eventually(t, studio.fms.wantsSignIn, 5*time.Second, time.Millisecond)
+	assert.Contains(t, texts(), "give it to the camera program")
+
+	studio.lock.Lock()
+	studio.match = &matchState{Connected: true, Address: closed.URL}
+	studio.lock.Unlock()
+	studio.applyConfig()
+	require.Eventually(t, func() bool {
+		_, connected := studio.fms.state()
+		return connected && studio.fms.now() == "P3"
+	}, 10*time.Second, time.Millisecond)
+	assert.Contains(t, texts(), "The FMS answers at")
+	assert.Contains(t, texts(), "score strip in its place")
+	overlay := studio.overlay()
+	assert.Empty(t, overlay.Fms, "its display would be a sign-in page")
+	assert.NotNil(t, overlay.Match)
 }
 
 func TestHealth(t *testing.T) {
@@ -461,6 +510,23 @@ func TestHealth(t *testing.T) {
 	assert.Equal(t, "bad", internet.Verdict)
 	assert.Contains(t, internet.Advice, "internet")
 	assert.Contains(t, run(500_000, 30, 0, 30, 15).Advice, "computer")
+}
+
+func TestAnObsThatIsOpenAndSilentIsNotCalledClosed(t *testing.T) {
+	studio := newTestStudio(t)
+	now := time.Now()
+	studio.now = func() time.Time { return now }
+	studio.obsOpen, studio.obsThere, studio.obsProblem = now, true, ""
+	assert.Equal(t, "OBS is starting.", studio.State().Obs.Problem)
+	now = now.Add(time.Minute)
+	state := studio.State()
+	assert.True(t, state.Obs.Open)
+	assert.Contains(t, state.Obs.Problem, "Look at its window")
+	assert.Empty(t, state.Checks[0].Fix, "opening it again does not help")
+	studio.obsProblem = serverOff
+	assert.Contains(t, studio.State().Obs.Problem, "tick Enable WebSocket server")
+	studio.cutOff = true
+	assert.Regexp(t, "^OBS went away during the stream.*tick Enable", studio.State().Obs.Problem)
 }
 
 func newTestStudio(t *testing.T) *Studio {
@@ -585,4 +651,13 @@ func TestReadMatch(t *testing.T) {
 	assert.NotNil(t, readMatch([]byte(`{"connected": false}`)))
 	_, err = json.Marshal(readMatch([]byte(`{"alliances": [{"id": "red"}]}`)))
 	assert.NoError(t, err)
+}
+
+func TestAnObsWithoutTheBrowserSource(t *testing.T) {
+	builder := &builder{ctx: context.Background(), inputs: map[string]bool{},
+		call: func(_ context.Context, request string, _, _ any) error {
+			return &obs.RequestError{Request: request, Code: 605}
+		}}
+	_, err := builder.place("Camera gate", "Picture gate", "browser_source", nil, nil)
+	assert.ErrorContains(t, err, "Install the OBS from obsproject.com")
 }

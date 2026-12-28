@@ -17,6 +17,7 @@ p { margin: 0; }
 button, .button, input, select {
   font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 14px;
 }
+.button { text-decoration: none; font-weight: 500; }
 button { cursor: pointer; font-weight: 500; white-space: nowrap; }
 button:hover { border-color: var(--muted); }
 button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
@@ -51,7 +52,16 @@ nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--
 #not-stopped { background: var(--stop); color: #fff; padding: 14px 16px; font-size: 20px; }
 #not-stopped button { background: var(--ink); border-color: #fff; font-size: 16px; margin-left: 8px; }
 #notice { background: var(--panel-2); border-bottom: 2px solid var(--red); padding: 10px 16px; font-weight: 500; }
-#problems { background: var(--panel); color: var(--amber); padding: 8px 16px; }
+#problems { margin: 0; padding: 4px 16px; list-style: none; background: var(--panel); border-bottom: 1px solid var(--line); max-height: 30vh; overflow: auto; }
+#problems li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 36px; }
+#problems li::before { content: "!"; width: 20px; height: 20px; border-radius: 50%; background: var(--amber); color: var(--ink); font-size: 14px; font-weight: 700; line-height: 20px; text-align: center; }
+#problems span { flex: 0 1 auto; } #problems button, #problems a { padding: 3px 11px; font-size: 14px; }
+#count { display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+#count::before, .tile .name::before { content: ""; flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+.tile .name::before { margin-right: 8px; }
+#count.some::before, .tile.trouble .name::before { background: var(--amber); border-radius: 2px; } #count.none::before, .tile.dark .name::before { background: none; border: 2px solid var(--red); }
+.tile.dark, .tile.resting { background: var(--panel); }
+.tile.resting .name::before { background: none; border: 2px solid var(--muted); }
 #marking, #aiming { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: var(--panel-2); border-bottom: 2px solid var(--amber); }
 #marking p, #aiming p { flex: 1 1 340px; }
 #aiming { border-bottom-color: var(--brand); } #aiming label { display: flex; align-items: center; gap: 8px; }
@@ -81,7 +91,9 @@ nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--
 .tile.air::after { border: 3px solid var(--red); }
 .marking .tile .stage { cursor: crosshair; }
 .tile .off { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; padding: 12px 12px 40px; color: var(--muted); pointer-events: none; }
-.tile .off b { color: var(--red); font-size: 17px; }
+.tile .off b { color: var(--red); font-size: 17px; } .tile.resting .off b { color: var(--muted); }
+.tile .off div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; } .tile .off button, .tile .off a { pointer-events: auto; color: var(--text); font-size: 14px; }
+@container (max-width: 300px) { .tile .off div { display: none; } }
 .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 12px;
   background: rgba(11, 16, 19, .78); pointer-events: none; min-height: 34px; }
 .tile .bar button { pointer-events: auto; }
@@ -89,6 +101,8 @@ nav button[aria-pressed=true] { border-bottom-color: var(--brand); color: var(--
 .tile .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .facts { flex: 1; color: var(--muted); font-size: 13px; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tile .facts.trouble { color: var(--amber); }
+/* A camera that is well needs only its name. The numbers are there for who looks closer. */
+.tile:not(:hover, :focus-within, .big) .facts:not(.trouble) { visibility: hidden; }
 .tile .bar button { background: none; border: 0; padding: 6px 9px; font-size: 13px; }
 /* Out of the way, but there for the Tab key. */
 .tile:not(:hover, :focus-within) .bar button { position: absolute; opacity: 0; pointer-events: none; }
@@ -176,6 +190,7 @@ input[type=range] { flex: 1; padding: 0; border: 0; background: none; accent-col
 .player .controls { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
 .player .marks { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; }
 .player .marks button { font-size: 13px; padding: 4px 10px; font-weight: 500; }
+#recordings .broken { color: var(--amber); } .player .marks .broken { border-color: var(--amber); }
 .player .marks .foul { border-color: var(--amber); } .player .marks .phase { background: var(--line); }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 20px; width: min(520px, 92vw); }

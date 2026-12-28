@@ -26,6 +26,7 @@ type camera struct {
 	Label    string `json:"label"`
 	Live     bool   `json:"live"`
 	Problem  string `json:"problem,omitempty"`
+	State    string `json:"state,omitempty"`
 	Order    int    `json:"order"`
 	View     string `json:"view"`
 	Picture  string `json:"picture"`

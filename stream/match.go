@@ -67,7 +67,9 @@ type fmsLink struct {
 
 	lock      sync.Mutex
 	address   string
+	relay     string // Where the camera program passes on the same events, or empty.
 	connected bool
+	refused   bool // The FMS wants a sign-in, which only the camera program has.
 	match     string
 }
 
@@ -81,13 +83,13 @@ func newFmsLink(onEvent func(string)) *fmsLink {
 	return link
 }
 
-func (link *fmsLink) setAddress(address string) {
+func (link *fmsLink) setAddress(address, relay string) {
 	if address == "" {
 		address = defaultFms
 	}
 	link.lock.Lock()
 	same := link.address == address
-	link.address = address
+	link.address, link.relay = address, relay
 	link.lock.Unlock()
 	if !same {
 		select {
@@ -110,10 +112,26 @@ func (link *fmsLink) state() (address string, connected bool) {
 	return link.address, link.connected
 }
 
+// wantsSignIn says that the FMS shows nothing to somebody who has not signed in, so neither its display.
+func (link *fmsLink) wantsSignIn() bool {
+	link.lock.Lock()
+	defer link.lock.Unlock()
+	return link.refused
+}
+
 func (link *fmsLink) run(ctx context.Context) {
 	for ctx.Err() == nil {
-		address, _ := link.state()
-		link.follow(ctx, address)
+		link.lock.Lock()
+		address, relay := link.address, link.relay
+		link.lock.Unlock()
+		status := link.follow(ctx, address+"/api/v1/events/stream?types=match", false)
+		refused := status == http.StatusUnauthorized || status == http.StatusForbidden
+		link.lock.Lock()
+		link.refused = refused
+		link.lock.Unlock()
+		if refused && relay != "" {
+			link.follow(ctx, relay, true)
+		}
 		link.lock.Lock()
 		link.connected = false
 		link.lock.Unlock()
@@ -125,28 +143,28 @@ func (link *fmsLink) run(ctx context.Context) {
 	}
 }
 
-// follow reads the FMS's event stream until it breaks. The FMS sends something every 15 seconds at least, so a longer
-// silence means that it is gone.
-func (link *fmsLink) follow(ctx context.Context, address string) {
+// follow reads the FMS's event stream until it breaks, and gives the status it was answered with, 0 for no answer. The
+// FMS sends something every 15 seconds at least, so a longer silence means that it is gone.
+func (link *fmsLink) follow(ctx context.Context, address string, relayed bool) int {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	silence := time.AfterFunc(5*time.Second, cancel)
 	defer silence.Stop()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address+"/api/v1/events/stream?types=match", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return
+		return 0
 	}
 	client := &http.Client{Transport: &http.Transport{}}
 	response, err := client.Do(request)
 	if err != nil {
-		return
+		return 0
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return
+		return response.StatusCode
 	}
 	link.lock.Lock()
-	link.connected = true
+	link.connected, link.refused = true, relayed
 	link.lock.Unlock()
 	go func() {
 		select {
@@ -170,6 +188,7 @@ func (link *fmsLink) follow(ctx context.Context, address string) {
 		}
 		link.tell(event.Type, event.Match, event.Data)
 	}
+	return response.StatusCode
 }
 
 func (link *fmsLink) tell(kind, match string, data any) {

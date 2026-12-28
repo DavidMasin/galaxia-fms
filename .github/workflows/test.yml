@@ -108,6 +108,17 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Wait for Docker
+        # Some of GitHub's machines come up with Docker not yet running, and the test then fails at its first container.
+        shell: pwsh
+        run: |
+          Start-Service docker -ErrorAction SilentlyContinue
+          foreach ($try in 1..30) {
+            docker version --format '{{.Server.Version}}' 2>$null
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep 2
+          }
+          throw 'Docker does not answer on this machine.'
       - name: Test
         shell: bash
         env:

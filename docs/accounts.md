@@ -23,6 +23,8 @@ beside its program, put a token in the field app's Setup instead.
 
 - **Invite** (Setup → Accounts): choose a role and get a QR code. They scan it with the app, or type the address and the
   code, and choose their own username and password. An invite makes as many accounts as you say, for as long as you say.
+  **For an evening**, one of the buttons above the form fills it in for volunteers, a team or visitors: their accounts
+  then stop by themselves at 5:00, and nobody has to remember to remove them.
 - **They ask**: in the app somebody can ask for an account. It can do nothing until an admin lets it in.
 - **By hand**: with a username and a first password.
 
@@ -40,7 +42,9 @@ beside its program, put a token in the field app's Setup instead.
 | Team | Join the practice queue; stop and reach its own robot |
 | Viewer | Watch |
 
-An admin can add single permissions to one account. `model/permission.go` is the list that decides.
+An admin can add single permissions to one account, or take single ones of its role away, on Setup → Who can reach what
+([access.md](access.md)). `model/permission.go` is the list that decides. The internet, the shared folder and the field's
+computers are decided for each device instead.
 
 A phone on Wi-Fi is never the only emergency stop: keep a wired button or the driver stations' own stop at hand.
 
@@ -93,6 +97,10 @@ the sign-in settings or backups, whatever its role. An address is easily taken, 
 
 Changes that a page of another site asks for are refused, unless they bring a token. The exceptions are a stop and what a
 field device sends, so that a stop button made as a web page works from anywhere.
+
+Galaxia answers to an address, to a computer's name alone, and to names of private networks (`.local`, `.internal`,
+`.lan`, Tailscale's). A name that somebody on the internet can own is refused, since such a website could otherwise
+pass itself off as Galaxia's own page. A proxy with a public name in front of Galaxia has to send the address as `Host`.
 
 ## What it does not protect against
 

@@ -38,7 +38,11 @@ let messageTimer = null;
 // Whether this line referee's tablet has said it is done with the match, and the foul ids already seen, so that a new
 // one can be shown as new.
 let saidDone = false;
+let saidDoneBefore = false; // What the server remembers of it when the connection is back, until the match is told.
 let seenFoulIds = null;
+
+// The presses that Galaxia has not confirmed yet.
+const presses = PanelPresses.create((type, data) => websocket.send(type, data), Date.now);
 
 // Returns the team at a robot position of an alliance as the match load message describes it, or null.
 const teamObjectAt = function (allianceId, robot) {
@@ -97,18 +101,25 @@ const buzz = function () {
 
 // Sends a foul of the given type against an alliance to the server to add it to the list.
 const addFoul = function (allianceId, foulType) {
-  websocket.send("foul", {alliance: allianceId, type: foulType});
-  buzz();
   const alliance = GameView.alliance(allianceId);
   const type = GameView.foulType(foulType);
-  showMessage(`${type ? type.name : foulType}: ${alliance ? alliance.name : allianceId}`, true);
+  const text = `${type ? type.name : foulType}: ${alliance ? alliance.name : allianceId}`;
+  buzz();
+  if (presses.press("foul", {alliance: allianceId, type: foulType}, text)) {
+    showMessage(text, true);
+  } else {
+    showMessage(text + ", kept until the connection is back");
+  }
 };
 
 // Marks this moment in the cameras' film of the match, to look at it again later.
 const markMoment = function () {
-  websocket.send("mark");
-  buzz();
-  showMessage("Marked in the film", true);
+  if (websocket.send("mark")) {
+    buzz();
+    showMessage("Marked in the film", true);
+  } else {
+    showMessage("Not marked: there is no connection");
+  }
 };
 
 // Changes the type, the robot or the rule of a foul. changed holds the properties to change.
@@ -134,9 +145,10 @@ const removeFoul = function (allianceId, foulId) {
 
 // Tells the head referee that this line referee has called every foul of the match.
 const sayDone = function () {
-  websocket.send("done");
-  saidDone = true;
-  buzz();
+  saidDone = websocket.send("done");
+  if (saidDone) {
+    buzz();
+  }
   renderDone();
 };
 
@@ -246,23 +258,7 @@ var signalReset = function () {
 // Returns what the head referee is still waiting for before committing: scoring panels that have not committed and
 // line referees who have not said they are done.
 const waitingFor = function () {
-  const data = lastScoringStatus;
-  const waiting = [];
-  if (data === null || !GameView.isReady()) {
-    return waiting;
-  }
-  ScoreControls.panels(GameView.view).forEach(function (panel) {
-    const status = data.PositionStatuses[panel.id];
-    if (status && !status.Ready) {
-      waiting.push(status.NumPanels === 0 ? `${panel.name}: no tablet open` :
-        `${panel.name}: ${status.NumPanelsReady} of ${status.NumPanels} committed`);
-    }
-  });
-  const lineReferees = data.LineReferees;
-  if (lineReferees && !lineReferees.Ready) {
-    waiting.push(`Line referees: ${lineReferees.NumPanelsReady} of ${lineReferees.NumPanels} done`);
-  }
-  return waiting;
+  return CommitCheck.waitingFor(lastScoringStatus, lastMatchLoad === null ? null : lastMatchLoad.Match.Type);
 };
 
 // Shows a confirmation if anyone is not done yet, and otherwise commits and posts straight away.
@@ -356,7 +352,7 @@ const rebuild = function () {
       return a.order - b.order;
     });
     const sendScore = function (command) {
-      websocket.send("score", command);
+      presses.press("score", command, ScoreControls.describeChange(command, teamAt));
     };
     const fieldElements = refereeElements.filter(function (element) { return element.scope === "field"; });
     const allianceElements = refereeElements.filter(function (element) { return element.scope !== "field"; });
@@ -628,7 +624,8 @@ const renderDone = function () {
 // Handles a websocket message to update the teams for the current match.
 var handleMatchLoad = function (data) {
   lastMatchLoad = data;
-  saidDone = false;
+  saidDone = saidDoneBefore;
+  saidDoneBefore = false;
   seenFoulIds = null;
   $("#matchName").text(data.Match.LongName);
   rebuild();
@@ -637,6 +634,7 @@ var handleMatchLoad = function (data) {
 // Handles a websocket message to update the match status.
 const handleMatchTime = function (data) {
   lastMatchTime = data;
+  presses.setClock(lastMatchLoad === null ? 0 : lastMatchLoad.Match.Id, data.MatchState, data.PhaseIndex);
   translateMatchTime(data, function (matchState, matchStateText, countdownSec, phase) {
     $("#matchState").text(matchStateText);
     $("#phaseName").text(phase === null ? "" : phase.name);
@@ -703,9 +701,25 @@ const hashObject = function (object) {
   return h;
 };
 
+// Handles the message that says, on every new connection, what of this page arrived before.
+const handleResumed = function (data) {
+  saidDoneBefore = data.Committed;
+  const result = presses.resume(data);
+  PanelPresses.showLost(result.lost);
+  if (result.sent > 0) {
+    showMessage("The connection is back. What was pressed meanwhile is sent now.");
+  }
+};
+
 // Opens the connection to the server, which reads from the address whose panel this is.
 const connect = function () {
-  websocket = new CheesyWebsocket("/panels/referee/websocket", {
+  websocket = new CheesyWebsocket(`/panels/referee/websocket?page=${PanelPresses.page}`, {
+    panelResumed: function (event) {
+      handleResumed(event.data);
+    },
+    pressArrived: function (event) {
+      presses.arrived(event.data);
+    },
     game: function (event) {
       handleGame(event.data);
     },
@@ -731,6 +745,10 @@ const connect = function () {
       // A refused call is something to read and carry on from, not something to stop for.
       showMessage(event.data);
     },
+  }, {
+    // While a match runs the clock comes every second.
+    quietLimitSec: function () { return getClock().state === "IN_MATCH" ? 4 : Infinity; },
+    lostText: function () { return PanelPresses.bannerText(presses.count()); },
   });
 };
 

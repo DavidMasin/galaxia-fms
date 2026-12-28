@@ -26,16 +26,20 @@
     <table class="table table-hover">
       <thead>
         <tr>
-          <th>Match</th>
-          <th>Time</th>
+          <th>Match and teams</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         {{range $match := $matches}}
         <tr>
-          <td class="bg-{{$match.ColorClass}}">{{$match.ShortName}}</td>
-          <td class="bg-{{$match.ColorClass}}">{{$match.Time}}</td>
+          <td class="bg-{{$match.ColorClass}}">
+            <b>{{$match.ShortName}}</b> <span class="match-list-time">{{$match.Time}}</span>
+            <div class="match-list-teams">
+              <span data-side="1">{{range $i, $team := index $match.Teams 1}}{{if $i}} {{end}}{{$team}}{{else}}&ndash;{{end}}</span>
+              <span data-side="0">{{range $i, $team := index $match.Teams 0}}{{if $i}} {{end}}{{$team}}{{else}}&ndash;{{end}}</span>
+            </div>
+          </td>
           <td class="bg-{{$match.ColorClass}} nowrap">
             <button type="button" class="btn btn-secondary btn-sm" onclick="loadMatch({{$match.Id}});">Load</button>
             {{if ne $match.Status matchScheduled}}

@@ -40,6 +40,10 @@ const (
 	saveEvery = 900 * time.Millisecond
 
 	nameTaken = "another camera already has this name"
+	// These too are known to the computers with cameras, by their words.
+	tooManyCameras   = "too many cameras"
+	notSaved         = "could not save the picture"
+	onlyFromTheField = "only from the field's own network"
 )
 
 //go:embed page.html
@@ -115,8 +119,9 @@ type Receiver struct {
 	Fms      *FmsFollower      // nil: no FMS is followed.
 	Practice *PracticeFollower // nil: the practice timer is not followed.
 
-	Viewers []netip.Prefix // Who may look besides this computer.
-	phones  *Phones        // Nil where no phone can be a camera.
+	Viewers     []netip.Prefix // Who may look besides this computer.
+	ViewersFile string         // More of them, from the field app; see guard.ViewersPath. "" for none.
+	phones      *Phones        // Nil where no phone can be a camera.
 
 	folder    string
 	id        string
@@ -290,7 +295,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"/video": receiver.takeVideo, "/computer": receiver.takeReport}
 	if take := takes[r.URL.Path]; take != nil && r.Method == http.MethodPost {
 		if !ip.IsLoopback() && !ip.IsPrivate() {
-			http.Error(w, "only from the field's own network", http.StatusForbidden)
+			http.Error(w, onlyFromTheField, http.StatusForbidden)
 			return
 		}
 		take(w, r, ip.String())
@@ -329,6 +334,8 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			receiver.Practice.show(&state)
 		}
 		answerJson(w, http.StatusOK, state)
+	case r.URL.Path == "/fms/events" && receiver.Fms != nil && ip.IsLoopback():
+		receiver.Fms.passEvents(w, r)
 	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
 		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":
@@ -518,7 +525,7 @@ func (receiver *Receiver) takePictureIf(w http.ResponseWriter, r *http.Request, 
 	current := receiver.feeds[name]
 	if current == nil {
 		if len(receiver.feeds) >= maxCameras {
-			http.Error(w, "too many cameras", http.StatusConflict)
+			http.Error(w, tooManyCameras, http.StatusConflict)
 			return
 		}
 		current = &feed{Name: name}
@@ -532,7 +539,7 @@ func (receiver *Receiver) takePictureIf(w http.ResponseWriter, r *http.Request, 
 	if !current.Live || now.Sub(current.saved) >= saveEvery {
 		if err := receiver.save(name, now, picture); err != nil {
 			log.Printf("%s: could not save the picture: %v", name, err)
-			http.Error(w, "could not save the picture", http.StatusInternalServerError)
+			http.Error(w, notSaved, http.StatusInternalServerError)
 			return
 		}
 		current.saved = now

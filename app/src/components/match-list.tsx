@@ -23,8 +23,8 @@ export function scoreOf(match: ApiMatch, order: string[]): string {
 }
 
 // The matches of one kind, to look at or to load.
-export function MatchList({ onChoose, busyId, onlyOpen = false }: {
-  onChoose: (match: ApiMatch) => void; busyId?: number; onlyOpen?: boolean;
+export function MatchList({ onChoose, busyId, onlyOpen = false, onlyPlayed = false }: {
+  onChoose: (match: ApiMatch) => void; busyId?: number; onlyOpen?: boolean; onlyPlayed?: boolean;
 }) {
   const game = useLive('game');
   const onField = useLive('matchLoad')?.Match;
@@ -37,7 +37,7 @@ export function MatchList({ onChoose, busyId, onlyOpen = false }: {
   const order = game === undefined ? [] : leftToRight(game).map((alliance) => alliance.id);
   const wanted = team.trim();
   const matches = (data?.matches ?? []).filter((match) => (
-    (!onlyOpen || match.status === 'scheduled') &&
+    (!onlyOpen || match.status === 'scheduled') && (!onlyPlayed || match.result !== null) &&
     (wanted === '' || Object.values(match.teams).flat().some((number) => String(number) === wanted))
   ));
   return (

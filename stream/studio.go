@@ -50,9 +50,10 @@ type Studio struct {
 	motions       map[string]*motion
 	pictures      map[string][]byte
 	match         *matchState
-	obsProblem    string // Why this program cannot reach OBS, when it knows better than the Director.
-	practice      bool   // A match of the practice timer has started.
-	obsThere      bool   // OBS is installed, or on another computer.
+	obsProblem    string    // Why this program cannot reach OBS, when it knows better than the Director.
+	practice      bool      // A match of the practice timer has started.
+	obsThere      bool      // OBS is installed, or on another computer.
+	obsOpen       time.Time // Since when it has been seen running on this computer without being connected, or zero.
 	wasConnected  bool
 	wasStreaming  bool
 	cutOff        bool // OBS went away in the middle of a stream.
@@ -214,10 +215,15 @@ func (studio *Studio) SetConfig(config Config) error {
 func (studio *Studio) applyConfig() {
 	studio.lock.Lock()
 	config := studio.config
-	fms := config.Fms.Address
-	if fms == "" && studio.match != nil {
-		if address, err := webAddress(studio.match.Address, "8080"); studio.match.Address != "" && err == nil {
-			fms = address
+	fms, relay := config.Fms.Address, ""
+	if studio.match != nil && studio.match.Address != "" {
+		if address, err := webAddress(studio.match.Address, "8080"); err == nil {
+			if fms == "" {
+				fms = address
+			}
+			if fms == address {
+				relay = studio.receiver.address + "/fms/events"
+			}
 		}
 	}
 	// With somebody's own scenes open in OBS there is nothing of ours to record.
@@ -232,7 +238,7 @@ func (studio *Studio) applyConfig() {
 			if err == nil {
 				settings.Address, settings.Password = address, password
 			} else if errors.Is(err, errServerOff) {
-				studio.obsProblem = "OBS's WebSocket server is off."
+				studio.obsProblem = serverOff
 			} else {
 				studio.obsProblem = "OBS has not been used on this computer yet."
 			}
@@ -240,7 +246,7 @@ func (studio *Studio) applyConfig() {
 	}
 	robot := config.Robot
 	studio.lock.Unlock()
-	studio.fms.setAddress(fms)
+	studio.fms.setAddress(fms, relay)
 	studio.robot.configure(robot)
 	studio.director.Configure(settings)
 }
@@ -252,7 +258,7 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 	cameras, err := receiver.list(ctx)
 	if err != nil {
 		studio.lock.Lock()
-		studio.cameraProblem = "The camera receiver does not answer at " + receiver.address + ". Start it on this computer."
+		studio.cameraProblem = "The camera program does not run on this computer. Run start-receiver.bat in the galaxia-cameras folder."
 		// The cameras stay listed, as the scenes for them stay too.
 		for i := range studio.cameras {
 			studio.cameras[i].Live, studio.cameras[i].Activity = false, 0
@@ -273,7 +279,7 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 	if len(cameras) > 0 {
 		// Without this page OBS shows nothing, and nobody would know why.
 		if _, err := receiver.get(ctx, cameras[0].View, 1<<20); err == statusError(http.StatusNotFound) {
-			problem = "The camera receiver has no pages for OBS, so the cameras stay black there. It needs a newer version."
+			problem = "The camera program on this computer is too old for OBS, so the cameras stay black there. Put the newest one on it."
 		}
 	}
 	streaming := studio.director.Status().Streaming
@@ -697,51 +703,90 @@ func (studio *Studio) command(name string) error {
 type check struct {
 	State string `json:"state"` // good, note or bad; bad stops the stream from starting.
 	Text  string `json:"text"`
+	// Fix is what the page's button beside it does: a command, or "key", "cameras" or "quality" for a place on the page.
+	Fix string `json:"fix,omitempty"`
 }
 
 func (studio *Studio) checks() []check {
 	status := studio.director.Status()
 	tiles, robotThere, robotProblem := studio.robot.readings()
 	fms, fmsThere := studio.fms.state()
+	wantsSignIn := studio.fms.wantsSignIn()
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
 	checks := []check{}
-	add := func(good bool, otherwise, yes, no string) {
+	add := func(good bool, otherwise, yes, no, fix string) {
 		if good {
-			checks = append(checks, check{"good", yes})
+			checks = append(checks, check{State: "good", Text: yes})
 		} else {
-			checks = append(checks, check{otherwise, no})
+			checks = append(checks, check{State: otherwise, Text: no, Fix: fix})
 		}
 	}
-	add(status.Connected, "bad", "OBS is connected.", "OBS is not connected.")
+	open := ""
+	if studio.obsThere && studio.obsOpen.IsZero() {
+		open = "open-obs"
+	}
+	noObs := "OBS is not connected."
+	if !studio.obsThere {
+		noObs = "OBS Studio is not installed on this computer."
+	}
+	add(status.Connected, "bad", "OBS is connected.", noObs, open)
 	if status.Connected {
-		add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet. Press Set up OBS.")
+		add(studio.ready, "bad", "The scenes are in OBS.", "The scenes are not in OBS yet.", "set-up")
 		add(studio.service.KeySet, "bad", "OBS has a stream key for "+studio.service.Name+".",
-			"OBS has no stream key in the Galaxia profile. Put it in under Where to stream.")
+			"OBS does not know yet where to stream: it has no stream key.", "key")
 	}
-	live, off := 0, []string{}
+	live, dark, off := 0, []string{}, []string{}
 	for _, camera := range studio.cameras {
-		if camera.Off {
+		switch {
+		case camera.Off:
 			off = append(off, camera.Label)
-		} else if camera.Live {
+		case camera.Live:
 			live++
+		case camera.State == "off":
+			// Somebody turned it off, so nobody misses it.
+		default:
+			dark = append(dark, camera.Label)
 		}
 	}
-	if studio.cameraProblem != "" {
-		checks = append(checks, check{"note", studio.cameraProblem})
-	} else {
-		add(live > 0, "note", fmt.Sprintf("%d of %d cameras are live.", live, len(studio.cameras)-len(off)),
-			"No camera is live, so viewers would see a black picture.")
+	switch {
+	case studio.cameraProblem != "":
+		checks = append(checks, check{State: "note", Text: studio.cameraProblem})
+	case live == 0:
+		checks = append(checks, check{"note", "No camera is live, so viewers would see a black picture.", "cameras"})
+	case len(dark) > 0:
+		checks = append(checks, check{"note", fmt.Sprintf("%d of %d cameras are live. Off: %s.", live, live+len(dark),
+			strings.Join(dark, ", ")), "cameras"})
+	case live == 1:
+		checks = append(checks, check{State: "good", Text: "The camera is live."})
+	case live == 2:
+		checks = append(checks, check{State: "good", Text: "Both cameras are live."})
+	default:
+		checks = append(checks, check{State: "good", Text: fmt.Sprintf("All %d cameras are live.", live)})
 	}
 	if len(off) > 0 {
-		checks = append(checks, check{"note", "Kept off the stream: " + strings.Join(off, ", ") + "."})
+		checks = append(checks, check{State: "note", Text: "Kept off the stream: " + strings.Join(off, ", ") + "."})
 	}
-	add(fmsThere, "note", "The FMS answers at "+fms+".", "No FMS at "+fms+". Without it there is no match on the picture.")
+	noFms := "No FMS at " + fms + ". Without it there is no match on the picture."
+	switch {
+	case !wantsSignIn:
+	case studio.match != nil && studio.match.Connected:
+		noFms = "The FMS wants a sign-in, and the camera program does not pass its events on. Update the camera program, " +
+			"or no scene and no chapter follows the match."
+	default:
+		noFms = "The FMS wants a sign-in. Make an API token in it (Setup, Users) and give it to the camera program " +
+			"with -fms-token."
+	}
+	add(fmsThere, "note", "The FMS answers at "+fms+".", noFms, "")
+	if wantsSignIn && studio.config.Fms.Show == MatchFms {
+		checks = append(checks, check{State: "note",
+			Text: "The FMS shows its display only after a sign-in, so viewers see the score strip in its place."})
+	}
 	switch {
 	case !studio.config.Robot.Show || studio.config.Robot.Address == "" || len(tiles) == 0:
 		// Nobody has asked for the robot's values.
 	case robotProblem != "":
-		checks = append(checks, check{"note", robotProblem})
+		checks = append(checks, check{State: "note", Text: robotProblem})
 	default:
 		arrived := 0
 		for _, tile := range tiles {
@@ -750,24 +795,54 @@ func (studio *Studio) checks() []check {
 			}
 		}
 		add(robotThere && arrived == len(tiles), "note", "All robot values arrive.",
-			fmt.Sprintf("%d of %d robot values arrive.", arrived, len(tiles)))
+			fmt.Sprintf("%d of %d robot values arrive.", arrived, len(tiles)), "")
 	}
 	if studio.uploadRates == nil {
-		checks = append(checks, check{"note", "The internet has not been tested since this program started."})
+		checks = append(checks, check{"note", "The internet has not been tested since this program started.", "test-upload"})
 	} else {
 		result := judgeUpload(studio.uploadRates, studio.config.Quality)
-		add(result.Enough, "note", result.Text, result.Text)
+		add(result.Enough, "note", result.Text, result.Text, "quality")
 	}
 	if studio.diskKnown && studio.diskFree < littleSpace {
-		checks = append(checks, check{"note", fmt.Sprintf("Only %d GB are free on the disk that OBS records to.",
-			studio.diskFree>>30)})
+		checks = append(checks, check{State: "note", Text: fmt.Sprintf("Only %d GB are free on the disk that OBS records to. "+
+			"Make room before a long recording.", studio.diskFree>>30)})
 	}
 	for _, input := range studio.sound {
 		if !input.Muted {
-			checks = append(checks, check{"note", "Viewers hear " + input.Name + "."})
+			checks = append(checks, check{State: "note", Text: "Viewers hear " + input.Name + "."})
 		}
 	}
 	return checks
+}
+
+// lookForObs notes whether OBS runs on this computer, though it is not connected.
+func (studio *Studio) lookForObs() {
+	studio.lock.Lock()
+	open := isLocal(studio.config.Obs.Address)
+	studio.lock.Unlock()
+	if open {
+		running, err := obsRunning()
+		open = running && err == nil
+	}
+	studio.lock.Lock()
+	defer studio.lock.Unlock()
+	if !open {
+		studio.obsOpen = time.Time{}
+	} else if studio.obsOpen.IsZero() {
+		studio.obsOpen = studio.now()
+	}
+}
+
+// silentObs is what to say of an OBS that is open and not connected. The caller holds the lock.
+func (studio *Studio) silentObs() string {
+	switch {
+	case studio.obsProblem == serverOff:
+		return serverOffHelp + "."
+	case studio.now().Sub(studio.obsOpen) < obsStarts:
+		return "OBS is starting."
+	}
+	return "OBS is open, but does not answer. Look at its window: it may be asking something first, such as whether to " +
+		"start in safe mode. If it asks nothing, close OBS and open it from here."
 }
 
 // watchObs keeps up with OBS once a second; thorough asks also for what changes seldom.
@@ -782,7 +857,9 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	} else if studio.wasStreaming {
 		studio.wasStreaming, studio.cutOff = false, true
 	}
-	if !status.Connected {
+	if status.Connected {
+		studio.obsOpen = time.Time{}
+	} else {
 		studio.ready, studio.replayReady, studio.health = false, false, health{}
 		studio.sound, studio.service = []soundInput{}, serviceState{}
 	}
@@ -793,6 +870,7 @@ func (studio *Studio) watchObs(ctx context.Context, thorough bool) {
 	if !status.Connected {
 		if thorough {
 			studio.applyConfig() // OBS may have been given another password, or been installed, meanwhile.
+			studio.lookForObs()
 		}
 		return
 	}
@@ -956,9 +1034,9 @@ func (last health) next(now health, wanted int) health {
 		now.Verdict, now.Advice = "bad", "This computer is too slow for the picture. Close other programs, or choose "+
 			"a lower quality."
 	case now.DroppedPct > 1:
-		now.Verdict, now.Advice = "poor", "The internet drops some pictures."
+		now.Verdict, now.Advice = "poor", "The internet drops some pictures. If it goes on, choose a lower quality before the next stream."
 	case now.SlowPct > 2:
-		now.Verdict, now.Advice = "poor", "This computer misses some pictures."
+		now.Verdict, now.Advice = "poor", "This computer misses some pictures. Close other programs."
 	}
 	return now
 }

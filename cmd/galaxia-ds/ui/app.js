@@ -46,6 +46,7 @@ async function refresh() {
 }
 
 function render() {
+  renderReady();
   renderField();
   renderStations();
   renderMonitors();
@@ -93,6 +94,7 @@ function renderField() {
     $("#field-pills").replaceChildren();
     $("#field-buttons").replaceChildren();
     $("#field-progress").classList.add("hidden");
+    $("#let-in").classList.add("hidden");
     return;
   }
   const fieldState = field.state;
@@ -103,12 +105,13 @@ function renderField() {
   $("#field-mode").className = "field-mode" + (mode ? "" : " none");
   $("#field-desc").textContent = mode ? mode.description : "The field app cannot tell which mode the radio is in.";
   const pill = (text, level) => el("span", { class: "pill " + level }, text);
+  renderLetIn();
   $("#field-pills").replaceChildren(
     pill("Radio: " + (fieldState.radio.reachable ? fieldState.radio.firmware : "not answering"), fieldState.radio.reachable ? "ok" : "bad"),
     // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
     pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
       fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
-    fieldState.simulated ? pill("Simulated field", "warn") : null);
+    ...(fieldState.simulated ? [pill("Simulated field", "warn")] : []));
 
   const change = fieldState.change;
   const progress = $("#field-progress");
@@ -151,6 +154,29 @@ function renderField() {
   }
 }
 
+// renderLetIn says what to do so that the field knows this computer: once, on the field computer.
+function renderLetIn() {
+  const key = state.key || {};
+  const box = $("#let-in");
+  const shown = JSON.stringify(key);
+  box.classList.toggle("hidden", !key.problem && key.state !== "asking" && key.state !== "in");
+  if (box.dataset.key === shown) return;
+  box.dataset.key = shown;
+  if (key.problem) {
+    box.replaceChildren(el("p", {}, "This computer has no key of its own, so the field goes by its address, a sign-in or the field key: " + key.problem));
+  } else if (key.state === "in") {
+    box.replaceChildren(el("span", { class: "pill ok" }, "Let in"), " The field knows this computer.");
+  } else {
+    box.replaceChildren(
+      el("p", {}, key.again ? "The field took this computer off its list. To switch the field from here, let it in again."
+        : key.byAddress ? "The field knows this computer by its address only. Let it in once, and it goes by a key that cannot be copied over the network."
+          : "To switch the field from here, let this computer in once."),
+      el("p", {}, "On the field computer: Galaxia Field, Access, ", el("b", {}, "Let it in"), ", if the code there is ",
+        el("b", { class: "code" }, key.code), "."),
+      el("p", { class: "muted" }, "Stops do not need this."));
+  }
+}
+
 // dsInControl says whether the field is in a mode where each driver station enables its own robot.
 function dsInControl() {
   const fieldState = state.field && state.field.found && state.field.state;
@@ -160,19 +186,21 @@ function dsInControl() {
 
 function renderStations() {
   const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
+  // On a first start no station is chosen yet, so none is shown as this computer's.
+  const unchosen = state.settings.stationUnchosen;
   const key = state.settings.station;
-  if ($("#stations").dataset.key !== key) {
-    $("#stations").dataset.key = key;
+  if ($("#stations").dataset.key !== key + unchosen) {
+    $("#stations").dataset.key = key + unchosen;
     $("#stations").replaceChildren(...stations.map((station) => el("button", {
-      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key ? " active" : ""),
-      onclick: () => saveSettings({ station }),
+      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key && !unchosen ? " active" : ""),
+      onclick: () => saveSettings({ station, stationUnchosen: false }),
     }, station)));
   }
   // Where this computer's cable goes, from the field app's switch ports.
   const fieldState = state.field && state.field.found && state.field.state;
   const role = (key[0] === "R" ? "red" : "blue") + key.slice(1);
   const port = fieldState && fieldState.stationPorts && fieldState.stationPorts[role];
-  $("#station-port").textContent = port
+  $("#station-port").textContent = unchosen ? `No station is chosen yet. Until then the stops act for ${key}.` : port
     ? `Plug this computer's network cable into switch port ${port}, the ${key} driver station port.` : "";
   const panel = state.panel;
   const route = $("#route");

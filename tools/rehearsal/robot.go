@@ -4,8 +4,10 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -13,6 +15,7 @@ import (
 
 type robot struct {
 	team int
+	on   *computer // The computer its driver station runs on, or nil for this one.
 	udp  *net.UDPConn
 	stop chan struct{}
 
@@ -20,6 +23,13 @@ type robot struct {
 	last    order
 	wasAuto bool
 	wasTele bool
+	heard   []packet
+}
+
+// packet is an order, and when it came.
+type packet struct {
+	order
+	at time.Time
 }
 
 // order is what the FMS tells a robot.
@@ -27,12 +37,14 @@ type order struct{ enabled, auto, eStop, aStop bool }
 
 // newRobot starts the driver station of a team. Like the real one it connects again whenever the FMS closes the
 // connection or is gone.
-func newRobot(team int) (*robot, error) {
-	udp, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
+func newRobot(team int, on *computer) (*robot, error) {
+	r := &robot{team: team, on: on, stop: make(chan struct{})}
+	if err := on.inside(func() (err error) {
+		r.udp, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(on.address())})
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	r := &robot{team: team, udp: udp, stop: make(chan struct{})}
 	go r.connect()
 	go r.report()
 	go r.listen()
@@ -44,7 +56,9 @@ func (r *robot) connect() {
 	port, name := r.udp.LocalAddr().(*net.UDPAddr).Port, strconv.Itoa(r.team)
 	hello := append([]byte{0, byte(5 + len(name)), 30, byte(port >> 8), byte(port), 0, byte(len(name))}, name...)
 	for {
-		if tcp, err := net.Dial("tcp4", fmt.Sprintf("127.0.0.1:%d", driverStationTcpPort)); err == nil {
+		if tcp, err := r.on.dial(
+			context.Background(), "tcp4", fmt.Sprintf("%s:%d", r.on.fms(), driverStationTcpPort),
+		); err == nil {
 			if _, err = tcp.Write(hello); err == nil {
 				r.keepAlive(tcp)
 			}
@@ -84,7 +98,7 @@ func (r *robot) keepAlive(tcp net.Conn) {
 }
 
 func (r *robot) report() {
-	to := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: driverStationUdpPort}
+	to := &net.UDPAddr{IP: net.ParseIP(r.on.fms()), Port: driverStationUdpPort}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -115,6 +129,7 @@ func (r *robot) listen() {
 		r.wasAuto = r.wasAuto || now.enabled && now.auto
 		r.wasTele = r.wasTele || now.enabled && !now.auto
 		r.last = now
+		r.heard = append(r.heard, packet{now, time.Now()})
 		r.mu.Unlock()
 	}
 }
@@ -125,10 +140,17 @@ func (r *robot) now() order {
 	return r.last
 }
 
+// since gives every packet that came after a moment.
+func (r *robot) since(moment time.Time) []packet {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(r.heard), func(one packet) bool { return !one.at.After(moment) })
+}
+
 func (r *robot) forget() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.wasAuto, r.wasTele = false, false
+	r.wasAuto, r.wasTele, r.heard = false, false, nil
 }
 
 // drove says in which kinds of phase the robot was enabled since forget.

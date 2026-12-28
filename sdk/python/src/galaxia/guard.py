@@ -13,6 +13,9 @@ class OutputLimits:
         self._spends = False
         self._on = False
         self._spent = False
+        self._movement = 0  # the FMS's movement that the output is on for (the command's "since"); 0: not said
+        self.ended = 0  # the last movement that stopped because the FMS did not repeat its command in time
+        self.refused = False  # the FMS goes on asking for that movement; the status tells it
         self._on_since = 0
         self._off_since = None  # None: it has not been on yet
 
@@ -31,9 +34,9 @@ class OutputLimits:
             entry["min_off_ms"] = self.min_off_ms
         return entry
 
-    def ask(self, on, ttl_ms, now_ms):
-        """A command to be on or off, with the time the command is good for (0: until the next one). Returns whether
-        the output is to be on."""
+    def ask(self, on, ttl_ms, now_ms, movement=0):
+        """A command to be on or off, with the time the command is good for (0: until the next one) and the movement
+        it belongs to (0: not said). Returns whether the output is to be on."""
         if not on:
             if self._on:
                 self._off_since = now_ms
@@ -45,6 +48,10 @@ class OutputLimits:
             ttl_ms = 0
         if self._spent:
             return False  # used up its time: the FMS has to switch it off once first
+        if movement and movement == self.ended:
+            self.refused = True
+            return False  # repeated after a silence: nobody asked anew
+        self._movement = movement
         if not self._on:
             if self._off_since is not None and now_ms - self._off_since < self.min_off_ms:
                 return False
@@ -65,4 +72,6 @@ class OutputLimits:
         self._on = False
         self._off_since = now_ms
         self._spent = self._spends
+        if not self._spends:
+            self.ended, self.refused = self._movement, False
         return True

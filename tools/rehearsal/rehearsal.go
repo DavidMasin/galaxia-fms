@@ -103,6 +103,7 @@ func rehearse(repository, binary string, out io.Writer) (findings []finding, err
 	r.stops()
 	r.byHand()
 	r.powerCut()
+	r.practiceEvening()
 	r.afterwards()
 	return r.findings, nil
 }
@@ -525,7 +526,7 @@ func (r *rehearsal) setUp() {
 
 	r.must("the driver stations look for the FMS", func() error {
 		for i, station := range []string{"R1", "R2", "R3", "B1", "B2"} {
-			robot, err := newRobot(rehearsalTeams[i])
+			robot, err := newRobot(rehearsalTeams[i], nil)
 			if err != nil {
 				return err
 			}
@@ -903,7 +904,10 @@ func (r *rehearsal) between() {
 		if err = r.goalState("pending"); err != nil {
 			return err
 		}
-		if _, err = r.technician.get("/api/v1/devices/goal-red/replacement/goal-red-2"); err != nil {
+		// The board is pending a moment before the FMS has taken what it says it has.
+		if err = within(2*time.Second, func() error {
+			return done(r.technician.get("/api/v1/devices/goal-red/replacement/goal-red-2"))
+		}); err != nil {
 			return fmt.Errorf("the plan: %w", err)
 		}
 		if _, err = r.technician.post("/api/v1/devices/goal-red/replacement/goal-red-2", object{}); err != nil {
@@ -1172,7 +1176,7 @@ func (r *rehearsal) stops() {
 		return r.boards["field-stop"].hit("field_stop", true)
 	}))
 	r.check("and every robot, and ends the match", func() error {
-		return errors.Join(r.drives(300*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
+		return errors.Join(r.drives(150*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
 	})
 	r.check("the warning light is on while it is pressed", r.lights("stack", "red", true, time.Second))
 	r.check("nobody can let the stage move while it is pressed", refuses(409, "field stop", func() (object, error) {
@@ -1196,7 +1200,7 @@ func (r *rehearsal) stops() {
 		return done(r.technician.post("/api/v1/stop", object{"target": "match"}))
 	}))
 	r.check("and every robot, and ends the match", func() error {
-		return errors.Join(r.drives(300*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
+		return errors.Join(r.drives(150*time.Millisecond)(), r.reaches("post_match", "", time.Second)())
 	})
 	r.check("the stage stays where it is", stays(time.Second, r.still))
 	r.discard("Q3")
@@ -1205,7 +1209,7 @@ func (r *rehearsal) stops() {
 	r.check("a team's E-stop button stops the stage too", r.stopsStage(300*time.Millisecond, func() error {
 		return r.boards["stop-r1"].hit("estop", true)
 	}))
-	r.check("and its own robot, and no other", r.drives(300*time.Millisecond, "R2", "R3", "B1", "B2"))
+	r.check("and its own robot, and no other", r.drives(150*time.Millisecond, "R2", "R3", "B1", "B2"))
 	r.check("the button is let go, and the robot stays stopped for the match", func() error {
 		return errors.Join(
 			r.boards["stop-r1"].hit("estop", false), stays(500*time.Millisecond, r.drives(0, "R2", "R3", "B1", "B2"))(),
@@ -1288,6 +1292,81 @@ func (r *rehearsal) powerCut() {
 	r.must("the match comes to its end", r.reaches("post_match", "", 16*time.Second))
 }
 
+// practiceEvening goes from one match to the next with the commands that are there to save presses.
+func (r *rehearsal) practiceEvening() {
+	r.begin("One practice match after another")
+	r.check("the operator posts the score", func() error {
+		return done(r.operator.post("/api/v1/match/commit", object{}))
+	})
+	teams := object{}
+	for i, station := range []string{"Red1", "Red2", "Red3", "Blue1", "Blue2"} {
+		teams[station] = rehearsalTeams[i]
+	}
+	r.must("five teams are put into a test match", func() error {
+		if _, err := r.operator.post("/api/v1/match/load", object{"data": object{"matchId": 0}}); err != nil {
+			return err
+		}
+		return done(r.operator.post("/api/v1/match/teams", object{"data": teams}))
+	})
+	r.must("the empty station is bypassed", func() error {
+		return errors.Join(done(r.operator.post("/api/v1/match/bypass_empty", object{})), r.allLinked())
+	})
+	r.practiceMatch()
+	r.must("one command posts the score and puts the same teams on the field", func() error {
+		return errors.Join(done(r.operator.post("/api/v1/match/commit_again", object{})),
+			r.reaches("pre_match", "", 5*time.Second)(), r.allLinked())
+	})
+	r.check("nothing starts by itself", stays(2*time.Second, r.reaches("pre_match", "", 0)))
+	r.practiceMatch()
+
+	r.check("the queue is told to load matches of two teams by itself", func() error {
+		return r.operator.submit("/practice/queue/options", url.Values{"auto": {"true"}, "teams": {"2"}})
+	})
+	r.check("the operator posts the score, and the field is empty", func() error {
+		return errors.Join(done(r.operator.post("/api/v1/match/commit", object{})),
+			r.reaches("pre_match", "", 5*time.Second)())
+	})
+	r.check("the second team that joins from a phone brings the match, which does not start", func() error {
+		nobody := &phone{fms: r.fms, who: "nobody"}
+		for i, team := range rehearsalTeams[:2] {
+			if err := nobody.submit("/queue/join", url.Values{"team": {fmt.Sprint(team)}}); err != nil {
+				return err
+			}
+			match, err := r.match()
+			if err != nil {
+				return err
+			}
+			if loaded := at(match, "match", "shortName") == "P1"; loaded != (i == 1) {
+				return fmt.Errorf("after %d teams %v is on the field", i+1, at(match, "match", "shortName"))
+			}
+		}
+		return stays(2*time.Second, r.loads("P1"))()
+	})
+	r.check("the same teams come back when asked for", func() error {
+		if _, err := r.operator.post("/api/v1/match/load", object{"data": object{"matchId": 0}}); err != nil {
+			return err
+		}
+		return errors.Join(done(r.operator.post("/api/v1/match/same_teams", object{})), r.allLinked())
+	})
+}
+
+// practiceMatch starts the match on the field, and the operator ends it in autonomous.
+func (r *rehearsal) practiceMatch() {
+	r.check("moving parts may move", func() error {
+		return within(2*time.Second, func() error { return r.allowMotion(r.technician) })
+	})
+	if r.stage.position() > 0 {
+		r.putBack(r.technician)
+	}
+	r.startMatch()
+	r.must("the match starts", r.reaches("in_match", "auto", 4*time.Second))
+	r.check("the robots are enabled", r.drives(time.Second, "R1", "R2", "R3", "B1", "B2"))
+	r.must("the operator ends the match", func() error {
+		return errors.Join(done(r.operator.post("/api/v1/match/abort", object{})),
+			r.reaches("post_match", "", 3*time.Second)())
+	})
+}
+
 func (r *rehearsal) afterwards() {
 	r.begin("Afterwards")
 	r.check("the activity log names who stopped the match", func() error {
@@ -1334,14 +1413,5 @@ func (r *rehearsal) afterwards() {
 		}
 		return nil
 	})
-	r.check("the FMS wrote of no crash", func() error {
-		for _, line := range strings.Split(r.fms.output.String(), "\n") {
-			for _, bad := range []string{"panic", "DATA RACE", "fatal error"} {
-				if strings.Contains(line, bad) {
-					return errors.New(line)
-				}
-			}
-		}
-		return nil
-	})
+	r.check("the FMS wrote of no crash", r.fms.crashed)
 }

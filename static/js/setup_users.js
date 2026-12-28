@@ -18,6 +18,19 @@ $(function () {
   $(".role-select").on("change", describe);
   describe();
 
+  // An invite for one evening: it only fills the form in, so it can be changed before it is made.
+  $(".invite-preset").on("click", function () {
+    $("#inviteRole").val($(this).data("role")).trigger("change");
+    $("#inviteUses").val($(this).data("people"));
+    $("#inviteHours").val("24");
+    $("#inviteEnds").val("tonight");
+    if ($(this).data("role") === "team") {
+      $("#inviteTeam").trigger("focus");
+    } else {
+      $("#inviteTeam").val("");
+    }
+  });
+
   $("#copyToken").on("click", function () {
     const input = document.getElementById("newToken");
     input.select();

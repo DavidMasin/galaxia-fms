@@ -27,8 +27,10 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/kits/`, `cmd/galaxia-device-setup` | Ready-made field devices: the catalog, their one ESP32 firmware, wiring, cases, and the program that loads and tries them. After a change to `firmware/` or `sdk/arduino/src`, run `firmware/build.py` |
+| `guard/`, `cmd/galaxia-guard/` | Keeps other computers of the field out of the computer it runs on, as the field app's list says ([docs/computers.md](docs/computers.md)) |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
+| `static/js/commit_check.js` | Who a commit would not wait for, shared by Match Play and the head referee's panel |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.
@@ -81,7 +83,12 @@ game's `tests.yaml`.
 automations, driver stations and people with the app, and lists what does not work. It takes two minutes, is part of
 `go test ./...`, and is not for the field's computer.
 
-The cameras page is also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
+`sudo go run ./tools/rehearsal -network` plays another evening, on Linux as root: every program of the field runs on a
+pretended computer of its own (network namespaces on one bridge), with sign-in required, a driver station let in by its key,
+a guarded computer, rights that change during a match and pages of other sites. CI runs it. What says who may do what, or
+passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
+
+The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 
 ## Commit & Pull Request Guidelines

@@ -600,6 +600,9 @@ class OutputLimits:
         self._spends = False
         self._on = False
         self._spent = False
+        self._movement = 0  # the FMS's movement that the output is on for (the command's "since"); 0: not said
+        self.ended = 0  # the last movement that stopped because the FMS did not repeat its command in time
+        self.refused = False  # the FMS goes on asking for that movement; the status tells it
         self._on_since = 0
         self._off_since = None  # None: it has not been on yet
 
@@ -615,9 +618,9 @@ class OutputLimits:
         if self.min_off_ms > 0:
             entry["min_off_ms"] = self.min_off_ms
 
-    def ask(self, on, ttl, now):
-        """A command to be on or off, with the time the command is good for (0: until the next one). Returns whether the
-        output is to be on."""
+    def ask(self, on, ttl, now, movement=0):
+        """A command to be on or off, with the time the command is good for (0: until the next one) and the movement it
+        belongs to (0: not said). Returns whether the output is to be on."""
         if not on:
             if self._on:
                 self._off_since = now
@@ -629,6 +632,10 @@ class OutputLimits:
             ttl = 0
         if self._spent:
             return False  # used up its time: the FMS has to switch it off once first
+        if movement and movement == self.ended:
+            self.refused = True
+            return False  # repeated after a silence: nobody asked anew
+        self._movement = movement
         if not self._on:
             if self._off_since is not None and now - self._off_since < self.min_off_ms:
                 return False
@@ -656,6 +663,8 @@ class OutputLimits:
         self._on = False
         self._off_since = now
         self._spent = self._spends
+        if not self._spends:
+            self.ended, self.refused = self._movement, False
         return True
 
 
@@ -763,6 +772,10 @@ def _ttl(payload):
     return int(min(ttl, LONGEST_TTL_MS)) if ttl > 0 else 0
 
 
+def _since(payload):
+    return int(_number(payload.get("since"), 0)) if payload else 0
+
+
 class DigitalOut(Output):
     def __init__(self, device, channel_id, pin=None, name=None, on_change=None, active_low=False, relay=False):
         Output.__init__(self, device, channel_id, name)
@@ -792,7 +805,7 @@ class DigitalOut(Output):
         now = self._device._now()
         self._guard(now)  # a command that comes after its time was up is a new one
         on = bool(payload) and bool(_number(payload.get("v"), 0)) and self._may_be_on()
-        self._set(self.limits.ask(on, _ttl(payload), now))
+        self._set(self.limits.ask(on, _ttl(payload), now, _since(payload)))
 
     def _guard(self, now):
         stop = self._held or (bool(self.value) and not self._may_be_on())
@@ -845,7 +858,7 @@ class PwmOut(Output):
         self._guard(now)
         level = float(_number(payload.get("v"), 0)) if payload else 0.0
         level = 0.0 if level < 0 else 1.0 if level > 1 else level
-        self._set(level if self.limits.ask(level > 0, _ttl(payload), now) else 0.0)
+        self._set(level if self.limits.ask(level > 0, _ttl(payload), now, _since(payload)) else 0.0)
 
     def _guard(self, now):
         if self.limits.cut(now):
@@ -1332,7 +1345,21 @@ class Device:
             status["reset"] = self._reset
         if self._update:
             status["update"] = self._update
+        stopped = {}
+        for channel in self._refusing():
+            stopped[channel.id] = channel.limits.ended
+        if stopped:
+            status["stopped"] = stopped
         return status
+
+    def _refusing(self):
+        """The outputs that ended a movement by themselves while the FMS goes on asking for it."""
+        found = []
+        for channel in self._channels:
+            limits = getattr(channel, "limits", None)
+            if limits is not None and limits.refused:
+                found.append(channel)
+        return found
 
     # Running
 
@@ -1603,8 +1630,13 @@ class Device:
         self._watch_fms(now)
         if not self._connected:
             return
+        refusing = self._refusing()
+        if refusing:
+            self._next_status = now  # so that the FMS does not show as moving what is still
         if now >= self._next_status:
             self._queue("status", self._status(), retain=True)
+            for channel in refusing:
+                channel.limits.refused = False
             self._next_status += STATUS_MS
             if self._next_status <= now:
                 self._next_status = now + STATUS_MS

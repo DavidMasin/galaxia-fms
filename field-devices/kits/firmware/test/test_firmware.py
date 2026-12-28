@@ -241,6 +241,17 @@ def test_moving_parts(options):
 
         out("open", 0)
         keep(0.3)
+        out("open", 1, ttl=1000, since=1794510000001)
+        until(lambda: running(16), 1, "opens")
+        until(lambda: not running(16), 1.4, "stops in the silence")
+        keep(0.6, lambda: out("open", 1, ttl=1000, since=1794510000001))
+        assert not running(16)
+        out("open", 1, ttl=1000, since=1794510000002)
+        until(lambda: running(16), 1, "opens when it is asked anew")
+        passed("a repeat that comes after a silence starts nothing, a new command does")
+
+        out("open", 0)
+        keep(0.3)
         start = time.monotonic()
         keep(2.9, lambda: out("open", 1, ttl=1000))
         assert not running(16)

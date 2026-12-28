@@ -60,6 +60,12 @@ var Permissions = []PermissionInfo{
 	{PermAccounts, "Manage accounts"},
 }
 
+// Asked reports whether anything asks an account for the permission. The internet, the shared folder and the field's
+// computers go by the device, and everybody may join the practice queue: a tick for them would do nothing.
+func (permission Permission) Asked() bool {
+	return !slices.Contains([]Permission{PermShare, PermInternet, PermNetwork, PermQueueOwn}, permission)
+}
+
 // RoleInfo describes a role to people, with the permissions that come with it.
 type RoleInfo struct {
 	Id          Role         `json:"id"`

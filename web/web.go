@@ -48,6 +48,8 @@ type Web struct {
 	setupCode string
 	// One-time addresses that open a page signed in, by their ticket; see api_auth.go. Guarded by the arena's lock.
 	webTickets map[string]webTicket
+	// What the phones that joined the practice queue leave it with, by entry. Guarded by the arena's lock.
+	queueLeaveKeys map[int]string
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
 	// What the field proves itself with over HTTPS, set before the server starts; see https.go. Nil without HTTPS.
@@ -57,7 +59,7 @@ type Web struct {
 }
 
 func NewWeb(arena *field.Arena) *Web {
-	web := &Web{arena: arena, webTickets: map[string]webTicket{}}
+	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {
 		log.Fatalf("Failed to make a setup code: %v", err)
@@ -112,6 +114,7 @@ func NewWeb(arena *field.Arena) *Web {
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
 		},
+		"diskWarning": func() string { return arena.DiskWarning },
 		// The name of the form input holding the event's override of a game parameter.
 		"gameParamInputName": gameParamInputName,
 
@@ -141,6 +144,7 @@ func (web *Web) ServeWebInterface(port int) {
 		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
 	}
 	web.renewFieldAppToken()
+	go web.watchEnds(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -194,7 +198,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.addressGuard(crossSiteGuard(web.newRoutes()))
+	return web.hostGuard(web.addressGuard(crossSiteGuard(web.newRoutes())))
 }
 
 // newRoutes registers every route of the server.
@@ -254,6 +258,8 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /displays/webpage/websocket", web.webpageDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/youtube", web.youtubeDisplayHandler)
 	mux.HandleFunc("GET /displays/youtube/websocket", web.youtubeDisplayWebsocketHandler)
+	mux.HandleFunc("GET /handbook", web.handbookHandler)
+	mux.HandleFunc("GET /handbook/images/{name}", web.handbookImageHandler)
 	mux.HandleFunc("GET /login", web.loginHandler)
 	mux.HandleFunc("POST /login", web.loginPostHandler)
 	mux.HandleFunc("POST /logout", web.logoutHandler)
@@ -276,6 +282,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /practice/queue", web.practiceQueueGetHandler)
 	mux.HandleFunc("POST /practice/queue/add", web.practiceQueueAddPostHandler)
 	mux.HandleFunc("POST /practice/queue/make_match", web.practiceQueueMakeMatchPostHandler)
+	mux.HandleFunc("POST /practice/queue/options", web.practiceQueueOptionsPostHandler)
 	mux.HandleFunc("POST /practice/queue/{id}/{action}", web.practiceQueueEntryPostHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}", web.scoringPanelHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}/manifest", web.scoringPanelManifestHandler)
@@ -301,6 +308,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /reports/pdf/teams", web.teamsPdfReportHandler)
 	mux.HandleFunc("GET /queue", web.queueJoinPageHandler)
 	mux.HandleFunc("POST /queue/join", web.queueJoinPostHandler)
+	mux.HandleFunc("POST /queue/leave", web.queueLeavePostHandler)
 	mux.HandleFunc("GET /queue/state", web.queueStateHandler)
 	mux.HandleFunc("GET /queue/websocket", web.queueWebsocketHandler)
 	mux.HandleFunc("GET /setup/awards", web.awardsGetHandler)
@@ -339,7 +347,6 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("POST /setup/teams/{id}/edit", web.teamEditPostHandler)
 	mux.HandleFunc("POST /setup/teams/clear", web.teamsClearHandler)
 	mux.HandleFunc("POST /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
-	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
 	mux.HandleFunc("POST /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
 	web.addDeviceApiRoutes(mux)
@@ -352,6 +359,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addObsRoutes(mux)
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
+	web.addAccessRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addAuthRoutes(mux)
 	web.addSetupGuideRoutes(mux)

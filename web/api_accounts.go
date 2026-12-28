@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,15 +43,21 @@ func (web *Web) apiAccountCreateHandler(w http.ResponseWriter, r *http.Request) 
 		Role     model.Role         `json:"role"`
 		Team     int                `json:"team"`
 		Extra    []model.Permission `json:"extra"`
+		Ends     string             `json:"ends"` // See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
 	}
+	endsAt, err := endTime(request.Ends, time.Now())
+	if err != nil {
+		writeAccountError(w, err)
+		return
+	}
 	user := model.User{
 		Username: strings.TrimSpace(request.Username), Name: request.Name, Role: request.Role, Team: request.Team,
-		Extra: request.Extra,
+		Extra: request.Extra, EndsAt: endsAt,
 	}
-	err := web.createAccount(r, &user, request.Password)
+	err = web.createAccount(r, &user, request.Password)
 	web.audit(r, "accounts.create", fmt.Sprintf("%s, %s", request.Username, request.Role), err)
 	if err != nil {
 		writeAccountError(w, err)
@@ -104,8 +112,12 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 		Role     *model.Role         `json:"role"`
 		Team     *int                `json:"team"`
 		Extra    *[]model.Permission `json:"extra"`
-		Disabled *bool               `json:"disabled"`
-		Pending  *bool               `json:"pending"`
+		Withheld *[]model.Permission `json:"withheld"`
+		// Single permissions to give or take away, whatever the role says: {"robot": false}.
+		Permissions map[model.Permission]bool `json:"permissions"`
+		Disabled    *bool                     `json:"disabled"`
+		Pending     *bool                     `json:"pending"`
+		Ends        *string                   `json:"ends"` // See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
@@ -123,12 +135,31 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 	if request.Extra != nil {
 		changed.Extra = *request.Extra
 	}
+	if request.Withheld != nil {
+		changed.Withheld = *request.Withheld
+	}
+	if changed.Role == model.RoleAdmin && request.Withheld == nil {
+		changed.Withheld = nil
+	}
+	for _, permission := range slices.Sorted(maps.Keys(request.Permissions)) {
+		if err := changed.SetPermission(permission, request.Permissions[permission]); err != nil {
+			writeAccountError(w, err)
+			return
+		}
+	}
 	if request.Disabled != nil {
 		changed.Disabled = *request.Disabled
 	}
 	if request.Pending != nil {
 		// An account is only ever approved; one that is not wanted is turned off or deleted.
 		changed.Pending = changed.Pending && *request.Pending
+	}
+	if request.Ends != nil {
+		var err error
+		if changed.EndsAt, err = endTime(*request.Ends, time.Now()); err != nil {
+			writeAccountError(w, err)
+			return
+		}
 	}
 	who := web.requestIdentity(r)
 	err := web.changeUser(user, &changed)
@@ -152,9 +183,11 @@ func describeAccountChange(before, after *model.User) string {
 	add(before.Role != after.Role, "role %s, was %s", after.Role, before.Role)
 	add(before.Team != after.Team, "team %d", after.Team)
 	add(fmt.Sprint(before.Extra) != fmt.Sprint(after.Extra), "extra permissions %v", after.Extra)
+	add(fmt.Sprint(before.Withheld) != fmt.Sprint(after.Withheld), "taken away %v", after.Withheld)
 	add(before.Pending && !after.Pending, "approved")
 	add(!before.Disabled && after.Disabled, "turned off")
 	add(before.Disabled && !after.Disabled, "turned on")
+	add(!before.EndsAt.Equal(after.EndsAt), "%s", describeEnd(after.EndsAt))
 	return before.Username + ": " + strings.Join(changes, "; ")
 }
 
@@ -273,6 +306,7 @@ func (web *Web) apiInviteCreateHandler(w http.ResponseWriter, r *http.Request) {
 		Name    string             `json:"name"`
 		MaxUses int                `json:"maxUses"`
 		Hours   int                `json:"hours"`
+		Ends    string             `json:"ends"` // When the accounts made with it stop. See endTime.
 	}
 	if !readApiJson(w, r, &request) {
 		return
@@ -280,6 +314,11 @@ func (web *Web) apiInviteCreateHandler(w http.ResponseWriter, r *http.Request) {
 	invite := model.Invite{
 		Role: request.Role, Team: request.Team, Extra: request.Extra, Name: strings.TrimSpace(request.Name),
 		MaxUses: request.MaxUses,
+	}
+	var err error
+	if invite.EndsAt, err = endTime(request.Ends, time.Now()); err != nil {
+		writeAccountError(w, err)
+		return
 	}
 	code, err := web.createInvite(r, &invite, request.Hours)
 	if err != nil {
@@ -308,11 +347,14 @@ func (web *Web) createInvite(r *http.Request, invite *model.Invite, hours int) (
 	}
 	invite.CreatedAt = time.Now()
 	invite.ExpiresAt = invite.CreatedAt.Add(time.Duration(hours) * time.Hour)
+	if !invite.EndsAt.IsZero() && invite.EndsAt.Before(invite.ExpiresAt) {
+		invite.ExpiresAt = invite.EndsAt
+	}
 	if who := web.requestIdentity(r); who != nil {
 		invite.CreatedBy = who.Name
 	}
 	code, err := web.arena.Database.CreateInvite(invite)
-	web.audit(r, "invites.create", fmt.Sprintf("%s, for %d", invite.Role, invite.MaxUses), err)
+	web.audit(r, "invites.create", fmt.Sprintf("%s, for %d, %s", invite.Role, invite.MaxUses, describeEnd(invite.EndsAt)), err)
 	return code, err
 }
 
@@ -388,6 +430,12 @@ func fieldHost(r *http.Request) string {
 	}
 	if host == "" || host == "localhost" || isLoopback(strings.Trim(host, "[]")) {
 		host = lanAddress()
+	} else if strings.HasSuffix(host, ".local") || !strings.Contains(host, ".") {
+		// Some access points do not let phones ask for such a name, so they get the address it led to.
+		if address, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && address.IP.To4() != nil &&
+			address.IP.IsPrivate() {
+			host = address.IP.String()
+		}
 	}
 	if port == "" {
 		port = "80"

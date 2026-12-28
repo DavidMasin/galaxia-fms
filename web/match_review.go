@@ -53,17 +53,16 @@ type matchReviewEditData struct {
 
 // Shows the match review interface.
 func (web *Web) matchReviewHandler(w http.ResponseWriter, r *http.Request) {
-	practiceMatches, err := web.buildMatchReviewList(model.Practice)
-	if err != nil {
-		handleWebErr(w, err)
-		return
-	}
-	qualificationMatches, err := web.buildMatchReviewList(model.Qualification)
-	if err != nil {
-		handleWebErr(w, err)
-		return
-	}
-	playoffMatches, err := web.buildMatchReviewList(model.Playoff)
+	database := web.arena.Database
+	matchesByType := make(map[model.MatchType][]MatchReviewListItem)
+	var err error
+	web.arena.Unlocked(func() {
+		for _, matchType := range []model.MatchType{model.Practice, model.Qualification, model.Playoff} {
+			if matchesByType[matchType], err = buildMatchReviewList(database, matchType); err != nil {
+				return
+			}
+		}
+	})
 	if err != nil {
 		handleWebErr(w, err)
 		return
@@ -73,11 +72,6 @@ func (web *Web) matchReviewHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		handleWebErr(w, err)
 		return
-	}
-	matchesByType := map[model.MatchType][]MatchReviewListItem{
-		model.Practice:      practiceMatches,
-		model.Qualification: qualificationMatches,
-		model.Playoff:       playoffMatches,
 	}
 	currentMatchType := web.arena.CurrentMatch.Type
 	if currentMatchType == model.Test {
@@ -363,9 +357,10 @@ func (web *Web) getMatchResultFromRequest(
 	return match, matchResult, resultGame, false, nil
 }
 
-// Constructs the list of matches to display in the match review interface.
-func (web *Web) buildMatchReviewList(matchType model.MatchType) ([]MatchReviewListItem, error) {
-	matches, err := web.arena.Database.GetMatchesByType(matchType, false)
+// Constructs the list of matches to display in the match review interface. It is called without the
+// arena's lock: the list computes every result of the event, and the arena loop must not wait for that.
+func buildMatchReviewList(database *model.Database, matchType model.MatchType) ([]MatchReviewListItem, error) {
+	matches, err := database.GetMatchesByType(matchType, false)
 	if err != nil {
 		return []MatchReviewListItem{}, err
 	}
@@ -380,13 +375,13 @@ func (web *Web) buildMatchReviewList(matchType model.MatchType) ([]MatchReviewLi
 				matchReviewList[i].Sides, MatchReviewSide{Slot: slotForIndex(index), Teams: teams},
 			)
 		}
-		matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
+		matchResult, err := database.GetMatchResultForMatch(match.Id)
 		if err != nil {
 			return []MatchReviewListItem{}, err
 		}
 		if matchResult != nil {
 			// A result that can no longer be computed is listed without a score rather than taking the page down.
-			summary, err := computeResultView(web.arena.Database, &match, matchResult)
+			summary, err := computeResultView(database, &match, matchResult)
 			if err != nil {
 				log.Printf("Failed to compute the result of match %d for match review: %v", match.Id, err)
 			} else {

@@ -180,6 +180,8 @@ func (m *Manager) Status(transport, deviceID string, status Status) {
 	}
 	now := m.now()
 	m.noteStatus(dev, status, now)
+	m.movementEnded(dev, status.Stopped)
+	status.Stopped = nil
 	dev.status, dev.statusTime = status, now
 	dev.record.LastSeen = dev.statusTime.UTC()
 }

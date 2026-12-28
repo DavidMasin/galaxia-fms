@@ -92,6 +92,21 @@ func (fixture *directorFixture) waitFor(what string, condition func(Status) bool
 	}
 }
 
+// An OBS that is still starting takes the connection and refuses every request.
+func TestDirectorWaitsForAnObsThatStarts(t *testing.T) {
+	fake := newFakeObs(t, "")
+	fake.notReady, fake.recording = 8, true
+	director := NewDirector(bus.New(100))
+	director.Configure(Settings{Enabled: true, Address: fake.address()})
+	director.Start()
+	t.Cleanup(director.Stop)
+	fixture := &directorFixture{t: t, fake: fake, director: director}
+	status := fixture.waitFor("the version", func(status Status) bool { return status.ObsVersion != "" })
+	assert.Equal(t, "31.1.2", status.ObsVersion)
+	assert.True(t, status.Recording)
+	assert.Equal(t, "Idle", status.Scene)
+}
+
 func TestDirectorRecordsEachMatch(t *testing.T) {
 	fixture := newDirectorFixture(t, Settings{
 		RecordMatches: true, PreMatchScene: "Pre-match", MatchScene: "Match", ResultsScene: "Results",

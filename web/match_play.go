@@ -19,6 +19,7 @@ import (
 	"log"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"time"
 )
@@ -33,6 +34,8 @@ type MatchPlayListItem struct {
 	Time       string
 	Status     model.MatchStatus
 	ColorClass string
+	// The teams of each alliance, in station order, without the empty stations.
+	Teams [2][]int
 }
 
 const defaultTimeoutDescription = "Field Break"
@@ -163,7 +166,14 @@ func (web *Web) matchPlayWebsocketHandler(w http.ResponseWriter, r *http.Request
 
 		web.withArena(ws, func() {
 			web.auditCommand(r, "match", messageType, data)
-			if err := web.matchPlayCommand(messageType, data); err != nil {
+			err := web.matchPlayCommand(messageType, data)
+			var notListed *field.TeamsNotListedError
+			if errors.As(err, &notListed) {
+				// The page offers to add them to the team list.
+				writeWebsocketMessage(ws, "teamsNotListed", map[string]any{
+					"teams": notListed.Teams, "message": err.Error(), "canAdd": web.canModifyTeamList(),
+				})
+			} else if err != nil {
 				writeWebsocketError(ws, err.Error())
 			}
 		})
@@ -177,21 +187,22 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 	case "loadMatch":
 		args := struct {
 			MatchId int
+			// Whether a finished match that is not committed is thrown away for it.
+			DiscardResult bool
 		}{}
 		err := mapstructure.Decode(data, &args)
 		if err != nil {
 			return err
 		}
-		err = web.arena.ResetMatch()
-		if err != nil {
-			return err
+		if web.arena.MatchState == field.PostMatch && !args.DiscardResult {
+			return fmt.Errorf(
+				"%s has a result that is not committed. Commit or discard it before loading another match.",
+				web.arena.CurrentMatch.LongName,
+			)
 		}
-		web.applyPendingGameChange()
-		if args.MatchId == 0 {
-			err = web.arena.LoadTestMatch()
-		} else {
-			// err is assigned here, not declared, so that a match that fails to load is reported below.
-			var match *model.Match
+		// The match is looked up before the field is reset, so that one that is not there leaves the field as it was.
+		var match *model.Match
+		if args.MatchId != 0 {
 			match, err = web.arena.Database.GetMatchById(args.MatchId)
 			if err != nil {
 				return err
@@ -199,6 +210,15 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 			if match == nil {
 				return fmt.Errorf("invalid match ID %d", args.MatchId)
 			}
+		}
+		err = web.arena.ResetMatch()
+		if err != nil {
+			return err
+		}
+		web.applyPendingGameChange()
+		if match == nil {
+			err = web.arena.LoadTestMatch()
+		} else {
 			err = web.arena.LoadMatch(match)
 		}
 		if err != nil {
@@ -257,10 +277,17 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 			Blue1 int
 			Blue2 int
 			Blue3 int
+			// Whether teams that are not in the team list are added to it.
+			AddTeams bool
 		}{}
 		err := mapstructure.Decode(data, &args)
 		if err != nil {
 			return err
+		}
+		if args.AddTeams {
+			if err = web.addTeamsForMatch(args.Red1, args.Red2, args.Red3, args.Blue1, args.Blue2, args.Blue3); err != nil {
+				return err
+			}
 		}
 		return web.arena.SubstituteTeams(args.Red1, args.Red2, args.Red3, args.Blue1, args.Blue2, args.Blue3)
 	case "toggleBypass":
@@ -269,6 +296,12 @@ func (web *Web) matchPlayCommand(messageType string, data any) error {
 			return fmt.Errorf("Failed to parse '%s' message.", messageType)
 		}
 		return web.arena.ToggleBypass(station)
+	case "bypassEmptyStations":
+		return web.arena.BypassEmptyStations()
+	case "loadSameTeams":
+		return web.loadSameTeams()
+	case "commitAndPlayAgain":
+		return web.commitPostAndPlayAgain()
 	case "startMatch":
 		args := struct {
 			MuteMatchSounds bool
@@ -378,6 +411,78 @@ func (web *Web) endMatchFlow() {
 }
 
 func (web *Web) commitPostAndLoadNextMatch() error {
+	return web.commitPostAndLoad(func() error { return web.arena.LoadNextMatch(true) })
+}
+
+// commitPostAndPlayAgain commits a test or practice match and loads another with the same teams.
+func (web *Web) commitPostAndPlayAgain() error {
+	if matchType := web.arena.CurrentMatch.Type; matchType != model.Test && matchType != model.Practice {
+		return errors.New("only a test or practice match can be played again with the same teams")
+	}
+	return web.commitPostAndLoad(func() error {
+		if len(web.arena.SameTeams()) == 0 {
+			return web.arena.LoadNextMatch(false)
+		}
+		return web.arena.LoadSameTeams()
+	})
+}
+
+// loadSameTeams puts the teams of the last test or practice match on the field again, before a match.
+func (web *Web) loadSameTeams() error {
+	if err := web.beginMatchFlow(); err != nil {
+		return err
+	}
+	defer web.endMatchFlow()
+	if web.arena.MatchState != field.PreMatch {
+		return errors.New("the match on the field has to be committed or discarded first")
+	}
+	if len(web.arena.SameTeams()) == 0 {
+		return errors.New("there is no test or practice match to play again")
+	}
+	if err := web.arena.ResetMatch(); err != nil {
+		return err
+	}
+	web.applyPendingGameChange()
+	return web.arena.LoadSameTeams()
+}
+
+// addTeamsForMatch adds the teams that are not in the team list to it, with only their numbers, as the team list page
+// does; the names follow when The Blue Alliance can be reached.
+func (web *Web) addTeamsForMatch(teams ...int) error {
+	if !web.arena.CurrentMatch.ShouldAllowSubstitution() {
+		return errors.New("Can't substitute teams for qualification matches.")
+	}
+	added := []int{}
+	for _, team := range teams {
+		if team == 0 || slices.Contains(added, team) {
+			continue
+		}
+		if team < 0 || team > field.MaxTeamNumber {
+			return fmt.Errorf("%d is not a team number", team)
+		}
+		listed, err := web.arena.Database.GetTeamById(team)
+		if err != nil {
+			return err
+		}
+		if listed == nil {
+			added = append(added, team)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	if !web.canModifyTeamList() {
+		return errors.New("the team list cannot be changed once there is a qualification schedule")
+	}
+	if err := createMissingTeams(web.arena.Database, added); err != nil {
+		return err
+	}
+	web.fetchTeamInfoLater(added...)
+	return nil
+}
+
+// commitPostAndLoad commits the match, posts its result and then loads another match.
+func (web *Web) commitPostAndLoad(load func() error) error {
 	if err := web.beginMatchFlow(); err != nil {
 		return err
 	}
@@ -402,7 +507,7 @@ func (web *Web) commitPostAndLoadNextMatch() error {
 	}
 	web.applyPendingGameChange()
 
-	return web.arena.LoadNextMatch(true)
+	return load()
 }
 
 // resetAndLoadNextMatch clears the field and loads the first unplayed match, dropping the results of the match on the
@@ -412,10 +517,15 @@ func (web *Web) resetAndLoadNextMatch() error {
 		return err
 	}
 	defer web.endMatchFlow()
+	discardsTestMatch := web.arena.MatchState == field.PostMatch && web.arena.CurrentMatch.Type == model.Test
 	if err := web.arena.ResetMatch(); err != nil {
 		return err
 	}
 	web.applyPendingGameChange()
+	if discardsTestMatch {
+		// As with any other match that is discarded, the same teams play it again.
+		return web.arena.ReloadTestMatch()
+	}
 	return web.arena.LoadNextMatch(false)
 }
 
@@ -682,6 +792,15 @@ func (web *Web) buildMatchPlayList(matchType model.MatchType) (MatchPlayList, er
 		matchPlayList[i].ShortName = match.ShortName
 		matchPlayList[i].Time = match.Time.Local().Format("3:04 PM")
 		matchPlayList[i].Status = match.Status
+		for alliance, teams := range [2][3]int{
+			{match.Red1, match.Red2, match.Red3}, {match.Blue1, match.Blue2, match.Blue3},
+		} {
+			for _, team := range teams {
+				if team != 0 {
+					matchPlayList[i].Teams[alliance] = append(matchPlayList[i].Teams[alliance], team)
+				}
+			}
+		}
 		switch match.Status {
 		case model.RedWonMatch:
 			matchPlayList[i].ColorClass = "red"

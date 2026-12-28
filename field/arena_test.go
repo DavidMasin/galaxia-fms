@@ -4,6 +4,7 @@
 package field
 
 import (
+	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/partner"
@@ -67,7 +68,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	// Check robot state constraints.
 	err := arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "cannot start match: not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "cannot start match: stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	arena.AllianceStations["R2"].Bypass = true
@@ -76,7 +77,7 @@ func TestArenaCheckCanStartMatch(t *testing.T) {
 	arena.AllianceStations["B2"].Bypass = true
 	err = arena.checkCanStartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "cannot start match: not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "cannot start match: stations without a team are not bypassed")
 	}
 	arena.AllianceStations["B3"].Bypass = true
 	assert.Nil(t, arena.checkCanStartMatch())
@@ -159,7 +160,7 @@ func TestMatchStartRobotLinkEnforcement(t *testing.T) {
 	assert.Nil(t, err)
 	err = arena.StartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	err = arena.StartMatch()
@@ -170,7 +171,7 @@ func TestMatchStartRobotLinkEnforcement(t *testing.T) {
 	arena.LoadMatch(new(model.Match))
 	err = arena.StartMatch()
 	if assert.NotNil(t, err) {
-		assert.Contains(t, err.Error(), "not all robots are connected or bypassed")
+		assert.Contains(t, err.Error(), "stations without a team are not bypassed")
 	}
 	arena.AllianceStations["R1"].Bypass = true
 	arena.AllianceStations["R2"].Bypass = true
@@ -289,7 +290,7 @@ func TestSubstituteTeam(t *testing.T) {
 	// Check that loading a nonexistent team fails.
 	err = arena.SubstituteTeams(101, 102, 103, 104, 105, 108)
 	if assert.NotNil(t, err) {
-		assert.Equal(t, err.Error(), "Team 108 is not present at the event.")
+		assert.Equal(t, err.Error(), "Team 108 is not in the team list.")
 	}
 }
 
@@ -461,6 +462,20 @@ func TestPlcFieldEStop(t *testing.T) {
 	assert.Equal(t, PostMatch, arena.MatchState)
 }
 
+func TestFieldEStopLeavesATimeoutRunning(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.Plc = &FakePlc{isEnabled: true, ftaReady: true, fieldEStop: true}
+	assert.Nil(t, arena.StartTimeout("Lunch", 600))
+	arena.Update()
+	arena.Update()
+	assert.Equal(t, TimeoutActive, arena.MatchState)
+
+	// Ending it by hand still works.
+	assert.Nil(t, arena.AbortMatch())
+	arena.Update()
+	assert.Equal(t, PostTimeout, arena.MatchState)
+}
+
 func TestPlcFieldEStopWithPlcDisabled(t *testing.T) {
 	arena := setupTestArena(t)
 	var plc FakePlc
@@ -580,4 +595,38 @@ func TestScheduledBreakStartsOnlyForItsOwnMatch(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDamagedDatabaseNamesTheNewestCopy(t *testing.T) {
+	previous := model.DataDir
+	model.DataDir = t.TempDir()
+	defer func() { model.DataDir = previous }()
+	path := filepath.Join(model.DataDir, "event.db")
+	assert.Nil(t, os.WriteFile(path, make([]byte, 100000), 0644))
+
+	_, err := NewArena(path)
+	assert.ErrorIs(t, err, model.ErrDamagedDatabase)
+	assert.ErrorContains(t, err, "There is no copy of it.")
+
+	backups := model.DataPath("db", "backups")
+	assert.Nil(t, os.MkdirAll(backups, 0755))
+	for i, name := range []string{"old.db", "new.db"} {
+		copied := filepath.Join(backups, name)
+		assert.Nil(t, os.WriteFile(copied, nil, 0644))
+		made := time.Now().Add(time.Duration(i-2) * time.Hour)
+		assert.Nil(t, os.Chtimes(copied, made, made))
+	}
+	_, err = NewArena(path)
+	assert.ErrorContains(t, err, filepath.Join(backups, "new.db"))
+	assert.FileExists(t, path, "the damaged file is left for whoever can still read it")
+}
+
+func TestDiskWarningIsToldWhenItChanges(t *testing.T) {
+	arena := setupTestArena(t)
+	arena.setDiskWarning("almost full")
+	status, err := json.Marshal(arena.generateArenaStatusMessage())
+	require.Nil(t, err)
+	assert.Contains(t, string(status), `"DiskWarning":"almost full"`)
+	arena.setDiskWarning("")
+	assert.Equal(t, "", arena.DiskWarning)
 }

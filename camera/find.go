@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -159,4 +160,37 @@ func privateNetworks() []net.IPNet {
 		}
 	}
 	return result
+}
+
+// OffField says why this computer cannot reach the field's others, or nothing when it is on their network.
+func OffField() string {
+	addresses := []net.IP{}
+	for _, network := range privateNetworks() {
+		addresses = append(addresses, network.IP)
+	}
+	return offField(addresses)
+}
+
+func offField(addresses []net.IP) string {
+	others, noneGiven := []string{}, false
+	for _, address := range addresses {
+		if ip, ok := netip.AddrFromSlice(address); ok && fieldNetwork.Contains(ip) {
+			return ""
+		}
+		if address.IsLinkLocalUnicast() {
+			noneGiven = true // What a computer gives itself when nobody on the network does.
+		} else {
+			others = append(others, address.String())
+		}
+	}
+	const connect = " Connect it to the field's switch with a cable, or to the field's Wi-Fi."
+	switch {
+	case len(others) > 0:
+		return "This computer is on another network, as " + strings.Join(others, " and ") + ". The field's addresses " +
+			"begin with 10.0.100." + connect
+	case noneGiven:
+		return "This computer's network gave it no address. Are the field's router and switch on? Or give this computer " +
+			"a fixed address that begins with 10.0.100."
+	}
+	return "This computer is not on the field's network." + connect
 }

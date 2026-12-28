@@ -607,7 +607,11 @@ func askFieldApp(ctx context.Context, method, path string, body, answer any) err
 	if err != nil {
 		return err
 	}
-	response, err := fieldAppClient.Do(request)
+	client := *fieldAppClient
+	if _, limited := ctx.Deadline(); limited {
+		client.Timeout = 0 // Whoever asks says how long it may take.
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		return errFieldAppOff
 	}

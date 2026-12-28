@@ -472,7 +472,10 @@ func TestMatchPlayWebsocketCommands(t *testing.T) {
 
 	// Test match setup commands.
 	ws.Write("substituteTeams", map[string]int{"Red1": 0, "Red2": 0, "Red3": 0, "Blue1": 1, "Blue2": 0, "Blue3": 0})
-	assert.Equal(t, readWebsocketError(t, ws), "Team 1 is not present at the event.")
+	assert.Equal(
+		t, map[string]any{"teams": []any{1.0}, "message": "Team 1 is not in the team list.", "canAdd": true},
+		readWebsocketType(t, ws, "teamsNotListed"),
+	)
 	ws.Write("substituteTeams", map[string]int{"Red1": 0, "Red2": 0, "Red3": 0, "Blue1": 254, "Blue2": 0, "Blue3": 0})
 	readWebsocketType(t, ws, "matchLoad")
 	assert.Equal(t, 254, web.arena.CurrentMatch.Blue1)

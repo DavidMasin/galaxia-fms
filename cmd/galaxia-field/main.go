@@ -37,6 +37,8 @@ func main() {
 		"or in the data folder of an installed one)")
 	simulate := flag.Bool("simulate", false, "Run against a pretend field, to try the app anywhere")
 	port := flag.Int("port", fieldctl.FieldAppPort, "The port the app and its API listen on")
+	simulateFault := flag.String("simulate-fault", "", "With -simulate, what is wrong with the pretend field, to try "+
+		"the Field tab's advice: "+strings.Join(fieldctl.SimulatedFaults, ", "))
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
 	withFms := flag.Bool(withFmsFlag, false, "Start Galaxia FMS too, once the field is seen to be in FMS mode")
 	flag.Parse()
@@ -56,7 +58,7 @@ func main() {
 	// A second start only brings up the window of the first, unless it asks for the other field (real or
 	// simulated), which it offers to close first.
 	if listener, err := net.Listen("tcp", fmt.Sprintf(":%d", *port)); err != nil {
-		if !replaceRunning(*port, *simulate) {
+		if !replaceRunning(*port, *simulate) && !replaceStranger(installation, *port) {
 			if !*noWindow && !desktop.ShowExisting(windowTitle) {
 				// The first was started without a window, or shows its page in a browser.
 				_, _ = desktop.Open(windowOptions(url, nil))
@@ -67,6 +69,9 @@ func main() {
 		listener.Close()
 	}
 	if !*simulate && relaunchElevated() {
+		return
+	}
+	if !*simulate && !mayRunFrom(*profilePath, !*noWindow) {
 		return
 	}
 
@@ -90,9 +95,13 @@ func main() {
 		profile.ShareRadios()
 		simulated := fieldctl.NewSimulatedHardware(profile, "normal")
 		simulated.Speed = 4
+		if err = simulated.SetFault(*simulateFault); err != nil {
+			fail(err)
+		}
 		hardware = simulated
 	}
 	controller := fieldctl.NewController(profile, hardware, *simulate)
+	controller.SetVersion(version)
 	controller.Access.Page = (&welcome{access: controller.Access, profile: profile}).routes()
 	ctx := context.Background()
 	go controller.Run(ctx)
@@ -102,6 +111,10 @@ func main() {
 	})
 
 	s := &server{controller: controller, profile: profile, recipeDir: recipeDir}
+	if !*simulate {
+		s.others.Keep(profile.Resolve("galaxia-field-computers.json"))
+	}
+	go s.watchFms(ctx)
 	s.updater = s.newUpdater(installation, version, *port)
 	if installation != nil {
 		go installation.RefreshSetup()
@@ -157,9 +170,33 @@ func replaceRunning(port int, simulate bool) bool {
 		"Galaxia Field is already running for %s.\n\nClose it and start %s instead?", running, wanted)) {
 		return false
 	}
-	request, _ := http.NewRequest("POST", base+"/api/quit", nil)
+	return closeRunning(port)
+}
+
+// replaceStranger is for a start of the installed app that finds a copy from another folder on its port, started by an
+// old shortcut or by hand: it has that folder's settings, so its window must not pass for this one's. It offers to
+// close it, and says whether it did.
+func replaceStranger(installation *update.Installation, port int) bool {
+	if installation == nil {
+		return false
+	}
+	stranger := installation.Stranger("field")
+	if stranger == nil || !askYesNo("An older Galaxia Field is running", fmt.Sprintf(
+		"A Galaxia Field that was copied by hand runs from\n%s\n\nIt has the settings of that folder, not the "+
+			"installed ones. Close it and start the installed one? Not while the field is changing its mode.",
+		stranger.Folder)) {
+		return false
+	}
+	return closeRunning(port)
+}
+
+// closeRunning asks the app on the port to close, and says whether the port is free.
+func closeRunning(port int) bool {
+	client := &http.Client{Timeout: 2 * time.Second}
+	request, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/quit", port), nil)
 	request.Host = fmt.Sprintf("localhost:%d", port)
-	if response, err = client.Do(request); err != nil {
+	response, err := client.Do(request)
+	if err != nil {
 		return false
 	}
 	response.Body.Close()

@@ -291,10 +291,12 @@ func TestSerialAccessChanges(t *testing.T) {
 
 	// Deleted, it is a new pending device, as one that reconnected would be.
 	require.Nil(t, h.m.Delete("panel-1"))
-	eventually(t, func() bool { info, ok := h.m.Device("panel-1"); return ok && info.Online }, "the device to return")
-	info, _ = h.m.Device("panel-1")
+	// It is online a moment before its manifest is taken.
+	eventually(t, func() bool {
+		info, _ = h.m.Device("panel-1")
+		return info.Online && info.Manifest != nil
+	}, "the device to return with its manifest")
 	assert.Equal(t, "pending", info.State)
-	assert.NotNil(t, info.Manifest)
 
 	// A manifest with another id is another device: the board was flashed again without being unplugged.
 	board.send(t, strings.Replace(serialManifest, "panel-1", "panel-2", 1))

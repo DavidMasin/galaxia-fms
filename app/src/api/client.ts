@@ -16,6 +16,15 @@ export class FieldError extends Error {
   constructor(readonly status: number, message: string, readonly otherCertificate = false) {
     super(message);
   }
+
+  // A Galaxia answers, but one that this app cannot work with until it is updated.
+  get tooOld(): boolean {
+    return this.message === t.errors.oldGalaxia || this.message === t.errors.notEncrypted;
+  }
+
+  get noAnswer(): boolean {
+    return this.status === 0 && this.message === t.errors.noAnswer;
+  }
 }
 
 interface Answer { status: number; type: string; text: string }

@@ -49,3 +49,15 @@ func TestScoringPanelRegistry(t *testing.T) {
 	assert.Equal(t, 0, registry.GetNumPanels("blue"))
 	assert.Equal(t, 0, registry.GetNumScoreCommitted("blue"))
 }
+
+// The head referee's panel is not one of the line referees', whatever it sends.
+func TestScoringPanelRegistryLeavesOutWhoeverIsNotRegistered(t *testing.T) {
+	var registry ScoringPanelRegistry
+	registry.initialize()
+	line, head := new(websocket.Websocket), new(websocket.Websocket)
+	registry.SetScoreCommitted(LineRefereePosition, head)
+	registry.RegisterPanel(LineRefereePosition, line)
+	registry.SetScoreCommitted(LineRefereePosition, head)
+	assert.Equal(t, 1, registry.GetNumPanels(LineRefereePosition))
+	assert.Equal(t, 0, registry.GetNumScoreCommitted(LineRefereePosition))
+}

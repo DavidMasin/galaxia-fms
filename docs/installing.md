@@ -15,18 +15,28 @@ The camera, livestream and robot follow programs have their own installation (se
 
 ## Installing
 
-1. Close Galaxia on that computer.
+Do the field computer first, then the driver station computer, and not while a match is running.
+
+1. Close Galaxia on that computer. On the driver station, disable the robot first: the stop panel closes too.
 2. Run the setup program. It is not signed, so Windows may show "Windows protected your PC": press **More info**, then
    **Run anyway**. The field computer's also asks for an administrator.
-3. Choose where your settings and data come from. It lists the older copies it finds; another folder can be added.
-   They are **copied**: the older folder stays as it is and still works.
+3. Choose where your settings and data come from. It lists the older copies it finds, the one used last on top; another
+   folder can be added. They are **copied**: the older folder stays as it is and still works.
 4. Press **Install**.
 
 After that, use the new shortcuts on the desktop and in the Start menu (Galaxia Device Setup, for field electronics, is only
 in the Start menu). What you do in the older folder no longer shows
-in the installed one, so do not go on with both.
+in the installed one, so do not go on with both: delete the old shortcuts. If an older copy still runs when you start an
+installed program, the installed one says so and offers to close it. For Galaxia FMS you close the older window yourself.
 
-Windows may ask once whether each program may use the network. Allow it: an unanswered question blocks the program.
+An older Galaxia on one computer and a new one on the other work together, so the two need not change on the same day.
+
+The setup program of the field computer allows its programs in Windows' firewall (the rule "Galaxia (installed programs)")
+and removes that when it is uninstalled. If Windows still asks, allow it: an unanswered question blocks the program.
+
+**Back to the older folder:** close the installed programs and start the old ones where they were. They have the settings
+and matches of the day you installed. If accounts were made since, and you want to take `event.db` along to the older
+version, run the installed `galaxia-fms.exe -forget-accounts` first.
 
 ### What starts with Windows
 
@@ -47,16 +57,33 @@ computer first, as the driver station asks it whether a match is running.
 2. It is unpacked beside the version in use, and each file is checked.
 3. The programs close, the data is copied to `before updates` in the data folder (the last 5 copies are kept), and the
    new version starts.
-4. If the new version does not start or does not answer, the version before comes back by itself and the page says why.
+4. If the new version does not start or does not answer, the version before comes back by itself, with the data from
+   before, and the page says why.
+
+If the power goes in the middle, the computer has one whole version afterwards: the one before or the new one.
 
 The programs are away for about half a minute. On the driver station, disable the robot first: the stop panel closes too.
+Until it is back, the space bar stops the robot.
+
+**Every computer of the field and its version** is listed in the same place in Galaxia Field: Galaxia FMS and each driver
+station that has found the field, also those that are off now (kept for 30 days, or until you press **Forget**). When a
+computer that runs has another version, a line on the first page of both programs says so. Old and new work together, but
+give them the same version before an event. Each computer is updated at that computer: only the person there can see that the
+robot is disabled. The camera computers have their own list, on the cameras page of the driver station computer.
 
 **It is refused** while a match is running or not committed, while the field changes its mode, or while the practice timer
 runs. A match that starts during the download stops the download. Galaxia Driver Station also refuses when it lost
 the field in the last 10 minutes, since nobody can then say whether a match is running.
 
-**Going back:** press **Go back to ...** in the same place. The version before the last update is kept. Settings and data
-stay as they are now. If they are the problem, the copy from before the update is in `before updates`.
+**Going back:** press **Go back to ...** in the same place. The version before the last update is kept. You choose the
+settings and data: today's, which keeps the matches since the update, or those from before the update, which loses them. In
+both cases a copy of today's is made in `before updates` first. A version that keeps the robot keys beside the settings
+goes on with those it had; keys made since the update are not in it, and if the folder was shared on the network, none
+are. People then make their key again. A field app from before the driver stations' keys forgets which driver stations
+were let in when it saves, so let them in again after going back.
+
+**If Galaxia does not open at all,** close what is left of it and choose **Galaxia - go back to the version before** in the
+Start menu. It keeps today's data.
 
 **Without the internet:** take the newer setup program there on a thumb drive and run it. The same rules hold.
 
@@ -68,8 +95,9 @@ Close the programs, then use Windows' **Installed apps**. Settings and data stay
 
 - `switch.log` in the programs folder tells what happened in each change of version.
 - `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log` are in the data folder.
-- Running the setup program of the installed version again checks every file and repairs shortcuts and the start with
-  Windows.
+- If the event's file is damaged, Galaxia FMS says so when you open it, and names the folders with earlier copies.
+- Running the setup program of the installed version again, with Galaxia closed, checks every file, puts damaged ones back
+  and repairs shortcuts, the firewall rule and the start with Windows.
 
 ## Signing a release
 
@@ -119,5 +147,10 @@ release you signed.
   does the same and adds `SHA256SUMS.txt`; the button finds the files by name.
 - `node tools/installer/test_update.mjs` tries installing, updating, going back and removing with real programs and a
   stand-in for GitHub. CI runs it on Windows. On your own Windows computer it refuses to run, as it installs for real.
+- `node tools/installer/test_move.mjs` tries the first move from a copied Galaxia: it clicks through the setup programs'
+  windows, runs old and new programs together, and goes back to the older folder. CI runs it on Windows with version 1.1.3
+  and with the programs of 2026-12-26.
+- `sudo node tools/installer/test_mix.mjs v1.1.3` runs older and newer programs together on Linux in every mix, on the same
+  settings and database, and checks that the driver station's E-stop still stops the robot. It needs the `ip` tool (iproute2). CI runs it too.
 - `go build -o galaxia-sign.exe ./cmd/galaxia-sign` (with `GOOS=windows`) builds the signing program.
 - The code is in `update/` (versions, download, change, way back) and `cmd/galaxia-setup/` (the setup program).

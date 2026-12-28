@@ -71,6 +71,7 @@ class Phone:
         self.offer_no_passwords()
         self.script("status_bar.py", "--preset", "clean")
         self.navigator = Navigator(self.udid)
+        self.navigator.get_accessibility_tree = self.tree
         self.auditor = AccessibilityAuditor(self.udid)
         self.auditor.get_accessibility_tree = lambda: self.navigator._tree_cache  # The one that was just read.
 
@@ -172,6 +173,12 @@ class Phone:
             time.sleep(0.5)
         raise Problem("The screen could not be read.")
 
+    def tree(self, force_refresh=False):
+        """For the skill, which ends the whole test when the simulator stands still during a single look."""
+        if force_refresh or self.navigator._tree_cache is None:
+            self.elements()
+        return self.navigator._tree_cache
+
     def read_screen(self, deep):
         """The same look as the skill's, with a limit: idb can wait for ever for an app that is busy."""
         command = ["idb", "ui", "describe-all", "--json", "--nested", "--udid", self.udid]
@@ -254,17 +261,20 @@ class Phone:
         """The top and bottom of what a finger can reach on this screen, in points."""
         elements = self.navigator.list_elements()
         height = elements[0].frame["height"]
-        bottom = height - 8
+        top, bottom = 100, height - 8
         for each in elements:
             # On an iPad the tabs are at the side.
             if each.identifier in ("stop.bar", "tab.field") and each.frame["y"] > height / 2:
                 bottom = min(bottom, each.frame["y"])
-        return 100, min(bottom, keyboard_top(elements))
+            # On a phone with a Dynamic Island the title bar ends lower, and it takes the touch of what is under it.
+            if each.identifier == "BackButton" and each.frame["y"] < height / 4:
+                top = max(top, each.frame["y"] + each.frame["height"] + 12)
+        return top, min(bottom, keyboard_top(elements))
 
     def reach(self, identifier, seconds=10):
         """Scrolls until a finger can touch the element with this testID."""
         self.wait(identifier, seconds=seconds)
-        for _ in range(12):
+        for _ in range(30):  # With the largest text on the smallest phone, twelve swipes did not reach the end of Match.
             element = self.by_id(identifier)
             if element is None:
                 raise Problem(f"{identifier} went away while scrolling to it.")

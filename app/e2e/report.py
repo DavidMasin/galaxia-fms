@@ -31,8 +31,8 @@ def report(findings, shots):
     return "\n".join(lines) + "\n"
 
 
-def sheet(shots, path, height=700):
-    """A row for each phone and look, a column for each picture."""
+def sheet(shots, path, height=700, widest=16000):
+    """Rows for each phone and look, a column for each picture. A JPEG side ends at 65500 points, so long rows go on below."""
     from PIL import Image, ImageDraw, ImageFont
 
     rows = {}
@@ -41,11 +41,16 @@ def sheet(shots, path, height=700):
     font = ImageFont.load_default(18)
     pictures = []
     for (device, look), row in rows.items():
-        cells = []
+        cells, width = [], 16
+        pictures.append((f"{device}, {look}", cells))
         for shot in row:
             with Image.open(shot["path"]) as image:
-                cells.append((image.convert("RGB").resize((round(image.width * height / image.height), height)), shot))
-        pictures.append((f"{device}, {look}", cells))
+                small = image.convert("RGB").resize((round(image.width * height / image.height), height))
+            if cells and width + small.width + 16 > widest:
+                cells, width = [], 16
+                pictures.append((f"{device}, {look}, continued", cells))
+            cells.append((small, shot))
+            width += small.width + 16
     width = max(sum(image.width + 16 for image, _ in cells) for _, cells in pictures) + 16
     page = Image.new("RGB", (width, len(pictures) * (height + 64)), "#777")
     draw = ImageDraw.Draw(page)

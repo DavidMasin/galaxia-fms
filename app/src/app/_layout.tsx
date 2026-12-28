@@ -15,6 +15,9 @@ import { useColors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
+// Whoever comes in through a link, as from the iPhone's camera, has a way back too.
+export const unstable_settings = { initialRouteName: 'index' };
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>

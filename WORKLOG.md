@@ -1492,6 +1492,7 @@ now reads its switch, has a goal sensor that comes and goes and errors on port 1
 **Checked.** New tests in `fieldctl/health_test.go` and the SNMP test; `go test ./...` passes. The tab checked in a
 browser against `-simulate` at desktop and phone width. Not tried on the real ProCurve; whether the 1700 answers the
 error counters over SNMP is untested (the tab shows 0 errors if it does not).
+
 ## 2026-12-02 The audience display on a TV over the field Wi-Fi
 
 David asked whether Galaxia's audience display (Cheesy Arena's) could just be opened through the field devices'
@@ -1631,6 +1632,7 @@ recording commands, reconnecting, a wrong password) and `web/setup_obs_test.go`.
 fake OBS: saved the settings, ran a test match, saw the scene switch, the recording start with the countdown and stop
 3 s after the abort with the file listed, the results scene on "show score", and Go live. The overlay source renders
 transparent in headless Chrome. **Not tried with real OBS** or a real YouTube stream.
+
 ## 2026-12-02 Per-team bandwidth limit
 
 David asked for each team to be held to a bandwidth limit, as on an FRC field (about 4 Mbps). Nothing on his field
@@ -2973,6 +2975,7 @@ expected 500 now expect 404.
 
 - A scheduled break starts 5 s after the match it comes before is loaded. If the operator loaded another match in those 5 s (a test match, say), the break started anyway, putting the field on a 10-minute "Lunch" with the wrong match. The delayed start now checks the match it was set up for is still the one loaded. Test: TestScheduledBreakStartsOnlyForItsOwnMatch (fails without the check). `scheduledBreakDelaySec` is now a variable so the test need not wait.
 - Checked and left: ad-hoc timeouts are limited to 1 s–24 h and only start before a match; match and cycle times are compared as instants, so midnight and DST do not upset them.
+
 ## 2026-12-10 A Radio tab for the robot's Wi-Fi
 
 David asked how the radios are configured in each mode and wanted one place for it. Before: normal mode's team
@@ -3077,6 +3080,7 @@ the switch sees on a port now shows only an address on the field network; an ARP
 left out. The devices Wi-Fi is recognized by Setup → Internet's router address (10.0.100.9 by default) as well as by
 a TP-Link MAC (a8:29:dc added), so the C80 is the "Field devices Wi-Fi" node itself. Test:
 TestNetworkMapLeavesOutOldAddresses.
+
 ## 2026-12-17: A shared folder on the field PC, with access chosen on the Network tab
 
 David asked for a network folder on the field PC where he chooses who has access. The Network tab has a **Shared
@@ -3565,6 +3569,7 @@ pointer events: use `originalEvent`.
 **Checked** with simulated devices in Chromium: a rehearsal match, a button that moves a part, holding and letting go, the
 gate opened in a match, stopping, aborting, and the notes on Match Play. **Not checked:** real boards, real motors, a
 real tablet, and the start conditions with real robots.
+
 ## 2026-12-26: New logos and icons, after the team's own logo
 
 David asked for better logos, taking the logos of team 5987 as inspiration, and for "FMS" on the app icon. The mark is
@@ -3600,6 +3605,7 @@ The chroma-key green, the audience overlay's layout and the referee panel's butt
 **Checked** in Chromium: 55 pages for browser errors and sideways overflow, at desktop, tablet and phone sizes, and a whole
 simulated match (load, bypass, start, foul, abort, commit, final score, bracket) before and after.
 **Not checked:** the real tablets, TVs and phones of the field, and driver stations with robots on Match Play.
+
 ## 2026-12-26: One look for the field, driver station, camera and stream programs
 
 David asked for a better UI, inspired by team 5987's logo ("Now, it just looks weird"). The pages of the four programs now
@@ -3654,6 +3660,7 @@ package is `backup`; `fieldctl/backup.go` has the field app's part.
 **Checked** in Chromium with the FMS and the simulated field app, from one field to a new one and back: the old password and
 the old device's token work on the new computer, and the field app has its name and switch password. **Not checked:** the
 real field, Windows, a real switch or radio after a restore, and phones joining again.
+
 ## 2026-12-26, night: Each camera computer has a key
 
 Until now the receiver took `/picture`, `/video` and `/computer` from every private address: any device on the field's
@@ -3671,6 +3678,7 @@ every five minutes, and a number that counts once.
 **Checked** with the real programs and simulated cameras on a made-up `10.0.100.20`: an old camera computer with the new
 receiver, new ones with the old receiver, updating each in turn, and a stranger. The question in a real browser.
 **Not checked:** the real field, real cameras, a real Raspberry Pi, Windows.
+
 ## 2026-12-26, night: a rehearsal of a whole evening
 
 `go run ./tools/rehearsal` starts the real FMS program in a folder of its own and plays several matches with simulated
@@ -3686,6 +3694,7 @@ the FMS is started again. Against the FMS without the fix, each of the three fai
 without that part, found no data race.
 **Good to know:** its test skips itself until the iPhone app's API and the automations are both in.
 **Not checked:** real devices, a real robot, the pages in a browser.
+
 ## 2026-12-26: Adding teams does not wait for the internet
 
 Adding teams answered with an error and added nothing when The Blue Alliance could not be reached, and took tens of
@@ -3796,3 +3805,237 @@ any other website, open on a computer the FMS lets in without a sign-in, could p
 
 **Decided:** a stop and what field devices send stay free of the check, and so does anything that brings a token.
 **Checked** by tests of every such route. **Not checked:** the real field.
+
+## 2026-12-27: Faults found by trying to break it
+
+Whole evenings, full disks, damaged files, a lost network, large events and nonsense sent to every page. The two that
+touch stops: a stop reached the robots with the next regular packet, up to half a second later, and reading the
+results of a long event held the arena loop for seconds. **For later:** work that grows with the event does not belong
+under the arena's lock (`web/arena_lock.go`); `The arena was held` in the log names who did it.
+
+**Checked** with the rehearsal, simulated driver stations and boards. **Not checked:** the real field, Windows.
+
+## 2026-12-27, night: Moving the field computers to the new programs
+
+The first move from a copied Galaxia to the installed one was tried with the real older programs on a Windows computer at
+GitHub (`tools/installer/test_move.mjs`): version 1.1.3 and the programs of 2026-12-26, old and new together, and back.
+
+**Found and fixed:** a new driver station app sent its stops to the space bar instead of Galaxia while the field ran 1.1.3,
+which does not say which modes use the FMS. Windows' firewall asks again for every version, as each has a folder of its own, so the setup program now
+makes the rule. An older copy that still ran passed for the installed one. A damaged version could not be repaired. Data
+that a failing new version had touched stayed so. Ending an update at any step, by force, leaves one whole version.
+**Decided:** going back asks whether to keep today's data or take the data from before. Each computer shows the versions of the
+others but is updated at that computer, since only the person there can see whether the robot is disabled.
+**Not checked:** David's computers, SmartScreen, the administrator's question, a real restart, the real field.
+
+## 2026-12-27: Field devices stop safely, what was left
+
+The gaps S1 to S5 of the 12-26 review were closed in main in their main parts. Tests for each found smaller cases, now
+closed: a part or a horn that started because its board came back, an A-stop lifted or the field unmarked; a servo that
+travelled when a stop was lifted; relays switched on before it was known that people marked them as moving; a horn's longest
+time kept only by its board; an off command overtaken by an on; outputs left on when the FMS closes. The page warns about
+a stop on a plain input. Rules: `docs/devices.md`, "Moving parts". Tests: `device/safe_state_test.go`.
+
+Trying the pretended board with its cable out, its power out, restarted and hanging in the middle of a movement
+(`field-devices/kits/pretend/movement_test.go`) found one more: after a silence of one to a few seconds the motor, which had
+stopped by itself, went on by itself. Every repeat of a command now names its movement (`since`), and a device does not take up
+again a movement that it ended. This needs the devices' new programs (firmware 1.0.1); older ones do as before.
+
+**Checked** with simulated devices, and with the Python SDK of today and of before 12-26 over real MQTT. **Not checked:**
+real boards, and
+the 1.0.1 firmware on an emulator: it was built, and its rules were tested on a PC.
+Field Control now names every output that something asks for and the FMS keeps off, with the reason (`device/held_off.go`).
+
+## 2026-12-27: Which computers can open which
+
+David asked that it be easy to say who can reach what, "even between computers". The ProCurve 1700-24 cannot filter one
+computer from another inside a VLAN, so the computer that is reached does it: `galaxia-guard` sets its firewall from a rule in the
+field app (Network tab, "Who can open this computer"). What can and cannot be blocked: `docs/computers.md`.
+
+The map also tries, from the computer itself, whether one can open another now, and hands the list of who may look at the
+cameras to the camera program through the guard on that computer (`-viewers` stays, and adds to it).
+
+**Decided:** off until it is put on a computer and a rule is chosen. The field computer, robot, radio, switch and router
+always get in, which the guard itself holds. The last list stays when the field app is closed. A guard follows a field once
+the code was confirmed on both sides.
+**Checked:** network namespaces on one bridge with real firewalls (`TestComputersOnANetwork`); on Windows, see the pull request.
+**Not checked:** David's computers, the real field.
+
+## 2026-12-27: Each driver station is let in once
+
+Until now the driver station app could change the field only by its computer's address, a sign-in on that computer or the
+field key. It now has its own key: "Let it in" once on the field app's Access tab, and it may switch the mode from then on.
+How it works and what it does not give: `docs/access.md`.
+
+**Decided:** the key stands in for the field key as well; old ways go on until somebody takes them away; stops and
+matches never look at the key; no clock is needed, since these computers have no internet.
+**Checked:** both programs in simulation, restarted in turn, and each with the other one of main.
+**Not checked:** Windows, David's computers, a station's port in FMS mode.
+
+## 2026-12-27, night: Who can reach what
+
+David wants it to be easy to say who can have access to what, also between computers. Setup, "Who can reach what" has every
+person, computer, phone and device with what each reaches, and changes it with a press. How it works: `docs/access.md`.
+
+**Decided:** no new store: people stay accounts, devices stay the field app's rules, and the rules there are taken over.
+Single permissions can be taken from an account, but never watching or stopping. Being an admin or changing the field's
+mode without signing in is not newly given to a device. What cannot be blocked is called "Not blocked".
+**Checked** in a browser at computer and phone width against the simulated field, with a played guard.
+**Not checked:** the real field, its switch and its computers.
+
+**Also on the page (2026-12-27, night):** driver station apps that ask to be let in, and those that were (PR 196), and a button
+that tries whether one computer can open another (PR 190). Checked in a browser with the real driver station app asking
+the simulated field app; the try had no computer to reach there.
+
+## 2026-12-28, night: Only the field's own names
+
+A website can let its name lead to the field computer after its page has loaded; the browser then takes the FMS for a
+part of that website. The FMS and the field app now refuse every name that somebody on the internet can own.
+
+**Decided:** by kind of name and not by a list, so a computer's own name and Tailscale go on working. Stops, devices and
+whatever brings a token are never refused. **Not checked:** the real field.
+
+**Access for one evening (2026-12-27, night, still PR 191)**
+- An account, the accounts of an invite, and what is chosen for a device can end by themselves: tonight (5:00 by the
+  field computer's clock), in a week, or at a time given over the API. Accounts keep `EndsAt`, a device's rule `until`.
+  An ended account cannot sign in and loses what it has open within 10 seconds; it stays in the list. A device is as
+  everybody again. An admin's account cannot end, so that nobody is locked out of the field.
+- Accounts, Invite someone: three buttons fill the form in for volunteers, a team or visitors tonight. They make nothing
+  by themselves. Buttons that switch the sign-in settings for an evening were left out: one press that opens every page
+  to everybody is easy to forget.
+- The panel of a person or a device starts with what they can do, in words (`can` in `/api/v1/access`).
+- From the review: a website's name passed the check with any `Authorization` header. Now only with a token this field
+  gave out.
+- Checked with tests and in a browser at 1400 and 390 px with the simulated field app. Not tried on the real field. An
+  older Galaxia does not know the ends: after going back to one, what was for a time stays.
+
+## 2026-12-27, night: Fewer presses from one match to the next
+
+Walked through a practice session in the real pages as operator, scorer, referee, drive team and audience. A one-robot
+test match took typing the team, **Substitute**, five bypasses, start, commit and a question, every time. Now it is two
+presses. How it works: `docs/running-matches.md`.
+
+**Decided:**
+- Repeating a match bypasses only stations without a team. A team's robot always has to be there or be bypassed by hand.
+- Putting a team into an empty station before a match ends that station's bypass.
+- The question before a commit counts only open tablets in test and practice matches; official matches ask as before,
+  and name who is missing.
+- Discarding a test match keeps its teams.
+- The practice queue can load the next match itself, off by default; it never starts one.
+- Whoever may run matches may add a missing team number from Match Play, as anyone may already queue one.
+- Loading a match over a result that is not committed asks first on Match Play, and is refused to the app.
+- Refusals on Match Play are a note on the page, as a browser alert held up the page and Abort with it.
+- A browser's sign-in ends 30 days after its last use, not after it was made, and a page that was signed out says so.
+
+**Checked:** the Go tests, the rehearsal, and Chromium against the real program with one pretended driver station.
+**Not checked:** the real field, its access point and switch, real tablets and station screens.
+
+**Later the same night:** what happens when a tablet's Wi-Fi drops in a match, tried in Chromium through a proxy that
+goes silent. The tablet used to notice late, lose the presses, and come back as a second panel that had not committed.
+Now it notices within about five seconds, keeps score presses and new fouls, and sends each once when it is back in the
+same phase; otherwise it names them. The station screens say what the drive team waits for, and fit screens that are not
+1080 pixels high.
+
+**Decided:** kept presses are sent without asking for 30 seconds and only within the phase they were made in; cards,
+corrections and commits are never sent late. **Abort** on Match Play is the exception: it is sent again for 30 seconds while the match still runs, and the page says until then that it has not arrived.
+
+## 2026-12-27, night: The apps say what is wrong and what to do
+
+The Field tab begins with what is wrong and the first thing to do about it, with a button where the app can do it
+(`fieldctl/problems.go`). The driver station app begins with "Ready to drive": the cable, address, field app, Driver Station,
+robot radio, robot computer, robot code and stops, in that order (`cmd/galaxia-ds/check.go`). The faults are the ones met on
+the field: a switch at another address, ports set for the other mode, a renamed USB adapter, two field apps, a missing address,
+a robot without code. `galaxia-field -simulate -simulate-fault vlans` and the like show them.
+
+**Decided:** looking never changes anything; a fix is a press on the field computer, and is refused around a match when it could
+cut robots off. What follows from another fault is not listed. The fixed address of a driver station computer is kept before
+the app takes it off. New fields between the apps are optional, so either app may be the older one.
+
+**A fault found on the way:** a mode change on the ProCurve 1700 put every port the app does not place into VLAN 1, so with
+no router address on Setup it took ports 22 and 23 out of the school's internet VLAN and joined the two networks. The app now
+reads the switch first (`hp1700Plan`): a port in a VLAN it does not set up stays there, and one the field needs stops the change.
+
+**Checked:** every fault in the simulation, old and new versions of the two apps with each other. **Not checked:** the real
+switch and radio, and the address buttons on a driver station computer with Windows' administrator question.
+
+## 2026-12-27/28 (night): The cameras and the live stream, easier to run
+
+The camera setup page has one box at its top with the one thing to do next, from an empty computer to **Everything works**. The
+cameras page counts the live cameras, and a camera that shows nothing has a button where one can help. The live stream page
+says in one line whether one may go live, with what is missing first. More faults have a sentence of their own: a computer on
+another network, a USB port with two cameras on it, a camera that keeps stopping, a full disk, and an ffmpeg that a virus
+scanner took away, which said "not plugged in" until now.
+
+**Decided:** on a new computer all cameras are ticked and shown. On a laptop none is until somebody presses it, as its own camera
+can have any name.
+A recording says when a camera was away in the middle of it, and which one. A healthy camera shows only a green dot and its name; the numbers come with the mouse. How matches are recorded did not change.
+When the FMS wants a sign-in also for watching, the stream program gets the match through the camera program, which has
+the token; it lost the chapters, the title scene and the replay before.
+An OBS that is open and waits for an answer in its own window was called closed; the page now says to look at it.
+**Checked** with simulated cameras: the new program with the one from main, either of them on the driver station PC, up to letting
+the computers in; `camera/browser/` (now with the setup page and the live stream page, whose programs are stood in for).
+**Not checked:** real cameras, Windows, a real OBS with these pages, and the new sentences on faults of a real camera.
+
+## 2026-12-27: One handbook for a field evening
+
+`docs/handbook.md` goes from installing the two computers to an evening of matches and closing up, in simple words. The FMS shows
+it under **Handbook**, without a login and without internet: the page and its pictures are in the program (`web/handbook.go`,
+`docs/docs.go`; goldmark turns the Markdown into HTML).
+
+**Decided:** it describes main; a table at the end says what each open pull request changes, and whoever merges one moves its
+line into the text. The other guides are links to GitHub, so they need internet.
+
+**Checked** by doing the steps on the real programs with a simulated field and pretended driver stations. **Not checked:** the real field,
+Windows' own questions, a real radio.
+
+## 2026-12-27 (night): The iPhone app's first minutes
+
+David asked to check that the app works the first time. No simulator shows what a real iPhone does first, so the way in
+was gone through by reading and trying, and each bad moment now ends in words that say what to do.
+
+- The app finds the field by itself (Bonjour, which the FMS already announces) and goes on looking. Before, it looked once,
+  while iOS was still asking whether it may use the local network.
+- When nothing answers it says why, as far as the phone can tell: no Wi-Fi, no permission (with the way to Settings), a
+  VPN, another Wi-Fi, or a Galaxia that is too old. It goes on by itself once that is put right.
+- With a Galaxia from before accounts, such as 1.1.3, it opened a field whose screens stayed empty. It says now that
+  Galaxia has to be updated there.
+- A password can be looked at while it is typed. A screen opened by a scanned code has a way back.
+- A code on a page opened as galaxiafms.local holds the address, as not every access point passes names on.
+
+**Not checked:** a real iPhone. Simulators do not ask about the local network and have no camera.
+
+## 2026-12-27: More in the iPhone app
+
+David asked for more in the app. New: a practice match typed on the phone, robot logs with the battery through a match
+(test matches too), correcting a result, adding a field device and choosing what it does, trying all devices by hand,
+single permissions for an account, and "Who can reach what" for admins.
+
+**Decided:** nothing here needs a newer Galaxia. The access screen shows only what `/api/v1/access` answers, and its row is
+hidden where there is no such answer. A practice match is a test match, so its score is not kept, and empty stations are
+bypassed. A correction is refused when somebody else changed the result meanwhile. No match is loaded over one that is
+not committed yet, as the field would drop its score without a word. Moving parts are still moved only on the FMS's page.
+**Checked** in a browser against a real FMS with pretended robots and devices. **Not checked:** a real iPhone.
+
+## 2026-12-27: The FMS pages fit a phone
+
+Every page made from `base.html`, the panels and the displays were opened at 390 pixels with a full event. Match
+review, editing a result, the match logs, Teams and Displays reached past the side. Their rows are now small blocks on
+a phone, by CSS at the end of `static/css/galaxia.css`; only the three match log templates changed. The rows of one
+log, 18 columns, move in a window of their own instead. Fields no longer
+make an iPhone enlarge the page. A new wide table takes `.table-stack` (see the top of that file).
+
+**Decided:** where another pull request of the night changes the template, the CSS finds the table by its links
+(`:has`) instead of a new class. Displays are as they were, also on a phone, since the same pages hang on the TVs.
+**Checked:** 48 pages at 1440 pixels are the same as before, picture against picture. **Not checked:** a real iPhone.
+
+## 2026-12-27/28 (night): An evening with everything new switched on at once
+
+`tools/rehearsal -network` plays the parts made this night together, each program on a pretended computer with its own address:
+sign-in required, the access page changing rights during a match, a driver station let in by key and taken off the list, a
+guarded computer, the commands for the next match, and the check against pages of other sites with every program calling.
+
+**Decided:** it is a second evening beside the first one, since it needs root and Linux; it skips nothing of the first. Its robots
+measure when an order arrives, so a stop that waits for the next regular packet fails.
+**Checked** by breaking the programs in 53 ways, one at a time: 52 made the evening fail, and the list is in the pull request. The one
+that got past it is a stream program that is deaf to the match's events, which only OBS would show. **Not checked:** Windows, a real
+switch, access point, radio or robot, a real browser, OBS, and the iPhone app.

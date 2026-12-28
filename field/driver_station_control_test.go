@@ -37,13 +37,13 @@ func TestMatchCanStartWithDriverStationsInControl(t *testing.T) {
 			arena.AllianceStations[stationId].Bypass = true
 		}
 	}
-	assert.Contains(t, arena.checkCanStartMatch().Error(), "not all robots are connected or bypassed (R1)")
+	assert.Contains(t, arena.checkCanStartMatch().Error(), "not all robots are connected or bypassed (254 in R1: driver station not connected)")
 
 	// Galaxia turns the driver station away, so it can never see the robot through it: the robot counts once the
 	// access point says its radio is linked.
 	assert.Nil(t, arena.SetDriverStationsInControl(true))
 	arena.EventSettings.NetworkSecurityEnabled = true
-	assert.Contains(t, arena.checkCanStartMatch().Error(), "not all robots are connected or bypassed (R1)")
+	assert.Contains(t, arena.checkCanStartMatch().Error(), "not all robots are connected or bypassed (254 in R1: field radio access point is unknown)")
 	arena.AllianceStations["R1"].WifiStatus.RadioLinked = true
 	assert.Nil(t, arena.checkCanStartMatch())
 

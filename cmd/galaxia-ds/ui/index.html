@@ -21,7 +21,10 @@
 </header>
 
 <main>
+  <div id="versions"></div>
   <div class="notice hidden" id="message"></div>
+  <!-- Everything between this computer and the robot, and the first thing to put right. -->
+  <section class="card ready-card hidden" id="ready" aria-live="polite"></section>
   <div class="grid">
     <!-- The field: its mode, and switching it from here. -->
     <section class="card field-card" id="field-card">
@@ -35,6 +38,7 @@
         <div class="muted small" id="progress-step"></div>
       </div>
       <div class="field-buttons" id="field-buttons"></div>
+      <div class="let-in small hidden" id="let-in"></div>
       <a class="btn ghost" id="timer" href="/timer" target="_blank" rel="noopener">Practice timer</a>
       <details class="field-address">
         <summary class="muted">Field app address</summary>
@@ -91,6 +95,10 @@
 <div class="toast hidden" id="toast"></div>
 <script src="update.js"></script>
 <script src="app.js"></script>
-<script>updateCard.show(document.getElementById("update"));</script>
+<script src="ready.js"></script>
+<script>
+updateCard.show(document.getElementById("update"));
+updateCard.watch(document.getElementById("versions"), () => document.getElementById("update").scrollIntoView({ behavior: "smooth" }));
+</script>
 </body>
 </html>

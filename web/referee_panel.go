@@ -216,21 +216,22 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	}
 	defer closeWebsocket(ws)
 
-	// Tell the panel what has been scored so far, so that it can offer to undo it. A line referee's tablet is
-	// counted, so that the head referee can see when every line referee is done calling fouls.
+	// Tell the panel what has been scored so far, so that it can offer to undo it. The tablets are counted: the head
+	// referee sees when every line referee is done calling fouls, and Match Play whether there is a head referee.
+	position := field.LineRefereePosition
+	if role.HeadReferee {
+		position = field.HeadRefereePosition
+	}
 	web.withArena(ws, func() {
-		if !role.HeadReferee {
-			web.arena.ScoringPanelRegistry.RegisterPanel(field.LineRefereePosition, ws)
-			web.arena.ScoringStatusNotifier.Notify()
-		}
+		web.arena.ScoringPanelRegistry.RegisterPanel(position, ws)
+		web.resumePanel(r, position, ws)
+		web.arena.ScoringStatusNotifier.Notify()
 		web.writeScoreChangeHistory(ws)
 	})
-	if !role.HeadReferee {
-		defer web.arena.Do(func() {
-			web.arena.ScoringPanelRegistry.UnregisterPanel(field.LineRefereePosition, ws)
-			web.arena.ScoringStatusNotifier.Notify()
-		})
-	}
+	defer web.arena.Do(func() {
+		web.arena.ScoringPanelRegistry.UnregisterPanel(position, ws)
+		web.arena.ScoringStatusNotifier.Notify()
+	})
 
 	// Subscribe the websocket to the notifiers whose messages will be passed on to the client, in a separate goroutine.
 	go ws.HandleNotifiers(
@@ -257,6 +258,9 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		}
 
 		web.withArena(ws, func() {
+			if !web.arena.ScoringPanelRegistry.IsRegistered(position, ws) || !web.takePress(ws, data) {
+				return
+			}
 			if !role.HeadReferee && headRefereeCommands[messageType] {
 				writeWebsocketError(ws, "Only the head referee's panel can do that.")
 				return

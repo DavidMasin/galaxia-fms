@@ -7,6 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"io/ioutil"
 	"log"
+	"os"
+	"strconv"
 	"testing"
 )
 
@@ -34,24 +36,31 @@ func TestNotifier(t *testing.T) {
 	assert.Equal(t, `"message2"`, string((<-listener).messageBody))
 	assert.Equal(t, `"test message"`, string((<-listener).messageBody))
 
-	// Should stop sending messages and not block once the buffer is full.
-	log.SetOutput(ioutil.Discard) // Silence noisy log output.
+	// Should not block once the buffer is full, and let the newest states through rather than the oldest.
 	for i := 0; i < 20; i++ {
 		notifier.NotifyWithMessage(i)
 	}
-	var value messageEnvelope
-	var lastValue string
-	for lastValue == "" {
-		select {
-		case value = <-listener:
-		default:
-			lastValue = string(value.messageBody)
-		}
+	assert.Equal(t, stateBufferSize, len(listener))
+	for i := 20 - stateBufferSize; i < 20; i++ {
+		assert.Equal(t, strconv.Itoa(i), string((<-listener).messageBody))
 	}
-	// The buffer holds five messages, so the last one that got through is the fifth: number 4.
-	assert.Equal(t, "4", lastValue)
 	notifier.NotifyWithMessage("next message")
 	assert.Equal(t, `"next message"`, string((<-listener).messageBody))
+}
+
+// Each event is sent once, so a burst of them waits for a client that is busy, up to a limit.
+func TestNotifyManyEvents(t *testing.T) {
+	log.SetOutput(ioutil.Discard) // Silence noisy log output.
+	defer log.SetOutput(os.Stderr)
+	notifier := NewNotifier("testMessageType5", nil)
+	listener := notifier.listen()
+	for i := 0; i < eventBufferSize+20; i++ {
+		notifier.NotifyWithMessage(i)
+	}
+	assert.Equal(t, eventBufferSize, len(listener))
+	for i := 0; i < eventBufferSize; i++ {
+		assert.Equal(t, strconv.Itoa(i), string((<-listener).messageBody))
+	}
 }
 
 func TestNotifyMultipleListeners(t *testing.T) {

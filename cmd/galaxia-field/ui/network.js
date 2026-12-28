@@ -610,6 +610,8 @@
         choiceSelect(deviceShareChoices, rule.share, (value) => { rule.share = value; shareHint.textContent = hint(deviceShareChoices, value || portRule.share || "") || hint(shareChoices, ""); },
           inherit(shareChoices, portRule.share)), shareHint),
       shareSignIn(node),
+      ["computer", "ds", "camera"].includes(node.kind) ? window.computersSection(node, rule,
+        map.nodes.filter((other) => ["computer", "ds", "camera", "phone"].includes(other.kind)), () => { dirty = true; }) : null,
       row("Name", el("input", { value: rule.name, placeholder: node.name,
         oninput: (event) => { dirty = true; rule.name = event.target.value; } })),
       node.noAddress ? el("p", { class: "warn small" }, "Its address is not known yet, so Galaxia cannot tell it apart. The rule takes hold once it talks on the network.") : null,

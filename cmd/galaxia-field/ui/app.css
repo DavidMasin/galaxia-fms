@@ -25,6 +25,29 @@
 .mode-blocker { display: flex; gap: var(--s2); color: var(--amber); font-size: var(--t-small); margin-top: var(--s3); }
 .mode-blocker .icon { width: 16px; height: 16px; margin-top: 1px; }
 
+/* What is wrong and what to do about it. */
+.problems { padding: 18px 20px; margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 2px solid var(--amber); }
+.problems.has-bad { border-color: var(--red); }
+.problems.fine { padding: 12px 20px; border: 1px solid var(--line); }
+.problems-fine { display: flex; align-items: center; gap: 10px; }
+.problems-fine .icon { width: 20px; height: 20px; color: var(--green); flex: none; }
+.problem-list { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.problem { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 0; }
+.problem:last-child { padding-bottom: 2px; }
+.problem + .problem { border-top: 1px solid var(--line); }
+.problem > .pill { justify-content: center; }
+.problem-title { font-weight: var(--w-title); }
+.problem-first { margin-left: 10px; font-size: var(--t-small); font-weight: var(--w-strong); color: var(--brand-text); white-space: nowrap; }
+.problem-detail { color: var(--muted); max-width: 78ch; }
+.problem-steps { margin: var(--s2) 0 0; padding-left: 22px; display: grid; gap: 4px; max-width: 78ch; }
+.problem-actions { display: grid; gap: var(--s2); width: 210px; }
+.problems-waiting { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); }
+.problem-wait { margin-top: var(--s2); padding-left: 30px; }
+.problem-wait summary { cursor: pointer; margin-left: -20px; }
+.problem-wait .problem-actions { width: auto; display: flex; margin-top: var(--s2); }
+.tab-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; line-height: 18px; text-align: center; font-weight: var(--w-title); background: var(--amber); color: var(--bg); }
+@media (max-width: 760px) { .problem { grid-template-columns: 78px minmax(0, 1fr); } .problem-actions { grid-column: 1 / -1; width: auto; } }
+
 /* A change of mode, step by step. */
 .change { padding: 20px var(--s5); margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 2px solid var(--brand); }
 .change.done { border-color: var(--green); }
@@ -337,3 +360,10 @@ body:has(#page-network.active) main { max-width: 1760px; }
   .health-event { grid-template-columns: 1fr; gap: 2px; }
   .health-event-icon { display: none; }
 }
+
+/* Which computers may open which (computers.js) */
+.computers-list { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+.computers-choice { display: flex; gap: var(--s2); align-items: center; }
+.computers-choice input { width: auto; }
+.computers-status p { margin: var(--s2) 0; }
+.computers-status .net-buttons { margin: var(--s2) 0 var(--s3); }

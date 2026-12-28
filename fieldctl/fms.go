@@ -314,6 +314,8 @@ type FmsClients struct {
 	Cameras struct {
 		Receivers []CameraReceiver `json:"receivers"`
 	} `json:"cameras"`
+	// Whether Galaxia was given the access rules since it started; nil from an older one, which does not say.
+	AccessSet *bool `json:"accessSet"`
 }
 
 // CameraReceiver is a computer that collects the field cameras' pictures, as it reports to Galaxia.
@@ -372,4 +374,15 @@ func firstLine(data []byte) string {
 		text = text[:200] + "…"
 	}
 	return text
+}
+
+// Version is the version the FMS says it is, or "" for one from before it did.
+func (fms *Fms) Version(ctx context.Context) string {
+	var field struct {
+		Version string `json:"version"`
+	}
+	if err := fms.request(ctx, http.MethodGet, "/api/v1/field", nil, &field); err != nil {
+		return ""
+	}
+	return field.Version
 }

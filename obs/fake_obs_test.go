@@ -34,6 +34,7 @@ type fakeObs struct {
 	scenes      []string
 	fileFormat  string
 	files       []string // The file name format each recording was started with.
+	notReady    int      // How many requests to refuse first, as while OBS starts.
 	startErrors int      // How many StartRecord requests to refuse as "output running" first.
 }
 
@@ -173,6 +174,10 @@ func (fake *fakeObs) handle(requestType string, data map[string]any) (any, int, 
 	defer fake.lock.Unlock()
 	fake.requests = append(fake.requests, fakeRequest{Type: requestType, Data: data})
 	fake.begin(time.Now())
+	if fake.notReady > 0 {
+		fake.notReady--
+		return nil, notReady, nil
+	}
 	switch requestType {
 	case "GetVersion":
 		return map[string]any{"obsVersion": "31.1.2", "obsWebSocketVersion": "5.7.6"}, 100, nil

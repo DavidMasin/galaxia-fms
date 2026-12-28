@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Share } from 'react-native';
 import type { Role } from '@/api/types';
+import { HowLong } from '@/components/how-long';
 import { QrCode } from '@/components/qr-code';
 import { Button, Choices, Empty, Field, Figure, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
+import { knowsEnds, loadAccess, moment } from '@/lib/access';
 import { count } from '@/lib/words';
 import { useClient } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 
-interface Invite { id: number | string; roleName: string; team: number; name: string; uses: number; maxUses: number; expiresAt: string }
+interface Invite { id: number | string; roleName: string; team: number; name: string; uses: number; maxUses: number; expiresAt: string; endsAt?: string | null }
 
 export default function Invites() {
   const client = useClient();
@@ -16,6 +18,8 @@ export default function Invites() {
   const [role, setRole] = useState('read-only');
   const [team, setTeam] = useState('');
   const [name, setName] = useState('');
+  const [ends, setEnds] = useState('');
+  const access = useRequest(loadAccess, 'access');
   const [uses, setUses] = useState('1');
   const [made, setMade] = useState<{ code: string; link: string } | null>(null);
   const roles = useRequest<{ roles: Role[] }>((c) => c.get('/api/v1/roles'), 'roles');
@@ -23,6 +27,7 @@ export default function Invites() {
   const make = () => run('make', async () => {
     setMade(await client.post('/api/v1/invites', {
       role, team: role === 'team' ? Number(team) || 0 : 0, name: name.trim(), extra: [], maxUses: Number(uses), hours: 24,
+      ...(ends !== '' && role !== 'admin' && { ends }),
     }));
     await reload();
   });
@@ -52,6 +57,7 @@ export default function Invites() {
           label={t.invites.uses} selected={uses} onSelect={setUses}
           choices={['1', '5', '20'].map((id) => ({ id, name: t.invites.people(Number(id)) }))}
         />
+        {knowsEnds(access.data) && role !== 'admin' && <HowLong selected={ends} note={t.ends.invite} onSelect={setEnds} testID="invite.ends" />}
         <Button title={t.invites.make} kind="primary" busy={busy === 'make'} disabled={role === 'team' && !(Number(team) > 0)} onPress={make} testID="invite.make" />
       </Section>
       <Section title={t.invites.open}>
@@ -60,7 +66,7 @@ export default function Invites() {
             {data!.invites.map((invite) => (
               <Row
                 key={invite.id} title={invite.name || invite.roleName}
-                detail={[invite.roleName, invite.team > 0 ? t.account.team(invite.team) : '', count(invite.maxUses - invite.uses, t.invites.useLeft, t.invites.usesLeft)].filter(Boolean).join(', ')}
+                detail={[invite.roleName, invite.team > 0 ? t.account.team(invite.team) : '', count(invite.maxUses - invite.uses, t.invites.useLeft, t.invites.usesLeft), invite.endsAt ? t.ends.until(moment(invite.endsAt)) : ''].filter(Boolean).join(', ')}
                 right={(
                   <Button
                     small kind="danger" title={t.remove} onPress={() => run('remove', async () => {

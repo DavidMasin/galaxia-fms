@@ -8,6 +8,11 @@ export interface SocketMessage { id: number; event: 'open' | 'message' | 'close'
 declare class FieldLinkModule extends NativeModule<{ socket: (message: SocketMessage) => void }> {
   // The hash of the certificate a computer shows. Nothing is sent to it.
   askCertificate(host: string, timeoutMs: number): Promise<string>;
+  // Looks for computers that announce this service: the address of each, and whether iOS forbids the app to look.
+  look(service: string, timeoutMs: number): Promise<{ fields: string[]; denied: boolean }>;
+  // The phone's own address on its Wi-Fi, or '' when it is on none.
+  ownAddress(): string;
+  hasVpn(): boolean;
   // text is base64 for a picture.
   request(
     host: string, certificate: string, method: string, path: string, headers: Record<string, string>,

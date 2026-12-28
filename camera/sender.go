@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -117,6 +118,8 @@ func (sender *Sender) Run(ctx context.Context) {
 			failures = 0
 		}
 		state, problem := explain(sender.Source, err)
+		// Not before every way to open it was tried some times.
+		problem = adviseAfter(failures/len(tries), sender.Source, problem)
 		// The first ways to open a camera may fail before one works, which is no problem yet.
 		if count > 0 || failures >= len(tries) || state == StateBusy {
 			sender.setState(state, problem)
@@ -152,6 +155,13 @@ func explain(source Source, err error) (string, string) {
 		return slices.ContainsFunc(parts, func(part string) bool { return strings.Contains(text, part) })
 	}
 	switch {
+	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
+		// The program that reads the camera, not the camera: a virus scanner can take one away.
+		if source.Kind == KindPi {
+			return StateError, "The program that reads the Pi's own camera is missing. Run install.sh on the Pi again."
+		}
+		return StateError, "A part of the camera program is missing on this computer. Run galaxia-camera from the " +
+			"galaxia-cameras folder again; if it goes missing again, look whether the virus scanner removed ffmpeg."
 	case errors.Is(err, errFrozen):
 		return StateStarting, "Its picture stood still, so it is being started again."
 	case errors.Is(err, errBehind):
@@ -160,19 +170,49 @@ func explain(source Source, err error) (string, string) {
 		return StateError, "The camera wants a name and password: use rtsp://name:password@address/..."
 	case source.Kind == KindNetwork && has("404", "not found"):
 		return StateError, "The camera answers, but not at this address. Look up its video address again."
+	case source.Kind == KindNetwork && has("403", "forbidden"):
+		return StateError, "The camera refuses this name and password. Look in the camera's own page whether that user may " +
+			"see the video."
 	case source.Kind == KindNetwork && has("refused", "timed out", "no route", "unreachable", "failed to resolve", "i/o error",
 		"error number -138", "error number -10060"):
 		return StateError, "The camera does not answer. Is it on, and on this network?"
-	case has("resource busy", "already in use", "could not run graph", "failed to acquire camera", "pipeline handler in use"):
+	case source.Kind == KindUSB && has("no space left on device", "not enough bandwidth", "insufficient system resources"):
+		return StateError, "This USB port carries too much already. Plug the camera into another port of the computer " +
+			"itself, not into a hub that it shares with another camera."
+	case has("could not run graph"):
+		// Windows says the same for both.
+		return StateBusy, "Another program is using this camera: close it there, OBS or a browser for example. If none is, " +
+			"plug the camera into another USB port, as two on one hub can be too much."
+	case has("resource busy", "already in use", "failed to acquire camera", "pipeline handler in use"):
 		return StateBusy, "Another program is using this camera. Close it there, OBS or a browser for example."
 	case has("no such file", "no such device", "could not find video device", "no cameras available"):
 		return StateUnplugged, "The camera is not plugged in."
 	case has("permission denied", "access is denied"):
 		return StateError, "This computer does not let programs use the camera. Look at its camera privacy settings."
-	case errors.Is(err, exec.ErrNotFound):
-		return StateError, "A program is missing on this computer: " + err.Error()
 	}
-	return StateError, "The camera stopped. It is being started again."
+	return StateError, cameraStopped
+}
+
+const (
+	cameraStopped = "The camera stopped. It is being started again."
+	// keepsStopping failures in a row are not going to end by themselves.
+	keepsStopping = 5
+)
+
+// adviseAfter says what a person can try when a camera stops again and again for no reason that explain knows.
+func adviseAfter(failures int, source Source, problem string) string {
+	if problem != cameraStopped || failures < keepsStopping {
+		return problem
+	}
+	if source.Kind == KindNetwork {
+		return "The camera's video keeps breaking off. Look at its cable or Wi-Fi, and turn the camera off and on."
+	}
+	if source.Kind == KindUSB {
+		return "The camera keeps stopping. Unplug it and plug it in again, into another USB port and without a hub or a " +
+			"long cable in between."
+	}
+	return "The camera keeps stopping. Turn this computer off and on. If that does not help, run the check in the " +
+		"galaxia-cameras folder."
 }
 
 var (

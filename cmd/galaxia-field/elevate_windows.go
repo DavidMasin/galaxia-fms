@@ -3,6 +3,7 @@ package main
 import (
 	"golang.org/x/sys/windows"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -32,6 +33,15 @@ func quoteArgs(args []string) []string {
 		quoted[i] = syscall.EscapeArg(arg)
 	}
 	return quoted
+}
+
+// onAnotherComputer says whether a folder is another computer's: by its share's path, or on a drive letter given to one.
+func onAnotherComputer(folder string) bool {
+	if networkPath(folder) {
+		return true
+	}
+	root, err := windows.UTF16PtrFromString(filepath.VolumeName(folder) + `\`)
+	return err == nil && windows.GetDriveType(root) == windows.DRIVE_REMOTE
 }
 
 // showError puts a message box up, since the app has no console of its own.

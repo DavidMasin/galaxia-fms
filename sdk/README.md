@@ -133,7 +133,11 @@ An output never stays on because nobody is left to switch it off. The three SDKs
 "Off" is 0, a dark strip or a blank display. The exceptions are chosen by the program:
 
 - **A moving part** (`moving`): the FMS repeats its command every 250 ms with a time to live (`ttl`, 1000 ms), and the
-  part stops when that runs out. It never moves right after a start.
+  part stops when that runs out. It never moves right after a start. Every repeat carries `since`, which names the
+  movement: once the time to live of a movement has run out, repeats of that same movement are ignored, so that a part
+  that stopped in a silence does not start again when the silence ends. The status then says so once for the FMS:
+  `"stopped":{"gate":1794510000000}`, the channel and its `since`. A command without `since` (an older FMS) starts the
+  part as before.
 - **A longest time on** (`onLimits`, `on_limits`): when it is up the output goes off, and stays off until the FMS has
   switched it off once. A shortest rest can follow each time on.
 - **A part with a position** (`holdsPlace`, `holds_place`), such as a servo: stays where it is, because going back to

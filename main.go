@@ -5,6 +5,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/devicecli"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamecli"
@@ -13,6 +14,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/web"
 	"log"
 	"os"
+	"runtime/debug"
 )
 
 const defaultEventDbPath = "./event.db"
@@ -61,8 +63,11 @@ func main() {
 		network.SimulatedAccessPoint = network.NewSimulatedAccessPoint()
 	}
 
-	arena, err := field.NewArena(*eventDbPath)
+	arena, err := openArena(*eventDbPath)
 	if err != nil {
+		if !*noWindow && !update.Watched() {
+			sayCannotStart(*eventDbPath, err)
+		}
 		log.Fatalln("Error during startup: ", err)
 	}
 
@@ -86,4 +91,15 @@ func main() {
 
 	// Run the arena state machine in the main thread.
 	arena.Run()
+}
+
+// openArena opens the event. The database library panics on some damaged files.
+func openArena(dbPath string) (arena *field.Arena, err error) {
+	defer debug.SetPanicOnFault(debug.SetPanicOnFault(true))
+	defer func() {
+		if problem := recover(); problem != nil {
+			err = fmt.Errorf("%v", problem)
+		}
+	}()
+	return field.NewArena(dbPath)
 }

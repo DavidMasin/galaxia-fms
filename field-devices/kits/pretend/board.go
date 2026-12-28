@@ -15,6 +15,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/field-devices/kits"
 	"math"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,7 @@ import (
 )
 
 // Firmware is the version a pretended board says it has.
-const Firmware = "1.0.0"
+const Firmware = "1.0.1"
 
 const topicPrefix = "galaxia/v1/"
 
@@ -315,6 +316,9 @@ func (b *Board) step(now int64) {
 	}
 	b.watchFms(now)
 	b.connection(now)
+	if slices.ContainsFunc(b.outputs, func(o *output) bool { return o.limit.refused }) {
+		b.sendStatus(now) // So that the FMS does not show as moving what is still.
+	}
 	for id, end := range b.tests {
 		if now >= end {
 			if o := b.output(id); o != nil {
@@ -676,6 +680,16 @@ func (b *Board) sendStatus(now int64) {
 		if part.Type == "battery" {
 			status["batt"] = 80
 		}
+	}
+	stopped := make(map[string]int64)
+	for _, o := range b.outputs {
+		if o.limit.refused {
+			o.limit.refused = false
+			stopped[o.part.ID] = o.limit.ended
+		}
+	}
+	if len(stopped) > 0 {
+		status["stopped"] = stopped
 	}
 	b.send("status", status, true)
 }

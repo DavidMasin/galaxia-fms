@@ -121,6 +121,10 @@ body {
   font-size: 20px;
   color: #333;
 }
+.practice-queue-join > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere; /* The address is one long word, and is there to be typed. */
+}
 .practice-queue-qr {
   flex: 0 0 140px;
 }

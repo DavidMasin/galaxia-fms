@@ -79,11 +79,14 @@ type apiAccount struct {
 	RoleName    string             `json:"roleName"`
 	Team        int                `json:"team"`
 	Extra       []model.Permission `json:"extra"`
+	Withheld    []model.Permission `json:"withheld"`
 	Permissions []model.Permission `json:"permissions"`
 	Disabled    bool               `json:"disabled"`
 	Pending     bool               `json:"pending"`
 	CreatedAt   *time.Time         `json:"createdAt"`
 	LastSeenAt  *time.Time         `json:"lastSeenAt"`
+	EndsAt      *time.Time         `json:"endsAt"` // When it stops by itself, or null.
+	Ended       bool               `json:"ended"`  // That time is over.
 }
 
 // timeOrNil is a time for the API, which gives null for none.
@@ -100,10 +103,16 @@ func describeAccount(user *model.User) *apiAccount {
 	if extra == nil {
 		extra = []model.Permission{}
 	}
+	withheld := user.Withheld
+	if withheld == nil {
+		withheld = []model.Permission{}
+	}
 	return &apiAccount{
 		Id: user.Id, Username: user.Username, Name: user.DisplayName(), Role: user.Role, RoleName: user.Role.Info().Name,
-		Team: user.Team, Extra: extra, Permissions: user.Permissions(), Disabled: user.Disabled, Pending: user.Pending,
+		Team: user.Team, Extra: extra, Withheld: withheld, Permissions: user.Permissions(), Disabled: user.Disabled,
+		Pending:   user.Pending,
 		CreatedAt: timeOrNil(user.CreatedAt), LastSeenAt: timeOrNil(user.LastSeenAt),
+		EndsAt: timeOrNil(user.EndsAt), Ended: user.Ended(time.Now()),
 	}
 }
 
@@ -117,6 +126,7 @@ func (who *identity) account() *apiAccount {
 	}
 	return &apiAccount{
 		Username: who.Name, Name: "Admin", Role: who.Role, RoleName: who.Role.Info().Name, Extra: []model.Permission{},
+		Withheld:    []model.Permission{},
 		Permissions: who.Permissions,
 	}
 }
@@ -393,6 +403,7 @@ type apiInvite struct {
 	MaxUses   int                `json:"maxUses"`
 	CreatedBy string             `json:"createdBy"`
 	ExpiresAt time.Time          `json:"expiresAt"`
+	EndsAt    *time.Time         `json:"endsAt"` // When the accounts made with it stop, or null.
 }
 
 func describeInvite(invite *model.Invite) apiInvite {
@@ -403,7 +414,7 @@ func describeInvite(invite *model.Invite) apiInvite {
 	return apiInvite{
 		Id: invite.Id, Role: invite.Role, RoleName: invite.Role.Info().Name, Team: invite.Team, Extra: extra,
 		Name: invite.Name, Uses: invite.Uses, MaxUses: invite.MaxUses, CreatedBy: invite.CreatedBy,
-		ExpiresAt: invite.ExpiresAt.UTC(),
+		ExpiresAt: invite.ExpiresAt.UTC(), EndsAt: timeOrNil(invite.EndsAt),
 	}
 }
 
@@ -435,7 +446,7 @@ func (web *Web) apiInviteCheckHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJson(w, http.StatusOK, map[string]any{
 		"role": invite.Role, "roleName": invite.Role.Info().Name, "team": invite.Team, "name": invite.Name,
-		"expiresAt": invite.ExpiresAt.UTC(), "field": web.fieldRef(),
+		"expiresAt": invite.ExpiresAt.UTC(), "endsAt": timeOrNil(invite.EndsAt), "field": web.fieldRef(),
 	})
 }
 
@@ -470,6 +481,7 @@ func (web *Web) join(r *http.Request, code, username, password, name string) (*m
 	}
 	user := model.User{
 		Username: strings.TrimSpace(username), Name: name, Role: invite.Role, Team: invite.Team, Extra: invite.Extra,
+		EndsAt: invite.EndsAt,
 	}
 	if err = web.addUser(&user, password, func() error {
 		// Somebody else may have used it up while the password was hashed.

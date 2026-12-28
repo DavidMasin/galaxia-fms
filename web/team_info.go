@@ -23,7 +23,9 @@ const (
 // teamInfoFetcher holds the teams whose details are still to be fetched. Guarded by the arena's lock.
 type teamInfoFetcher struct {
 	pending []int
-	running bool
+	// Those of them whose details replace what the team has, instead of filling in what it lacks.
+	overwrite map[int]bool
+	running   bool
 	// What went wrong with the last attempt, or empty if it worked.
 	lastError string
 	// Ends the wait before the next attempt when teams are added. Made anew for each wait; nil when not waiting.
@@ -53,6 +55,20 @@ func (web *Web) fetchTeamInfoLater(teamIds ...int) {
 		fetcher.running = true
 		go web.fetchTeamInfo()
 	}
+}
+
+// refreshTeamInfoLater does the same, over what the teams have already.
+func (web *Web) refreshTeamInfoLater(teamIds ...int) {
+	if !web.arena.EventSettings.TbaDownloadEnabled {
+		return
+	}
+	if web.teamInfo.overwrite == nil {
+		web.teamInfo.overwrite = make(map[int]bool)
+	}
+	for _, teamId := range teamIds {
+		web.teamInfo.overwrite[teamId] = true
+	}
+	web.fetchTeamInfoLater(teamIds...)
 }
 
 // fetchMissingTeamInfo does the same for every team that has no name yet, such as those added without internet
@@ -101,6 +117,7 @@ func (web *Web) fetchTeamInfo() {
 			web.fillInTeam(&info)
 			fetcher.pending = slices.DeleteFunc(fetcher.pending, func(id int) bool { return id == teamId })
 			if err == nil {
+				delete(fetcher.overwrite, teamId)
 				fetcher.lastError = ""
 				return
 			}
@@ -136,7 +153,7 @@ func (web *Web) fetchTeamInfo() {
 func (web *Web) nextTeamInfo() int {
 	fetcher := &web.teamInfo
 	if !web.arena.EventSettings.TbaDownloadEnabled {
-		fetcher.pending = nil
+		fetcher.pending, fetcher.overwrite = nil, nil
 	}
 	for len(fetcher.pending) > 0 {
 		team, err := web.arena.Database.GetTeamById(fetcher.pending[0])
@@ -145,19 +162,22 @@ func (web *Web) nextTeamInfo() int {
 		} else if team != nil {
 			return team.Id
 		}
+		// Added again, it is a new team, whose own details stay.
+		delete(fetcher.overwrite, fetcher.pending[0])
 		fetcher.pending = fetcher.pending[1:]
 	}
 	return 0
 }
 
-// fillInTeam stores the details that were fetched for a team. What the team has already stays: somebody may have
-// typed it in while there was no internet.
+// fillInTeam stores the details that were fetched for a team. What the team has already stays, because somebody may
+// have typed it in while there was no internet, unless a refresh was asked for.
 func (web *Web) fillInTeam(info *model.Team) {
 	team, err := web.arena.Database.GetTeamById(info.Id)
 	if err == nil && team == nil {
 		return // Deleted in the meantime.
 	}
-	if err == nil && fillInBlanks(team, info) {
+	overwrite := web.teamInfo.overwrite[info.Id]
+	if err == nil && copyDetails(team, info, overwrite) {
 		err = web.arena.Database.UpdateTeam(team)
 	}
 	if err != nil {
@@ -168,13 +188,14 @@ func (web *Web) fillInTeam(info *model.Team) {
 	// The stations of the loaded match have copies of their own, which are saved again when a robot connects.
 	for _, allianceStation := range web.arena.AllianceStations {
 		if allianceStation.Team != nil && allianceStation.Team.Id == info.Id {
-			fillInBlanks(allianceStation.Team, info)
+			copyDetails(allianceStation.Team, info, overwrite)
 		}
 	}
 }
 
-// fillInBlanks copies the details that the team lacks and reports whether there were any.
-func fillInBlanks(team, info *model.Team) bool {
+// copyDetails copies the details that the team lacks, or with overwrite all that there are, and reports whether
+// anything changed.
+func copyDetails(team, info *model.Team, overwrite bool) bool {
 	changed := false
 	for _, detail := range []struct {
 		to   *string
@@ -189,12 +210,12 @@ func fillInBlanks(team, info *model.Team) bool {
 		{&team.RobotName, info.RobotName},
 		{&team.Accomplishments, info.Accomplishments},
 	} {
-		if *detail.to == "" && detail.from != "" {
+		if detail.from != "" && *detail.to != detail.from && (*detail.to == "" || overwrite) {
 			*detail.to = detail.from
 			changed = true
 		}
 	}
-	if team.RookieYear == 0 && info.RookieYear != 0 {
+	if info.RookieYear != 0 && team.RookieYear != info.RookieYear && (team.RookieYear == 0 || overwrite) {
 		team.RookieYear = info.RookieYear
 		changed = true
 	}

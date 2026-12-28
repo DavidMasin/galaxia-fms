@@ -1,5 +1,5 @@
 // The recorded matches: every camera's film side by side, kept together on one clock.
-import { ask, clock, make, minutes, notice, send } from "/static/common.js";
+import { ask, clock, gaps, gapWords, make, minutes, noFilm, notice, send } from "/static/common.js";
 
 const KINDS = { phase: "phase", foul: "foul", score: "score", end: "phase" };
 
@@ -31,9 +31,12 @@ export class Recordings {
     if (now === this.told) return;
     this.told = now;
     this.list.replaceChildren(...(problem ? [make("p", {}, problem)] : []), ...recordings.map(recording => {
+      const names = [...new Set(recording.cameras.map(camera => camera.name))];
+      const broken = recording.going_on ? [] : names.filter(name => gaps(recording, name).length || !recording.cameras.some(camera => camera.name === name && camera.file));
       const button = make("button", { onclick: () => this.open(recording) }, make("b", {}, recording.match || "Recording"),
         make("small", {}, `${new Date(recording.started).toLocaleDateString()} ${clock(recording.started).slice(0, 5)}, ` +
-          (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${new Set(recording.cameras.map(camera => camera.name)).size} cameras`)));
+          (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${names.length} ${names.length === 1 ? "camera" : "cameras"}`)),
+        ...(broken.length ? [make("small", { className: "broken" }, `Not whole: ${broken.join(", ")}`)] : []));
       button.setAttribute("aria-pressed", recording.id === this.chosen?.id);
       return button;
     }));
@@ -69,7 +72,7 @@ export class Recordings {
     this.places = [];  // One for each camera. One that dropped and came back has several films, one after the other.
     for (const name of new Set(recording.cameras.map(camera => camera.name))) {
       const own = recording.cameras.filter(camera => camera.name === name), withFile = own.filter(camera => camera.file);
-      const gap = make("p", { className: "gap" }, own.map(camera => camera.problem).filter(Boolean).join(" ") || "No pictures here");
+      const gap = make("p", { className: "gap" });
       const label = make("figcaption", {}, name), figure = make("figure", {}, gap), its = [];
       withFile.forEach(({ file, starts_at = 0, seconds }, i) => {
         const video = make("video", { muted: true, playsInline: true, preload: "auto", src: new URL(file, location.origin + "/").href });
@@ -89,7 +92,7 @@ export class Recordings {
       };
       films.append(figure);
       this.films.push(...its);
-      this.places.push({ gap, its });
+      this.places.push({ gap, its, name });
     }
     const columns = () => {
       const shown = [...films.children].filter(figure => !figure.hidden).length;
@@ -109,7 +112,9 @@ export class Recordings {
     this.stage.replaceChildren(
       make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), remove), films,
       make("div", { className: "controls" }, this.button, this.slider, this.time, speed),
-      make("div", { className: "marks" }, ...(recording.marks || []).map(({ at, kind, text }) =>
+      make("div", { className: "marks" }, ...this.places.flatMap(({ name }) => gaps(recording, name).map(gap =>
+        make("button", { className: "broken", onclick: () => this.seek(Math.max(gap[0] - 2, 0)) }, `${name}: ${gapWords(recording, gap)}`))),
+      ...(recording.marks || []).map(({ at, kind, text }) =>
         // A little before it, to see how it came to it.
         make("button", { className: KINDS[kind] || "", onclick: () => this.seek(Math.max(at - (kind === "phase" ? 0 : 2), 0)) }, `${minutes(at)} ${text}`))));
     this.told = null;
@@ -159,7 +164,10 @@ export class Recordings {
 
   // Brings every film to the clock: its speed, whether it runs, and its place when it has drifted.
   settle() {
-    for (const { gap, its } of this.places) gap.hidden = its.some(film => this.covers(film));
+    for (const { gap, its, name } of this.places) {
+      gap.hidden = its.some(film => this.covers(film));
+      if (!gap.hidden) gap.textContent = noFilm(this.chosen, name, this.at);
+    }
     for (const film of this.films) {
       const { video, starts } = film, mine = this.at - starts, over = !this.covers(film);
       video.style.visibility = over ? "hidden" : "";

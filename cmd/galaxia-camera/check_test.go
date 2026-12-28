@@ -1,13 +1,12 @@
 package main
 
 import (
+	"github.com/stretchr/testify/assert"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
 )
 
 func TestCheck(t *testing.T) {
@@ -34,6 +33,13 @@ func TestCheck(t *testing.T) {
 	answer = `{"cameras": [{"name": "a", "state": "live", "video": true, "check": "It moved."}, {"name": "b", "state": "live"}]}`
 	bad.receiver(server.URL)
 	assert.Equal(t, 2, bad.problems)
+
+	bad = &report{}
+	answer = `{"galaxia_camera": true, "set_up": true, "reached": true, "waiting": true, "code": "ABCD-EF23", "cameras": [
+		{"name": "a", "on": true, "state": "error", "problem": "Not let in."}]}`
+	bad.program(server.URL, "")
+	assert.Equal(t, 1, bad.problems, "one cause is said once: %v", bad.lines)
+	assert.Contains(t, strings.Join(bad.lines, "\n"), "ABCD-EF23")
 
 	bad = &report{}
 	answer = `{"name": "another program"}`

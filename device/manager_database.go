@@ -77,6 +77,9 @@ func (m *Manager) Configure(setup Setup) error {
 	}
 	stations := append([]string(nil), setup.Stations...)
 	return m.follow(setup.Database, func() {
+		if profile != m.profile {
+			m.forgetMovingParts()
+		}
 		m.game, m.stations, m.profile = setup.Game, stations, profile
 	})
 }

@@ -139,8 +139,8 @@ func (installation *Installation) Stage(ctx context.Context, archive *zip.Reader
 			return release.Version, nil
 		}
 		if release.Version == installation.Current {
-			return "", fmt.Errorf("version %s is in use here, and files of it are damaged: uninstall Galaxia "+
-				"(your data stays) and install it again", release.Version)
+			return "", fmt.Errorf("version %s is in use here, and files of it are damaged: run the "+
+				"setup program of this version, which repairs it", release.Version)
 		}
 		if err = os.RemoveAll(target); err != nil {
 			return "", err
@@ -159,6 +159,36 @@ func (installation *Installation) Stage(ctx context.Context, archive *zip.Reader
 		return "", err
 	}
 	return release.Version, rename(folder, target)
+}
+
+// Repair replaces the files of the version in use, whose programs must be closed, by those of its package. Until the last
+// moment the damaged version stays where it is.
+func (installation *Installation) Repair(ctx context.Context, archive *zip.Reader) error {
+	release, err := ReadPackage(archive)
+	if err != nil {
+		return err
+	}
+	if release.Kind != installation.Kind || release.Version != installation.Current {
+		return fmt.Errorf("version %s can only be repaired by its own setup program", installation.Current)
+	}
+	target := installation.VersionFolder(release.Version)
+	folder := filepath.Join(filepath.Dir(target), fmt.Sprintf(".new-%s-%d", release.Version, time.Now().UnixNano()))
+	if err = os.MkdirAll(folder, 0o755); err != nil {
+		return err
+	}
+	defer os.RemoveAll(folder)
+	if err = unpack(ctx, archive, release, folder); err != nil {
+		return err
+	}
+	damaged := folder + "-damaged"
+	if err = rename(target, damaged); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("the damaged files are in use: close Galaxia, and try again (%w)", err)
+	}
+	if err = rename(folder, target); err != nil {
+		return errors.Join(err, rename(damaged, target))
+	}
+	_ = os.RemoveAll(damaged) // What stays goes with the next update.
+	return nil
 }
 
 func unpack(ctx context.Context, archive *zip.Reader, release *Release, folder string) error {

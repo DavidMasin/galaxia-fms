@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.zx2c4.com/wireguard/device"
@@ -17,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -102,6 +104,9 @@ const (
 )
 
 func newAccessField(t *testing.T) (*accessField, *Controller, *LoginAccess) {
+	base := secrets.Base
+	secrets.Base = t.TempDir()
+	t.Cleanup(func() { secrets.Base = base })
 	profile := DefaultProfile()
 	profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
 	profile.Internet = InternetSettings{Router: "10.0.100.9", Wifi: true}
@@ -529,11 +534,17 @@ func startKeyDevice(t *testing.T, config string) *netstack.Net {
 }
 
 func TestRobotKey(t *testing.T) {
+	assert.Equal(t, 51820, robotTunnelPort)
+	free, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	robotTunnelPort = free.LocalAddr().(*net.UDPAddr).Port
+	require.NoError(t, free.Close())
+	t.Cleanup(func() { robotTunnelPort = 51820 })
 	_, _, access := newAccessField(t)
 	cookie := signIn(t, access, accessPhone, "noa")
 	_, config, err := access.RobotKey(accessPhone, cookie, "Mac")
 	require.NoError(t, err)
-	assert.Contains(t, config, "Endpoint = 10.0.100.5:51820\n")
+	assert.Contains(t, config, fmt.Sprintf("Endpoint = 10.0.100.5:%d\n", robotTunnelPort))
 	assert.NotContains(t, access.relay.keys.private+fmt.Sprint(access.relay.keys.all()), "PrivateKey")
 	tunnel, err := startRobotTunnel(access.relay, "127.0.0.1")
 	require.NoError(t, err)
@@ -585,6 +596,51 @@ func TestRobotKey(t *testing.T) {
 	assert.Empty(t, access.relay.counts())
 	_, through = reach("10.59.87.2:5810")
 	assert.False(t, through)
+}
+
+func TestRobotKeysMoveOutOfTheProfilesFolder(t *testing.T) {
+	base, share := secrets.Base, ""
+	secrets.Base = t.TempDir()
+	sharedAs = func(string) string { return share }
+	defer func() { secrets.Base, sharedAs = base, secrets.SharedAs }()
+	statePath := filepath.Join(t.TempDir(), "galaxia-field.state")
+	before := statePath + ".robot-keys"
+	var old robotKeys
+	old.load(before)
+	key, _, server, err := old.make("dana", "laptop")
+	require.NoError(t, err)
+
+	// The keys, and the field's own, go on working from the folder which is never shared. The older file stays for an
+	// older version to go back to.
+	path := robotKeysPath(statePath)
+	assert.Equal(t, filepath.Join(secrets.Base, "private", "galaxia-field.state.robot-keys"), path)
+	assert.FileExists(t, before)
+	var moved robotKeys
+	moved.load(path)
+	assert.True(t, moved.owned(key.Public, "dana"))
+	phone, _, again, err := moved.make("dana", "phone")
+	require.NoError(t, err)
+	assert.Equal(t, server, again)
+	require.NoError(t, os.Chtimes(before, time.Time{}, time.Now().Add(-time.Hour)))
+	moved.load(robotKeysPath(statePath))
+	assert.True(t, moved.owned(phone.Public, "dana"))
+
+	// What the older version made meanwhile counts after the next update.
+	made, _, _, err := old.make("noa", "tablet")
+	require.NoError(t, err)
+	require.NoError(t, os.Chtimes(before, time.Time{}, time.Now().Add(time.Hour)))
+	moved.load(robotKeysPath(statePath))
+	assert.True(t, moved.owned(made.Public, "noa"))
+
+	// In a folder that is shared, the older file goes.
+	share = "Galaxia"
+	assert.Equal(t, path, robotKeysPath(statePath))
+	assert.NoFileExists(t, before)
+
+	// Without a folder for secrets they stay where they are.
+	secrets.Base = filepath.Join(secrets.Base, "file")
+	require.NoError(t, os.WriteFile(secrets.Base, nil, 0o600))
+	assert.Equal(t, before, robotKeysPath(statePath))
 }
 
 func TestRobotKeysAreKeptAndCounted(t *testing.T) {

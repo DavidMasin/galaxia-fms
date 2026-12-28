@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
@@ -31,18 +32,22 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/stack"
 	"gvisor.dev/gvisor/pkg/tcpip/transport/tcp"
 	"gvisor.dev/gvisor/pkg/waiter"
+	"log"
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
+// robotTunnelPort is WireGuard's own port. Only the tests use another: Windows sets ports aside, now and then this one.
+var robotTunnelPort = 51820
+
 const (
-	robotTunnelPort = 51820
-	robotTunnelMtu  = 1380
+	robotTunnelMtu = 1380
 	// Each account's keys, and all of them: one address each in robotKeyNetwork.
 	maxKeysEach = 5
 	maxKeys     = 200
@@ -74,6 +79,44 @@ type robotKeys struct {
 type robotKeysFile struct {
 	Private string     `json:"private"`
 	Keys    []robotKey `json:"keys"`
+}
+
+// sharedAs says as what a file's folder is shared on the network; the tests replace it.
+var sharedAs = secrets.SharedAs
+
+// robotKeysPath is where the keys of the field whose state is in the file are kept: with this user's secrets, since
+// whoever has the app's own key can pass for the field, and the folder of the state may be shared on the network.
+// They were beside the state before, and are taken from there. That file stays for an older version to go back to,
+// unless its folder is shared.
+func robotKeysPath(statePath string) string {
+	before := statePath + ".robot-keys"
+	folder, err := secrets.Folder()
+	if err != nil {
+		log.Printf("Keeping the robot keys beside the profile: %v", err)
+		return before
+	}
+	path := filepath.Join(folder, filepath.Base(before))
+	old, err := os.Stat(before)
+	if err != nil {
+		return path
+	}
+	// Newer than ours, it was written by an older version that somebody went back to.
+	if ours, err := os.Stat(path); err != nil || old.ModTime().After(ours.ModTime()) {
+		data, err := os.ReadFile(before)
+		if err == nil {
+			err = WriteFileAtomic(path, data, 0o600)
+		}
+		if err != nil {
+			log.Printf("Keeping the robot keys beside the profile: %v", err)
+			return before
+		}
+	}
+	if share := sharedAs(before); share != "" {
+		if err = os.Remove(before); err != nil {
+			log.Printf("The robot keys are in the shared folder %s too, and could not be removed there: %v", share, err)
+		}
+	}
+	return path
 }
 
 func (keys *robotKeys) load(path string) {

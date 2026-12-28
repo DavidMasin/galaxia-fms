@@ -207,6 +207,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		MatchState
 		CanStartMatch         bool
 		StartMatchConditions  []string
+		DiskWarning           string // Empty while there is room for what a match leaves behind.
 		StationChecks         map[string]*StationCheck
 		AccessPointStatus     string
 		SwitchStatus          string
@@ -220,12 +221,15 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		StartGatePressed      bool
 		// Galaxia turns the driver stations away, so its stops reach no robot.
 		DriverStationsInControl bool
+		// The teams of the last test or practice match, which can be put on the field again.
+		SameTeams []int
 	}{
 		arena.CurrentMatch.Id,
 		stations,
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
+		arena.DiskWarning,
 		arena.StationChecks(),
 		arena.accessPoint.GetStatus(),
 		arena.networkSwitch.GetStatus(),
@@ -238,6 +242,7 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.EventSettings.StartGateEnabled,
 		arena.StartGatePressed,
 		arena.EventSettings.DriverStationsInControl,
+		arena.SameTeams(),
 	}
 }
 
@@ -628,9 +633,11 @@ func (arena *Arena) generateScoringStatusMessage() any {
 		RefereeScoreReady bool
 		PositionStatuses  map[string]positionStatus
 		LineReferees      positionStatus
+		NumHeadReferees   int // How many head referee's panels are open.
 	}{
 		arena.RefereeScoreReady(),
 		positionStatuses,
 		lineReferees,
+		arena.ScoringPanelRegistry.GetNumPanels(HeadRefereePosition),
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // The network choices for a port.
@@ -54,6 +55,10 @@ type NetworkSettings struct {
 	Ports map[int]*PortAccess `yaml:"ports,omitempty" json:"ports"`
 	// Devices by MAC address, lowercase with colons.
 	Devices map[string]*Access `yaml:"devices,omitempty" json:"devices"`
+	// The computers whose guard was let in, by its key; see computers.go.
+	Guards map[string]*GuardedComputer `yaml:"guards,omitempty" json:"guards,omitempty"`
+	// The driver station apps that were let in, by their key; see driverstations.go.
+	DriverStations map[string]*KnownStation `yaml:"driver_stations,omitempty" json:"driverStations,omitempty"`
 }
 
 // Access is what a computer may do in Galaxia and in this app.
@@ -68,6 +73,37 @@ type Access struct {
 	// The shared folder on this computer: "read", "write", or "none" to keep a device out that its port lets in;
 	// empty follows the port, and a port without it has no access. See share.go.
 	Share string `yaml:"share,omitempty" json:"share"`
+	// Which other computers may open this one: empty leaves it as Windows has it, "none" keeps them all out, and
+	// "chosen" lets in only those in ComputersFrom, by MAC address with commas between. The computer itself keeps
+	// it, with galaxia-guard: see computers.go. Only for a device, never for a port.
+	Computers     string `yaml:"computers,omitempty" json:"computers"`
+	ComputersFrom string `yaml:"computers_from,omitempty" json:"computersFrom"`
+	// Who may look at the live cameras of this computer, which collects them: MAC addresses with commas between, and
+	// CamerasField for this app's own computer. Its guard hands the list to the camera program.
+	CamerasFrom string `yaml:"cameras_from,omitempty" json:"camerasFrom"`
+	// When what the device was given or kept from ends by itself, as 2027-01-31T18:00:00Z; empty for never. Its name
+	// and who may open it or look at its cameras stay. Only for a device.
+	Until string `yaml:"until,omitempty" json:"until"`
+}
+
+// lasting is the part of a rule that stays when its time is over.
+func (access Access) lasting() Access {
+	return Access{Name: access.Name, Computers: access.Computers, ComputersFrom: access.ComputersFrom,
+		CamerasFrom: access.CamerasFrom}
+}
+
+// forever is the rule without its end.
+func (access Access) forever() Access {
+	access.Until = ""
+	return access
+}
+
+// at is the rule as it counts at a moment.
+func (access Access) at(now time.Time) Access {
+	if until, err := time.Parse(time.RFC3339, access.Until); err == nil && !now.Before(until) {
+		return access.lasting()
+	}
+	return access
 }
 
 // PortAccess is one port's rule.
@@ -95,7 +131,7 @@ func (settings *NetworkSettings) isolatedVlan() int {
 	return DefaultIsolatedVlan
 }
 
-// NetworkRules returns a copy of the rules, safe to read while they change.
+// NetworkRules returns a copy of the rules as they count now, safe to read while they change.
 func (profile *Profile) NetworkRules() NetworkSettings {
 	networkMutex.Lock()
 	defer networkMutex.Unlock()
@@ -106,8 +142,27 @@ func (profile *Profile) NetworkRules() NetworkSettings {
 		copied.Ports[port] = &value
 	}
 	for mac, rule := range profile.Network.Devices {
-		value := *rule
-		copied.Devices[mac] = &value
+		if value := rule.at(time.Now()); value != (Access{}) {
+			copied.Devices[mac] = &value
+		}
+	}
+	for key, known := range profile.Network.Guards {
+		if known != nil {
+			value := *known
+			if copied.Guards == nil {
+				copied.Guards = map[string]*GuardedComputer{}
+			}
+			copied.Guards[key] = &value
+		}
+	}
+	for key, known := range profile.Network.DriverStations {
+		if known != nil {
+			value := *known
+			if copied.DriverStations == nil {
+				copied.DriverStations = map[string]*KnownStation{}
+			}
+			copied.DriverStations[key] = &value
+		}
 	}
 	return copied
 }
@@ -152,6 +207,10 @@ func (profile *Profile) SetDeviceAccess(mac string, rule *Access) error {
 	}
 	if rule != nil {
 		rule.Name = strings.TrimSpace(rule.Name)
+		rule.ComputersFrom, rule.CamerasFrom = tidyMacs(rule.ComputersFrom), tidyMacs(rule.CamerasFrom)
+		if rule.lasting() == rule.forever() {
+			rule.Until = ""
+		}
 		if problem := validateAccess("device "+normalized, *rule); problem != "" {
 			return fmt.Errorf("%s", problem)
 		}
@@ -170,6 +229,24 @@ func (profile *Profile) SetDeviceAccess(mac string, rule *Access) error {
 		profile.Network.Devices[normalized] = rule
 	}
 	return nil
+}
+
+// endRules takes out what is over, and reports whether there was any.
+func (profile *Profile) endRules(now time.Time) bool {
+	networkMutex.Lock()
+	defer networkMutex.Unlock()
+	ended := false
+	for mac, rule := range profile.Network.Devices {
+		if left := rule.at(now); left != *rule {
+			ended = true
+			if left == (Access{}) {
+				delete(profile.Network.Devices, mac)
+			} else {
+				profile.Network.Devices[mac] = &left
+			}
+		}
+	}
+	return ended
 }
 
 // SetTeamStations records where each team plays now, and reports whether a port that follows a team has to move.
@@ -213,6 +290,12 @@ func validateAccess(where string, access Access) string {
 	if !containsString(ShareAccessChoices, access.Share) {
 		return fmt.Sprintf("%s: shared folder access %q is not none, read or write", where, access.Share)
 	}
+	if problem := validateComputers(access); problem != "" {
+		return where + ": " + problem
+	}
+	if _, err := time.Parse(time.RFC3339, access.Until); access.Until != "" && err != nil {
+		return fmt.Sprintf("%s: the end %q is not a time", where, access.Until)
+	}
 	return ""
 }
 
@@ -253,6 +336,9 @@ func (profile *Profile) validateNetwork() []string {
 		}
 		if problem := validateAccess(where, rule.Access); problem != "" {
 			problems = append(problems, problem)
+		}
+		if rule.Computers != "" || rule.ComputersFrom != "" || rule.CamerasFrom != "" {
+			problems = append(problems, where+": which computers may open another is set on the computer, not on its port")
 		}
 		if containsInt(profile.Internet.ports(), port) && rule.Network != NetworkLeave {
 			problems = append(problems, fmt.Sprintf("%s is the internet's port (Setup → Internet): it stays on the "+

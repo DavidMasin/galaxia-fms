@@ -69,7 +69,8 @@ type Installation struct {
 	// Last is how the last change of version went.
 	Last *Result `json:"last,omitempty"`
 
-	root string
+	root     string
+	watching bool // The programs started now are watched, and put away if they do not stay.
 }
 
 // Result is how a change of version went.

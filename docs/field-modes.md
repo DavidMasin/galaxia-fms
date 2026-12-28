@@ -112,6 +112,33 @@ work with this access point:
 
 A network where every port reaches every other port is normal mode: the ordinary radio firmware, one team's robot.
 
+## When something is wrong
+
+The top of the field app's Field tab says what is wrong now, what to do first, and has a button where the app can do it:
+
+- **This computer:** the field cable is out, the network adapter has another name (a USB adapter in another port), or it
+  does not have its field address.
+- **The switch:** it answers at another address than Setup says, its ports are set for another mode than the radio is in,
+  or it does not answer. Ports are compared on a ProCurve 1700.
+- **The field radio:** off or unplugged (from its switch port), starting, silent, on firmware of no mode, or in normal mode
+  set for another team or key than the Radio tab has. A missing key for the robot's Wi-Fi is
+  listed too, since normal mode cannot be set without it.
+- **Galaxia:** not running in a mode that needs it, not set up for this radio, or not letting the app in.
+- **Around the field:** the firewall, the field Wi-Fi router, the internet, and a second Galaxia Field running on another
+  computer.
+
+One fault often hides everything behind it, so what only follows from another problem is not listed. Robots and driver
+stations that have not connected yet are listed apart, under what the field waits for. The number on the Field tab counts
+what is to be put right.
+
+A cable that goes to a home's or a school's network is not taken for the field's: the app says which network it is on,
+and the first-start guide does not choose it.
+
+The app only looks, every few seconds; the switch's VLANs every half minute, or every two minutes once they are right.
+A switch that does not answer is looked for less and less often, up to every five minutes. Nothing is changed until
+somebody presses a button, on the field computer. Setting the switch is held like a mode, and whatever could cut robots
+off is refused while a match runs or when Galaxia does not say whether one does. The code is `fieldctl/problems.go`.
+
 ## Switching
 
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
@@ -121,6 +148,8 @@ hold is there because a change flashes the radio. The app then runs these steps 
    it starts. Skipped when the address is already right.
 2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
    commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
+   Ports the field does not use are left alone where somebody put them in a VLAN of their own; see
+   [below](#ports-that-are-not-the-fields).
 3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
    not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
    [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
@@ -133,6 +162,20 @@ hold is there because a change flashes the radio. The app then runs these steps 
    commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
 7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
 8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
+
+### Ports that are not the field's
+
+A switch may carry more than the field, such as a school's internet on two ports in a VLAN of their own. On a ProCurve
+1700, whose whole port table the app sets, it reads every port first:
+
+- A port that the field does not use, in a VLAN that the app does not set up, stays there. **What changes?** and the
+  change's log say which: "Ports 22-23 are in VLAN 900, which Galaxia did not set up for them, and stay there." The same
+  goes for a spare port that somebody put in the internet's VLAN by hand.
+- A port that the field does need, in such a VLAN, stops the change before anything on the switch or the radio is
+  changed, and the app says which port it is and what to do. It never moves one by itself.
+- When the app cannot read the switch, the steps to do by hand name only the ports the field uses.
+
+The other switches are only ever sent the ports that the field uses. Try it with `-simulate -simulate-fault other-vlan`.
 
 A step that finds things already right is skipped, so running a mode again is a quick check. Moving between two
 modes with the same VLANs leaves the switch alone. **What changes?** on a mode shows the switch commands before
@@ -367,6 +410,31 @@ Any computer on the field network may watch the field. To change it from this ap
 station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
 where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
 [access.md](access.md). Setup itself is only open on the FMS computer.
+
+### Ready to drive?
+
+The top of the page goes through everything between this computer and the robot, in the order it has to work: the
+network cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's
+computer, the robot code, and where the E-stop button goes. The first that is not right says what to do; the ones
+behind it wait. The stop panel shows the same next step under its buttons. On a first start the app asks for the
+station; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
+button offers that station.
+
+Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
+
+- **This is Blue 2:** the cable is in another station's port than the app is set to; the app, with its stops, moves there.
+- **Get the address by itself:** in an FMS mode a station's port gives the address, and a fixed one gets in its way. The
+  fixed address is kept in `galaxia-ds.yaml`.
+- **Put ... back:** puts that fixed address back in normal mode.
+- **Add an address for the robot:** in normal mode, adds a free address on the robot's network (10.TE.AM.x).
+
+The last three are refused while the field app says that a match is running, or answers without saying so. If the field
+app does not answer at all, they are refused as long as this computer reaches Galaxia, since its address then works.
+When neither answers they work, because a wrong address is often why. With several network cables in this computer, the
+app changes only the one that has an address of the field or of a team, and otherwise asks to take the others out.
+
+Nothing is changed without a press. An older field app does not say which team normal mode is for; the robot's address,
+computer and code are then not looked at.
 
 ### Live health beside the stops
 
@@ -640,6 +708,10 @@ Nothing on the network is touched. Its beacon says it is simulated, and driver s
 ignore it, so trying the app on a laptop on the field network never draws the real driver stations to it (one on
 the same computer finds it as usual). The driver station app runs on any computer; away from Windows its screens are
 pretend.
+
+To see what the Field tab says when something is wrong, add `-simulate-fault` with `cable`, `adapter`, `address`,
+`other-network`, `switch-address`, `vlans`, `radio`, `second-app` or
+`other-vlan`. The buttons put the pretend field right.
 
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and

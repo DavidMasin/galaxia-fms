@@ -317,7 +317,106 @@ func TestHP1700PagesParse(t *testing.T) {
 }
 
 func TestHP1700KeepsThisComputerOnVlan1(t *testing.T) {
-	want := map[int]hp1700Port{8: {pvid: 10, members: []int{10}}}
-	err := applyHP1700(t.Context(), newHP1700Web("127.0.0.1:1", "", nil, nil), want, []int{8})
+	fake := newFakeHP1700()
+	driver := fakeHP1700Driver(t, fake)
+	err := applyHP1700(t.Context(), driver.web, func(*SwitchVlans) (hp1700Plan, error) {
+		return hp1700Plan{want: map[int]hp1700Port{8: {pvid: 10, members: []int{10}}}}, nil
+	}, []int{8})
 	assert.ErrorContains(t, err, "must stay on VLAN 1")
+	assert.Equal(t, []int{1}, fake.vlans)
+}
+
+// putIn puts ports in a VLAN alone, as somebody does on the switch's page.
+func (fake *fakeHP1700) putIn(vlan int, ports ...int) {
+	if fake.members[vlan] == nil {
+		fake.vlans = append(fake.vlans, vlan)
+		sort.Ints(fake.vlans)
+		fake.members[vlan] = map[int]bool{}
+	}
+	for _, port := range ports {
+		for _, members := range fake.members {
+			delete(members, port)
+		}
+		fake.members[vlan][port], fake.pvid[port] = true, vlan
+	}
+}
+
+// David's field has the school's internet on ports 22 and 23, in a VLAN of their own that he made by hand. Whether
+// the field app was told about the internet or not, no mode change may join the school's network to the field's.
+func TestHP1700LeavesTheSchoolsInternetAlone(t *testing.T) {
+	for _, router := range []string{"", DefaultInternetRouter} {
+		t.Run("router "+router, func(t *testing.T) {
+			fake := newFakeHP1700()
+			fake.putIn(900, 22, 23)
+			driver := fakeHP1700Driver(t, fake)
+			driver.profile.Internet.Router = router
+			for _, mode := range []string{"fms", "normal", "fms-ds", "normal"} {
+				var lines []string
+				fake.posts = nil
+				assert.Nil(t, driver.Apply(t.Context(), mode, func(line string) { lines = append(lines, line) }))
+				log := strings.Join(lines, "\n")
+				assert.Contains(t, log, "checked over SNMP")
+				assert.Equal(t, router == "", strings.Contains(log, "Ports 22-23 are in VLAN 900, which Galaxia did "+
+					"not set up for them, and stay there."), log)
+				assert.Equal(t, map[int]bool{22: true, 23: true}, fake.members[900])
+				assert.False(t, fake.members[1][22] || fake.members[1][23], "joined to the field in %s", mode)
+				assert.Equal(t, []int{900, 900}, []int{fake.pvid[22], fake.pvid[23]})
+				// Not for a moment either: no form ticks them in another VLAN than the one it is for.
+				for _, post := range fake.posts {
+					if strings.Contains(post, "vlan_setup") {
+						assert.NotContains(t, post, "R25=R25", mode)
+						assert.NotContains(t, post, "R26=R26", mode)
+					}
+				}
+				// Every other port is set as before.
+				differences, err := driver.Verify(t.Context(), mode)
+				assert.Nil(t, err)
+				assert.Equal(t, "", differences)
+				assert.True(t, fake.members[1][24])
+				assert.Equal(t, mode != "normal", fake.members[10][1])
+			}
+			for _, step := range driver.ManualSteps(t.Context(), "fms") {
+				assert.False(t, strings.Contains(step, "tick ports 22"), step)
+			}
+		})
+	}
+}
+
+func TestHP1700StopsForAPortItWouldHaveToTake(t *testing.T) {
+	for name, web := range map[string]bool{"on its page": true, "its page does not let the app in": false} {
+		t.Run(name, func(t *testing.T) {
+			fake := newFakeHP1700()
+			fake.putIn(77, 9)
+			if !web {
+				fake.password = "secret"
+			}
+			driver := fakeHP1700Driver(t, fake)
+			err := driver.Apply(t.Context(), "fms", func(string) {})
+			assert.ErrorIs(t, err, errPortsTaken)
+			assert.ErrorContains(t, err, "port 9 (the field devices' Wi-Fi) is in VLAN 77, which Galaxia did not set up")
+			assert.Equal(t, []int{1, 77}, fake.vlans, "nothing was changed")
+			assert.True(t, fake.members[77][9])
+			assert.Equal(t, 1, fake.pvid[1])
+		})
+	}
+	// A port the Network tab gives to the internet, before the internet is set up, is not taken out of it either.
+	fake := newFakeHP1700()
+	fake.putIn(900, 22, 23)
+	driver := fakeHP1700Driver(t, fake)
+	driver.profile.Network.Ports = map[int]*PortAccess{22: {Network: NetworkField}}
+	assert.ErrorContains(t, driver.Apply(t.Context(), "normal", func(string) {}), "port 22 (set on the Network tab)")
+	assert.True(t, fake.members[900][22])
+}
+
+// The other switches are only sent the ports that the field uses.
+func TestCommandLineSwitchLeavesOtherPortsAlone(t *testing.T) {
+	profile := DefaultProfile()
+	for _, mode := range profile.ModeIds() {
+		for _, command := range ProCurveCommands(profile, mode) {
+			assert.NotContains(t, command, "22")
+			assert.NotContains(t, command, "23")
+			assert.NotContains(t, command, "-24")
+			assert.NotContains(t, command, "900")
+		}
+	}
 }

@@ -47,6 +47,7 @@ func TestAutomationPages(t *testing.T) {
 	web, _ := setupAutomationWeb(t)
 	assert.Contains(t, web.getHttpResponse("/setup/automation").Body.String(), "Add automation")
 	assert.Contains(t, web.getHttpResponse("/field_control").Body.String(), "Stop moving parts")
+	assert.Contains(t, web.getHttpResponse("/field_control").Body.String(), "Held off by the FMS")
 	assert.Contains(t, web.getHttpResponse("/match_play").Body.String(), "fieldNotes")
 
 	code, answer := web.postJson(t, "/setup/automation/templates/flash-on-score",
@@ -143,6 +144,9 @@ checks: [{ id: gate, name: Gate, that: "inputs['box'].gate == 1", say: "the gate
 	assert.Equal(t, 1.0, *box.Output("lamp").V)
 	call(200, "POST", "/api/v1/field_control/outputs", `{"off":true}`)
 	assert.Nil(t, box.Output("lamp"))
+	held := call(200, "GET", "/api/v1/automations", "")
+	assert.Contains(t, held, `"reason":"all outputs are switched off"`)
+	assert.Contains(t, held, `"deviceName":"Box"`)
 	call(200, "POST", "/api/v1/field_control/outputs", `{"off":false}`)
 	call(400, "POST", "/api/v1/field_control/outputs", "{}")
 	call(200, "POST", "/api/v1/automations/lamp/end", "")

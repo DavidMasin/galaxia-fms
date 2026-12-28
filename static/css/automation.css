@@ -51,6 +51,7 @@
 .btn-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn-hold.holding { outline: 3px solid var(--bs-warning); }
 .field-control .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.4rem 0; }
+.field-control .held { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.4rem 0; }
 .automation .script-time { width: 6rem; }
 /* Apart from the others, so that nobody takes it for one of them. */
 .touch-grid .outputs-off { grid-column-end: -1; }

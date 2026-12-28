@@ -1,8 +1,11 @@
 """python3 field_test.py <folder with galaxia-fms and galaxia-field>: the simulated field works and its link can fail."""
 
 import json
+import shutil
 import ssl
+import subprocess
 import sys
+import threading
 import time
 import unittest
 import urllib.error
@@ -135,6 +138,39 @@ class FieldTest(unittest.TestCase):
         finally:
             self.field.give_address_to(None)
         self.assertEqual(len(self.ask()), 10)
+
+    def test_an_old_galaxia_has_no_https_and_no_accounts(self):
+        old = field.OldGalaxia()
+        self.addCleanup(old.server_close)
+        self.addCleanup(old.shutdown)
+        self.field.give_address_to(old, has_certificate=False)
+        try:
+            with urllib.request.urlopen(self.field.address + "/api/v1/auth", timeout=5) as answer:
+                self.assertEqual(json.load(answer), {"required": False})
+            with self.assertRaises(urllib.error.HTTPError) as answer:
+                urllib.request.urlopen(self.field.address + "/api/v1/field", timeout=5)
+            self.assertEqual(answer.exception.code, 404)
+            answer.exception.close()
+        finally:
+            self.field.give_address_to(None)
+
+    def test_starts_again_as_the_same_field(self):
+        before = self.field.api("GET", "/api/v1/field")[1]["id"]
+        self.field.restart_fms()
+        self.assertEqual(self.field.api("GET", "/api/v1/field")[1]["id"], before)
+        self.assertEqual(len(self.ask()), 10)
+
+    @unittest.skipUnless(shutil.which("dns-sd"), "Only a Mac has dns-sd.")
+    def test_is_announced(self):
+        with self.field.announced():
+            looking = subprocess.Popen(["dns-sd", "-B", "_galaxia-fms._tcp", "local"], stdout=subprocess.PIPE, text=True)
+            timer = threading.Timer(10, looking.kill)
+            timer.start()
+            seen = any("Practice field" in line for line in looking.stdout)
+            timer.cancel()
+            looking.kill()
+            looking.communicate()
+        self.assertTrue(seen)
 
 
 if __name__ == "__main__":

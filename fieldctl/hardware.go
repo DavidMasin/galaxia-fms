@@ -23,6 +23,11 @@ type Hardware interface {
 	// AdapterAddresses lists the IPv4 addresses with masks ("10.0.100.5/24") on the named network adapter.
 	AdapterAddresses(adapter string) ([]string, error)
 	Adapters() []string
+	// What is wrong with the field (problems.go): the adapters with whether their cable is in, the first of the
+	// addresses a ProCurve 1700 answers at ("" for none), and the field name of a field app at host. They only read.
+	AdapterStates() []AdapterState
+	FindSwitch(ctx context.Context, addresses []string) string
+	FieldAppAt(ctx context.Context, host string) (fieldName string, found bool)
 	SetAddress(ctx context.Context, adapter string, address AddressMode) error
 	FmsRunning(ctx context.Context) bool
 	StartFms(ctx context.Context) error
@@ -224,6 +229,9 @@ func isGalaxiaAnswer(response *http.Response) bool {
 func (real *RealHardware) StartFms(ctx context.Context) error {
 	galaxia, other := probeFms(ctx, real.Profile.Fms.Url)
 	if galaxia {
+		if folder := real.Profile.StrangeFms(); folder != "" {
+			return strangeFmsError(folder)
+		}
 		return nil
 	}
 	if other {

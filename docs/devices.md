@@ -790,7 +790,16 @@ A moving part is kept still:
 - while the field is marked safe to enter;
 - after its longest time without a break (`max_on_ms`, 10 seconds if nobody says otherwise), until it is let go of;
 - during its rest between two movements (`min_off_ms`), and while a part it must never move together with is moving;
+- while the A-stop of the station its device stands at is pressed (its place, or the manifest's `place`);
 - when its device drops out. It does not start by itself when the device comes back.
+
+What was asked for while the device was away, the field was marked safe or the A-stop was pressed is not done later: it
+has to be asked anew. A person holding the button, or starting a match, asks anew. This holds for a servo too: it does
+not travel because a stop is lifted.
+
+After a start of the FMS or a change of the field profile, no `digital`, `relay` or `pwm` output is switched on until the
+FMS has read which of them people marked as moving parts. This takes a moment. If it cannot be read, they stay off and
+the Automation page says so.
 
 The stops reach the guard from the arena's loop, in the same pass that handles the stop. They do not depend on the
 automations.
@@ -800,11 +809,18 @@ On the wire:
 | Where | Field | Meaning |
 |-------|-------|---------|
 | Manifest, output channel | `moving` | It moves something, **and the device obeys `ttl`**. Do not set it otherwise. |
-| Manifest, output channel | `max_on_ms`, `min_off_ms` | Optional: what the maker allows. |
+| Manifest, output channel | `max_on_ms`, `min_off_ms` | Optional: what the maker allows. Also for an output that moves nothing, such as a horn. |
+| Manifest, output channel | `offline` | `"keep"`: the device leaves the output as it is without the FMS (a servo). Otherwise it turns it off. |
 | Command | `ttl` | Milliseconds after which the device turns the output off by itself unless it hears the command again. |
+| Command | `since` | When this movement began, UTC milliseconds: the same in every repeat, another one when it is asked anew. |
+| Status | `stopped` | `{"gate": 1794510000000}`: a movement (its `since`) the device ended by itself while the FMS goes on asking for it. |
 
 - While a part moves, the FMS repeats its command every 250 ms with `"ttl":1000`. An FMS that stops, a sleeping PC, a
   lost Wi-Fi or a pulled cable therefore stops the motor within a second.
+- It does not start again when the silence ends, however short it was: the device ignores repeats of a movement (`since`)
+  that it ended by itself, and says so in its status (`stopped`), and the FMS then keeps the part still until it is asked
+  anew. An FMS that was held up itself for a second does the same. A device whose program does not know `since` yet starts
+  the part again if the silence was too short for the FMS to notice that the device was away.
 - A command that moves something is never retained, and never sent to a device because it connects. A board must start
   with its moving outputs off.
 - Turning a part off clears the output (an empty message).
@@ -815,6 +831,14 @@ On the wire:
   only while a person holds its button, never for a binding or an automation. The pages say so.
 - A moving part is not tested by hand on the Devices page: it moves while its button is held (`HoldMoving`, repeated by
   the page; 0.7 seconds of silence stop it).
+
+**A horn** or another output that moves nothing but must not stay on says `max_on_ms` and `min_off_ms`. The FMS keeps them
+as well as the device: it turns the output off, and it goes on again only when it is asked anew. Such a command is not
+retained, so that the horn does not sound again because its board restarted.
+
+**Closing the FMS**, in its window or from the field app, first switches every output off, for the boards whose own
+program would keep the last command. A crash, a sleeping PC or a lost Wi-Fi cannot do that: see the SDKs for what a board
+does by itself.
 
 **All outputs off** (`Manager.SetOutputsOff`) switches every output of every device off until it is lifted. Stops are
 inputs and go on working.

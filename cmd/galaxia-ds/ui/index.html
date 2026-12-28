@@ -21,7 +21,10 @@
 </header>
 
 <main>
+  <div id="versions"></div>
   <div class="notice hidden" id="message"></div>
+  <!-- Everything between this computer and the robot, and the first thing to put right. -->
+  <section class="card ready-card hidden" id="ready" aria-live="polite"></section>
   <div class="grid">
     <!-- The field: its mode, and switching it from here. -->
     <section class="card field-card" id="field-card">
@@ -92,6 +95,10 @@
 <div class="toast hidden" id="toast"></div>
 <script src="update.js"></script>
 <script src="app.js"></script>
-<script>updateCard.show(document.getElementById("update"));</script>
+<script src="ready.js"></script>
+<script>
+updateCard.show(document.getElementById("update"));
+updateCard.watch(document.getElementById("versions"), () => document.getElementById("update").scrollIntoView({ behavior: "smooth" }));
+</script>
 </body>
 </html>

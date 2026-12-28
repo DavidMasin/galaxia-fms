@@ -17,16 +17,22 @@ import (
 
 // Older is a folder with settings or data of a Galaxia that was copied by hand.
 type Older struct {
-	Folder  string    `json:"folder"`
-	Holds   []string  `json:"holds"`
-	Changed time.Time `json:"changed"`
-	InUse   bool      `json:"inUse"` // A program runs from there now.
+	Folder string    `json:"folder"`
+	Holds  []string  `json:"holds"`
+	Used   time.Time `json:"used"`  // When a program last wrote there.
+	InUse  bool      `json:"inUse"` // A program runs from there now.
 }
 
 // telling are the files a folder is known by, for each kind of computer.
 var telling = map[update.Kind][]string{
 	update.FieldPc:         {"event.db", "galaxia-field.yaml"},
 	update.DriverStationPc: {"galaxia-ds.yaml"},
+}
+
+// usedFiles are written each time a program runs there.
+var usedFiles = map[update.Kind][]string{
+	update.FieldPc:         {"galaxia-field.log", "galaxia-fms.log"},
+	update.DriverStationPc: {"galaxia-ds.log"},
 }
 
 // lookFor is how long to look for older copies, and how deep.
@@ -37,7 +43,7 @@ const (
 
 // findOlder looks for settings and data in the usual places, the newest first.
 func (job *Job) findOlder() []Older {
-	inUse := runningFolders()
+	inUse := update.RunningFolders()
 	roots := append([]string{}, inUse...)
 	if exe, err := os.Executable(); err == nil {
 		roots = append(roots, filepath.Dir(exe))
@@ -80,7 +86,7 @@ func (job *Job) findOlder() []Older {
 		if list[i].InUse != list[j].InUse {
 			return list[i].InUse
 		}
-		return list[i].Changed.After(list[j].Changed)
+		return list[i].Used.After(list[j].Used)
 	})
 	return list
 }
@@ -95,13 +101,16 @@ func look(folder string, kind update.Kind) *Older {
 	for _, name := range telling[kind] {
 		if info, err := os.Stat(filepath.Join(folder, name)); err == nil && info.Mode().IsRegular() {
 			older.Holds = append(older.Holds, name)
-			if info.ModTime().After(older.Changed) {
-				older.Changed = info.ModTime()
-			}
 		}
 	}
 	if len(older.Holds) == 0 {
 		return nil
+	}
+	// Settings can stay the same for weeks. The logs tell which of several copies is the one that is used.
+	for _, name := range append(telling[kind], usedFiles[kind]...) {
+		if info, err := os.Stat(filepath.Join(folder, name)); err == nil && info.ModTime().After(older.Used) {
+			older.Used = info.ModTime()
+		}
 	}
 	return &older
 }

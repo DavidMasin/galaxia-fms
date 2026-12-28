@@ -22,11 +22,13 @@ type limits struct {
 	spends           bool // Whether the end of the time that runs uses up the longest time on.
 	offAt            int64
 	onSince, offFrom int64
+	movement, ended  int64 // The FMS's movement (the command's "since"), and the last one that ran out of time.
+	refused          bool  // The FMS goes on asking for the movement that ended.
 }
 
-// ask takes a command to be on or off, with the time it is good for (0: until the next one), and returns whether the
-// output is to be on.
-func (l *limits) ask(on bool, ttl, now int64) bool {
+// ask takes a command to be on or off, with the time it is good for (0: until the next one) and the movement it belongs
+// to (0: not said), and returns whether the output is to be on.
+func (l *limits) ask(on bool, ttl, movement, now int64) bool {
 	if !on {
 		if l.on {
 			l.offFrom, l.unrested = now, true
@@ -40,6 +42,11 @@ func (l *limits) ask(on bool, ttl, now int64) bool {
 	if l.spent {
 		return false // Used up its time: the FMS has to switch it off once first.
 	}
+	if movement != 0 && movement == l.ended {
+		l.refused = true
+		return false // Repeated after a silence: nobody asked anew.
+	}
+	l.movement = movement
 	if !l.on {
 		if l.unrested && l.minOff > 0 && now-l.offFrom < l.minOff {
 			return false
@@ -63,6 +70,9 @@ func (l *limits) cut(now int64) bool {
 		return false
 	}
 	l.armed, l.on, l.unrested, l.offFrom, l.spent = false, false, true, now, l.spends
+	if !l.spends {
+		l.ended, l.refused = l.movement, false
+	}
 	return true
 }
 
@@ -156,7 +166,7 @@ func (o *output) apply(message command, now int64) {
 			level = 1
 		}
 		ttl := int64(min(max(number(message["ttl"]), 0), 3600000))
-		if !o.limit.ask(level > 0 && (o.allowed == nil || o.allowed()), ttl, now) {
+		if !o.limit.ask(level > 0 && (o.allowed == nil || o.allowed()), ttl, int64(number(message["since"])), now) {
 			level = 0
 		}
 		o.level, o.pin = level, level
@@ -181,7 +191,7 @@ func (o *output) settle(now int64) {
 	stop := o.level > 0 && (o.held || o.allowed != nil && !o.allowed())
 	o.held = false
 	if stop {
-		o.limit.ask(false, 0, now)
+		o.limit.ask(false, 0, 0, now)
 	}
 	if o.limit.cut(now) || stop {
 		o.level, o.pin = 0, 0

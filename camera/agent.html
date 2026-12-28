@@ -39,6 +39,15 @@
   #message { position: sticky; top: 0; background: var(--panel-2); border: 1px solid var(--red); color: var(--text); padding: 10px 14px; border-radius: 6px;
     margin-bottom: 16px; }
   [hidden] { display: none !important; }
+  #next { margin: 20px 0 0; padding: 18px 20px 6px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-l); }
+  #next h2 { margin: 0 0 6px; font-size: 20px; }
+  #next.good { border-color: var(--green); } #next.bad { border-color: var(--red); }
+  #next .code { display: block; margin: 0 0 12px; font-size: 34px; font-weight: 700; letter-spacing: .06em; line-height: 1.2; }
+  #steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+  #steps li { display: flex; align-items: center; }
+  #steps li::before { content: ""; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--muted); }
+  #steps .done::before { background: var(--green); border-color: var(--green); }
+  #steps .now { color: var(--text); font-weight: 500; } #steps .now::before { border-color: var(--amber); }
   @media (max-width: 560px) { .camera { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -47,12 +56,20 @@
   <div id="message" role="alert" hidden></div>
   <h1>Cameras on this computer</h1>
   <p class="quiet" id="summary">Looking...</p>
+  <section id="next" aria-live="polite" hidden>
+    <ul id="steps"></ul>
+    <h2 id="next-title"></h2>
+    <p id="next-text"></p>
+    <output class="code" id="next-code" hidden></output>
+    <p id="next-actions" class="row"></p>
+  </section>
 
   <h2>Cameras</h2>
-  <p id="choose" hidden>Choose the cameras that should show the field. Press a black picture to see what a camera sees.</p>
+  <p id="choose" hidden>Tick the cameras that look at the field. Press a black picture to see what a camera sees.</p>
   <div id="cameras"></div>
   <p id="none" class="quiet">No camera is plugged in. Plug one in and it shows up here.</p>
-  <p id="ready" hidden><button class="button main" id="use">Use the chosen cameras</button></p>
+  <p id="ready" hidden><button class="button main" id="use">Use the chosen cameras</button>
+    <button class="button" id="use-none" hidden>Use no camera of this computer</button></p>
   <label class="check" id="plugged"><input type="checkbox" id="add-plugged">
     <span>Use a camera as soon as it is plugged in here</span></label>
   <details id="find">
@@ -89,15 +106,11 @@
 
   <h2>Where the pictures go</h2>
   <p id="target"></p>
-  <p id="waiting" hidden><b>One step is left.</b> On the driver station PC, open the cameras page and press <b>Let it in</b>.
-    This computer's code there is <b class="code"></b>.</p>
-  <p id="code" class="quiet" hidden>This computer's code, if the driver station PC asks: <span class="code"></span></p>
+  <p id="code" class="quiet" hidden>This computer's code, if the driver station PC asks: <span id="own-code"></span></p>
   <div id="found" class="row"></div>
   <label class="check"><input type="checkbox" id="receive">
     <span>This is the driver station PC, which gets the pictures of all cameras. Windows asks for
       permission once; if nothing seems to happen, look at the taskbar.</span></label>
-  <p id="closed" hidden>Windows' firewall keeps out the cameras of other computers.
-    <button class="button main" id="open">Let them in</button></p>
   <details><summary>Send to a fixed address instead</summary>
     <form class="row" id="fixed" style="margin-top:8px">
       <input type="text" class="wide" id="to" aria-label="Fixed address" placeholder="Empty: find it">
@@ -117,6 +130,10 @@ const words = {live: "Sending", starting: "Starting", unplugged: "Not plugged in
   error: "Not working"};
 const cards = new Map();
 const chosen = new Map(); // What is ticked before the first set-up.
+// A laptop's own camera looks at who sits there: it is neither ticked nor turned on without being asked. Many are called
+// something like "HD Webcam", so on a laptop no camera at the computer itself is.
+const mayBeBuiltIn = (camera) => state.laptop && camera.kind === "usb" || /integrated|built-?in|internal|facetime|camera (front|rear)|\bir camera/i.test(camera.device);
+let looking = Promise.resolve(); // The first pictures come one after the other.
 let state = null, stopped = false;
 
 async function tell(what) {
@@ -166,7 +183,7 @@ function makeCard(name) {
     element("div", {className: "row"}, card.title, card.state), card.device, card.problem, card.ticked, card.buttons,
     card.form));
   card.view.onclick = () => look(card, name);
-  card.tick.onchange = () => chosen.set(name, card.tick.checked);
+  card.tick.onchange = () => { chosen.set(name, card.tick.checked); show(); };
   card.rename.onclick = () => { card.form.hidden = !card.form.hidden; if (!card.form.hidden) card.input.focus(); };
   card.form.onsubmit = async (event) => {
     event.preventDefault();
@@ -208,13 +225,19 @@ function show() {
     card.on = camera.on;
     card.title.textContent = camera.name;
     card.device.textContent = camera.device;
-    card.state.textContent = words[camera.state] || camera.state;
-    card.state.className = "state " + camera.state;
+    // It works, and what is missing is said once, at the top.
+    const waits = state.waiting && camera.on && camera.picture;
+    card.state.textContent = waits ? "Waits to be let in" : words[camera.state] || camera.state;
+    card.state.className = "state " + (waits ? "starting" : camera.state);
     card.state.hidden = !state.set_up;
-    card.problem.textContent = !camera.on ? "" : camera.problem || (camera.lock_problem ?
+    card.problem.textContent = !camera.on || waits ? "" : camera.problem || (camera.lock_problem ?
       "Its exposure and focus are not locked: " + camera.lock_problem + ". Unlock and lock them to try again." : "");
     card.ticked.hidden = state.set_up;
-    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on);
+    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on || !mayBeBuiltIn(camera));
+    if (!state.set_up && !card.shown && !mayBeBuiltIn(camera)) {
+      card.shown = true;
+      looking = looking.then(() => look(card, camera.name));
+    }
     card.tick.checked = chosen.get(camera.name);
     card.onOff.hidden = !state.set_up;
     card.locked = Boolean(camera.locked);
@@ -226,29 +249,27 @@ function show() {
   }
   $("none").hidden = names.size > 0;
   $("choose").hidden = $("ready").hidden = state.set_up || names.size === 0;
+  const ticked = state.cameras.filter((camera) => chosen.get(camera.name)).length;
+  $("use").disabled = !ticked;
+  $("use").textContent = ticked > 1 ? "Use these " + ticked + " cameras" : ticked ? "Use this camera" : "Tick a camera first";
+  $("use-none").hidden = !state.receive;
   $("plugged").hidden = !state.set_up;
   $("add-plugged").checked = state.add_plugged;
   $("receive").checked = state.receive;
   $("phone").hidden = !state.receive;
-  $("closed").hidden = !state.health.firewall_closed;
   $("pi").hidden = !state.can_make_cards;
   $("start").hidden = !state.can_autostart;
   $("autostart").checked = state.autostart;
   if (document.activeElement !== $("to")) $("to").value = (state.to || []).join(", ");
 
-  const sending = state.cameras.filter((camera) => camera.state === "live").length;
-  const used = state.cameras.filter((camera) => camera.on).length;
-  $("summary").textContent = !state.set_up && names.size ? "Not set up yet." :
-    used ? sending + " of " + used + " cameras in use " + (sending === 1 ? "is" : "are") + " sending." :
-    "No camera is in use.";
-  if (state.health.problem && !state.health.firewall_closed) $("summary").textContent += " " + state.health.problem;
+  $("summary").textContent = state.health.firewall_closed ? "" : state.health.problem || "";
+  showNext();
 
   const target = $("target"), there = state.reached ? "" : " It does not answer now; this keeps trying.";
   target.textContent = "";
   $("found").textContent = "";
-  $("waiting").hidden = !state.waiting;
   $("code").hidden = state.waiting || state.receive;
-  for (const code of document.querySelectorAll(".code")) code.textContent = state.code;
+  $("own-code").textContent = state.code;
   if (state.receive) {
     target.append("To this computer. ", element("a", {href: "http://localhost:8791", textContent: "See all cameras"}));
   } else if ((state.to || []).length) {
@@ -267,6 +288,67 @@ function show() {
   }
 }
 
+// The one thing to do now, and how far this computer is.
+function showNext() {
+  const cameras = state.cameras.filter((camera) => camera.on);
+  const wrong = cameras.filter((camera) => camera.state !== "live" && camera.state !== "starting");
+  const starting = cameras.some((camera) => camera.state === "starting"), needed = !state.receive;
+  // A camera that the driver station PC does not take yet says so itself, but that is a step of its own.
+  const link = state.receive || state.reached, admitted = link && !state.waiting;
+  const seeAll = {text: "See all cameras", address: "http://localhost:8791"};
+  const next = (() => {
+    if (state.receive && state.health.firewall_closed) return {now: 1, look: "bad", title: "Let the other computers' cameras in",
+      text: "Windows' firewall on this computer keeps them out. Windows asks for permission; say yes.",
+      action: {text: "Let them in", do: {receive: true}}};
+    const unasked = !state.set_up && state.laptop && state.cameras.some(mayBeBuiltIn);
+    const press = unasked ? " On a laptop none is turned on by itself: press a black picture to see what that camera sees." : "";
+    if (!state.set_up && state.cameras.length) return state.receive ?
+      {now: 0, title: "Does a camera of this computer look at the field?", text: "Tick it below. If none does, press Use no camera of this computer, under them." + press} :
+      {now: 0, title: "Choose the cameras", text: "Tick those below that look at the field, and press the button under them." + press};
+    if (!cameras.length && needed) return {now: 0, title: state.set_up && state.cameras.length ? "No camera is in use" : "Plug in a camera",
+      text: state.set_up && state.cameras.length ? "Press Use it on a camera below, or plug another one in." :
+        "It shows up below within a few seconds. If it does not, try another USB port."};
+    if (!link && !(state.to || []).length && state.off_field) return {now: 1, look: "bad", title: "Connect this computer to the field's network",
+      text: state.off_field};
+    if (!link) return state.receiver_at || (state.to || []).length ?
+      {now: 1, look: "bad", title: "The driver station PC does not answer", text: "Is it on, and on the field's network? The cameras start to send by themselves as soon as it answers."} :
+      {now: 1, title: "Looking for the driver station PC", text: "Turn it on and run start-receiver.bat there once. If it runs already, look whether its camera setup page asks to let the cameras in."};
+    if (state.waiting) return {now: 2, title: "Let this computer in", code: true,
+      text: "On the driver station PC, the cameras page asks about this computer. If it shows this same code there, press Let it in:"};
+    if (wrong.length) return {look: "bad", title: wrong.length === 1 ? wrong[0].name + " does not work" : wrong.length + " cameras do not work",
+      text: wrong.map((camera) => (wrong.length > 1 ? camera.name + ": " : "") + (camera.problem || words[camera.state] + ".")).join(" ")};
+    if (starting) return {title: "The cameras are starting", text: "That takes a few seconds."};
+    const later = !state.can_autostart ? "" : state.autostart ? " From now on this starts with the computer, and you can close this page." :
+      " Tick Start by itself below, so that this works after a restart too.";
+    return {look: "good", title: "Everything works", action: state.receive ? seeAll : null,
+      text: (cameras.length ? (cameras.length === 1 ? "Its camera is" : cameras.length === 2 ? "Both cameras are" : "All " + cameras.length + " cameras are") + " sending." :
+        "This computer gets the pictures of the other computers' cameras.") + later};
+  })();
+  const done = [cameras.length > 0 || state.receive && (state.set_up || !state.cameras.length), link && !(state.receive && state.health.firewall_closed), admitted];
+  const steps = state.receive ? ["Cameras of this computer", "Lets the others in"] : ["Cameras", "Driver station PC", "Let in"];
+  const shown = JSON.stringify([next, done, steps, state.code]);
+  if ($("next").dataset.shown === shown) return; // A button that is replaced all the time loses its click.
+  $("next").dataset.shown = shown;
+  $("next").hidden = false;
+  $("next").className = next.look || "";
+  $("steps").hidden = !next.look && next.now === undefined || next.look === "good";
+  $("steps").replaceChildren(...steps.map((text, i) => element("li", {textContent: text + (done[i] ? ", done" : ""),
+    className: done[i] ? "done" : i === next.now ? "now" : ""})));
+  $("next-title").textContent = next.title;
+  $("next-text").textContent = next.text;
+  $("next-code").hidden = !next.code;
+  $("next-code").textContent = state.code;
+  const action = next.action, button = action && (action.address ?
+    element("a", {className: "button", href: action.address, textContent: action.text}) :
+    element("button", {type: "button", className: "button main", textContent: action.text, onclick: async () => {
+      button.disabled = true;
+      await tell(action.do);
+      button.disabled = false;
+    }}));
+  $("next-actions").hidden = !action;
+  $("next-actions").replaceChildren(...(button ? [button] : []));
+}
+
 async function refresh() {
   const answer = await fetch("/state.json");
   state = await answer.json();
@@ -274,16 +356,12 @@ async function refresh() {
 }
 
 $("use").onclick = () => tell({set_up: Object.fromEntries(chosen)});
+$("use-none").onclick = () => tell({set_up: Object.fromEntries([...chosen.keys()].map((name) => [name, false]))});
 $("add-plugged").onchange = (event) => tell({add_plugged: event.target.checked});
 $("autostart").onchange = (event) => tell({autostart: event.target.checked});
 $("receive").onchange = async (event) => {
   event.target.disabled = true;
   await tell({receive: event.target.checked});
-  event.target.disabled = false;
-};
-$("open").onclick = async (event) => {
-  event.target.disabled = true;
-  await tell({receive: true});
   event.target.disabled = false;
 };
 $("network").onsubmit = async (event) => {

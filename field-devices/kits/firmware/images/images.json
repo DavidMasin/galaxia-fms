@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "sources": "c090a64264147329c000c3503bdbf97d01180e59fb4e7b2b0775441784d7281a",
+  "version": "1.0.1",
+  "sources": "1b80840df85a314ca0bc352faacb9872f7801092fc00a0a0c0e9fcbceb9ed5a8",
   "files": [
     {
       "name": "bootloader.bin",
@@ -23,8 +23,8 @@
     {
       "name": "firmware.bin",
       "offset": 65536,
-      "size": 1352752,
-      "sha256": "371f93e89033e5b03e2bdaa4400b8eea67912bff6ea042f796dbaf0321e517c2"
+      "size": 1353840,
+      "sha256": "52237186a88f1bf7f4454ec23a441bb5eb617e6febd38e6ed845e61f326a85c3"
     }
   ]
 }

@@ -17,6 +17,7 @@
 <p id="message" role="alert" hidden></p>
 
 <section id="start" hidden>
+  <p id="start-step"></p>
   <h2 id="start-heading"></h2>
   <p id="start-text"></p>
   <button id="start-button" class="main"></button>
@@ -39,7 +40,7 @@
 
   <div id="side">
     <section>
-      <h2>Stream</h2>
+      <h2 id="verdict" role="status">Stream</h2>
       <ul id="checks" class="checks"></ul>
       <div id="health" hidden></div>
       <div class="row">
@@ -105,7 +106,7 @@
       <label>FMS address <input data-setting="fms.address" placeholder="As the cameras have it"></label>
     </details>
 
-    <details>
+    <details id="picture-panel">
       <summary>Picture, sound and timing</summary>
       <label>Quality
         <select data-setting="quality"><option value="low">720p, 2.5 Mbit/s, for a slow connection</option><option value="720p">720p, 4 Mbit/s</option><option value="1080p">1080p, 6 Mbit/s</option></select></label>

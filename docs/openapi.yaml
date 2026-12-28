@@ -2955,7 +2955,9 @@ paths:
       summary: Run a match
       description: >
         Match Play's commands: load, start, abort, commit, discard, bypass, teams, timeout, timeout_text,
-        signal_volunteers, signal_reset, clear_faults, show_result, audience_display, station_display and test_name.
+        signal_volunteers, signal_reset, clear_faults, show_result, audience_display, station_display, test_name,
+        bypass_empty (the stations without a team), same_teams (another match with the teams of the last test or
+        practice match) and commit_again (commit, then same_teams).
       parameters:
         - {name: command, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -2966,9 +2968,10 @@ paths:
               properties:
                 data:
                   description: >
-                    What the command needs: {"MatchId": 12} for load and show_result (0 is the test match),
+                    What the command needs: {"MatchId": 12} for load and show_result (0 is the test match; load is
+                    refused with 409 while a finished match is not committed, unless "DiscardResult" is true),
                     {"MuteMatchSounds": false} for start, a station for bypass, {"Red1": 5987, ..., "Blue3": 0} for
-                    teams, {"DurationSec": 480, "Description": "..."} for timeout, and a mode for the displays.
+                    teams (with "AddTeams": true, teams missing from the team list are added to it), {"DurationSec": 480, "Description": "..."} for timeout, and a mode for the displays.
                 onMatch:
                   type: integer
                   description: Refuse the command if this match is not the one on the field any more
@@ -3836,6 +3839,18 @@ components:
               held: {type: boolean}
               blocked: {type: string, description: Why it is kept still although something asks it to move}
               noTimeout: {type: boolean, description: "Its board does not turn it off by itself, so only a person moves it"}
+        heldOutputs:
+          type: array
+          description: The outputs that something asks to be on and that the FMS keeps off or still. An older FMS does not say
+          items:
+            type: object
+            required: [device, deviceName, channel, name, reason]
+            properties:
+              device: {type: string}
+              deviceName: {type: string}
+              channel: {type: string}
+              name: {type: string}
+              reason: {type: string, description: In words}
         automations:
           type: array
           items:

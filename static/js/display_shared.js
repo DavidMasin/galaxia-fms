@@ -631,7 +631,7 @@
             (team ? team.YellowCard : false);
           // A game with smaller alliances leaves the last places on each side empty.
           const unused = position > allianceSize;
-          $(`#${side}Team${position}`).text(teamId).attr("data-yellow-card", yellowCard === true)
+          $(`#${side}Team${position}`).text(teamId || "").attr("data-yellow-card", yellowCard === true)
             .attr("data-unused", unused);
           $(`#${side}Team${position}Avatar`).attr("src", DisplayShared.getAvatarUrl(teamId))
             .attr("data-unused", unused);

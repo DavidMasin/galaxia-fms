@@ -18,7 +18,7 @@
     </div>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="field">Field</button>
+    <button class="tab active" data-tab="field">Field <span class="tab-count hidden" id="tab-problems"></span></button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
     <button class="tab" data-tab="access">Access</button>
@@ -33,12 +33,16 @@
 <main>
   <!-- Field: the mode, the switch between modes, and what each part of the field is doing. -->
   <section class="page active" id="page-field">
+    <div id="versions"></div>
     <div class="sim-banner hidden" id="sim-banner">Simulated field: nothing real is touched. Start without <code>-simulate</code> to drive the real field.</div>
     <div class="hero">
       <div class="hero-label">The field is in</div>
       <div class="hero-mode" id="hero-mode">…</div>
       <div class="hero-desc" id="hero-desc"></div>
     </div>
+
+    <!-- What is wrong now, and what to do about it. -->
+    <div class="problems hidden" id="problems" aria-live="polite"></div>
 
     <div class="modes" id="modes"></div>
 
@@ -251,8 +255,10 @@
 <script src="qrcode.js"></script>
 <script src="icons.js"></script>
 <script src="update.js"></script>
+<script>updateCard.watch(document.getElementById("versions"), () => document.querySelector("[data-tab=setup]").click());</script>
 <script src="app.js"></script>
 <script src="computers.js"></script>
+<script src="problems.js"></script>
 <script src="network.js"></script>
 <script src="access.js"></script>
 <script src="stations.js"></script>

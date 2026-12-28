@@ -1,0 +1,43 @@
+/* The handbook: one column of text that is easy to read, with its pictures and tables. */
+
+.handbook {
+  max-width: 860px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+.handbook h2 {
+  margin: 48px 0 var(--gx-s4);
+  padding-top: var(--gx-s4);
+  border-top: 1px solid var(--gx-line);
+}
+.handbook h3 {
+  margin: 32px 0 var(--gx-s4);
+}
+.handbook li {
+  margin-bottom: 6px;
+}
+.handbook img {
+  display: block;
+  max-width: 100%;
+  margin: var(--gx-s4) 0;
+  border: 1px solid var(--gx-line);
+  border-radius: 8px;
+}
+.handbook table {
+  display: block;
+  max-width: 100%;
+  margin-bottom: var(--gx-s4);
+  overflow-x: auto;
+}
+.handbook th,
+.handbook td {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--gx-line);
+  text-align: left;
+  vertical-align: top;
+}
+@media print {
+  .topbar {
+    display: none;
+  }
+}

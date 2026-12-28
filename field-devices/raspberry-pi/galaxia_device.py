@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import secrets
+import signal
 import socket
 import sys
 from pathlib import Path
@@ -96,7 +97,13 @@ def main():
     dev.on_identify(lambda: log.info("Identify: this is %s.", ident))
     log.info("Galaxia field device %s, connecting to the FMS at %s.", ident, FMS_ADDRESS)
     dev.connect(FMS_ADDRESS, token())
-    dev.run_forever()
+    # The system stops this with a signal that ends Python on the spot, with the pins left as they are. As an ordinary
+    # exit, everything is switched off first.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        dev.run_forever()
+    finally:
+        dev.disconnect()
 
 
 if __name__ == "__main__":

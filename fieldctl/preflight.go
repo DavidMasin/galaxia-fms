@@ -223,6 +223,10 @@ func (controller *Controller) checkAdapter(mode *ModeConfig) *Check {
 func (controller *Controller) checkFmsProgram(ctx context.Context) *Check {
 	check := &Check{Id: "fms", Title: "Galaxia FMS"}
 	if controller.Hardware.FmsRunning(ctx) {
+		if folder := controller.Profile.StrangeFms(); folder != "" && !controller.Simulated {
+			check.State, check.Detail = CheckFail, capitalize(strangeFmsError(folder).Error())+"."
+			return check
+		}
 		check.State, check.Detail = CheckOk, "Running at "+controller.Profile.Fms.Url
 		return check
 	}

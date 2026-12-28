@@ -22,11 +22,12 @@ All computers have to be on the field's network (`10.0.100.x`).
 
    ![The camera setup page with two cameras to choose from](images/choose.jpg)
 
-   Press a black picture to see what that camera sees, tick the cameras to use, and press **Use the chosen cameras**.
-   "To GALAXIA" says that the driver station PC was found.
+   The box at the top always says the one thing to do next. The cameras show what they see and are ticked already; take the tick
+   away from one that should not be used, and press the button under them. On a laptop none is ticked or turned on by
+   itself, as one of them looks at who sits there: press a black picture to see what that camera sees.
 4. On the driver station PC, the cameras page <http://localhost:8791> now says that this computer wants to send pictures.
-   Compare the code with the one on the camera computer and press **Let it in**. That is needed once for each computer.
-5. A few seconds later both say "Sending", and the cameras show on the driver station PC.
+   Compare the code with the large one on the camera computer and press **Let it in**. That is needed once for each computer.
+5. A few seconds later the camera computer says **Everything works**, and the cameras show on the driver station PC.
 
    ![Both cameras are sending](images/sending.jpg)
 
@@ -182,7 +183,7 @@ So only the field's own devices belong on that network, and **a robot that follo
 program runs.
 
 - **Cameras.** All of them, each as large as fits. Click one, or press its number, to make it large; there the mouse
-  wheel zooms and dragging moves around. A camera that is off says since when. *0.3 s late* is the time from the picture being taken
+  wheel zooms and dragging moves around. A camera that is off says since when, and why. The numbers of a camera show while the mouse is on it. *0.3 s late* is the time from the picture being taken
   to the screen, without what the camera itself needs.
   *Settings* on a camera gives it a name and a place in the order, turns it off, starts it again or locks its exposure and focus; *Add a camera* adds one
   from the network. *Has it moved?* on a camera means that its measured place may be wrong now: *Compare* shows what it
@@ -256,7 +257,8 @@ Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** f
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
 of the read-only role in it (Setup, Accounts) and give it with `-fms-token`. These options go after
-`receive`.
+`receive`. The live stream program on the same computer gets the match's events through this program then, and never the
+token.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was
 recorded. It is told names and times only. The videos can be seen only on the driver station PC, also when others may

@@ -125,6 +125,20 @@ main {
 #commit:disabled {
   opacity: 0.35;
 }
+#uncommit {
+  min-height: 56px;
+  font-size: 1.1rem;
+  color: var(--gx-text);
+  background-color: var(--gx-panel-2);
+  border: 2px solid var(--gx-amber);
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+#commitHint {
+  min-height: 3em;
+  margin: 0;
+  color: var(--gx-muted);
+}
 
 /* A tablet held upright has no room beside the controls, so the list of changes and the commit button go below. */
 @media (orientation: portrait), (max-width: 800px) {

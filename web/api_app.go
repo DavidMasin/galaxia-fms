@@ -136,6 +136,7 @@ var appMatchCommands = map[string]string{
 	"timeout_text": "setTimeoutDisplay", "signal_volunteers": "signalVolunteers", "signal_reset": "signalReset",
 	"clear_faults": "clearDeviceFaults", "show_result": "showResult", "audience_display": "setAudienceDisplay",
 	"station_display": "setAllianceStationDisplay", "test_name": "setTestMatchName",
+	"bypass_empty": "bypassEmptyStations", "same_teams": "loadSameTeams", "commit_again": "commitAndPlayAgain",
 }
 
 // appDisplayCommands are the match commands that only change what the displays show.

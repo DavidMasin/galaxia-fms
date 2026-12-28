@@ -129,12 +129,13 @@ func (web *Web) scoringPanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	defer closeWebsocket(ws)
 	web.withArena(ws, func() {
 		web.arena.ScoringPanelRegistry.RegisterPanel(position, ws)
-		web.arena.ScoringStatusNotifier.Notify()
 
 		// Instruct panel to clear any local state in case this is a reconnect, and then tell it what has been scored
 		// so far so that it can offer to undo it.
 		writeWebsocketMessage(ws, "resetLocalState", nil)
+		web.resumePanel(r, position, ws)
 		web.writeScoreChangeHistory(ws)
+		web.arena.ScoringStatusNotifier.Notify()
 	})
 	defer web.arena.Do(func() {
 		web.arena.ScoringPanelRegistry.UnregisterPanel(position, ws)
@@ -164,6 +165,9 @@ func (web *Web) scoringPanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		}
 
 		web.withArena(ws, func() {
+			if !web.arena.ScoringPanelRegistry.IsRegistered(position, ws) || !web.takePress(ws, data) {
+				return
+			}
 			switch command {
 			case "commitMatch":
 				if web.arena.MatchState != field.PostMatch {
@@ -172,6 +176,14 @@ func (web *Web) scoringPanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					return
 				}
 				web.arena.ScoringPanelRegistry.SetScoreCommitted(position, ws)
+				web.arena.ScoringStatusNotifier.Notify()
+			case "uncommitMatch":
+				// Pressed too early: the panel can score again until the match is committed for good.
+				if web.arena.MatchState != field.PostMatch {
+					writeWebsocketError(ws, "The match has been committed already.")
+					return
+				}
+				web.arena.ScoringPanelRegistry.ClearScoreCommitted(position, ws)
 				web.arena.ScoringStatusNotifier.Notify()
 			case "score", "undo":
 				if err = web.handleScoreCommand(command, data, source); err != nil {

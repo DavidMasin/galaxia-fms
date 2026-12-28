@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -351,8 +354,8 @@ func (recorder *Recorder) broken(writing *writing, err error) {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 	writing.ended = true
-	writing.camera.Problem = err.Error()
-	recorder.fail("Could not record " + writing.camera.Name + ": " + err.Error())
+	writing.camera.Problem = plainDisk(err)
+	recorder.fail("Could not record " + writing.camera.Name + ": " + plainDisk(err))
 }
 
 // taken is when the camera took the first picture of a piece that came at a moment. The marks in a recording are about
@@ -386,6 +389,20 @@ func (recorder *Recorder) end(session *session, name string) {
 	})
 }
 
+// plainDisk says in plain words what kept something from being written or deleted. What it does not know it leaves as it is.
+func plainDisk(err error) string {
+	const windowsDiskFull, windowsInUse = syscall.Errno(112), syscall.Errno(32)
+	switch onWindows := runtime.GOOS == "windows"; {
+	case errors.Is(err, syscall.ENOSPC), onWindows && errors.Is(err, windowsDiskFull):
+		return "the disk is full. Make room on it."
+	case onWindows && errors.Is(err, windowsInUse):
+		return "another program has the file open. Close the video there."
+	case errors.Is(err, fs.ErrPermission):
+		return "this computer does not let the camera program write in the recordings' folder."
+	}
+	return err.Error()
+}
+
 func (recorder *Recorder) fail(problem string) {
 	if recorder.problem != problem {
 		log.Print(problem)
@@ -416,7 +433,7 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 	folder := filepath.Join(recorder.folder, id)
 	if err := os.Mkdir(folder, 0o755); err != nil {
 		if !errors.Is(err, os.ErrExist) {
-			recorder.fail("Could not record: " + err.Error())
+			recorder.fail("Could not record: " + plainDisk(err))
 		}
 		return nil, err
 	}
@@ -535,7 +552,7 @@ func (recorder *Recorder) save(recording *Recording) {
 	recorder.disk.add(func() {
 		if err := replaceFile(path, data); err != nil && !errors.Is(err, os.ErrNotExist) {
 			recorder.mutex.Lock()
-			recorder.fail("Could not write about the recording: " + err.Error())
+			recorder.fail("Could not write about the recording: " + plainDisk(err))
 			recorder.mutex.Unlock()
 		}
 	})
@@ -592,7 +609,7 @@ func (recorder *Recorder) checkDisk() {
 	for _, recording := range old {
 		if err := recorder.removeFiles(recording); err != nil {
 			recorder.mutex.Lock()
-			recorder.fail("Could not delete an old recording: " + err.Error())
+			recorder.fail("Could not delete an old recording: " + plainDisk(err))
 			recorder.list = slices.Insert(recorder.list, 0, recording) // To be tried again.
 			recorder.mutex.Unlock()
 			continue

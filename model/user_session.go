@@ -17,9 +17,9 @@ const (
 	AppTokenPrefix = "gapp_"
 	// hashedTokenPrefix marks a stored token as the hash of the real one.
 	hashedTokenPrefix = "sha256:"
-	// How long an app's sign-in lasts without being used, and a browser's from when it was made.
-	appSessionIdle        = 90 * 24 * time.Hour
-	browserSessionLasting = 30 * 24 * time.Hour
+	// How long an app's sign-in and a browser's last without being used.
+	appSessionIdle     = 90 * 24 * time.Hour
+	browserSessionIdle = 30 * 24 * time.Hour
 )
 
 type UserSession struct {
@@ -68,7 +68,13 @@ func (session *UserSession) Expired(now time.Time) bool {
 	if session.App {
 		return now.Sub(session.LastSeenAt) > appSessionIdle
 	}
-	return now.Sub(session.CreatedAt) > browserSessionLasting
+	// A page that is used every week never asks for a login in the middle of an evening of matches. An older record
+	// has no last use.
+	lastUse := session.LastSeenAt
+	if lastUse.Before(session.CreatedAt) {
+		lastUse = session.CreatedAt
+	}
+	return now.Sub(lastUse) > browserSessionIdle
 }
 
 func (database *Database) GetUserSessionByToken(token string) (*UserSession, error) {

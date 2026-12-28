@@ -274,6 +274,18 @@ func TestScoringPanelWebsocket(t *testing.T) {
 		10*time.Millisecond,
 	)
 
+	// A scorer who pressed too early takes it back and commits again.
+	redWs.Write("uncommitMatch", nil)
+	assert.Eventually(
+		t, func() bool { return web.arena.ScoringPanelRegistry.GetNumScoreCommitted("red_near") == 0 },
+		time.Second, 10*time.Millisecond,
+	)
+	redWs.Write("commitMatch", nil)
+	assert.Eventually(
+		t, func() bool { return web.arena.ScoringPanelRegistry.GetNumScoreCommitted("red_near") == 1 },
+		time.Second, 10*time.Millisecond,
+	)
+
 	// A panel that connects late, or again, is told what has been scored so that it can offer to undo it.
 	lateConn, _, err := gorillawebsocket.DefaultDialer.Dial(wsUrl+"/panels/scoring/red_far/websocket", nil)
 	assert.Nil(t, err)
@@ -358,4 +370,42 @@ func mustBuildMatchResult(t *testing.T, web *Web) *model.MatchResult {
 		assert.Nil(t, err)
 	})
 	return matchResult
+}
+
+func TestScoringPanelComesBack(t *testing.T) {
+	web := setupTestWeb(t)
+	selectTestGame(t, web, "ball-count")
+	server, wsUrl := web.startTestServer()
+	defer server.Close()
+	connect := func() *websocket.Websocket {
+		conn, _, err := gorillawebsocket.DefaultDialer.Dial(wsUrl+"/panels/scoring/blue/websocket?page=tablet", nil)
+		assert.Nil(t, err)
+		t.Cleanup(func() { conn.Close() })
+		return websocket.NewTestWebsocket(conn)
+	}
+	press := func(ws *websocket.Websocket, number int) {
+		data := scoreData("blue", 0, "balls", "increment", nil, "")
+		data["press"] = number
+		ws.Write("score", data)
+		assert.Equal(t, float64(number), readWebsocketUntil(t, ws, "pressArrived"))
+	}
+	balls := func() int { return liveState(t, web).Alliances["blue"].Elements["balls"].Counts["auto"] }
+
+	first := connect()
+	assert.Equal(t, 0.0, readWebsocketUntil(t, first, "panelResumed").(map[string]any)["LastPress"])
+	startTestMatch(t, web)
+	press(first, 1)
+	press(first, 2)
+	assert.Equal(t, 2, balls())
+
+	// The tablet comes back while the server still has its first connection, and sends again what it is not sure of.
+	second := connect()
+	resumed := readWebsocketUntil(t, second, "panelResumed").(map[string]any)
+	assert.Equal(t, 2.0, resumed["LastPress"])
+	assert.Equal(t, float64(field.InMatch), resumed["MatchState"])
+	assert.Equal(t, 0.0, resumed["PhaseIndex"])
+	assert.Equal(t, 1, web.arena.ScoringPanelRegistry.GetNumPanels("blue"))
+	press(second, 2)
+	press(second, 3)
+	assert.Equal(t, 3, balls())
 }

@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,6 +49,8 @@ type server struct {
 	timerGames []fieldctl.TimerGame
 	gamesOnce  sync.Once
 	updater    *update.Updater
+	others     update.Others // The driver station apps that ask this one.
+	fmsVersion atomic.Pointer[string]
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -70,6 +73,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/problems/fix/{id}", s.local(s.problemFixHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
 	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
@@ -123,7 +127,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
 	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
 	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
-	rules := s.addressRules(s.stationKeys(mux))
+	rules := s.addressRules(s.stationKeys(s.hear(mux)))
 	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
 			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
@@ -160,6 +164,14 @@ func isLocal(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// hear notes the version of each driver station app that asks for something.
+func (s *server) hear(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.others.Heard(r, "Driver station")
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // addressRules keeps out the computers the network map keeps out of this app.
@@ -323,6 +335,15 @@ func (s *server) fixHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// problemFixHandler presses a problem's button on the Field tab.
+func (s *server) problemFixHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.FixProblem(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 // lockHandler sets Galaxia's admin password; the field app keeps the admin token Galaxia gives it.
 func (s *server) lockHandler(w http.ResponseWriter, r *http.Request) {
 	var request struct {
@@ -415,6 +436,7 @@ func (s *server) planHandler(w http.ResponseWriter, r *http.Request) {
 		"vlans":    fieldctl.PlanVlans(s.profile, mode),
 		"commands": s.controller.Hardware.Switch().Commands(mode),
 		"ports":    s.profile.Switch.Ports,
+		"notes":    s.controller.SwitchNotes(r.Context(), mode),
 	})
 }
 
@@ -424,7 +446,11 @@ type profileView struct {
 	Profile  map[string]any  `json:"profile"`
 	Secrets  map[string]bool `json:"secrets"`
 	Adapters []string        `json:"adapters"`
-	Path     string          `json:"path"`
+	// Each adapter's cable, in a word or two for the list, and the one the field's cable seems to be in ("" when
+	// it is not clear).
+	AdapterNotes     map[string]string `json:"adapterNotes"`
+	SuggestedAdapter string            `json:"suggestedAdapter"`
+	Path             string            `json:"path"`
 	// For each mode, the firmware file the app would flash, found by name in the firmware folder when none is
 	// chosen; empty when there is none.
 	Firmware map[string]string `json:"firmware"`
@@ -449,8 +475,9 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	notes, suggested := fieldctl.DescribeAdapters(s.controller.Profile, s.controller.Hardware.AdapterStates())
 	writeJson(w, http.StatusOK, profileView{
-		Profile: plain,
+		Profile: plain, AdapterNotes: notes, SuggestedAdapter: suggested,
 		Secrets: map[string]bool{
 			"radioPassword":  s.profile.Radio.Password != "",
 			"switchPassword": s.profile.Switch.Password != "",
@@ -875,6 +902,7 @@ func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
+	s.others.Joined(r, "Driver station", panel.DeviceId)
 	if err := fieldctl.JoinStopPanel(r.Context(), s.fms(), panel); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

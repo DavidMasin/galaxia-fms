@@ -4,6 +4,7 @@
 //
 //	go run ./tools/rehearsal            (from the repository; takes about two minutes)
 //	go run ./tools/rehearsal -race      (with Go's race detector in the FMS; needs a C compiler)
+//	sudo go run ./tools/rehearsal -network   (another evening, on a network of pretended computers; see evening.go)
 //
 // It uses the driver stations' fixed ports, so it does not run beside another FMS, and it is not for the field's
 // computer: it answers on every network that computer is on.
@@ -21,9 +22,17 @@ import (
 func main() {
 	repository := flag.String("repository", ".", "Folder of the galaxia-fms repository")
 	race := flag.Bool("race", false, "Build the FMS with Go's race detector")
+	onNetwork := flag.Bool("network", false, "Play the evening on a network of pretended computers (Linux, as root)")
+	programs := flag.String("programs", "", "With -network, the folder of programs that are built already")
 	flag.Parse()
 	begin := time.Now()
-	findings, err := run(*repository, *race, os.Stdout)
+	play := run
+	if *onNetwork {
+		play = func(repository string, race bool, out io.Writer) ([]finding, error) {
+			return runOnNetwork(repository, *programs, race, out)
+		}
+	}
+	findings, err := play(*repository, *race, os.Stdout)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -55,6 +64,28 @@ func run(repository string, race bool, out io.Writer) ([]finding, error) {
 		return nil, err
 	}
 	return rehearse(repository, binary, out)
+}
+
+// runOnNetwork plays the evening on a network, with the programs in a folder, or with ones it builds if there is none.
+func runOnNetwork(repository, programs string, race bool, out io.Writer) ([]finding, error) {
+	repository, err := filepath.Abs(repository)
+	if err != nil {
+		return nil, err
+	}
+	if programs != "" {
+		if programs, err = filepath.Abs(programs); err != nil {
+			return nil, err
+		}
+		return playEvening(repository, programs, out)
+	}
+	if programs, err = os.MkdirTemp("", "galaxia-evening-build-"); err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(programs)
+	if err = buildPrograms(repository, programs, race); err != nil {
+		return nil, err
+	}
+	return playEvening(repository, programs, out)
 }
 
 func failed(findings []finding) []finding {

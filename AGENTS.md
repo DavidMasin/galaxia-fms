@@ -30,6 +30,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `guard/`, `cmd/galaxia-guard/` | Keeps other computers of the field out of the computer it runs on, as the field app's list says ([docs/computers.md](docs/computers.md)) |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
+| `static/js/commit_check.js` | Who a commit would not wait for, shared by Match Play and the head referee's panel |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.

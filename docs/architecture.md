@@ -720,7 +720,7 @@ handler said nothing. `galaxiafms.local` is answered by the `discovery` package.
   the answer that creates it.
 - The settings' admin password still logs in as `admin`, a name no user may take.
 - A session stores the username and a hash of its token; the role is looked up on every request, so a changed role or a
-  deleted user takes effect at once. The app's ends after 90 days without use, a browser's after 30 days, and one made
+  deleted user takes effect at once. The app's ends after 90 days without use, a browser's after 30 days without use, and one made
   from a team E-stop display after 16 hours.
 
 **Guessing passwords** (`web/login_throttle.go`). After ten failed logins from one address within a minute, the

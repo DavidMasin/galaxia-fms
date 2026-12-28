@@ -329,7 +329,7 @@ inputs:
 	press("start")
 	arena.Update()
 	assert.Equal(t, PreMatch, arena.MatchState)
-	assert.Contains(t, refusal(), "start: start_match: cannot start match: not all robots are connected or bypassed")
+	assert.Contains(t, refusal(), "start: start_match: cannot start match: stations without a team are not bypassed")
 
 	bypassAll(arena)
 	press("start")

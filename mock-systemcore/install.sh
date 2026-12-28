@@ -24,7 +24,7 @@ ROOT="${GALAXIA_SC_ROOT:-}"
 CONF="$ROOT/etc/galaxia-systemcore.conf"
 SBIN="$ROOT/usr/local/sbin"
 UNITS="$ROOT/etc/systemd/system"
-SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service"
+SERVICES="can-bringup.service galaxia-sc-access.service galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service"
 
 new_team="" new_voltage="" new_topics="" new_iface="" hat=yes hat_oscillator=16000000 uninstall=no
 while [ $# -gt 0 ]; do
@@ -100,7 +100,10 @@ if [ "$uninstall" = yes ]; then
     rm -f "$UNITS/$service"
   done
   rm -f "$SBIN/galaxia-sc" "$SBIN/galaxia-sc-can" "$SBIN/galaxia-sc-net" "$SBIN/galaxia-sc-agent"
-  rm -f "$SBIN/galaxia-sc-internet" "$CERTIFICATES" "$COMMAND"
+  systemd stop galaxia-sc-remote.service 2>/dev/null || true
+  rm -f "$SBIN/galaxia-sc-internet" "$SBIN/galaxia-sc-remote" "$SBIN/galaxia-sc-access" "$CERTIFICATES" "$COMMAND"
+  rm -f "$UNITS/galaxia-sc-remote.service"
+  rm -rf "$ROOT/usr/local/lib/galaxia-remote" "$ROOT/var/lib/galaxia-remote"
   rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
   if [ -f "$DISABLED" ]; then
@@ -168,7 +171,7 @@ echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 
 echo "2/5 Programs ($SBIN)"
 install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" \
-  "$HERE/sbin/galaxia-sc-internet" "$SBIN/"
+  "$HERE/sbin/galaxia-sc-internet" "$HERE/sbin/galaxia-sc-remote" "$HERE/sbin/galaxia-sc-access" "$SBIN/"
 # The image's own user has no sbin folder on its path.
 mkdir -p "$(dirname "$COMMAND")"
 ln -sf /usr/local/sbin/galaxia-sc "$COMMAND"
@@ -224,6 +227,8 @@ echo "4/5 Services"
 for service in $SERVICES; do
   install -m 0644 "$HERE/systemd/$service" "$UNITS/$service"
 done
+# Only "galaxia-sc remote on" starts this one, so it is not enabled.
+install -m 0644 "$HERE/systemd/galaxia-sc-remote.service" "$UNITS/galaxia-sc-remote.service"
 # The image loads robot_heartbeat here, before any CAN interface exists, where it fails. can-bringup.service
 # loads it at the right moment.
 rm -f "$ROOT/etc/modules-load.d/robot_heartbeat.conf"

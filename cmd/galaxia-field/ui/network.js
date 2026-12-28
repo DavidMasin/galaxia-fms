@@ -25,6 +25,8 @@
   const kindNames = { fms: "This computer", radio: "Field radio", robot: "Robot", ds: "Driver station",
     device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer",
     camera: "Computer with field cameras" };
+  // The field's own things, which have no rules of their own.
+  const fieldKinds = ["fms", "radio", "robot", "switch"];
   const flowKinds = {
     control: { name: "Driver station ↔ FMS", color: "#f2b233" },
     drive: { name: "Driver station ↔ robot", color: "#45c986" },
@@ -80,7 +82,7 @@
   let map = null;
   let active = false;
   let timer = null;
-  let selected = null; // {type: "port"|"node"|"share", id}
+  let selected = null; // {type: "port"|"node"|"share"|"robot", id}
   let dirty = false;
   const hiddenKinds = new Set();
   let applyWatch = null;
@@ -397,6 +399,9 @@
     dirty = false;
     renderSvg();
     renderPanel();
+    // The device's panel says whether it can reach the robot, which only the robot knows.
+    const node = what && what.type === "node" ? nodeById(what.id) : null;
+    if (node && node.mac && !fieldKinds.includes(node.kind) && map.mode === "normal" && Date.now() - robotAsked > 30000) askRobot();
   }
 
   function choiceSelect(choices, value, onchange, inheritLabel) {
@@ -422,6 +427,8 @@
     let parts;
     if (selected && selected.type === "share") {
       parts = sharePanel();
+    } else if (selected && selected.type === "robot") {
+      parts = robotPanel();
     } else if (selected && selected.type === "port") {
       const port = portByNumber(selected.id);
       parts = port ? portPanel(port) : overview();
@@ -449,7 +456,8 @@
         el("li", {}, el("b", {}, "What it can reach"), ": the field network, one station's robot, a team's robot wherever it plays, nothing, or the port off. The switch does this."),
         el("li", {}, el("b", {}, "What it may do in Galaxia"), ": kept out, or signed in as audience, referee, scorer or admin without typing a password."),
         el("li", {}, el("b", {}, "What it may do in this app"), ": watch, kept out, or control the field."),
-        el("li", {}, el("b", {}, "The shared folder"), ": no access, read, or read and write. Set the folder up with Shared folder at the top.")),
+        el("li", {}, el("b", {}, "The shared folder"), ": no access, read, or read and write. Set the folder up with Shared folder at the top."),
+        el("li", {}, el("b", {}, "The robot"), ": which devices can reach it in normal mode. Open Who can reach the robot at the top.")),
       el("p", { class: "muted small" }, "Rules for a device (a phone on the field Wi-Fi, say) win over its port's. Galaxia and this app follow a rule as soon as it is saved; the network part reaches the switch when you press Apply to switch."),
     ];
   }
@@ -578,8 +586,9 @@
           el("i", { style: `background:${(flowKinds[flow.kind] || {}).color}` }), flow.label,
           el("span", { class: "muted" }, flow.active ? "" : " (idle)")))));
     }
-    if (["fms", "radio", "robot", "switch"].includes(node.kind)) {
-      if (node.kind === "robot") parts.push(el("p", { class: "muted small" }, "To let a computer see this robot, give its port the network of this robot's station, or of team " + node.team + "."));
+    if (fieldKinds.includes(node.kind)) {
+      if (node.kind === "robot") parts.push(el("p", { class: "muted small" }, "To let a computer see this robot, give its port the network of this robot's station, or of team " + node.team + "."),
+        el("button", { class: "btn ghost wide", onclick: openRobot }, "Who can reach your robot"));
       return parts;
     }
     if (port) parts.push(el("button", { class: "btn ghost wide", onclick: () => select({ type: "port", id: port.port }) },
@@ -618,6 +627,7 @@
       el("div", { class: "net-buttons" },
         node.rule ? el("button", { class: "btn ghost", onclick: () => saveDevice(node.mac, {}) }, "Remove the rule") : null,
         el("button", { class: "btn primary", onclick: () => saveDevice(node.mac, rule) }, "Save")),
+      el("div", { id: "net-device-robot" }, ...robotSection(node)),
     );
     return parts;
   }
@@ -718,6 +728,170 @@
   }
 
   $("#net-share").addEventListener("click", openShare);
+
+  // -------------------------------------------------------------- who can reach the robot
+  let robotInfo = null; // what the robot last said; null while it is being asked
+  let robotWorking = ""; // what it is being asked to do
+  let robotAsked = 0; // when it last answered, or did not
+
+  // drawRobot shows what is known of the robot now. In a device's panel only the robot's part is drawn again, so that
+  // choices made there but not saved yet stay.
+  function drawRobot() {
+    if (!selected) return;
+    if (selected.type === "robot") {
+      renderPanel();
+    } else if (selected.type === "node") {
+      const node = nodeById(selected.id), section = $("#net-device-robot");
+      if (node && section) section.replaceChildren(...robotSection(node));
+    }
+  }
+
+  // robotSection is whether one device can reach the robot, in that device's panel. It does not wait for Save.
+  function robotSection(node) {
+    const heading = el("div", { class: "net-section" }, "The robot");
+    const list = el("button", { class: "btn ghost", onclick: openRobot }, "The whole list");
+    const say = (text, ...buttons) => [heading, el("p", { class: "net-reach" }, text), el("div", { class: "net-buttons" }, ...buttons, list)];
+    if (map.mode !== "normal") return say("Which devices reach the robot is chosen in normal mode.");
+    if (robotWorking) return say(robotWorking);
+    if (!robotInfo) return say("Not asked yet.");
+    if (robotInfo.state === "prepare") return say("Every device on the field can reach the robot. Set the robot up in the list first.");
+    if (robotInfo.state !== "ready") return say(robotInfo.problem || "The robot did not answer.");
+    const listed = robotInfo.devices.find((device) => device.mac === node.mac);
+    if (listed) {
+      return say(robotInfo.on ? `Allowed: it can drive the robot and deploy code to it. On the list as ${listed.name}.`
+        : `On the list as ${listed.name}. The list is off, so every other device can reach the robot too.`,
+      listed.this ? null : removeRobotDevice(listed));
+    }
+    if (!robotInfo.nearby.some((device) => device.mac === node.mac)) {
+      return say("Part of the field or of the robot itself, so it does not need to be on the list.");
+    }
+    return say(robotInfo.on ? "Kept out: it cannot reach the robot." : "Not on the list. The list is off, so it can reach the robot now, like every device.",
+      el("button", { class: "btn", onclick: () => allowRobotDevice(node.name, node.mac) }, "Allow"));
+  }
+
+  function allowRobotDevice(name, mac) {
+    return askRobot({ action: "add", name, mac }, "Adding it…", "Added.");
+  }
+
+  function removeRobotDevice(device) {
+    return el("button", { class: "btn ghost", disabled: !!robotWorking, onclick: () => {
+      if (!robotInfo.on || pressedTwice("remove " + device.name, `${device.name} is cut off at once, also while it drives. Press Remove again to go ahead.`)) {
+        askRobot({ action: "remove", name: device.name }, "Removing it…", "Removed.");
+      }
+    } }, "Remove");
+  }
+
+  function openRobot() {
+    robotInfo = null;
+    select({ type: "robot" });
+    askRobot();
+  }
+
+  // askRobot reads who can reach the robot, after a change when there is one.
+  async function askRobot(change = null, working = "Asking the robot…", done = "") {
+    if (robotWorking) return;
+    robotWorking = working;
+    drawRobot();
+    try {
+      robotInfo = await api("/api/robot-access", change ? { method: "POST", body: change } : undefined);
+      if (selected && selected.type === "robot") dirty = false;
+      if (done && !robotInfo.problem) toast(done);
+    } catch (error) {
+      toast(error.message, true);
+      robotInfo = robotInfo || { state: "unreachable", problem: error.message };
+    }
+    robotWorking = "";
+    robotAsked = Date.now();
+    drawRobot();
+  }
+
+  function robotPanel() {
+    const info = robotInfo || { state: "" };
+    const busy = !!robotWorking;
+    const again = el("button", { class: "btn ghost", disabled: busy, onclick: () => askRobot() }, "Look again");
+    const parts = [
+      el("div", { class: "net-panel-title" }, nodeIcon("robot"), "Who can reach the robot"),
+      el("div", { class: "net-tags" },
+        info.team ? tag("Team " + info.team) : null,
+        info.state === "ready" ? tag(info.on ? "Only the devices below" : "Every device on the field", info.on ? "ok" : "bad") : null),
+    ];
+    if (robotWorking) parts.push(el("p", { class: "muted" }, robotWorking));
+    if (info.problem) parts.push(el("p", { class: "warn small" }, info.problem));
+    if (info.state === "ready") return parts.concat(robotDevices(info, busy, again));
+    if (info.state === "prepare") {
+      parts.push(el("p", {}, "The robot answers. It needs a small program that keeps the list, or a newer one. Nothing is blocked until you switch the list on."),
+        el("div", { class: "net-buttons" }, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "prepare" }, "Setting the robot up…", "The robot is ready.") }, "Set the robot up")));
+    } else if (info.state === "login") {
+      const password = el("input", { type: "password", autocomplete: "off", oninput: () => { dirty = true; } });
+      parts.push(row("The robot's password", password, "For the user systemcore. It is systemcore too, unless somebody changed it."),
+        el("div", { class: "net-buttons" }, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "login", password: password.value }) }, "Sign in")));
+    } else if (info.state === "hostkey") {
+      parts.push(el("p", {}, "If you wrote the robot's SD card again, or this is your other robot, go on. If not, find out what has the robot's address first."),
+        el("div", { class: "net-buttons" }, again, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "trust" }) }, "It is my robot")));
+    } else if (info.state) {
+      parts.push(el("div", { class: "net-buttons" }, again));
+    }
+    return parts;
+  }
+
+  function robotDevices(info, busy, again) {
+    // Phones and new laptops can make up an address for each Wi-Fi; the second digit gives those away.
+    const madeUp = (mac) => /^.[26ae]/.test(mac);
+    const line = (device, name, button) => el("div", { class: "net-robot-line" },
+      nodeIcon(device.kind || "computer"),
+      el("div", {}, el("div", {}, name), el("div", { class: "muted small" }, [device.ip, device.mac].filter(Boolean).join(" · ")),
+        madeUp(device.mac) ? el("div", { class: "warn small" }, "A private Wi-Fi address, which may change: turn that off on the device for this Wi-Fi.") : null),
+      button);
+    const others = info.devices.filter((device) => !device.this);
+    const parts = [
+      el("p", { class: "muted" }, info.on
+        ? "Only these devices can drive the robot, deploy code to it or open its pages. A change works at once."
+        : "The list is off, so every device on the field can drive the robot, deploy code to it and open its pages. Choose the devices first, then switch the list on."),
+      el("div", { class: "net-section" }, "On the list"),
+      ...info.devices.map((device) => line(device, device.name + (device.this ? " (this computer)" : ""),
+        device.this ? null : removeRobotDevice(device))),
+      info.devices.length ? null : el("p", { class: "muted small" }, "Nobody yet. This computer is added by itself when you switch the list on."),
+      el("div", { class: "net-section" }, "Nearby, not on the list"),
+      ...info.nearby.map((device) => {
+        const name = el("input", { value: device.name, placeholder: "Name, such as Davids-laptop", "aria-label": "Name for " + device.mac,
+          oninput: () => { dirty = true; } });
+        return line(device, name, el("button", { class: "btn", disabled: busy, onclick: () => allowRobotDevice(name.value, device.mac) }, "Allow"));
+      }),
+      info.nearby.length ? null : el("p", { class: "muted small" }, "No other devices seen."),
+    ];
+    const name = el("input", { placeholder: "Name", "aria-label": "Name", oninput: () => { dirty = true; } });
+    const mac = el("input", { placeholder: "MAC address, a4:5e:60:12:34:56", "aria-label": "MAC address", oninput: () => { dirty = true; } });
+    parts.push(el("details", {}, el("summary", {}, "Add a device that is not here now"),
+      el("div", { class: "net-field" }, name, mac),
+      el("div", { class: "net-buttons" }, el("button", { class: "btn", disabled: busy, onclick: () => allowRobotDevice(name.value, mac.value) }, "Allow"))));
+    if (info.blocked && !info.on) parts.push(el("p", { class: "warn small" }, info.blocked));
+    parts.push(
+      el("div", { class: "net-buttons" }, again, info.on
+        ? el("button", { class: "btn", disabled: busy, onclick: () => askRobot({ action: "off" }, "Switching the list off…", "Every device can reach the robot again.") }, "Switch the list off")
+        : el("button", { class: "btn primary", disabled: busy || !!info.blocked, onclick: () => {
+          if (others.length || pressedTwice("on", "Only this computer is on the list, so no driver station could drive the robot. Press it again to go ahead.")) {
+            askRobot({ action: "on" }, "Switching the list on and checking the way back in…", "Only the devices on the list can reach the robot.");
+          }
+        } }, "Switch the list on")),
+      el("p", { class: "muted small" }, "Add every computer you drive from, with the network adapter it uses here: its Wi-Fi and its cable are two devices to the robot. " +
+        "A USB cable to the robot always works. Driving from home has its own switch."),
+    );
+    return parts;
+  }
+
+  // Like confirmNewPasswords: the second press within a few seconds says yes.
+  let pressed = { what: "", at: 0 };
+  function pressedTwice(what, question) {
+    if (pressed.what === what && Date.now() - pressed.at < 6000) return true;
+    pressed = { what, at: Date.now() };
+    toast(question);
+    return false;
+  }
+
+  $("#net-robot").addEventListener("click", openRobot);
 
   // reaching says whether the field is still trying to reach the thing, or lost it and is trying again.
   function reaching(node) { return node.link && (node.link.state === "trying" || node.link.state === "lost"); }

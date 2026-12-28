@@ -108,10 +108,13 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("GET /api/robot-access", s.local(s.robotAccessHandler))
+	mux.HandleFunc("POST /api/robot-access", s.local(s.robotAccessHandler))
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
 	mux.HandleFunc("GET /api/access/overview", s.local(s.accessOverviewHandler))
 	mux.HandleFunc("PUT /api/access/device/{mac}", s.local(s.accessDeviceHandler))
+	mux.HandleFunc("PUT /api/access/robot", s.local(s.accessRobotHandler))
 	mux.HandleFunc("PUT /api/access/asking/{key}", s.local(s.accessAskingHandler))
 	mux.HandleFunc("GET /api/match", s.matchHandler)
 	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
@@ -464,6 +467,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 	delete(plain, "key")
 	// The shared folder, with its passwords, is the Network tab's.
 	delete(plain, "share")
+	delete(plain, "robot_login")
 	for _, section := range []string{"radio", "switch", "fms"} {
 		if values, ok := plain[section].(map[string]any); ok {
 			for _, secret := range []string{"password", "enable", "token"} {
@@ -537,6 +541,7 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.RobotLogin = s.profile.RobotLoginSettings()
 	updated.Access = s.profile.AccessSettings()
 	for name, value := range request.Secrets {
 		switch name {
@@ -966,10 +971,14 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	s.saveNetwork(w, r)
 }
 
-// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer.
+// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer. With ?robot=1 the
+// robot is asked for its own list too, for the next time.
 func (s *server) accessOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
+	if r.URL.Query().Get("robot") != "" {
+		s.controller.LookAtRobot()
+	}
 	writeJson(w, http.StatusOK, s.controller.AccessOverview(ctx))
 }
 
@@ -980,11 +989,41 @@ func (s *server) accessDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the change does not read")
 		return
 	}
+	if change.ForRobot() {
+		// Without the lock: a robot that does not answer would hold up every other change.
+		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+		defer cancel()
+		overview, said, err := s.controller.ChangeRobotDevice(ctx, r.PathValue("mac"), change)
+		answerAccessChange(w, overview, said, err)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	overview, said, err := s.controller.ChangeAccess(ctx, r.PathValue("mac"), change)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+}
+
+// accessRobotHandler sets the robot up for its list, or switches the list on or off: {"action": "on"}.
+func (s *server) accessRobotHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotListRequest
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the change does not read")
+		return
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	overview, said, err := s.controller.ChangeRobotList(ctx, request)
+	answerAccessChange(w, overview, said, err)
+}
+
+func answerAccessChange(w http.ResponseWriter, overview *fieldctl.AccessOverview, said string, err error) {
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1169,6 +1208,39 @@ func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("The internet was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
 	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
+}
+
+// saveRobotLogin keeps what the app learned of the robot, whoever asked.
+func (s *server) saveRobotLogin() {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := s.profile.Save(); err != nil {
+		log.Printf("Could not save the robot's login: %v", err)
+	}
+}
+
+// robotAccessHandler reads which devices can reach the robot, and with a POST changes it first:
+// {"action": "add", "name": "Davids-laptop", "mac": "..."}; see fieldctl.RobotAccessRequest.
+func (s *server) robotAccessHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotAccessRequest
+	if r.Method == http.MethodPost {
+		if err := readJson(r, &request); err != nil || request.Action == "" {
+			writeError(w, http.StatusBadRequest, "the request does not read")
+			return
+		}
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	view, err := s.controller.RobotAccess(ctx, request)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if request.Action != "" {
+		log.Printf("Who can reach the robot: %s %s %s", request.Action, request.Name, request.Mac)
+	}
+	writeJson(w, http.StatusOK, view)
 }
 
 // shareGetHandler is the shared folder's settings with its accounts' passwords, for this computer's own window.

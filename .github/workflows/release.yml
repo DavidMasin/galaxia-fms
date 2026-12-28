@@ -65,6 +65,7 @@ jobs:
           bundle windows amd64
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-field.exe ./cmd/galaxia-field
           GOOS=windows GOARCH=amd64 go build -ldflags -H=windowsgui -o galaxia-fms/galaxia-ds.exe ./cmd/galaxia-ds
+          GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-relay.exe ./cmd/galaxia-relay
           GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-stream.exe ./cmd/galaxia-stream
           GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-device-setup.exe ./cmd/galaxia-device-setup
           GOOS=windows GOARCH=amd64 go build -o galaxia-fms/galaxia-guard.exe ./cmd/galaxia-guard

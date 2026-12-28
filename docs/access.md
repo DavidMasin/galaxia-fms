@@ -26,9 +26,22 @@ There is one rule for each side, and the page puts them together:
   without signing in is not given to a device any more. Devices that had it keep it, with a note on the page.
 - **Opened by** is which other computers may open this one. The switch cannot keep two computers on one network apart,
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
-  code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page says that everybody still can.
+  code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page
+  says that everybody still can.
 - **Can another computer open it now?** tries it, from the field's computer or from one that has a guard, and says what came
   of it. For a computer without a guard it says what the rules make of it, and that it was not tried.
+- **Robot** is the robot's own list, the same one as on the field app's Network tab
+  ([field-modes.md](field-modes.md#who-can-reach-the-robot)). The line above the devices says whether the list is on, and
+  switches it; a device is put on it or taken off in its panel. The robot is asked in normal mode only, and not while a
+  match runs. Taking a device off, or switching the list on, asks once more, since it may cut off a robot that drives;
+  the field app itself refuses it without that second answer, so the phone app or a script asks too. The page says when
+  the robot was last read: what changes on the robot after that is not on it yet.
+  The field's own computer is always on the list. **Keep out** does not touch the robot's list, and neither does an
+  end time: a device on the list stays there until somebody takes it off. When the robot does not
+  answer, or wants a password, the page says so; the password is typed on the field's computer.
+
+  ![The robot's list, switched on](images/access-robot.png)
+
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the
@@ -119,7 +132,7 @@ Network and Health tabs take the same as changing the field, since they list eve
 
 From then on that app may switch the field's mode, whatever address or network port the computer has, also after
 restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's
-setup. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
+setup. While the robot's own list is on, the computer has to be put on that too before it can drive. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
 keeps out stays out.
 
 - **Take it off** ends it at once. The driver station app then says that it must be let in again.

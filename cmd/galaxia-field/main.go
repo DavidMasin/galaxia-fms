@@ -111,6 +111,7 @@ func main() {
 	})
 
 	s := &server{controller: controller, profile: profile, recipeDir: recipeDir}
+	controller.RobotLoginChanged = s.saveRobotLogin
 	if !*simulate {
 		s.others.Keep(profile.Resolve("galaxia-field-computers.json"))
 	}

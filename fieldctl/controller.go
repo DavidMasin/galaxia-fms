@@ -154,7 +154,13 @@ type Controller struct {
 	// The network map; see networkmap.go.
 	network networkState
 	share   shareState
-	held    bool // The programs are about to close for an update; see hold.go.
+	// One look at or change to who can reach the robot at a time; see robotaccess.go.
+	robotMutex sync.Mutex
+	// What the robot said last about that, for the pages; see robotlist.go.
+	robotList robotListState
+	// Called when the robot's login or its host key was learned, to save the profile. Set before anything runs.
+	RobotLoginChanged func()
+	held              bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
 	// What takes a while to find out about what is wrong; see problems.go.

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 const testLaptop = "b8:af:67:00:00:12"
@@ -22,12 +23,29 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 	controller := fieldctl.NewController(profile, fieldctl.NewSimulatedHardware(profile, "normal"), true)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/access/overview", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("robot") != "" {
+			controller.LookAtRobot()
+		}
 		writeJson(w, http.StatusOK, controller.AccessOverview(r.Context()))
 	})
 	mux.HandleFunc("PUT /api/access/device/{mac}", func(w http.ResponseWriter, r *http.Request) {
 		var change fieldctl.AccessChange
 		_ = json.NewDecoder(r.Body).Decode(&change)
-		overview, said, err := controller.ChangeAccess(r.Context(), r.PathValue("mac"), change)
+		apply := controller.ChangeAccess
+		if change.ForRobot() {
+			apply = controller.ChangeRobotDevice
+		}
+		overview, said, err := apply(r.Context(), r.PathValue("mac"), change)
+		if err != nil {
+			writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+	})
+	mux.HandleFunc("PUT /api/access/robot", func(w http.ResponseWriter, r *http.Request) {
+		var request fieldctl.RobotListRequest
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		overview, said, err := controller.ChangeRobotList(r.Context(), request)
 		if err != nil {
 			writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
 			return
@@ -86,6 +104,23 @@ func TestAccessPageAndApi(t *testing.T) {
 	do("PATCH", path, device, `{"things":{"galaxia":"admin"}}`, 400)
 	do("PATCH", path, device, `{"things":`, 400)
 	do("POST", "/api/v1/access/asking/nobody", asking, `{"letIn":true}`, 400)
+
+	// The robot's own list, from the same place.
+	const robot = "/api/v1/access/robot"
+	do("PATCH", path, device, `{"things":{"robot":"listed"}}`, 400)
+	do("POST", robot, robot, `{"action":"on"}`, 400)
+	controller.Profile.RobotRadio.TeamNumber = 5987
+	controller.Refresh(t.Context())
+	do("POST", robot, robot, `{"action":"prepare"}`, 200)
+	do("PATCH", path, device, `{"things":{"robot":"listed"}}`, 200)
+	answer = do("POST", robot, robot, `{"action":"on"}`, 200)
+	assert.NotNil(t, answer["network"].(fields)["robot"].(fields)["checked"])
+	do("PATCH", path, device, `{"things":{"robot":""}}`, 400)
+	do("PATCH", path, device, `{"things":{"robot":""},"confirm":true}`, 200)
+	assert.Equal(t, true, answer["network"].(fields)["robot"].(fields)["on"])
+	assert.Equal(t, 45*time.Second, accessLimit(&fieldctl.AccessChange{Things: map[string]string{"robot": ""}}))
+	assert.Equal(t, accessChangeLimit, accessLimit(&fieldctl.AccessChange{Preset: "out"}))
+
 	const try = "/api/v1/access/try"
 	assert.Equal(t, "The field's computer tried and did not get in.",
 		do("POST", try, try, `{"to":"`+testLaptop+`"}`, 200)["text"])
@@ -93,6 +128,9 @@ func TestAccessPageAndApi(t *testing.T) {
 	entries, err := web.arena.Database.GetAuditEntries(0, 100)
 	require.NoError(t, err)
 	assert.Contains(t, fmt.Sprint(entries), "Scoring laptop ("+testLaptop+"): Galaxia: Scorer, without signing in")
+
+	assert.Contains(t, fmt.Sprint(entries), "put on the robot's list")
+	assert.Contains(t, fmt.Sprint(entries), "The robot's list: switched on")
 
 	// Only who manages accounts sees or changes any of it, whatever else they may.
 	for _, role := range model.Roles {
@@ -103,6 +141,7 @@ func TestAccessPageAndApi(t *testing.T) {
 		assert.Equal(t, 403, web.request("GET", all, "", bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("PATCH", path, `{"preset":"usual"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("POST", "/api/v1/access/asking/x", `{"letIn":true}`, bearer(token)).Code, role)
+		assert.Equal(t, 403, web.request("POST", robot, `{"action":"off"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("POST", try, `{"to":"x"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("GET", "/setup/access", "", bearer(token)).Code, role)
 	}
@@ -115,6 +154,7 @@ func TestAccessPageAndApi(t *testing.T) {
 	assert.Nil(t, answer["network"])
 	assert.NotEmpty(t, answer["devicesError"])
 	do("PATCH", path, device, `{"preset":"out"}`, 502)
+	do("POST", robot, robot, `{"action":"off"}`, 502)
 }
 
 func TestSinglePermissionsOverTheApi(t *testing.T) {

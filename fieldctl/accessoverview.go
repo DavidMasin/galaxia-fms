@@ -46,6 +46,8 @@ type AccessOverview struct {
 	Devices []DeviceReach  `json:"devices"`
 	// Computers that wait to be let in: a guard, see computers.go, or a driver station app, see driverstations.go.
 	Asking []AskingComputer `json:"asking"`
+	// The robot's own list; see robotlist.go.
+	Robot *RobotList `json:"robot"`
 	// The driver station apps that were let in, by their own key.
 	Stations []StationView `json:"stations"`
 	// The sign-in page on the field's Wi-Fi is on.
@@ -158,6 +160,8 @@ type AccessChange struct {
 	// When what is chosen for the device ends, as 2027-01-31T18:00:00Z, or "" for never.
 	EndsAt  *string `json:"endsAt"`
 	SignOut bool    `json:"signOut"`
+	// Whoever asks knows that the device loses the robot; see ChangeRobotDevice.
+	Confirm bool `json:"confirm"`
 	// The address of whoever asks, who is not to lock themselves out.
 	Asker string `json:"asker"`
 }
@@ -400,6 +404,11 @@ func (controller *Controller) accessOverview(networkMap *NetworkMap) *AccessOver
 				Name: computer.Name, Mac: mac, Address: computer.Address, Code: computer.Code})
 		}
 	}
+	robotList, robotView := controller.robotListNow()
+	for _, node := range controller.robotOnlyNodes(robotView, seen) {
+		add(&node)
+	}
+	controller.joinRobotList(overview, robotList, robotView)
 	slices.SortFunc(overview.Asking, func(a, b AskingComputer) int { return strings.Compare(a.Mac+a.Key, b.Mac+b.Key) })
 	keptOut(overview.Devices)
 	for i := range overview.Devices {
@@ -558,7 +567,7 @@ func (controller *Controller) robotReach(reach *Reach, networkMap *NetworkMap, n
 	mode := controller.Profile.Modes[networkMap.Mode]
 	switch {
 	case mode == nil:
-		reach.Level, reach.Text = LevelOpen, "Not known"
+		reach.Level, reach.Text = LevelOpen, robotNotKnown
 		reach.Limit = "The field's mode is not known, so nobody can say what reaches the robot."
 		return
 	case mode.Radio.TeamAccessPoint == nil:

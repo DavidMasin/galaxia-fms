@@ -4039,3 +4039,11 @@ measure when an order arrives, so a stop that waits for the next regular packet 
 **Checked** by breaking the programs in 53 ways, one at a time: 52 made the evening fail, and the list is in the pull request. The one
 that got past it is a stream program that is deaf to the match's events, which only OBS would show. **Not checked:** Windows, a real
 switch, access point, radio or robot, a real browser, OBS, and the iPhone app.
+
+## 2026-12-28: The guard comes with the setup programs
+
+Both setup programs bring `galaxia-guard`, with **Galaxia Guard** in the Start menu, so nobody has to copy it by hand. It stays
+off until somebody opens it and chooses a rule.
+
+**Decided:** an update of Galaxia leaves a guard that is on as it is, and removing Galaxia does too, since taking it off opens
+the computer again. Both are in `docs/installing.md`. **Not checked:** opening it from the Start menu on a real computer.

@@ -12,7 +12,7 @@ import (
 
 // programs are the names a program may be started by, and its file.
 var programs = map[string]string{"field": "galaxia-field", "fms": "galaxia-fms", "ds": "galaxia-ds",
-	"devices": "galaxia-device-setup"}
+	"devices": "galaxia-device-setup", "guard": "galaxia-guard"}
 
 // Process is a program that was started here.
 type Process struct {

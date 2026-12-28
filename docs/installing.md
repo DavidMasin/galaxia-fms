@@ -4,8 +4,8 @@ Two setup programs come with each release. Each installs what one computer needs
 
 | Setup program | For | Installs | Programs go to | Settings and data go to |
 |---|---|---|---|---|
-| `galaxia-field-setup.exe` | the field computer | Galaxia Field, Galaxia FMS and Galaxia Device Setup | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
-| `galaxia-ds-setup.exe` | the driver station computer | Galaxia Driver Station | `%LOCALAPPDATA%\Programs\Galaxia` | `%LOCALAPPDATA%\Galaxia` |
+| `galaxia-field-setup.exe` | the field computer | Galaxia Field, Galaxia FMS, Galaxia Device Setup and Galaxia Guard | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
+| `galaxia-ds-setup.exe` | the driver station computer | Galaxia Driver Station and Galaxia Guard | `%LOCALAPPDATA%\Programs\Galaxia` | `%LOCALAPPDATA%\Galaxia` |
 
 Neither folder is shared on the network. Do not run Galaxia from a shared folder: another computer could change the
 program, and on the field computer it runs as administrator.
@@ -24,8 +24,8 @@ Do the field computer first, then the driver station computer, and not while a m
    folder can be added. They are **copied**: the older folder stays as it is and still works.
 4. Press **Install**.
 
-After that, use the new shortcuts on the desktop and in the Start menu (Galaxia Device Setup, for field electronics, is only
-in the Start menu). What you do in the older folder no longer shows
+After that, use the new shortcuts on the desktop and in the Start menu (Galaxia Device Setup, for field electronics, and
+Galaxia Guard, for [who can open this computer](computers.md), are only in the Start menu). What you do in the older folder no longer shows
 in the installed one, so do not go on with both: delete the old shortcuts. If an older copy still runs when you start an
 installed program, the installed one says so and offers to close it. For Galaxia FMS you close the older window yourself.
 
@@ -90,6 +90,9 @@ Start menu. It keeps today's data.
 ## Removing
 
 Close the programs, then use Windows' **Installed apps**. Settings and data stay in their folder.
+
+A guard that was put on this computer stays on, with an update too, as it runs from a folder of its own. Take it off first, with
+**Galaxia Guard** in the Start menu. To put a newer one on, open it there after an update and answer **Yes**.
 
 ## When something is wrong
 

@@ -48,6 +48,8 @@ type Profile struct {
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// A network folder on this computer, set on the Network tab. See share.go.
 	Share ShareSettings `yaml:"share,omitempty" json:"share"`
+	// How the app signs in to the robot, to choose which devices can reach it. See robotaccess.go.
+	RobotLogin RobotLogin `yaml:"robot_login,omitempty" json:"robotLogin"`
 	// Who may reach what by signing in with an account of this field, set on the Access tab. See access.go.
 	Access AccessSettings `yaml:"access,omitempty" json:"access"`
 	// The first-run guide has been through once.

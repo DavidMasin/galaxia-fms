@@ -243,8 +243,12 @@ func TestRuleEndsByItself(t *testing.T) {
 }
 
 func TestDeviceInWords(t *testing.T) {
-	controller := newComputersField(t)
+	controller, _ := newRobotListField(t)
 	laptop := overviewDevice(t, controller.AccessOverview(t.Context()), laptopMac)
+	assert.Contains(t, laptop.Can, "Whether it can get to the robot is not known now.")
+	_, _, err := controller.ChangeRobotList(t.Context(), RobotListRequest{Action: "prepare"})
+	require.NoError(t, err)
+	laptop = overviewDevice(t, controller.AccessOverview(t.Context()), laptopMac)
 	assert.Contains(t, laptop.Can, "For Galaxia and the field's mode it asks who they are first.")
 	assert.Contains(t, laptop.Can, "reach the robot")
 	overview, _, err := controller.ChangeAccess(t.Context(), laptopMac, AccessChange{Preset: "out"})

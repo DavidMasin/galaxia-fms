@@ -4039,3 +4039,59 @@ measure when an order arrives, so a stop that waits for the next regular packet 
 **Checked** by breaking the programs in 53 ways, one at a time: 52 made the evening fail, and the list is in the pull request. The one
 that got past it is a stream program that is deaf to the match's events, which only OBS would show. **Not checked:** Windows, a real
 switch, access point, radio or robot, a real browser, OBS, and the iPhone app.
+
+## 2026-12-24: Driving the robot from home
+
+David asked how someone can drive the robot from home. `galaxia-sc remote on` puts the robot itself on a Tailscale
+network with only its team address offered, so a Driver Station at home works with the team number. Off by default,
+off after a restart, with a time limit; `drive-from-home.cmd` does it from Windows. Tried between two network namespaces
+with a private control server: 200 of 200 Driver Station packets answered from 10.59.87.2, and none after `off`.
+Found there: without a route of its own the robot answers from its Tailscale address. Not tried yet: the real robot
+and the real 2027 Driver Station.
+
+On the field's internet (the school's wired socket) Tailscale's control server never answers, while the school's Wi-Fi
+lets it through, and David says the school agrees to using that. `galaxia-relay.exe` (cmd/galaxia-relay) runs on the
+field PC and passes the robot's Tailscale traffic, and nothing else, out through its Wi-Fi; the robot finds it by itself.
+Tried in network namespaces with the straight way blocked: 200 of 200 packets answered, none after the relay closed.
+Its Windows parts (the adapter choice, the firewall rule) are only compiled, not tried.
+
+## 2026-12-25: Choosing which devices can reach the robot
+
+David wants only the devices he picks to reach the robot, and to see clearly who can. Until now anything on the field
+network could, in normal mode. `galaxia-sc access` keeps a list of MAC addresses in the robot's own firewall, off until
+switched on, with a one-minute trial so nobody locks themselves out; `robot-access.cmd` is the menu for Windows. Tried
+between network namespaces: listed devices get through, others do not, and a removed one is cut off at once. Not tried
+on the robot: whether the robot radio passes each device's own MAC address on has to be checked there first.
+
+The school's Wi-Fi turned out to block Tailscale too, so the relay only works over another network (David's phone).
+
+## 2026-12-25: Choosing who can reach the robot in the field app
+
+David wants to choose on the field app rather than in `robot-access.cmd`. The Network tab has a panel, **Who can reach
+the robot**: devices nearby with their names from the map, Allow, Remove, and the list on and off. The app signs in to
+the robot over SSH, installs `galaxia-sc-access` itself, keeps the field PC on the list, and switches on only when a new
+connection gets back in through it. It also settles the open question by itself: if the robot sees the field PC under
+another MAC address, the radios hide them and the list stays off. Tested against the simulated field, and the real
+script over real SSH with a stand-in firewall. Not tried on the robot.
+
+## 2026-12-27: Who can reach the robot, on each device
+
+David looked for the choice in the device's own panel on the map, so it is there too, under **The robot**. The radios'
+addresses on the team's network (10.TE.AM.1 and .4) and the robot's are no longer offered as devices to allow.
+
+## 2026-12-27, night: The robot's list on Who can reach what
+
+The robot's own list (PR 144) can be seen and changed in the Robot column of Galaxia's page (PR 191), so that access is
+chosen in one place (`fieldctl/robotlist.go`). Normal mode only, never during a match, and the field PC stays on it.
+
+**Decided:** the page shows the robot's last answer and asks again meanwhile, as SSH takes seconds. The robot's password
+and a robot that changed are still settled on the field PC only.
+**Checked** in a browser against the simulated field and robot. **Not checked:** the real robot.
+
+**Merged with the rest of the night (2026-12-28):** the setup program of the field computer did not bring `galaxia-relay.exe`,
+which driving from home needs on some networks; now it does. Letting a driver station in by its key does not put its
+computer on the robot's list, and the guides say so.
+
+**Found by the checks on this merge (2026-12-28):** the FMS and the stream program could connect to an OBS that was still
+starting. It refuses every request then, so its version, scenes and running recording stayed empty until something changed. Both now
+wait until OBS answers (`obs/director.go`). The cameras page's test of a recording with a gap now makes the gap long enough.

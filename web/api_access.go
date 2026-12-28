@@ -80,6 +80,7 @@ func (web *Web) addAccessRoutes(mux *routeMux) {
 	// Without the arena's lock while the field app is asked, which asks the FMS things itself meanwhile.
 	mux.HandleUnlocked("GET /api/v1/access", web.apiAccessHandler)
 	mux.HandleUnlocked("PATCH /api/v1/access/devices/{mac}", web.apiAccessDeviceHandler)
+	mux.HandleUnlocked("POST /api/v1/access/robot", web.apiAccessRobotHandler)
 	mux.HandleUnlocked("POST /api/v1/access/asking/{key}", web.apiAccessAskingHandler)
 	mux.HandleUnlocked("POST /api/v1/access/try", web.apiAccessTryHandler)
 }
@@ -91,7 +92,11 @@ func (web *Web) apiAccessHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	overview := &fieldctl.AccessOverview{}
-	fieldAppError := askFieldApp(ctx, "GET", "/api/access/overview", nil, overview)
+	path := "/api/access/overview"
+	if r.URL.Query().Get("robot") != "" {
+		path += "?robot=1"
+	}
+	fieldAppError := askFieldApp(ctx, "GET", path, nil, overview)
 	if fieldAppError != nil {
 		overview = nil
 	}
@@ -293,6 +298,31 @@ func (web *Web) apiAccessAskingHandler(w http.ResponseWriter, r *http.Request) {
 	web.changeAccess(w, r, "access.guard", "/api/access/asking/"+url.PathEscape(key), key, &answer, func() error { return nil })
 }
 
+// apiAccessRobotHandler sets the robot up for its own list, or switches the list on or off: {"action": "on"}.
+func (web *Web) apiAccessRobotHandler(w http.ResponseWriter, r *http.Request) {
+	web.changeAccess(w, r, "access.robot", "/api/access/robot", "The robot's list", &fieldctl.RobotListRequest{},
+		func() error { return nil })
+}
+
+// How long the field app may take: longer than its own limits for what waits on the robot (cmd/galaxia-field).
+const (
+	accessChangeLimit = 9 * time.Second
+	robotDeviceLimit  = 45 * time.Second
+	robotListLimit    = 95 * time.Second
+)
+
+func accessLimit(change any) time.Duration {
+	switch change := change.(type) {
+	case *fieldctl.RobotListRequest:
+		return robotListLimit
+	case *fieldctl.AccessChange:
+		if change.ForRobot() {
+			return robotDeviceLimit
+		}
+	}
+	return accessChangeLimit
+}
+
 // changeAccess reads a change, passes it on to the field app, writes it down, and answers with everything as it is
 // then.
 func (web *Web) changeAccess(
@@ -307,7 +337,7 @@ func (web *Web) changeAccess(
 		writeJsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), accessLimit(change))
 	defer cancel()
 	var answer struct {
 		Overview *fieldctl.AccessOverview `json:"overview"`

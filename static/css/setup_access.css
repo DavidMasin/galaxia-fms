@@ -21,6 +21,9 @@ button.access-line:focus-visible { outline: 2px solid var(--gx-brand); outline-o
 .access-no { color: var(--gx-faint); }
 .access-open .bi { color: var(--gx-amber); }
 .access-asks .bi { color: var(--gx-brand-text); }
+.access-robot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s2) var(--gx-s3);
+  padding: var(--gx-s3) var(--gx-s2); border-top: 1px solid var(--gx-line); }
+.access-robot-words { flex: 1 1 20rem; }
 .access-more summary { cursor: pointer; padding: var(--gx-s3) var(--gx-s2); border-top: 1px solid var(--gx-line); }
 
 @media (max-width: 991px) {

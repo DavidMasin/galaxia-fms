@@ -7,6 +7,7 @@ $(function () {
   let open = null;      // What the panel shows: {person: id} or {device: mac}.
   let saving = false;
   let refusal = "";     // Why the last change made outside the panel was refused.
+  let sure = "";        // What waits for a second press, since it cuts robots off.
   let asked = 0;        // Counts the readings, so that an old answer does not cover a newer one.
 
   const icons = {yes: "bi-check-lg", no: "bi-dash", asks: "bi-person", open: "bi-unlock"};
@@ -142,6 +143,7 @@ $(function () {
   };
 
   const drawDevices = function (reaches) {
+    drawRobotList();
     const problems = view.network ? view.network.problems : [
       sentence(view.devicesError) + " Without it, only people are shown.",
     ];
@@ -171,18 +173,66 @@ $(function () {
     $("#fixed").empty().append(fixed.map(deviceLine));
   };
 
+  // The robot's own list as a whole. Who is on it is chosen on each device's line.
+  const robotActions = {prepare: "Set the robot up", on: "Switch the list on", off: "Switch the list off",
+    look: "Look again"};
+
+  const drawRobotList = function () {
+    const list = view.network && view.network.robot;
+    $("#robotList").toggleClass("d-none", !list).empty();
+    if (!list) {
+      return;
+    }
+    const press = (action) => changeRobotList({action: action});
+    const button = (text, act) => make("button", "btn btn-sm btn-secondary", text).attr("type", "button")
+      .prop("disabled", saving).on("click", act);
+    const words = make("div", "access-robot-words").append(make("strong", "", "The robot: "),
+      saving ? "Working on it. The robot can take a minute." : list.text);
+    if (list.checked && !saving) {
+      words.append(make("div", "small text-secondary", "Read from the robot at " + new Date(list.checked)
+        .toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}) +
+        ". What changed on the robot after that does not show yet."));
+    }
+    const buttons = make("div", "d-flex flex-wrap gap-2");
+    if (sure === "robotOn" && list.actions.includes("on")) {
+      const listed = view.network.devices.filter((device) =>
+        device.reach.some((reach) => reach.thing === "robot" && reach.choice === "listed")).map((device) => device.name);
+      words.append(make("div", "pt-1", listed.length ? "Only " + listed.join(", ") + " and the field's computer will " +
+        "reach the robot. Every other device is cut off at once, also one that is driving." :
+        "Nothing but the field's computer is on the list, so no driver station could drive the robot. Put the " +
+        "computers that drive on it first: press their line below."));
+      buttons.append(button(listed.length ? "Switch it on now" : "Switch it on anyway", () => changeRobotList({action: "on", confirm: true})),
+        button("Cancel", () => confirmFirst("")));
+    } else if (sure === "robotPrepare" && list.actions.includes("prepare")) {
+      words.append(make("div", "pt-1", "This puts a small program on the robot, which starts with it and keeps the list."));
+      buttons.append(button("Put it on the robot", () => press("prepare")), button("Cancel", () => confirmFirst("")));
+    } else {
+      const questions = {on: "robotOn", prepare: "robotPrepare"};
+      buttons.append(list.actions.map((action) => button(robotActions[action] || action,
+        () => questions[action] ? confirmFirst(questions[action]) : press(action))));
+    }
+    $("#robotList").append(words, buttons);
+  };
+
+  const confirmFirst = function (what) {
+    sure = what;
+    drawRobotList();
+    drawPanel();
+  };
+
   const when = (at) => new Date(at).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit",
     minute: "2-digit"});
 
   // --- The panel ---
 
   const panel = new bootstrap.Offcanvas("#panel");
-  document.getElementById("panel").addEventListener("hidden.bs.offcanvas", () => { open = null; });
+  document.getElementById("panel").addEventListener("hidden.bs.offcanvas", () => { open = null; sure = ""; });
 
   const say = (text, failed) => $("#said").text(text).toggleClass("failed", !!failed);
 
   const show = function (what) {
     open = what;
+    sure = "";
     say("");
     drawPanel();
     panel.show();
@@ -197,12 +247,16 @@ $(function () {
     }
     saving = true;
     refusal = "";
+    sure = "";
     asked++;
     say("Saving…");
+    if (view.network) {
+      drawRobotList();
+    }
     $("#panelBody").find("button, input, select").prop("disabled", true);
     try {
       const answer = await send();
-      view = answer.people ? answer : await ask("GET", "/api/v1/access");
+      view = answer.people ? answer : await ask("GET", "/api/v1/access?robot=1");
       say("Saved.");
     } catch (error) {
       say(error.message, true);
@@ -217,6 +271,8 @@ $(function () {
   const changePerson = (person, body) => change(() => ask("PATCH", "/api/v1/accounts/" + person.id, body));
   const changeDevice = (device, body) => change(() =>
     ask("PATCH", "/api/v1/access/devices/" + encodeURIComponent(device.mac), body));
+
+  const changeRobotList = (body) => change(() => ask("POST", "/api/v1/access/robot", body));
 
   const answerAsking = (key, letIn) => change(() =>
     ask("POST", "/api/v1/access/asking/" + encodeURIComponent(key), {letIn: letIn}));
@@ -341,6 +397,10 @@ $(function () {
         drawOpenedBy(body, device, reach, known);
         return;
       }
+      if (reach.thing === "robot" && known.choices.length) {
+        drawRobotChoice(body, device, reach);
+        return;
+      }
       if (!known.choices.length) {
         body.append(make("div", "access-choice").append(make("div", "", known.name),
           make("div", "text-secondary", reach.text), reach.limit ? make("div", "form-text", reach.limit) : ""));
@@ -372,6 +432,30 @@ $(function () {
       body.append(make("div", "access-choice").append(make("button", "btn btn-secondary w-100", "Sign it out")
         .attr("type", "button").on("click", () => changeDevice(device, {signOut: true}))));
     }
+  };
+
+  // Whether the device is on the robot's own list. Taking it off while the list is on may stop a robot that drives, so
+  // that is pressed twice.
+  const drawRobotChoice = function (body, device, reach) {
+    const listed = reach.choice === "listed";
+    const cuts = listed && view.network.robot.on;
+    const send = () => changeDevice(device, {things: {robot: listed ? "" : "listed"}, confirm: cuts});
+    const button = (text, act) => make("button", "btn btn-secondary", text).attr("type", "button").on("click", act);
+    const part = make("div", "access-choice").append(make("div", "", "Robot"),
+      make("div", "text-secondary", reach.text), reach.limit ? make("div", "form-text", reach.limit) : "");
+    if (device.endsAt) {
+      part.append(make("div", "form-text", "The robot's list does not end by itself. A device on it stays on it after " +
+        when(device.endsAt) + ", until somebody takes it off."));
+    }
+    const buttons = make("div", "d-flex flex-wrap gap-2 pt-2");
+    if (cuts && sure === "robotOff") {
+      part.append(make("div", "pt-2", device.name + " is cut off from the robot at once, also while it drives."));
+      buttons.append(button("Cut it off now", send), button("Cancel", () => confirmFirst("")));
+    } else {
+      buttons.append(button(listed ? "Take it off the robot's list" : "Put it on the robot's list",
+        cuts ? () => confirmFirst("robotOff") : send));
+    }
+    body.append(part.append(buttons));
   };
 
   // Who may open this computer. The computer keeps it itself, so the page says whether it does.
@@ -445,7 +529,7 @@ $(function () {
     }
     const number = ++asked;
     try {
-      const answer = await ask("GET", "/api/v1/access");
+      const answer = await ask("GET", "/api/v1/access?robot=1");
       if (number !== asked) {
         return;
       }

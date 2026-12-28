@@ -4,6 +4,7 @@
 package fieldctl
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,9 +46,17 @@ func (device *DeviceReach) can() string {
 	add("Whoever uses it can ", able, ".")
 	add("For ", asks, " it asks who they are first.")
 	add("It is kept out of ", kept, ".")
+	if slices.ContainsFunc(device.Reach, func(reach Reach) bool {
+		return reach.Thing == ReachRobot && reach.Text == robotNotKnown
+	}) {
+		sentences = append(sentences, "Whether it can get to the robot is not known now.")
+	}
 	if until, err := time.Parse(time.RFC3339, device.EndsAt); err == nil {
 		sentences = append(sentences, "That is until "+until.Local().Format("January 2, 15:04")+
 			", and then it is as everybody again.")
+		if device.onRobotList() {
+			sentences = append(sentences, "The robot's list does not end by itself: the device stays on it.")
+		}
 	}
 	if openedBy != "" {
 		sentences = append(sentences, openedBy)
@@ -65,6 +74,8 @@ func (reach *Reach) words(able, asks, kept []string) ([]string, []string, []stri
 		return able, append(asks, name), kept
 	case reach.Level == LevelNo && name != "" && reach.Text == "Kept out":
 		return able, asks, append(kept, name)
+	case reach.Thing == ReachRobot && reach.Text == robotNotKnown:
+		return able, asks, kept
 	case reach.Level != LevelYes && reach.Level != LevelOpen:
 		return able, asks, kept
 	}

@@ -261,12 +261,15 @@ class Phone:
         """The top and bottom of what a finger can reach on this screen, in points."""
         elements = self.navigator.list_elements()
         height = elements[0].frame["height"]
-        bottom = height - 8
+        top, bottom = 100, height - 8
         for each in elements:
             # On an iPad the tabs are at the side.
             if each.identifier in ("stop.bar", "tab.field") and each.frame["y"] > height / 2:
                 bottom = min(bottom, each.frame["y"])
-        return 100, min(bottom, keyboard_top(elements))
+            # On a phone with a Dynamic Island the title bar ends lower, and it takes the touch of what is under it.
+            if each.identifier == "BackButton" and each.frame["y"] < height / 4:
+                top = max(top, each.frame["y"] + each.frame["height"] + 12)
+        return top, min(bottom, keyboard_top(elements))
 
     def reach(self, identifier, seconds=10):
         """Scrolls until a finger can touch the element with this testID."""

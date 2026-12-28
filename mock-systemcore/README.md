@@ -274,7 +274,8 @@ can. Open https://controlplane.tailscale.com/key?v=100 on a computer behind that
 let through, a page that never loads means it is blocked. Whoever runs the network can allow it
 ([what it needs](https://tailscale.com/kb/1082/firewall-ports)), which gives the least delay. If the field computer is
 also on a Wi-Fi that does let Tailscale through, **and the people who run that Wi-Fi agree**, start `galaxia-relay.exe`
-on the field computer, wait for READY, and switch the robot on as usual: it finds the relay by itself. Only the robot
+on the field computer (on an installed Galaxia: `C:\Program Files\Galaxia\versions`, the folder of the newest version),
+wait for READY, and switch the robot on as usual: it finds the relay by itself. Only the robot
 can use the relay, only for Tailscale's servers. Everything then goes by way of those servers, so the robot reacts
 later. Closing the relay's window cuts the driver off too.
 

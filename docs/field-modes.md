@@ -689,7 +689,9 @@ this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#w
 - A removed device is cut off at once, also one that is driving. A USB cable to the robot always works.
 
 The app signs in as `systemcore` with the image's own password, and asks for the password if that was changed. The
-login and the robot's host key are kept under `robot_login` in `galaxia-field.yaml`. Only this computer's own window
+login and the robot's host key are kept under `robot_login` in `galaxia-field.yaml`, beside the switch's and the radio's
+passwords, so do not share that file's folder. An older field app drops them when it saves the profile; the list on the
+robot stays as it is. Only this computer's own window
 can open the panel.
 
 ## A mock SystemCore as the robot

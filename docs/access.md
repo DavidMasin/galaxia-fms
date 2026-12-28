@@ -132,7 +132,7 @@ Network and Health tabs take the same as changing the field, since they list eve
 
 From then on that app may switch the field's mode, whatever address or network port the computer has, also after
 restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's
-setup. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
+setup. While the robot's own list is on, the computer has to be put on that too before it can drive. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
 keeps out stays out.
 
 - **Take it off** ends it at once. The driver station app then says that it must be let in again.

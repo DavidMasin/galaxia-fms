@@ -247,6 +247,9 @@ In both, only the drivers can stop the robots. Somebody has to be at each Driver
 If a driver station cannot reach its robot in Normal mode, give that computer the fixed address `10.TE.AM.5` with the mask
 `255.255.255.0` (team 5987: `10.59.87.5`).
 
+**Choose which computers reach the robot:** in Normal mode, open **Setup**, **Who can reach what**, and look at the robot's own list.
+While the list is on, a computer that is not on it cannot drive. Put the driving computers on it before you switch it on.
+
 ## 6. Close the field
 
 1. Commit or discard the last match. The robots are disabled and switched off.
@@ -305,7 +308,6 @@ merges one moves its line into the part it belongs to.
 | [#193](https://github.com/DavidMasin/galaxia-fms/pull/193) What is wrong and how to fix it | Part 3: the **Field** tab begins with what is wrong and what to do first. The driver station has **Ready to drive?** |
 | [#192](https://github.com/DavidMasin/galaxia-fms/pull/192) Easier cameras and stream | The camera and stream pages say at the top what to do next |
 | [#187](https://github.com/DavidMasin/galaxia-fms/pull/187) The iPhone app the first time | Part 2: the app finds the field by itself, and says why when it cannot |
-| [#144](https://github.com/DavidMasin/galaxia-fms/pull/144), [#194](https://github.com/DavidMasin/galaxia-fms/pull/194) The robot's own list | Which devices the robot answers, and driving it from home |
 
 None of them changes what stops a robot: the space bar and the wired buttons stay the stops to rely on.
 

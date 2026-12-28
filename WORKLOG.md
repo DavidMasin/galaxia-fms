@@ -4176,3 +4176,7 @@ chosen in one place (`fieldctl/robotlist.go`). Normal mode only, never during a 
 **Decided:** the page shows the robot's last answer and asks again meanwhile, as SSH takes seconds. The robot's password
 and a robot that changed are still settled on the field PC only.
 **Checked** in a browser against the simulated field and robot. **Not checked:** the real robot.
+
+**Merged with the rest of the night (2026-12-28):** the setup program of the field computer did not bring `galaxia-relay.exe`,
+which driving from home needs on some networks; now it does. Letting a driver station in by its key does not put its
+computer on the robot's list, and the guides say so.

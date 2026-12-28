@@ -430,6 +430,12 @@ func fieldHost(r *http.Request) string {
 	}
 	if host == "" || host == "localhost" || isLoopback(strings.Trim(host, "[]")) {
 		host = lanAddress()
+	} else if strings.HasSuffix(host, ".local") || !strings.Contains(host, ".") {
+		// Some access points do not let phones ask for such a name, so they get the address it led to.
+		if address, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && address.IP.To4() != nil &&
+			address.IP.IsPrivate() {
+			host = address.IP.String()
+		}
 	}
 	if port == "" {
 		port = "80"

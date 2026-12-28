@@ -10,6 +10,9 @@ const names = {
   more: ['ellipsis.circle', 'more_horiz'],
   stop: ['xmark.octagon.fill', 'dangerous'],
   check: ['checkmark.circle.fill', 'check_circle'],
+  circle: ['circle', 'radio_button_unchecked'],
+  chart: ['waveform.path.ecg', 'show_chart'],
+  shield: ['lock.shield', 'shield_lock'],
   cross: ['xmark.circle.fill', 'cancel'],
   close: ['xmark', 'close'],
   warning: ['exclamationmark.triangle.fill', 'warning'],
@@ -51,6 +54,8 @@ const names = {
   film: ['film', 'movie'],
   settings: ['gearshape', 'settings'],
   search: ['magnifyingglass', 'search'],
+  show: ['eye', 'visibility'],
+  hide: ['eye.slash', 'visibility_off'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type IconName = keyof typeof names;

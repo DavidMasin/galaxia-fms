@@ -71,6 +71,7 @@ class Phone:
         self.offer_no_passwords()
         self.script("status_bar.py", "--preset", "clean")
         self.navigator = Navigator(self.udid)
+        self.navigator.get_accessibility_tree = self.tree
         self.auditor = AccessibilityAuditor(self.udid)
         self.auditor.get_accessibility_tree = lambda: self.navigator._tree_cache  # The one that was just read.
 
@@ -171,6 +172,12 @@ class Phone:
             attempt += 1
             time.sleep(0.5)
         raise Problem("The screen could not be read.")
+
+    def tree(self, force_refresh=False):
+        """For the skill, which ends the whole test when the simulator stands still during a single look."""
+        if force_refresh or self.navigator._tree_cache is None:
+            self.elements()
+        return self.navigator._tree_cache
 
     def read_screen(self, deep):
         """The same look as the skill's, with a limit: idb can wait for ever for an app that is busy."""

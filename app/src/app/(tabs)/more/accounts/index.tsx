@@ -14,7 +14,7 @@ export default function Accounts() {
     <Row
       key={account.id} testID={`account.${account.username}`} title={account.name || account.username} icon="person"
       detail={[account.username, account.team > 0 ? t.account.team(account.team) : '', account.pending ? '' : ago(account.lastSeenAt)].filter(Boolean).join(', ')}
-      value={account.disabled ? t.accounts.off : account.roleName} valueTone={account.disabled ? 'warn' : 'muted'} onPress={() => open(account.id)}
+      value={account.disabled ? t.accounts.off : account.ended ? t.ends.ended : account.roleName} valueTone={account.disabled || account.ended ? 'warn' : 'muted'} onPress={() => open(account.id)}
     />
   );
   return (

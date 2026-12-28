@@ -1,6 +1,6 @@
 // Runs the match. Starting has to be held; what cannot be taken back is asked about with the match's name.
 
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { ClockPanel, StationLine } from '@/components/match';
 import { Button, HoldButton, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
@@ -13,6 +13,7 @@ import { t } from '@/strings';
 import { space } from '@/theme';
 
 export default function MatchScreen() {
+  const { top } = useLocalSearchParams<{ top?: string }>();
   const client = useClient();
   const ask = useAsk();
   const { online } = useOnline();
@@ -38,7 +39,7 @@ export default function MatchScreen() {
   });
 
   return (
-    <Screen id="match">
+    <Screen id="match" top={top}>
       <ClockPanel />
       {error !== null && <Notice text={error} testID="match.error" />}
       {!mayRun && <Notice tone="muted" text={t.match.viewOnly} />}
@@ -102,6 +103,12 @@ export default function MatchScreen() {
       </Section>
 
       <List>
+        {mayRun && (
+          <Row
+            title={t.titles.match.practice} icon="play" iconTone="brand" detail={t.practice.detail} testID="match.practice"
+            onPress={() => router.push('/match/practice')}
+          />
+        )}
         {mayRun && (
           <Row title={t.titles.match.load} icon="list" testID="match.load" onPress={() => router.push('/match/load')} />
         )}

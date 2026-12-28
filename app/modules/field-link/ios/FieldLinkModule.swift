@@ -39,6 +39,16 @@ public final class FieldLinkModule: Module {
       }
     }
 
+    AsyncFunction("look") { (type: String, timeoutMs: Double, promise: Promise) in
+      lookForFields(type: type, timeout: timeoutMs / 1000) { nearby in
+        promise.resolve(["fields": nearby.fields, "denied": nearby.denied])
+      }
+    }
+
+    Function("ownAddress") { ownAddress() }
+
+    Function("hasVpn") { hasVpn() }
+
     AsyncFunction("request") {
       (host: String, certificate: String, method: String, path: String, headers: [String: String], body: String?,
         timeoutMs: Double, promise: Promise) in

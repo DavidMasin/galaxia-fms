@@ -271,7 +271,7 @@ class Phone:
     def reach(self, identifier, seconds=10):
         """Scrolls until a finger can touch the element with this testID."""
         self.wait(identifier, seconds=seconds)
-        for _ in range(12):
+        for _ in range(30):  # With the largest text on the smallest phone, twelve swipes did not reach the end of Match.
             element = self.by_id(identifier)
             if element is None:
                 raise Problem(f"{identifier} went away while scrolling to it.")

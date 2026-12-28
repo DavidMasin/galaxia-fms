@@ -16,6 +16,7 @@ import (
 const (
 	requestTimeout = 5 * time.Second
 	dialTimeout    = 5 * time.Second
+	readyTimeout   = 5 * time.Second
 	maxRetry       = 30 * time.Second
 	logLength      = 30
 	busBuffer      = 256
@@ -336,10 +337,33 @@ func (director *Director) connect() {
 		return
 	}
 	director.client = client
+	if err = director.waitUntilReady(); err != nil {
+		client.Close()
+		director.client = nil
+		director.failed(err)
+		return
+	}
 	director.retry = 0
 	director.update(func(status *Status) { status.Connected, status.Problem = true, "" })
 	director.refresh()
 	director.logf(false, "Connected to OBS %s.", director.Status().ObsVersion)
+}
+
+// notReady is OBS's code for a request that came while it starts or changes its scene collection.
+const notReady = 207
+
+// waitUntilReady waits for an OBS that is still starting. It takes connections before that and refuses every request,
+// so what is read then would stay empty.
+func (director *Director) waitUntilReady() error {
+	for end := time.Now().Add(readyTimeout); ; time.Sleep(50 * time.Millisecond) {
+		var refused *RequestError
+		if err := director.request("GetVersion", nil, nil); !errors.As(err, &refused) || refused.Code != notReady {
+			return err
+		}
+		if time.Now().After(end) {
+			return errors.New("OBS is still starting")
+		}
+	}
 }
 
 // failed records why there is no connection and tries again later, waiting longer each time up to maxRetry.

@@ -79,7 +79,8 @@ try {
     $started += Start-Program 'galaxia-stream'
     Within 60 'three simulated cameras are live' { @((State).cameras | Where-Object live).Count -eq 3 }
     Order @{ command = 'open-obs' }
-    Within 90 'OBS is open and connected' { (State).obs.connected }
+    # Its version comes a moment after the connection.
+    Within 90 'OBS is open and connected' { $now = (State).obs; $now.connected -and $now.version }
     $again = Invoke-WebRequest "$page/command" -Method Post -ContentType 'application/json' -TimeoutSec 60 `
         -Body '{"command": "open-obs"}' -SkipHttpErrorCheck
     if ($again.StatusCode -eq 200) { throw 'The program did not see that OBS runs, and opened it twice.' }

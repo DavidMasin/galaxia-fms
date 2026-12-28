@@ -56,6 +56,8 @@ type NetworkSettings struct {
 	Devices map[string]*Access `yaml:"devices,omitempty" json:"devices"`
 	// The computers whose guard was let in, by its key; see computers.go.
 	Guards map[string]*GuardedComputer `yaml:"guards,omitempty" json:"guards,omitempty"`
+	// The driver station apps that were let in, by their key; see driverstations.go.
+	DriverStations map[string]*KnownStation `yaml:"driver_stations,omitempty" json:"driverStations,omitempty"`
 }
 
 // Access is what a computer may do in Galaxia and in this app.
@@ -126,6 +128,15 @@ func (profile *Profile) NetworkRules() NetworkSettings {
 				copied.Guards = map[string]*GuardedComputer{}
 			}
 			copied.Guards[key] = &value
+		}
+	}
+	for key, known := range profile.Network.DriverStations {
+		if known != nil {
+			value := *known
+			if copied.DriverStations == nil {
+				copied.DriverStations = map[string]*KnownStation{}
+			}
+			copied.DriverStations[key] = &value
 		}
 	}
 	return copied

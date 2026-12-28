@@ -93,6 +93,7 @@ function renderField() {
     $("#field-pills").replaceChildren();
     $("#field-buttons").replaceChildren();
     $("#field-progress").classList.add("hidden");
+    $("#let-in").classList.add("hidden");
     return;
   }
   const fieldState = field.state;
@@ -103,6 +104,7 @@ function renderField() {
   $("#field-mode").className = "field-mode" + (mode ? "" : " none");
   $("#field-desc").textContent = mode ? mode.description : "The field app cannot tell which mode the radio is in.";
   const pill = (text, level) => el("span", { class: "pill " + level }, text);
+  renderLetIn();
   $("#field-pills").replaceChildren(
     pill("Radio: " + (fieldState.radio.reachable ? fieldState.radio.firmware : "not answering"), fieldState.radio.reachable ? "ok" : "bad"),
     // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
@@ -148,6 +150,29 @@ function renderField() {
   if ($("#field-buttons").dataset.key !== key) {
     $("#field-buttons").dataset.key = key;
     $("#field-buttons").replaceChildren(...buttons);
+  }
+}
+
+// renderLetIn says what to do so that the field knows this computer: once, on the field computer.
+function renderLetIn() {
+  const key = state.key || {};
+  const box = $("#let-in");
+  const shown = JSON.stringify(key);
+  box.classList.toggle("hidden", !key.problem && key.state !== "asking" && key.state !== "in");
+  if (box.dataset.key === shown) return;
+  box.dataset.key = shown;
+  if (key.problem) {
+    box.replaceChildren(el("p", {}, "This computer has no key of its own, so the field goes by its address, a sign-in or the field key: " + key.problem));
+  } else if (key.state === "in") {
+    box.replaceChildren(el("span", { class: "pill ok" }, "Let in"), " The field knows this computer.");
+  } else {
+    box.replaceChildren(
+      el("p", {}, key.again ? "The field took this computer off its list. To switch the field from here, let it in again."
+        : key.byAddress ? "The field knows this computer by its address only. Let it in once, and it goes by a key that cannot be copied over the network."
+          : "To switch the field from here, let this computer in once."),
+      el("p", {}, "On the field computer: Galaxia Field, Access, ", el("b", {}, "Let it in"), ", if the code there is ",
+        el("b", { class: "code" }, key.code), "."),
+      el("p", { class: "muted" }, "Stops do not need this."));
   }
 }
 

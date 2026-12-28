@@ -52,22 +52,27 @@ thumb drive. Do this when no match is running.
 1. Close Galaxia, if an older one is open.
 2. Run `galaxia-field-setup.exe`. If Windows says "Windows protected your PC", press **More info**, then **Run anyway**. Say yes
    to the administrator question.
-3. Under **Settings and data**, choose the folder of the Galaxia you used until now, or **Start new**. An older folder is copied and
+3. Under **Settings and data**, the folder you used last is on top. Choose it, or **Start new**. It is copied, and the older folder
    stays as it is.
 4. Leave both ticks under **Start with Windows** on, and press **Install**.
-5. From now on use the new icons on the desktop. Delete the old shortcuts, so that nobody opens the older copy.
+5. From now on use the new icons on the desktop. Delete the old shortcuts, so that nobody opens the older copy. If an older one
+   still runs, the new one says so and offers to close it.
 
 ![The setup program on the field computer](images/handbook/install.jpg)
 
 **Then the driver station computer:** disable the robot, close Galaxia Driver Station, run `galaxia-ds-setup.exe` and press
 **Install**. The stop panel is gone while it installs: only the space bar stops the robot then.
 
-If Windows asks whether a program may use the network, allow it.
+The setup program of the field computer opens Windows' firewall for Galaxia. If Windows still asks whether a program may use the
+network, allow it.
 
 **Later versions:** press **Look for a new version**, then **Update to ...**. On the field computer it is in Galaxia Field, on the
 **Setup** tab. On the driver station computer it is at the bottom of Galaxia Driver Station. Update the field computer first, and
-never around a match. **Go back to ...** in the same place brings the version before back. More is in
-[Installing and updating](installing.md).
+never around a match. Galaxia Field lists every computer and its version there: give them all the same one before an event.
+
+**Going back:** **Go back to ...** in the same place brings the version before back. It asks which matches and settings to go on with:
+choose today's, unless they are what is wrong. If Galaxia does not open at all, use **Galaxia - go back to the version before** in the
+Start menu. More is in [Installing and updating](installing.md).
 
 ## 2. Set up the field
 
@@ -88,7 +93,7 @@ The first time it opens, it asks seven things. **Setup guide** on the **Setup** 
 4. Your robot's team number and its **6 GHz Wi-Fi key**, and the field radio's password if it has one. If you do not have a key
    yet, press **Make one** on the **Radio** tab later. Without a key the field cannot go into Normal mode.
 5. The Wi-Fi for phones and field devices. The page shows its name and password.
-6. The firewall: press **Open the firewall for the field**.
+6. The firewall: press **Open the firewall for the field**. It does no harm if the setup program did it already.
 7. The admin password. You can leave it out here, because the accounts below do the same job better.
 
 Then two things at the field radio and the robot:
@@ -105,14 +110,15 @@ up step by step**, and go through these at the field computer:
 
 1. **Name the field.**
 2. **Make the owner's account.** Until there is one, everybody on the network can control the field.
-3. **Connect a phone**, with the Galaxia app. Press **Not now** if you do not use it.
+3. **Connect a phone**, with the Galaxia app. The phone has to be on the field's Wi-Fi. The app then finds the field by itself, and
+   says why when it cannot. Press **Not now** if you do not use it.
 4. The other three steps are about field devices. **Not now** leaves them for another day.
 
 Then choose the game: **Setup**, **Settings**, **Game**, and press **Save All Settings**.
 
 ### Let the others in
 
-In **Setup**, **Accounts**, choose a role and press **Make an invite**. They scan the code with the Galaxia app and choose their own
+In **Setup**, **Accounts**, choose a role and press **Invite**. They scan the code with the Galaxia app and choose their own
 password. For somebody without the app, use **Add an account by hand**.
 
 | Role | For |
@@ -123,16 +129,32 @@ password. For somebody without the app, use **Add an account by hand**.
 | **Field technician** | The devices, the lights and the field's mode |
 | **Team** | A team that uses the practice queue from the app |
 
+For helpers of one evening, press **Volunteers who score**, **A team that practises** or **Visitors** above the form first. Their accounts
+then stop by themselves at 5:00 in the morning.
+
 Displays and the practice queue need no login. More is in [Accounts](accounts.md).
+
+**Setup**, **Who can reach what** shows every person, computer and phone, and what each can reach. Press a line to change it. A device
+has four quick choices: **As everybody**, **Trusted computer**, **Internet only** and **Keep out**, for tonight, for a week or for good.
+
+![Who can reach what, with the choices for one computer](images/handbook/reach.jpg)
+
+To choose which computers may open another computer, that one needs a small program of its own, Galaxia Guard.
+[Which computers can open which](computers.md) says where it is and has the steps. More about the page is in [Who can reach what](access.md).
 
 ### Galaxia Driver Station
 
 ![Galaxia Driver Station](images/handbook/driver-station.jpg)
 
-1. It finds the field by itself and shows its mode. If it does not, open **Field app address** and type `10.0.100.5:8770`.
-2. Choose the station you drive from. Under it stands which port of the switch this computer's cable goes into.
-3. In FMS mode this line says **Stops go through Galaxia FMS**, with your station.
-4. These two buttons are on the driver station's screen too.
+It finds the field by itself. If it does not, open **Field app address** and type `10.0.100.5:8770`.
+
+1. **Ready to drive** is what you want. Otherwise the list says what is missing, what to do next, and has a button where the app can do
+   it. In FMS mode, a match with your team has to be loaded first.
+2. A new driver station shows a code here. On the field computer, open the **Access** tab of Galaxia Field, compare the code and press
+   **Let it in**. That is once for each computer. It may then change the field's mode. The stops work without it.
+3. Choose the station you drive from. Under it stands which port of the switch this computer's cable goes into.
+4. In FMS mode this line says **Stops go through Galaxia FMS**, with your station.
+5. These two buttons are on the driver station's screen too.
 
 Below that, click the screen you drive on and press **Arrange now**. The Driver Station goes to the bottom, Elastic above it and the
 stops beside it. Tick **Arrange when the app starts** to have it done by itself.
@@ -147,9 +169,11 @@ About a quarter of an hour before the first match:
 
    ![The Field tab of Galaxia Field, in FMS mode](images/handbook/field-modes.jpg)
 
-   - (1), (2) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
-   - (3) **Equipment**: the radio, the switch and this computer should say **OK**.
-   - (4) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
+   - (1) What is wrong, what to do about it, and a button where the app can do it. Start with the first line. The number on the
+     **Field** tab counts them. What the field only waits for, such as a robot that is still off, stands apart.
+   - (2), (3) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
+   - (4) **Equipment**: the radio, the switch and this computer should say **OK**.
+   - (5) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
 3. Hold **FMS mode**, if it is not in use. It checks everything first. If it shows a list, put right what it names, then press **Check
    again** or **Switch anyway**.
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
@@ -160,13 +184,15 @@ About a quarter of an hour before the first match:
    stop, the robot has to be restarted.
 7. Open the screens and tablets you use. **Displays**, **On a TV or phone (QR codes)** has a code for each: the
    **Audience display** for a TV, **Queueing** for the pits, and the panels for referees and scorers. They must be on the field's Wi-Fi.
+8. **Keep clear of moving parts of the field.** After a stop they wait until somebody asks for them again. The start of a match
+   counts as asking.
 
 ## 4. Run matches
 
 ### Once: the teams
 
-**Setup**, **Team list**: type the team numbers, one on each line, and press **Add Teams**. A team that is not in the list cannot be put
-in a match.
+**Setup**, **Team list**: type the team numbers, one on each line, and press **Add Teams**. If you forget one, type it at its station on
+Match play and press Enter: a note offers **Add it and set teams**. That works until there is a qualification schedule.
 
 A visiting robot needs a key of this field in its radio. Do this once for each team, in FMS mode:
 
@@ -185,7 +211,9 @@ match in **Run**, **Practice queue**:
 
 1. Choose how many teams play.
 2. Tick this if a few teams play again and again. They then go to the back of the line by themselves.
-3. Press the button. The first teams in line get stations, red and blue in turn.
+3. Switch this on if the next match should come onto the field without a press, each time you post or discard one. You still start it
+   yourself. Leave it off if people you do not know can join the line.
+4. Press the button. The first teams in line get stations, red and blue in turn.
 
 If no other match waits, it is on the field at once. Tell the teams which station they have, because each driver station's cable must be
 in that station's port.
@@ -196,13 +224,14 @@ Open **Match play**.
 
 ![Match play before a match](images/handbook/match-ready.jpg)
 
-1. This line says what the field waits for, with the stations. **Ready to start** is what you want.
-2. The number of the station turns green when all is well there. Hold the mouse on a red one to read what is missing.
-3. **DS** is the driver station, **Radio** the robot's radio and **Robot** its code, with the battery.
-4. Press **Bypass** for each empty station, and for a robot that will not play. It stays disabled.
-5. Look at the field: nobody on it, the gates closed, the drivers behind their line. Then press **Start match**. After a short
-   countdown the robots are enabled.
-6. **Abort match** stops every robot. It does not ask first. Keep a hand near it for the whole match.
+1. This line says what the start waits for, with the team and what it lacks. **Ready to start** is what you want.
+2. **Bypass empty stations** leaves out every station without a team, all at once.
+3. The number of the station turns green when all is well there.
+4. **DS** is the driver station, **Radio** the robot's radio and **Robot** its code, with the battery.
+5. Press **Bypass** for a robot that is there but will not play. It stays disabled.
+6. Look at the field: nobody on it, the gates closed, the drivers behind their line, everybody clear of moving parts. Then press **Start
+   match**. After a short countdown the robots are enabled.
+7. **Abort match** stops every robot. It does not ask first. Keep a hand near it for the whole match.
 
 ### During the match
 
@@ -210,6 +239,9 @@ Open **Match play**.
 - **The head referee** opens **Panels**, **Head referee**. Each line referee opens **Line referee** on a phone and presses the side they
   stand at.
 - The field operator watches Match play and does nothing else.
+- **A tablet that loses the Wi-Fi** says so at the top. It keeps the points and fouls for up to 30 seconds and sends them when it is back.
+  What came too late is listed, to be entered again.
+- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the space bars and the wired buttons.
 
 ![The head referee's tablet, a scorer's tablet and a line referee's phone](images/handbook/panels.jpg)
 
@@ -218,20 +250,25 @@ Open **Match play**.
 ![Match play after a match](images/handbook/match-over.jpg)
 
 1. Wait until the match is over and the robots stand still. Then the field can be reset.
-2. Under **Scoring** you see who is not done. Scorers press **Commit**, line referees **Done calling fouls**.
-3. Press **Commit and post**. The result shows on the displays, and the next match comes onto the field. It asks
-   first if somebody is not done, also when nobody scores or referees tonight.
-4. **Edit results**, if a number is wrong.
-5. **Discard results**, if the match does not count. It is then played again.
+   Line (1) names who has not finished with the score.
+2. Under **Scoring** you see the same. Scorers press **Commit**, line referees **Done calling fouls**. A scorer who was too early presses
+   **Not done yet: change the score**.
+3. Press **Commit and post**. The result shows on the displays, and the next match comes onto the field. If somebody is not done, it
+   names them and asks first. In practice and test matches only tablets that are open count.
+4. Or press **Commit, same teams again**. It posts the result and puts the same teams back, with the empty stations bypassed. The next
+   press is **Start match**.
+5. **Edit results**, if a number is wrong. After posting, press **Correct** beside the shown match result.
+6. **Discard results**, if the match does not count. It is then played again.
 
-Commit or discard every match before you press **Load** at another one. **Load** throws the result of the finished match away, and it
-does not ask.
+**Load** at another match asks first while a result is not committed. **Discard the result and load** throws it away for good. Press
+**Cancel** and commit first, if you want to keep it.
 
 ### A quick match without the queue
 
 1. **Match play**, **Load test match**.
-2. Type each team's number at its station and press **Substitute**.
-3. Press **Bypass** for the empty stations, then **Start match**.
+2. Type each team's number at its station and press Enter, or **Set teams**.
+3. Press **Bypass empty stations**, then **Start match**.
+4. After it, **Commit, same teams again** gets the next one ready. **Same teams again** brings the last teams back onto an empty field.
 
 The score of a test match is not kept. Its robot logs are.
 
@@ -244,11 +281,37 @@ The score of a test match is not kept. Its robot logs are.
 
 In both, only the drivers can stop the robots. Somebody has to be at each Driver Station's keyboard.
 
-If a driver station cannot reach its robot in Normal mode, give that computer the fixed address `10.TE.AM.5` with the mask
-`255.255.255.0` (team 5987: `10.59.87.5`).
+If a driver station cannot reach its robot, look at **Ready to drive** in Galaxia Driver Station. It says what is missing, and can give
+the computer the address it needs with one press. Disable the robot before you press it.
 
-**Choose which computers reach the robot:** in Normal mode, open **Setup**, **Who can reach what**, and look at the robot's own list.
-While the list is on, a computer that is not on it cannot drive. Put the driving computers on it before you switch it on.
+### Choose which computers reach the robot
+
+Without this, every computer on the field's network can drive your robot in Normal mode. A list on the robot itself can limit that. It
+is for a robot with a SystemCore. In Normal mode, with the robot on and disabled, at the field computer:
+
+![The Network tab with the robot's own list, switched on](images/handbook/robot-list.jpg)
+
+1. Galaxia Field, **Network** tab, **Who can reach the robot**. The first time, press **Set the robot up**.
+2. The computers on the list. The field computer is always on it.
+3. Press **Allow** for every computer you drive from. Its cable and its Wi-Fi count as two devices: allow the one it drives with.
+4. Then press **Switch the list on**, at the bottom.
+
+From then on a computer that is not on the list cannot drive the robot, open its pages or put code on it. That holds in FMS mode too, and
+after a restart. **Remove** cuts a computer off at once, also while it drives. A USB cable to the robot always works.
+
+The same list is in **Setup**, **Who can reach what**. More is in [Who can reach the robot](field-modes.md#who-can-reach-the-robot).
+
+### Let somebody drive from home
+
+Somebody at home can drive the robot with their own Driver Station, over a private connection. It works in Normal mode, for a robot with a
+SystemCore that has internet. Setting it up is once, beside the robot and at home:
+[Driving the robot from home](../mock-systemcore/README.md#driving-the-robot-from-home) has the steps.
+
+- **Somebody stands beside the robot the whole time**, with a hand near its main breaker. The space bar, the wired buttons and Galaxia's stops at
+  the field do not reach a Driver Station at home.
+- Start with the robot on blocks. Switch off the Wi-Fi at home once, and see the motors stop.
+- The connection is off until somebody beside the robot switches it on. It goes off by itself after two hours.
+- The list above does not cover it: whoever is in your Tailscale account gets in while it is on.
 
 ## 6. Close the field
 
@@ -270,18 +333,20 @@ You can leave the field in FMS mode. It comes up in it next time.
 
 ## When something is wrong
 
-Look first at **Connections** in Galaxia Field. It names what is missing.
+Look first at the top of the **Field** tab in Galaxia Field, and at **Ready to drive** in Galaxia Driver Station. They say what is wrong,
+what to do first, and have a button where they can do it themselves.
 
 | What you see | What to do |
 |--------------|------------|
-| **Not ready to start: not all robots are connected or bypassed** | It names the stations. Fix the robot, or press **Bypass** there |
+| **Not ready to start** on Match play | The line names the team and what it lacks. Fix that, or press **Bypass** there |
 | **DS** stays grey at a station | Is the driver station's cable in that station's port? Does its Driver Station have the right team number? |
 | **DS** is green, **Radio** is not | Is the robot on? Does its radio have the key of this field? Give it a minute after switching on |
 | **Radio** is green, **Robot** is not | The robot's code does not run. Look in the Driver Station |
-| **Team ... is not present at the event** | Add the team in **Setup**, **Team list** |
+| A team is not in the team list | Press **Add it and set teams** on the note, or add it in **Setup**, **Team list** |
 | **Driver stations are in control** on Match play | The field is in the other FMS mode. Hold **FMS mode** in Galaxia Field |
 | Changing to Normal mode stops at **Radio as an access point** | No key is saved for the robot. **Radio** tab, enter or make the 6 GHz key, **Save**, then change again |
 | A mode change fails | The line that failed says why. Press **Put it back to ...** to return to the mode before |
+| Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 5](#choose-which-computers-reach-the-robot)) |
 | **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Until it is linked, use the space bar |
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
@@ -290,38 +355,18 @@ Look first at **Connections** in Galaxia Field. It names what is missing.
 Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log`, in
 `C:\ProgramData\Galaxia` on the field computer and `%LOCALAPPDATA%\Galaxia` on the driver station computer.
 
-## What changed on 2026-12-28
-
-These pull requests went into Galaxia on 2026-12-28, after version 1.1.3. Each line below is true once a Galaxia with them is
-installed on the field's computers; the parts above do not name them all yet.
-
-| Pull request | What you do differently |
-|--------------|-------------------------|
-| [#188](https://github.com/DavidMasin/galaxia-fms/pull/188) Closed holes in the accounts | Nothing. **Log out** works only from the menu, no longer from a saved link |
-| [#195](https://github.com/DavidMasin/galaxia-fms/pull/195) Faster stops and other faults | Nothing. Stops reach the robots sooner, and every page warns when the disk is nearly full |
-| [#198](https://github.com/DavidMasin/galaxia-fms/pull/198) Field devices stop safely | After a stop, or after a device was away, a motor or horn waits until it is asked for again. The start of a match counts as asking, so keep clear of moving parts then |
-| [#197](https://github.com/DavidMasin/galaxia-fms/pull/197) Safer installing and updating | Part 1: the setup program opens the firewall by itself. **Go back to ...** asks whether to keep today's data. If Galaxia does not open at all: Start menu, **Galaxia - go back to the version before** |
-| [#190](https://github.com/DavidMasin/galaxia-fms/pull/190) Which computers may open which | Part 2: on the **Network** tab, click a computer and choose who may open it. That computer needs `galaxia-guard` first |
-| [#196](https://github.com/DavidMasin/galaxia-fms/pull/196) Each driver station let in once | Part 2: a new driver station shows a code. On the field computer, **Access** tab, press **Let it in**. It may then change the field's mode |
-| [#191](https://github.com/DavidMasin/galaxia-fms/pull/191) Who can reach what | Part 2: **Setup**, **Who can reach what** has every person and device on one page |
-| [#189](https://github.com/DavidMasin/galaxia-fms/pull/189) Fewer presses between matches | Part 4: **Bypass empty stations** does them all at once. After the match, **Commit, same teams again** gets the next one ready. **Load** and **Load test match** ask before they throw a result away, also after an aborted test match |
-| [#193](https://github.com/DavidMasin/galaxia-fms/pull/193) What is wrong and how to fix it | Part 3: the **Field** tab begins with what is wrong and what to do first. The driver station has **Ready to drive?** |
-| [#192](https://github.com/DavidMasin/galaxia-fms/pull/192) Easier cameras and stream | The camera and stream pages say at the top what to do next |
-| [#187](https://github.com/DavidMasin/galaxia-fms/pull/187) The iPhone app the first time | Part 2: the app finds the field by itself, and says why when it cannot |
-| [#144](https://github.com/DavidMasin/galaxia-fms/pull/144), [#194](https://github.com/DavidMasin/galaxia-fms/pull/194) The robot's own list | Part 5: choose which computers the robot answers. Somebody can also drive it from home |
-
-None of them changes what stops a robot: the space bar and the wired buttons stay the stops to rely on.
-
 ## More to read
 
 These open on GitHub, so they need internet.
 
 [Field modes and the two programs](field-modes.md) ·
+[Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·
 [Live stream](live-stream.md) ·
-[Signing in on the field's Wi-Fi](access.md) ·
+[Who can reach what](access.md) ·
+[Which computers can open which](computers.md) ·
 [Backups](backup.md) ·
 [The iPhone app](app.md)

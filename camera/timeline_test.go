@@ -251,6 +251,8 @@ func TestThePlaceIsRemembered(t *testing.T) {
 	assert.Nil(t, askFor[Timeline](t, receiver, "/recordings/timeline.json").Place)
 	assert.Equal(t, http.StatusNotFound, post("127.0.0.1", `{"id": "../elsewhere", "at": 1}`))
 	assert.Equal(t, http.StatusForbidden, post("10.0.100.5", fmt.Sprintf(`{"id": %q, "at": 1}`, id)))
+	assert.Equal(t, http.StatusOK, post("127.0.0.1", fmt.Sprintf(`{"id": %q, "at": -2.9}`, id)))
+	assert.Equal(t, -2.9, askFor[Timeline](t, receiver, "/recordings/timeline.json").Place.At)
 	assert.Equal(t, http.StatusOK, post("127.0.0.1", fmt.Sprintf(`{"id": %q, "at": 12.345}`, id)))
 	receiver.Recorder.disk.flush()
 

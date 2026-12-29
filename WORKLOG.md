@@ -4498,3 +4498,15 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Moving between an evening's recordings
+
+Thread "Move between an evening's recordings" of the round on robot logs with video. The replay page has the evening above the
+films (`camera/timeline.go`, `camera/timeline.js`, `docs/evening-strip.md`); the grid takes the same strip with one call.
+
+**Decided:** one film is one block. Breaks are drawn shorter than true, or forty short recordings would be slivers. Play on is on
+from the start, waits three seconds and stops at the end of the evening. The place is kept by the camera program and not by the
+browser, so it holds in the app's window and in any browser. K plays on the replay page in place of the space bar, which the
+Driver Station hears from any window.
+
+**Not tried:** a real robot, a real FMS, real cameras, Windows, the app's window.

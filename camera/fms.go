@@ -190,6 +190,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		problem: "The FMS has not answered yet",
 	}
 	recorder.askValue = follower.askValue
+	recorder.timeline.fms = follower
 	return follower, nil
 }
 

@@ -8,7 +8,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "../..");
 const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
-const places = { "/recordings/review": "camera/replay.html", "/recordings/replay.js": "camera/replay.js" };
+const places = { "/recordings/review": "camera/replay.html", "/recordings/replay.js": "camera/replay.js", "/recordings/timeline.js": "camera/timeline.js" };
 let list, files, posted;
 
 const run = (id, more) => ({

@@ -4,6 +4,7 @@
 // The page's time is in seconds since the start of the first recording. The second one has its own, which is the page's and
 // what lines the two up. robots.json and robot.json say where each log begins in its recording.
 
+import { evening } from "/recordings/timeline.js";
 import { getJSON, noFilm, send } from "/static/common.js";
 
 const $ = id => document.getElementById(id);
@@ -947,7 +948,8 @@ $("which").onchange = $("with").onchange = () => {
 };
 document.addEventListener("keydown", event => {
   if (!first || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("select, input")) return;
-  if (event.key === " " && !event.target.matches("button, a")) toggle();
+  // Not the space bar: the Driver Station hears it from any window, and stops an enabled robot.
+  if (event.key.toLowerCase() === "k") toggle();
   else if (event.key === "ArrowLeft") seek(at - (event.shiftKey ? 0.1 : 1));
   else if (event.key === "ArrowRight") seek(at + (event.shiftKey ? 0.1 : 1));
   else if (event.key === ",") { pause(); seek(at - PICTURE); }
@@ -960,5 +962,17 @@ document.addEventListener("keydown", event => {
   event.preventDefault();
 });
 
+evening({
+  place: document.querySelector("header"),
+  now: () => first && { id: first.recording.id, at, end: whole()[1], playing, alone: !second },
+  open: async (id, { at: place, play }) => {
+    if (!list.some(one => one.id === id)) await refresh();
+    const one = list.find(one => one.id === id);
+    if (!one) throw new Error("it is not on this computer any more");
+    await open(one);
+    if (place != null) seek(place);
+    if (play && !playing) toggle();
+  },
+});
 await refresh();
 setInterval(refresh, 3000);

@@ -76,13 +76,16 @@
         {
           "enableRemoteNotifications": false
         }
-      ],
-      "expo-background-task"
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
+      "push": {
+        "apple": false,
+        "local": false
+      },
       "eas": {
         "projectId": "d53d3dab-3726-478f-a185-aa12769827b2"
       }

@@ -373,3 +373,25 @@ jobs:
           go-version-file: go.mod
       - name: Try the native half against a running Galaxia
         run: app/modules/field-link/test/run.sh
+      - name: Try the part that listens for notices
+        run: app/local-push/test/run.sh
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # It is in no build before Apple allowed it, so nothing else would show that it stopped fitting into the app.
+      - name: Build that part as it is put into the app
+        shell: bash
+        working-directory: app
+        env:
+          GALAXIA_PUSH: apple,local
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform ios --no-install
+          xcodebuild -project ios/GalaxiaFMS.xcodeproj -target GalaxiaNotices -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/ios/build" build | tail -40
+          part=ios/build/Release-iphoneos/GalaxiaNotices.appex
+          test "$(plutil -extract NSExtension.NSExtensionPrincipalClass raw "$part/Info.plist")" = GalaxiaNotices.NoticesProvider
+          test -x "$part/GalaxiaNotices"

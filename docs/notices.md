@@ -11,7 +11,7 @@ is well.
 
 ## Reading them
 
-- The number at the bell counts what is new to you and needs somebody. What you looked at on one screen is seen on the others
+- The number at the bell counts what is new to you, still so and needs somebody. What you looked at on one screen is seen on the others
   too, if you are signed in there as the same person.
 - A new one also shows for 12 seconds in a corner of the page, or over the stop bar in the app. It moves no button.
 - A press opens the screen that shows the thing. What to do about it is done there.
@@ -31,48 +31,66 @@ What the robot says of itself can be written by anything that reaches it. It mak
 
 ## On the phone
 
-- **The app is open:** it tells at once. This needs no switch.
-- **The app is closed or the phone is locked:** do not count on it. **Notices on this phone** in More → Notices lets the phone look
-  by itself, and iOS decides when: often hours apart, more likely at night on the charger, never after the app was swiped away.
-  On a locked iPhone the look finds nothing, because the sign-in is kept where only an unlocked phone can read it.
+- **The app is open:** it tells at once, over the stop bar. It can cover the lowest part of a screen for those 12 seconds.
+- **The app is closed or the phone is locked:** nothing, unless one of the [two ways](#being-told-on-a-locked-phone) below is set up.
+  **Notices on this phone** in More → Notices says how it is on that phone.
 
-The phone asks for its permission when the switch is pressed, and not before. The lock screen says what kind of thing it is and
-since when, and names nobody. What is older than half an hour is not told there. The number on the icon is from the last time
-the phone looked. No push token is asked for, and nothing goes through Apple, Google or Expo.
+The app does not look at the field by itself while it is closed. iOS would let it only hours apart, and on a locked phone the app
+finds neither its sign-in nor its fields, which are kept where only an unlocked phone can read them.
 
-## Being told on a locked phone: two ways, neither is switched on
+## Being told on a locked phone
 
-A phone only hears of something at once if Apple lets it. Both ways need a decision by whoever owns the app and the field.
+A phone only hears of something at once if Apple lets it. There are two ways. Each works without the other, both are off until
+somebody sets them up, and each needs its part in the build of the app. **Setup → Notices on phones** sets up the field's side,
+and **Notices on this phone** in the app says which of them work on that phone. The switch there is for both. The phone asks for
+its permission when it is pressed, and not before.
 
-### 1. Local push over the field's own Wi-Fi
+![The page Notices on phones, and the screen in the app where both ways work](images/notices/locked.png)
 
-Apple's [Local Push Connectivity](https://developer.apple.com/documentation/networkextension/local-push-connectivity) keeps a small
-part of the app connected to a computer on chosen Wi-Fi networks, also on a locked phone. No internet and no outside service.
+### Over the field's own Wi-Fi
+
+Put the name of the field's Wi-Fi in. On that network iOS keeps a small part of the app running, also while the phone is locked
+([Local Push Connectivity](https://developer.apple.com/documentation/networkextension/local-push-connectivity)). It listens to
+the field's computer, checks its certificate as the app does, and shows what kind of thing it is and since when, and names
+nobody. What is over or older than half an hour is not told. It needs no internet.
 
 - **What leaves the field:** nothing.
-- **What it takes:** Apple has to allow it for the app, which is
-  [asked for on a form](https://developer.apple.com/contact/request/local-push-connectivity). Then a second program inside the app in
-  Swift, which listens to `/api/v1/notices/ws` with the field's own certificate, a token of its own that may only read notices,
-  and the name of the field's Wi-Fi in the app.
+- **What it may do:** its token opens `/api/v1/notices/ws` and nothing else, and ends with the sign-in on that phone.
 - **What it cannot do:** tell anybody who is not on the field's Wi-Fi.
 
-### 2. Push through Apple
+### Through Apple
 
-The field's computer sends each notice to Apple, and Apple to the phone.
+Put the push key of the Apple account in, on the field's computer itself. The field then asks Apple to show one line on a phone,
+"Something at the field needs you". It does so only if the notice is still so after 8 seconds, the app is not open, the person has
+not seen it elsewhere and the phone did not hear it over the Wi-Fi. A phone gets at most one such line a minute.
 
-- **What would leave the field, for each notice and phone:** the phone's push token, the app's name, one fixed line,
-  "Something at the field needs you", and the time. Not which field, who, which computer, which robot or what happened: the app
-  reads that from the field's computer once it is opened. Apple also sees the internet address that the field sends from.
-- **What it takes:** internet at the field's computer, which a field often has not, a push key of the Apple account, and
-  a place for that key. It must not be in Galaxia's installer, where everybody could read it: it would be on one field's
-  computer, put there by hand, or with a service such as Expo's, which then sees the same as Apple.
-- **What the field would keep:** the push token of each phone, on its account, deleted with the sign-out.
+- **What leaves the field, for each line and phone:** the phone's push token, the app's id, the line, when it is too old to
+  show, and a signature made with the key, which names the key and the Apple account. Not which field, who, which computer,
+  which robot or what happened: the app reads that from the field's computer once it is opened. Apple also sees the internet
+  address that the field sends from. It all goes to `api.push.apple.com` and nowhere else.
+- **What the field keeps:** the key, in `phones.json` beside the database, a file that only the account that runs Galaxia can read on
+  Linux and a Mac. On Windows it is as safe as the folder of the database. It is in no backup, and no page or answer shows it
+  again. And the push token of each phone, with its sign-in, deleted with the sign-out, the switch in the app or the key.
+- **Without internet** it is tried again for 10 minutes, and the page says that it did not work. Nothing else waits for it.
 - **What it cannot do:** promise that it arrives, or when.
 
-The first fits a field without internet and tells nobody outside anything, so it is the one to ask for first.
+**Remove the key** ends it at once. A key that got into other hands is taken back at Apple, under Keys of the developer account.
+
+### The app's part
+
+Apple refuses a build with something that it has not allowed yet, so both are off in `extra.push` of `app/app.json`:
+
+| | Before it is set to true | What it adds |
+|---|---|---|
+| `apple` | Nothing: Expo switches Push Notifications on for the app's id with the next build | The right to a push token |
+| `local` | Apple's yes to [the form](https://developer.apple.com/contact/request/local-push-connectivity) for the app's id | The extension in `app/local-push/`, and its token in a keychain group that the two share |
+
+Then it takes a new build. An app without a part, or a field that is not set up for it, changes nothing for the other. The build
+of the extension is tried on a Mac by `.github/workflows/test.yml`; whether iOS starts it is only seen on an iPhone, with Apple's yes.
 
 ## For programs
 
-`GET /api/v1/notices`, `POST /api/v1/notices/seen` and `GET /api/v1/notices/ws` are in [openapi.yaml](openapi.yaml). Each caller gets
+`GET /api/v1/notices`, `POST /api/v1/notices/seen` and `GET /api/v1/notices/ws` are in [openapi.yaml](openapi.yaml), and so is `/api/v1/notices/phone`, with
+which the app sets a phone up. Each caller gets
 what its permissions allow. Another part of Galaxia tells something with `arena.Notices.Raise` and ends it with
-`arena.Notices.Clear`, under the same key. Both may be called as often as wanted. A text holds no code, token or password.
+`arena.Notices.Clear`, under the same key. A notice without `For` and `Users` is shown to nobody. Both may be called as often as wanted. A text holds no code, token or password.

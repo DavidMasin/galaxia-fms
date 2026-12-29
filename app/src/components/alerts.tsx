@@ -68,7 +68,7 @@ export function Alerts() {
           }}
         >
           <Icon name={alert.bad ? 'warning' : 'info'} color={color} />
-          <Txt variant="small" style={{ flex: 1, fontWeight: '600' }} numberOfLines={2}>{alert.text}</Txt>
+          <Txt variant="small" style={{ flex: 1, fontWeight: '600' }} numberOfLines={3}>{alert.text}</Txt>
         </Pressable>
         <Pressable
           testID="alert.close" accessibilityRole="button" accessibilityLabel={t.alerts.close} style={styles.close}

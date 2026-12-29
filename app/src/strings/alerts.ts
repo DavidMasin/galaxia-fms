@@ -12,17 +12,18 @@ export const alertWords = {
     title: 'Notices on this phone',
     on: 'On',
     off: 'Off',
-    turnOn: 'Tell me on this phone',
-    turnOff: 'Stop telling me on this phone',
+    turnOn: 'Tell me while this phone is locked',
+    turnOff: 'Stop telling me while it is locked',
     open: 'While Galaxia is open, it tells you at once, on whichever of its screens you are. This needs no switch.',
-    // What the phone's own system does with an app that is not on the screen, as it is.
-    closed: {
-      ios: 'While Galaxia is closed or the phone is locked, do not count on it. iOS seldom lets an app look by itself: '
-        + 'often hours apart, and never while the phone is locked. The number on Galaxia\'s icon is from the last look.',
-      android: 'While Galaxia is closed, it can look only about every 15 minutes, and later while the phone saves power.',
-      web: 'A browser cannot do this. It works in the app on a phone.',
-    },
-    needsWifi: 'It asks the field\'s own computer over the field\'s Wi-Fi. Nothing goes through Apple, Google or the internet.',
+    closed: 'While Galaxia is closed or the phone is locked, it tells you nothing. Keep it open to be told.',
+    // This app could, and the field is not set up for it.
+    fieldNot: 'This field is not set up to tell a locked phone. That is done on its computer: Setup, Notices on phones.',
+    // Where the field and this app have a way to a locked phone. Networks are the names of the field's Wi-Fi.
+    wifi: (networks: string) => `On the field's Wi-Fi (${networks}) this phone also hears it while it is locked or Galaxia is `
+      + 'closed. It comes from the field\'s own computer, and nothing leaves the field.',
+    apple: 'If the field\'s computer does not reach this phone itself, it asks Apple to show one line here: “Something at the '
+      + 'field needs you”. Apple gets that line and this phone\'s push token, and nothing else. It needs the internet, at the field and here.',
+    waysFailed: 'This phone could not be set up to hear it while it is locked. Open this screen again to try once more.',
     refused: 'The phone does not allow Galaxia to show notifications. You can allow it in the phone\'s settings.',
     settings: 'Open the settings',
     failed: 'This could not be switched on. Try again.',

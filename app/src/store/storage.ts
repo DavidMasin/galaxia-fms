@@ -78,12 +78,9 @@ const fieldUseKey = (fieldId: string) => `use.${fieldId.replace(/[^A-Za-z0-9._-]
 export const readFieldUse = async (fieldId: string) => readUse(await read(fieldUseKey(fieldId)));
 export const writeFieldUse = (fieldId: string, use: FieldUse) => write(fieldUseKey(fieldId), use || null);
 
-// Whether this phone tells notices by itself, and the newest one it has told of each field.
+// Whether this phone is to tell notices while it is locked, where it can.
 export const readNoticesOn = async () => (await read('notices.on')) === 'yes';
 export const writeNoticesOn = (on: boolean) => write('notices.on', on ? 'yes' : null);
-const toldKey = (fieldId: string) => `notices.told.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-export const readNoticesTold = async (fieldId: string) => Number(await read(toldKey(fieldId))) || 0;
-export const writeNoticesTold = (fieldId: string, id: number) => write(toldKey(fieldId), String(id));
 
 const programmingKey = (fieldId: string) => `programming.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 export const readHasProgramming = async (fieldId: string) => (await read(programmingKey(fieldId))) === 'yes';

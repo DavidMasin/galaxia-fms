@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { FieldNotices } from '@/api/types-alerts';
 import { useClient, useLive, useSession } from '@/store/session';
 import { newestId, noticePage, unseen } from './notices';
-import { clearPhone, onPressed, shownInApp } from './notices-phone';
+import { hearLocked, leftField, onPressed, shownInApp } from './notices-phone';
 
 // What was looked at on this phone since the app opened, by field: at once, and also for whoever has no account.
 const seenHere = new Map<string, number>();
@@ -45,7 +45,7 @@ export function useNotices(): Notices {
 export function usePhoneNotices(): void {
   const { field, count } = useNotices();
   const id = useSession().field?.id;
-  const newest = field === undefined ? 0 : newestId(field.notices);
+  const client = useClient();
   const known = field !== undefined && id !== undefined;
   useEffect(() => {
     if (!known) {
@@ -53,18 +53,25 @@ export function usePhoneNotices(): void {
     }
     const tell = () => {
       if (AppState.currentState === 'active') {
-        shownInApp(id, count, newest).catch(() => undefined);
+        shownInApp(count).catch(() => undefined);
       }
     };
     tell();
     const watching = AppState.addEventListener('change', tell);
     return () => watching.remove();
-  }, [known, id, count, newest]);
+  }, [known, count]);
   useEffect(() => {
-    const stop = onPressed((kind) => router.navigate(noticePage(kind) as Href));
+    if (known) {
+      hearLocked(client).catch(() => undefined); // Only the screen "Notices on this phone" says how it went.
+    }
+  }, [known, client]);
+  useEffect(() => onPressed((kind) => router.navigate(noticePage(kind) as Href)), []);
+  useEffect(() => {
+    if (id === undefined) {
+      return undefined;
+    }
     return () => {
-      stop();
-      clearPhone().catch(() => undefined); // Signed out: what is on the icon was for whoever was here.
+      leftField(id).catch(() => undefined); // What is on the icon was for whoever was here.
     };
-  }, []);
+  }, [id]);
 }

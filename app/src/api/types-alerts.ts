@@ -20,3 +20,10 @@ export interface FieldNotices {
   seen: number; // The newest one this account has looked at. 0 for whoever has no account.
   notices: FieldNotice[]; // Newest first.
 }
+
+// How this field can tell a phone whose app is closed: GET /api/v1/notices/phone.
+export interface PhoneWays {
+  apple: boolean; // Through Apple, as the field has a key for it.
+  wifi: string[]; // The field's own Wi-Fi networks, on which a phone can listen by itself.
+  listens: boolean; // This phone has a token for that.
+}

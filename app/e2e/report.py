@@ -48,8 +48,14 @@ def verdict(results, devices):
     return "GREEN"
 
 
+def title(results, devices):
+    """Says how much it is that is green: a few parts on one phone are not the app."""
+    names = {part["name"] for result in results.values() for part in result["planned"]}
+    return f"{verdict(results, devices)}, {len(names)} parts of the test on {len(results)} of the 4 devices"
+
+
 def summary(results, devices, why=""):
-    lines = [f"# iPhone app on simulators: {verdict(results, devices)}", ""]
+    lines = [f"# iPhone app on simulators: {title(results, devices)}", ""]
     if why:
         lines += [f"What ran: {why}", ""]
     lines += ["| Phone | Light | Dark | Tool tried again |", "|---|---|---|---|"]
@@ -103,7 +109,7 @@ def page(results, devices=(), why=""):
     def words(text):
         return html.escape(str(text))
 
-    body = [f"<h1>iPhone app on simulators: {verdict(results, devices)}</h1>", f"<p>{words(why)}</p>"]
+    body = [f"<h1>iPhone app on simulators: {title(results, devices)}</h1>", f"<p>{words(why)}</p>"]
     body += [f"<p>{words(line)}</p>" for line in missing(results, devices)]
     for result, each in broken(results):
         picture = ""

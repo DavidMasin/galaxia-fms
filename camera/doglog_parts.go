@@ -174,8 +174,14 @@ func (joint *dogLogJoint) connect(ctx context.Context, sender *DogLog) {
 	go joint.keepInStep(ctx)
 	sender.recorder.ShareToDogLog = sender.queue.Add
 	sender.recorder.MayMake = func() (bool, string) {
-		now := load.Now()
-		return now.MayCopy, now.Why
+		switch now := load.Now(); {
+		case now.MayCopy:
+			return true, ""
+		case now.Recording:
+			return false, "It waits until the recording that is going on has ended."
+		default:
+			return false, "It waits until the livestream is over."
+		}
 	}
 	if sender.follower != nil {
 		sender.follower.DoglogStates = sender.states

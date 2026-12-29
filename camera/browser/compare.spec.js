@@ -68,7 +68,7 @@ const server = http.createServer((request, response) => {
     return json({ name, kind: "number", names: [{ name: "/Arm/Angle", kind: "number" }, { name: "/Arm/Speed", kind: "number" }], missing: 0, problem: "",
       curves: runs.map(run => ({ run, times: [-1, 5], values: [0, 10 * Number(run[1])], until: 15 })) });
   }
-  if (withClock && file === "/static/player.js") { response.setHeader("Content-Type", "text/javascript"); return response.end(CLOCK); }
+  if (file === "/static/player.js") { response.setHeader("Content-Type", "text/javascript"); return response.end(withClock ? CLOCK : "export {};"); }
   const name = path.basename(file);
   const found = [places[file], `camera/static/${name}`, `look/${name}`, `look/fonts/${name}`]
     .filter(Boolean).map(one => path.join(root, one)).find(one => name && fs.existsSync(one));

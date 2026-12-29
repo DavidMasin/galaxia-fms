@@ -21,7 +21,9 @@
   const letGo = () => {
     let active = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    if (active && active !== document.body && !active.matches(written)) active.blur();
+    if (!active || active === document.body || active.matches(written)) return;
+    const rest = active.closest("dialog")?.querySelector("[autofocus]");  // The keyboard stays in a dialog, at its heading.
+    if (rest) rest.focus(); else active.blur();
   };
   // A press by key has no detail. A list to choose from closes when it loses the keyboard, so it lets go once chosen.
   // What the page does with the press comes first.

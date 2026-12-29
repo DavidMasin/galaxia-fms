@@ -326,8 +326,9 @@ async function open(one, other = null, values = "") {
   lineUp();
   showFilms();
   prepare();
-  // The cameras' films can begin later than the recording.
-  at = Math.max(first.films.length ? Math.min(...first.films.map(film => film.starts)) : 0, 0);
+  // The cameras' films can begin a little later than the recording, and each at its own time. One that came much later is not waited for.
+  const begins = Math.max(0, ...first.films.map(film => film.starts).filter(starts => starts < 3));
+  at = begins && begins + 0.01;
   settle();
 }
 

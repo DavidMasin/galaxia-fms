@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProgrammingTab } from '@/lib/extra-tab';
 import { currentTab, type TabId, tabsFor, withoutEvent } from '@/lib/field-use';
+import { useNotices } from '@/lib/use-notices';
 import { useFieldUse } from '@/store/field-use';
 import { t } from '@/strings';
 import { space, useColors } from '@/theme';
@@ -25,6 +26,7 @@ export function TabBar({ side }: { side: boolean }) {
   const use = useFieldUse();
   const tabs = tabsFor(use, useProgrammingTab());
   const current = currentTab(segments, tabs);
+  const { count: notices } = useNotices();
   return (
     <View
       accessibilityRole="tablist"
@@ -39,11 +41,12 @@ export function TabBar({ side }: { side: boolean }) {
       {tabs.map((tab) => {
         const on = tab === current;
         const name = tab === 'match' && withoutEvent(use) ? t.drive.title : t.tabs[tab];
+        const fresh = tab === 'more' ? notices : 0;
         const color = on ? colors.brandText : colors.muted;
         return (
           <Pressable
             key={tab} testID={`tab.${tab}`} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            accessibilityLabel={name}
+            accessibilityLabel={fresh === 0 ? name : `${name}, ${fresh} new notice${fresh === 1 ? '' : 's'}`}
             onPress={() => {
               haptics.press();
               if (tab === 'programming') {
@@ -60,7 +63,15 @@ export function TabBar({ side }: { side: boolean }) {
             }}
             style={side ? styles.sideTab : styles.tab}
           >
-            <Icon name={icons[tab]} color={color} size={side ? 28 : 24} />
+            <View>
+              <Icon name={icons[tab]} color={color} size={side ? 28 : 24} />
+              {/* Over the icon, so that the tab keeps its size. Amber, as only the stop is red. */}
+              {fresh > 0 && (
+                <View testID="tab.more.notices" pointerEvents="none" style={[styles.badge, { backgroundColor: colors.amber, borderColor: colors.panel }]}>
+                  <Text maxFontSizeMultiplier={1} style={[styles.badgeText, { color: colors.panel }]}>{fresh > 9 ? '9+' : fresh}</Text>
+                </View>
+              )}
+            </View>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[side ? styles.sideLabel : styles.label, { color, fontWeight: on ? '600' : '500' }]}>
               {name}
             </Text>
@@ -76,6 +87,11 @@ const styles = StyleSheet.create({
   side: { borderRightWidth: StyleSheet.hairlineWidth, width: 104, gap: space.s },
   tab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingTop: 6 },
   sideTab: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  badge: {
+    position: 'absolute', top: -6, left: '60%', minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, paddingHorizontal: 3,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '700' },
   label: { fontSize: 11 },
   sideLabel: { fontSize: 14 },
 });

@@ -21,6 +21,7 @@ const (
 	// The first moments fill buffers and find the connection's speed, so they do not count.
 	uploadWarmUp   = 2 * time.Second
 	uploadMeasured = 8
+	uploadsStop    = 2500 * time.Millisecond
 	// What the server takes in one go. At 8 seconds this is enough for 80 Mbit/s; nobody needs to know more.
 	uploadBytes = 100_000_000
 	// The connection must be this much faster than the stream, or a small dip already costs pictures.
@@ -161,6 +162,15 @@ func (studio *Studio) TestUpload() error {
 		return errors.New("the test is already running")
 	}
 	defer studio.uploading.Unlock()
+	testing := func(on bool) {
+		studio.lock.Lock()
+		defer studio.lock.Unlock()
+		studio.testingUpload = on
+	}
+	testing(true)
+	defer testing(false)
+	// Uploads of recordings look at this once a second, and would make the connection seem slower than it is.
+	time.Sleep(uploadsStop)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	rates, err := measureUpload(ctx, http.DefaultClient, uploadServer, uploadWarmUp, time.Second, uploadMeasured)

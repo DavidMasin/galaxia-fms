@@ -3,8 +3,11 @@
 package stream
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"slices"
 )
 
@@ -47,8 +50,11 @@ func (studio *Studio) KeepOff(name string, off bool) error {
 	}
 	config := &studio.config.Cameras
 	config.Off = slices.DeleteFunc(slices.Clone(config.Off), func(one string) bool { return one == name })
+	config.FacesShown = slices.DeleteFunc(slices.Clone(config.FacesShown), func(one string) bool { return one == name })
 	if off {
 		config.Off = append(config.Off, name)
+	} else if studio.cameras[at].Faces {
+		config.FacesShown = append(config.FacesShown, name)
 	}
 	studio.cameras = slices.Clone(studio.cameras)
 	studio.cameras[at].Off = off
@@ -74,4 +80,72 @@ func (studio *Studio) KeepOff(name string, off bool) error {
 		}
 	}
 	return err
+}
+
+// facesOf says of each camera whose films have faces blurred whether a person chose, with that, to have it on the stream
+// all the same.
+type facesOf map[string]bool
+
+// faces asks the camera program, and says whether it can blur at all. What cannot be read says nothing new, so the
+// answer is nil then.
+func (receiver *receiver) faces(ctx context.Context) (faces facesOf, blurs bool) {
+	data, err := receiver.get(ctx, "/blur.json", 1<<20)
+	if err != nil {
+		return nil, err != statusError(http.StatusNotFound)
+	}
+	var blur struct {
+		Cameras map[string]struct {
+			Faces     bool `json:"faces"`
+			FacesLive bool `json:"faces_live"`
+		} `json:"cameras"`
+	}
+	if json.Unmarshal(data, &blur) != nil {
+		return nil, true
+	}
+	faces = facesOf{}
+	for name, camera := range blur.Cameras {
+		if camera.Faces {
+			faces[name] = camera.FacesLive
+		}
+	}
+	return faces, true
+}
+
+// keepFacesOff keeps the cameras off the stream that see faces nobody may see: finding faces in time for a live picture
+// is too much for this computer. A person can let such a camera on. It needs the lock.
+func (studio *Studio) keepFacesOff(faces facesOf) {
+	if faces == nil {
+		return
+	}
+	config := &studio.config.Cameras
+	shown := slices.DeleteFunc(slices.Clone(config.FacesShown), func(name string) bool {
+		_, there := faces[name]
+		return !there
+	})
+	changed := len(shown) != len(config.FacesShown)
+	config.FacesShown = shown
+	for name, live := range faces {
+		if live || slices.Contains(shown, name) || slices.Contains(config.Off, name) {
+			continue
+		}
+		config.Off, changed = append(slices.Clip(config.Off), name), true
+		log.Printf("Faces are to be blurred on the camera %s, so it is kept off the stream.", name)
+		// Off what is on air too, and that takes the lock and OBS.
+		go studio.report("the blur of faces", func() error { return studio.KeepOff(name, true) })
+	}
+	if changed {
+		if err := studio.config.save(studio.path); err != nil {
+			log.Printf("Could not save which cameras are kept off: %v", err)
+		}
+	}
+}
+
+func facesOnStream(cameras []camera) []string {
+	names := []string{}
+	for _, camera := range onStream(cameras) {
+		if camera.Faces {
+			names = append(names, camera.Label)
+		}
+	}
+	return names
 }

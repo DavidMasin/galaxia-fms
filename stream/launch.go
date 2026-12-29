@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"net"
 	"os"
 	"path/filepath"
@@ -124,7 +125,7 @@ const (
 
 // openObs starts OBS on this computer with its WebSocket server on.
 func openObs() error {
-	running, err := obsRunning()
+	running, err := load.ObsRuns()
 	if err != nil {
 		return err
 	}

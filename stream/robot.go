@@ -24,10 +24,12 @@ const (
 	graphSec    = 20
 	graphPoints = 100
 
-	// DogLog puts everything under this name. Unless it is told otherwise it stops while an FMS is attached, and the last
-	// values stay on NetworkTables as if they were still true.
+	// DogLog puts everything under this name until 2026. Unless it is told otherwise it stops while an FMS is attached,
+	// and the last values stay on NetworkTables as if they were still true.
 	logPrefix = "/Robot/"
-	logSilent = 3 * time.Second
+	// And under this one from 2027, with an FMS or without.
+	newLogPrefix = "/Telemetry/"
+	logSilent    = 3 * time.Second
 	// WPILib's word about the match; the bit says that an FMS is attached. From 2027 it is a struct of eight bytes, which
 	// had another name in the first versions.
 	controlWord    = "/FMSInfo/FMSControlWord"
@@ -197,6 +199,10 @@ func (robot *robot) announced(topic nt4.Topic) {
 	}
 }
 
+func isLogged(topic string) bool {
+	return strings.HasPrefix(topic, logPrefix) || strings.HasPrefix(topic, newLogPrefix)
+}
+
 // list gives the topics whose values can be shown, those of DogLog and other robot logs first.
 func (robot *robot) list() []topicInfo {
 	robot.lock.Lock()
@@ -214,7 +220,7 @@ func (robot *robot) list() []topicInfo {
 		topics = append(topics, topicInfo{topic.Name, topic.Type, topic.Unit, labelFor(topic.Name)})
 	}
 	sort.Slice(topics, func(i, j int) bool {
-		first, second := strings.HasPrefix(topics[i].Name, "/Robot/"), strings.HasPrefix(topics[j].Name, "/Robot/")
+		first, second := isLogged(topics[i].Name), isLogged(topics[j].Name)
 		if first != second {
 			return first
 		}
@@ -264,7 +270,7 @@ func (robot *robot) readings() ([]reading, bool, string) {
 		if stopped && strings.HasPrefix(tile.Topic, logPrefix) {
 			latest = nil // Viewers would take an old value for the present one.
 			problem = "The robot's log stopped because an FMS is connected. In the robot's code, give DogLog " +
-				"withNtPublish(true) to see its values in matches."
+				"(2026) withNtPublish(true) to see its values in matches."
 		}
 		switch value := latest.(type) {
 		case nil:

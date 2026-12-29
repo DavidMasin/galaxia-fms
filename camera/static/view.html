@@ -17,6 +17,7 @@
 <body>
 <script type="module">
   // One camera (/view/<name>) or all of them (/view/all) and nothing else, for OBS. ?fit=contain, ?label=1.
+  import { cover } from "/static/blur_cover.js";
   import { Player } from "/static/player.js";
   const name = decodeURIComponent(location.pathname.split("/")[2] || "all"), options = new URLSearchParams(location.search);
   if (options.get("fit") === "contain") document.body.style.setProperty("--fit", "contain");
@@ -25,7 +26,9 @@
   function add(name) {
     const place = document.createElement("div");
     document.body.append(place);
-    new Player(place, name).start();
+    const player = new Player(place, name);
+    cover(place, name, player);
+    player.start();
     if (options.get("label") === "1") {
       const label = document.createElement("span");
       label.textContent = name;

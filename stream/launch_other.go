@@ -3,19 +3,9 @@
 package stream
 
 import (
-	"errors"
 	"os/exec"
 	"syscall"
 )
-
-func obsRunning() (bool, error) {
-	var none *exec.ExitError
-	err := exec.Command("pgrep", "-x", "obs").Run()
-	if errors.As(err, &none) {
-		return false, nil
-	}
-	return err == nil, err
-}
 
 func obsProgram() string {
 	program, _ := exec.LookPath("obs")
@@ -44,7 +34,3 @@ func freeSpace(folder string) (uint64, error) {
 	}
 	return disk.Bavail * uint64(disk.Bsize), nil
 }
-
-// inBackground keeps a program out of the way of everything else. Only Windows has a way to say so beforehand; the
-// computer at the field runs Windows.
-func inBackground(*exec.Cmd) {}

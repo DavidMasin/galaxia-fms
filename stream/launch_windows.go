@@ -1,37 +1,14 @@
 package stream
 
 import (
-	"errors"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"syscall"
-	"unsafe"
 )
-
-func obsRunning() (bool, error) {
-	// Asked every few seconds while OBS is closed, so without starting a program for it.
-	list, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return false, err
-	}
-	defer windows.CloseHandle(list)
-	process := windows.ProcessEntry32{}
-	process.Size = uint32(unsafe.Sizeof(process))
-	for err = windows.Process32First(list, &process); err == nil; err = windows.Process32Next(list, &process) {
-		if strings.EqualFold(windows.UTF16ToString(process.ExeFile[:]), "obs64.exe") {
-			return true, nil
-		}
-	}
-	if errors.Is(err, windows.ERROR_NO_MORE_FILES) {
-		err = nil
-	}
-	return false, err
-}
 
 // obsProgram finds OBS where its installer or Steam put it.
 func obsProgram() string {
@@ -89,12 +66,6 @@ func freeSpace(folder string) (uint64, error) {
 	var free uint64
 	err = windows.GetDiskFreeSpaceEx(path, &free, nil, nil)
 	return free, err
-}
-
-// inBackground keeps a program out of the way of everything else on this computer.
-func inBackground(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true,
-		CreationFlags: windows.CREATE_NO_WINDOW | windows.IDLE_PRIORITY_CLASS}
 }
 
 // startApart starts a program as if the person had opened it from the desktop. The camera program may have started this

@@ -3,7 +3,9 @@
 # of the automatic tests:
 #   test_obs.ps1 -Programs <folder with galaxia-camera.exe, ffmpeg.exe and galaxia-stream.exe> -Version 33.0.3
 #       -Results <folder for pictures and logs>
-param([string]$Programs, [string]$Version, [string]$Results)
+# With -Trial it also streams to this same computer, and measures what recordings, uploads and smaller films cost the
+# stream: tools/load-trial, whose program is then in the same folder.
+param([string]$Programs, [string]$Version, [string]$Results, [switch]$Trial)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # Drawing it takes longer than the download.
 if ($env:CI -ne 'true') { throw 'Not here: this replaces the OBS of this computer and its settings.' }
@@ -114,6 +116,13 @@ try {
     $state = State
     if ($state.obs.streaming -or $state.service.key_set) { throw 'OBS streams or has a stream key. This test gives it none.' }
     Write-Host "All is well with OBS $Version."
+
+    if ($Trial) {
+        & "$Programs\load-trial.exe" -small -line 8 -step 30s -ffmpeg "$Programs\ffmpeg.exe" -report "$Results\trial.md"
+        $good = $LASTEXITCODE -eq 0
+        if ($env:GITHUB_STEP_SUMMARY) { Get-Content "$Results\trial.md" >> $env:GITHUB_STEP_SUMMARY }
+        if (-not $good) { throw 'The livestream lost something to what else runs on the computer.' }
+    }
 } finally {
     Get-Process obs64, obs-browser-page -ErrorAction SilentlyContinue | Stop-Process -Force
     $started | Stop-Process -Force -ErrorAction SilentlyContinue

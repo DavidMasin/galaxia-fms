@@ -101,6 +101,7 @@ test("a recording says when a camera was away, and has its films from before and
   const recordings = page.locator("#recordings"), entry = recordings.locator(".list button").first();
   await expect(entry).toContainText(`${ALL.length} cameras`, { timeout: 20_000 });
   await expect(entry.locator(".broken")).toHaveText(`Not whole: ${DROPS}`);
+  await expect(recordings.getByRole("link", { name: "Open the recordings page" })).toHaveAttribute("href", "/recordings/library");
   await entry.click();
   const away = recordings.locator(".marks .broken");
   await expect(away).toHaveText(new RegExp(`^${DROPS}: No film from \\d:\\d\\d to \\d:\\d\\d$`));

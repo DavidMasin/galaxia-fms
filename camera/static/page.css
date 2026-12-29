@@ -182,6 +182,8 @@ dialog label.tick { display: flex; align-items: start; gap: 10px; } dialog label
 #recordings .list button[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); }
 #recordings small { color: var(--muted); font-size: 13px; }
 .player { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; }
+#recordings .all { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
+#recordings .all .button { text-align: center; }
 .player .top { display: flex; align-items: center; gap: 10px; }
 .player .top h2 { margin: 0; flex: 1; }
 .player .films { display: grid; gap: 6px; }

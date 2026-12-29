@@ -21,6 +21,11 @@ export class Recordings {
     this.speed = 1;
     this.films = [];
     this.places = [];
+    // This list is the short way. All of them, with pictures and search, are on a page of their own.
+    const all = make("div", { className: "all" });
+    this.list.replaceWith(all);
+    all.append(make("a", { className: "button", href: "/recordings/library", title: "With pictures, search, and two to compare" }, "Open the recordings page"), this.list);
+    this.hasGrid = fetch("/recordings/grid", { method: "HEAD" }).then(answer => answer.ok, () => false);
     setInterval(() => this.tick(), 100);
   }
 
@@ -178,6 +183,10 @@ export class Recordings {
       ...(recording.marks || []).map(({ at, kind, text }) =>
         // A little before it, to see how it came to it.
         make("button", { className: KINDS[kind] || "", onclick: () => this.seek(Math.max(at - (kind === "phase" ? 0 : 2), 0)) }, `${minutes(at)} ${text}`))));
+    const grid = make("a", { className: "button", href: "/recordings/grid?id=" + encodeURIComponent(recording.id), hidden: true,
+      title: "Every camera at once, on one time line" }, "All cameras");
+    this.stage.querySelector(".top h2").after(grid);
+    this.hasGrid.then(has => { grid.hidden = !has || !this.places.length; });
     this.told = null;
     // The cameras' films can begin later than the recording, as in a clip from just after a camera's start.
     this.seek(Math.max(this.films.length ? Math.min(...this.films.map(film => film.starts)) : 0, 0) || 0);

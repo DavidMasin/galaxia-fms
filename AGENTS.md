@@ -93,6 +93,11 @@ pretended computer of its own (network namespaces on one bridge), with sign-in r
 a guarded computer, rights that change during a match and pages of other sites. CI runs it. What says who may do what, or
 passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
 
+`go run ./tools/soak` plays a week of programming evenings on the real program: the robot comes and goes and says odd
+things, the FMS is ended in the middle of a recording as by a power cut, and with `-small-disk` (Linux, as root) the disk
+fills up. It takes about ten minutes and is not part of `go test ./...`. What must survive a restart or a robot's odd
+values belongs in it.
+
 The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 

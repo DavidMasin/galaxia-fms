@@ -32,6 +32,8 @@ var wifiScreens = []wifiScreen{
 		"/displays/audience?background=%23000"},
 	{"Any screen", "Shows its number until you choose what it shows in the table below, so a TV is set up once.",
 		"/display"},
+	{"Workshop", "The robot, its battery and code, and the practice clock, for the TV in the room.",
+		"/displays/workshop"},
 	{"Field monitor", "Each station's driver station, radio and robot.", "/displays/field_monitor"},
 	{"Queueing", "The next matches, for the queue.", "/displays/queueing"},
 	{"Standings", "The rankings.", "/displays/rankings"},

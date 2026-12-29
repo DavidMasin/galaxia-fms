@@ -4217,3 +4217,17 @@ to an FMS mode stops at its first step if the address stays, since a match would
 that change too, but no timer takes it off. The address is put on with Galaxia Join's code.
 **Checked** on the simulated field in a browser; on a real Windows by a test on GitHub. **Not checked:** a real robot, radio or
 field computer.
+
+## 2026-12-29: A screen for the workshop's TV
+
+**Displays → Workshop** (`/displays/workshop`): the robot, its battery and code, the practice clock, quiet field devices and the
+code to scan for a new computer, in type that is read from across the room. The guide is `docs/workshop-screen.md`.
+
+**Decided:** it goes by what the field is used for, and shows nothing of a robot at an event. It has no sign-in, like the other
+displays, so what it gets is chosen field by field: no person's or computer's name, no driver, no note, none of the texts of the
+robot's program. What the robot said over two seconds ago is "Not known", and "Disabled" has no calm colour. What other parts of
+Galaxia know (which battery, the robot check, since when the code runs) is asked over their own routes, as somebody who may only
+watch and see the robot, and is left out where a route does not exist.
+**Checked** in a browser at 1920 by 1080, 1280 by 720 and phone size, with a pretended robot and a simulated field: a run in
+normal mode, a robot that hangs or is off, Galaxia hanging and starting again. **Not checked:** a real TV's browser, a real robot,
+and the tiles of the parts that are not merged, which were tried with made-up answers.

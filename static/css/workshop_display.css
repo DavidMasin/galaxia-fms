@@ -1,0 +1,59 @@
+/* The workshop screen. It is read from across the room, so sizes go by the screen: 1rem is 19 pixels on a full HD TV,
+   and nothing that matters is smaller than 1.5rem. */
+
+html { font-size: min(1vw, 1.78vh); }
+body { margin: 0; height: 100vh; box-sizing: border-box; padding: 1.4rem 1.6rem 1rem; display: flex;
+  flex-direction: column; gap: 1rem; overflow: hidden; background: var(--gx-bg); color: var(--gx-text);
+  font-family: var(--gx-font); cursor: none; }
+header { display: flex; align-items: center; gap: 1rem; font-size: 2rem; font-weight: var(--gx-w-title); }
+header img { height: 2.8rem; }
+#field { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clock { margin-left: auto; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+#lost { padding: .6rem 1.2rem; border-radius: var(--gx-radius); background: var(--gx-amber); color: var(--gx-ink);
+  font-size: 2rem; font-weight: var(--gx-w-title); }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1rem; }
+footer { font-size: 1.3rem; color: var(--gx-muted); }
+
+.tiles { flex: 1 1 0; min-height: 0; display: flex; gap: 1rem; }
+.tiles:empty { display: none; }
+.tile { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 1.1rem 1.4rem; overflow: hidden;
+  display: flex; flex-direction: column; gap: .5rem; container-type: inline-size;
+  background: var(--gx-panel); border: .15rem solid var(--gx-line); border-radius: var(--gx-radius-l); }
+#mainTiles .tile:first-child { flex-grow: 1.7; }
+.tile h2 { margin: 0; font-size: 1.6rem; font-weight: var(--gx-w-strong); color: var(--gx-muted); }
+#mainTiles .tile h2 { margin-bottom: auto; }
+#mainTiles .tile::after { content: ""; margin-top: auto; }
+.tile p { margin: 0; font-size: 1.6rem; line-height: 1.25; overflow-wrap: anywhere; }
+.tile .big { font-size: 2.6rem; line-height: 1.1; font-weight: var(--gx-w-title); font-variant-numeric: tabular-nums; }
+#mainTiles .big { font-size: 5rem; font-size: min(7rem, 13.5cqw); }
+#mainTiles .big.short { font-size: 7rem; font-size: min(9rem, 30cqw); line-height: 1; }
+#mainTiles p { font-size: 1.8rem; }
+.tile .quiet { color: var(--gx-muted); }
+.tile .mark { display: flex; gap: .7rem; }
+.tile .mark::before { content: "!"; flex: none; width: 1.25em; height: 1.25em; border-radius: 50%; text-align: center;
+  background: var(--gx-amber); color: var(--gx-ink); font-weight: var(--gx-w-title); }
+.tile .mark.bad::before { content: "\00d7"; background: var(--gx-red); }
+
+/* A state has a word as well; the colour is only what is seen first. Enabled is the state to be careful in. */
+.tile[data-tone=care] { background: var(--gx-amber); border-color: var(--gx-amber); color: var(--gx-ink); }
+.tile[data-tone=care] h2, .tile[data-tone=care] .quiet { color: inherit; }
+.tile[data-tone=care] .mark::before { background: var(--gx-ink); color: var(--gx-amber); }
+.tile[data-tone=look] { border-color: var(--gx-amber); }
+.tile[data-tone=bad] { border-color: var(--gx-red); }
+.tile[data-tone=unknown] { border-style: dashed; }
+.tile[data-tone=unknown] .big { color: var(--gx-muted); }
+
+.tile .qr { flex: 1 1 8.5rem; min-height: 8.5rem; max-height: 15rem; align-self: flex-start; background: #fff;
+  border-radius: var(--gx-radius-s); }
+.tile .qr svg { display: block; height: 100%; width: auto; }
+
+/* On a phone or a screen that stands, the tiles go below each other. */
+@media (max-aspect-ratio: 1/1) {
+  html { font-size: min(1.9vw, 14px); }
+  body { height: auto; min-height: 100vh; overflow: auto; cursor: auto; }
+  .tiles { flex: none; flex-direction: column; }
+  .tile { flex: none; container-type: normal; }
+  .tile .qr { flex: none; height: 15rem; }
+  #mainTiles .big { font-size: 5rem; }
+  #mainTiles .big.short { font-size: 9rem; }
+}

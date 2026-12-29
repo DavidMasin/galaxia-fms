@@ -93,6 +93,9 @@ func isAppRequest(r *http.Request) bool {
 // requestIdentity returns who the request comes from, or nil for nobody (or for a token or session that is no longer
 // valid, or an account that is turned off).
 func (web *Web) requestIdentity(r *http.Request) *identity {
+	if who, ok := r.Context().Value(workshopReader{}).(*identity); ok {
+		return who // Galaxia itself asks, for the workshop screen; nothing that comes over the network has this.
+	}
 	if token, ok := bearerToken(r); ok {
 		if strings.HasPrefix(token, model.AppTokenPrefix) {
 			return web.sessionIdentity(web.validSession(token, true), r)

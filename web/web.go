@@ -384,6 +384,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addBackupRoutes(mux)
 	web.addProgrammingRoutes(mux)
 	web.addCodeJournalRoutes(mux)
+	web.addWorkshopRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

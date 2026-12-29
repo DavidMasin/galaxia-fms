@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -189,8 +190,19 @@ func TestOwnLogPasswordStaysInItsPlace(t *testing.T) {
 	require.NoError(t, recorder.ChangeOwnLogs(OwnLogChange{On: pointTo(true), Port: &port}))
 	eventually(t, func() bool { return recorder.mayFetch() == nil }, "may")
 	assert.ErrorIs(t, recorder.CheckOwnLogs(t.Context()), robotlog.ErrLogin)
+	// A key that was accepted by itself is not enough for a login of the team's own: somebody has to look first.
+	recorder.own.mutex.Lock()
+	recorder.own.settings.Keys["localhost"] = []string{"SHA256:any"}
+	recorder.own.mutex.Unlock()
 	require.NoError(t, recorder.ChangeOwnLogs(OwnLogChange{User: pointTo("systemcore"), Password: pointTo("arm87-Secret")}))
+	before := len(server.Logins())
+	_, err := recorder.dialRobot(t.Context(), false)
+	assert.ErrorIs(t, err, errOwnLoginWaits)
+	assert.Len(t, server.Logins(), before, "the password went nowhere")
 	require.NoError(t, recorder.CheckOwnLogs(t.Context()))
+	signedIn, err := recorder.dialRobot(t.Context(), false)
+	require.NoError(t, err, "and after that it signs in by itself")
+	signedIn.Close()
 	status, _ := json.Marshal(recorder.OwnLogStatus())
 	assert.NotContains(t, string(status), "arm87")
 	assert.Contains(t, string(status), `"hasPassword":true`)
@@ -242,4 +254,33 @@ func TestWhichLogARecordingIsIn(t *testing.T) {
 		names = append(names, file.Name)
 	}
 	assert.Equal(t, "that now before long before", strings.Join(names, " "))
+}
+
+// The file is one that DogLog 2027.6.0 wrote itself, in WPILib's simulation. It is that of tools/pretend-robot.
+func TestCutOfALogByDogLog(t *testing.T) {
+	log, err := os.ReadFile("testdata/doglog-2027.6.0.wpilog")
+	require.NoError(t, err)
+	const enabledUs, disabledUs = 386_295_870, 386_668_126
+	var out bytes.Buffer
+	watch := enableWatch{fromUs: enabledUs}
+	part, err := robotlog.Cut(bytes.NewReader(log), &out, enabledUs, disabledUs,
+		robotlog.Watch{Wants: watch.wants, Value: watch.value})
+	require.NoError(t, err)
+	assert.True(t, watch.found, "the robot was enabled then")
+	assert.Zero(t, part.WallUs, "WPILib says the time of day every five seconds, and this log is shorter")
+	var times []int64
+	names := map[string]bool{}
+	require.NoError(t, readLog(&out, func(logEntry) bool { return true }, func(entry logEntry, atUs int64, _ any) {
+		times = append(times, atUs)
+		names[entry.name] = true
+	}))
+	assert.EqualValues(t, enabledUs, slices.Min(times))
+	assert.LessOrEqual(t, slices.Max(times), int64(disabledUs))
+	assert.True(t, names["NT:/Telemetry/SystemStats/BatteryVoltage"], "what was set before is in it")
+
+	watch = enableWatch{fromUs: disabledUs}
+	_, err = robotlog.Cut(bytes.NewReader(log), &bytes.Buffer{}, disabledUs, disabledUs+1e6,
+		robotlog.Watch{Wants: watch.wants, Value: watch.value})
+	require.NoError(t, err)
+	assert.False(t, watch.found, "it was disabled then")
 }

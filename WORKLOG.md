@@ -4505,8 +4505,8 @@ Part `robot-log` of the round "robot logs with video". The FMS can fetch the `.w
 and cut out each recording (`robotlog/`, `robotdata/ownlog.go`), so that a run in DogLog has everything the program logged.
 
 **Decided:** off until somebody turns it on; the logins that robots come with are tried, and a robot's key is remembered so that
-another computer at its address gets none. Studio's own upload from the robot is not used: it sends whole files, one for each
+another computer at its address gets none. A login of the team's own waits until a person looked at the robot. Studio's own upload from the robot is not used: it sends whole files, one for each
 start of the program, and puts the storage's credentials on the robot.
 **Checked** against the file server of the SystemCore image (OS 2027.0.0-beta17) in an emulator, with a real DogLog file of 2025, and
 the whole program with a pretend robot, its pages in a browser at two widths. **Not checked:** a real robot and its radio, a USB
-stick, a roboRIO, a file that a 2027 program wrote.
+stick, a roboRIO. A short file that DogLog 2027 wrote in simulation is in the tests.

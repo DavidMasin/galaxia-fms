@@ -1,13 +1,14 @@
 """Everything the iPhone app is asked to do on the simulators. The testIDs are listed in app/e2e-ids.md."""
 
+import importlib
 import re
 import subprocess
 import time
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 import field
-from phone import Problem, simctl
+from phone import BACKSPACE, Problem, ToolProblem, simctl
 
 BUNDLE = "com.frcbom.galaxiafms"
 ADDRESS = "127.0.0.1:8080"
@@ -131,8 +132,20 @@ def sign_out(phone):
         phone.wait("login.username", "fields.address")
     except Problem as problem:
         phone.note("broken", "Sign out", str(problem))
-        phone.shot("Sign out went wrong", check=False)
         phone.launch()
+
+
+def warm_up(phone):
+    """Before the tests: the keyboard of a new simulator loses letters until it was used a few times."""
+    phone.deep = True
+    phone.launch()
+    phone.wait("fields.address", seconds=60)
+    for _ in range(3):
+        phone.write("warming up", "fields.address")
+        phone.idb("key-sequence", *[BACKSPACE] * 14)
+        if phone.holds("fields.address", ""):
+            break
+    phone.terminate()
 
 
 # The scenarios.
@@ -141,7 +154,10 @@ def first_run(phone, simulated):
     """A new phone on a field that nobody owns yet."""
     phone.deep = True
     if owner_exists(simulated):
+        if getattr(phone, "first_run_look", None) == phone.look:
+            raise ToolProblem("The first start was cut short after the field had its owner, and cannot be done again.")
         return enter(phone, simulated)
+    phone.first_run_look = phone.look
     phone.launch()
     phone.wait("fields.address", seconds=60)
     phone.shot("Fields, nothing known")
@@ -232,7 +248,7 @@ def every_screen(phone, simulated):
 def look(phone, tab, identifier, name):
     """One screen. A broken one is noted, and the walk goes on."""
     try:
-        if not phone.is_running() or phone.elements() and not phone.by_id(f"tab.{tab}"):
+        if phone.elements() and not phone.by_id(f"tab.{tab}"):  # Also when the app closed by itself.
             phone.launch()
             phone.wait("tab.field", seconds=30)
         phone.touch(f"tab.{tab}")
@@ -241,10 +257,10 @@ def look(phone, tab, identifier, name):
         if identifier:
             phone.touch(identifier)
             time.sleep(1)
-        if not phone.is_running():
+        phone.shot(name)
+        if not phone.by_id(f"tab.{tab}") and not phone.is_running():
             phone.note("broken", name, "The app closed by itself.")
             return
-        phone.shot(name)
         if phone.by_id("screen.broken"):
             phone.note("broken", name, "The app says that this screen does not work.")
         if not phone.by_id("stop.bar"):
@@ -253,7 +269,6 @@ def look(phone, tab, identifier, name):
             check_stop_bar(phone, name)
     except Problem as problem:
         phone.note("broken", name, str(problem))
-        phone.shot(f"{name} went wrong", check=False)
 
 
 def check_stop_bar(phone, screen):
@@ -356,7 +371,6 @@ def failed_stops(phone, simulated):
                 phone.note("broken", f"Stop, {name}", "The app says stopped, and the match runs.")
         except Problem as problem:
             phone.note("broken", f"Stop, {name}", str(problem))
-            phone.shot(f"Stop, {name}, went wrong", check=False)
         simulated.well()
         phone.touch("stop.again") if phone.by_id("stop.again") else None
         try:
@@ -627,7 +641,6 @@ def slow_after_a_break(phone, simulated):
             phone.wait("stop.result", seconds=6)
         except Problem:
             phone.note("broken", "Stop", "Stopped went away again after a stop on a slow link.")
-            phone.shot("Stop, Stopped went away", check=False)
 
 
 def steady_then_silent(phone, simulated):
@@ -920,9 +933,59 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
              quiet_then_stop, connection, fms_starts_again, code_before_the_field, sign_in_before_the_field, field_found,
              older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets]
 
-import more_scenarios  # noqa: E402  They use the names above.
-import practice_scenarios  # noqa: E402
-import programming_scenarios  # noqa: E402
+# The screens each part visits, as files under app/src/app. A part runs for a pull request that changes one of them, or
+# anything they are made of. A * is any one name. See pick.py.
+HOMES = [f"(tabs)/{tab}/index" for tab in WALK]
+SCREENS = {
+    "first_run": ["fields", "login", "setup"],
+    "busy_certificate_service": ["(tabs)/field/index"],
+    "other_field": ["(tabs)/field/index", "(tabs)/match/index", "(tabs)/more/index"],
+    "secrets": ["login", "(tabs)/more/web"],
+    "every_screen": [*HOMES, "(tabs)/field/[station]", "(tabs)/match/load", "(tabs)/match/teams", "(tabs)/match/timeout",
+                     "(tabs)/match/displays", "(tabs)/score/*", "(tabs)/event/*", "(tabs)/more/*",
+                     "(tabs)/more/accounts/index"],
+    "stop_match": ["(tabs)/match/index", "(tabs)/match/control"],
+    "two_fast_taps": ["(tabs)/field/index"],
+    "still_stop_sheet": ["(tabs)/field/index"],
+    "failed_stops": ["(tabs)/field/index"],
+    "slow_after_a_break": ["(tabs)/field/index"],
+    "steady_then_silent": ["(tabs)/match/index"],
+    "stop_at_another_access_point": ["(tabs)/match/index"],
+    "quiet_then_stop": ["(tabs)/match/index"],
+    "connection": ["(tabs)/field/index"],
+    "fms_starts_again": ["(tabs)/field/index"],
+    "code_before_the_field": ["join", "fields"],
+    "sign_in_before_the_field": ["login"],
+    "field_found": ["fields", "index"],
+    "older_galaxia": ["fields"],
+    "scoring": ["(tabs)/score/*", "(tabs)/match/index", "(tabs)/match/control", "(tabs)/event/matches",
+                "(tabs)/event/rankings"],
+    "keyboard_and_landscape": ["(tabs)/event/teams", "(tabs)/field/index", "(tabs)/match/index", "(tabs)/more/index"],
+    "large_text": [*HOMES, "(tabs)/match/teams"],
+    "links": ["join", "(tabs)/more/web"],
+    "roles": [*HOMES, "(tabs)/match/control"],
+    "turned_off": ["login", "fields"],
+    "wrong_passwords": ["login"],
+}
 
-SCENARIOS += more_scenarios.SCENARIOS + practice_scenarios.SCENARIOS + programming_scenarios.SCENARIOS
+# These look the same in light and dark, so the short run of a pull request does them once. The whole run does them twice.
+ONCE = ["busy_certificate_service", "other_field", "secrets", "two_fast_taps", "still_stop_sheet", "failed_stops",
+        "slow_after_a_break", "steady_then_silent", "stop_at_another_access_point", "quiet_then_stop", "connection",
+        "fms_starts_again", "code_before_the_field", "sign_in_before_the_field", "field_found", "older_galaxia", "links",
+        "roles", "turned_off"]
+
+
+def take_in_others():
+    """Every *_scenarios.py beside this file, each with its SCENARIOS and, if it likes, SCREENS and ONCE."""
+    for path in sorted(Path(__file__).parent.glob("*_scenarios.py")):
+        other = importlib.import_module(path.stem)
+        known = {part.__name__ for part in SCENARIOS}
+        if twice := known & {part.__name__ for part in other.SCENARIOS}:
+            raise ValueError(f"{path.name} has parts whose names are taken: {', '.join(sorted(twice))}")
+        SCENARIOS.extend(other.SCENARIOS)
+        SCREENS.update(getattr(other, "SCREENS", {}))
+        ONCE.extend(getattr(other, "ONCE", []))
+
+
+take_in_others()
 SCENARIOS += [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

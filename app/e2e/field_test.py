@@ -160,6 +160,26 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(self.field.api("GET", "/api/v1/field")[1]["id"], before)
         self.assertEqual(len(self.ask()), 10)
 
+    def test_has_a_robot_for_a_while(self):
+        self.field.api("POST", "/api/v1/auth/setup", {"username": "fta", "password": "galaxy-5987-field", "name": "Tester",
+                                                      "device": "The test"})
+        token = self.field.api("POST", "/api/v1/auth/login", {"username": "fta", "password": "galaxy-5987-field",
+                                                              "device": "The test"})[1]["token"]
+
+        def robot():
+            return json.dumps(self.field.api("GET", "/api/v1/robot", token=token)[1])
+
+        def address():
+            return self.field.api("GET", "/api/v1/robot/settings", token=token)[1]
+
+        before = address()
+        with self.field.robot(token):
+            deadline = time.monotonic() + 15
+            while '"connected": true' not in robot():
+                self.assertLess(time.monotonic(), deadline, robot()[:600])
+                time.sleep(0.3)
+        self.assertEqual(address(), before)
+
     @unittest.skipUnless(shutil.which("dns-sd"), "Only a Mac has dns-sd.")
     def test_is_announced(self):
         with self.field.announced():

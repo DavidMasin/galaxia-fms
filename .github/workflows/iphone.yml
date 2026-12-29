@@ -1,15 +1,27 @@
 name: iPhone app on simulators
 
-# Drives the iPhone app on simulators of several sizes, in light and dark, against a simulated field (app/e2e/). The
-# pictures and the report are in the run's artifacts.
+# Drives the iPhone app on simulators, in light and dark, against a simulated field (app/e2e/). The report and the pictures
+# are in the run's artifacts.
+#
+# A pull request runs the parts of the test that its change needs (app/e2e/pick.py), on one phone. Started by hand it runs
+# all of them on all four devices, which is what "the app is green" means. Do that before a merge or a build for TestFlight.
 on:
   pull_request:
     paths: [app/**, .github/workflows/iphone.yml]
+  push:
+    # Only builds the app's native part, for the cache: pull requests can use what main keeps, and not each other's.
+    branches: [main]
+    paths: [app/package-lock.json, app/app.json, app/assets/**, app/modules/**, app/plugins/**, app/e2e/build_app.sh]
   workflow_dispatch:
     inputs:
       parts:
         description: Only these parts of the test, such as "first_run programming". Empty for all of them.
         default: ""
+      devices:
+        description: On which devices
+        type: choice
+        options: [all four, iPhone SE (3rd generation), iPhone 17, iPhone 17 Pro Max, iPad (A16)]
+        default: all four
 
 permissions:
   contents: read
@@ -23,8 +35,55 @@ env:
   SKILL_COMMIT: 56b48ba2dd44d06b35b717033dfabc1aa91b1ad3
 
 jobs:
+  plan:
+    name: Choose what to run
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.pick.outputs.parts }}
+      why: ${{ steps.pick.outputs.why }}
+      probe: ${{ steps.pick.outputs.probe }}
+      devices: ${{ steps.pick.outputs.devices }}
+      short: ${{ steps.pick.outputs.short }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the tests' own finger, eyes and report
+        run: |
+          pip install --quiet pillow
+          python3 app/e2e/phone_test.py
+      - name: Choose
+        id: pick
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha }}
+          PARTS: ${{ inputs.parts }}
+          DEVICES: ${{ inputs.devices }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # This checkout is the pull request merged into its base, so the first parent is the base of today.
+            python3 app/e2e/pick.py "$(git rev-parse HEAD^1 || echo "$BEFORE")" "$GITHUB_OUTPUT"
+            echo 'devices=["iPhone 17"]' >> "$GITHUB_OUTPUT"
+            echo 'short=--short' >> "$GITHUB_OUTPUT"
+          else
+            [ "$DEVICES" != "all four" ] ||
+              DEVICES=$'iPhone SE (3rd generation)\niPhone 17\niPhone 17 Pro Max\niPad (A16)'
+            {
+              echo "parts=${PARTS:-all}"
+              echo "why=Started by hand: ${PARTS:-every part}."
+              echo "probe=false"
+              echo "devices=$(jq -Rnc '[inputs]' <<< "$DEVICES")"
+              echo "short="
+            } >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
   build:
     name: Build the simulated field
+    needs: plan
+    if: needs.plan.outputs.parts != ''
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -39,7 +98,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build the simulated field's programs
-        run: mkdir -p build && go build -o build/ . ./cmd/galaxia-field ./app/e2e/seed
+        run: mkdir -p build && go build -o build/ . ./cmd/galaxia-field ./app/e2e/seed ./tools/pretend-robot
       - name: Check the simulated field
         run: python3 app/e2e/field_test.py "$PWD/build"
       - name: Build the probe app
@@ -55,6 +114,8 @@ jobs:
 
   app:
     name: Build the app
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.plan.outputs.parts != '') }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -74,13 +135,13 @@ jobs:
         if: steps.native.outputs.cache-hit != 'true'
         run: app/e2e/build_app.sh build
       - name: Put today's JavaScript in
-        if: steps.native.outputs.cache-hit == 'true'
+        if: github.event_name != 'push' && steps.native.outputs.cache-hit == 'true'
         run: app/e2e/rebundle.sh build/Galaxia.app
       - name: Pack
-        if: always()
+        if: always() && github.event_name != 'push'
         run: tar -czf app.tar.gz build
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && github.event_name != 'push'
         with:
           name: app
           path: app.tar.gz
@@ -88,8 +149,8 @@ jobs:
 
   probe:
     name: Try the tests on a small app
-    if: ${{ !inputs.parts }}
-    needs: build
+    if: needs.plan.outputs.probe == 'true'
+    needs: [plan, build]
     runs-on: macos-26
     timeout-minutes: 40
     env:
@@ -128,7 +189,7 @@ jobs:
           IOS_SIMULATOR_SKILL: ${{ github.workspace }}/skill
           IOS_SIM_BOOT_TIMEOUT: 600
           IOS_SIM_BOOT_SUBPROCESS_TIMEOUT: 300
-          PARTS: ${{ inputs.parts }}
+          PARTS: ${{ github.job == 'drive' && needs.plan.outputs.parts != 'all' && needs.plan.outputs.parts || '' }}
         run: |
           mkdir -p results
           (code=0; python3 -u app/e2e/run.py $RUN --programs build --device "$DEVICE" --output results ${PARTS:+--parts $PARTS} || code=$?
@@ -158,40 +219,47 @@ jobs:
 
   drive:
     name: ${{ matrix.device }}
-    needs: [build, app]
+    needs: [plan, build, app]
     runs-on: macos-26
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone SE (3rd generation), iPhone 17, iPhone 17 Pro Max, iPad (A16)]
+        device: ${{ fromJSON(needs.plan.outputs.devices) }}
     env:
       DEVICE: ${{ matrix.device }}
-      RUN: --app build/Galaxia.app --scenario galaxia_scenario
+      RUN: --app build/Galaxia.app --scenario galaxia_scenario ${{ needs.plan.outputs.short }}
     steps: *drive
 
   report:
     name: Report
-    needs: drive
-    if: always()
+    needs: [plan, drive]
+    if: ${{ !cancelled() && needs.plan.outputs.parts != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
         uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
+        continue-on-error: true  # When no phone got that far, the report says so.
         with:
           pattern: pictures *
           path: results
       - name: Put it together
+        env:
+          DEVICES: ${{ needs.plan.outputs.devices }}
+          WHY: ${{ needs.plan.outputs.why }}
         run: |
           mkdir -p results
+          rm -rf results/*"small app"
           pip install --quiet pillow
-          python3 app/e2e/report.py results results/report.md results/sheet.jpg
+          python3 app/e2e/report.py results results/report.md results/sheet.jpg --page results/report.html \
+            --devices "$DEVICES" --why "$WHY"
           cat results/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: report
           path: |
             results/report.md
+            results/report.html
             results/sheet.jpg
           retention-days: 14

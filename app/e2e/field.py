@@ -22,6 +22,7 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[2]
 FMS_PORT = 18080
 FIELD_APP_PORT = 18770
+ROBOT_PORT = 15810
 
 UP, DOWN, SILENT = "up", "down", "silent"
 TLS_HANDSHAKE = b"\x16"  # The first byte of an HTTPS connection.
@@ -363,6 +364,29 @@ class Field:
         finally:
             saying.kill()
             saying.wait()
+
+    @contextmanager
+    def robot(self, token):
+        """A pretended robot (tools/pretend-robot) that the Robot page and the recordings read: 6 s of autonomous, 14 s of
+        driving, 8 s of rest, again and again. `token` is of an account that may set up the field. Afterwards the field
+        looks for its robot where it did before."""
+        path = "/api/v1/robot/settings"
+        status, before = self.api("GET", path, token=token)
+        if status != 200:
+            raise RuntimeError(f"This field answers {status} to {path}, so it cannot be told where a robot is.")
+        before = before.get("settings", before)["address"]
+        with open(self.folder / "pretend-robot.log", "ab") as log:
+            program = subprocess.Popen([self.programs / "pretend-robot", "-listen", f"127.0.0.1:{ROBOT_PORT}"], stdout=log,
+                                       stderr=log)
+        try:
+            status, answer = self.api("PATCH", path, {"address": f"127.0.0.1:{ROBOT_PORT}"}, token)
+            if status != 200:
+                raise RuntimeError(f"The field did not take the robot's address: {status} {answer}")
+            yield
+        finally:
+            self.api("PATCH", path, {"address": before}, token)
+            program.kill()
+            program.wait()
 
     def link(self, state):
         self.fms.set(state)

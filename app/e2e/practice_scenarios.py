@@ -66,3 +66,4 @@ def run_one(phone, simulated):
 
 
 SCENARIOS = [driver_practice]
+SCREENS = {"driver_practice": ["(tabs)/match/index", "(tabs)/match/drive", "(tabs)/match/runs", "(tabs)/match/run/[id]"]}

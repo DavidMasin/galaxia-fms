@@ -1,34 +1,130 @@
-"""python3 report.py <folder of results> <file.md> [sheet.jpg]: one report and one sheet of pictures from every phone."""
+"""python3 report.py <folder of results> <file.md> [sheet.jpg] [--page file.html] [--devices '["iPhone 17"]'] [--why text]:
+one report from every phone: what went wrong, with its picture and what was done before it, and one sheet of all pictures."""
 
+import argparse
+import base64
+import html
+import io
 import json
 import sys
+from collections import Counter
 from pathlib import Path
+
+WHO = {"app": "The app", "tool": "The simulator or its tools, so this was NOT TESTED", "test": "The test itself"}
 
 
 def collect(folder):
-    findings, shots = [], []
-    for result in sorted(Path(folder).rglob("result.json")):
-        data = json.loads(result.read_text())
-        findings += data["findings"]
-        shots += [{**shot, "path": result.parent / shot["file"]} for shot in data["shots"]]
-    return findings, shots
+    """What each phone wrote, by the name of its device."""
+    results = {}
+    for path in sorted(Path(folder).rglob("result.json")):
+        result = json.loads(path.read_text())
+        for shot in result["shots"]:
+            shot["path"] = path.parent / shot["file"]
+        result["folder"] = path.parent
+        results[result["device"]] = result
+    return results
 
 
-def report(findings, shots):
-    phones = sorted({shot["device"] for shot in shots})
-    lines = ["# iPhone app on simulators", "", f"{len(shots)} pictures on {len(phones)} phones: {', '.join(phones)}.", ""]
-    for severity, title in (("broken", "Broken"), ("poor", "Could be better"), ("note", "Notes")):
+def missing(results, devices):
+    """What should have run and did not. Nothing of that is ever counted as passed."""
+    lines = [f"{device}: no result came from its Mac." for device in devices if device not in results]
+    for device, result in results.items():
+        ran = Counter((part["name"], part["look"]) for part in result["parts"])
+        planned = Counter((part["name"], part["look"]) for part in result["planned"])
+        if left := planned - ran:
+            lines.append(f"{device}: did not get to {', '.join(f'{name} ({look})' for name, look in left)}.")
+        if not planned:
+            lines.append(f"{device}: ran nothing.")
+    return lines
+
+
+def broken(results):
+    return [(result, each) for result in results.values() for each in result["findings"] if each["severity"] == "broken"]
+
+
+def verdict(results, devices):
+    if broken(results) or missing(results, devices) or not results:
+        return "RED"
+    return "GREEN"
+
+
+def summary(results, devices, why=""):
+    lines = [f"# iPhone app on simulators: {verdict(results, devices)}", ""]
+    if why:
+        lines += [f"What ran: {why}", ""]
+    lines += ["| Phone | Light | Dark | Tool tried again |", "|---|---|---|---|"]
+    for device, result in results.items():
+        cells = []
+        for look in ("light", "dark"):
+            parts = [part for part in result["parts"] if part["look"] == look]
+            planned = sum(part["look"] == look for part in result["planned"])
+            passed = sum(part["ended"] == "passed" for part in parts)
+            minutes = sum(part["seconds"] for part in parts) / 60
+            cells.append(f"{passed} of {planned} passed, {minutes:.0f} min" if planned else "not asked for")
+        lines.append(f"| {device} | {' | '.join(cells)} | {len(result['retries'])} |")
+    lines.append("")
+    if left := missing(results, devices):
+        lines += ["## Did not run", "", *(f"- {line}" for line in left), ""]
+    return lines
+
+
+def report(results, devices=(), why=""):
+    lines = summary(results, devices, why)
+    if faults := broken(results):
+        lines += [f"## Broken ({len(faults)})", ""]
+        for result, each in faults:
+            lines += [f"### {each['screen']}, {each['device']}, {each['look']}", "", f"{WHO[each['kind']]}: {each['what']}",
+                      "", f"Part `{each['part']}`, picture `{each['picture'] or 'none'}`. Before it:", "",
+                      *(f"- {step}" for step in each["steps"]), ""]
+    for severity, title in (("poor", "Could be better"), ("note", "Notes")):
         grouped = {}
-        for each in findings:
-            if each["severity"] == severity:
-                grouped.setdefault((each["screen"], each["what"]), []).append(f"{each['device']} {each['look']}")
+        for result in results.values():
+            for each in result["findings"]:
+                if each["severity"] == severity:
+                    grouped.setdefault((each["screen"], each["what"]), []).append(f"{each['device']} {each['look']}")
         if grouped:
             lines += [f"## {title} ({len(grouped)})", ""]
             lines += [f"- **{screen}**: {what} _({', '.join(where)})_" for (screen, what), where in grouped.items()]
             lines.append("")
-    if not findings:
-        lines.append("Nothing found.")
+    retries = [(device, each) for device, result in results.items() for each in result["retries"]]
+    if retries:
+        lines += [f"## Where the tool needed another try ({len(retries)})", "", "Never the app: what it does wrong counts "
+                  "the first time.", ""]
+        lines += [f"- {device}, {each['look']}, `{each['part'] or 'before the test'}`: {each['what']}"
+                  for device, each in retries]
+        lines.append("")
     return "\n".join(lines) + "\n"
+
+
+def page(results, devices=(), why=""):
+    """The same for a browser, with the picture beside each fault. One file, which needs nothing else."""
+    from PIL import Image
+
+    def words(text):
+        return html.escape(str(text))
+
+    body = [f"<h1>iPhone app on simulators: {verdict(results, devices)}</h1>", f"<p>{words(why)}</p>"]
+    body += [f"<p>{words(line)}</p>" for line in missing(results, devices)]
+    for result, each in broken(results):
+        picture = ""
+        if each["picture"] and (path := result["folder"] / each["picture"]).exists():
+            with Image.open(path) as image:
+                small = image.convert("RGB")
+                small.thumbnail((900, 900))
+                kept = io.BytesIO()
+                small.save(kept, "JPEG", quality=80)
+            picture = f'<img alt="" src="data:image/jpeg;base64,{base64.b64encode(kept.getvalue()).decode()}">'
+        steps = "".join(f"<li>{words(step)}</li>" for step in each["steps"])
+        body.append(f"<section>{picture}<div><h2>{words(each['screen'])}</h2><p>{words(each['device'])}, "
+                    f"{words(each['look'])}, part <code>{words(each['part'])}</code></p><p><b>{words(WHO[each['kind']])}:</b> "
+                    f"{words(each['what'])}</p><p>Before it:</p><ol>{steps}</ol></div></section>")
+    if not broken(results):
+        body.append("<p>Nothing is broken in what ran. The other notes are in report.md.</p>")
+    return ("<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<title>iPhone app on simulators</title><style>body{font:16px/1.5 system-ui;margin:24px;max-width:1100px;"
+            "color:#1a2530;background:#fff}section{display:flex;gap:24px;border-top:1px solid #aab;padding:20px 0;"
+            "flex-wrap:wrap}section div{flex:1 1 400px}img{max-height:600px;border:1px solid #aab}</style>"
+            + "\n".join(body) + "</html>\n")
 
 
 def sheet(shots, path, height=700, widest=16000):
@@ -64,8 +160,23 @@ def sheet(shots, path, height=700, widest=16000):
     page.save(path, quality=85)
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder")
+    parser.add_argument("report")
+    parser.add_argument("sheet", nargs="?")
+    parser.add_argument("--page")
+    parser.add_argument("--devices", type=json.loads, default=[], help="The phones that should have run, as JSON")
+    parser.add_argument("--why", default="", help="Which parts ran, and why these")
+    arguments = parser.parse_args()
+    results = collect(arguments.folder)
+    Path(arguments.report).write_text(report(results, arguments.devices, arguments.why))
+    if arguments.page:
+        Path(arguments.page).write_text(page(results, arguments.devices, arguments.why))
+    shots = [shot for result in results.values() for shot in result["shots"]]
+    if arguments.sheet and shots:
+        sheet(shots, arguments.sheet)
+
+
 if __name__ == "__main__":
-    found, pictures = collect(sys.argv[1])
-    Path(sys.argv[2]).write_text(report(found, pictures))
-    if len(sys.argv) > 3 and pictures:
-        sheet(pictures, sys.argv[3])
+    sys.exit(main())

@@ -10,6 +10,7 @@ import (
 	"embed"
 	"errors"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/DavidMasin/galaxia-fms/look"
 	"html/template"
 	"log"
@@ -18,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,6 +54,9 @@ var connectivityAnswers = map[string]string{
 func (page *welcome) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", page.show)
+	mux.HandleFunc("GET "+join.PagePath, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, page.joinPage(), http.StatusFound)
+	})
 	mux.HandleFunc("POST /signin", page.signIn)
 	mux.HandleFunc("POST /wifi", page.wifi)
 	mux.HandleFunc("POST /signout", page.signOut)
@@ -88,6 +93,11 @@ func (page *welcome) routes() http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// joinPage is where a computer that comes to work on the robot goes on; see joining.go.
+func (page *welcome) joinPage() string {
+	return "http://" + net.JoinHostPort(page.access.FieldAddress(), strconv.Itoa(fieldctl.FieldAppPort)) + join.PagePath
 }
 
 // isOurs says whether the request is for the field and not for a page elsewhere whose name led here.

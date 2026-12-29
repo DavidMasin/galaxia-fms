@@ -514,3 +514,30 @@ func TestChangingTheSetupKeepsTheComputers(t *testing.T) {
 	assert.Equal(t, field.Profile.Network.RobotLeaving, rules.RobotLeaving)
 	assert.Equal(t, field.Profile.Network.RobotSentAway, rules.RobotSentAway)
 }
+
+func TestAComputerThatIsKeptOutLosesTheRobot(t *testing.T) {
+	field, _ := newJoinField(t)
+	bob := newLaptop(t, field, "Bob", bobIp, bobMac)
+	bob.asks()
+	letIn(t, field, bob.id(), "")
+	alice := newLaptop(t, field, "Alice", aliceIp, aliceMac)
+	alice.asks()
+	letIn(t, field, alice.id(), "")
+	old, _ := bob.sign()
+	assert.Equal(t, join.In, bob.asks().State)
+	require.NoError(t, field.Profile.SetDeviceAccess(aliceMac, &Access{FieldApp: "blocked"}))
+	field.RefreshNetwork(t.Context())
+	require.Equal(t, "blocked", field.FieldAppAccess(aliceIp))
+	// An old hello of Bob's, sent from there, takes nothing from Bob.
+	_, err := field.SaysToJoin(old, aliceIp)
+	require.NoError(t, err)
+	assert.Equal(t, join.In, bob.asks().State)
+	alice.hello.Again = true
+	answer := alice.asks()
+	assert.Equal(t, join.Out, answer.State)
+	assert.Empty(t, answer.Address)
+	view, err := field.RobotComputers()
+	require.NoError(t, err)
+	assert.Len(t, view.Computers, 1)
+	assert.Empty(t, view.Waiting)
+}

@@ -115,8 +115,10 @@ type RobotComputers struct {
 	Waiting   []WaitingComputer `json:"waiting"`
 	Computers []ComputerAtRobot `json:"computers"`
 	// The page a new computer opens, and the sum of the program it gets there; "" when this app does not have it.
-	Page      string `json:"page"`
-	Sum       string `json:"sum"`
+	Page string `json:"page"`
+	Sum  string `json:"sum"`
+	// An address on the robot's network that nobody has, for a computer set up by hand; "" without a team number.
+	Free      string `json:"free"`
 	Simulated bool   `json:"simulated"`
 }
 
@@ -181,6 +183,7 @@ func (controller *Controller) SaysToJoin(signed guard.Signed, address string) (g
 	known := rules.RobotComputers[id]
 	inUse := controller.robotAddressesInUse()
 	network, why := controller.robotNetwork()
+	keptOut := controller.FieldAppAccess(address) == "blocked"
 
 	desk := &controller.joins
 	desk.mutex.Lock()
@@ -195,6 +198,20 @@ func (controller *Controller) SaysToJoin(signed guard.Signed, address string) (g
 	}
 	if hello.Session != desk.session || hello.Count <= answer.Count {
 		// It may be an old one that somebody recorded, or the first, which only asks who is here: nothing is learned from it.
+		return join.SignAnswer(key, hello, answer), nil
+	}
+	if keptOut {
+		if known != nil {
+			// Somebody keeps the whole computer out on Who can reach what: that is a no to the robot too.
+			networkMutex.Lock()
+			profile.Network.forget(id, true)
+			networkMutex.Unlock()
+			if err = profile.Save(); err != nil {
+				return guard.Signed{}, err
+			}
+			log.Printf("%s was taken off the robot, because the field keeps it out", known.Name)
+		}
+		answer.State, answer.Why = join.Out, "Somebody at the field keeps this computer out."
 		return join.SignAnswer(key, hello, answer), nil
 	}
 	if seen == nil {
@@ -417,6 +434,7 @@ func (controller *Controller) RobotComputers() (*RobotComputers, error) {
 	own, _, _ := controller.Profile.fieldAddressing()
 	view := &RobotComputers{Waiting: []WaitingComputer{}, Computers: []ComputerAtRobot{}, Simulated: controller.Simulated}
 	network, why := controller.robotNetwork()
+	inUse := controller.robotAddressesInUse()
 	desk := &controller.joins
 	desk.mutex.Lock()
 	defer desk.mutex.Unlock()
@@ -456,7 +474,9 @@ func (controller *Controller) RobotComputers() (*RobotComputers, error) {
 			}
 		}
 	}
+	given := map[int]bool{}
 	for id, known := range rules.RobotComputers {
+		given[known.Host] = true
 		computer := ComputerAtRobot{Key: id, Name: known.Name, Station: known.Station}
 		if known.Until != "" {
 			computer.Until = &known.Until
@@ -485,6 +505,14 @@ func (controller *Controller) RobotComputers() (*RobotComputers, error) {
 			computer.State = "the robot does not answer it"
 		}
 		view.Computers = append(view.Computers, computer)
+	}
+	if team := controller.Profile.RobotRadio.TeamNumber; team > 0 {
+		// From the end, since the others are given from the start.
+		for host := join.LastHost; host >= join.FirstHost && view.Free == ""; host-- {
+			if _, used := inUse[host]; !used && !given[host] {
+				view.Free = robotAddress(team, host)
+			}
+		}
 	}
 	slices.SortFunc(view.Waiting, func(a, b WaitingComputer) int {
 		return cmp.Or(a.Since.Compare(b.Since), strings.Compare(a.Key, b.Key))

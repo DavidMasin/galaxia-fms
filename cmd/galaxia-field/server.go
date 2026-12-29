@@ -13,6 +13,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/guard"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/DavidMasin/galaxia-fms/look"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"github.com/DavidMasin/galaxia-fms/update"
@@ -51,6 +52,7 @@ type server struct {
 	updater    *update.Updater
 	others     update.Others // The driver station apps that ask this one.
 	fmsVersion atomic.Pointer[string]
+	join       joinProgram
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -124,13 +126,15 @@ func (s *server) routes() http.Handler {
 	if s.updater != nil {
 		s.updater.Register(mux, s.local)
 	}
+	s.registerJoining(mux)
 	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
 	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
 	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
 	rules := s.addressRules(s.stationKeys(s.hear(mux)))
 	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.Path == guard.Path {
-			// Keeping a computer out of this app must not leave it without its own list. The guard has a key.
+		if r.Method == http.MethodPost && (r.URL.Path == guard.Path || r.URL.Path == join.Path) {
+			// Keeping a computer out of this app must not leave it without its own list, or with an address on the robot's
+			// network. Both have a key.
 			mux.ServeHTTP(w, r)
 			return
 		}

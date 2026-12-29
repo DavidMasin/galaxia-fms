@@ -95,7 +95,7 @@ func (bench *replayBench) sendsTo(team *pretendTeam) *DogLog {
 	return sender
 }
 
-func rest(t *testing.T, sender *DogLog) {
+func restAll(t *testing.T, sender *DogLog) {
 	for range 100 {
 		if !sender.queue.Round(context.Background()) {
 			return
@@ -139,13 +139,13 @@ func TestARecordingGoesToDogLog(t *testing.T) {
 		require.NotNil(t, recording.DogLog)
 		return *recording.DogLog
 	}
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Equal(t, "waiting", state().State, "the FMS has not told yet which logs there are")
 	assert.Empty(t, team.storage)
 
 	bench.fms.robot.own = map[string]any{"state": "waiting"}
 	require.NoError(t, bench.follower.askRobotValues(context.Background(), map[string]*emptyLog{}))
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Equal(t, []string{"field", "pi"}, team.files())
 	assert.Equal(t, "first,second", team.storage["field"])
 	film, err := os.ReadFile(bench.recorder.folder + "/" + id + "/pi.mp4")
@@ -166,7 +166,7 @@ func TestARecordingGoesToDogLog(t *testing.T) {
 	robot.own = map[string]any{"state": "ready"}
 	robot.files["/20261225-183002/own.wpilog"] = "own"
 	sender.queue.Again(id)
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Equal(t, []string{"field", "own", "pi"}, team.files())
 	assert.Equal(t, "own", team.storage["own"])
 
@@ -174,7 +174,7 @@ func TestARecordingGoesToDogLog(t *testing.T) {
 	team.version = "marked"
 	robot.files = map[string]string{"/20261225-183001/log.wpilog": "marked"}
 	sender.queue.Again(id)
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Equal(t, []string{"marked", "own"}, []string{team.storage["field"], team.storage["own"]})
 	assert.Equal(t, "registered", state().State)
 
@@ -191,7 +191,7 @@ func TestARecordingGoesToDogLog(t *testing.T) {
 	assert.Equal(t, 403, bench.ask("POST", target+"/doglog", "10.0.100.7", "{}").Code)
 	assert.Equal(t, 404, bench.ask("POST", "/recordings/never/doglog", "127.0.0.1", "{}").Code)
 	assert.Equal(t, 200, bench.ask("POST", target+"/doglog", "127.0.0.1", "{}").Code)
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Contains(t, team.storage, "pi")
 
 	// The same after a new start of the program.
@@ -203,7 +203,7 @@ func TestARecordingGoesToDogLog(t *testing.T) {
 	assert.Equal(t, "link to cloud", again.List().Recordings[0].DogLog.Link)
 
 	assert.Equal(t, 200, bench.ask("POST", target+"/delete", "127.0.0.1", "{}").Code)
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Empty(t, team.storage)
 	assert.Nil(t, team.record)
 }
@@ -214,7 +214,7 @@ func TestADeletedFilmOfMakingRoomStaysInDogLog(t *testing.T) {
 	sender := bench.sendsTo(team)
 	id := bench.anEnable()
 	require.NoError(t, bench.follower.askRobotValues(context.Background(), map[string]*emptyLog{}))
-	rest(t, sender)
+	restAll(t, sender)
 	require.Len(t, team.storage, 2)
 	assert.False(t, sender.isGone(id))
 	bench.recorder.mutex.Lock()
@@ -225,7 +225,7 @@ func TestADeletedFilmOfMakingRoomStaysInDogLog(t *testing.T) {
 	bench.recorder.checkDisk()
 	assert.Empty(t, bench.recorder.List().Recordings)
 	assert.True(t, sender.isGone(id))
-	rest(t, sender)
+	restAll(t, sender)
 	assert.Len(t, team.storage, 2)
 	assert.NotNil(t, team.record)
 }
@@ -237,7 +237,7 @@ func TestNothingGoesToDogLogInThisVersion(t *testing.T) {
 	assert.Equal(t, 409, bench.ask("POST", "/recordings/"+url.PathEscape(id)+"/doglog", "127.0.0.1", "{}").Code)
 	sender, err := newDogLog(bench.recorder, bench.follower, newDogLogParts(bench.recorder))
 	require.NoError(t, err)
-	rest(t, sender)
+	restAll(t, sender)
 	list := bench.recorder.List()
 	assert.Equal(t, &DogLogSummary{}, list.DogLog)
 	assert.Nil(t, list.Recordings[0].DogLog)

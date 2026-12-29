@@ -45,6 +45,7 @@ var reviewPages = map[string]struct {
 }{
 	"review":    {"text/html; charset=utf-8", replayPage},
 	"replay.js": {"text/javascript; charset=utf-8", replayScript},
+	"share.js":  {"text/javascript; charset=utf-8", shareScript},
 }
 
 // robotLog is one robot in one match. What was measured is passed on as the FMS gave it.

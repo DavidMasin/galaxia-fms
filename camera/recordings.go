@@ -61,9 +61,13 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if path == "studio" {
 			recorder.openInStudio(w, r)
-		} else if !recorder.serveTimeline(w, r, path) && !recorder.serveCompare(w, r, path) {
+		} else if !recorder.takeShare(w, r, path) && !recorder.serveTimeline(w, r, path) && !recorder.serveCompare(w, r, path) {
 			recorder.command(w, r, path)
 		}
+		return
+	}
+	if path == "shares.json" {
+		recorder.showShares(w, r)
 		return
 	}
 	if recorder.serveTimeline(w, r, path) || recorder.serveCompare(w, r, path) || recorder.serveGrid(w, r, path) {
@@ -124,6 +128,8 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		Camera  string  `json:"camera"`
 		Late    float64 `json:"late"`
 		Always  bool    `json:"always"`
+		// Cameras are those whose films go into a clip; none named is all.
+		Cameras []string `json:"cameras"`
 		choicesChange
 		markRequest
 	}
@@ -152,7 +158,7 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	case what == "marks":
 		err = recorder.EditMark(id, request.markRequest)
 	case what == "clip":
-		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
+		answer, err = recorder.Cut(id, request.From, request.To, request.Name, request.Cameras...)
 	case what == "timing":
 		err = recorder.Correct(id, request.Camera, request.Late, request.Always)
 	case what == "keep":

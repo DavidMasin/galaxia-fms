@@ -256,6 +256,15 @@ type Recorder struct {
 	checking sync.Mutex // Held while checkDisk works; it guards what follows.
 	sizes    map[*Recording]int64
 	nextLook int // Where in the list the look again at what did not change goes on.
+
+	share sharing // Clips to give to somebody; see share.go.
+	// MayMake says whether films may be put together now, and if not, why; nil: this looks for itself.
+	MayMake func() (may bool, why string)
+	// FilmToShare gives the file that others may see of a film: a blurred one where that camera is blurred. While that is not
+	// made yet it says so in waits, and the clip waits. nil: see filmsToShare.
+	FilmToShare func(id string, film *RecordedCamera) (path, waits string, err error)
+	// ShareToDogLog sends a clip there, when a person asked for that; nil: there is no such choice.
+	ShareToDogLog func(id string) error
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.

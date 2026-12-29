@@ -947,6 +947,9 @@ $("save").onclick = async () => {
   showPart();
 };
 
+$("share").onclick = async () => (await import("/recordings/share.js")).openShare({ id: first.recording.id, at: Math.min(Math.max(at, 0), first.recording.seconds),
+  ...(clip[0] != null || clip[1] != null ? { from: clip[0] ?? 0, to: clip[1] ?? first.recording.seconds } : {}), values: rowNames().map(([name]) => name).slice(0, 4) });
+
 // ---- Buttons and keys
 
 $("keep").onclick = async () => {

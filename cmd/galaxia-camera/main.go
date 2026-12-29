@@ -202,6 +202,9 @@ func receive(ctx context.Context, arguments []string) error {
 		close(recorded)
 	}()
 	go load.Watch(ctx, receiver.Recorder.Films)
+	if ffmpeg, err := findFFmpeg(); err == nil {
+		go receiver.Recorder.ShareClips(ctx, ffmpeg)
+	}
 	receiver.Viewers, receiver.ViewersFile = mayLook, guard.ViewersPath()
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}

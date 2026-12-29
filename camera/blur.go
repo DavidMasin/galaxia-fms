@@ -520,7 +520,7 @@ func (recorder *Recorder) tookBlur(recording *Recording, film *RecordedCamera, w
 	return nil
 }
 
-var streamClient = &http.Client{Timeout: time.Second}
+var blurStreamClient = &http.Client{Timeout: time.Second}
 
 // quiet says whether the computer has time for something heavy.
 func (recorder *Recorder) quiet() (bool, string) {
@@ -530,7 +530,7 @@ func (recorder *Recorder) quiet() (bool, string) {
 	if busy {
 		return false, "It waits until the recording that goes on now is finished."
 	}
-	response, err := streamClient.Get(streamState)
+	response, err := blurStreamClient.Get(streamState)
 	if err != nil {
 		return true, "" // No stream program runs.
 	}

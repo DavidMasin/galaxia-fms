@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -137,34 +138,74 @@ func cutVideo(from, to string, start, end float64) (saved savedVideo, began floa
 }
 
 // Cut saves a part of a finished recording, in seconds since its start, as a clip. The clip is in the list at once, and
-// its films are written in the background.
-func (recorder *Recorder) Cut(id string, from, to float64, name string) (Recording, error) {
+// its films are written in the background. With no cameras named it has the films of all.
+func (recorder *Recorder) Cut(id string, from, to float64, name string, cameras ...string) (Recording, error) {
+	clip, _, err := recorder.cut(id, from, to, name, cameras, "")
+	return clip, err
+}
+
+// cut is Cut, with a channel that is closed when the films are written. instead is the file to
+// take in place of the only film, as when others may see just a blurred one; it has the same pictures at the same times.
+func (recorder *Recorder) cut(id string, from, to float64, name string, cameras []string, instead string) (
+	Recording, chan struct{}, error) {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
-	found := recorder.find(id)
-	if found == nil {
-		return Recording{}, os.ErrNotExist
-	}
-	if found.GoingOn {
-		return Recording{}, errors.New("this recording is still going on")
-	}
-	from, to = max(from, 0), min(to, found.Seconds)
-	if !(to-from >= 1) || to-from > longestCut.Seconds() { // Written so that it also refuses what is no number.
-		return Recording{}, fmt.Errorf("a clip is 1 second to %d minutes long", int(longestCut.Minutes()))
-	}
-	source := found.clone()
-	films := slices.DeleteFunc(slices.Clone(source.Cameras), func(camera *RecordedCamera) bool {
-		return camera.File == "" || camera.StartsAt >= to || camera.StartsAt+camera.Seconds <= from
-	})
-	if len(films) == 0 {
-		return Recording{}, errors.New("no camera has a film of that time")
+	source, films, err := recorder.part(id, &from, &to, cameras)
+	if err != nil {
+		return Recording{}, nil, err
 	}
 	if name == "" {
 		name = "Clip of " + source.Match
 	}
+	clip, err := recorder.newClip(source, from, to, name)
+	if err != nil {
+		return Recording{}, nil, err
+	}
+	for _, film := range films {
+		camera := &RecordedCamera{Name: film.Name, Problem: "It is still being saved", Late: film.Late, Checked: film.Checked}
+		clip.Cameras = append(clip.Cameras, camera)
+		camera.base = recordedName(clip, camera)
+	}
+	recorder.save(clip)
+	recorder.finishing.Add(1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		recorder.writeCut(clip, source, films, instead, from, to)
+	}()
+	return clip.clone(), done, nil
+}
+
+// part finds the films of a time in a finished recording, and keeps that time within it. The caller holds the mutex.
+func (recorder *Recorder) part(id string, from, to *float64, cameras []string) (Recording, []*RecordedCamera, error) {
+	found := recorder.find(id)
+	if found == nil {
+		return Recording{}, nil, os.ErrNotExist
+	}
+	if found.GoingOn {
+		return Recording{}, nil, errors.New("this recording is still going on")
+	}
+	*from, *to = max(*from, 0), min(*to, found.Seconds)
+	length := *to - *from
+	if !(length >= 1) || length > longestCut.Seconds() { // Written so that it also refuses what is no number.
+		return Recording{}, nil, fmt.Errorf("a clip is 1 second to %d minutes long", int(longestCut.Minutes()))
+	}
+	source := found.clone()
+	films := slices.DeleteFunc(slices.Clone(source.Cameras), func(camera *RecordedCamera) bool {
+		return camera.File == "" || camera.StartsAt >= *to || camera.StartsAt+camera.Seconds <= *from ||
+			len(cameras) > 0 && !slices.Contains(cameras, camera.Name)
+	})
+	if len(films) == 0 {
+		return Recording{}, nil, errors.New("no camera has a film of that time")
+	}
+	return source, films, nil
+}
+
+// newClip begins a clip of a part of a recording, with its marks and still without films. The caller holds the mutex.
+func (recorder *Recorder) newClip(source Recording, from, to float64, name string) (*Recording, error) {
 	cutting, err := recorder.start(KindClip, name, recorder.now())
 	if err != nil {
-		return Recording{}, err
+		return nil, err
 	}
 	// Nothing live goes into it.
 	recorder.sessions = slices.DeleteFunc(recorder.sessions, func(other *session) bool { return other == cutting })
@@ -181,18 +222,11 @@ func (recorder *Recorder) Cut(id string, from, to float64, name string) (Recordi
 			clip.Marks = append(clip.Marks, mark)
 		}
 	}
-	for _, film := range films {
-		camera := &RecordedCamera{Name: film.Name, Problem: "It is still being saved", Late: film.Late, Checked: film.Checked}
-		clip.Cameras = append(clip.Cameras, camera)
-		camera.base = recordedName(clip, camera)
-	}
-	recorder.save(clip)
-	recorder.finishing.Add(1)
-	go recorder.writeCut(clip, source, films, from, to)
-	return clip.clone(), nil
+	return clip, nil
 }
 
-func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*RecordedCamera, from, to float64) {
+func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*RecordedCamera,
+	instead string, from, to float64) {
 	defer recorder.finishing.Done()
 	at := func(recording, file string) string { return filepath.Join(recorder.folder, recording, file) }
 	for i, film := range films {
@@ -200,7 +234,7 @@ func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*R
 		camera := clip.Cameras[i]
 		target := at(clip.Id, camera.base+".mp4")
 		recorder.mutex.Unlock()
-		saved, began, err := cutVideo(at(source.Id, film.base+".mp4"), target, from-film.StartsAt, to-film.StartsAt)
+		saved, began, err := cutVideo(cmp.Or(instead, at(source.Id, film.base+".mp4")), target, from-film.StartsAt, to-film.StartsAt)
 		recorder.mutex.Lock()
 		if err == nil {
 			camera.File = "/recordings/" + url.PathEscape(clip.Id) + "/" + camera.base + ".mp4"
@@ -213,6 +247,12 @@ func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*R
 		}
 		recorder.mutex.Unlock()
 	}
+	recorder.endClip(clip, source, from)
+}
+
+// endClip gives a clip whose films are there the robots' data of its time, and notes that it is whole.
+func (recorder *Recorder) endClip(clip *Recording, source Recording, from float64) {
+	at := func(recording, file string) string { return filepath.Join(recorder.folder, recording, file) }
 	hasLog := source.RobotLog && copyShifted(at(source.Id, robotLogFile), at(clip.Id, robotLogFile), "robots", from)
 	recorder.values.Lock() // Somebody may be adding to it.
 	hasData := source.RobotData &&

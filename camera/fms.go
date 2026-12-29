@@ -148,6 +148,7 @@ type FmsFollower struct {
 	game     *fmsGame
 	answered time.Time
 	problem  string
+	refused  int // The status of the FMS's answer, when it did answer, but not with the match.
 
 	// Only for the goroutine that asks.
 	clockAhead time.Duration // The FMS's clock, compared to this computer's.
@@ -314,7 +315,7 @@ func (follower *FmsFollower) lost(err error) bool {
 		if follower.problem != problem {
 			log.Printf("Not following the FMS: %s", problem)
 		}
-		follower.match, follower.problem = nil, problem
+		follower.match, follower.problem, follower.refused = nil, problem, refusedWith(err)
 	}
 	follower.mutex.Unlock()
 	return gone
@@ -375,6 +376,15 @@ type fmsRefusal struct {
 }
 
 func (refusal fmsRefusal) Error() string { return refusal.text }
+
+// refusedWith is the status of an answer that was not what was asked for, or 0 when there was no answer.
+func refusedWith(err error) int {
+	var refusal fmsRefusal
+	if errors.As(err, &refusal) {
+		return refusal.status
+	}
+	return 0
+}
 
 func (follower *FmsFollower) request(ctx context.Context, method, path string, body, answer any) error {
 	return follower.requestWith(ctx, follower.client, method, path, body, answer)

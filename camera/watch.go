@@ -154,8 +154,10 @@ type Watch struct {
 	eyes      map[string]*eye
 	light     Light
 	at        time.Time
-	robotSaid bool      // It is enabled, in its own words.
-	robotAt   time.Time // When it said so.
+	robotSaid bool // It is enabled, in its own words.
+	// The status of the FMS's answer about the robot, when it was not one about the robot.
+	robotRefused int
+	robotAt      time.Time // When it said so.
 
 	// Only for the goroutine that looks.
 	films     map[*writing]*growth
@@ -233,6 +235,9 @@ func (watch *Watch) askRobot(ctx context.Context) {
 		var state robotState
 		err := fms.request(ctx, http.MethodGet, "/api/v1/robot", nil, &state)
 		watch.robotSays(err == nil && state.isEnabled())
+		watch.mutex.Lock()
+		watch.robotRefused = refusedWith(err)
+		watch.mutex.Unlock()
 	}
 }
 
@@ -755,9 +760,12 @@ func (watch *Watch) others(recording bool, now time.Time) []WatchProblem {
 		recorder.mutex.Lock()
 		enables, trouble := recorder.choices.Enables, recorder.enablesProblem
 		recorder.mutex.Unlock()
+		watch.mutex.Lock()
+		what, status := "Enables are not recorded", watch.robotRefused
+		watch.mutex.Unlock()
 		fms.mutex.Lock()
 		if fms.match == nil {
-			trouble = "The FMS does not answer. " + fms.problem
+			what, status, trouble = "Nothing starts by itself", fms.refused, fms.problem
 		}
 		fms.mutex.Unlock()
 		if trouble == "" || !enables && !fms.records {
@@ -765,10 +773,10 @@ func (watch *Watch) others(recording bool, now time.Time) []WatchProblem {
 		} else if watch.fmsGone.IsZero() {
 			watch.fmsGone = now
 		} else if now.Sub(watch.fmsGone) >= fmsGoneFor {
-			problems = append(problems, WatchProblem{Code: "fms", Level: problemWarns,
-				Short: "Nothing starts by itself, the FMS does not answer",
-				Text:  strings.TrimSuffix(trouble, ".") + ". It is what starts the recordings.",
-				Do:    "Open Galaxia FMS on the field's computer, or press Record on the cameras page."})
+			why, do := fmsTrouble(status, fms.token != "")
+			problems = append(problems, WatchProblem{Code: "fms", Level: problemWarns, Short: what + ", " + why,
+				Text: strings.TrimSuffix(trouble, ".") + ". The FMS is what starts the recordings.",
+				Do:   do + " Until then, press Record on the cameras page."})
 		}
 	}
 	if watch.Doglog != nil {
@@ -786,6 +794,25 @@ func (watch *Watch) others(recording bool, now time.Time) []WatchProblem {
 		}
 	}
 	return problems
+}
+
+// fmsTrouble says why the FMS starts no recordings, for the line, and what helps. An FMS that answers and lets this program
+// not in is another matter than one that is closed: that happens when the field gets its first account.
+func fmsTrouble(status int, hasToken bool) (why, do string) {
+	switch {
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		why = "the FMS wants a token"
+		if hasToken {
+			why = "the FMS token is wrong or has the wrong role"
+		}
+		return why, "In the FMS, under Setup, Accounts, make an API token of the Team role, and start the camera program " +
+			"on this computer again with -fms-token and that token."
+	case status == http.StatusNotFound:
+		return "the FMS is too old", "Update Galaxia FMS on the field's computer."
+	case status != 0:
+		return "the FMS answers with an error", "Start Galaxia FMS on the field's computer again."
+	}
+	return "the FMS does not answer", "Open Galaxia FMS on the field's computer."
 }
 
 // word makes the light's state and its line from what was found.

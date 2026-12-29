@@ -36,8 +36,8 @@ older days they are counted from the recordings that are still there.
 
 ## Good to know
 
-- The journal is the file `robot-code/journal.json` beside the field's database. It keeps 5000 starts, about 2 MB. Then the oldest without
-  a note go first. It is not part of the field's [backup](backup.md).
+- The journal is the file `robot-code/journal.json` beside the field's database. It keeps 5000 starts, about 2 MB. When it is
+  full, starts that lasted less than a minute go first, then the oldest, and those with a note last. It is not part of the field's [backup](backup.md).
 - Whoever may reach the robot sees the journal and writes notes. Which computers were let in is shown to those who may put code on the robot or let
   computers in. A team's account sees only its own team's robot.
 - For programs: `/api/v1/robot/code`, `/api/v1/robot/code/journal` and `/api/v1/robot/tonight` ([openapi.yaml](openapi.yaml)).

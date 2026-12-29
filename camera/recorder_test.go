@@ -629,6 +629,40 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// whileWritten does something at the first part of an answer, when the file it comes from is open.
+type whileWritten struct {
+	*httptest.ResponseRecorder
+	once sync.Once
+	do   func()
+}
+
+func (writer *whileWritten) Write(data []byte) (int, error) {
+	writer.once.Do(writer.do)
+	return writer.ResponseRecorder.Write(data)
+}
+
+// Windows is where this could fail: it deletes no file that is open in the ordinary way.
+func TestAFilmIsDeletedWhileAPageReadsIt(t *testing.T) {
+	folder := t.TempDir()
+	recorder, clock := newTestRecorder(t, folder, 0)
+	camera := plugIn(t, recorder, clock, "pi")
+	camera.send(20)
+	recording, err := recorder.StartByHand("Driver practice")
+	require.NoError(t, err)
+	camera.send(20)
+	require.NoError(t, recorder.StopByHand())
+	recorder.finishing.Wait()
+	film := recorder.List().Recordings[0].Cameras[0].File
+	r := httptest.NewRequest("GET", film, nil)
+	var deleted error
+	answer := &whileWritten{ResponseRecorder: httptest.NewRecorder(), do: func() { deleted = recorder.Delete(recording.Id) }}
+	recorder.ServeHTTP(answer, r)
+	require.NoError(t, deleted)
+	assert.Equal(t, 200, answer.Code)
+	assert.NotZero(t, answer.Body.Len(), "who watches it sees it to its end")
+	assert.NoDirExists(t, filepath.Join(folder, recording.Id))
+}
+
 // The live stream program has no token of its own. The server's time limits are for short answers, not for this one.
 func TestEventsArePassedOnWithTheToken(t *testing.T) {
 	more := make(chan string)

@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -120,7 +119,14 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", kind)
 	inPieces(r)
-	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
+	// Windows deletes no file that somebody has open, as a page does that shows the film. One opened through a root may be.
+	root, err := os.OpenRoot(recorder.folder)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	http.ServeFileFS(patientWriter{w, http.NewResponseController(w)}, r, root.FS(), id+"/"+file)
 }
 
 // videoPiece is some 2 seconds of film. With 2 MB something still had to wait now and then, with 8 MB for 10 seconds.

@@ -27,6 +27,8 @@ func (LinuxAddresses) Add(adapter net.Interface, address netip.Prefix) error {
 	return ip("address", "add", address.String(), "dev", adapter.Name)
 }
 
+func (LinuxAddresses) Lost(net.Interface, netip.Prefix) bool { return false }
+
 func (LinuxAddresses) Remove(adapter net.Interface, address netip.Prefix) error {
 	return ip("address", "del", address.String(), "dev", adapter.Name)
 }

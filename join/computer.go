@@ -49,6 +49,8 @@ const (
 type Addresses interface {
 	Add(adapter net.Interface, address netip.Prefix) error
 	Remove(adapter net.Interface, address netip.Prefix) error
+	// Lost says that an address which was added turned out later to be another computer's, so that it does not work here.
+	Lost(adapter net.Interface, address netip.Prefix) bool
 }
 
 // Status is how things stand, for the page on this computer.
@@ -445,7 +447,12 @@ func (computer *Computer) keepAddress(adapter *net.Interface, own netip.Prefix, 
 		computer.giveBack("the address or the adapter is another one now")
 	}
 	if slices.Contains(computer.prefixes(*adapter), want) {
-		return wanted, false, nil
+		if !computer.addresses.Lost(*adapter, want) {
+			return wanted, false, nil
+		}
+		// The other one did not answer yet when this computer asked, such as one whose Wi-Fi had only just come up.
+		computer.giveBack("another computer has it too")
+		return "", false, computer.isTaken(wanted)
 	}
 	if network != Open {
 		return "", false, nil
@@ -457,13 +464,18 @@ func (computer *Computer) keepAddress(adapter *net.Interface, own netip.Prefix, 
 	}
 	if err = computer.addresses.Add(*adapter, want); err != nil {
 		if errors.Is(err, ErrTaken) {
-			computer.taken = append(computer.taken[max(0, len(computer.taken)-LastHost+FirstHost):], wanted)
-			return "", false, errors.New("the address " + wanted + " is another computer's, so the field gives another one")
+			return "", false, computer.isTaken(wanted)
 		}
 		return "", false, fmt.Errorf("this computer did not take the address %s: %w", wanted, err)
 	}
 	log.Printf("Took the address %s on %s", want, adapter.Name)
 	return wanted, false, nil
+}
+
+// isTaken keeps an address for the next question, so that the field gives another one, and says so.
+func (computer *Computer) isTaken(address string) error {
+	computer.taken = append(computer.taken[max(0, len(computer.taken)-LastHost+FirstHost):], address)
+	return errors.New("the address " + address + " is another computer's, so the field gives another one")
 }
 
 // giveBack takes off the address this program gave the computer, if there is one.

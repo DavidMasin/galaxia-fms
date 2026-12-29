@@ -90,6 +90,7 @@ func TestDhcpStays(t *testing.T) {
 	}
 	require.NoError(t, err)
 	defer addresses.Remove(*adapter, address)
+	assert.False(t, addresses.Lost(*adapter, address))
 	check := func(when string) {
 		now := state()
 		t.Log(when, now)
@@ -114,12 +115,15 @@ func TestDhcpStays(t *testing.T) {
 // adapter that Docker's containers are on.
 func TestTheServiceOnThisComputer(t *testing.T) {
 	onlyThrownAway(t)
-	container := do(t, "docker", "run", "-d", "mcr.microsoft.com/windows/nanoserver:ltsc2025", "ping", "-t", "127.0.0.1")
-	container = container[strings.LastIndex(container, "\n")+1:]
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", container).Run() })
-	inspect := func(format string) string { return do(t, "docker", "inspect", "-f", format, container) }
-	taken := netip.MustParseAddr(inspect("{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"))
-	gateway := inspect("{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}")
+	start := func() (container string, address netip.Addr) {
+		container = do(t, "docker", "run", "-d", "mcr.microsoft.com/windows/nanoserver:ltsc2025", "ping", "-t", "127.0.0.1")
+		container = container[strings.LastIndex(container, "\n")+1:]
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", container).Run() })
+		return container, netip.MustParseAddr(do(t, "docker", "inspect", "-f",
+			"{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container))
+	}
+	container, taken := start()
+	gateway := do(t, "docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}", container)
 	var adapter *net.Interface
 	var own netip.Prefix
 	all, err := net.Interfaces()
@@ -133,18 +137,28 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	}
 	require.NotNil(t, adapter)
 	addresses := join.NewAddresses()
-	// A container that has just started still checks its own address, and answers nobody until that is done.
-	inside := ""
-	assert.Eventually(t, func() bool {
-		output, _ := exec.Command("docker", "exec", container, "ipconfig", "/all").CombinedOutput()
-		inside = string(output)
-		return strings.Contains(inside, taken.String()+"(Preferred)")
-	}, 30*time.Second, time.Second)
-	if err = addresses.Add(*adapter, netip.PrefixFrom(taken, own.Bits())); !assert.ErrorIs(t, err, join.ErrTaken,
-		"Windows finds the computer that has the address") {
-		t.Log(inside, powershell(t, "Get-NetIPInterface -AddressFamily IPv4 | Format-Table ifIndex, InterfaceAlias, "+
-			"DadTransmits, DadRetransmitTime | Out-String; Get-NetNeighbor -AddressFamily IPv4 | Out-String"))
-		_ = addresses.Remove(*adapter, netip.PrefixFrom(taken, own.Bits()))
+	// Windows finds the computer that has the address, whichever it is. A container that has just started does not answer
+	// anybody for a moment, and gives its address up to whoever takes it then; so each has answered once first.
+	for try := range 5 {
+		if try > 0 {
+			container, taken = start()
+		}
+		has := netip.PrefixFrom(taken, own.Bits())
+		var said string
+		require.Eventually(t, func() bool {
+			_ = exec.Command("ping", "-n", "1", "-w", "500", taken.String()).Run()
+			said = powershell(t, "(Get-NetNeighbor -InterfaceIndex "+strconv.Itoa(adapter.Index)+" -IPAddress "+
+				taken.String()+" -ErrorAction SilentlyContinue).State; exit 0")
+			return said == "Reachable"
+		}, 30*time.Second, 300*time.Millisecond, "the container answers")
+		began := time.Now()
+		err = addresses.Add(*adapter, has)
+		t.Logf("%s: %v after %v", has, err, time.Since(began).Round(10*time.Millisecond))
+		if !assert.ErrorIs(t, err, join.ErrTaken) {
+			inside, _ := exec.Command("docker", "exec", container, "ipconfig", "/all").CombinedOutput()
+			t.Log(said, string(inside))
+			_ = addresses.Remove(*adapter, has)
+		}
 	}
 	assert.Equal(t, []string{own.String()}, addressesOf(t, adapter))
 

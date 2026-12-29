@@ -67,6 +67,13 @@ func (WindowsAddresses) Add(adapter net.Interface, address netip.Prefix) error {
 	return errors.Join(errNotFinished, WindowsAddresses{}.Remove(adapter, address))
 }
 
+// Lost asks Windows how the address stands now. Two computers that take one in the same moment both get it at first, and
+// one of them loses it when it hears of the other; it stays in the list of addresses then, and does nothing.
+func (WindowsAddresses) Lost(adapter net.Interface, address netip.Prefix) bool {
+	now := row(adapter, address)
+	return windows.GetUnicastIpAddressEntry(now) == nil && now.DadState == stateDuplicate
+}
+
 // Remove takes the address off again. One that is not there, as after a restart, is no error: Windows has more than one
 // word for that, so it is asked whether the address is there.
 func (WindowsAddresses) Remove(adapter net.Interface, address netip.Prefix) error {

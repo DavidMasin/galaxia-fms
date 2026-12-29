@@ -233,8 +233,10 @@ func (recorder *Recorder) runBegins(recording Recording) (begins float64, about 
 			return begins, !sure
 		}
 	}
-	begins = runBegins
-	if values, err := recorder.robotsBeside(recording); err == nil {
+	if begins = runBegins; recording.Kind == KindClip {
+		begins = 0 // Its films begin where it does.
+	}
+	if values, err := recorder.robotsBeside(recording); err == nil && recording.Kind != KindClip {
 		begins = min(begins, values.Recordings[0].StartsAt)
 	}
 	return begins, true

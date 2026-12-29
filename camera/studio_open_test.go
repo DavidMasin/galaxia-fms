@@ -176,6 +176,8 @@ func TestOpenInStudio(t *testing.T) {
 	begins, about := recorder.runBegins(Recording{})
 	assert.Equal(t, runBegins, begins)
 	assert.True(t, about, "a guess is called one")
+	begins, _ = recorder.runBegins(Recording{Kind: KindClip})
+	assert.Zero(t, begins)
 }
 
 func TestTheRunComesFromTheRecording(t *testing.T) {

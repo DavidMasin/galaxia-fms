@@ -4279,8 +4279,8 @@ names. With a beta the old classes said "not connected" for ever. A lamp switche
 text, since a topic keeps its first type. The same sound asked for twice was played once.
 
 **Decided:** no vendordep, since it needs a server or an absolute path; one file that needs no change is less to go wrong. The
-pretend field refuses every address that is not this computer. The names of the computer and its user are among the build facts,
-and one line leaves them out.
+pretend field refuses every address that is not this computer. The names of the computer and its user are left out of the build
+facts, since everybody who reaches the robot can read those; one line adds them.
 
 **Checked:** the same program in Java and Python on WPILib's own NetworkTables, against the code of the Programming page and
 against the pretend field, with alpha 6 (Java) and the first beta (both). **Not checked:** the WPILib simulator itself, a real

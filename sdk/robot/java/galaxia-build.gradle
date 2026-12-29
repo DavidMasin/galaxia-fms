@@ -5,10 +5,10 @@
 //
 // It never fails a build: what is not known, such as without Git, is left out.
 //
-// Everybody who reaches the robot can read these facts, also at a competition. The names of the computer and of its user
-// are among them, so that the team sees whose code is on the robot. To leave both out, write false here:
+// Everybody who reaches the robot can read these facts, also at a competition. So the names of the computer and of its user
+// are left out. To let the team see whose code is on the robot, write true here:
 
-def withNames = true
+def withNames = false
 
 def codeFolder = layout.buildDirectory.dir("generated/galaxia")
 def projectFolder = projectDir

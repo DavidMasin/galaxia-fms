@@ -120,11 +120,11 @@ def code(fact: str, value: str) -> None:
         _publish("string", "Code/" + _clean(fact, "Code/"), str(value))
 
 
-def start(names: bool = True) -> None:
+def start(names: bool = False) -> None:
     """Tells the field which code this is, as RobotPy noted it at the deploy. Call it once in robotInit or __init__.
 
-    Everybody who reaches the robot can read these facts, also at a competition. The names of the computer and of its
-    user are among them, so that the team sees whose code is on the robot; names=False leaves both out.
+    Everybody who reaches the robot can read these facts, also at a competition. So the names of the computer and of its
+    user are left out; names=True adds both, for the team to see whose code is on the robot.
     """
     try:
         from wpilib.deployinfo import get_deploy_data

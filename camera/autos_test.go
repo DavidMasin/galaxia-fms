@@ -122,6 +122,7 @@ type madeUp struct {
 	kind    string
 	modes   []any
 	silent  bool // The program says nothing of its code.
+	untold  bool // It does not say whether it had changes that were not committed.
 	robot   string
 }
 
@@ -139,7 +140,8 @@ func (bench *autoBench) record(one madeUp) (recording, robot string) {
 		one.modes = []any{map[string]any{"mode": "auto", "at": 0}, map[string]any{"mode": "disabled", "at": 15}}
 	}
 	about := map[string]any{"id": robot, "team": 5987, "seconds": 15, "modes": one.modes, "started": started,
-		"code": map[string]any{"version": one.version, "branch": "main", "changed": one.changed, "built": one.built}}
+		"code": map[string]any{"version": one.version, "branch": "main", "changed": one.changed, "built": one.built,
+			"changedTold": !one.untold}}
 	if one.silent {
 		about["code"] = nil
 	}
@@ -320,6 +322,40 @@ func TestAFilmWithTwoAutonomousAndOneInTwoFilms(t *testing.T) {
 	runs = bench.compare("").Codes[0].Runs
 	require.Len(t, runs, 2)
 	assert.Equal(t, []string{byHand, "", "no"}, []string{runs[1].Recording, runs[0].Worked, runs[1].Worked})
+}
+
+// A team that deploys without a commit has other code on the robot under the same commit.
+func TestAProgramThatDoesNotTellItsChanges(t *testing.T) {
+	bench := newAutoBench(t)
+	robots := []string{}
+	for i, built := range []string{"18:41", "18:41", "18:46", "", ""} {
+		// The journal takes them all for one code.
+		_, robot := bench.record(madeUp{name: "Two piece", version: "aaaa", untold: true, built: built, entry: "e1", minutes: i * 5})
+		robots = append(robots, robot)
+	}
+	bench.look()
+	rows := []string{}
+	for _, row := range bench.compare("").Codes {
+		rows = append(rows, fmt.Sprintf("%s %v %d", row.Built, row.Known, len(row.Runs)))
+	}
+	assert.Equal(t, []string{" false 2", "18:46 true 1", "18:41 true 2"}, rows)
+
+	same := func(good, bad int) (string, string) {
+		for i, robot := range robots {
+			bench.mark(robot, fmt.Sprintf(`"worked": "%s"`, map[int]string{good: "yes", bad: "no"}[i]))
+		}
+		found := bench.compare("").Break
+		require.NotNil(t, found)
+		return found.Same, strings.Join(found.Words, " ")
+	}
+	answer, _ := same(0, 1)
+	assert.Equal(t, "yes", answer, "one build")
+	answer, words := same(1, 2)
+	assert.Equal(t, "unknown", answer)
+	assert.Contains(t, words, "as far as the program tells")
+	assert.Contains(t, words, "two builds: 18:41 and 18:46")
+	answer, _ = same(3, 4)
+	assert.Equal(t, "unknown", answer)
 }
 
 func TestCurvesBeginWithAutonomous(t *testing.T) {

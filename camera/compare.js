@@ -145,8 +145,10 @@ function showCodes() {
     const name = code.version ? [code.version.slice(0, 9), code.branch && ` on ${code.branch}`].filter(Boolean).join("") : code.built ? `Built ${built(code.built)}` : "Not known which code";
     box.append(make("div", { className: "top" }, make("h2", {}, name), make("small", { className: "num" }, first === last ? when(first) : `${when(first)} to ${time(last)}`)));
     if (code.changed) box.append(make("p", {}, make("span", { className: "tag" }, "Changes not committed"), ...(code.built ? [make("small", {}, ` built ${built(code.built)}`)] : [])));
+    else if (code.version && code.built && !code.changedTold) box.append(make("p", { className: "quiet" }, `Built ${built(code.built)}. The program does not say whether it had changes that were not committed.`));
     if (!code.known) {
-      box.append(make("p", { className: "quiet" }, code.version ? "The program does not say when it was built, so its changes can be any." :
+      box.append(make("p", { className: "quiet" }, code.version ? code.changed ? "The program does not say when it was built, so its changes can be any." :
+        "The program does not say whether it had changes that were not committed. These runs can have different code." :
         "The program does not say which code it is."));
     }
     if (code.message) box.append(make("p", { className: "quiet" }, code.message));

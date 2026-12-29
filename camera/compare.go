@@ -67,16 +67,18 @@ type comparedRun struct {
 type comparedCode struct {
 	Key string `json:"key"`
 	// Known is false when nobody can say which code it was. Such rows are never the same code as another one.
-	Known   bool          `json:"known"`
-	Words   string        `json:"words"`
-	Project string        `json:"project"`
-	Version string        `json:"version"`
-	Branch  string        `json:"branch"`
-	Changed bool          `json:"changed"`
-	Built   string        `json:"built"`
-	Message string        `json:"message"` // From the FMS's journal, only while it answers.
-	Note    string        `json:"note"`
-	Runs    []comparedRun `json:"runs"` // Oldest first.
+	Known   bool   `json:"known"`
+	Words   string `json:"words"`
+	Project string `json:"project"`
+	Version string `json:"version"`
+	Branch  string `json:"branch"`
+	Changed bool   `json:"changed"`
+	Built   string `json:"built"`
+	// Whether the program said if it had changes that were not committed.
+	ChangedTold bool          `json:"changedTold"`
+	Message     string        `json:"message"` // From the FMS's journal, only while it answers.
+	Note        string        `json:"note"`
+	Runs        []comparedRun `json:"runs"` // Oldest first.
 }
 
 type namedAuto struct {
@@ -227,14 +229,17 @@ func (run *comparedRun) betterThan(other *comparedRun) bool {
 }
 
 // codeKey is the same for two runs only if they surely had the same code. Changes that were not committed can be any,
-// so those are the same only while the same build stayed on the robot.
+// so those are the same only while the same build stayed on the robot. A program that does not say whether it had some is
+// told apart by its build as well, and without one goes by its commit, which is not sure.
 func codeKey(run *comparedRun) (key string, known bool) {
 	code := &run.Code
 	switch {
-	case code.Version != "" && !code.Changed:
+	case code.clean():
 		return "commit " + code.Project + " " + code.Version, true
 	case code.Built != "" && code.Entry != "":
 		return "build " + code.Project + " " + code.Version + " " + code.Built + " " + code.Entry, true
+	case code.Version != "" && !code.Changed:
+		return "perhaps " + code.Project + " " + code.Version + " " + code.Built, false
 	case code.Entry != "":
 		return "start " + code.Entry, false
 	}
@@ -273,7 +278,7 @@ func (code *autoCode) words() string {
 	default:
 		return "Not known which code"
 	}
-	if code.Changed && code.Built != "" {
+	if code.Version != "" && !code.clean() && code.Built != "" {
 		name += ", built " + builtAt(code.Built)
 	}
 	return name
@@ -343,7 +348,8 @@ func (recorder *Recorder) compare(ctx context.Context, query url.Values) autoCom
 		row := rows[key]
 		if row == nil {
 			row = &comparedCode{Key: key, Known: known, Words: run.Code.words(), Project: run.Code.Project,
-				Version: run.Code.Version, Branch: run.Code.Branch, Changed: run.Code.Changed, Built: run.Code.Built}
+				Version: run.Code.Version, Branch: run.Code.Branch, Changed: run.Code.Changed, Built: run.Code.Built,
+				ChangedTold: run.Code.ChangedTold}
 			rows[key] = row
 			order = append(order, row)
 		}
@@ -431,7 +437,7 @@ func findBreak(runs []comparedRun, entries []journalEntry) *comparedBreak {
 
 // codeDifference says in plain words how the code of the second run differs from that of the first.
 func codeDifference(a, b *autoCode, before, after *comparedRun) (same string, words []string) {
-	first, _ := codeKey(before)
+	first, sure := codeKey(before)
 	second, _ := codeKey(after)
 	switch {
 	case !a.known() || !b.known():
@@ -440,9 +446,9 @@ func codeDifference(a, b *autoCode, before, after *comparedRun) (same string, wo
 		if a.Entry != "" && b.Entry != "" && a.Entry == b.Entry {
 			words = append(words, "The robot's program did not start again between the two, as far as the FMS saw.")
 		}
-	case first == second:
+	case first == second && sure:
 		same = "yes"
-		if a.Changed {
+		if !a.clean() {
 			words = append(words, "Both ran the same build: "+a.words()+".")
 		} else {
 			words = append(words, "Both ran the same code: "+a.words()+".")
@@ -451,6 +457,13 @@ func codeDifference(a, b *autoCode, before, after *comparedRun) (same string, wo
 	case a.Version != "" && a.Version == b.Version && a.Project == b.Project:
 		same = "no"
 		switch {
+		case !a.ChangedTold || !b.ChangedTold:
+			same = "unknown"
+			words = append(words, "Both are commit "+shortCommit(a.Version)+", as far as the program tells. It does not say whether "+
+				"there were changes that were not committed.")
+			if a.Built != "" && b.Built != "" && a.Built != b.Built {
+				words = append(words, "They are two builds: "+builtAt(a.Built)+" and "+builtAt(b.Built)+".")
+			}
 		case a.Changed && b.Changed:
 			same = "unknown"
 			words = append(words, "Both were built from commit "+shortCommit(a.Version)+" with changes that were not committed. "+

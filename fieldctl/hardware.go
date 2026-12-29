@@ -84,6 +84,7 @@ type Hardware interface {
 	TakeRobotAddress(adapter, ip string) error
 	DropRobotAddress(ctx context.Context, adapter, ip string, forGood bool) error
 	RobotAddressLost(adapter, ip string) bool
+	RobotAnswers(ctx context.Context, own, address string) bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.

@@ -1,7 +1,7 @@
 package fieldctl
 
 import (
-	"github.com/DavidMasin/galaxia-fms/join"
+	"context"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net"
@@ -13,6 +13,16 @@ import (
 	"testing"
 	"time"
 )
+
+// sourceFor is the address this computer would use to reach another one, or "". It sends nothing.
+func sourceFor(ip string) string {
+	connection, err := net.Dial("udp4", net.JoinHostPort(ip, "9"))
+	if err != nil {
+		return ""
+	}
+	defer connection.Close()
+	return connection.LocalAddr().(*net.UDPAddr).IP.String()
+}
 
 func powershell(t *testing.T, script string) string {
 	t.Helper()
@@ -53,29 +63,11 @@ func TestRobotAddressOnThisComputer(t *testing.T) {
 			t.Logf("%v, in the settings %q, DHCP %s", before, keptBefore, originBefore)
 
 			const ip = "10.59.87.250"
-			began := time.Now()
-			if err = real.TakeRobotAddress(adapter, ip); err != nil {
-				// What Windows made of it, with the address on once more and more time.
-				device, prefix, _ := robotAddressOn(adapter, ip)
-				again := join.NewAddresses().Add(*device, prefix)
-				for second := range 4 {
-					t.Logf("%d: added again: %v, to the robot from %s\n%s", second, again, sourceFor("10.59.87.2"), powershell(t,
-						"Get-NetAdapter | Format-Table Name, ifIndex, Status, MediaConnectionState | Out-String -Width 200; "+
-							"Get-NetIPAddress -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, ifIndex, AddressState, SkipAsSource | Out-String -Width 200; "+
-							"Get-NetRoute -AddressFamily IPv4 | Format-Table DestinationPrefix, NextHop, ifIndex, RouteMetric, InterfaceMetric, State | Out-String -Width 200; "+
-							"Find-NetRoute -RemoteIPAddress 10.59.87.2 -ErrorAction SilentlyContinue | Out-String -Width 200; exit 0"))
-					time.Sleep(5 * time.Second)
-				}
-				_ = join.NewAddresses().Remove(*device, prefix)
-			}
-			require.NoError(t, err)
-			t.Logf("on after %v", time.Since(began).Round(10*time.Millisecond))
+			require.NoError(t, real.TakeRobotAddress(adapter, ip))
 			assert.Contains(t, addresses(), ip+"/24")
 			assert.False(t, real.RobotAddressLost(adapter, ip))
 			assert.NotContains(t, kept(), ip, "a restart forgets it")
-			// Galaxia connects without choosing an address, and Windows has to choose this one for the robot, and the
-			// computer's own for everything else.
-			assert.Equal(t, ip, sourceFor("10.59.87.2"))
+			// Everything else goes on as before. The way to the robot is tried below: nobody is at its address here.
 			own := netip.MustParsePrefix(before[0])
 			assert.Equal(t, own.Addr().String(), sourceFor(own.Masked().Addr().Next().Next().Next().String()))
 			assert.NotEqual(t, ip, sourceFor("192.0.2.1"))
@@ -87,6 +79,43 @@ func TestRobotAddressOnThisComputer(t *testing.T) {
 			assert.Equal(t, originBefore, origin())
 		})
 	}
+
+	// A robot that is switched on after the button was pressed: a container at its address, on a network of its own that this
+	// computer has no other address on.
+	t.Run("a robot", func(t *testing.T) {
+		const ip, robot = "10.59.87.250", "10.59.87.2"
+		docker := func(arguments ...string) {
+			output, err := exec.Command("docker", arguments...).CombinedOutput()
+			require.NoError(t, err, "docker %v: %s", arguments, output)
+		}
+		docker("network", "create", "-d", "nat", "--subnet", "10.59.87.0/24", "--gateway", "10.59.87.1", "robot")
+		t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", "robot").Run() })
+		adapter := powershell(t, "(Get-NetIPAddress -IPAddress 10.59.87.1).InterfaceAlias")
+		real := &RealHardware{Profile: DefaultProfile()}
+		require.NoError(t, real.DropRobotAddress(t.Context(), adapter, "10.59.87.1", true))
+		require.NoError(t, real.TakeRobotAddress(adapter, ip))
+		t.Cleanup(func() { _ = real.DropRobotAddress(context.Background(), adapter, ip, true) })
+		look := func(when string) string {
+			from := sourceFor(robot)
+			t.Logf("%s: to the robot from %s; neighbours: %s", when, from, powershell(t, "(Get-NetNeighbor -IPAddress "+robot+
+				" -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.InterfaceAlias) $($_.State)\" }) -join ', '; exit 0"))
+			return from
+		}
+		ask := func() { real.RobotAnswers(t.Context(), ip, net.JoinHostPort(robot, "22")) }
+		look("the robot is off")
+		ask()
+		look("asked while it is off")
+		docker("run", "-d", "--name", "robot", "--network", "robot", "--ip", robot,
+			"mcr.microsoft.com/windows/nanoserver:ltsc2025", "ping", "-t", "127.0.0.1")
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", "robot").Run() })
+		look("the robot is on")
+		// Galaxia connects without choosing an address, and has to go out of this adapter now.
+		assert.Eventually(t, func() bool { ask(); return strings.HasPrefix(sourceFor(robot), "10.59.87.") },
+			30*time.Second, time.Second)
+		look("asked again")
+		t.Log(powershell(t, "Get-NetIPAddress -AddressFamily IPv4 | Format-Table IPAddress, InterfaceAlias, AddressState | "+
+			"Out-String -Width 200"))
+	})
 
 	t.Run("typed by hand", func(t *testing.T) {
 		const adapter, ip = "vEthernet (nat)", "10.59.87.250"

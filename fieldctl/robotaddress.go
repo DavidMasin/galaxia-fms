@@ -308,7 +308,7 @@ func (controller *Controller) tryRobotAddress(ctx context.Context) {
 		for _, port := range []int{5810, robotSshPort} {
 			trying, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 			answers = answers ||
-				controller.Hardware.Answers(trying, net.JoinHostPort(robotAddress(view.Team, 2), strconv.Itoa(port)))
+				controller.Hardware.RobotAnswers(trying, view.Address, net.JoinHostPort(robotAddress(view.Team, 2), strconv.Itoa(port)))
 			cancel()
 		}
 	}

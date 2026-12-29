@@ -162,6 +162,10 @@ func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip 
 	return nil
 }
 
+func (sim *SimulatedHardware) RobotAnswers(ctx context.Context, own, address string) bool {
+	return sim.Answers(ctx, address)
+}
+
 func (sim *SimulatedHardware) RobotAddressLost(adapter, ip string) bool {
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()

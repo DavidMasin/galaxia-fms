@@ -6,6 +6,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/stretchr/testify/assert"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -126,7 +127,6 @@ func TestStripAccess(t *testing.T) {
 	assert.Equal(t, stripItem{Kind: "access", Label: "Robot access", Text: "ends in 40 min", Level: "warn", Ask: true,
 		Title: soon.Title}, soon)
 	assert.Equal(t, "ends in 40 min, more is asked for", access(40*time.Minute+time.Second, moreAsked).Text)
-	assert.False(t, access(40*time.Minute, moreNo).Ask)
 	assert.Zero(t, access(-time.Minute, moreCan))
 
 	// The field warns before the end, and lets a robot that may be driving go on for a while.
@@ -293,4 +293,25 @@ func TestOnlyTheAppsOwnPagesAreAnswered(t *testing.T) {
 	assert.Nil(t, err)
 	response.Body.Close()
 	assert.Equal(t, "DENY", response.Header.Get("X-Frame-Options"), "nobody shows the stops inside another page")
+}
+
+// The field counts a warning as seen only for the very end that it warned of.
+func TestEndSeenNamesTheEnd(t *testing.T) {
+	const at = "2026-12-29T21:30:00.123456789+02:00"
+	var got []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+string(body))
+		_, _ = w.Write([]byte(`{"ok": true}`))
+	}))
+	defer server.Close()
+	a := &app{}
+	a.reach.page, a.reach.client = server.URL, server.Client()
+	assert.NoError(t, a.endSeen(t.Context()))
+	assert.Empty(t, got, "there is no end to have seen")
+	end, err := time.Parse(time.RFC3339Nano, at)
+	assert.NoError(t, err)
+	a.reach.ending = &reachEnding{At: end}
+	assert.NoError(t, a.endSeen(t.Context()))
+	assert.Equal(t, []string{`POST /api/end-seen {"at":"` + at + `"}`}, got)
 }

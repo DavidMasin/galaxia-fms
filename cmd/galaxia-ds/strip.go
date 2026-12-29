@@ -303,8 +303,6 @@ func (facts stripFacts) accessItem() *stripItem {
 		item.Ask = true
 	case moreAsked:
 		item.Text += ", more is asked for"
-	case moreNo:
-		item.Text += ", the field said no to more"
 	default:
 		item.Title += " For longer, ask whoever runs the field."
 	}

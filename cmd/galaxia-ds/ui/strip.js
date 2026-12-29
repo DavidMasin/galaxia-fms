@@ -68,7 +68,7 @@ function show(items) {
 // The field ends this computer's time sooner after a warning that was seen than after one that nobody saw.
 let told = false;
 function tell(items) {
-  const wanted = items.some((item) => item.tell);
+  const wanted = items.some((item, i) => item.tell && box.children[i] && !box.children[i].hidden);
   if (wanted && !told && document.visibilityState === "visible") {
     told = true;
     setTimeout(() => { told = false; }, 5000); // Asked again while the field has not heard it.

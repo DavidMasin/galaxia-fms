@@ -431,7 +431,7 @@ screen ends below it. It shows what is known and leaves out the rest:
 - the robot: disabled, enabled and how, E-stopped, or what is missing (its radio, its computer, its code), and its battery;
 - the practice clock and the driver, while a practice run is prepared or goes on;
 - the code that runs: its branch, its commit, and whether it was built with changes that were not committed;
-- how long this computer may still reach the robot, with **Ask for more** in the last day, where the field can be asked;
+- how long this computer may still reach the robot, with **Ask for more** near its end, where the field can be asked;
 - the field's sensors, on or off, or their number.
 
 On a narrow screen it ends with "and 3 more"; what needs a look is left out last. A press on a part opens Galaxia's page about it, and

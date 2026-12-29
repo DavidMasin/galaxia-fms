@@ -46,7 +46,7 @@ function renderReach() {
     say(joined.deploy ? "ok" : "warn", joined.deploy ? "Reaches the robot" : joined.dashboard ? "The robot takes no code now" : "The robot does not answer",
       text((joined.own ? "It already had " : "It has ") + joined.address + " on the robot's network" + (joined.own ? ", set by hand, which is left alone." : ".")),
       joined.until ? text("Until " + new Date(joined.until).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" }) + "." +
-        ({ asked: " More time is asked for.", no: " The field said no to more time." }[reach.more] || "")) : null,
+        (reach.more === "asked" ? " More time is asked for." : "")) : null,
       reach.ending ? text(reach.ending.text) : null,
       reach.more === "can" ? el("button", { class: "btn", onclick: () => post("ask", {}) }, "Ask for more time") : null,
       joined.deploy ? null : text(joined.list === "waiting" && !joined.dashboard ? "Is the robot switched on, and has its radio joined the field's? If it is on, wait a minute: the field may still be putting this computer on the robot's list."

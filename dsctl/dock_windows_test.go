@@ -56,6 +56,16 @@ func primaryMonitor(t *testing.T) Monitor {
 	return Monitor{}
 }
 
+// workSoon waits for the work area to be so: Windows' shell changes it a moment after a bar comes or goes.
+func workSoon(t *testing.T, is func(work Rect) bool) bool {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if is(primaryMonitor(t).Work) {
+			return true
+		}
+	}
+	return false
+}
+
 // The strip takes its line out of the work area, so that a maximized editor ends below it, and gives it back.
 func TestDockReservesALineAndGivesItBack(t *testing.T) {
 	before := primaryMonitor(t)
@@ -68,14 +78,7 @@ func TestDockReservesALineAndGivesItBack(t *testing.T) {
 	if err != nil {
 		t.Skipf("this session has no shell that keeps lines free: %v", err)
 	}
-	workY := func(want int) bool {
-		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-			if primaryMonitor(t).Work.Y == want {
-				return true
-			}
-		}
-		return false
-	}
+	workY := func(want int) bool { return workSoon(t, func(work Rect) bool { return work.Y == want }) }
 	if !workY(edge.Bottom()) {
 		t.Skip("the shell of this session takes the strip but keeps no line free, as Wine's does")
 	}
@@ -106,14 +109,19 @@ func TestDockTheStopsUnderAStrip(t *testing.T) {
 	assert.Equal(t, layout.Panel, stops.Rect())
 	style, _, _ := user32.NewProc("GetWindowLongW").Call(stops.handle, ^uintptr(19)) // GWL_EXSTYLE
 	assert.NotZero(t, style&8, "WS_EX_TOPMOST")
-	time.Sleep(time.Second)
-	if now := primaryMonitor(t); now.Work == before.Work {
+	if !workSoon(t, func(work Rect) bool { return work.Right() == layout.Panel.X && work.Y == layout.Strip.Bottom() }) {
+		if primaryMonitor(t).Work != before.Work {
+			t.Fatalf("only a part is kept free: %v", primaryMonitor(t).Work)
+		}
 		t.Skip("the shell of this session keeps no place free, as Wine's does")
 	}
 	assert.Equal(t, before, primaryMonitor(t).WithStrip(layout.Strip).WithStops(layout.Panel))
+	start := time.Now()
 	releaseStops()
+	if !workSoon(t, func(work Rect) bool { return work.Right() == before.Work.Right() }) {
+		t.Errorf("the stops' column was not given back: %v", primaryMonitor(t).Work)
+	}
+	t.Logf("The column came back after %v", time.Since(start))
 	releaseStrip()
-	time.Sleep(time.Second)
-	assert.Equal(t, before.Work, primaryMonitor(t).Work)
-	t.Log("Both places were kept free and given back")
+	assert.True(t, workSoon(t, func(work Rect) bool { return work == before.Work }), "%v", primaryMonitor(t).Work)
 }

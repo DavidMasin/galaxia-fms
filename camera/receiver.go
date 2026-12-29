@@ -137,6 +137,7 @@ type Receiver struct {
 	challenges challenges
 
 	followAddress string
+	doglog        doglogPage
 
 	aimMutex sync.Mutex       // Around what follows, and never held while waiting for mutex.
 	places   map[string]place // Nil until it is read.
@@ -336,6 +337,8 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answerJson(w, http.StatusOK, state)
 	case r.URL.Path == "/fms/events" && receiver.Fms != nil && ip.IsLoopback():
 		receiver.Fms.passEvents(w, r)
+	case receiver.Recorder != nil && strings.HasPrefix(r.URL.Path, "/doglog"):
+		receiver.doglog.serve(w, r, receiver.Recorder.folder)
 	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
 		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":

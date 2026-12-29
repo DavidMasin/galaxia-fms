@@ -4642,3 +4642,18 @@ start of the program, and puts the storage's credentials on the robot.
 **Checked** against the file server of the SystemCore image (OS 2027.0.0-beta17) in an emulator, with a real DogLog file of 2025, and
 the whole program with a pretend robot, its pages in a browser at two widths. **Not checked:** a real robot and its radio, a USB
 stick, a roboRIO, a file that a 2027 program wrote.
+
+## 2026-12-29: The page DogLog
+
+Thread "Set up DogLog from Galaxia" of the round "robot logs with video". http://localhost:8791/doglog leads through DogLog's
+team, a bucket at Cloudflare R2 and its CORS policy and tokens, then checks the whole way with a run that it takes away
+again. Afterwards it shows what did not arrive. The settings are `doglog.json` (package `doglog/settings`), without secrets.
+The guide is `docs/doglog.md`.
+
+**Decided:** everything is off until a good check and a press on the button, which stands below what leaves the computer and who
+sees it. Another bucket, server or root folder turns it off again. Galaxia and Studio get a token each. A missing CORS policy
+is a warning, as Studio's desktop app needs none. The check takes its file out of the bucket before it takes the run out of
+Cloud, as Studio could list a file that is left by itself.
+
+**Not tried:** Cloudflare, DogLog's Cloud and Studio with an account. This program alone cannot send: the storage and the API
+come with other pull requests of the round, through `DoglogParts`.

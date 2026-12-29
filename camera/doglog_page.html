@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DogLog</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 16px; }
+  h1 { font-size: 24px; margin: 0; } h2 { font-size: 17px; margin: 0; } p, ul { margin: 0; } ul { padding-left: 20px; }
+  a { color: var(--brand-text); } .quiet { color: var(--muted); }
+  button, input { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 14px; }
+  button { cursor: pointer; font-weight: 500; } button:hover { border-color: var(--muted); }
+  button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; } button.main:hover { background: var(--brand-fill-hover); }
+  button.danger { border-color: var(--red); color: var(--red); }
+  button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  input { background: var(--bg); width: 100%; }
+  section, #steps > li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 16px 18px; display: grid; gap: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .row > p { flex: 1 1 320px; }
+  #state { border-left: 6px solid var(--line-2); } #state.good { border-left-color: var(--green); } #state.wait { border-left-color: var(--amber); } #state.bad { border-left-color: var(--red); }
+  #steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+  #steps > li { counter-increment: step; }
+  #steps > li > h2 { display: flex; gap: 10px; align-items: center; }
+  #steps > li > h2::before { content: counter(step); flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-content: center; font-size: 14px; }
+  #steps > .next { border-color: var(--brand); } #steps > .next > h2::before { border-color: var(--brand); }
+  #steps > .done > h2::before { content: "✓"; background: var(--green); border-color: var(--green); color: var(--ink); }
+  #steps ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; } .fields label { display: grid; gap: 3px; align-content: start; }
+  .fields small, small { color: var(--muted); font-size: 13px; }
+  pre { margin: 0; padding: 12px; background: var(--bg); border-radius: var(--radius); font: 13px/1.45 var(--mono); overflow-x: auto; }
+  .fault { border-left: 4px solid var(--amber); padding-left: 12px; } .fault.failed { border-left-color: var(--red); } .fault b { display: block; }
+  #problem { color: var(--red); font-weight: 500; }
+  #checks { list-style: none; padding: 0; display: grid; gap: 6px; } #checks li { display: grid; grid-template-columns: 84px 1fr; gap: 2px 10px; }
+  #checks li > b { color: var(--muted); font-weight: 500; } #checks .ok > b { color: var(--green); } #checks .failed > b { color: var(--red); } #checks .warning > b { color: var(--amber); } #checks li div { grid-column: 2; }
+  #waiting { list-style: none; padding: 0; display: grid; gap: 8px; } #waiting li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; } #waiting li p { flex: 1 1 300px; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-weight: 500; }
+  details > *:not(summary) { margin-top: 10px; }
+  .tick { display: flex; gap: 10px; align-items: start; } .tick input { width: auto; margin-top: 5px; }
+  form { display: grid; gap: 12px; }
+  #doglog-room:empty, #doglog-repair:empty, .row:not(:has(> :not([hidden]))) { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DogLog</h1>
+  <p class="quiet">Puts each recording of the robot into <a href="https://doglog.studio" target="_blank" rel="noopener">DogLog Studio</a>:
+    the log and the film of every camera together, for your team. The recordings on this computer stay as they are.</p>
+
+  <section id="state" role="status"><h2 id="says">Looking…</h2><p id="more" class="quiet"></p>
+    <div class="row"><button id="pause" hidden></button><button id="off" hidden>Turn off</button></div></section>
+  <p id="problem" role="alert" hidden></p>
+
+  <section id="watch" hidden>
+    <h2>What is not in DogLog yet</h2>
+    <p id="nothing" class="quiet"></p>
+    <ul id="waiting"></ul>
+  </section>
+  <div id="doglog-room"></div>
+  <div id="doglog-repair"></div>
+
+  <details id="setup" open>
+  <summary id="setup-title">Set it up</summary>
+  <ol id="steps">
+    <li id="step-team"><h2>Make your team in DogLog Studio</h2>
+      <ol>
+        <li>Open <a href="https://doglog.studio" target="_blank" rel="noopener">doglog.studio</a> and press <b>Cloud</b> in the sidebar.</li>
+        <li>Sign in with a passkey, Apple or Google, then press <b>Create team</b>. Whoever makes the team is its admin.</li>
+      </ol>
+      <p class="quiet">You need this again in step 5, so leave it open.</p></li>
+
+    <li id="step-bucket"><h2>Make a bucket in Cloudflare</h2>
+      <p class="quiet">DogLog keeps no films itself. They go into a storage of your own, a "bucket" in Cloudflare R2: 10 GB are free, then
+        about 2 cents a month for each GB. Turning R2 on goes through a checkout, which may ask for a
+        way to pay.</p>
+      <ol>
+        <li>Sign up or sign in at <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
+        <li>Open <b>Storage &amp; databases</b>, <b>R2</b>, <b>Overview</b> and go through the checkout there.</li>
+        <li>Press <b>Create bucket</b> and give it a name, such as <b>robot-logs</b>. Leave the rest as it is. Do not choose a jurisdiction.</li>
+      </ol></li>
+
+    <li id="step-cors"><h2>Let Studio's website into the bucket</h2>
+      <ol>
+        <li>In Cloudflare, open the bucket, then <b>Settings</b>.</li>
+        <li>Under <b>CORS Policy</b> press <b>Add CORS policy</b>, and open <b>JSON</b>.</li>
+        <li>Put this there in place of what it has, and press <b>Save</b>:</li>
+      </ol>
+      <pre id="cors">[
+  {
+    "AllowedOrigins": ["*"],
+    "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]</pre>
+      <div class="row"><button id="copy">Copy</button><small>This is the policy that Studio asks for. It opens the bucket to nobody: whoever
+        wants in still needs a token.</small></div></li>
+
+    <li id="step-token"><h2>Give Galaxia a token for the bucket</h2>
+      <ol>
+        <li>In Cloudflare, go back to R2's <b>Overview</b>. Under <b>Account Details</b>, beside <b>API Tokens</b>, press <b>Manage</b>.</li>
+        <li>Press <b>Create Account API token</b> and name it <b>Galaxia</b>.</li>
+        <li>Choose <b>Object Read &amp; Write</b>, and only the bucket you made. Create it.</li>
+        <li>Copy the <b>Access Key ID</b> and the <b>Secret Access Key</b> into the fields here. Cloudflare shows the secret only once.</li>
+      </ol>
+      <form id="storage" autocomplete="off">
+        <div class="fields">
+          <label>Account ID<input id="account" spellcheck="false" autocomplete="off"><small>On R2's overview page, under Account Details</small></label>
+          <label>Bucket<input id="bucket" spellcheck="false" autocomplete="off" placeholder="robot-logs"></label>
+          <label>Access Key ID<input id="key-id" spellcheck="false" autocomplete="off"></label>
+          <label>Secret Access Key<input id="key-secret" type="password" autocomplete="new-password"></label>
+          <label id="root-field">Root folder<input id="root" spellcheck="false" autocomplete="off"><small>Empty for the whole bucket. The same as in Studio</small></label>
+        </div>
+        <p id="token-kept" class="quiet" hidden>A token is saved for this bucket. It is never shown again; type a new one only to replace it.</p>
+        <p class="row"><button class="main">Save and check</button></p>
+      </form>
+      <p class="quiet">The token stays on this computer, where only this Windows user can read it.</p></li>
+
+    <li id="step-studio"><h2>Connect the bucket in Studio</h2>
+      <ol>
+        <li>In Cloudflare, make a second token in the same way and name it <b>Studio</b>. With two, either can be changed without the other.</li>
+        <li>In Studio, open <b>Cloud</b> and press <b>Configure remote storage</b>.</li>
+        <li id="studio-r2">Choose <b>Cloudflare R2</b>. Type the account ID <b class="account"></b>, the bucket <b class="bucket"></b> and the second token.</li>
+        <li id="studio-other" hidden>Choose <b>Other S3-compatible</b>. Type the address <b class="endpoint"></b>, the bucket <b class="bucket"></b> and the
+          second token.</li>
+        <li>Leave <b>Use read-only access</b> off: without writing, DogLog gives Galaxia no key. <b>Root folder</b>: <b class="root"></b>.</li>
+        <li>Go on to <b>Check</b>. When Studio says <b>Storage connected</b>, press <b>Done</b> and leave Studio open for two minutes, so
+          that it can put its key into the bucket.</li>
+      </ol>
+      <p class="quiet">Do not also turn on Studio's own <b>Upload logs automatically</b> for the robot: every log would be there twice.</p></li>
+
+    <li id="step-check"><h2>Check everything</h2>
+      <p class="quiet">Sends one tiny test run the whole way, and takes it away again.</p>
+      <p class="row"><button id="check" class="main">Check everything</button><span id="checked" class="quiet"></span></p>
+      <ul id="checks" aria-live="polite"></ul></li>
+
+    <li id="step-on"><h2>Turn it on</h2>
+      <p><b>Before the first film goes up, this is what leaves this computer:</b></p>
+      <ul>
+        <li><b>To your bucket at Cloudflare:</b> the robot's logs, with the marks of a run and without what was typed at
+          them, and the films of the field cameras. The films show whoever is in the picture.</li>
+        <li><b>To DogLog's Cloud:</b> no films and no logs, but their file names and sizes, the cameras' names, how film and log fit together,
+          and for each recording its time, length, match, event and team number. No driver's name, and no
+          name that you gave a recording.</li>
+        <li><b>DogLog's Cloud can also read the token you typed in Studio</b>, unless <b>End-to-end encryption</b> is on in Studio.</li>
+        <li><b>Who can look:</b> everybody in your DogLog team, and everybody with a token for the bucket. You choose them in Studio under Cloud.</li>
+      </ul>
+      <p>Only recordings made after you turn it on go by themselves. You can turn it off at any time; what is there stays there until you delete it.</p>
+      <form id="details">
+        <div class="fields" id="names"></div>
+        <p id="names-help" class="quiet">DogLog sees these names, and the event's. If a
+          camera is named after a person, give it another name before the first film goes up: what was sent keeps the old one.</p>
+        <label class="tick"><input id="notes" type="checkbox"> <span>Send the notes typed at marks to DogLog<br><small>They can hold names.
+          Notes that were sent stay there until the log is sent again.</small></span></label>
+        <p class="row"><button>Save</button><span id="saved" class="quiet" role="status"></span></p>
+      </form>
+      <p class="row"><button id="on" class="main" disabled>Send recordings to DogLog</button><span id="on-says" class="quiet"></span></p></li>
+  </ol>
+  <p><button id="forget" class="danger" hidden>Forget the storage and its token</button> <span id="forget-says" class="quiet"></span></p>
+  </details>
+</main>
+<script src="/static/bar.js" defer></script>
+<script type="module" src="/doglog/page.js"></script>
+<!-- extras -->
+</body>
+</html>

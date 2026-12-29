@@ -31,6 +31,10 @@ func TestPressResult(t *testing.T) {
 	assert.Equal(t, "unknown", look(&galaxiaRobot{Connected: true, Enabled: &off, Age: &old}, 2*time.Second), "said before the press")
 	assert.Equal(t, "unknown", look(nil, 2*time.Second))
 	assert.Equal(t, "unknown", look(&galaxiaRobot{Connected: false, Enabled: &off}, 2*time.Second))
+	assert.Contains(t, a.pressResult(now.Add(2*time.Second)).Text, "space bar")
+	a.field = fieldView{Found: true, State: &fieldctl.FieldState{Mode: "fms", Modes: []fieldctl.ModeView{{Id: "fms", UsesFms: true}}}}
+	assert.Equal(t, "Not stopped? Use the field's E-stop", a.pressResult(now.Add(2*time.Second)).Text, "it ignores its keys there")
+	a.field = fieldView{}
 	assert.Nil(t, a.pressResult(now.Add(time.Minute)))
 
 	// Enabled again on purpose, a while after the stop was seen.

@@ -546,7 +546,7 @@ func (facts checkFacts) checkStops() *fieldctl.Check {
 		check.Detail = "Presses the Driver Station's space bar"
 	case facts.panel.Route == "driver-station":
 		check.State = fieldctl.CheckWarn
-		check.Detail = fmt.Sprintf("It presses the Driver Station's space bar. It does not go through Galaxia to %s yet",
+		check.Detail = fmt.Sprintf("In a match it may stop nothing: use the field's E-stop. It does not go through Galaxia to %s yet",
 			stationName(facts.settings.Station))
 		if facts.panel.Error != "" {
 			check.Detail += " (" + facts.panel.Error + ")"
@@ -554,7 +554,7 @@ func (facts checkFacts) checkStops() *fieldctl.Check {
 		check.Detail += "."
 	default:
 		check.State = fieldctl.CheckFail
-		check.Detail = "The buttons here stop nothing yet. Use the Driver Station's own space bar."
+		check.Detail = "The buttons here stop nothing yet. Use the Driver Station's own space bar, and in a match the field's E-stop."
 		if !facts.supported {
 			check.State, check.Detail = fieldctl.CheckWarn, "Not linked: this computer is not Windows."
 		}

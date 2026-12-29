@@ -90,6 +90,7 @@ func TestReachTheRobotIsRefused(t *testing.T) {
 		}, "normal mode"},
 		"no team":     {"normal", func(c *Controller, _ *SimulatedHardware) { c.Profile.RobotRadio.TeamNumber = 0 }, "team number"},
 		"a match":     {"normal", func(c *Controller, _ *SimulatedHardware) { c.matchRunning = true }, "match"},
+		"the switch":  {"normal", func(c *Controller, _ *SimulatedHardware) { c.lastSwitchMode = "fms" }, "switch"},
 		"an update":   {"normal", func(c *Controller, _ *SimulatedHardware) { c.held = true }, "update"},
 		"a change":    {"normal", func(c *Controller, _ *SimulatedHardware) { c.state.Change = &Change{State: "running"} }, "changing"},
 		"no radio":    {"normal", func(c *Controller, _ *SimulatedHardware) { c.state.Mode = "" }, "not known"},

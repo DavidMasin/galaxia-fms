@@ -152,7 +152,7 @@ func (sim *SimulatedHardware) TakeRobotAddress(adapter, ip string) error {
 	return nil
 }
 
-func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string) error {
+func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string, _ bool) error {
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()
 	if sim.keepsAddresses {
@@ -160,6 +160,10 @@ func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip 
 	}
 	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return strings.HasPrefix(address, ip+"/") })
 	return nil
+}
+
+func (sim *SimulatedHardware) RobotAnswers(ctx context.Context, own, address string) bool {
+	return sim.Answers(ctx, address)
 }
 
 func (sim *SimulatedHardware) RobotAddressLost(adapter, ip string) bool {

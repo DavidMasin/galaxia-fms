@@ -388,7 +388,7 @@ func (missed *MissedEnables) compare() {
 // explain says why there is no film in a recording that began when no camera sent a video. The caller holds the mutex.
 func (missed *MissedEnables) explain() {
 	for _, recording := range slices.Backward(missed.recorder.list) {
-		if recording.Started.Before(missed.notes.Since) {
+		if recording.ended().Before(missed.notes.Since) {
 			return
 		}
 		if recording.Kind == KindEnable && !recording.GoingOn && len(recording.Cameras) == 0 && recording.NoFilm == "" {
@@ -406,7 +406,7 @@ func (missed *MissedEnables) covers(now time.Time) []span {
 		if recording.Kind == KindClip || recording.Kind == KindHand || recording.discard {
 			continue
 		}
-		film := span{recording.Started.Add(-recordBefore), recording.ended()}
+		film := span{recording.Started, recording.ended()}
 		if recording.GoingOn && recording.Seconds == 0 {
 			film.To = now
 		}
@@ -479,7 +479,7 @@ func (missed *MissedEnables) settle(group []robotEnabled, covers []span, now tim
 // throwsAway says whether a film goes on that will not be kept.
 func (missed *MissedEnables) throwsAway(part span) bool {
 	return slices.ContainsFunc(missed.recorder.sessions, func(one *session) bool {
-		return one.discard && part.To.After(one.Started.Add(-recordBefore))
+		return one.discard && part.To.After(one.Started)
 	})
 }
 
@@ -534,7 +534,8 @@ func (missed *MissedEnables) save(what span, enables []robotEnabled, whole bool,
 	// It is over already: nothing that the cameras send from now on belongs to it.
 	recorder.sessions = slices.DeleteFunc(recorder.sessions, func(one *session) bool { return one == film })
 	recording := film.Recording
-	recording.Seconds = math.Round(end.Sub(what.From).Seconds()*1000) / 1000
+	recording.Started = what.From.Add(-recordBefore) // As startFrom has it.
+	recording.Seconds = math.Round(end.Sub(recording.Started).Seconds()*1000) / 1000
 	recording.Marks = missedMarks(recording, enables)
 	on := time.Duration(0)
 	for _, one := range enables {

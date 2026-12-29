@@ -66,13 +66,13 @@ func TestAShortEnableIsSavedAfterwards(t *testing.T) {
 	assert.True(t, film.Recovered)
 	assert.True(t, film.Short)
 	assert.Empty(t, film.NoFilm)
-	assert.WithinDuration(t, began, film.Started, time.Millisecond)
+	assert.WithinDuration(t, began.Add(-recordBefore), film.Started, time.Millisecond)
 	assert.True(t, strings.HasPrefix(film.Id, began.Format("2006-01-02 15-04-05 ")), film.Id)
-	assert.Equal(t, []Mark{{At: 0, Kind: "phase", Text: "Driving"}, {At: 0.33, Kind: "phase", Text: "Disabled"}}, film.Marks)
+	assert.Equal(t, []Mark{{At: 3, Kind: "phase", Text: "Driving"}, {At: 3.33, Kind: "phase", Text: "Disabled"}}, film.Marks)
 	require.Len(t, film.Cameras, 1)
 	assert.Empty(t, film.Cameras[0].Problem)
-	assert.Less(t, film.Cameras[0].StartsAt, 0.0)
-	assert.Greater(t, film.Cameras[0].StartsAt+film.Cameras[0].Seconds, 1.0)
+	assert.Less(t, film.Cameras[0].StartsAt, 3.0)
+	assert.Greater(t, film.Cameras[0].StartsAt+film.Cameras[0].Seconds, 4.0)
 	checkVideo(t, filepath.Join(bench.folder, film.Id, "pi.mp4"))
 	assert.False(t, bench.recorder.Recording())
 
@@ -148,7 +148,7 @@ func TestWithoutAFilmItSaysWhy(t *testing.T) {
 	assert.False(t, list[0].Recovered)
 	assert.Empty(t, list[0].Cameras)
 	assert.False(t, list[0].GoingOn)
-	assert.Equal(t, 9.0, list[0].Seconds)
+	assert.Equal(t, 12.0, list[0].Seconds)
 
 	// It stays, also when the FMS has nothing about the robot.
 	bench.recorder.nothingMore(list[0].Id)

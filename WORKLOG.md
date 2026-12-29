@@ -4885,3 +4885,20 @@ cameras uses the space bar any more (K plays): the Driver Station hears it from 
 **After the review:** in the Recordings window of a 1366 x 768 laptop (1246 x 488) the other pages' bar and evening left the pictures 83 px.
 Now the pictures have at least half of a low window, the strip below gives way first, and the evening stands beside the title. The clock
 begins with the earliest film, 3 s before the recording's 0.
+
+## 2026-12-29: No enable is left out of the recordings
+
+Thread "Recover enables that left no video" of the round "Robot logs with video". It stands on the pull request that records every
+enable. That one films as it happens; `camera/missed.go` looks afterwards.
+
+**Decided:** every enable that the FMS saw is a recording. It is found in the FMS's events, which know of enables shorter than a
+second. What no film shows is saved from the cameras' last minute, bounded in time and written a little at a time beside the queue
+of the films that are being made, so that it cannot cost those their pictures. Without a memory of it there is a recording with no
+film that says why; this goes back 15 minutes, and what is older is only listed. The memory stays 60 seconds: with six simulated
+cameras at 4 Mbit/s the program took 325 MB after a minute and 443 MB while it saved a film and made another. Twice as long
+would cost about that much again, and only help when the network is gone for more than a minute.
+`robotdata` keeps recordings from 0.1 seconds on (it was one second), so that a short enable has its log too.
+
+**Cannot be found:** an enable that begins and ends while the FMS itself does not run. Only the robot's own log knows of it.
+
+**Not tried:** a real robot, real cameras, Windows.

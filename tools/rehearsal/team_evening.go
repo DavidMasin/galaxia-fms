@@ -255,7 +255,9 @@ func (e *teamEvening) has(path string) bool {
 		return false
 	}
 	defer response.Body.Close()
-	return response.StatusCode != http.StatusNotFound
+	// An unknown page is the first page.
+	page, _ := io.ReadAll(response.Body)
+	return response.StatusCode != http.StatusNotFound && (path == "/" || !strings.Contains(string(page), "home-title"))
 }
 
 func (p *phone) request(path string) (*http.Response, error) {

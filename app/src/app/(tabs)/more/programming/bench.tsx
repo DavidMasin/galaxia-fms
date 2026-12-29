@@ -3,15 +3,19 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import type { BenchOutput, Stopwatch } from '@/api/types';
+import { View } from 'react-native';
+import type { Bench, BenchOutput, Stopwatch } from '@/api/types';
+import type { BenchMeasurements, Measurement } from '@/api/types-app-robot';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { askedText, loadBench, outputChoices, type OutputValue, seconds, sensorDetail } from '@/lib/bench';
+import { codeName } from '@/lib/robot-tools';
 import { readingText } from '@/lib/channel';
 import { timeOfDay, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient, useMay } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
+import { r } from '@/strings/app-robot';
 
 const keyOf = (one: { device: string; channel: string }) => `${one.device}/${one.channel}`;
 const pathOf = (one: { device: string; channel: string }) => `/api/v1/bench/outputs/${encodeURIComponent(one.device)}/${encodeURIComponent(one.channel)}`;
@@ -99,6 +103,7 @@ export default function BenchScreen() {
           <Button title={t.bench.newStopwatch} icon="timer" testID="bench.stopwatch.new" onPress={() => router.push('/more/programming/stopwatch')} />
         )}
       </Section>
+      <Measurements data={data} />
       {(outputs ?? []).length > 0 && (
         <Section title={t.bench.outputs} note={t.bench.outputsNote}>
           {/* What is opened stands right below its row, as the list can be longer than the phone. */}
@@ -123,6 +128,36 @@ export default function BenchScreen() {
         {robot.on && (robot.refused ?? []).slice(-3).map((one) => <Notice key={`${one.time} ${one.text}`} tone="warn" text={sentence(one.text)} />)}
       </Section>
     </Screen>
+  );
+}
+
+// What a Galaxia newer than 1.3.0 measures, in groups by the code and by what was tried. They are set up on the FMS's page.
+function Measurements({ data }: { data: Bench & BenchMeasurements }) {
+  const all = data.measurements ?? [];
+  if (all.length === 0) {
+    return null;
+  }
+  const say = (one: Measurement, value: number | null) => (value === null ? '–' : `${Math.round(value * 100) / 100} ${one.unit}`);
+  return (
+    <Section title={r.measure.title} note={r.measure.more}>
+      {data.trying ? <Txt variant="small">{r.measure.trying(data.trying)}</Txt> : null}
+      {all.map((one) => (
+        <Panel key={one.id} testID={`bench.measurement.${one.id}`}>
+          <Txt variant="heading">{one.name}</Txt>
+          <Txt variant="title">{one.since ? t.bench.going : say(one, one.last)}</Txt>
+          {one.verdict?.words ? (
+            <Txt variant="small" tone={one.verdict.state === 'better' ? 'good' : one.verdict.state === 'worse' ? 'warn' : 'muted'} style={{ fontWeight: '600' }}>{sentence(one.verdict.words)}</Txt>
+          ) : null}
+          {(one.groups ?? []).slice(0, 3).map((group) => (
+            <View key={group.key}>
+              <Txt variant="small">{[codeName(group.code) || r.measure.noCode, group.trying].filter(Boolean).join(', ')}</Txt>
+              <Txt variant="small" tone="muted">{r.measure.group(group.count, say(one, group.average), say(one, group.best), say(one, group.spread))}</Txt>
+            </View>
+          ))}
+          {one.note ? <Txt variant="small" tone="warn">{sentence(one.note)}</Txt> : null}
+        </Panel>
+      ))}
+    </Section>
   );
 }
 

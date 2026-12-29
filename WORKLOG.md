@@ -4243,3 +4243,14 @@ wheels turn only after the space bar was seen to stop them. A stop that did not 
 until it worked: skipping it or taking the answer back does not help. A step for a page that this Galaxia does not have is not
 shown, so the steps can be written before their part is merged.
 **Checked** in a browser with a simulated field and a pretended robot. **Not checked:** the real field, for which it is made.
+
+## 2026-12-29: The robot's side screen on the iPhone
+
+**Programming** in the app has a **Side screen** (state, battery with its last minute, six values in big digits, a mark in one
+press) and lays two recordings over each other. The check of the robot, the journal of its code, the batteries and the
+measurements each show once the field's Galaxia has their routes ([docs/robot-on-the-phone.md](docs/robot-on-the-phone.md)).
+
+**Decided:** the chosen values are kept on the phone and do not change the pins others look at. A battery is changed only after a
+yes, also when its label was scanned.
+**Checked** in a browser with Galaxia 1.3.0 and a pretend robot, with made-up answers for the parts that are not in 1.3.0, and with
+1.2.0, where nothing shows. **Not checked:** a real iPhone, robot or battery label.

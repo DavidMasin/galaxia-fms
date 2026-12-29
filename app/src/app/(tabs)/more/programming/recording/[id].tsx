@@ -1,8 +1,8 @@
 // One recording: how it went, what somebody wrote about it, and any value of the robot through it.
 
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import type { Recording, RobotSeries } from '@/api/types';
+import type { Recording, RobotMark, RobotSeries } from '@/api/types';
 import { RobotValues } from '@/components/robot-values';
 import { Button, Choices, Empty, Field, List, Notice, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { moment, short } from '@/lib/access';
@@ -11,6 +11,10 @@ import { sentence } from '@/lib/words';
 import { useClient } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
+import { r } from '@/strings/app-robot';
+
+// What the field's own sensors marked can be hundreds, so only the first are listed.
+const mostFieldMarks = 20;
 
 export default function RecordingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +31,10 @@ export default function RecordingScreen() {
     await client.request(path, { method: 'PATCH', body });
     await reload();
   });
+  // A Galaxia newer than 1.3.0 also marks what the field's sensors saw.
+  const marks = data.marks ?? [];
+  const byField = marks.filter((mark: RobotMark & { field?: boolean }) => mark.field);
+  const byPeople = marks.filter((mark) => !byField.includes(mark));
   const typed = (title !== null && title !== data.title) || (note !== null && note !== data.note);
   return (
     <Screen id="recording" onRefresh={reload}>
@@ -52,9 +60,10 @@ export default function RecordingScreen() {
           {data.alerts?.map((alert) => <Notice key={`${alert.text} ${alert.at}`} tone={alert.level === 'error' ? 'bad' : 'warn'} text={sentence(short(alert.text, 200))} />)}
         </Section>
       )}
-      {(data.marks?.length ?? 0) > 0 && (
-        <Section title={t.programming.marks}>
-          <List>{data.marks!.map((mark) => <Row key={`${mark.at} ${mark.text}`} title={mark.text || t.programming.mark} detail={mark.by} value={`${mark.at.toFixed(1)} s`} />)}</List>
+      {byPeople.length > 0 && <Section title={t.programming.marks}><Marks marks={byPeople} /></Section>}
+      {byField.length > 0 && (
+        <Section title={r.marks.field} note={byField.length > mostFieldMarks ? r.marks.more(byField.length - mostFieldMarks) : undefined}>
+          <Marks marks={byField.slice(0, mostFieldMarks)} />
         </Section>
       )}
       <Section title={t.programming.how}>
@@ -81,14 +90,26 @@ export default function RecordingScreen() {
           />
         )}
       </Section>
+      {!data.goingOn && (
+        <Button title={r.compare.open} icon="swap" testID="recording.compare" onPress={() => router.push({ pathname: '/more/programming/compare', params: { id } })} />
+      )}
       <Txt variant="title" accessibilityRole="header">{t.programming.values}</Txt>
+      {byPeople.length > 0 && <Txt variant="tiny" tone="muted">{r.compare.markNote}</Txt>}
       <RobotValues
         path={`${path}/values`} id={id} everyMs={data.goingOn ? 3000 : 0} chartQuery={{ points: 400 }}
         loadCharts={async (c, query) => {
           const { series } = await c.get<{ series: RobotSeries[] }>(`${path}/series?${query}`);
-          return { series, from: 0, to: Math.max(1, data.seconds), end: data.seconds };
+          return { series, from: 0, to: Math.max(1, data.seconds), end: data.seconds, marks: byPeople.map((mark) => mark.at) };
         }}
       />
     </Screen>
+  );
+}
+
+function Marks({ marks }: { marks: RobotMark[] }) {
+  return (
+    <List>
+      {marks.map((mark, index) => <Row key={index} title={short(mark.text, 120) || t.programming.mark} detail={mark.by} value={`${mark.at.toFixed(1)} s`} />)}
+    </List>
   );
 }

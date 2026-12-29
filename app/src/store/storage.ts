@@ -81,3 +81,8 @@ export const writeFieldUse = (fieldId: string, use: FieldUse) => write(fieldUseK
 const programmingKey = (fieldId: string) => `programming.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 export const readHasProgramming = async (fieldId: string) => (await read(programmingKey(fieldId))) === 'yes';
 export const writeHasProgramming = (fieldId: string, has: boolean) => write(programmingKey(fieldId), has ? 'yes' : null);
+
+// What the robot's side screen shows on this phone; null when nobody chose yet.
+const sideKey = (fieldId: string) => `side.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+export const readSide = (fieldId: string) => read(sideKey(fieldId));
+export const writeSide = (fieldId: string, chosen: string) => write(sideKey(fieldId), chosen);

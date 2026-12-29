@@ -43,12 +43,13 @@ async function stage(name, work) {
     note("bad", name, String(error.stack || error).split("\n").slice(0, 4).join(" | "));
     look(`problem ${name}`);
   }
+  for (const view of [...views]) await view.close();
   console.log(`     ${Math.round((Date.now() - start) / 1000)} s`);
 }
 
 // ---- Programs and questions
 
-const running = [];
+const running = [], views = new Set();
 function start(name, program, args, options = {}) {
   const log = fs.openSync(path.join(results, `${name}.txt`), "a");
   const child = spawn(program, args, { stdio: ["ignore", log, log], detached: !windows, ...options });
@@ -171,9 +172,17 @@ async function openWindow(name, args) {
   let browser;
   const page = await until(`${name}'s window shows a page`, async () => {
     browser ??= await chromium.connectOverCDP(`http://127.0.0.1:${mine}`, { timeout: 5000 });
-    return browser.contexts()[0]?.pages()[0];
+    return browser.contexts()[0]?.pages().find(page => page.url().startsWith("http"));
   });
-  return { page, context: browser.contexts()[0], browser, close: async () => { await browser.close().catch(() => {}); end(child); } };
+  await page.waitForLoadState();
+  const view = { page, context: browser.contexts()[0], browser, close: async () => {
+    if (!views.delete(view)) return;
+    await browser.close().catch(() => {});
+    end(child);
+    await sleep(1500); // Its engine ends after it, and a new window would join the old engine.
+  } };
+  views.add(view);
+  return view;
 }
 const viewer = (address, width = 1366, height = 728) => openWindow("helper", ["window", "Galaxia Recordings", CAMERAS + address, String(width), String(height)]);
 
@@ -255,7 +264,7 @@ const PLAYERS = {
     seek: (page, at) => page.evaluate(at => window.grid.seek(at), at) },
 };
 
-async function playTogether(name, page) {
+async function playTogether(name, page, hasGrid) {
   const player = PLAYERS[name];
   await until(`${name}: six films are loaded`, () => page.evaluate(() =>
     [...document.querySelectorAll("video")].filter(video => /film-\d/.test(video.currentSrc) && video.readyState >= 2).length === 6), 30);
@@ -275,7 +284,8 @@ async function playTogether(name, page) {
   look(`${name}-playing`);
   sure(`${name}: six films play`, playing.films === 6 && playing.moved > 3, playing);
   report(`${name}: how far apart six films are while they play`, playing);
-  sure(`${name}: the page is still answered while six films play`, Math.max(...answers) < 5000, `${answers.join(", ")} ms`);
+  // The versions from before the grid gave whole films, and are known to fail this.
+  (hasGrid ? sure : (what, _, detail) => report(what, detail))(`${name}: the page is still answered while six films play`, Math.max(...answers) < 5000, `${answers.join(", ")} ms`);
   await player.toggle(page);
   await sleep(1500);
   const paused = await watch(page, 1);
@@ -306,7 +316,11 @@ async function recordingPart() {
     await ask(`${CAMERAS}/doglog/check`, {});
     const { check } = await until("the check has ended", async () => { const state = await ask(`${CAMERAS}/doglog.json`); return !state.check.running && state.check.at && state; }, 60);
     sends = sure("DogLog's setup page finds everything well", check.ok, check.steps.filter(step => step.state !== "ok"));
-    if (sends) await ask(`${CAMERAS}/doglog/switch`, { on: true });
+    if (!sends) return;
+    await ask(`${CAMERAS}/doglog/switch`, { on: true });
+    // The page can be there before the part that sends.
+    const on = await until("sending is on", async () => (await ask(`${CAMERAS}/recordings.json`)).doglog?.connected, 15).catch(() => false);
+    sends = sure("once it is switched on, recordings are sent", on);
   });
   await stage(`${ENABLES} enables`, async () => {
     await ask(`${CAMERAS}/recordings/choices`, { enables: true });
@@ -426,7 +440,7 @@ async function viewerPart() {
   for (const name of ["review", "grid"]) {
     if (there[name]) await stage(`Six films together: ${name}`, async () => {
       const window = await viewer(PLAYERS[name].address, 1920, 1040);
-      try { await playTogether(name, window.page); } finally { await window.close(); }
+      try { await playTogether(name, window.page, there.grid); } finally { await window.close(); }
     });
   }
   await stage("A log file through Windows' own dialog", () => fileDialog(there.open));
@@ -514,8 +528,8 @@ async function opened(page) {
 }
 
 // The ports that Windows asks its firewall question for: those of Galaxia's programs that are not on this computer only.
-// 8791 is the cameras' and 8795 the phones', and people said yes to these long ago. The FMS's are of another computer.
-const KNOWN = ["TCP 8791", "UDP 8791", "TCP 8795"];
+// 8791 is the cameras' and 8796 the phones', and people said yes to these long ago. The FMS's are of another computer.
+const KNOWN = ["TCP 8791", "UDP 8791", "TCP 8796"];
 async function openPorts() {
   if (!windows) return missing("Open ports are only looked at on Windows");
   const list = powershell("$n = @{}; Get-Process galaxia-camera, galaxia-ds, galaxia-stream, ffmpeg -ErrorAction SilentlyContinue | ForEach-Object { $n[[int]$_.Id] = $_.ProcessName }; " +

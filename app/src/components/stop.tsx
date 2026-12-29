@@ -270,6 +270,8 @@ function SheetHead({ shown }: { shown: Shown }) {
 function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; onAgain: () => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { result } = shown;
+  // Neither this app nor the field's own button reaches a robot then, and trying again changes nothing.
+  const elsewhere = result?.outcome === 'driver_stations';
   const why = result === null ? t.stop.sending : result.outcome === 'refused' ? result.reason
     : result.outcome === 'driver_stations' ? t.stop.whyDriverStations : t.stop.whyNoAnswer;
   return (
@@ -280,12 +282,14 @@ function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; on
       <ScrollView contentContainerStyle={styles.failedContent}>
         <Icon name="warning" color="#ffffff" size={64} />
         <Text style={styles.failedTitle} maxFontSizeMultiplier={1.3}>{t.stop.notStopped}</Text>
-        <Text style={styles.failedText}>{t.stop.useFieldStop}</Text>
+        <Text style={styles.failedText}>{elsewhere ? t.stop.useDriverStation : t.stop.useFieldStop}</Text>
         <Text style={styles.failedWhy}>{targetName(shown.target)}. {why}</Text>
       </ScrollView>
-      <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
-        <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
-      </Pressable>
+      {!elsewhere && (
+        <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
+          <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
+        </Pressable>
+      )}
       <Pressable testID="stop.close" accessibilityRole="button" onPress={onClose} style={[styles.again, styles.outline]}>
         <Text style={styles.againText}>{t.close}</Text>
       </Pressable>

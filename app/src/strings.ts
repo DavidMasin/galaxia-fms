@@ -197,7 +197,8 @@ export const t = {
     notStopped: 'NOT STOPPED',
     useFieldStop: 'Use the stop button at the field now.',
     whyNoAnswer: 'The field did not confirm the stop.',
-    whyDriverStations: 'In this mode the driver stations control their robots. Disable the robot there.',
+    useDriverStation: 'Press the space bar on the robot’s driver station now.',
+    whyDriverStations: 'In this mode the driver stations control their robots, and no stop of the field reaches them. The space bar is the emergency stop, Enter only disables the robot.',
     again: 'Try again',
   },
 

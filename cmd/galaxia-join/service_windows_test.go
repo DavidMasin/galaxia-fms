@@ -137,8 +137,8 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	}
 	require.NotNil(t, adapter)
 	addresses := join.NewAddresses()
-	// Windows finds the computer that has the address, whichever it is. A container that has just started does not answer
-	// anybody for a moment, and gives its address up to whoever takes it then; so each has answered once first.
+	// The computer that has an address is found, also one that has only just come up: Windows' own check misses one of those
+	// now and then. Each container is asked for as soon as it answers.
 	for try := range 5 {
 		if try > 0 {
 			container, taken = start()
@@ -167,6 +167,7 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	field := netip.PrefixFrom(netip.AddrFrom4(bytesOf), own.Bits())
 	require.NoError(t, addresses.Add(*adapter, field))
 	t.Cleanup(func() { _ = addresses.Remove(*adapter, field) })
+	require.NoError(t, addresses.Add(*adapter, field), "one that is there already stays")
 	before := addressesOf(t, adapter)
 
 	folder := t.TempDir()

@@ -51,6 +51,9 @@ func (b *Bench) fire(id, channel string, on bool, n int64, when moment) {
 		starts, stops := is(watch.def.Start), is(watch.def.Stop)
 		switch watch.def.Kind {
 		case model.BenchCount:
+			if starts && watch.running && when.at.Sub(watch.started.at) > window(watch.def) {
+				b.countEnds(watch) // The next one begins while this one only waits for what is late.
+			}
 			if starts && !watch.running {
 				watch.running, watch.started, watch.counted, watch.note = true, when, 0, ""
 			}
@@ -119,6 +122,11 @@ func tooLong(def model.BenchStopwatch) string {
 	return fmt.Sprintf("A run took longer than %g seconds and was left out.", def.LongestSec)
 }
 
+func (b *Bench) countEnds(watch *watch) {
+	watch.running = false
+	b.result(watch, float64(watch.counted), 0, false, watch.started.at.Add(window(watch.def)))
+}
+
 // expire ends a count whose time is over, and a run that nothing stopped.
 func (b *Bench) expire(watch *watch, now time.Time) {
 	if !watch.running || watch.test != nil {
@@ -128,8 +136,7 @@ func (b *Bench) expire(watch *watch, now time.Time) {
 	if watch.def.Kind == model.BenchCount {
 		// What happened in time may arrive a little later.
 		if passed > window(watch.def)+countSettles {
-			watch.running = false
-			b.result(watch, float64(watch.counted), 0, false, watch.started.at.Add(window(watch.def)))
+			b.countEnds(watch)
 		}
 		return
 	}

@@ -18,9 +18,11 @@ are asked again.
 
 - **See a sensor work.** Every sensor of every device that was let in, live, with how often it came on and for how long.
   **Set the counts to zero** before a try.
-- **Time the robot.** A stopwatch goes from one moment to another: a sensor that turns on or off, a counter that counts,
-  the robot being enabled, or a mark that robot code sets. The same moment twice times laps. It shows the last run, the
-  best, the average and the spread, which tells whether a change of the code made the robot faster or only luckier.
+- **Measure the robot** without code, and see whether a change made it faster: [Measurements](#measurements).
+- **Look at two things at once.** *Side by side* draws a sensor above any value of the robot, on one time line, for the last
+  20 seconds. The robot's own values are those of [the Robot page](robot-data.md).
+- **Find it again later.** While the robot is recorded, everything a sensor sees and every measurement is in its recording
+  and in the .wpilog, at the moment it happened, as `/Field/<device>/<channel>` and `/Field/measurement/<name>`.
 - **Switch lamps, LEDs, displays and sounds** by hand. **As usual** gives one back. It also goes back by itself: 20 seconds
   after the last such page is closed, before a match, and after 30 minutes.
 - **Share with the robot.** Robot code then reads the sensors, and may switch the lights you tick with **Robot code may
@@ -30,6 +32,71 @@ No device yet? Setup → Devices → Virtual devices makes one inside Galaxia to
 
 Watching is for everybody who may watch the field. Changing anything takes the permission to set up devices or to put code
 on the robot ([accounts.md](accounts.md)); a team account has neither by itself.
+
+## Measurements
+
+**Add a measurement** asks what to measure:
+
+| What | It gives | Example |
+|------|----------|---------|
+| Time from one moment to another | Seconds | From the robot being enabled to the beam at the goal |
+| How often something happens in a time | Times | Balls in the 30 seconds after teleop starts |
+| Speed between two sensors | Metres per second | Two beams, half a metre apart |
+| Lamp test | Seconds, again and again | A lamp goes on, the driver drives, a beam answers |
+
+A moment is a sensor that turns on or off, a counter that counts, the robot being enabled or disabled, autonomous or teleop
+starting, or a mark that robot code sets. The same moment twice times laps. A time that is started again before its end goes
+from the later start; a count goes on to its end.
+
+### Did my change make it faster?
+
+Every result is kept with the code that the robot says it runs, and with the words under **What do you try now?** Change the
+words when you change a number without new code, such as `kP 0.2`. Results with the same code and the same words make one
+group. Without a robot, or when its program says nothing of its code, only the words tell them apart
+([how a program says it](robot-data.md)). Code with changes that were not committed counts as new with each build.
+
+The newest group is compared with the one before it once **each has 5 results**. It says *faster* or *slower* only when chance
+alone would give such a difference in less than one of twenty comparisons (Welch's t-test), and *too close to tell* otherwise.
+What it cannot know is what else changed: the battery, the driver, the floor. A try without an answer is counted beside the
+group and is not part of the average, so look at both.
+
+**Results** opens a page with every group and every result, a link to the robot's recording of each, and a table to download.
+**Leave it out** takes a result that went wrong out of the average, and can be undone.
+
+### Lamp test
+
+A lamp, a light, a display or a sound goes on after a pause, Galaxia waits for the sensor, and does so as often as you choose.
+The pause is up to a third longer or shorter, so that nobody starts early. **It starts nothing on the robot:** the driver, or
+robot code that somebody enabled, reacts to it.
+
+- It switches only what you may switch by hand on this page, by the same rule: never a moving part, and a relay, digital or pwm
+  output only after somebody said that nothing on it moves.
+- It ends by itself, and the lamp goes back, when a match begins or a qualification or playoff match is loaded, at a stop of the
+  field and when all outputs are turned off, when the lamp or the sensor loses its connection, and 20 seconds after the last
+  Programming page is closed. When Galaxia itself closes, the board turns the lamp off as it does for every output.
+
+### How exact
+
+Behind every result stands how far off it may be, such as `1.25 ± 0.05 s`. For one event:
+
+| Where the moment comes from | May be off by |
+|-----------------------------|---------------|
+| A device over Wi-Fi or the network, which does not say when (all boards of today) | up to 50 ms late |
+| A device on a USB cable, which does not say when | up to 25 ms late |
+| A device that sends the time with the event (`ts`), with its clock set | 10 ms |
+| A mark, or being enabled, from robot code | 10 ms, and the robot's loop of 20 ms beside it |
+| A virtual device | 2 ms |
+
+These are estimates: Wi-Fi mostly takes a few milliseconds, and a board waits 20 ms for a contact to settle. They were not
+measured on a field. Two sensors of the same kind are late alike, so the time between them is mostly better than it says. A
+speed is refused when the time between the sensors is not at least twice what the field can see: put them further apart.
+
+### What is kept
+
+The newest 500 results of each measurement, also after a restart. They stay on this computer and are not in the backup. A
+measurement gives at most 60 results a minute. Changing what a measurement measures deletes its results, after asking; its name
+and its limits can change without that. Results are seen by who may change things here and by who may see the robot; others who
+may watch the field see its sensors and lights only.
 
 ## Robot code
 
@@ -52,7 +119,8 @@ GalaxiaField.mark("shoot", shooter.isShooting) // A stopwatch can go by it.
 ```
 
 - **For tests only.** At a competition there is no such thing, so the robot has to play without it.
-- A sensor is late by the network and the robot's loop. It must never be the only thing that ends a movement.
+- A sensor is late by the network and the robot's loop. Its NetworkTables timestamp is when it happened, not when it
+  arrived. It must never be the only thing that ends a movement.
 - Without news from the field for 1.5 seconds every sensor reads as nothing (off, or `null` in Kotlin). Only `count` keeps
   its last value.
 
@@ -63,12 +131,15 @@ AdvantageScope, Elastic and the robot's own log show the same values, since they
 | `/Galaxia/Field/<device>/<channel>` | boolean, double or string | A sensor's value |
 | `/Galaxia/Field/<device>/Online` | boolean | The device is connected |
 | `/Galaxia/Count/<device>/<channel>` | int | How often a switch came on since Galaxia started. **Set the counts to zero** does not touch it |
-| `/Galaxia/Stopwatch/<id>` | double | The last run, in seconds |
+| `/Galaxia/Stopwatch/<id>` | double | The last run of a time, in seconds |
+| `/Galaxia/Measure/<id>` | double | The last result of a measurement: seconds, times or metres per second |
 | `/Galaxia/Stopped`, `/Galaxia/StopReason` | boolean, string | A stop of the field is pressed. News, not a safety |
 | `/Galaxia/Heartbeat` | int | Goes up twice a second |
 | `/Galaxia/Problem` | string | Why the last thing asked for was not done |
 | `/Galaxia/Ask/<device>/<channel>` | what fits | **From robot code:** what an output shows. An empty text gives it back |
-| `/Galaxia/Mark/<name>` | boolean | **From robot code:** a moment for a stopwatch |
+| `/Galaxia/Mark/<name>` | boolean | **From robot code:** a moment for a measurement |
+| `/Galaxia/Uses/<device>/<channel>` | string | **From robot code:** it uses this: `switch`, `count`, `number`, `text`, `lamp` or `sound`. The page says when the field has no such thing |
+| `/Galaxia/Code/<fact>` | string | **From robot code:** what it is, such as `GitSHA`, `GitBranch`, `GitDirty` and `BuildDate` |
 
 What to ask for:
 
@@ -82,6 +153,8 @@ What to ask for:
 
 ## Rules
 
+- What the robot says of its code and its marks can be written by every computer that reaches its NetworkTables. It names
+  results and lands in recordings, and nothing moves or opens by it.
 - `/Galaxia/Ask` is not a secret of robot code: every computer that reaches the robot's NetworkTables can write it, such as a
   dashboard. It reaches only the outputs that somebody ticked.
 - A moving part is never switched from here, by hand or by robot code, also when it was ticked before it was marked as
@@ -91,12 +164,13 @@ What to ask for:
   its lights back afterwards.
 - While a qualification or playoff match is loaded, Galaxia does not connect to the robot at all.
 - When the robot goes away, what its code asked for goes off.
-- The setup belongs to the field profile, and is in the backup ([backup.md](backup.md)). Runs and counts are gone when
-  Galaxia is closed.
+- The setup belongs to the field profile, and is in the backup ([backup.md](backup.md)). Counts are gone when
+  Galaxia is closed; results are not.
 
 ## For apps and scripts
 
-`/api/v1/bench` in [openapi.yaml](openapi.yaml). Every run that a stopwatch measures is the event `bench.run`
-(`stopwatch`, `name`, `seconds`, `at`), also for webhooks ([webhooks.md](webhooks.md)).
+`/api/v1/bench` in [openapi.yaml](openapi.yaml). Every result is the event `bench.result` (`measurement`,
+`name`, `value`, `exact`, `missed`, `at`), and every time is also `bench.run` (`stopwatch`, `name`, `seconds`, `at`), as in 1.3.0;
+both also for webhooks ([webhooks.md](webhooks.md)).
 
 The code is the package `bench`; `Manager.KeepOutput` in `device/kept_output.go` is what keeps moving parts out of it.

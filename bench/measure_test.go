@@ -89,6 +89,16 @@ func TestSpeedAndCount(t *testing.T) {
 	f.eventually(func() bool { return f.measured(count).Last != nil && f.measured(speed).Last != nil }, "no result")
 	assert.Equal(t, 3.0, *f.measured(count).Last)
 	assert.Equal(t, 2.0, *f.measured(speed).Last)
+
+	// One that begins as soon as the last is over is not lost.
+	at = f.clock()
+	f.pulse("beam", at)
+	f.b.input(ref("balls"), 10.0, exactly(at.Add(time.Second)))
+	f.pulse("beam", at.Add(10200*time.Millisecond))
+	f.b.input(ref("balls"), 14.0, exactly(at.Add(10300*time.Millisecond)))
+	f.tick("idle")
+	f.eventually(func() bool { return *f.measured(count).Last == 1 }, "the first of two in a row is lost")
+	assert.Equal(t, int64(4), *f.measured(count).Counted)
 	assert.Equal(t, "m/s", f.measured(speed).Unit)
 
 	// Nearer than the field can see.

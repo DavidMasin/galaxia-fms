@@ -281,7 +281,9 @@ $(function () {
     $("#robotLink").text(robot.on ? "Stop sharing" : "Share with the robot");
     $("#robotText").text(!robot.on ?
       "Share the field's sensors with the robot's program, and let it switch the lights you allow below." :
-      robot.connected ? "The sensors are on the robot's NetworkTables at " + robot.address + "." : robot.problem);
+      robot.connected ? "The sensors are on the robot's NetworkTables at " + robot.address + "." : robot.problem +
+        (robot.address ? " If it is on and the field is in normal mode, press Reach the robot in Galaxia Field on the field " +
+          "computer." : ""));
     const refused = JSON.stringify(robot.refused);
     if (drawn.refused !== refused) {
       drawn.refused = refused;

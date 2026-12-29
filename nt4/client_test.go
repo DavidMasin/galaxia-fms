@@ -45,6 +45,14 @@ func TestPublishedValueReachesASubscriber(t *testing.T) {
 		t.Fatal("the value never arrived")
 	}
 	assert.Equal(t, 12.5, server.Value("/sys/battery"))
+
+	// A robot ignores a value older than the one it has.
+	now := time.Now()
+	require.NoError(t, battery.SetAt(12.0, now))
+	require.NoError(t, battery.SetAt(11.5, now.Add(-time.Second)))
+	first, second := <-received, <-received
+	assert.Equal(t, 11.5, second.Value)
+	assert.Greater(t, second.TimestampUs, first.TimestampUs)
 }
 
 func TestDialFailsWithoutAServer(t *testing.T) {

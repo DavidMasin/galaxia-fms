@@ -1,0 +1,44 @@
+{{/*
+Which code ran on the robot, and when. Drawn from /api/v1/robot/code by static/js/robot_code.js. Whatever comes from the
+robot or from people is put in as text there.
+*/}}
+{{define "title"}}Code on the robot{{end}}
+{{define "body"}}
+<link href="/static/css/robot.css" rel="stylesheet">
+<link href="/static/css/robot_code.css" rel="stylesheet">
+<div id="codePage">
+  <div class="robot-head">
+    <h1 class="h3 mb-0">Code on the robot</h1>
+    <span class="ms-auto d-flex flex-wrap gap-2">
+      <a class="btn btn-secondary" href="/robot">Robot</a>
+      <a class="btn btn-secondary" href="/tonight">The whole evening</a>
+    </span>
+  </div>
+  <div class="alert alert-danger d-none" id="codeFailed" role="alert"></div>
+  <section class="card card-body mb-3" aria-live="polite">
+    <h2 class="h6 text-secondary mb-1" id="codeNowTitle">Runs now</h2>
+    <div class="code-now" id="codeNow">&ndash;</div>
+    <div id="codeNowMore" class="text-secondary"></div>
+  </section>
+  <section class="card card-body mb-3">
+    <h2 class="h5">Journal</h2>
+    <p class="text-secondary" id="codeNone">Nothing yet. Each time the robot's program starts, it is noted here by itself.</p>
+    <div id="codeEntries"></div>
+    <div><button type="button" class="btn btn-secondary mt-3 d-none" id="codeMore">Show older ones</button></div>
+  </section>
+  <p class="text-secondary small">Version, branch, message and who built it are what the code says of itself, and no proof.
+    Galaxia cannot see which computer put it on the robot.</p>
+  <details class="text-secondary small">
+    <summary>The code does not say which it is</summary>
+    <p class="mt-2 mb-0">Then only the time of each start is known, and a restart looks like new code. The robot program can
+      publish its Git commit on NetworkTables as <code>Metadata/GitSHA</code>, with <code>GitBranch</code>,
+      <code>GitDirty</code> and <code>BuildDate</code> beside it. AdvantageKit's templates do so with the file that the
+      gversion plugin makes.</p>
+  </details>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/robot_shared.js"></script>
+<script src="/static/js/code_entry.js"></script>
+<script src="/static/js/robot_code.js"></script>
+{{end}}

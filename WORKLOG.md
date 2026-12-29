@@ -4193,3 +4193,15 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: A journal of the robot's code
+
+**Run > Code on the robot** notes each start of the robot's program, with the version if the code says it, its recordings, its
+practice runs and a note. **The whole evening** (`/tonight`) sums the evening up for a mentor, also as a PDF. The guide is
+`docs/code-journal.md`, the package `codejournal/`.
+
+**Decided:** what the code says of itself is shown as that, never as who did it; which computer deployed cannot be seen, so the
+page names those that were let in and there. A start is known by the robot's clock or, where that goes on, by all values being newer than
+the break. The journal is a file of its own, at most 5000 starts, outside the backup.
+**Checked** with `tools/pretend-robot` in a browser, also stopped and started again. **Not checked:** a real robot, a real
+deploy, a SystemCore, real laptops.

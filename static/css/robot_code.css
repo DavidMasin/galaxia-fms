@@ -1,0 +1,18 @@
+/* The page of the code on the robot, and the page of the evening. */
+
+.code-now { font-size: var(--gx-t-title); line-height: 1.25; overflow-wrap: anywhere; }
+.code-big { font-size: var(--gx-t-title); line-height: 1.2; }
+.code-day { margin: var(--gx-s4) 0 var(--gx-s2); font-size: var(--gx-t-small); color: var(--gx-muted); }
+.code-entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0 var(--gx-s3); padding: var(--gx-s3) 0;
+  border-top: 1px solid var(--gx-line); }
+.code-entry > .num { color: var(--gx-muted); }
+.code-name { font-weight: var(--gx-w-strong); overflow-wrap: anywhere; }
+.code-facts { color: var(--gx-muted); overflow-wrap: anywhere; }
+.code-entry .form-control { max-width: 40rem; margin-top: var(--gx-s2); }
+.code-links { display: flex; flex-wrap: wrap; gap: var(--gx-s1) var(--gx-s4); margin-top: var(--gx-s2); }
+.code-links a { display: inline-block; padding: var(--gx-s1) 0; }
+.code-refused { color: var(--gx-red); }
+
+@media (max-width: 767.98px) {
+  .code-entry { grid-template-columns: minmax(0, 1fr); }
+}

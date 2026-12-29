@@ -515,7 +515,8 @@ func (recorder *Recorder) keepPlace(place Place) error {
 	recorder.mutex.Lock()
 	known := recorder.find(place.Id) != nil
 	recorder.mutex.Unlock()
-	if !known || !(place.At >= 0 && place.At < 1e6) {
+	// A film can begin a little before its recording does.
+	if !known || !(place.At > -60 && place.At < 1e6) {
 		return os.ErrNotExist
 	}
 	place.At, place.Saved = math.Round(place.At*100)/100, recorder.now()

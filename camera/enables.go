@@ -41,6 +41,7 @@ const (
 	disabledMode     = "disabled"
 	enableListPath   = "/api/v1/robot/recordings?limit=100"
 	leastCheckedOver = 3 * time.Second // The clocks of two computers and two ways to see an enable differ by less.
+	clocksDiffer     = 500 * time.Millisecond
 )
 
 var modeNames = map[string]string{"auto": "Autonomous", "teleop": "Driving", "test": "Test"}
@@ -277,7 +278,7 @@ func (enables *EnableFollower) follow(state robotState) {
 func (enables *EnableFollower) start(started time.Time, part int, since time.Time) *session {
 	recorder, before := enables.recorder, enables.recorder.lastOne()
 	if part == 0 && before != nil && before.Kind == KindEnable && before.CutOff &&
-		since.Before(before.ended().Add(leastCheckedOver)) {
+		since.Before(before.ended().Add(clocksDiffer)) {
 		part = max(before.Part, 1) + 1 // This program was ended in the middle of the same enable.
 	} else {
 		before = nil

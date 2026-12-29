@@ -4498,3 +4498,20 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Every enable is recorded, from the start
+
+David: "I want in general to it to record each enable." The camera program did that only when somebody had turned it on, missed
+enables under about two seconds, and stopped for good after 20 minutes. Now it is on unless somebody turned it off
+(`camera/enables.go`, `camera/choices.go`). The FMS's recording of the robot says when an enable really began and how long it was, so a
+film begins at the right moment also when this heard of it late, and an enable that nobody saw is saved from the cameras' last minute. What
+cannot be saved is told on *Recordings* with its reason.
+
+**Decided:** a `settings.json` from before with `"enables": false` stays off and the page asks once, as nobody can tell whether
+somebody wanted that. The room is 100 GB instead of 50. With less than 10 GB free on the disk only films of enables from earlier days make
+room. An enable has its own film also while somebody records by hand. Several enables within 5 seconds stay one film. No page of the
+cameras uses the space bar any more (K plays): the Driver Station hears it from every window as an emergency stop.
+
+**For other parts of the program:** `OnFinished`, `OnChanged`, `OnDeleted` (`camera/recorder_news.go`) and `keepsBeside` (`camera/recorder.go`).
+
+**Not tried:** anything real. Simulated cameras and a pretend robot on Linux, with the program killed and the FMS restarted in between.

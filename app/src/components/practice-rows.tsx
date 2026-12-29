@@ -1,26 +1,30 @@
 // Rows that several of the practice's screens have: the sounds of this phone, and the way to its stopwatch.
 
 import { type Href, router } from 'expo-router';
-import { Switch } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { count } from '@/lib/words';
 import { changePhonePractice, usePhonePractice } from '@/store/phone-practice';
 import { t } from '@/strings/app-practice';
 import { useColors } from '@/theme';
 import { Row } from './ui';
 
+// The whole row is the switch: the switch itself is lower than a finger needs.
 export function SoundsRow() {
   const colors = useColors();
   const { sounds } = usePhonePractice();
   return (
-    <Row
-      title={t.sounds} detail={sounds ? t.soundsOn : t.soundsOff}
-      right={(
-        <Switch
-          value={sounds} testID="practice.sounds" accessibilityLabel={t.sounds} trackColor={{ true: colors.brandFill, false: colors.line2 }}
-          onValueChange={(on) => changePhonePractice((practice) => ({ ...practice, sounds: on }))}
+    <Pressable
+      testID="practice.sounds" accessibilityRole="switch" aria-checked={sounds} accessibilityLabel={t.sounds}
+      onPress={() => changePhonePractice((practice) => ({ ...practice, sounds: !practice.sounds }))}
+      style={({ pressed }) => pressed && { backgroundColor: colors.panel2 }}
+    >
+      <View style={{ pointerEvents: 'none' }}>
+        <Row
+          title={t.sounds} detail={sounds ? t.soundsOn : t.soundsOff}
+          right={<Switch value={sounds} accessible={false} trackColor={{ true: colors.brandFill, false: colors.line2 }} />}
         />
-      )}
-    />
+      </View>
+    </Pressable>
   );
 }
 

@@ -19,7 +19,8 @@ func TestNoticesAreForThoseTheyAreFor(t *testing.T) {
 	description := loadApiDescription(t)
 	feed := web.arena.Notices
 	robot := []model.Permission{model.PermRobot}
-	feed.Raise(notices.Notice{Key: "all", Title: "For whoever may watch"})
+	feed.Raise(notices.Notice{Key: "forgotten", Title: "For nobody in particular"})
+	feed.Raise(notices.Notice{Key: "all", For: []model.Permission{model.PermView}})
 	feed.Raise(notices.Notice{Key: "settings", For: []model.Permission{model.PermSettings}})
 	feed.Raise(notices.Notice{Key: "robot", For: robot, Team: 254})
 	feed.Raise(notices.Notice{Key: "other robot", For: robot, Team: 1114})
@@ -57,7 +58,7 @@ func TestNoticesSeen(t *testing.T) {
 	web := setupTestWeb(t)
 	addTestUsers(t, web, false)
 	description := loadApiDescription(t)
-	web.arena.Notices.Raise(notices.Notice{Key: "a"})
+	web.arena.Notices.Raise(notices.Notice{Key: "a", For: []model.Permission{model.PermView}})
 	id := web.arena.Notices.List()[0].Id
 	seen := func(body string, headers map[string]string, status int) string {
 		recorder := web.request("POST", "/api/v1/notices/seen", body, headers)
@@ -104,7 +105,7 @@ func TestNoticesAsTheyCome(t *testing.T) {
 			}
 		}
 		next()
-		web.arena.Notices.Raise(notices.Notice{Key: path, Title: "News"})
+		web.arena.Notices.Raise(notices.Notice{Key: path, Title: "News", For: []model.Permission{model.PermView}})
 		assert.Equal(t, path, next().Notices[0].Key)
 		web.arena.Notices.Clear(path)
 		assert.NotNil(t, next().Notices[0].OverAt)

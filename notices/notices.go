@@ -70,7 +70,7 @@ type Notice struct {
 	// Page is the FMS's page to look at, such as "/robot".
 	Page string `json:"page"`
 	// For is who it is for: accounts with any of these permissions. Users are accounts it is for whatever they may do. With
-	// neither it is for whoever may watch.
+	// neither nobody sees it, so that nothing gets to everybody by being forgotten.
 	For   []model.Permission `json:"for,omitempty"`
 	Users []string           `json:"users,omitempty"`
 	// Team, if it is about a team's robot: accounts of other teams do not see it.

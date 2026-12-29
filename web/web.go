@@ -61,6 +61,8 @@ type Web struct {
 	teamInfo teamInfoFetcher
 	// The computers that ask to work on the robot; see api_computers.go.
 	waitingComputers waitingComputers
+	// Which phones have been told of what; see phones.go.
+	phones phoneState
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -161,6 +163,7 @@ func (web *Web) ServeWebInterface(port int) {
 	web.renewFieldAppToken()
 	go web.watchEnds(context.Background())
 	go web.watchForNotices(context.Background())
+	go web.tellPhones(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 

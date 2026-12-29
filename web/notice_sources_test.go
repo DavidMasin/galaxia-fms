@@ -186,7 +186,7 @@ func TestNoticeOfComputers(t *testing.T) {
 	test.computers(fieldctl.RobotComputers{Waiting: []fieldctl.WaitingComputer{waiting}}, test.now)
 	notice := test.is("computers.waiting")
 	require.NotNil(t, notice)
-	assert.Contains(t, notice.Text, "Dana's laptop")
+	assert.NotContains(t, notice.Title+notice.Text, "Dana", "A computer names itself.")
 	assert.NotContains(t, notice.Text, waiting.Code)
 	test.computers(fieldctl.RobotComputers{}, test.now)
 	assert.Nil(t, test.is("computers.waiting"))
@@ -205,6 +205,26 @@ func TestNoticeOfComputers(t *testing.T) {
 		test.computers(ends(one.in, one.here), test.now)
 		assert.Equal(t, one.told, test.is("access.ends.k1") != nil)
 	}
+}
+
+// A computer that asks with another key all evening is told more and more seldom.
+func TestNoticeOfAComputerThatKeepsAsking(t *testing.T) {
+	test := newNoticeTest(t)
+	told, last := 0, int64(0)
+	asks := func(at time.Duration, key string) {
+		waiting := []fieldctl.WaitingComputer{{Key: key}}
+		test.computers(fieldctl.RobotComputers{Waiting: waiting}, test.now.Add(at))
+		if id := test.is("computers.waiting").Id; id != last {
+			told, last = told+1, id
+		}
+	}
+	for at := time.Duration(0); at < 2*time.Hour; at += groupPause {
+		asks(at, at.String())
+	}
+	assert.Less(t, told, 15)
+	before := told
+	asks(3*time.Hour, "another")
+	assert.Equal(t, before+1, told)
 }
 
 func TestNoticeOfTheFieldAppAndTheDisk(t *testing.T) {

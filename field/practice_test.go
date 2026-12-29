@@ -389,23 +389,26 @@ func TestGalaxiaDoesNotTakeControlDuringAClock(t *testing.T) {
 func TestMakingTheNextRunReadyMovesNothing(t *testing.T) {
 	arena := setupTestArena(t)
 	box := automate(t, arena, `
+moving_parts: [{ output: box/motor, name: Lift, max_on: 10, during: any }]
 automations:
   - { id: raise, when: { event: match.loaded }, steps: [{ output: box/motor, level: "1", for: 5 }] }
 `)
 	addTeams(t, arena, 254)
 	arena.EventSettings.CountdownMode = model.CountdownOff
 	require.Nil(t, arena.SetUpPractice(PracticeSetup{Teams: map[string]int{"B2": 254}}))
-	passes(arena)
-	require.True(t, lit(box, "motor"), "the automation works while parts may move")
 	connectRobot(arena, "B2")
 	startPractice(t, arena)
 	require.Nil(t, arena.StopPractice())
 	passes(arena)
 	require.NotNil(t, arena.Devices.MotionLock())
+	before := arena.Automation.Status().Automations[0].Count
 	arena.practice.overAt = time.Now().Add(-time.Minute)
 	passes(arena)
 	passes(arena)
 	require.Equal(t, PreMatch, arena.MatchState)
 	assert.NotNil(t, arena.Devices.MotionLock())
 	assert.False(t, lit(box, "motor"))
+	raise := arena.Automation.Status().Automations[0]
+	assert.Equal(t, before+1, raise.Count, "the load asked for it")
+	assert.Contains(t, raise.LastText, "may not move")
 }

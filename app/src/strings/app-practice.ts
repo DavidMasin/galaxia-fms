@@ -69,6 +69,8 @@ export const t = {
   drills: 'Drills',
   parts: 'Part of the match',
   countOne: 'Count one',
+  reached: 'Reached',
+  nextTarget: 'The next one comes in a moment',
   sensorCounts: 'The field’s sensor counts. Press only when it missed one.',
   drive: 'Drive to',
   counted: (count: number, last: string) => (last === '' ? `${count} so far` : `${count} so far, the last took ${last} s`),

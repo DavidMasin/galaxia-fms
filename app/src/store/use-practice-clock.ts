@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PracticeStateWithDrills } from '@/api/types-app-practice';
 import { cue, prepareCues } from '@/components/cues';
-import { countsUp, isUnderWay, secondsGone, secondsLeft, startsIn } from '@/lib/practice-runs';
+import { countsUp, isUnderWay, phaseOf, secondsGone, secondsLeft, startsIn } from '@/lib/practice-runs';
 import { useOnline } from './session';
 
 // The seconds that the practice's clock shows and those until it starts, counted on by the phone. The phone sounds and
@@ -26,7 +26,10 @@ export function usePracticeClock(practice: PracticeStateWithDrills): { shown: nu
   const left = secondsLeft(practice, heard.current.at, now);
   const toStart = startsIn(practice, heard.current.at, now);
 
-  const part = `${practice.state}/${practice.phase}`;
+  // A target that comes on sounds too. That none is lit for a moment does not.
+  const target = useRef(0);
+  target.current = practice.state === 'running' ? (practice.drill?.target?.number ?? target.current) : 0;
+  const part = `${practice.state}/${phaseOf(practice)}/${target.current}`;
   const before = useRef({ part, state: practice.state });
   useEffect(() => {
     if (before.current.part === part) {
@@ -46,5 +49,5 @@ export function usePracticeClock(practice: PracticeStateWithDrills): { shown: nu
       cue('tick');
     }
   }, [last]);
-  return { shown: countsUp(practice) ? secondsGone(practice, heard.current.at, now) : left, toStart };
+  return { shown: countsUp(practice) ? (underWay && toStart === 0 ? secondsGone(practice, heard.current.at, now) : 0) : left, toStart };
 }

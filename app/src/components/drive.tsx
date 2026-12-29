@@ -8,11 +8,11 @@ import { type Href, router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { PracticeRun, PracticeState } from '@/api/types';
-import type { PracticeStateWithDrills } from '@/api/types-app-practice';
+import type { PracticeRunWithDrill, PracticeStateWithDrills } from '@/api/types-app-practice';
 import { StationLine } from '@/components/match';
-import { clockText, matchState } from '@/lib/clock';
+import { clockText, exactText, matchState } from '@/lib/clock';
 import { standingOf } from '@/lib/practice-results';
-import { average, cyclesOf, drillOf, isUnderWay } from '@/lib/practice-runs';
+import { average, countsUp, cyclesIn, cyclesOf, drillOf, hasTargets, isUnderWay, phaseOf } from '@/lib/practice-runs';
 import { leftToRight } from '@/lib/scoring';
 import { sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
@@ -88,7 +88,7 @@ function Practice({ practice }: { practice: PracticeStateWithDrills }) {
     // The clock comes back into view when a run starts, wherever the screen was.
     <Screen id="drive" top={underWay ? 'run' : 'before'}>
       {underWay && <StayAwake />}
-      <Clock practice={practice} seconds={shown} toStart={toStart} partName={part?.name ?? ''} />
+      <Clock practice={practice} seconds={shown} toStart={toStart} partName={part?.name ?? ''} ended={ended} />
       {practice.state === 'busy' && (
         <Notice tone="warn" title={t.drive.busy} text={practice.onField ?? ''} testID="drive.busy">
           <Button small title={t.practice.toMatch} testID="drive.toMatch" onPress={() => router.push('/match/control')} style={{ alignSelf: 'flex-start' }} />
@@ -171,8 +171,12 @@ function StayAwake() {
   return null;
 }
 
-function Clock({ practice, seconds, toStart, partName }: {
-  practice: PracticeStateWithDrills; seconds: number; toStart: number; partName: string;
+function resultValue(run: PracticeRunWithDrill): number | undefined {
+  return run.drill?.kind === 'fastest' && run.result?.unit === 'seconds' ? run.result.value : undefined; // Another kind's is an average.
+}
+
+function Clock({ practice, seconds, toStart, partName, ended }: {
+  practice: PracticeStateWithDrills; seconds: number; toStart: number; partName: string; ended: PracticeRun | null | undefined;
 }) {
   const colors = useColors();
   const game = useLive('game');
@@ -180,18 +184,22 @@ function Clock({ practice, seconds, toStart, partName }: {
   const running = practice.state === 'running';
   const frozen = !online && isUnderWay(practice);
   const points = game === undefined ? [] : leftToRight(game).map(({ id }) => practice.score?.[id] ?? 0);
-  const target = running ? practice.drill?.target : null;
+  const target = practice.drill?.target;
+  // What a drill against the clock took stays on it, as the result says it.
+  const took = ended && ended.part === practice.part && countsUp(practice) ? (resultValue(ended) ?? ended.seconds) : null;
+  const phase = phaseOf(practice);
   return (
     <BigClock
       heading={[practice.driver || t.drive.nobody, partName].filter(Boolean).join(', ')} testID="drive.clock" timeID="drive.time" stateID="drive.state"
-      text={toStart > 0 ? String(toStart) : clockText(seconds)} label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}
-      state={frozen ? t.drive.frozen : running && practice.phase ? practice.phase : t.drive.states[practice.state]}
+      text={toStart > 0 ? String(toStart) : took !== null ? exactText(took) : clockText(seconds)}
+      label={took !== null ? p.secondsLong(took.toFixed(1)) : t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}
+      state={frozen ? t.drive.frozen : phase !== '' ? phase : t.drive.states[practice.state]}
       tone={frozen ? 'bad' : running && practice.robotsHeld ? 'good' : 'muted'} color={frozen ? colors.faint : undefined}
     >
-      {target && (
+      {running && hasTargets(practice) && ( // Its place stays between two targets, or the button under it would move.
         <View style={{ alignItems: 'center' }} accessibilityLiveRegion="assertive">
-          <Txt variant="small" tone="muted">{p.drive}</Txt>
-          <Figure size={40} color={colors.brandText} testID="drive.target">{target.name}</Figure>
+          <Txt variant="small" tone="muted">{target ? p.drive : p.nextTarget}</Txt>
+          <Figure size={40} color={colors.brandText} testID="drive.target">{target?.name ?? '…'}</Figure>
         </View>
       )}
       {!practice.robotsHeld && practice.state !== 'busy' && (
@@ -208,6 +216,7 @@ function Marks({ practice, disabled, onMark, onUndo, end }: {
   const marks = practice.marks ?? [];
   const drill = drillOf(practice);
   const now = practice.drill;
+  const targets = hasTargets(practice);
   const cycles = cyclesOf(marks);
   const last = cycles.at(-1);
   const hint = drill
@@ -217,13 +226,16 @@ function Marks({ practice, disabled, onMark, onUndo, end }: {
   return (
     <View style={{ gap: space.s }}>
       <PressButton
-        count={now?.count ?? marks.length} title={drill ? p.countOne : t.drive.mark} hint={hint} disabled={disabled} onPress={onMark}
-        testID="drive.mark" hintID="drive.cycles"
+        count={now?.count ?? marks.length} title={targets ? p.reached : drill ? p.countOne : t.drive.mark} hint={hint}
+        disabled={disabled || (targets && !now?.target)} onPress={onMark} low={targets} testID="drive.mark" hintID="drive.cycles"
       />
       <Pair>
-        <Button
-          title={p.undo} label={p.undoLabel} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo} style={{ flex: 1 }}
-        />
+        {!targets && (
+          <Button
+            title={p.undo} label={p.undoLabel} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo}
+            style={{ flex: 1 }}
+          />
+        )}
         {end}
       </Pair>
       {now?.problem ? <Notice tone="warn" text={sentence(now.problem)} testID="drive.problem" /> : null}
@@ -234,7 +246,7 @@ function Marks({ practice, disabled, onMark, onUndo, end }: {
 function LastRun({ run }: { run: PracticeRun }) {
   const game = useLive('game');
   const runs = useRequest<{ runs: PracticeRun[] | null }>((c) => c.get('/api/v1/practice/runs?limit=500'), `runs-${run.id}`);
-  const cycle = average(cyclesOf(run.marks));
+  const cycle = average(cyclesIn(run));
   return (
     <ResultPanel
       testID="drive.last" title={run.stopped ? t.drive.stopped : t.drive.done} run={run} standing={standingOf(game, runs.data?.runs ?? [], run)}

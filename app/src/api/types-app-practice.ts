@@ -29,7 +29,7 @@ export interface PracticeStateWithDrills extends PracticeState {
 }
 
 export interface PracticeRunWithDrill extends PracticeRun {
-  drill?: { id: string; version: number; name: string; finished: boolean } | null;
+  drill?: { id: string; version: number; kind?: string; name: string; finished: boolean } | null;
   result?: { value: number; unit: string; better: 'more' | 'less'; text: string } | null;
   best?: { value: number; runId: number; text: string } | null;
   standing?: { best: boolean; words: string } | null;

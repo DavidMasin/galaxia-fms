@@ -7,7 +7,7 @@ import { ResultPanel } from '@/components/practice-result';
 import { Button, Empty, Field, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { clockText } from '@/lib/clock';
 import { standingOf } from '@/lib/practice-results';
-import { cyclesOf, pointsOf } from '@/lib/practice-runs';
+import { cyclesIn, pointsOf } from '@/lib/practice-runs';
 import { dayAndTime } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient, useLive, useMay } from '@/store/session';
@@ -30,7 +30,7 @@ export default function Run() {
   if (data === undefined) {
     return <Screen id="run"><Empty text={t.runs.gone} loading={loading && runs === undefined} error={error} onRetry={reload} /></Screen>;
   }
-  const cycles = cyclesOf(data.marks);
+  const cycles = cyclesIn(data);
   const robots = Object.entries(data.teams).filter(([, team]) => team > 0);
   const path = `/api/v1/practice/runs/${data.id}`;
   const changed = (driver !== null && driver.trim() !== data.driver) || (note !== null && note.trim() !== (data.note ?? ''));

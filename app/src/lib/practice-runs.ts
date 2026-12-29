@@ -2,7 +2,7 @@
 
 import { type FieldUse, withoutEvent } from './field-use';
 import type { GameView, PracticeRun, PracticeState } from '@/api/types';
-import type { DrillPart, PracticeStateWithDrills } from '@/api/types-app-practice';
+import type { DrillPart, PracticeRunWithDrill, PracticeStateWithDrills } from '@/api/types-app-practice';
 
 // A Galaxia from before 2026-12-29 has no practice, and then the match is shown as before. So it is while another match
 // is on the field.
@@ -27,9 +27,19 @@ export function drillOf(practice: PracticeState): DrillPart['drill'] {
   return (practice as PracticeStateWithDrills).parts.find(({ id }) => id === practice.part)?.drill;
 }
 
-// Where the time is what counts, the clock shows how long it has taken.
+// Where the time is what counts, the clock shows how long it has taken, from 0:00 on.
 export function countsUp(practice: PracticeState): boolean {
-  return practice.state === 'running' && drillOf(practice)?.goal === 'time';
+  return practice.state !== 'busy' && drillOf(practice)?.goal === 'time';
+}
+
+// A target counts once and only while it is lit, so there is nothing to press between two of them and none to take back.
+export function hasTargets(practice: PracticeState): boolean {
+  return drillOf(practice)?.kind === 'targets';
+}
+
+// The parts of a match mean nothing in a drill, though the field names them there too.
+export function phaseOf(practice: PracticeState): string {
+  return practice.state !== 'running' || drillOf(practice) ? '' : (practice.phase ?? '');
 }
 
 export function secondsGone(practice: PracticeState, heardAt: number, now: number): number {
@@ -45,6 +55,11 @@ export function startsIn(practice: PracticeStateWithDrills, heardAt: number, now
 export function cyclesOf(marks: number[] | null | undefined): number[] {
   const sorted = [...(marks ?? [])].sort((a, b) => a - b);
   return sorted.slice(1).map((mark, index) => mark - sorted[index]);
+}
+
+// Between two targets lies a wait, so the time from one to the next is no cycle.
+export function cyclesIn(run: PracticeRunWithDrill): number[] {
+  return run.drill?.kind === 'targets' ? [] : cyclesOf(run.marks);
 }
 
 export function average(numbers: number[]): number | null {
@@ -74,7 +89,7 @@ export function byDriver(game: Pick<GameView, 'alliances'> | undefined, runs: Pr
   const drivers = [...new Set(runs.map((run) => run.driver))];
   return drivers.map((driver) => {
     const own = runs.filter((run) => run.driver === driver);
-    const cycles = own.flatMap((run) => cyclesOf(run.marks));
+    const cycles = own.flatMap(cyclesIn);
     return {
       driver, runs: own.length, seconds: own.reduce((sum, run) => sum + run.seconds, 0),
       bestPoints: Math.max(0, ...own.map((run) => pointsOf(game, run))),

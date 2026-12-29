@@ -18,19 +18,54 @@ import (
 // An OS build of the SystemCore image that this program knows how to fetch, with CTRE's CANivore driver for its
 // kernel.
 type osBuild struct {
-	name     string
+	version  string
 	image    string
 	canivore string
 }
 
-// The OS build a card gets when nobody gives an image. 2027.0.0-beta17 is the newest build CTRE ships a CANivore
-// driver for (kernel 6.12.112-v8-16k, the same in the image and in the driver, checked 2026-12-19); the
-// 2027.1.0 builds have a newer kernel and no driver yet.
-var defaultBuild = osBuild{
-	name: "SystemCore OS 2027.0.0-beta17",
-	image: "https://github.com/LimelightVision/systemcore-os-public/releases/download/" +
-		"limelightosr-2027.0.0-beta17-233/limelightsystemcorebetacm5-limelightosr-2027.0.0-beta17.zip",
-	canivore: "https://ctre.download/files/systemcore/canivore-usb_1.18_systemcoreos_alphabeta_17.ipk",
+const imageDownloads = "https://github.com/LimelightVision/systemcore-os-public/releases/download/"
+
+// The OS builds this program knows, the usual one first. Each has the same kernel in the image and in the driver:
+// 6.12.121-v8-16k (2027.1.1, checked 2026-12-29) and 6.12.112-v8-16k (beta17, checked 2026-12-19). Robot code goes
+// with one of them: 2027.1.1 takes what WPILib 2027.1 builds.
+var osBuilds = []osBuild{
+	{
+		version: "2027.1.1",
+		image: imageDownloads + "limelightosr-2027.1.1-beta-release-274/" +
+			"limelightsystemcorebetacm5-limelightosr-2027.1.1-beta-release.zip",
+		canivore: "https://ctre.download/files/systemcore/canivore-usb_1.18_systemcoreos_27.1.ipk",
+	},
+	{
+		version: "2027.0.0-beta17",
+		image: imageDownloads + "limelightosr-2027.0.0-beta17-233/" +
+			"limelightsystemcorebetacm5-limelightosr-2027.0.0-beta17.zip",
+		canivore: "https://ctre.download/files/systemcore/canivore-usb_1.18_systemcoreos_alphabeta_17.ipk",
+	},
+}
+
+func (b osBuild) String() string {
+	return "SystemCore OS " + b.version
+}
+
+// chooseBuild finds the OS build to use: the one asked for, else the one an image file's name speaks of, else the
+// usual one. The Pi leaves out a driver that is not for its kernel, so a wrong guess costs only the CANivore.
+func chooseBuild(version string, image string) (osBuild, error) {
+	if version == "" {
+		for _, b := range osBuilds {
+			if strings.Contains(filepath.Base(image), b.version) {
+				return b, nil
+			}
+		}
+		return osBuilds[0], nil
+	}
+	var known []string
+	for _, b := range osBuilds {
+		if b.version == version {
+			return b, nil
+		}
+		known = append(known, b.version)
+	}
+	return osBuild{}, fmt.Errorf("-os is one of: %s", strings.Join(known, ", "))
 }
 
 // cacheFolder is where downloads are kept, so that the next card does not fetch them again.

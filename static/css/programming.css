@@ -1,0 +1,27 @@
+/* The Programming page. */
+.programming .btn, .programming .form-control, .programming .form-select { min-height: 44px; }
+.programming a.btn { display: inline-flex; align-items: center; }
+.bench-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0.75rem; }
+.bench-grid .empty { grid-column: 1 / -1; }
+.bench-item { border: 1px solid var(--gx-line); border-radius: var(--gx-radius); padding: 0.75rem;
+  background: var(--gx-panel-2); min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.bench-item.on { border-color: var(--gx-green); box-shadow: inset 4px 0 0 var(--gx-green); }
+.bench-item.away { opacity: 0.6; }
+.bench-item .name { font-weight: var(--gx-w-title); overflow-wrap: anywhere; }
+.bench-item .value { font-size: var(--gx-t-title); font-weight: var(--gx-w-title); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; line-height: 1.2; }
+.bench-item .small-line { color: var(--gx-muted); font-size: var(--gx-t-small); font-variant-numeric: tabular-nums; }
+.bench-item code { font-size: var(--gx-t-small); color: var(--gx-faint); overflow-wrap: anywhere; }
+.bench-item .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.bench-item .swatch { width: 44px; min-height: 44px; border-radius: var(--gx-radius-s); border: 1px solid var(--gx-line-2);
+  padding: 0; }
+.bench-item .swatch:focus-visible { outline: 3px solid var(--gx-brand); outline-offset: 2px; }
+.bench-item .form-check-input { width: 1.4rem; height: 1.4rem; margin-top: 0.05rem; }
+.bench-item .form-check-label { padding-left: 0.35rem; }
+.bench-item .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.15rem 0.75rem; margin: 0; }
+.bench-item .facts dt { color: var(--gx-muted); font-weight: var(--gx-w-body); font-size: var(--gx-t-small); }
+.bench-item .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.bench-item .runs { font-variant-numeric: tabular-nums; }
+.programming pre { background: var(--gx-bg); border: 1px solid var(--gx-line); border-radius: var(--gx-radius-s);
+  padding: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.programming:not(.may-change-it) .may-change { display: none !important; }

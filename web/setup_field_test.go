@@ -46,9 +46,11 @@ func TestFieldNetworkAndLock(t *testing.T) {
 	assert.Equal(t, "10.0.100.2", web.arena.EventSettings.ApAddress)
 	assert.Equal(t, "ap", web.arena.EventSettings.ApPassword)
 
-	recorder = web.postHttpResponse("/setup/field/lock", `{"adminPassword":"short"}`)
-	assert.Equal(t, 400, recorder.Code)
 	recorder = web.postHttpResponse("/setup/field/lock", `{"adminPassword":"field-secret"}`)
+	assert.Equal(t, 403, recorder.Code, "only from the field's own computer")
+	recorder = web.requestAtField("POST", "/setup/field/lock", `{"adminPassword":"short"}`)
+	assert.Equal(t, 400, recorder.Code)
+	recorder = web.requestAtField("POST", "/setup/field/lock", `{"adminPassword":"field-secret"}`)
 	assert.Equal(t, 200, recorder.Code, recorder.Body.String())
 	var answer map[string]string
 	assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &answer))
@@ -71,6 +73,21 @@ func TestFieldStations(t *testing.T) {
 	assert.Len(t, stations, 6)
 	assert.Equal(t, "R1", stations[0]["station"])
 	assert.Equal(t, false, stations[0]["driverStation"])
+	assert.Equal(t, false, stations[0]["radioLinked"])
+
+	// The access point's word counts before the driver station is there, and beside one that has not heard yet.
+	radioLinked := func() any {
+		assert.Nil(t, json.Unmarshal(web.getHttpResponse("/setup/field/stations").Body.Bytes(), &stations))
+		return stations[0]["radioLinked"]
+	}
+	web.arena.AllianceStations["R1"].WifiStatus.RadioLinked = true
+	assert.Equal(t, true, radioLinked())
+	web.arena.AllianceStations["R1"].DsConn = &field.DriverStationConnection{}
+	assert.Equal(t, true, radioLinked())
+	web.arena.AllianceStations["R1"].WifiStatus.RadioLinked = false
+	assert.Equal(t, false, radioLinked())
+	web.arena.AllianceStations["R1"].DsConn.RadioLinked = true
+	assert.Equal(t, true, radioLinked())
 }
 
 // The field app reads whether a match is under way, to refuse to switch the field's mode in the middle of one.

@@ -36,9 +36,27 @@ jobs:
         run: go build ./...
       - name: Test
         run: go test ./...
+      - name: Keep computers out of each other on a played network
+        # Network namespaces on a bridge, with the real firewall in each. It needs root.
+        run: |
+          go test -c -o "$RUNNER_TEMP/fieldctl.test" ./fieldctl
+          cd fieldctl && sudo GALAXIA_NETWORK_TEST=1 "$RUNNER_TEMP/fieldctl.test" -test.run OnANetwork -test.v
+      - name: Bring a laptop to the robot on a played network
+        run: |
+          go build -o "$RUNNER_TEMP/join/" ./cmd/galaxia-{field,join}
+          go test -c -o "$RUNNER_TEMP/join.test" ./cmd/galaxia-join
+          sudo GALAXIA_NETWORK_TEST=1 PROGRAMS="$RUNNER_TEMP/join" "$RUNNER_TEMP/join.test" -test.run OnANetwork -test.v
+      - name: Play an evening of matches on a played network
+        # The real programs, each on a computer of its own, with sign-ins, let-in driver stations and a guard. It
+        # needs root for the same reason, and takes about a minute and a half.
+        run: |
+          go build -o "$RUNNER_TEMP/programs/" . ./cmd/galaxia-{field,ds,guard,camera,stream} ./tools/rehearsal
+          sudo "$RUNNER_TEMP/programs/rehearsal" -network -programs "$RUNNER_TEMP/programs"
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
-        run: node --test static/js/countdown_display_test.js static/js/stream_displays_test.js
+        run: node --test static/js/*_test.js
+      - name: Check that the programs' own pages load
+        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
 
   race:
     name: Race detector
@@ -56,6 +74,218 @@ jobs:
         # Every package must be free of data races. docs/architecture.md (The arena's lock) says how the arena's
         # state is shared between its loop, the web handlers and the listeners.
         run: go test -race ./...
+
+  windows:
+    name: Windows parts
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Vet and test
+        # Only the packages that have files for Windows; the rest is the same code as in the job on Linux.
+        shell: bash
+        run: |
+          packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./cmd/galaxia-sign ./desktop ./dsctl ./fieldctl ./secrets ./update"
+          go vet -composites=false -hostport=false -structtag=false $packages
+          go test $packages
+      - name: Start the camera program, end it by force, put a newer one on
+        shell: pwsh
+        run: |
+          $folder = "$env:RUNNER_TEMP\galaxia-cameras"
+          go build -o "$folder\galaxia-camera.exe" ./cmd/galaxia-camera
+          go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
+          Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
+          ./field-devices/camera/test_start.ps1 $folder
+
+  guard-windows:
+    name: The guard and Galaxia Join on Windows
+    # It sets the machine's own firewall and tries to get in from a container, on a machine that is thrown away.
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Wait for Docker
+        # Some of GitHub's machines come up with Docker not yet running, and the test then fails at its first container.
+        shell: pwsh
+        run: |
+          Start-Service docker -ErrorAction SilentlyContinue
+          foreach ($try in 1..30) {
+            docker version --format '{{.Server.Version}}' 2>$null
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep 2
+          }
+          throw 'Docker does not answer on this machine.'
+      - name: Test
+        shell: bash
+        env:
+          GALAXIA_GUARD_TEST: "1"
+        run: go test -v ./guard ./cmd/galaxia-guard
+      - name: Bring this computer to a robot
+        # Galaxia Join, on the same thrown-away machine: it gives the machine addresses and puts a service on it.
+        if: always()
+        shell: bash
+        env:
+          GALAXIA_JOIN_TEST: "1"
+        run: go vet ./join ./cmd/galaxia-join && go test -v ./join ./cmd/galaxia-join
+
+  installer:
+    name: Install, update and go back on Windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        # Installs for real, which is fine on a machine that is thrown away. GitHub's releases are played by the test.
+        shell: bash
+        run: node tools/installer/test_update.mjs "$RUNNER_TEMP/builds"
+
+  move-programs:
+    name: Setup programs and the older programs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # An older day's programs are built too.
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the setup programs
+        run: |
+          bash tools/installer/build.sh 99.0.0 programs/out
+          rm programs/out/*.zip
+      - name: Build the programs of 2026-12-26, which were copied by hand
+        run: |
+          older="$GITHUB_WORKSPACE/programs/olders/main-12-26"
+          mkdir -p "$older"
+          git worktree add "$RUNNER_TEMP/older" f2c49ff
+          cd "$RUNNER_TEMP/older"
+          GOOS=windows go build -o "$older/" .
+          GOOS=windows go build -ldflags -H=windowsgui -o "$older/" ./cmd/galaxia-field ./cmd/galaxia-ds
+          cp -r font games schedules static switch_config.txt templates "$older/"
+      - name: Keep them for the next job
+        uses: actions/upload-artifact@v7
+        with:
+          name: move-programs
+          path: programs
+          retention-days: 1
+
+  move:
+    name: Move from ${{ matrix.older }} on Windows
+    needs: move-programs
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        older: [v1.1.3, main-12-26]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Get the programs
+        uses: actions/download-artifact@v7
+        with:
+          name: move-programs
+          path: programs
+      - name: Get the older release
+        if: startsWith(matrix.older, 'v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ matrix.older }}" -p '*windows.x64.zip' -O older.zip
+          7z x -y -oolder older.zip > /dev/null
+          mv older/galaxia-fms "programs/olders/${{ matrix.older }}"
+      - name: Test
+        # Installs for real, clicks through the setup programs' windows, and runs old and new programs together.
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock --prefix tools/installer playwright-core@1.56
+          PICTURES=pictures node tools/installer/test_move.mjs programs/out "programs/olders/${{ matrix.older }}"
+      - name: Keep the pictures of the windows
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: move-${{ matrix.older }}
+          path: pictures
+          retention-days: 7
+
+  mix:
+    name: Old and new programs together
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # For the older programs.
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        # Every mix of the FMS, the field app and the driver station app, on one database and one set of settings. As
+        # root, for the FMS computer's address.
+        run: |
+          sudo env "PATH=$PATH" node tools/installer/test_mix.mjs v1.1.3
+          sudo env "PATH=$PATH" node tools/installer/test_mix.mjs f2c49ff
+
+  cameras-page:
+    name: Cameras page in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install ffmpeg
+        # It makes the simulated cameras' video.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Test
+        # With the Google Chrome and the Node.js that are on the runner. See camera/browser/cameras_page.spec.js.
+        working-directory: camera/browser
+        run: |
+          npm ci
+          npm test
+      - name: Keep the pictures and the trace of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cameras-page
+          path: camera/browser/test-results
+
+  pi:
+    name: Camera installer for the Raspberry Pi
+    # The same processor and service manager as on the Pi, on a machine that is thrown away afterwards.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check the scripts
+        run: shellcheck field-devices/camera/pi/*.sh
+      - name: Install, restart and go back
+        run: |
+          CGO_ENABLED=0 go build -o field-devices/camera/pi/galaxia-camera-arm64 ./cmd/galaxia-camera
+          sudo -E sh field-devices/camera/pi/test_install.sh
 
   sdk:
     name: Device SDKs and examples
@@ -83,9 +313,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json') }}
+          key: platformio-${{ hashFiles('examples/build_all.py', 'examples/*/platformio.ini', 'sdk/arduino/library.json', 'field-devices/kits/firmware/platformio.ini') }}
       - name: Build every example for the ESP32, with strict warnings
         run: python examples/build_all.py --strict --workspace "$RUNNER_TEMP/galaxia-build"
+      - name: Build the ready-made devices' firmware
+        run: pio run -e esp32 -d field-devices/kits/firmware
+      - name: The built firmware in the repository is the one these sources make
+        run: python field-devices/kits/firmware/build.py --check
 
   cross-compile:
     name: Cross-compile ${{ matrix.goos }}/${{ matrix.goarch }}
@@ -111,3 +345,31 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: go build ./...
+
+  fms-windows:
+    name: The FMS on Windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test the main package
+        # Its window and its priority have code for Windows only, which the test job on Linux leaves out.
+        run: go test -v .
+
+  app-https:
+    name: The app's HTTPS on a Mac
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Try the native half against a running Galaxia
+        run: app/modules/field-link/test/run.sh

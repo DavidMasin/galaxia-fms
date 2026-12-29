@@ -17,6 +17,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 )
 
@@ -75,33 +76,9 @@ func (web *Web) matchesApiHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	matches, err := web.arena.Database.GetMatchesByType(matchType, false)
-	if err != nil {
-		handleWebErr(w, err)
-		return
-	}
-
-	matchesWithResults := make([]MatchWithResult, len(matches))
-	for i, match := range matches {
-		matchesWithResults[i].Match = match
-		matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
-		if err != nil {
-			handleWebErr(w, err)
-			return
-		}
-		if matchResult != nil {
-			matchResultWithScore := &MatchResultWithScore{MatchResult: *matchResult}
-			computed, _, err := matchResult.Compute(web.arena.Database, match.UseTiebreakCriteria)
-			if err != nil {
-				log.Printf("Failed to compute the result of match %d for the matches API: %v", match.Id, err)
-			} else {
-				matchResultWithScore.Computed = computed
-			}
-			matchesWithResults[i].Result = matchResultWithScore
-		}
-	}
-
-	jsonData, err := json.MarshalIndent(matchesWithResults, "", "  ")
+	database := web.arena.Database
+	var jsonData []byte
+	web.arena.Unlocked(func() { jsonData, err = matchesWithResultsJson(database, matchType) })
 	if err != nil {
 		handleWebErr(w, err)
 		return
@@ -114,6 +91,36 @@ func (web *Web) matchesApiHandler(w http.ResponseWriter, r *http.Request) {
 		handleWebErr(w, err)
 		return
 	}
+}
+
+// matchesWithResultsJson lists the matches of a type with their results and scores. It is called without the arena's
+// lock: the list computes every result of the event, and the arena loop must not wait for that.
+func matchesWithResultsJson(database *model.Database, matchType model.MatchType) ([]byte, error) {
+	matches, err := database.GetMatchesByType(matchType, false)
+	if err != nil {
+		return nil, err
+	}
+
+	matchesWithResults := make([]MatchWithResult, len(matches))
+	for i, match := range matches {
+		matchesWithResults[i].Match = match
+		matchResult, err := database.GetMatchResultForMatch(match.Id)
+		if err != nil {
+			return nil, err
+		}
+		if matchResult != nil {
+			matchResultWithScore := &MatchResultWithScore{MatchResult: *matchResult}
+			computed, _, err := matchResult.Compute(database, match.UseTiebreakCriteria)
+			if err != nil {
+				log.Printf("Failed to compute the result of match %d for the matches API: %v", match.Id, err)
+			} else {
+				matchResultWithScore.Computed = computed
+			}
+			matchesWithResults[i].Result = matchResultWithScore
+		}
+	}
+
+	return json.MarshalIndent(matchesWithResults, "", "  ")
 }
 
 // Generates a JSON dump of the sponsor slides for use by the audience display.
@@ -262,9 +269,13 @@ func (web *Web) teamAvatarsApiHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	avatarPath := fmt.Sprintf("%s/%d.png", partner.AvatarsDir, teamId)
+	name := fmt.Sprintf("%d.png", teamId)
+	avatarPath := model.DataPath(partner.AvatarsDir, name)
+	if _, err := os.Stat(avatarPath); os.IsNotExist(err) && model.DataDir != "" {
+		avatarPath = filepath.Join(model.BaseDir, partner.AvatarsDir, name)
+	}
 	if _, err := os.Stat(avatarPath); os.IsNotExist(err) {
-		avatarPath = fmt.Sprintf("%s/0.png", partner.AvatarsDir)
+		avatarPath = filepath.Join(model.BaseDir, partner.AvatarsDir, "0.png")
 	}
 
 	http.ServeFile(w, r, avatarPath)

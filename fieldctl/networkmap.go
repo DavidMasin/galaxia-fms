@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"sort"
@@ -63,6 +64,8 @@ type MapPort struct {
 	VlanName string `json:"vlanName"`
 	Trunk    bool   `json:"trunk"`
 	Reach    string `json:"reach"`
+	// One of the internet's two cables: what the switch hears there is the venue's, and is left off the map.
+	Venue bool `json:"venue"`
 	// Its rule, if any.
 	Rule  *PortAccess `json:"rule"`
 	Nodes []string    `json:"nodes"`
@@ -71,7 +74,7 @@ type MapPort struct {
 // MapNode is one thing on the map.
 type MapNode struct {
 	Id string `json:"id"`
-	// fms, switch, radio, robot, ds, device, phone, router, computer.
+	// fms, switch, radio, robot, ds, device, phone, router, camera (a computer with field cameras), computer.
 	Kind     string `json:"kind"`
 	Name     string `json:"name"`
 	Detail   string `json:"detail"`
@@ -90,6 +93,9 @@ type MapNode struct {
 	// Its own rule (by MAC), and what it may do once its port's rule is added in.
 	Rule      *Access `json:"rule"`
 	Effective Access  `json:"effective"`
+	// The field cameras plugged into it, and whether it collects all cameras' pictures.
+	Cameras         []string `json:"cameras,omitempty"`
+	CollectsCameras bool     `json:"collectsCameras,omitempty"`
 	// Its rules need an address the app does not know yet.
 	NoAddress bool `json:"noAddress,omitempty"`
 	// Whether the field is reaching it, and how that is going, for what the field keeps trying to reach.
@@ -100,7 +106,7 @@ type MapNode struct {
 type Flow struct {
 	From string `json:"from"`
 	To   string `json:"to"`
-	// control (driver station and FMS), drive (driver station and robot), device, web, config (FMS and radio).
+	// control (driver station and FMS), drive (driver station and robot), device, web, config (FMS and radio), camera.
 	Kind   string   `json:"kind"`
 	Label  string   `json:"label"`
 	Active bool     `json:"active"`
@@ -258,12 +264,24 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 			portCount = max(portCount, port.Port)
 		}
 	}
+	// What is behind the internet's two cables (the venue's network, and the Wi-Fi router's WAN side) is not on the
+	// field: a school's switch port alone can hear a hundred of the school's computers.
+	venuePort := func(number int) bool {
+		return containsInt(profile.Internet.ports(), number) && profile.roleOfPort(number) == ""
+	}
+	venueMacs := map[string]bool{}
 	var router *MapNode
 	routerIp := nonEmpty(profile.Internet.Router, DefaultInternetRouter)
 	for number := 1; number <= portCount; number++ {
 		port, known := seen[number]
 		role := profile.roleOfPort(number)
 		if !known || role == "ap" || role == "fms" {
+			continue
+		}
+		if venuePort(number) {
+			for _, entry := range port.Macs {
+				venueMacs[entry.Mac] = true
+			}
 			continue
 		}
 		for _, entry := range port.Macs {
@@ -293,7 +311,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	// Computers this computer has talked to that the switch did not place (a switch set up by hand cannot say), on
 	// the field network only: the ARP table also holds whatever else this computer is connected to.
 	for _, neighbor := range in.neighbors {
-		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
+		if nodes["mac:"+neighbor.Mac] != nil || own[neighbor.Mac] || venueMacs[neighbor.Mac] || neighbor.Ip == profile.Switch.Address ||
 			(nodes["radio"] != nil && neighbor.Ip == nodes["radio"].Ip) || !onNets(in.fieldNets, neighbor.Ip) {
 			continue
 		}
@@ -396,6 +414,58 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		}
 	}
 
+	// The cameras: the computers they are plugged into, and the one that collects their pictures.
+	type cameraFlow struct {
+		from, to string
+		live     bool
+	}
+	var cameraFlows []cameraFlow
+	if in.clients != nil {
+		at := func(address string) *MapNode {
+			if address == "" || isLoopbackText(address) {
+				return nodes["fms"]
+			}
+			node := nodeAt(address)
+			if node == nil {
+				node = add(&MapNode{Id: "ip:" + address, Kind: "computer", Ip: address})
+				byIp[address] = node
+			}
+			return node
+		}
+		for _, receiver := range in.clients.Cameras.Receivers {
+			collector := at(receiver.Address)
+			collector.CollectsCameras = true
+			collector.Online = collector.Online || receiver.Live
+			index := map[string]int{}
+			for _, camera := range receiver.Cameras {
+				if camera.From == "" {
+					continue
+				}
+				// A camera on the collecting computer itself comes from its own loopback address.
+				node := collector
+				if !isLoopbackText(camera.From) {
+					node = at(camera.From)
+				}
+				node.Cameras = append(node.Cameras, nonEmpty(camera.Label, camera.Name))
+				if camera.Live && receiver.Live {
+					node.Online = true
+				}
+				if node.Kind == "computer" && node != collector {
+					node.Kind = "camera"
+				}
+				if node == collector {
+					continue
+				}
+				if known, ok := index[node.Id]; ok {
+					cameraFlows[known].live = cameraFlows[known].live || camera.Live && receiver.Live
+					continue
+				}
+				index[node.Id] = len(cameraFlows)
+				cameraFlows = append(cameraFlows, cameraFlow{node.Id, collector.Id, camera.Live && receiver.Live})
+			}
+		}
+	}
+
 	// Robots, from the stations' health; in a mode for one team, that team's robot.
 	for _, station := range in.health {
 		if station.Team == 0 {
@@ -466,6 +536,8 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		node.Effective.Name = node.Name
 		if node.Name == "" {
 			switch {
+			case node.Kind == "camera":
+				node.Name = "Camera " + strings.Join(node.Cameras, ", ")
 			case node.Vendor != "" && !strings.HasPrefix(node.Vendor, "private"):
 				node.Name = node.Vendor
 			case node.Kind == "phone" || strings.HasPrefix(node.Vendor, "private"):
@@ -487,7 +559,7 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 	// Ports.
 	for number := 1; number <= portCount; number++ {
 		role := profile.roleOfPort(number)
-		port := MapPort{Port: number, Role: role, Label: roleLabel(role), Enabled: true}
+		port := MapPort{Port: number, Role: role, Label: roleLabel(role), Enabled: true, Venue: venuePort(number)}
 		if switchPort, known := seen[number]; known {
 			port.Known, port.Up, port.Enabled, port.Speed = true, switchPort.Up, switchPort.Enabled, switchPort.Speed
 		}
@@ -600,6 +672,9 @@ func buildNetworkMap(in networkInputs) *NetworkMap {
 		if node.Page != "" && node.Kind != "fms" {
 			flow(id, "fms", "web", "Galaxia in a browser: "+node.Page, node.Online)
 		}
+	}
+	for _, cameras := range cameraFlows {
+		flow(cameras.from, cameras.to, "camera", "Field cameras: live video", cameras.live)
 	}
 	if nodes["radio"] != nil && in.fmsRunning && mode != nil && mode.Radio.TeamAccessPoint == nil {
 		flow("fms", "radio", "config", "FMS and field radio: each match's team networks", true)
@@ -817,7 +892,10 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 	controller.mutex.Lock()
 	controller.network.current = networkMap
 	controller.network.fieldApp = fieldApp
-	push := running && (string(encoded) != controller.network.pushed || time.Since(controller.network.pushedAt) > time.Minute)
+	// Galaxia keeps the rules in memory, so one that has started again has none until they are sent.
+	forgotten := clients != nil && clients.AccessSet != nil && !*clients.AccessSet
+	push := running && (forgotten || string(encoded) != controller.network.pushed ||
+		time.Since(controller.network.pushedAt) > time.Minute)
 	controller.mutex.Unlock()
 	if push {
 		if err := controller.Hardware.SetFmsAccess(ctx, grants); err != nil {
@@ -855,6 +933,10 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 // ApplyNetwork sends the rules to the switch, by setting its mode's VLANs again, in the background.
 func (controller *Controller) ApplyNetwork(reason string) error {
 	controller.mutex.Lock()
+	if controller.held {
+		controller.mutex.Unlock()
+		return errHeld
+	}
 	if controller.network.apply.Running {
 		controller.mutex.Unlock()
 		return ErrBusy
@@ -911,6 +993,7 @@ func (controller *Controller) ApplyNetwork(reason string) error {
 		}
 		controller.network.inspected = time.Time{}
 		controller.mutex.Unlock()
+		controller.lookAgain()
 		controller.RefreshNetwork(context.Background())
 	}()
 	return nil
@@ -927,6 +1010,7 @@ func (controller *Controller) ConfirmNetworkByHand() {
 	controller.network.apply.Manual = false
 	_ = os.WriteFile(controller.statePath+".network", []byte(controller.network.applied), 0o600)
 	controller.mutex.Unlock()
+	controller.lookAgain()
 }
 
 // watchNetwork keeps the map fresh while the Network tab is open, and while any rule needs addresses kept up to
@@ -941,8 +1025,15 @@ func (controller *Controller) watchNetwork(ctx context.Context) {
 		controller.mutex.Lock()
 		wanted := time.Since(controller.network.wanted) < time.Minute
 		controller.mutex.Unlock()
+		ended := controller.Profile.endRules(time.Now())
+		if ended {
+			if err := controller.Profile.Save(); err != nil {
+				log.Printf("Failed to save that a device's rule is over: %v", err)
+			}
+		}
 		rules := controller.Profile.NetworkRules()
-		if wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || controller.Profile.ShareSettings().On {
+		if ended || wanted || len(rules.Ports) > 0 || len(rules.Devices) > 0 || len(rules.Guards) > 0 ||
+			controller.Profile.ShareSettings().On {
 			controller.RefreshNetwork(ctx)
 		}
 	}

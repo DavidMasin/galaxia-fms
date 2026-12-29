@@ -7,6 +7,7 @@ package field
 import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,8 +18,8 @@ const (
 	MaxQueueEntries = 60
 	// MaxQueueNoteLength is how long a note on an entry may be, in characters.
 	MaxQueueNoteLength = 40
-	// maxTeamNumber is the largest team number the queue accepts.
-	maxTeamNumber = 99999
+	// MaxTeamNumber is the largest team number there can be.
+	MaxTeamNumber = 99999
 )
 
 // QueueEntries returns the queue in the order it will be played.
@@ -28,7 +29,7 @@ func (arena *Arena) QueueEntries() ([]model.QueueEntry, error) {
 
 // JoinQueue puts a team at the back of the queue. A team can be in the queue once.
 func (arena *Arena) JoinQueue(teamId int, note string) (*model.QueueEntry, error) {
-	if teamId < 1 || teamId > maxTeamNumber {
+	if teamId < 1 || teamId > MaxTeamNumber {
 		return nil, fmt.Errorf("%d is not a team number", teamId)
 	}
 	note = strings.Join(strings.Fields(note), " ")
@@ -52,7 +53,81 @@ func (arena *Arena) JoinQueue(teamId int, note string) (*model.QueueEntry, error
 		return nil, err
 	}
 	arena.PracticeQueueNotifier.Notify()
+	if len(entries)+1 == arena.QueueTeamCount() {
+		// Only the team that completes a match loads it, so that an operator who went back to the test match while
+		// more teams were waiting keeps it.
+		arena.loadQueueMatchOnIdleField()
+	}
 	return entry, nil
+}
+
+// SetQueueOptions stores how the queue makes its matches.
+func (arena *Arena) SetQueueOptions(autoLoad bool, teamCount int, rejoin bool) error {
+	size := arena.QueueMatchSize()
+	if teamCount < 1 || teamCount >= size {
+		teamCount = 0
+	}
+	settings := arena.EventSettings
+	settings.QueueAutoLoad, settings.QueueAutoTeams, settings.QueueRejoin = autoLoad, teamCount, rejoin
+	if err := arena.Database.UpdateEventSettings(settings); err != nil {
+		return err
+	}
+	arena.PracticeQueueNotifier.Notify()
+	if autoLoad {
+		arena.loadQueueMatchOnIdleField()
+	}
+	return nil
+}
+
+// QueueTeamCount is how many teams the queue takes for a match.
+func (arena *Arena) QueueTeamCount() int {
+	size := arena.QueueMatchSize()
+	if count := arena.EventSettings.QueueAutoTeams; count > 0 && count < size {
+		return count
+	}
+	return size
+}
+
+// loadQueueMatchOnIdleField loads a match from the queue when the field stands empty and enough teams for a whole
+// match have come, if the queue is to do so by itself. It never starts one.
+func (arena *Arena) loadQueueMatchOnIdleField() {
+	if arena.MatchState != PreMatch || arena.CurrentMatch.Type != model.Test ||
+		matchTeams(arena.CurrentMatch) != [6]int{} {
+		return
+	}
+	entries, err := arena.QueueEntries()
+	if err != nil || len(entries) < arena.QueueTeamCount() {
+		return
+	}
+	if _, err = arena.loadMatchFromQueue(); err != nil {
+		log.Printf("Failed to load a match from the practice queue: %v", err)
+	}
+}
+
+// loadMatchFromQueue makes the next match from whoever is waiting and loads it, if the queue is to do so by itself.
+// It reports whether it did. Practice matches that are still to be played come before the queue.
+func (arena *Arena) loadMatchFromQueue() (bool, error) {
+	if !arena.EventSettings.QueueAutoLoad {
+		return false, nil
+	}
+	entries, err := arena.QueueEntries()
+	if err != nil || len(entries) == 0 {
+		return false, err
+	}
+	matches, err := arena.Database.GetMatchesByType(model.Practice, false)
+	if err != nil {
+		return false, err
+	}
+	for _, match := range matches {
+		if !match.IsComplete() {
+			return false, nil
+		}
+	}
+	match, err := arena.createQueueMatch(arena.QueueTeamCount(), arena.EventSettings.QueueRejoin)
+	if err != nil {
+		return false, err
+	}
+	return true, arena.LoadMatch(match)
 }
 
 // LeaveQueue takes an entry out of the queue.
@@ -105,6 +180,20 @@ func (arena *Arena) QueueMatchSize() int {
 // alliances: the first to the first alliance's first station, the second to the second alliance's, and so on. If
 // nothing but the test match is on the field, the new match is loaded.
 func (arena *Arena) MakeQueueMatch(teamCount int, rejoin bool) (*model.Match, error) {
+	match, err := arena.createQueueMatch(teamCount, rejoin)
+	if err != nil {
+		return match, err
+	}
+	if arena.CurrentMatch.Type == model.Test && arena.MatchState == PreMatch {
+		if err = arena.LoadMatch(match); err != nil {
+			return match, err
+		}
+	}
+	return match, nil
+}
+
+// createQueueMatch makes and stores a practice match from the first teams in the queue, without loading it.
+func (arena *Arena) createQueueMatch(teamCount int, rejoin bool) (*model.Match, error) {
 	stations := arena.queueStationOrder()
 	if len(stations) == 0 {
 		return nil, fmt.Errorf("the active game has no stations")
@@ -121,24 +210,10 @@ func (arena *Arena) MakeQueueMatch(teamCount int, rejoin bool) (*model.Match, er
 	}
 	teamCount = min(teamCount, len(entries))
 
-	practiceMatches, err := arena.Database.GetMatchesByType(model.Practice, true)
+	match, err := arena.newPracticeMatch()
 	if err != nil {
 		return nil, err
 	}
-	typeOrder := 1
-	if len(practiceMatches) > 0 {
-		typeOrder = practiceMatches[len(practiceMatches)-1].TypeOrder + 1
-	}
-	match := &model.Match{
-		Type:      model.Practice,
-		TypeOrder: typeOrder,
-		Time:      time.Now(),
-		ShortName: fmt.Sprintf("P%d", typeOrder),
-		LongName:  fmt.Sprintf("Practice %d", typeOrder),
-		Status:    model.MatchScheduled,
-	}
-	match.TbaMatchKey.CompLevel = "p"
-	match.TbaMatchKey.MatchNumber = typeOrder
 	for i := 0; i < teamCount; i++ {
 		setMatchTeam(match, stations[i], entries[i].TeamId)
 	}
@@ -157,16 +232,7 @@ func (arena *Arena) MakeQueueMatch(teamCount int, rejoin bool) (*model.Match, er
 		}
 		arena.PracticeQueueNotifier.Notify()
 	}
-	if err != nil {
-		return match, err
-	}
-
-	if arena.CurrentMatch.Type == model.Test && arena.MatchState == PreMatch {
-		if err = arena.LoadMatch(match); err != nil {
-			return match, err
-		}
-	}
-	return match, nil
+	return match, err
 }
 
 // queueStationOrder returns the stations of the active game in the order queued teams fill them: the first station of
@@ -239,5 +305,5 @@ func (arena *Arena) generatePracticeQueueMessage() any {
 	if err != nil || entries == nil {
 		entries = []model.QueueEntry{}
 	}
-	return &practiceQueueMessage{Entries: entries, MatchSize: arena.QueueMatchSize()}
+	return &practiceQueueMessage{Entries: entries, MatchSize: arena.QueueTeamCount()}
 }

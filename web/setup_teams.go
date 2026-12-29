@@ -20,9 +20,6 @@ import (
 
 const wpaKeyLength = 8
 
-// Global var to hold the team download progress percentage.
-var progressPercentage float64 = 5
-
 // Shows the team list.
 func (web *Web) teamsGetHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userIsAdmin(w, r) {
@@ -32,7 +29,7 @@ func (web *Web) teamsGetHandler(w http.ResponseWriter, r *http.Request) {
 	web.renderTeams(w, r, false)
 }
 
-// Adds teams to the team list.
+// Adds teams to the team list. Their names follow when The Blue Alliance answers; see team_info.go.
 func (web *Web) teamsPostHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userIsAdmin(w, r) {
 		return
@@ -46,34 +43,45 @@ func (web *Web) teamsPostHandler(w http.ResponseWriter, r *http.Request) {
 	var teamNumbers []int
 	for _, teamNumberString := range strings.Split(r.PostFormValue("teamNumbers"), "\r\n") {
 		teamNumber, err := strconv.Atoi(teamNumberString)
-		if err == nil {
+		if err == nil && teamNumber > 0 {
 			teamNumbers = append(teamNumbers, teamNumber)
 		}
 	}
 
-	progressPercentage = 5
-	progressIncrement := 95.0 / float64(len(teamNumbers))
-	for _, teamNumber := range teamNumbers {
-		team := model.Team{Id: teamNumber}
-		if web.arena.EventSettings.TbaDownloadEnabled {
-			if err := web.populateOfficialTeamInfo(&team); err != nil {
-				handleWebErr(w, err)
-				return
-			}
-		}
-		if err := web.arena.Database.CreateTeam(&team); err != nil {
-			handleWebErr(w, err)
-			return
-		}
-
-		progressPercentage += progressIncrement
+	// Each team is a write to the disk, so a long list is stored without the arena's lock.
+	var err error
+	database := web.arena.Database
+	web.arena.Unlocked(func() {
+		err = createMissingTeams(database, teamNumbers)
+	})
+	if err != nil {
+		handleWebErr(w, err)
+		return
 	}
-	progressPercentage = 100
+	web.fetchTeamInfoLater(teamNumbers...)
 
 	http.Redirect(w, r, "/setup/teams", 303)
 }
 
-// Re-downloads the data for all teams from TBA and overwrites any local edits.
+// createMissingTeams adds the teams with only their numbers, leaving alone those that are in the list already.
+func createMissingTeams(database *model.Database, teamNumbers []int) error {
+	for _, teamNumber := range teamNumbers {
+		team, err := database.GetTeamById(teamNumber)
+		if err != nil {
+			return err
+		}
+		if team != nil {
+			continue
+		}
+		if err = database.CreateTeam(&model.Team{Id: teamNumber}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Downloads the data for all teams from TBA again, over any local edits. The answer does not wait for it: the page says
+// how far it is, and when TBA cannot be reached.
 func (web *Web) teamsRefreshHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userIsAdmin(w, r) {
 		return
@@ -85,24 +93,12 @@ func (web *Web) teamsRefreshHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	progInc := 95.00 / float64(len(teams))
-
+	var teamIds []int
 	for _, team := range teams {
-		if err = web.populateOfficialTeamInfo(&team); err != nil {
-			handleWebErr(w, err)
-			return
-		}
-		if err = web.arena.Database.UpdateTeam(&team); err != nil {
-			handleWebErr(w, err)
-			return
-		}
-
-		progressPercentage += progInc
+		teamIds = append(teamIds, team.Id)
 	}
-
-	progressPercentage = 100
+	web.refreshTeamInfoLater(teamIds...)
 	http.Redirect(w, r, "/setup/teams", 303)
-	progressPercentage = 5
 }
 
 // Clears the team list.
@@ -191,6 +187,7 @@ func (web *Web) teamEditPostHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	team.HasConnected = r.PostFormValue("hasConnected") == "on"
+	delete(web.teamInfo.overwrite, team.Id) // What was just typed is newer than a refresh still under way.
 	err = web.arena.Database.UpdateTeam(team)
 	if err != nil {
 		handleWebErr(w, err)
@@ -257,15 +254,6 @@ func (web *Web) teamsGenerateWpaKeysHandler(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, "/setup/teams", 303)
 }
 
-// Returns the current TBA team data download progress.
-func (web *Web) teamsUpdateProgressBarHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain")
-	if _, err := w.Write([]byte(fmt.Sprintf("%.0f", progressPercentage))); err != nil {
-		handleWebErr(w, err)
-		return
-	}
-}
-
 func (web *Web) renderTeams(w http.ResponseWriter, r *http.Request, showErrorMessage bool) {
 	teams, err := web.arena.Database.GetAllTeams()
 	if err != nil {
@@ -282,7 +270,11 @@ func (web *Web) renderTeams(w http.ResponseWriter, r *http.Request, showErrorMes
 		*model.EventSettings
 		Teams            []model.Team
 		ShowErrorMessage bool
-	}{web.arena.EventSettings, teams, showErrorMessage}
+		TeamInfoPending  int
+		TeamInfoError    string
+	}{
+		web.arena.EventSettings, teams, showErrorMessage, len(web.teamInfo.pending), web.teamInfo.lastError,
+	}
 	err = template.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -299,14 +291,8 @@ func (web *Web) canModifyTeamList() bool {
 	return true
 }
 
-// Fills in the data for the given team number from The Blue Alliance. The team is the caller's own copy; the arena
-// is not held up while The Blue Alliance answers.
-func (web *Web) populateOfficialTeamInfo(team *model.Team) error {
-	return web.withTba(func(client *partner.TbaClient, database *model.Database) error {
-		return downloadOfficialTeamInfo(client, team)
-	})
-}
-
+// downloadOfficialTeamInfo fills in what The Blue Alliance knows of the team, which is the caller's own copy. It is
+// called without the arena's lock.
 func downloadOfficialTeamInfo(client *partner.TbaClient, team *model.Team) error {
 	tbaTeam, err := client.GetTeam(team.Id)
 	if err != nil {

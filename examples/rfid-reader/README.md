@@ -4,6 +4,8 @@ An MFRC522 reader that sends a text for each tag held to it. The FMS sets an enu
 be one of the element's option ids, so the sketch keeps a small table from tag UIDs to option ids. For example: a
 tag on each game piece type, read where pieces are scored; or a tag on each robot, read at a docking bay.
 
+Without programming: the ready-made device "Tag reader" in [field-devices/kits](../../field-devices/kits/).
+
 ## Parts
 
 | Part | Notes |

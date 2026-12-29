@@ -10,12 +10,15 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,6 +49,17 @@ type app struct {
 	// both can hold at once (that address keeps the panel from reaching Galaxia), so the page shows both.
 	message  string
 	conflict string
+	// When the field app last answered, for the update's question whether a match may be running.
+	lastFound time.Time
+	// Where Galaxia is, as the field app last said; see mayChangeAddress.
+	lastFms string
+	updater *update.Updater
+	version string // The installed version, or "".
+	key     stationKey
+	reach   robotReach
+	// Whether everything is ready to drive, and what the robot answered last; see check.go.
+	ready readiness
+	robot robotProbe
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -64,11 +78,13 @@ type arrangement struct {
 }
 
 func newApp(settings *settings, port int) *app {
-	return &app{
+	a := &app{
 		settings: settings, port: port, panel: dsctl.NewStopPanel(settings.DeviceId, settings.Token),
 		client: &http.Client{Timeout: 4 * time.Second}, discovered: map[string]fieldctl.Beacon{},
 		heard: map[string]time.Time{},
 	}
+	a.reach.prepare()
+	return a
 }
 
 func (a *app) run(ctx context.Context) {
@@ -84,6 +100,9 @@ func (a *app) run(ctx context.Context) {
 		})
 	}()
 	go a.panel.Run(ctx, a.joinField)
+	go a.runKey(ctx)
+	go a.runReach(ctx)
+	go a.checkLoop(ctx)
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -220,6 +239,14 @@ func localNetworks() []*net.IPNet {
 	return networks
 }
 
+// refusal is the field app's answer when it does not do what it was asked.
+type refusal struct {
+	status  int
+	message string
+}
+
+func (refused *refusal) Error() string { return refused.message }
+
 func (a *app) fieldRequest(ctx context.Context, method, path string, body any, result any) error {
 	return a.fieldRequestAt(ctx, a.fieldAddress(), method, path, body, result)
 }
@@ -228,21 +255,24 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 	if address == "" {
 		return errNoField
 	}
-	var reader io.Reader
+	var sent []byte
 	if body != nil {
-		data, _ := json.Marshal(body)
-		reader = bytes.NewReader(data)
+		sent, _ = json.Marshal(body)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, "http://"+address+path, reader)
+	request, err := http.NewRequestWithContext(ctx, method, "http://"+address+path, bytes.NewReader(sent))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
+	update.Announce(request, a.version, a.settings.DeviceId)
 	a.mutex.Lock() // the key can be changed from the page while the field is polled
 	key := a.settings.FieldKey
 	a.mutex.Unlock()
 	if key != "" {
 		request.Header.Set("X-Field-Key", key)
+	}
+	if method != http.MethodGet {
+		a.sign(request, address, path, sent)
 	}
 	response, err := a.client.Do(request)
 	if err != nil {
@@ -255,7 +285,7 @@ func (a *app) fieldRequestAt(ctx context.Context, address, method, path string, 
 			Error string `json:"error"`
 		}
 		_ = json.Unmarshal(data, &problem)
-		return fmt.Errorf("%s", nonEmpty(problem.Error, response.Status))
+		return &refusal{response.StatusCode, nonEmpty(problem.Error, response.Status)}
 	}
 	if result != nil {
 		if err := json.Unmarshal(data, result); err != nil {
@@ -279,6 +309,7 @@ func (a *app) pollField(ctx context.Context) {
 		}
 		state = &fieldctl.FieldState{}
 		if err = a.fieldRequestAt(ctx, candidate, http.MethodGet, "/api/state", nil, state); err == nil {
+			completeOlderState(state)
 			address = candidate
 			break
 		}
@@ -291,8 +322,12 @@ func (a *app) pollField(ctx context.Context) {
 		}
 	}
 	a.mutex.Lock()
-	if err == nil && a.settings.Field == "" {
-		a.answered = address
+	if err == nil {
+		a.lastFound = time.Now()
+		a.lastFms = nonEmpty(state.Fms.DriverStationUrl, a.lastFms)
+		if a.settings.Field == "" {
+			a.answered = address
+		}
 	}
 	a.mutex.Unlock()
 	view := fieldView{Address: address, Found: err == nil}
@@ -318,6 +353,17 @@ func (a *app) pollField(ctx context.Context) {
 	}
 	a.mutex.Unlock()
 	a.panel.SetFms(fmsUrl)
+}
+
+// completeOlderState fills in what a field app up to version 1.1.3 does not say: which of its modes run the FMS. Without
+// it the stops would go to the space bar during matches.
+func completeOlderState(state *fieldctl.FieldState) {
+	if slices.ContainsFunc(state.Modes, func(mode fieldctl.ModeView) bool { return mode.UsesFms }) {
+		return
+	}
+	for i, mode := range state.Modes {
+		state.Modes[i].UsesFms = mode.Id == "fms" || mode.Id == "fms-ds"
+	}
 }
 
 // stopsThroughFms is the FMS address the stop panel sends its stops to, or "" for the Driver Station's space bar.
@@ -612,6 +658,9 @@ type appState struct {
 	Message   string                 `json:"message"`
 	Supported bool                   `json:"supported"`
 	Fields    []fieldctl.Beacon      `json:"fields"`
+	Key       keyView                `json:"key"`
+	Reach     reachView              `json:"reach"`
+	Ready     readiness              `json:"ready"`
 }
 
 type programView struct {
@@ -639,7 +688,8 @@ func (a *app) state() appState {
 	return appState{
 		Settings: a.settings, Monitors: monitors, Chosen: chosen.Id, Preview: dsctl.ComputeLayout(chosen, options),
 		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: strings.TrimSpace(a.conflict + " " + a.message),
-		Supported: dsctl.Supported, Fields: fields,
+		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(), Reach: a.reachState(),
+		Ready: a.ready,
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},
 			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
@@ -653,6 +703,8 @@ func (a *app) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
+	a.reachRoutes(mux)
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
 	})
@@ -672,12 +724,31 @@ func (a *app) routes() http.Handler {
 		}
 		http.Redirect(w, r, target, http.StatusFound)
 	})
+	// Galaxia's practice page. It asks for a sign-in itself where the field has accounts.
+	mux.HandleFunc("GET /practice", func(w http.ResponseWriter, r *http.Request) {
+		a.mutex.Lock()
+		fms := a.lastFms
+		a.mutex.Unlock()
+		if fms == "" {
+			writeError(w, http.StatusServiceUnavailable, "Galaxia is not found yet")
+			return
+		}
+		http.Redirect(w, r, strings.TrimRight(fms, "/")+"/practice", http.StatusFound)
+	})
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()
 		field := a.field
-		station := a.settings.Station
+		station, ready := a.settings.Station, a.ready
 		a.mutex.Unlock()
-		writeJson(w, http.StatusOK, map[string]any{"panel": a.panel.State(), "station": station, "field": field})
+		writeJson(w, http.StatusOK, map[string]any{"panel": a.panel.State(), "station": station, "field": field,
+			"ready": ready})
+	})
+	mux.HandleFunc("POST /api/checks/fix/{fix}", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.fixCheck(r.Context(), r.PathValue("fix")); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var update settings
@@ -694,6 +765,7 @@ func (a *app) routes() http.Handler {
 		a.mutex.Lock()
 		stationChanged := update.Station != a.settings.Station
 		a.settings.Monitor, a.settings.Station = update.Monitor, update.Station
+		a.settings.StationUnchosen = update.StationUnchosen
 		a.settings.Field = normalizeFieldAddress(update.Field)
 		a.settings.DriverStation, a.settings.Elastic = update.DriverStation, update.Elastic
 		a.settings.PanelWidth = update.PanelWidth
@@ -771,12 +843,15 @@ func (a *app) routes() http.Handler {
 		var body any
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
 		var result any
-		if err := a.fieldRequest(r.Context(), http.MethodPost, "/api/"+action, body, &result); err != nil {
+		if err := a.changeField(r.Context(), "/api/"+action, body, &result); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		writeJson(w, http.StatusOK, result)
 	})
+	if a.updater != nil {
+		a.updater.Register(mux, func(handler http.HandlerFunc) http.HandlerFunc { return handler })
+	}
 	return localOnly(mux)
 }
 

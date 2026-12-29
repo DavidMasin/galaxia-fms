@@ -12,13 +12,19 @@ import (
 	"time"
 )
 
-//go:embed install.sh firstboot.sh galaxia-systemcore.conf README.md sbin systemd
+//go:embed install.sh firstboot.sh galaxia-systemcore.conf ca-certificates.crt README.md sbin systemd
 var files embed.FS
 
 // FirstBoot is the script that installs the kit when a prepared card starts for the first time.
 func FirstBoot() []byte {
 	script, _ := files.ReadFile("firstboot.sh")
 	return unixLines(script)
+}
+
+// File is one file of the kit, such as sbin/galaxia-sc-access, for the field app to put on a robot.
+func File(name string) ([]byte, error) {
+	content, err := files.ReadFile(name)
+	return unixLines(content), err
 }
 
 // Archive packs the kit as a .tar.gz laid out the way install.sh expects, with agent, the voltage program built

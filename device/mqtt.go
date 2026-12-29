@@ -473,6 +473,9 @@ func (box *outbox) put(message outMessage) {
 	} else if message.coalesce || len(box.entries) < outboxLimit {
 		if message.coalesce {
 			box.index[message.topic] = len(box.entries)
+		} else {
+			// What comes after it must not take the place of what came before it: off, on, off would end with on.
+			delete(box.index, message.topic)
 		}
 		box.entries = append(box.entries, message)
 	}

@@ -1,0 +1,15 @@
+title: Load the next match after posting the score
+group: After the match
+description: Some time after a person posts the score, loads the next match. It is refused while a match waits to be committed, and it never starts one.
+fields:
+  - { id: seconds, kind: number, label: Seconds after posting, default: 20, min: 1, max: 600 }
+config:
+automations:
+  - id: next-match
+    name: Load the next match
+    every_game: true
+    when: { event: score.posted }
+    again: restart
+    steps:
+      - { wait: true, for: {{.seconds}} }
+      - { field: next_match }

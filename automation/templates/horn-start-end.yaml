@@ -1,0 +1,16 @@
+title: Horn or light at the start and end of the match
+group: Lights and sounds
+description: Turns an output on for a moment when the match starts, and again when it ends.
+fields:
+  - { id: output, kind: output, label: "Horn, lamp or relay", types: [digital, relay, pwm] }
+  - { id: seconds, kind: number, label: How many seconds, default: 1.5, min: 0.1, max: 60 }
+config:
+automations:
+  - id: signal-start
+    name: "{{name .output}}: start of the match"
+    when: { event: match.start }
+    steps: [{ output: "{{.output}}", level: "1", for: {{.seconds}} }]
+  - id: signal-end
+    name: "{{name .output}}: end of the match"
+    when: { event: match.end }
+    steps: [{ output: "{{.output}}", level: "1", for: {{.seconds}} }]

@@ -268,10 +268,8 @@ func (limiter *logLimiter) due(teamId int, now time.Time) bool {
 
 // Sends a control packet to the Driver Station and checks for timeout conditions.
 func (dsConn *DriverStationConnection) update(arena *Arena, gameData string) error {
+	// A packet that could not be sent (the field's network is gone) must not keep the links looking alive.
 	err := dsConn.sendControlPacket(arena, gameData)
-	if err != nil {
-		return err
-	}
 
 	if time.Since(dsConn.lastPacketTime).Seconds() > driverStationUdpLinkTimeoutSec {
 		dsConn.DsLinked = false
@@ -282,7 +280,7 @@ func (dsConn *DriverStationConnection) update(arena *Arena, gameData string) err
 	}
 	dsConn.SecondsSinceLastRobotLink = time.Since(dsConn.lastRobotLinkedTime).Seconds()
 
-	return nil
+	return err
 }
 
 func (dsConn *DriverStationConnection) close() {
@@ -877,9 +875,15 @@ func (dsConn *DriverStationConnection) sendGameDataPacketTcp(gameData string) er
 // SetDriverStationsInControl turns driver station control on or off and saves it. On, every driver station is turned
 // away and those connected now are dropped, so each one enables its own robot while the field's network, access
 // point and switch stay as they are for matches. The caller holds the arena's lock.
+//
+// Off is refused while a match runs, too: a run of driver practice may have started as a mere clock, without a check of
+// any robot, and a driver station that then connects would have its robot enabled with nobody pressing anything.
 func (arena *Arena) SetDriverStationsInControl(on bool) error {
 	if arena.MatchState != PreMatch && arena.MatchState != PostMatch && on {
 		return errors.New("a match is running: wait for it to end")
+	}
+	if !on && arena.EventSettings.DriverStationsInControl && (arena.MatchState == Countdown || arena.MatchState == InMatch) {
+		return errors.New("a match or a clock is running: stop it first")
 	}
 	settings := *arena.EventSettings
 	settings.DriverStationsInControl = on

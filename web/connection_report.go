@@ -15,6 +15,10 @@ import (
 
 // connectionReport analyses one log file's rows.
 func connectionReport(log MatchLog) *diag.ConnectionReport {
+	return diag.AnalyzeConnection(diagSamples(log))
+}
+
+func diagSamples(log MatchLog) []diag.Sample {
 	samples := make([]diag.Sample, 0, len(log.Rows))
 	for _, row := range log.Rows {
 		samples = append(samples, diag.Sample{
@@ -25,7 +29,7 @@ func connectionReport(log MatchLog) *diag.ConnectionReport {
 			SignalNoiseRatio: row.SignalNoiseRatio,
 		})
 	}
-	return diag.AnalyzeConnection(samples)
+	return samples
 }
 
 // apiConnectionReportHandler returns the connection report for every logged play of one station in one match.
@@ -61,7 +65,7 @@ func (web *Web) teamConnectionReportHandler(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "The team number must be a positive number.", http.StatusBadRequest)
 		return
 	}
-	files, err := filepath.Glob(filepath.Join(".", "static", "logs", "*_*_Match_*_"+strconv.Itoa(team)+".csv"))
+	files, err := filepath.Glob(filepath.Join(matchLogsDir(), "*_*_Match_*_"+strconv.Itoa(team)+".csv"))
 	if err != nil {
 		handleWebErr(w, err)
 		return

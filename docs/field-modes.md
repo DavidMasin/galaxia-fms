@@ -7,7 +7,8 @@ Two small Windows programs sit beside Galaxia FMS:
 | `galaxia-field.exe` | the FMS computer | Switches the whole field between **FMS mode** and **normal mode** with one press: the radio's firmware, the switch's VLANs, this computer's address and Galaxia FMS itself. Adds field automation. Answers the driver station app. |
 | `galaxia-ds.exe` | the driver station computer | Gives one screen (you choose which) to the Driver Station, Elastic and a stop panel with E-stop and A-stop, and keeps them there. Shows the field's mode and can switch it. |
 
-Both keep their settings in a YAML file beside the program.
+Both keep their settings in a YAML file: beside the program, or in the data folder when they were installed with the
+setup program, which also starts them with Windows and gives them an Update button ([installing.md](installing.md)).
 
 ### Windows of their own
 
@@ -27,6 +28,7 @@ still served as before, so tablets, phones, the audience display and other compu
   mode as before, and Galaxia FMS opens no window.
 - The icons, names and versions in the .exe files come from `rsrc_windows_amd64.syso` files that
   `tools/winres` writes (`cd tools/winres && go run .`); the release workflow runs it so the version is current.
+  The icons themselves are drawn by `tools/brand/make_logos.py`.
 
 ## Building them
 
@@ -40,6 +42,9 @@ go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds
 
 Put `galaxia-field.exe` in the same folder as `galaxia-fms.exe` on the FMS computer. `galaxia-ds.exe` can live
 anywhere on the driver station computer.
+
+Start `galaxia-field.exe` only on the FMS computer, also when its folder is shared. Opened over the network from another
+computer, it would be a second field app for the same field, so it asks first; answer No.
 
 ## The modes
 
@@ -107,6 +112,33 @@ work with this access point:
 
 A network where every port reaches every other port is normal mode: the ordinary radio firmware, one team's robot.
 
+## When something is wrong
+
+The top of the field app's Field tab says what is wrong now, what to do first, and has a button where the app can do it:
+
+- **This computer:** the field cable is out, the network adapter has another name (a USB adapter in another port), or it
+  does not have its field address.
+- **The switch:** it answers at another address than Setup says, its ports are set for another mode than the radio is in,
+  or it does not answer. Ports are compared on a ProCurve 1700.
+- **The field radio:** off or unplugged (from its switch port), starting, silent, on firmware of no mode, or in normal mode
+  set for another team or key than the Radio tab has. A missing key for the robot's Wi-Fi is
+  listed too, since normal mode cannot be set without it.
+- **Galaxia:** not running in a mode that needs it, not set up for this radio, or not letting the app in.
+- **Around the field:** the firewall, the field Wi-Fi router, the internet, and a second Galaxia Field running on another
+  computer.
+
+One fault often hides everything behind it, so what only follows from another problem is not listed. Robots and driver
+stations that have not connected yet are listed apart, under what the field waits for. The number on the Field tab counts
+what is to be put right.
+
+A cable that goes to a home's or a school's network is not taken for the field's: the app says which network it is on,
+and the first-start guide does not choose it.
+
+The app only looks, every few seconds; the switch's VLANs every half minute, or every two minutes once they are right.
+A switch that does not answer is looked for less and less often, up to every five minutes. Nothing is changed until
+somebody presses a button, on the field computer. Setting the switch is held like a mode, and whatever could cut robots
+off is refused while a match runs or when Galaxia does not say whether one does. The code is `fieldctl/problems.go`.
+
 ## Switching
 
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
@@ -116,6 +148,8 @@ hold is there because a change flashes the radio. The app then runs these steps 
    it starts. Skipped when the address is already right.
 2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
    commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
+   Ports the field does not use are left alone where somebody put them in a VLAN of their own; see
+   [below](#ports-that-are-not-the-fields).
 3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
    not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
    [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
@@ -128,6 +162,20 @@ hold is there because a change flashes the radio. The app then runs these steps 
    commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
 7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
 8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
+
+### Ports that are not the field's
+
+A switch may carry more than the field, such as a school's internet on two ports in a VLAN of their own. On a ProCurve
+1700, whose whole port table the app sets, it reads every port first:
+
+- A port that the field does not use, in a VLAN that the app does not set up, stays there. **What changes?** and the
+  change's log say which: "Ports 22-23 are in VLAN 900, which Galaxia did not set up for them, and stay there." The same
+  goes for a spare port that somebody put in the internet's VLAN by hand.
+- A port that the field does need, in such a VLAN, stops the change before anything on the switch or the radio is
+  changed, and the app says which port it is and what to do. It never moves one by itself.
+- When the app cannot read the switch, the steps to do by hand name only the ports the field uses.
+
+The other switches are only ever sent the ports that the field uses. Try it with `-simulate -simulate-fault other-vlan`.
 
 A step that finds things already right is skipped, so running a mode again is a quick check. Moving between two
 modes with the same VLANs leaves the switch alone. **What changes?** on a mode shows the switch commands before
@@ -143,7 +191,7 @@ password), and the change waits for **Switch anyway**.
 
 **The admin password.** With one set in Galaxia, only the admin login can start a match: phones, tablets, scorers
 and referees cannot. The field app sets it through Galaxia and keeps the admin API token Galaxia makes for it, so it
-is not locked out. Add scorer and referee logins on Galaxia's Setup → Users and API Tokens.
+is not locked out. Add scorer and referee logins on Galaxia's Setup → Accounts.
 
 **The firewall.** "Open it" adds two inbound rules, named `Galaxia FMS (web, devices)` (TCP 8080, 8083, 1883, 8770,
 1750) and `Galaxia FMS (driver stations, beacon)` (UDP 1160, 8771).
@@ -358,9 +406,38 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
-The field app's API is open to the driver station app on the field network, as Galaxia's pages are. To limit it,
-set a field key on the field app's Setup and type the same key in the driver station app. Setup itself is only
-open on the FMS computer.
+- **Reach the robot too.** Puts Galaxia Join on this computer, which gives it its address on the robot's network by itself,
+  once it was let in ([joining.md](joining.md)).
+
+Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
+station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
+where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
+[access.md](access.md). Setup itself is only open on the FMS computer.
+
+### Ready to drive?
+
+The top of the page goes through everything between this computer and the robot, in the order it has to work: the
+network cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's
+computer, the robot code, and where the E-stop button goes. The first that is not right says what to do; the ones
+behind it wait. The stop panel shows the same next step under its buttons. On a first start the app asks for the
+station; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
+button offers that station.
+
+Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
+
+- **This is Blue 2:** the cable is in another station's port than the app is set to; the app, with its stops, moves there.
+- **Get the address by itself:** in an FMS mode a station's port gives the address, and a fixed one gets in its way. The
+  fixed address is kept in `galaxia-ds.yaml`.
+- **Put ... back:** puts that fixed address back in normal mode.
+- **Add an address for the robot:** in normal mode, adds a free address on the robot's network (10.TE.AM.x).
+
+The last three are refused while the field app says that a match is running, or answers without saying so. If the field
+app does not answer at all, they are refused as long as this computer reaches Galaxia, since its address then works.
+When neither answers they work, because a wrong address is often why. With several network cables in this computer, the
+app changes only the one that has an address of the field or of a team, and otherwise asks to take the others out.
+
+Nothing is changed without a press. An older field app does not say which team normal mode is for; the robot's address,
+computer and code are then not looked at.
 
 ### Live health beside the stops
 
@@ -375,8 +452,10 @@ radio. The field app reads them from Galaxia's `/setup/field/stations`, with its
 normal mode, when Galaxia is not running matches: pick a game (the built-in ones, or any in the `games` folder
 beside the app), and Start, Pause and Reset. The phases count down with their colours and Galaxia's sounds (from
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
-driver station and a TV agree; starting and stopping it needs the field key when the field has one. It does not
-enable robots: the Driver Station does.
+driver station and a TV agree; starting and stopping it from another computer takes the same as changing the mode
+(see [access.md](access.md)). It does not
+enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
+the timer.
 
 ## Wireless field devices
 
@@ -398,7 +477,7 @@ a light) that can never start a match ([devices.md](devices.md#phones-and-tablet
 
 Referee tablets: the head referee opens `/panels/referee` (every foul and who called it, the score to review,
 cards, Commit & Post) and each line referee `/panels/referee?hr=false` on their phone, which asks for their name
-once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup → Display Configuration have QR codes for both;
+once. The field app's "Screens on the field Wi-Fi" and Galaxia's Setup → Displays have QR codes for both;
 that page also has one per scoring panel. If Galaxia has logins, each phone logs in once with the referee role.
 
 ### Screens on the Wi-Fi: the audience display on a TV
@@ -406,10 +485,10 @@ that page also has one per scoring panel. If Galaxia has logins, each phone logs
 The same Wi-Fi serves screens. A TV, projector laptop or phone that joins `galaxia-devices` opens the audience
 display, and every other display, from Galaxia at `http://10.0.100.5:8080`, with nothing to set up: port 9 is on the
 field network in every mode, the firewall rules from Setup already let port 8080 in, and displays need no login.
-The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Display Configuration** (also
-**Display > On a TV or phone**) list them with a QR code each. The audience display is offered on black
+The field app's Field tab (**Screens on the field Wi-Fi**) and Galaxia's **Setup > Displays** (also
+**Displays > On a TV or phone**) list them with a QR code each. The audience display is offered on black
 (`background=%23000`) rather than the chroma-key green it has for a video overlay. Opening `/display` on a TV once
-and choosing what it shows from Display Configuration means the TV never needs its address typed again.
+and choosing what it shows from Setup > Displays means the TV never needs its address typed again.
 
 Two things stop it, and the Network tab says so when it sees either: a rule that keeps port 9 out of Galaxia (block
 single devices instead), and a Wi-Fi router in router mode with a network of its own, which hides everything on its
@@ -524,6 +603,8 @@ see what let the field down and when:
   lost its link, and the errors the switch counted on it since the event started (`ifInErrors`, `ifOutErrors`).
   Rising errors on one port usually mean a bad cable or connector. The switch's uptime shows too, and a restart is
   logged.
+- **Cameras** (only while Galaxia runs, as the app reads them from it): the camera program on the driver station PC,
+  and each camera, with the reason when one is off. The network map shows them too.
 - **What happened**: every change, newest first; "Problems only" leaves the drops and failures.
 
 The record is kept in `galaxia-field-health.json` beside the profile (`galaxia-field-simulated-health.json` for the
@@ -546,6 +627,10 @@ read-only, about every five seconds while the tab is open), this computer's ARP 
 address has), and Galaxia's `/setup/field/clients` (driver stations, field devices and which pages each computer has
 open). A switch set up by hand cannot be read, so the map then shows computers without their port; choose the
 ProCurve driver on Setup to see ports.
+
+What the switch hears on the internet's two ports (Setup → Internet: the venue's cable and the Wi-Fi router's WAN,
+23 and 22 unless changed) is the venue's own network, often a hundred school computers. The map and its counts leave
+it out; the two ports still show their link.
 
 Click a port, or a device, to choose what it may do. Quick choices fill in common ones (scoring table, referee,
 audience or pit screen, field crew, team pit laptop, guest).
@@ -586,6 +671,33 @@ delete. The app makes both accounts (hidden from the sign-in screen, passwords m
 the write account's password. **Stop sharing** takes the share and the firewall rule away and turns the accounts
 off; the folder and its files stay. It needs the field app running as administrator.
 
+### Who can reach the robot
+
+In normal mode every device on the field network can reach the robot: drive it, deploy code to it, open its pages.
+**Who can reach the robot** at the top of the Network tab limits that to devices you choose. It shows the ones on the
+list and the ones nearby; **Allow** and **Remove** move a device between them, and **Switch the list on** puts it in
+force. The robot itself holds the list, by MAC address, in its firewall, so it also holds after a restart and while
+this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#who-can-reach-the-robot)).
+
+- A computer that was let in to work on the robot ([joining.md](joining.md)) is put on the list by itself, and taken off with it.
+- A device's own panel (click it on the map) has the same choice under **The robot**, for that device alone.
+- It needs the robot on, the field in normal mode, and your team number on the Radio tab. The robot is a SystemCore
+  image; the first time, **Set the robot up** puts the program that keeps the list on it, over SSH.
+- This computer goes on the list by itself as `Field-PC` and stays there, since the app changes the list through it.
+- Switching on is a trial: the app makes a new connection to the robot through the list, and only when that works does
+  the robot keep the list on. Otherwise it is off again within a minute.
+- The robot has to see each device's own MAC address. The app compares the address the robot sees for this computer with
+  its real one, and does not switch the list on when the radios hide it. In FMS mode they always do.
+- A device let in by signing in ([access.md](access.md)) comes through this computer, so it gets in with the list on
+  too, without a place on it. That way opens the robot's pages and code deploy, never driving.
+- A removed device is cut off at once, also one that is driving. A USB cable to the robot always works.
+
+The app signs in as `systemcore` with the image's own password, and asks for the password if that was changed. The
+login and the robot's host key are kept under `robot_login` in `galaxia-field.yaml`, beside the switch's and the radio's
+passwords, so do not share that file's folder. An older field app drops them when it saves the profile; the list on the
+robot stays as it is. Only this computer's own window
+can open the panel.
+
 ## A mock SystemCore as the robot
 
 A Raspberry Pi 5 with the FIRST SystemCore image stands in for a SystemCore in every mode once it has the kit in
@@ -603,6 +715,10 @@ ignore it, so trying the app on a laptop on the field network never draws the re
 the same computer finds it as usual). The driver station app runs on any computer; away from Windows its screens are
 pretend.
 
+To see what the Field tab says when something is wrong, add `-simulate-fault` with `cable`, `adapter`, `address`,
+`other-network`, `switch-address`, `vlans`, `radio`, `second-app` or
+`other-vlan`. The buttons put the pretend field right.
+
 Closing the field app's window leaves the app running. Started again in the other way (with `-simulate` while the
 real field app runs, or without it while the simulated one runs), it asks whether to close the running one and
 start the one asked for; started the same way, it only brings up the running one's window.
@@ -613,10 +729,17 @@ Windows zip), or start them yourself: `galaxia-fms.exe -dev -db simulation.db` (
 field app talks to a pretend Galaxia FMS of its own, not to the one on port 8080, so its robots and driver
 stations are pretend too: whether your Driver Station linked shows on Match Play at http://localhost:8080.
 
+With `galaxia-camera.exe` and `ffmpeg.exe` in the same folder, it also starts three simulated field cameras, with their
+page at http://localhost:8791, and with `galaxia-stream.exe` the stream program. To see the whole chain: on Match
+Play press **Load test match**, bypass the stations, press **Start match**, call a foul on the referee panel, and
+after the match open **Run, Cameras** for its recording. Start in the simulated field app's practice timer records
+too. The recordings are in `simulation-cameras\recordings`. Do not start it on the driver station PC while the
+camera program runs there: both need the same port.
+
 The driver station (FRC or FIRST) looks for the FMS at 10.0.100.5 and nowhere else, so on a computer without that
 address it never links and Match Play shows its DS box grey. `start-simulation.bat` runs `simulation-address.ps1`,
 which adds 10.0.100.5 to the adapter the computer reaches the internet through (Windows asks for administrator
-once). The address lasts until Windows restarts and is never used for the computer's own traffic;
+once). `start-simulation.bat no-address` starts everything without it. The address lasts until Windows restarts and is never used for the computer's own traffic;
 `simulation-address.ps1 -Remove` takes it off sooner, and it should be off before this computer joins the real field
 network, where the FMS computer has it. With no robot, Rad and Rbt stay red and grey.
 
@@ -626,6 +749,7 @@ network, where the FMS computer has it. With no robot, Rad and Rbt stay red and 
 |------|------|
 | 8770 (TCP) | the field app's page and API |
 | 8771 (UDP) | the field app's beacon |
+| 8775 (TCP, this computer only) | the page of Galaxia Join, on a computer that has it |
 | 8780 (TCP, this computer only) | the driver station app's page |
 
 The first time the field app starts, Windows asks whether to let it through the firewall, and the driver station app

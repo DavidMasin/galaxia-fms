@@ -24,6 +24,10 @@ const maxListedChanges = 6;
 let changesSignature = "";
 let messageTimer = null;
 
+// The presses that Galaxia has not confirmed yet, and the id of the loaded match, which says what they were for.
+const presses = PanelPresses.create((type, data) => websocket.send(type, data), Date.now);
+let matchId = 0;
+
 // Returns the team number at a robot position of an alliance, or 0 if the station is empty.
 const teamAt = function (allianceId, robot) {
   const team = teams[ScoreControls.stationId(GameView.allianceIndex(allianceId), robot)];
@@ -66,7 +70,19 @@ const getPanel = function () {
 
 // Sends one change of a scoring element to the server.
 const sendScore = function (command) {
-  websocket.send("score", command);
+  const phase = lastMatchTime === null ? "" : lastMatchTime.PhaseId;
+  presses.press("score", command, ScoreControls.describeChange(Object.assign({phase: phase}, command), teamAt));
+};
+
+// Handles the message that says, on every new connection, what of this page arrived before.
+const handleResumed = function (data) {
+  committed = data.Committed;
+  const result = presses.resume(data);
+  PanelPresses.showLost(result.lost);
+  if (result.sent > 0) {
+    showMessage("The connection is back. What was pressed meanwhile is counted now.", false);
+  }
+  refresh();
 };
 
 // Builds the controls from the game. Called when the game arrives or changes and when a match is loaded, because
@@ -108,6 +124,9 @@ const refresh = function () {
   });
   $("#commit").prop("disabled", committed || clock.state !== "POST_MATCH");
   $("#commit").text(committed ? "Committed" : "Commit");
+  $("#uncommit").toggle(committed && clock.state === "POST_MATCH");
+  $("#commitHint").text(clock.state !== "POST_MATCH" ? "" : committed ? "The match is posted once everybody is done." :
+    "The match is over. Check the score, then commit.");
   renderClock();
   renderChanges();
 };
@@ -160,6 +179,7 @@ const renderChanges = function () {
 // Handles a websocket message to update the teams for the current match.
 const handleMatchLoad = function (data) {
   $("#matchName").text(data.Match.LongName);
+  matchId = data.Match.Id;
   teams = data.Teams || {};
   rebuild();
 };
@@ -171,6 +191,7 @@ const handleMatchTime = function (data) {
     // A commit only lasts until the next match.
     committed = false;
   }
+  presses.setClock(matchId, data.MatchState, data.PhaseIndex);
   refresh();
 };
 
@@ -226,9 +247,14 @@ const resetLocalState = function () {
 
 // Sends a websocket message to indicate that the score for this alliance is ready.
 const commitMatchScore = function () {
-  websocket.send("commitMatch");
+  // The server is asked first: a commit that was never sent must not look like one.
+  committed = websocket.send("commitMatch");
+  refresh();
+};
 
-  committed = true;
+// Takes the commit back, to correct something, as long as the match has not been posted.
+const uncommitMatchScore = function () {
+  committed = !websocket.send("uncommitMatch");
   refresh();
 };
 
@@ -240,7 +266,7 @@ $(function () {
   GameView.onChange(rebuild);
 
   // Set up the websocket back to the server.
-  websocket = new CheesyWebsocket("/panels/scoring/" + position + "/websocket", {
+  websocket = new CheesyWebsocket(`/panels/scoring/${position}/websocket?page=${PanelPresses.page}`, {
     game: function (event) {
       handleGame(event.data);
     },
@@ -259,9 +285,19 @@ $(function () {
     resetLocalState: function (event) {
       resetLocalState();
     },
+    panelResumed: function (event) {
+      handleResumed(event.data);
+    },
+    pressArrived: function (event) {
+      presses.arrived(event.data);
+    },
     error: function (event) {
       // A refused change is something to read and carry on from, not something to stop for.
       showMessage(event.data, false);
     },
+  }, {
+    // While a match runs the clock comes every second.
+    quietLimitSec: function () { return getClock().state === "IN_MATCH" ? 4 : Infinity; },
+    lostText: function () { return PanelPresses.bannerText(presses.count()); },
   });
 });

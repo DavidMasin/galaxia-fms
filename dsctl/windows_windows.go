@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -48,6 +49,10 @@ var (
 	keyEventFKeyUp           = uintptr(0x0002)
 	dpiAwarenessPerMonitorV2 = ^uintptr(3) // -4
 )
+
+// enumerating is held while Windows calls enumMonitorsProc or enumWindowsProc back, which leave what they find in
+// collectedMonitors and collectedWindows: the app's pages and its own loop look for windows at the same time.
+var enumerating sync.Mutex
 
 type winRect struct{ Left, Top, Right, Bottom int32 }
 
@@ -107,13 +112,22 @@ func enumMonitorsProc(handle, hdc, rect, data uintptr) uintptr {
 	return 1
 }
 
-// Monitors lists the screens, left to right.
-func Monitors() ([]Monitor, error) {
+func listMonitors() ([]Monitor, error) {
+	enumerating.Lock()
+	defer enumerating.Unlock()
 	collectedMonitors = nil
 	if ok, _, err := procEnumDisplayMonitors.Call(0, 0, enumMonitorsCallback, 0); ok == 0 {
 		return nil, err
 	}
-	monitors := collectedMonitors
+	return collectedMonitors, nil
+}
+
+// Monitors lists the screens, left to right.
+func Monitors() ([]Monitor, error) {
+	monitors, err := listMonitors()
+	if err != nil {
+		return nil, err
+	}
 	sort.Slice(monitors, func(i, j int) bool {
 		if monitors[i].Bounds.X != monitors[j].Bounds.X {
 			return monitors[i].Bounds.X < monitors[j].Bounds.X
@@ -167,6 +181,14 @@ func processImage(pid uint32) string {
 	return windows.UTF16ToString(buffer[:size])
 }
 
+func listWindows() []windowCandidate {
+	enumerating.Lock()
+	defer enumerating.Unlock()
+	collectedWindows = nil
+	_, _, _ = procEnumWindows.Call(enumWindowsCallback, 0)
+	return collectedWindows
+}
+
 // Window is a program's main window.
 type Window struct {
 	handle uintptr
@@ -178,12 +200,11 @@ func FindWindow(exeNames ...string) *Window {
 	for _, exeName := range exeNames {
 		wanted[strings.ToLower(exeName)] = true
 	}
-	collectedWindows = nil
-	_, _, _ = procEnumWindows.Call(enumWindowsCallback, 0)
+	candidates := listWindows()
 	var best *windowCandidate
 	names := map[uint32]string{}
-	for i := range collectedWindows {
-		candidate := &collectedWindows[i]
+	for i := range candidates {
+		candidate := &candidates[i]
 		name, ok := names[candidate.pid]
 		if !ok {
 			name = strings.ToLower(filepath.Base(processImage(candidate.pid)))
@@ -260,6 +281,16 @@ func PressSpace() {
 
 // Supported says whether this computer can arrange windows.
 const Supported = true
+
+// Ask puts a question up and says whether Yes was pressed.
+func Ask(title, message string) bool {
+	t, _ := windows.UTF16PtrFromString(title)
+	m, _ := windows.UTF16PtrFromString(message)
+	// MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND; IDYES is 6.
+	answer, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)),
+		0x4|0x20|0x10000)
+	return answer == 6
+}
 
 // ShowError puts a message box up, since the app has no console of its own.
 func ShowError(title, message string) {

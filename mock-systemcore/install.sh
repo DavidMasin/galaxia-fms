@@ -25,7 +25,8 @@ ROOT="${GALAXIA_SC_ROOT:-}"
 CONF="$ROOT/etc/galaxia-systemcore.conf"
 SBIN="$ROOT/usr/local/sbin"
 UNITS="$ROOT/etc/systemd/system"
-SERVICES="can-bringup.service galaxia-sc-net.service galaxia-sc-voltage.service galaxia-sc-rsl.service"
+SERVICES="can-bringup.service galaxia-sc-access.service galaxia-sc-net.service galaxia-sc-internet.service \
+  galaxia-sc-voltage.service galaxia-sc-rsl.service"
 
 new_team="" new_voltage="" new_topics="" new_iface="" new_rsl="" hat=yes hat_oscillator=16000000 uninstall=no
 while [ $# -gt 0 ]; do
@@ -88,10 +89,15 @@ boot_config() {
 # The SystemCore image's own services that set up its five on-board CAN controllers. On a Pi those are not
 # there: the first one fails on the virtual buses and tries again every few seconds, taking the HAT's buses down
 # each time. can-bringup.service does that work here.
-IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.service"
+# Since 2027.1 limelight_canbusconfig sets a bus's speed when a program asks for it, and robot.service itself asks
+# for limelight_canbusprocess, so taking them out of the start is not enough: each also gets a condition that is
+# never met while the kit is here.
+IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.service limelight_canbusconfig.service"
 DISABLED="$ROOT/etc/galaxia-systemcore.disabled"
 HAT_RECORD="$ROOT/etc/galaxia-systemcore.hat"
 ROBOT_DROPIN="$UNITS/robot.service.d/galaxia.conf"
+COMMAND="$ROOT/usr/bin/galaxia-sc"
+CERTIFICATES="$ROOT/usr/local/share/galaxia-ca-certificates.crt"
 
 if [ "$uninstall" = yes ]; then
   echo "Taking the mock SystemCore kit off"
@@ -100,6 +106,14 @@ if [ "$uninstall" = yes ]; then
     rm -f "$UNITS/$service"
   done
   rm -f "$SBIN/galaxia-sc" "$SBIN/galaxia-sc-can" "$SBIN/galaxia-sc-net" "$SBIN/galaxia-sc-agent"
+  systemd stop galaxia-sc-remote.service 2>/dev/null || true
+  rm -f "$SBIN/galaxia-sc-internet" "$SBIN/galaxia-sc-remote" "$SBIN/galaxia-sc-access" "$CERTIFICATES" "$COMMAND"
+  rm -f "$UNITS/galaxia-sc-remote.service"
+  rm -rf "$ROOT/usr/local/lib/galaxia-remote" "$ROOT/var/lib/galaxia-remote"
+  for service in $IMAGE_CAN_SERVICES; do
+    rm -f "$UNITS/$service.d/galaxia.conf"
+    rmdir "$UNITS/$service.d" 2>/dev/null || true
+  done
   rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
   if [ -f "$DISABLED" ]; then
@@ -171,7 +185,14 @@ fi
 echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 
 echo "2/5 Programs ($SBIN)"
-install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" "$SBIN/"
+install -m 0755 "$HERE/sbin/galaxia-sc" "$HERE/sbin/galaxia-sc-can" "$HERE/sbin/galaxia-sc-net" \
+  "$HERE/sbin/galaxia-sc-internet" "$HERE/sbin/galaxia-sc-remote" "$HERE/sbin/galaxia-sc-access" "$SBIN/"
+# The image's own user has no sbin folder on its path.
+mkdir -p "$(dirname "$COMMAND")"
+ln -sf /usr/local/sbin/galaxia-sc "$COMMAND"
+# The image has no list of the certificate authorities websites are checked against.
+mkdir -p "$(dirname "$CERTIFICATES")"
+install -m 0644 "$HERE/ca-certificates.crt" "$CERTIFICATES"
 if [ -f "$HERE/bin/galaxia-sc-agent" ]; then
   # Stop it first: a running program's file cannot be written over.
   systemd stop galaxia-sc-voltage.service galaxia-sc-rsl.service 2>/dev/null || true
@@ -234,10 +255,14 @@ echo "4/5 Services"
 for service in $SERVICES; do
   install -m 0644 "$HERE/systemd/$service" "$UNITS/$service"
 done
+# Only "galaxia-sc remote on" starts this one, so it is not enabled.
+install -m 0644 "$HERE/systemd/galaxia-sc-remote.service" "$UNITS/galaxia-sc-remote.service"
 # The image loads robot_heartbeat here, before any CAN interface exists, where it fails. can-bringup.service
 # loads it at the right moment.
 rm -f "$ROOT/etc/modules-load.d/robot_heartbeat.conf"
 for service in $IMAGE_CAN_SERVICES; do
+  mkdir -p "$UNITS/$service.d"
+  printf '[Unit]\nConditionPathExists=!/usr/local/sbin/galaxia-sc-can\n' >"$UNITS/$service.d/galaxia.conf"
   for link in "$UNITS"/*.wants/"$service"; do
     [ -e "$link" ] || [ -L "$link" ] || continue
     rm -f "$link"
@@ -245,8 +270,8 @@ for service in $IMAGE_CAN_SERVICES; do
     echo "    Switched off the image's own $service (can-bringup.service does its work on a Pi)"
   done
 done
-if [ -f "$UNITS/robot.service" ]; then
-  # The image's robot.service waits 15 seconds at every start for all five buses to say "UP", which a virtual
+if [ -f "$UNITS/robot.service" ] || [ -f "$ROOT/usr/lib/systemd/system/robot.service" ]; then
+  # The image's robot.service waits 5 to 15 seconds at every start for all five buses to say "UP", which a virtual
   # bus never says. can-bringup.service has them ready before it instead.
   mkdir -p "$(dirname "$ROBOT_DROPIN")"
   printf '[Unit]\nAfter=can-bringup.service\n\n[Service]\nExecStartPre=\n' >"$ROBOT_DROPIN"
@@ -257,7 +282,7 @@ systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES
 # The address, the voltage and the signal light take effect now. The CAN buses wait for the reboot, so a running robot program
 # does not lose them under its feet.
 # (Not during the Pi's first start from a prepared card, where nothing else runs yet: see firstboot.sh.)
-[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service \
+[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-internet.service \
   galaxia-sc-voltage.service galaxia-sc-rsl.service
 
 echo "5/5 Done"

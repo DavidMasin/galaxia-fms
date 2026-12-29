@@ -8,6 +8,7 @@
 #include <esp_timer.h>
 #include <stdarg.h>
 
+using galaxia::OutputLimits;
 using galaxia::Rgb;
 using galaxia::StripCommand;
 using namespace galaxia::detail;
@@ -23,6 +24,13 @@ const uint32_t kRefusedRetryMs = 30000;
 const uint32_t kMaxBackoffMs = 30000;
 const uint32_t kIdentifyMs = 5000;
 const uint32_t kRenderMs = 20;
+const uint32_t kLostMs = 1000;    // without a connection for this long, the FMS is gone
+const uint32_t kSilentMs = 2500;  // the FMS tells the time every second; silent for this long, it is gone too
+const uint32_t kDeadMs = 8000;    // and then for this long, the connection is dropped and made again
+const uint32_t kConfirmMs = 1500;  // how long the FMS has to send an output again on a new connection
+const uint32_t kGuardUs = 10000;
+const uint32_t kUsbAnnounceMs = 2000;
+const size_t kUsbLine = 4096;
 
 char* copyString(const char* text) {
   if (text == nullptr) return nullptr;
@@ -40,6 +48,27 @@ bool validId(const char* text, char extra, size_t limit) {
     if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == extra)) return false;
   }
   return true;
+}
+
+// Why the board last started, as docs/devices.md names it.
+const char* resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+    case ESP_RST_EXT:
+      return "power";
+    case ESP_RST_BROWNOUT:
+      return "brownout";
+    case ESP_RST_PANIC:
+      return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:
+      return "watchdog";
+    case ESP_RST_SW:
+      return "software";
+    default:
+      return nullptr;
+  }
 }
 
 bool after(uint32_t now, uint32_t when) { return (int32_t)(now - when) >= 0; }
@@ -88,6 +117,8 @@ void Channel::describe(JsonObject entry) const {
   if (unit != nullptr) entry["unit"] = unit;
   if (hasMin) entry["min"] = min;
   if (hasMax) entry["max"] = max;
+  if (job != nullptr) entry["job"] = job;
+  if (keepOffline) entry["offline"] = "keep";
   describeExtra(entry);
 }
 
@@ -198,6 +229,7 @@ void SafetyChannel::begin() {
     device_->logf("galaxia: GPIO %d has no internal pull resistor; add an external one", pin);
   }
   pinMode(pin, mode);
+  if (openPin >= 0) pinMode(openPin, mode);
 }
 
 void SafetyChannel::set(bool safe) {
@@ -235,7 +267,8 @@ void SafetyChannel::tick(uint32_t now) {
   if (pin >= 0) {
     // With the pull-up, a closed contact to ground reads LOW: that is safe.
     bool closed = digitalRead(pin) == LOW;
-    set(closed != invert);
+    bool contradicts = openPin >= 0 && digitalRead(openPin) == LOW;
+    set(closed != invert && !contradicts);
   } else {
     promote(now);
   }
@@ -305,33 +338,132 @@ void TextChannel::republish() {
 // Outputs
 
 template <typename T>
+void OutputChannel<T>::use(const T& command, bool hasAt, int64_t at) {
+  last_ = command;
+  hasLast_ = true;
+  safe_ = false;
+  apply(command, hasAt, at);
+}
+
+template <typename T>
 void OutputChannel<T>::receive(JsonObjectConst command) {
   T parsed;
   if (!parse(command, parsed)) return;
+  unconfirmed_ = false;
   JsonVariantConst at = command["at"];
   bool hasAt = at.is<double>();
   int64_t when = hasAt ? (int64_t)at.as<double>() : 0;
-  if (schedule_.offer(hasAt, when, device_->clockSynced(), device_->fieldTimeMs(), parsed)) {
-    apply(parsed, hasAt, when);
-  }
+  if (schedule_.offer(hasAt, when, device_->clockSynced(), device_->fieldTimeMs(), parsed)) use(parsed, hasAt, when);
 }
 
 template <typename T>
 void OutputChannel<T>::tick(uint32_t) {
   T due;
   int64_t at;
-  while (schedule_.popDue(device_->clockSynced(), device_->fieldTimeMs(), due, at)) apply(due, true, at);
+  while (schedule_.popDue(device_->clockSynced(), device_->fieldTimeMs(), due, at)) use(due, true, at);
 }
 
 template <typename T>
 void OutputChannel<T>::clear() {
   schedule_.clear();
+  unconfirmed_ = false;
+  hasLast_ = false;
+  safe_ = false;
+  // Nobody wants a part that holds its place to be anywhere: it stays where it is.
+  OutputLimits* limit = limits();
+  if (limit != nullptr && limit->holds) return;
   T off;
   apply(off, false, 0);
 }
 
+template <typename T>
+void OutputChannel<T>::applySafe() {
+  T off;
+  apply(off, false, 0);
+}
+
+template <typename T>
+void OutputChannel<T>::attempt(JsonObjectConst command) {
+  T parsed;
+  if (parse(command, parsed)) apply(parsed, false, 0);
+}
+
+template <typename T>
+void OutputChannel<T>::endAttempt() {
+  OutputLimits* limit = limits();
+  if (limit != nullptr && limit->holds) return;
+  bool again = hasLast_ && !safe_ && (limit == nullptr || (!limit->moving && limit->maxOnMs == 0));
+  if (again) {
+    apply(last_, false, 0);
+  } else if (safe_) {
+    applySafe();
+  } else {
+    T off;
+    apply(off, false, 0);
+  }
+}
+
+template <typename T>
+void OutputChannel<T>::linkLost() {
+  // What moves, or may not stay on for long, does not wait to see whether the connection comes back.
+  OutputLimits* limit = limits();
+  if (limit == nullptr || limit->holds || (!limit->moving && limit->maxOnMs == 0)) return;
+  schedule_.clear();
+  hasLast_ = false;
+  applySafe();
+}
+
+template <typename T>
+void OutputChannel<T>::fmsGone() {
+  if (keepOffline) return;
+  schedule_.clear();
+  safe_ = true;
+  applySafe();
+}
+
+template <typename T>
+void OutputChannel<T>::fmsBack() {
+  // On a new connection the last command may be out of date ("the field is safe"), so wait for the FMS to repeat it.
+  if (!safe_ || unconfirmed_) return;
+  OutputLimits* limit = limits();
+  bool again = hasLast_ && (limit == nullptr || (!limit->moving && limit->maxOnMs == 0));
+  safe_ = false;
+  if (again) {
+    apply(last_, false, 0);
+  } else {
+    hasLast_ = false;
+    T off;
+    apply(off, false, 0);
+  }
+}
+
+template <typename T>
+void OutputChannel<T>::dropUnconfirmed() {
+  if (!unconfirmed_) return;
+  clear();
+}
+
+namespace {
+
+uint32_t ttlOf(JsonObjectConst command) {
+  double ttl = command["ttl"] | 0.0;
+  return ttl > 0 ? (ttl < 3600000 ? (uint32_t)ttl : 3600000) : 0;
+}
+
+int64_t sinceOf(JsonObjectConst command) { return command["since"].as<int64_t>(); }
+
+void describeLimits(JsonObject entry, const OutputLimits& limits) {
+  if (limits.moving) entry["moving"] = true;
+  if (limits.maxOnMs > 0) entry["max_on_ms"] = limits.maxOnMs;
+  if (limits.minOffMs > 0) entry["min_off_ms"] = limits.minOffMs;
+}
+
+}  // namespace
+
 DigitalOutChannel::DigitalOutChannel(GalaxiaDevice* device, const char* id, const char* name, bool relay)
     : OutputChannel<OnOff>(device, id, name, relay ? "relay" : "digital") {}
+
+void DigitalOutChannel::describeExtra(JsonObject entry) const { describeLimits(entry, limits_); }
 
 void DigitalOutChannel::begin() {
   if (pin < 0) return;
@@ -343,19 +475,51 @@ void DigitalOutChannel::begin() {
 bool DigitalOutChannel::parse(JsonObjectConst command, OnOff& out) {
   JsonVariantConst v = command["v"];
   out.on = v.is<double>() ? v.as<double>() != 0 : v.as<bool>();
+  out.ttl = ttlOf(command);
+  out.since = sinceOf(command);
   return true;
 }
 
+void DigitalOutChannel::write(bool on) {
+  if (pin >= 0) digitalWrite(pin, (on != activeLow) ? HIGH : LOW);
+}
+
+// Takes note of what guard() switched off, before anything else changes the output.
+void DigitalOutChannel::settle(uint32_t now) {
+  bool stop = on_ && (held_ || (allowed && !allowed()));
+  held_ = false;
+  if (stop) limits_.ask(false, 0, now);
+  if (!limits_.cut(now) && !stop) return;
+  write(false);
+  if (!on_) return;
+  on_ = false;
+  if (handler) handler(false);
+}
+
 void DigitalOutChannel::apply(const OnOff& command, bool, int64_t) {
-  if (applied_ && command.on == on_) return;
+  settle(millis());
+  bool on = limits_.ask(command.on && (!allowed || allowed()), command.ttl, millis(), command.since);
+  if (applied_ && on == on_) return;
   applied_ = true;
-  on_ = command.on;
-  if (pin >= 0) digitalWrite(pin, (on_ != activeLow) ? HIGH : LOW);
+  on_ = on;
+  write(on_);
   if (handler) handler(on_);
+}
+
+void DigitalOutChannel::guard(uint32_t now) {
+  if (on_ && allowed && !allowed()) held_ = true;
+  if (held_ || limits_.expired(now)) write(false);
+}
+
+void DigitalOutChannel::tick(uint32_t now) {
+  OutputChannel<OnOff>::tick(now);
+  settle(now);
 }
 
 PwmChannel::PwmChannel(GalaxiaDevice* device, const char* id, const char* name)
     : OutputChannel<Level>(device, id, name, "pwm") {}
+
+void PwmChannel::describeExtra(JsonObject entry) const { describeLimits(entry, limits_); }
 
 void PwmChannel::begin() {
   if (pin < 0) return;
@@ -366,14 +530,39 @@ void PwmChannel::begin() {
 bool PwmChannel::parse(JsonObjectConst command, Level& out) {
   double level = galaxia::exactNumber(command["v"], 0);
   out.level = (float)(level > 0 ? (level > 1 ? 1 : level) : 0);
+  out.ttl = ttlOf(command);
+  out.since = sinceOf(command);
   return true;
 }
 
+void PwmChannel::write(float level) {
+  if (pin >= 0) ledcWrite(pin, (uint32_t)(level * 1023 + 0.5f));
+}
+
+void PwmChannel::settle(uint32_t now) {
+  if (!limits_.cut(now)) return;
+  write(0);
+  if (level_ <= 0) return;
+  level_ = 0;
+  if (handler) handler(0);
+}
+
 void PwmChannel::apply(const Level& command, bool, int64_t) {
-  if (command.level == level_) return;
-  level_ = command.level;
-  if (pin >= 0) ledcWrite(pin, (uint32_t)(level_ * 1023 + 0.5f));
+  settle(millis());
+  float level = limits_.ask(command.level > 0, command.ttl, millis(), command.since) ? command.level : 0;
+  if (level == level_) return;
+  level_ = level;
+  write(level_);
   if (handler) handler(level_);
+}
+
+void PwmChannel::guard(uint32_t now) {
+  if (limits_.expired(now)) write(0);
+}
+
+void PwmChannel::tick(uint32_t now) {
+  OutputChannel<Level>::tick(now);
+  settle(now);
 }
 
 DisplayChannel::DisplayChannel(GalaxiaDevice* device, const char* id, const char* name)
@@ -433,10 +622,13 @@ LedStripChannel::~LedStripChannel() {
 
 void LedStripChannel::describeExtra(JsonObject entry) const { entry["pixels"] = count_; }
 
+void LedStripChannel::applySafe() { apply(hasOfflineLook ? offlineLook : StripCommand(), false, 0); }
+
 void LedStripChannel::begin() {
   strip_.begin();
   strip_.clear();
   strip_.show();
+  if (!device_->fmsHeard()) fmsGone();
 }
 
 bool LedStripChannel::parse(JsonObjectConst command, StripCommand& out) {
@@ -667,7 +859,108 @@ Sound GalaxiaDevice::sound(const char* id, TextHandler onPlay, const char* name)
   return Sound(add(channel));
 }
 
+Channel* GalaxiaDevice::find(const char* channel) {
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    if (strcmp(channels_[i]->id(), channel) == 0) return channels_[i];
+  }
+  logf("galaxia: there is no channel \"%s\"", channel);
+  return nullptr;
+}
+
+void GalaxiaDevice::job(const char* channel, const char* job) {
+  if (Channel* found = find(channel)) found->job = job;
+}
+
+void GalaxiaDevice::moving(const char* channel) {
+  Channel* found = find(channel);
+  if (found == nullptr) return;
+  if (found->limits() == nullptr) {
+    logf("galaxia: only a digital, relay or pwm output can be a moving part, not \"%s\"", channel);
+    return;
+  }
+  found->limits()->moving = true;
+  found->keepOffline = false;
+}
+
+void GalaxiaDevice::holdsPlace(const char* channel) {
+  Channel* found = find(channel);
+  if (found == nullptr) return;
+  if (!found->canHold()) {
+    // A relay has no position: held, it would leave a motor running with nobody there to stop it.
+    logf("galaxia: only a pwm output can hold its place, so \"%s\" goes off without the FMS", channel);
+    moving(channel);
+    return;
+  }
+  moving(channel);
+  found->limits()->holds = true;
+  found->keepOffline = true;
+}
+
+void GalaxiaDevice::onlyWhile(const char* channel, std::function<bool()> allowed) {
+  Channel* found = find(channel);
+  if (found == nullptr || !found->allow(allowed)) {
+    logf("galaxia: \"%s\" is not a digital or relay output, so it cannot be held back", channel);
+  }
+}
+
+bool GalaxiaDevice::tryOutput(const char* channel, JsonObjectConst command) {
+  Channel* found = find(channel);
+  if (found == nullptr || !found->output()) return false;
+  found->attempt(command);
+  return true;
+}
+
+void GalaxiaDevice::endTry(const char* channel) {
+  Channel* found = find(channel);
+  if (found != nullptr && found->output()) found->endAttempt();
+}
+
+void GalaxiaDevice::values(JsonObject out) const {
+  for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->report(out[channels_[i]->id()].to<JsonVariant>());
+}
+
+void GalaxiaDevice::onLimits(const char* channel, uint32_t maxOnMs, uint32_t minOffMs) {
+  Channel* found = find(channel);
+  if (found == nullptr) return;
+  if (found->limits() == nullptr) {
+    logf("galaxia: only a digital, relay or pwm output has a longest time on, not \"%s\"", channel);
+    return;
+  }
+  found->limits()->maxOnMs = maxOnMs;
+  found->limits()->minOffMs = minOffMs;
+  if (maxOnMs > 0) found->keepOffline = false;
+}
+
+void GalaxiaDevice::keepWhenOffline(const char* channel) {
+  Channel* found = find(channel);
+  if (found == nullptr || !found->output()) return;
+  OutputLimits* limits = found->limits();
+  if (limits != nullptr && (limits->moving || limits->maxOnMs > 0)) {
+    logf("galaxia: \"%s\" moves or may not stay on, so it cannot keep its command without the FMS", channel);
+    return;
+  }
+  found->keepOffline = true;
+}
+
+void GalaxiaDevice::updateStatus(const char* text) {
+  strlcpy(update_, text ? text : "", sizeof(update_));
+  nextStatus_ = millis();
+}
+
 // Network
+
+void GalaxiaDevice::usb(Stream& port, bool read) {
+  usb_ = &port;
+  usbRead_ = read;
+}
+
+void GalaxiaDevice::server(const char* host, uint16_t port) {
+  host_ = host;
+  port_ = port;
+  if (mqttBegun_) mqtt_.setHost(host_, port_);
+  nextAttempt_ = millis();
+  backoff_ = 1000;
+}
 
 void GalaxiaDevice::wifi(const char* ssid, const char* password) {
   NetworkClient* client = new NetworkClient();
@@ -696,7 +989,7 @@ void GalaxiaDevice::connect(const char* host, const char* token, uint16_t port) 
   host_ = host;
   token_ = token;
   port_ = port;
-  if (client_ == nullptr) logf("galaxia: call dev.wifi(...) or dev.ethernet(...) before dev.connect(...)");
+  if (client_ == nullptr && usb_ == nullptr) logf("galaxia: call dev.wifi(...) or dev.ethernet(...) before dev.connect(...)");
   beginChannels();
 }
 
@@ -705,6 +998,123 @@ void GalaxiaDevice::beginChannels() {
   begun_ = true;
   if (identifyPin_ >= 0) pinMode(identifyPin_, OUTPUT);
   for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->begin();
+  // On a timer of its own, not in loop(): a sketch that hangs must not leave a motor running.
+  esp_timer_create_args_t args = {};
+  args.callback = guardTimer;
+  args.arg = this;
+  args.name = "galaxia";
+  if (esp_timer_create(&args, &guard_) != ESP_OK || esp_timer_start_periodic(guard_, kGuardUs) != ESP_OK) {
+    logf("galaxia: no timer for the outputs' time limits; they are kept by loop() alone");
+  }
+}
+
+void GalaxiaDevice::guardTimer(void* self) {
+  GalaxiaDevice* device = static_cast<GalaxiaDevice*>(self);
+  uint32_t now = millis();
+  for (uint8_t i = 0; i < device->channelCount_; i++) device->channels_[i]->guard(now);
+}
+
+bool GalaxiaDevice::linkUp() { return usb_ != nullptr ? wasConnected_ : mqtt_.connected(); }
+
+// Notices that the FMS is gone, and that it is back. A connection can stay open for many seconds after the FMS computer
+// went to sleep or a cable was pulled, so what counts is whether the FMS still tells the time.
+void GalaxiaDevice::watchFms(uint32_t now) {
+  bool up = linkUp();
+  if (!up && !lost_) {
+    lost_ = true;
+    lostAt_ = now;
+    confirming_ = false;
+    for (uint8_t i = 0; i < channelCount_; i++) {
+      channels_[i]->linkLost();
+      if (gone_) channels_[i]->fmsGone();  // again, for what came in after a silence
+    }
+  } else if (up && lost_) {
+    lost_ = false;
+    heardAt_ = now;
+  }
+  // A device that waits for approval gets no outputs, so for them there is no FMS yet.
+  bool gone = up ? now - heardAt_ > kSilentMs || !(approved_ || usb_ != nullptr) : gone_ || now - lostAt_ >= kLostMs;
+  if (gone != gone_) {
+    gone_ = gone;
+    for (uint8_t i = 0; i < channelCount_; i++) {
+      if (gone) {
+        channels_[i]->fmsGone();
+      } else {
+        channels_[i]->fmsBack();
+      }
+    }
+  }
+  // Outputs the FMS no longer wants are not mentioned on a new connection, so those it does not send again go off.
+  // A device that still waits for approval is sent nothing at all, so it goes on showing that it waits.
+  if (confirming_ && !gone_ && after(now, confirmAt_)) {
+    confirming_ = false;
+    for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->dropUnconfirmed();
+  }
+}
+
+void GalaxiaDevice::loopUsb(uint32_t now) {
+  while (usbRead_ && usb_->available() > 0) {
+    if (usbBuffer_ == nullptr) usbBuffer_ = static_cast<char*>(malloc(kUsbLine));
+    if (usbBuffer_ == nullptr) return;
+    int c = usb_->read();
+    if (c == '\n') {
+      if (usbLength_ < kUsbLine) usbLine(usbBuffer_, usbLength_);
+      usbLength_ = 0;
+    } else if (usbLength_ < kUsbLine) {
+      usbBuffer_[usbLength_++] = (char)c;  // a longer line fills the buffer and is then ignored
+    }
+  }
+  // Nothing tells the board that the FMS opened the port, so it introduces itself until it is spoken to.
+  if (!wasConnected_) {
+    if (after(now, nextAttempt_)) {
+      publishManifest();
+      nextAttempt_ = now + kUsbAnnounceMs;
+    }
+    return;
+  }
+  if (now - heardAt_ > 4 * kSilentMs) onDisconnected(now);
+}
+
+void GalaxiaDevice::usbLine(const char* line, size_t length) {
+  while (length > 0 && (line[length - 1] == '\r' || line[length - 1] == ' ')) length--;
+  if (usb_ == nullptr || length == 0 || line[0] != '{') return;
+  JsonDocument doc;
+  if (deserializeJson(doc, line, length) || !doc.is<JsonObject>()) return;
+  JsonObjectConst payload = doc.as<JsonObjectConst>();
+  const char* type = payload["t"] | "";
+  uint32_t now = millis();
+  inCallback_ = true;
+  if (strcmp(type, "clock") == 0) {
+    heardAt_ = now;
+    JsonVariantConst t = payload["t_ms"];
+    if (t.is<double>()) sampleClock(t.as<double>());
+    if (!wasConnected_) announce(now);
+  } else if (strcmp(type, "out") == 0) {
+    approved_ = true;
+    const char* name = payload["ch"] | "";
+    // "out" with nothing but the channel clears it.
+    if (payload.size() <= 2) {
+      deliver(name, true, payload);
+    } else {
+      deliver(name, false, payload);
+    }
+  } else if (strcmp(type, "cmd") == 0) {
+    approved_ = true;
+    handleCommand(payload);
+  }
+  inCallback_ = false;
+}
+
+void GalaxiaDevice::deliver(const char* name, bool empty, JsonObjectConst payload) {
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    Channel* channel = channels_[i];
+    if (!channel->output() || strcmp(channel->id(), name) != 0) continue;
+    if (empty) {
+      channel->clear();
+    } else {
+      channel->receive(payload);
+    }
+  }
 }
 
 bool GalaxiaDevice::networkUp() {
@@ -738,6 +1148,13 @@ void GalaxiaDevice::loop() {
     }
   }
 
+  watchFms(now);
+
+  if (usb_ != nullptr) {
+    loopUsb(now);
+    if (wasConnected_) housekeeping(now);
+    return;
+  }
   if (!networkUp()) {
     if (wasConnected_) onDisconnected(now);
     return;
@@ -756,7 +1173,16 @@ void GalaxiaDevice::loop() {
   mqtt_.loop();
   inCallback_ = false;
   if (!mqtt_.connected()) return;
+  if (millis() - heardAt_ > kDeadMs) {
+    // Nobody is at the other end any more. Writing on would only block, so start again.
+    logf("galaxia: nothing heard from the FMS for %u s", (unsigned)(kDeadMs / 1000));
+    client_->stop();
+    return;
+  }
+  housekeeping(now);
+}
 
+void GalaxiaDevice::housekeeping(uint32_t now) {
   for (uint8_t i = 0; i < channelCount_; i++) {
     if (channels_[i]->deferred) {
       channels_[i]->deferred = false;
@@ -766,6 +1192,11 @@ void GalaxiaDevice::loop() {
   if (heartbeatDeferred_) {
     heartbeatDeferred_ = false;
     heartbeatNow();
+  }
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    // At once, so that the FMS does not show as moving what is still.
+    OutputLimits* limits = channels_[i]->limits();
+    if (limits != nullptr && limits->refused) nextStatus_ = now;
   }
   if (after(now, nextStatus_)) {
     publishStatus();
@@ -796,7 +1227,7 @@ void GalaxiaDevice::tryConnect(uint32_t now) {
   if (useWifi_) static_cast<NetworkClient*>(client_)->setNoDelay(true);
   if (mqtt_.connect(id_, id_, token_)) {
     backoff_ = 1000;
-    onConnected(now);
+    onConnected(millis());
     return;
   }
   lwmqtt_return_code_t code = mqtt_.returnCode();
@@ -819,7 +1250,8 @@ void GalaxiaDevice::tryConnect(uint32_t now) {
   backoff_ = backoff_ * 2 > kMaxBackoffMs ? kMaxBackoffMs : backoff_ * 2;
 }
 
-void GalaxiaDevice::onConnected(uint32_t now) {
+// Introduces the device on a new connection.
+void GalaxiaDevice::announce(uint32_t now) {
   wasConnected_ = true;
   approved_ = false;
   refusal_ = 0;
@@ -836,6 +1268,14 @@ void GalaxiaDevice::onConnected(uint32_t now) {
   inCallback_ = inside;
   nextStatus_ = now + kStatusMs;
   nextHeartbeat_ = now;
+  for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->expectConfirmation();
+  confirming_ = true;
+  confirmAt_ = now + kConfirmMs;
+}
+
+void GalaxiaDevice::onConnected(uint32_t now) {
+  heardAt_ = now;
+  announce(now);
   char filter[64];
   snprintf(filter, sizeof(filter), "%sfield/#", kPrefix);
   if (!mqtt_.subscribe(filter)) return;
@@ -887,15 +1327,30 @@ void GalaxiaDevice::onDisconnected(uint32_t now) {
 }
 
 void GalaxiaDevice::disconnect() {
-  if (mqtt_.connected()) {
+  if (linkUp()) {
     publishRaw("status", kOffline, strlen(kOffline), true);
-    mqtt_.disconnect();
+    if (usb_ == nullptr) mqtt_.disconnect();
   }
   wasConnected_ = false;
   host_ = nullptr;
 }
 
 bool GalaxiaDevice::publishRaw(const char* suffix, const char* payload, size_t length, bool retained) {
+  if (usb_ != nullptr) {
+    // The same payload with its topic folded in: {"t":"in","ch":"count",...}. Written in one piece, so that nothing
+    // else on the port lands in the middle of it.
+    bool input = strncmp(suffix, "in/", 3) == 0;
+    const char* type = input ? "in" : suffix;
+    if (!wasConnected_ && strcmp(suffix, "manifest") != 0) return false;
+    size_t size = length + 80;
+    char* line = static_cast<char*>(malloc(size));
+    if (line == nullptr) return false;
+    int used = input ? snprintf(line, size, "{\"t\":\"in\",\"ch\":\"%s\",%.*s\n", suffix + 3, (int)length - 1, payload + 1)
+                     : snprintf(line, size, "{\"t\":\"%s\",%.*s\n", type, (int)length - 1, payload + 1);
+    bool ok = used > 0 && (size_t)used < size && usb_->write((const uint8_t*)line, (size_t)used) == (size_t)used;
+    free(line);
+    return ok;
+  }
   if (!mqtt_.connected()) return false;
   char name[112];
   topic(name, sizeof(name), suffix);
@@ -903,13 +1358,16 @@ bool GalaxiaDevice::publishRaw(const char* suffix, const char* payload, size_t l
 }
 
 void GalaxiaDevice::publishJson(const char* suffix, JsonDocument& doc, bool retained) {
-  char payload[GALAXIA_MQTT_BUFFER - 128];
-  size_t length = serializeJson(doc, payload, sizeof(payload));
-  if (length == 0 || length >= sizeof(payload) - 1) {
+  size_t length = measureJson(doc);
+  if (length == 0 || (usb_ == nullptr && length > GALAXIA_MQTT_BUFFER - 128)) {
     logf("galaxia: the %s message is too large (raise GALAXIA_MQTT_BUFFER)", suffix);
     return;
   }
+  char* payload = static_cast<char*>(malloc(length + 1));
+  if (payload == nullptr) return;
+  serializeJson(doc, payload, length + 1);
   publishRaw(suffix, payload, length, retained);
+  free(payload);
 }
 
 void GalaxiaDevice::publishManifest() {
@@ -920,6 +1378,9 @@ void GalaxiaDevice::publishManifest() {
   if (firmware_ != nullptr) doc["fw"] = firmware_;
   doc["sdk"] = "galaxia-arduino/" GALAXIA_SDK_VERSION;
   if (board_ != nullptr) doc["board"] = board_;
+  if (kind_ != nullptr && kind_[0] != '\0') doc["kind"] = kind_;
+  if (place_ != nullptr && place_[0] != '\0') doc["place"] = place_;
+  if (ota_) doc["ota"] = true;
   JsonArray list = doc["channels"].to<JsonArray>();
   for (uint8_t i = 0; i < channelCount_; i++) channels_[i]->describe(list.add<JsonObject>());
   publishJson("manifest", doc, true);
@@ -936,13 +1397,23 @@ void GalaxiaDevice::publishStatus() {
     doc["ip"] = localIp_().toString();
   }
   doc["heap"] = ESP.getFreeHeap();
+  if (battery_ >= 0) doc["batt"] = battery_;
+  const char* reset = resetReason();
+  if (reset != nullptr) doc["reset"] = reset;
+  if (update_[0] != '\0') doc["update"] = (const char*)update_;
+  for (uint8_t i = 0; i < channelCount_; i++) {
+    OutputLimits* limits = channels_[i]->limits();
+    if (limits == nullptr || !limits->refused) continue;
+    limits->refused = false;
+    doc["stopped"][channels_[i]->id()] = limits->ended;
+  }
   publishJson("status", doc, true);
 }
 
 bool GalaxiaDevice::acceptInput(Channel* channel) {
   // Inputs are not queued while the connection is down: a button pressed during an outage must not start a match
   // seconds later. The current values are sent again once the connection is back.
-  if (channel == nullptr || !mqtt_.connected()) return false;
+  if (channel == nullptr || !linkUp()) return false;
   if (inCallback_) {
     // The MQTT library must not be used from inside its own callback; loop() sends the value afterwards.
     channel->deferred = true;
@@ -959,7 +1430,7 @@ void GalaxiaDevice::sendInputDocument(Channel* channel, JsonDocument& doc) {
 }
 
 void GalaxiaDevice::heartbeatNow() {
-  if (!safety_ || !mqtt_.connected()) return;
+  if (!safety_ || !linkUp()) return;
   if (inCallback_) {
     heartbeatDeferred_ = true;
     return;
@@ -998,6 +1469,7 @@ void GalaxiaDevice::onMessage(char* topicName, char* bytes, int length) {
   JsonObjectConst payload = doc.as<JsonObjectConst>();
 
   if (strncmp(rest, "field/", 6) == 0) {
+    heardAt_ = millis();
     if (!empty) handleField(rest + 6, payload);
     return;
   }
@@ -1007,16 +1479,7 @@ void GalaxiaDevice::onMessage(char* topicName, char* bytes, int length) {
   if (strncmp(rest, mine, mineLength) != 0) return;
   rest += mineLength;
   if (strncmp(rest, "out/", 4) == 0) {
-    const char* name = rest + 4;
-    for (uint8_t i = 0; i < channelCount_; i++) {
-      Channel* channel = channels_[i];
-      if (!channel->output() || strcmp(channel->id(), name) != 0) continue;
-      if (empty) {
-        channel->clear();
-      } else {
-        channel->receive(payload);
-      }
-    }
+    deliver(rest + 4, empty, payload);
   } else if (strcmp(rest, "cmd") == 0 && !empty) {
     handleCommand(payload);
   }
@@ -1037,6 +1500,8 @@ void GalaxiaDevice::handleField(const char* name, JsonObjectConst payload) {
     field_.phaseRemaining = phaseLeft.is<double>() ? phaseLeft.as<float>() : NAN;
     JsonVariantConst matchLeft = payload["match_remaining"];
     field_.matchRemaining = matchLeft.is<double>() ? matchLeft.as<float>() : NAN;
+    JsonVariantConst start = payload["t0"];
+    field_.t0 = start.is<double>() ? (int64_t)start.as<double>() : 0;
     field_.scoreCount = 0;
     for (JsonPairConst score : payload["scores"].as<JsonObjectConst>()) {
       if (field_.scoreCount >= 4) break;

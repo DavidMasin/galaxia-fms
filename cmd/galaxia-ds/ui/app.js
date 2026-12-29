@@ -46,8 +46,10 @@ async function refresh() {
 }
 
 function render() {
+  renderReady();
   renderField();
   renderStations();
+  renderReach();
   renderMonitors();
   renderPrograms();
   $("#opt-start").checked = state.settings.arrangeOnStart;
@@ -58,9 +60,9 @@ function render() {
   message.textContent = text;
 }
 
-function holdButton(label, color, action) {
+function holdButton(label, action) {
   const fill = el("div", { class: "fill" });
-  const button = el("button", { class: "hold", style: `--accent:${color}` }, fill, el("span", {}, label));
+  const button = el("button", { class: "hold" }, fill, el("span", {}, label));
   let start = 0, frame = 0;
   const reset = () => { cancelAnimationFrame(frame); start = 0; fill.style.width = "0"; };
   const tick = (time) => {
@@ -88,11 +90,13 @@ function renderField() {
     live.className = "live bad";
     $("#live-text").textContent = "Field not found";
     $("#field-mode").textContent = "No field";
-    $("#field-mode").style.color = "var(--muted)";
+    $("#field-mode").className = "field-mode none";
     $("#field-desc").textContent = field.error || "Start Galaxia Field on the FMS computer.";
     $("#field-pills").replaceChildren();
     $("#field-buttons").replaceChildren();
     $("#field-progress").classList.add("hidden");
+    $("#let-in").classList.add("hidden");
+    $("#practice").classList.add("hidden");
     return;
   }
   const fieldState = field.state;
@@ -100,15 +104,19 @@ function renderField() {
   $("#live-text").textContent = `${fieldState.fieldName} · ${field.address}`;
   const mode = (fieldState.modes || []).find((m) => m.id === fieldState.mode);
   $("#field-mode").textContent = mode ? mode.title : "Unknown mode";
-  $("#field-mode").style.color = mode ? mode.color : "var(--muted)";
+  $("#field-mode").className = "field-mode" + (mode ? "" : " none");
   $("#field-desc").textContent = mode ? mode.description : "The field app cannot tell which mode the radio is in.";
   const pill = (text, level) => el("span", { class: "pill " + level }, text);
+  renderLetIn();
   $("#field-pills").replaceChildren(
     pill("Radio: " + (fieldState.radio.reachable ? fieldState.radio.firmware : "not answering"), fieldState.radio.reachable ? "ok" : "bad"),
     // Galaxia off is only a problem in a mode that runs it; in normal mode it is how it should be.
     pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
       fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
-    fieldState.simulated ? pill("Simulated field", "warn") : null);
+    ...(fieldState.simulated ? [pill("Simulated field", "warn")] : []));
+
+  // Galaxia's practice page, which starts a run and keeps each one with its driver.
+  $("#practice").classList.toggle("hidden", !fieldState.fms.running);
 
   const change = fieldState.change;
   const progress = $("#field-progress");
@@ -132,7 +140,7 @@ function renderField() {
     progress.classList.add("hidden");
   }
   const buttons = (fieldState.modes || []).filter((m) => m.id !== fieldState.mode).map((m) => {
-    const button = holdButton("Hold: switch to " + m.title, m.color, async () => {
+    const button = holdButton("Hold to switch to " + m.title, async () => {
       try { await api("/api/field/mode", { mode: m.id }); toast("Switching to " + m.title); refresh(); }
       catch (error) { toast(error.message, true); }
     });
@@ -151,6 +159,29 @@ function renderField() {
   }
 }
 
+// renderLetIn says what to do so that the field knows this computer: once, on the field computer.
+function renderLetIn() {
+  const key = state.key || {};
+  const box = $("#let-in");
+  const shown = JSON.stringify(key);
+  box.classList.toggle("hidden", !key.problem && key.state !== "asking" && key.state !== "in");
+  if (box.dataset.key === shown) return;
+  box.dataset.key = shown;
+  if (key.problem) {
+    box.replaceChildren(el("p", {}, "This computer has no key of its own, so the field goes by its address, a sign-in or the field key: " + key.problem));
+  } else if (key.state === "in") {
+    box.replaceChildren(el("span", { class: "pill ok" }, "Let in"), " The field knows this computer.");
+  } else {
+    box.replaceChildren(
+      el("p", {}, key.again ? "The field took this computer off its list. To switch the field from here, let it in again."
+        : key.byAddress ? "The field knows this computer by its address only. Let it in once, and it goes by a key that cannot be copied over the network."
+          : "To switch the field from here, let this computer in once."),
+      el("p", {}, "On the field computer: Galaxia Field, Access, ", el("b", {}, "Let it in"), ", if the code there is ",
+        el("b", { class: "code" }, key.code), "."),
+      el("p", { class: "muted" }, "Stops do not need this."));
+  }
+}
+
 // dsInControl says whether the field is in a mode where each driver station enables its own robot.
 function dsInControl() {
   const fieldState = state.field && state.field.found && state.field.state;
@@ -160,19 +191,21 @@ function dsInControl() {
 
 function renderStations() {
   const stations = ["R1", "R2", "R3", "B1", "B2", "B3"];
+  // On a first start no station is chosen yet, so none is shown as this computer's.
+  const unchosen = state.settings.stationUnchosen;
   const key = state.settings.station;
-  if ($("#stations").dataset.key !== key) {
-    $("#stations").dataset.key = key;
+  if ($("#stations").dataset.key !== key + unchosen) {
+    $("#stations").dataset.key = key + unchosen;
     $("#stations").replaceChildren(...stations.map((station) => el("button", {
-      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key ? " active" : ""),
-      onclick: () => saveSettings({ station }),
+      class: `station-btn ${station[0] === "R" ? "red" : "blue"}` + (station === key && !unchosen ? " active" : ""),
+      onclick: () => saveSettings({ station, stationUnchosen: false }),
     }, station)));
   }
   // Where this computer's cable goes, from the field app's switch ports.
   const fieldState = state.field && state.field.found && state.field.state;
   const role = (key[0] === "R" ? "red" : "blue") + key.slice(1);
   const port = fieldState && fieldState.stationPorts && fieldState.stationPorts[role];
-  $("#station-port").textContent = port
+  $("#station-port").textContent = unchosen ? `No station is chosen yet. Until then the stops act for ${key}.` : port
     ? `Plug this computer's network cable into switch port ${port}, the ${key} driver station port.` : "";
   const panel = state.panel;
   const route = $("#route");
@@ -185,6 +218,16 @@ function renderStations() {
       ": E-stop presses the Driver Station's space bar",
     none: "Stops are not linked",
   }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));
+  // The same rule as on the stop panel (panel.js).
+  const off = {
+    estop: panel.route === "none" ? "No stop is linked" : "",
+    astop: panel.route === "fms" ? "" : dsInControl() ? "Not while the driver stations are in control"
+      : panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode",
+  };
+  for (const [kind, reason] of Object.entries(off)) {
+    $("#test-" + kind).classList.toggle("off", reason !== "");
+    $("#test-" + kind + " small").textContent = reason;
+  }
 }
 
 function renderMonitors() {
@@ -198,6 +241,7 @@ function renderMonitors() {
   const maxY = Math.max(...monitors.map((m) => m.bounds.y + m.bounds.height));
   const width = box.clientWidth || 1000, height = 300;
   const scale = Math.min((width - 20) / (maxX - minX), (height - 10) / (maxY - minY));
+  box.style.height = (maxY - minY) * scale + "px";
   const offsetX = (width - (maxX - minX) * scale) / 2;
   const gap = 6;
   box.replaceChildren(...monitors.map((monitor, index) => {
@@ -216,8 +260,8 @@ function renderMonitors() {
         style: `left:${(rect.x - monitor.bounds.x) * scale}px;top:${(rect.y - monitor.bounds.y) * scale}px;` +
           `width:${rect.width * scale - 2}px;height:${rect.height * scale - 2}px`,
       }, label);
-      node.append(zone(state.preview.dashboard, "dash", "ELASTIC"), zone(state.preview.driverStation, "ds", "DRIVER STATION"),
-        zone(state.preview.panel, "stops", "STOPS"));
+      node.append(zone(state.preview.dashboard, "dash", "Elastic"), zone(state.preview.driverStation, "ds", "Driver Station"),
+        zone(state.preview.panel, "stops", "Stops"));
     }
     return node;
   }));

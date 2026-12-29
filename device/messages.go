@@ -24,6 +24,12 @@ type Status struct {
 	RSSI   *float64 `json:"rssi,omitempty"`
 	IP     string   `json:"ip,omitempty"`
 	Heap   *float64 `json:"heap,omitempty"`
+	Batt   *float64 `json:"batt,omitempty"`   // Battery left, 0 to 100.
+	Reset  string   `json:"reset,omitempty"`  // Why the board last started: power, brownout, crash, ...
+	Update string   `json:"update,omitempty"` // How a firmware update is going, in words.
+	// Stopped names the movements (Command.Since) of the moving parts that the device ended by itself, because it did
+	// not hear the command again in time, and that the FMS goes on asking for.
+	Stopped map[string]float64 `json:"stopped,omitempty"`
 }
 
 // Heartbeat is sent every 200 ms by a device with safety channels, with the state of each.
@@ -44,9 +50,18 @@ type Command struct {
 	Text *string   `json:"text,omitempty"` // display text.
 	Play string    `json:"play,omitempty"` // sound to play.
 	At   int64     `json:"at,omitempty"`   // UTC milliseconds at which to show it.
+	// TTL, for a moving part, is how many milliseconds the device goes on without hearing the command again before it
+	// turns the output off by itself.
+	TTL int `json:"ttl,omitempty"`
+	// Since, for a moving part, is when this movement began, in UTC milliseconds: the same in every repeat. A device
+	// that ended the movement by itself (TTL) tells by it that a command is not a new one, and stays off.
+	Since int64 `json:"since,omitempty"`
 	// Transient marks a command that must not be replayed to a device that connects later, such as a sound. It is
 	// not part of the message.
 	Transient bool `json:"-"`
+	// Pausing marks the dark half of a blink: the output is off for a moment, and still asked to be on. It is not part
+	// of the message.
+	Pausing bool `json:"-"`
 }
 
 // Segment is one part of a led_strip with a pattern of its own.
@@ -64,7 +79,7 @@ func (c *Command) Equal(other *Command) bool {
 	if c == nil || other == nil {
 		return c == nil && other == nil
 	}
-	if c.Transient != other.Transient {
+	if c.Transient != other.Transient || c.Pausing != other.Pausing {
 		return false
 	}
 	a, _ := json.Marshal(c)
@@ -110,11 +125,17 @@ func number(value float64) *float64 {
 const (
 	CommandIdentify = "identify"
 	CommandReboot   = "reboot"
+	CommandUpdate   = "update"
 )
 
 // DeviceCommand is sent to a device as a whole rather than to one of its outputs.
 type DeviceCommand struct {
 	Do string `json:"do"`
+	// For update: where the firmware is, how to tell that it arrived whole, and the version it holds.
+	URL     string `json:"url,omitempty"`
+	Size    int64  `json:"size,omitempty"`
+	SHA256  string `json:"sha256,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 // FieldState is the state of the match every device may follow, published as field/state. While the state is

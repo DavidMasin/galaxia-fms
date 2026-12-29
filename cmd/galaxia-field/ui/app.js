@@ -19,6 +19,9 @@ const el = (tag, attributes = {}, ...children) => {
   return node;
 };
 
+// The icons that are in the page itself.
+for (const node of document.querySelectorAll("[data-icon]")) node.append(icon(node.dataset.icon));
+
 async function api(path, options = {}) {
   const init = { method: options.method || "GET", headers: {} };
   if (options.body instanceof FormData) init.body = options.body;
@@ -41,7 +44,7 @@ function toast(message, error = false) {
 }
 
 function modal(title, body, buttons = []) {
-  $("#modal-title").textContent = title;
+  $("#modal-title").replaceChildren(...[title].flat());
   $("#modal-body").replaceChildren(body);
   $("#modal-foot").replaceChildren(...buttons);
   $("#modal").classList.remove("hidden");
@@ -59,8 +62,10 @@ function showTab(name) {
   for (const page of document.querySelectorAll(".page")) page.classList.toggle("active", page.id === "page-" + name);
   if (name === "automation") loadAutomation();
   if (name === "setup" || name === "radio") loadSetup();
+  if (name === "setup") updateCard.show($("#update"));
   if (window.radioTab) window.radioTab(name === "radio");
   if (window.networkTab) window.networkTab(name === "network");
+  if (window.accessTab) window.accessTab(name === "access");
   if (window.healthTab) window.healthTab(name === "health");
   history.replaceState(null, "", "#" + name);
 }
@@ -83,7 +88,8 @@ function connect() {
 function modeById(id) { return (state.modes || []).find((mode) => mode.id === id); }
 
 function render() {
-  $("#field-name").textContent = state.fieldName;
+  // A field nobody has named would only say the program's name a second time.
+  $("#field-name").textContent = state.fieldName.toLowerCase() === "galaxia field" ? "Field control" : state.fieldName;
   $("#sim-banner").classList.toggle("hidden", !state.simulated);
   const current = modeById(state.mode);
   const hero = $("#hero-mode");
@@ -91,19 +97,18 @@ function render() {
   if (changing) {
     const target = modeById(state.change.target);
     hero.textContent = "Switching to " + (target ? target.title : state.change.target);
-    hero.style.color = target ? target.color : "";
     $("#hero-desc").textContent = "Keep everything plugged in. This page shows each step as it happens.";
   } else if (current) {
     hero.textContent = current.title;
-    hero.style.color = current.color;
     $("#hero-desc").textContent = current.description;
   } else {
     hero.textContent = "Unknown";
-    hero.style.color = "var(--muted)";
     $("#hero-desc").textContent = state.radio.reachable
       ? "The radio answers, but not as any mode expects. Pick the mode you want."
-      : "The radio does not answer yet. It may be booting, or unplugged.";
+      : (state.problems || []).length ? "This app reads the mode from the field radio, which does not answer. Below is what to do."
+        : "The radio does not answer yet. It may be booting, or unplugged.";
   }
+  renderProblems();
   renderModes(changing);
   renderChange();
   renderTiles();
@@ -120,19 +125,19 @@ function renderModes(changing) {
     const isCurrent = mode.id === state.mode;
     const button = holdButton(isCurrent ? "Run the checks again" : "Hold to switch", () => checkThenChange(mode));
     button.disabled = changing || !!mode.blocker;
-    return el("div", { class: "mode" + (isCurrent ? " current" : ""), style: `--accent:${mode.color}` },
+    return el("div", { class: "mode" + (isCurrent ? " current" : "") },
       el("div", { class: "mode-top" },
         el("div", { class: "mode-name" }, mode.title),
-        isCurrent ? el("div", { class: "mode-badge" }, el("span", { class: "pulse" }), "Active") : null),
+        isCurrent ? el("div", { class: "mode-badge" }, icon("done"), "In use now") : null),
       el("div", { class: "mode-desc" }, mode.description),
       el("div", { class: "mode-foot" }, button,
         el("button", { class: "btn ghost", onclick: () => showPreflight(mode) }, "Check"),
         el("button", { class: "btn ghost", onclick: () => previewMode(mode) }, "What changes?")),
-      mode.blocker ? el("div", { class: "mode-blocker" }, "⚠ " + mode.blocker + " ",
+      mode.blocker ? el("div", { class: "mode-blocker" }, icon("alert"), el("div", {}, mode.blocker + " ",
         // Only a missing firmware file is Setup's to fix; a match under way just has to end.
         /firmware/i.test(mode.blocker)
           ? el("a", { href: "#radio", onclick: () => showTab("radio"), style: "color:inherit" }, "Fix it on the Radio tab")
-          : null) : null);
+          : null)) : null);
   }));
 }
 
@@ -248,7 +253,7 @@ function lockFms(after) {
   modal("Galaxia's admin password", el("div", {},
     el("p", { class: "muted" }, "Only the admin login can start a match once it is set: scorers, referees, phones " +
       "and tablets cannot. Log in to Galaxia as admin with this password. Add scorer and referee logins on Galaxia's " +
-      "Setup → Users and API Tokens."),
+      "Setup → Accounts."),
     field("Admin password", password), field("Again", again)),
   [el("button", { class: "btn primary", onclick: save }, "Set it"), el("button", { class: "btn", onclick: closeModal }, "Cancel")]);
 }
@@ -266,6 +271,8 @@ async function previewMode(mode) {
         el("thead", {}, el("tr", {}, el("th", {}, "VLAN"), el("th", {}, "Name"), el("th", {}, "Untagged ports"),
           el("th", {}, "Tagged ports"))),
         el("tbody", {}, rows)),
+      // The ports of somebody else's that the change does not touch, or that it would stop for.
+      (plan.notes || []).map((note) => el("p", { class: "notice", style: "margin-top:12px" }, note)),
       el("h3", { style: "margin-top:16px" }, "Commands sent to the switch"),
       el("pre", { class: "code", style: "margin-top:8px" }, plan.commands.join("\n")));
     modal(mode.title + ": what changes", body, [el("button", { class: "btn", onclick: closeModal }, "Close")]);
@@ -303,13 +310,13 @@ function wiringTable(wiring) {
     ...(wiring.notes || []).map((note) => el("p", { class: "muted" }, note)));
 }
 
-const stepGlyph = { done: "✓", skipped: "✓", failed: "!", waiting: "✋", pending: "" };
+const stepIcons = { done: "check", skipped: "check", failed: "close", waiting: "hand" };
 
 function renderChange() {
   const change = state.change;
   const box = $("#change");
   if (!change) { box.classList.add("hidden"); return; }
-  box.classList.remove("hidden");
+  box.className = "change " + change.state;
   const target = modeById(change.target);
   const title = target ? target.title : change.target;
   const running = change.state === "running";
@@ -326,8 +333,6 @@ function renderChange() {
   undo.classList.toggle("hidden", running || change.state === "done" || !from);
   if (from) undo.textContent = "Put it back to " + from.title;
   $("#change-dismiss").classList.toggle("hidden", running);
-  box.style.borderColor = change.state === "failed" ? "rgba(239,68,68,.5)"
-    : change.state === "done" ? "rgba(34,197,94,.5)" : "";
 
   const list = $("#steps");
   const openLogs = new Set([...list.querySelectorAll("details[open]")].map((node) => node.dataset.step));
@@ -356,7 +361,7 @@ function renderChange() {
       children.push(details);
     }
     return el("li", { class: "step " + step.state },
-      el("div", { class: "step-icon" }, step.state === "pending" ? String(index + 1) : stepGlyph[step.state] || ""),
+      el("div", { class: "step-icon" }, step.state === "pending" ? String(index + 1) : stepIcons[step.state] ? icon(stepIcons[step.state]) : ""),
       el("div", {}, children));
   }));
   for (const log of list.querySelectorAll(".step-log")) log.scrollTop = log.scrollHeight;
@@ -372,13 +377,15 @@ $("#change-cancel").onclick = () => {
 $("#change-dismiss").onclick = () => api("/api/dismiss", { method: "POST" });
 $("#change-undo").onclick = () => api("/api/undo", { method: "POST" }).catch((error) => toast(error.message, true));
 
+const tileWords = { ok: "OK", warn: "Check", bad: "Problem", trying: "Trying", lost: "Lost", off: "Off" };
+
 function setTile(id, main, sub, level) {
   const tile = $("#tile-" + id);
   $(".tile-main", tile).textContent = main;
   $(".tile-sub", tile).textContent = sub;
   const indicator = $(".tile-state", tile);
   indicator.className = "tile-state " + level;
-  indicator.replaceChildren(el("span", { class: "dot" }));
+  indicator.replaceChildren(el("span", { class: "dot" }), tileWords[level] || "");
 }
 
 function renderTiles() {
@@ -566,7 +573,7 @@ async function refreshInternetGuide() {
 
 // ---------------------------------------------------------------- Connections
 // Shared with the network map, which shows the same links on its things.
-const linkIcons = { radio: "📡", switch: "🔀", fms: "🏁", router: "📶", robot: "🤖", device: "🔌", phone: "📱" };
+const linkIcon = (kind) => icon(iconDrawings[kind] ? kind : "computer");
 const linkStates = {
   connected: { label: "Connected", level: "ok" },
   trying: { label: "Trying to connect", level: "trying" },
@@ -620,7 +627,7 @@ function linkStages(link) {
   link.stages.forEach((stage, index) => {
     if (index) parts.push(el("span", { class: "link-stage-bar " + (stage.state === "ok" ? "ok" : "") }));
     parts.push(el("span", { class: "link-stage " + stage.state },
-      el("i", {}, stage.state === "ok" ? "✓" : ""), stage.name));
+      el("i", {}, stage.state === "ok" ? icon("check") : null), stage.name));
   });
   return el("div", { class: "link-stages" }, ...parts);
 }
@@ -628,8 +635,7 @@ function linkStages(link) {
 function linkRow(link) {
   const level = linkLevel(link);
   return el("div", { class: "link-row " + level },
-    el("div", { class: "link-icon" + (link.checking || level === "trying" || level === "lost" ? " busy" : "") },
-      linkIcons[link.kind] || "💻"),
+    el("div", { class: "link-icon" }, linkIcon(link.kind)),
     el("div", { class: "link-body" },
       el("div", { class: "link-top" },
         el("span", { class: "link-name" }, link.name),
@@ -672,7 +678,7 @@ async function loadAutomation() {
   notice.replaceChildren(...problems.map((problem) => el("div", {}, problem)));
   $("#recipes").replaceChildren(...automation.recipes.map((recipe) =>
     el("button", { class: "recipe", onclick: () => openRecipe(recipe) },
-      el("div", { class: "recipe-icon" }, recipe.icon || "⚙️"),
+      el("div", { class: "recipe-icon" }, recipeIcon(recipe.icon)),
       el("div", { class: "recipe-title" }, recipe.title),
       el("div", { class: "recipe-desc" }, recipe.description))));
   const options = automation.options || {};
@@ -683,7 +689,7 @@ async function loadAutomation() {
       el("div", {}, el("div", { class: "binding-id" }, binding.id),
         el("div", { class: "binding-what" }, `${binding.device} · ${binding.channel}`)),
       el("div", { class: "pill" }, binding.summary),
-      el("button", { class: "icon-btn", title: "Remove", onclick: () => removeBinding(binding.id) }, "🗑"))) :
+      el("button", { class: "icon-btn", title: "Remove", "aria-label": "Remove " + binding.id, onclick: () => removeBinding(binding.id) }, icon("remove")))) :
     [el("div", { class: "muted" }, "No input bindings yet.")]));
 }
 $("#automation-refresh").onclick = loadAutomation;
@@ -727,12 +733,13 @@ function openRecipe(recipe) {
     let input;
     switch (need.kind) {
       case "device_channel": {
-        const channels = (options.channels || []).filter((channel) => !need.types || need.types.includes(channel.type));
+        const channels = (options.channels || []).filter((channel) =>
+          (!need.types || need.types.includes(channel.type)) && (!need.safety || channel.safety));
         input = select(channels.map((channel) => ({
-          id: JSON.stringify({ device: channel.device, channel: channel.channel, type: channel.type }),
+          id: JSON.stringify({ device: channel.device, channel: channel.channel, type: channel.type, safety: channel.safety }),
           name: `${channel.deviceName} · ${channel.name} (${channel.type})${channel.online ? "" : ", offline"}`,
         })), (value) => { answers[need.id] = value ? JSON.parse(value) : null; refresh(); },
-        channels.length ? null : "No approved device has such an input yet");
+        channels.length ? null : need.safety ? "No approved device has a safety channel yet" : "No approved device has such an input yet");
         break;
       }
       case "score_element": {
@@ -780,7 +787,7 @@ function openRecipe(recipe) {
       error.classList.remove("hidden");
     }
   } }, "Add to Galaxia");
-  modal((recipe.icon || "") + " " + recipe.title, el("div", {},
+  modal([recipeIcon(recipe.icon), recipe.title], el("div", {},
     el("p", { class: "muted", style: "margin-top:0" }, recipe.description), fields, robotField,
     el("div", { class: "muted", style: "font-size:12px;margin:6px 0" }, "The binding Galaxia gets:"), preview, error),
   [el("button", { class: "btn ghost", onclick: closeModal }, "Cancel"), addButton]);
@@ -833,6 +840,16 @@ function bind(path, options = {}) {
   return input;
 }
 
+// The adapters to choose from, each with whether a cable is in it. The chosen one stays on the list while it is not on
+// this computer (a USB adapter in another port), so that the list never shows another in its place.
+function adapterChoices() {
+  const notes = setup.adapterNotes || {};
+  const chosen = setup.profile.network_adapter;
+  const choices = (setup.adapters || []).map((name) => [name, notes[name] ? `${name} (${notes[name]})` : name]);
+  if (chosen && !choices.some(([name]) => name === chosen)) choices.unshift([chosen, chosen + " (not on this computer now)"]);
+  return choices;
+}
+
 function field(label, input, hint) {
   return el("label", { class: "field" }, el("span", {}, label), input, hint ? el("div", { class: "hint" }, hint) : null);
 }
@@ -873,8 +890,8 @@ function modeRadioFields(id, mode, modes) {
     } catch (error) { toast(error.message, true); }
   };
   // The firmware file this mode would flash: the one chosen, or the one found by name in the firmware folder.
-  const firmwareText = radio.firmware ? "📦 " + radio.firmware
-    : found ? "📦 " + found + " (found in the firmware folder)"
+  const firmwareText = radio.firmware ? radio.firmware
+    : found ? found + " (found in the firmware folder)"
       : "None yet: choose the file you downloaded from Vivid-Hosting";
   return [el("div", { class: "row" },
     field("Radio address", bind(["modes", id, "radio", "address"])),
@@ -894,7 +911,7 @@ function renderSetup() {
     el("h3", {}, "Field"),
     el("p", { class: "muted" }, "The name both apps show, and this computer's network adapter to the field."),
     field("Field name", bind(["field_name"])),
-    field("Network adapter", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+    field("Network adapter", bind(["network_adapter"], { choices: adapterChoices() }),
       "The adapter whose cable goes to the switch."),
     secret("key", "Field key for driver stations (optional)")));
 
@@ -930,8 +947,8 @@ function renderSetup() {
     wiringTable(setup.wiring)));
 
   for (const [id, mode] of Object.entries(modes)) {
-    cards.push(el("div", { class: "setup-card", style: `border-color:${mode.color}55` },
-      el("h3", { style: `color:${mode.color}` }, mode.title),
+    cards.push(el("div", { class: "setup-card third" },
+      el("h3", {}, mode.title),
       el("p", { class: "muted" }, mode.description),
       el("p", { class: "muted" }, "Its radio, firmware and Wi-Fi are on the ",
         el("a", { href: "#radio", onclick: () => showTab("radio") }, "Radio tab"), "."),
@@ -955,7 +972,7 @@ function renderSetup() {
       field("Router's WAN on port", bind(["internet", "router_port"], { type: "number", placeholder: "22" }))),
     el("label", { class: "check-box" }, wifiBox, "Phones and tablets on the Wi-Fi get the internet too (each can be changed on the Network tab)"),
     el("div", { class: "inline" },
-      el("button", { class: "btn primary", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } internetGuide(); } }, "Connect the internet, step by step"),
+      el("button", { class: "btn", onclick: async () => { try { await saveSetup(true); } catch (error) { return; } internetGuide(); } }, "Connect the internet, step by step"),
       el("button", { class: "btn", onclick: internetSteps }, "Every step, as a list"))));
 
   cards.push(el("div", { class: "setup-card" },
@@ -1057,11 +1074,15 @@ async function guide(step = 0) {
   await loadSetup();
   if (!setup) return;
   const profile = setup.profile;
+  // A new computer: the default name is a guess, and with one cable plugged in there is only one it can be.
+  if (step === 0 && setup.suggestedAdapter && !(setup.adapters || []).includes(profile.network_adapter)) {
+    profile.network_adapter = setup.suggestedAdapter;
+  }
   const pages = [
     () => ["Welcome to Galaxia Field", el("div", {},
       el("p", {}, "A few questions, once, and the field can switch modes with one press. Everything here is also on Setup later."),
       field("Field name", bind(["field_name"])),
-      field("Network adapter to the switch", bind(["network_adapter"], { choices: (setup.adapters || []).map((name) => [name, name]) }),
+      field("Network adapter to the switch", bind(["network_adapter"], { choices: adapterChoices() }),
         "This computer gets " + fieldAddress(profile) + " on it in every mode."))],
     () => ["The switch", el("div", {},
       el("p", { class: "muted" }, "Your switch is an HP ProCurve 1700-24. It has a web page and no command line, " +

@@ -8,6 +8,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/diag"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -37,6 +38,9 @@ type loggedPlay struct {
 
 // matchLogsDir is where the team match logs are, as the rest of the match log pages find them.
 func matchLogsDir() string {
+	if model.DataDir != "" {
+		return model.DataPath("static", "logs")
+	}
 	return filepath.Join(".", "static", "logs")
 }
 
@@ -154,6 +158,7 @@ type teamLogPlay struct {
 	LowSec     float64 // About how long the battery was in brownout risk.
 	ViewUrl    string
 	ExportUrl  string
+	VideoUrl   string // Empty when the field cameras have no recording of it.
 	ReadFailed string
 }
 
@@ -182,6 +187,9 @@ func (web *Web) teamMatchLogsHandler(w http.ResponseWriter, r *http.Request) {
 			Match:     matchLabel(play.MatchType, play.ShortName),
 			ViewUrl:   "/match_logs/file/" + play.File,
 			ExportUrl: "/match_logs/file/" + play.File + "/export",
+		}
+		if recording, ok := web.cameras.recordingOf(play.Started); ok {
+			row.VideoUrl = "/cameras?recording=" + url.QueryEscape(recording.Id)
 		}
 		matchLog, err := readMatchLogFile(play.Path)
 		if err != nil {

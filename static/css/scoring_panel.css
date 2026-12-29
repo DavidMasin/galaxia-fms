@@ -12,7 +12,7 @@ html, body {
   overscroll-behavior: none;
 }
 body {
-  font-family: system-ui, sans-serif;
+  font-family: var(--gx-font);
   touch-action: manipulation;
 }
 .container {
@@ -29,26 +29,26 @@ body {
   justify-content: space-between;
   gap: 4px 20px;
   padding: 8px 16px;
-  background-color: #2b3035;
-  border-bottom: 2px solid #495057;
+  background-color: var(--gx-bg-2);
+  border-bottom: 2px solid var(--gx-line);
 }
 .screen-title {
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 #clock {
   font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
 }
 #phaseName {
-  font-weight: 700;
+  font-weight: 600;
   margin: 0 8px;
 }
 #panelMessage {
   padding: 10px 16px;
   font-size: 1.15rem;
   color: #000;
-  background-color: #ffc107;
+  background-color: var(--gx-amber);
 }
 main {
   flex: 1;
@@ -87,9 +87,9 @@ main {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid #3b4148;
+  border: 1px solid var(--gx-line);
   border-radius: 8px;
-  background-color: #262b30;
+  background-color: var(--gx-panel-2);
 }
 .change[data-undone="true"] .change-text {
   text-decoration: line-through;
@@ -104,8 +104,8 @@ main {
   min-height: 48px;
   font-size: 1.05rem;
   color: #fff;
-  background-color: #6c4a00;
-  border: 2px solid #b58100;
+  background-color: var(--gx-panel-2);
+  border: 2px solid var(--gx-amber);
   border-radius: 10px;
   touch-action: manipulation;
 }
@@ -115,15 +115,29 @@ main {
 #commit {
   min-height: 84px;
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
-  background-color: #1e7e34;
-  border: 2px solid #34ce57;
+  background-color: var(--gx-brand-fill);
+  border: 2px solid var(--gx-brand);
   border-radius: 12px;
   touch-action: manipulation;
 }
 #commit:disabled {
   opacity: 0.35;
+}
+#uncommit {
+  min-height: 56px;
+  font-size: 1.1rem;
+  color: var(--gx-text);
+  background-color: var(--gx-panel-2);
+  border: 2px solid var(--gx-amber);
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+#commitHint {
+  min-height: 3em;
+  margin: 0;
+  color: var(--gx-muted);
 }
 
 /* A tablet held upright has no room beside the controls, so the list of changes and the commit button go below. */

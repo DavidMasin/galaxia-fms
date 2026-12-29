@@ -2,6 +2,7 @@ package obs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/stretchr/testify/assert"
@@ -89,6 +90,21 @@ func (fixture *directorFixture) waitFor(what string, condition func(Status) bool
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// An OBS that is still starting takes the connection and refuses every request.
+func TestDirectorWaitsForAnObsThatStarts(t *testing.T) {
+	fake := newFakeObs(t, "")
+	fake.notReady, fake.recording = 8, true
+	director := NewDirector(bus.New(100))
+	director.Configure(Settings{Enabled: true, Address: fake.address()})
+	director.Start()
+	t.Cleanup(director.Stop)
+	fixture := &directorFixture{t: t, fake: fake, director: director}
+	status := fixture.waitFor("the version", func(status Status) bool { return status.ObsVersion != "" })
+	assert.Equal(t, "31.1.2", status.ObsVersion)
+	assert.True(t, status.Recording)
+	assert.Equal(t, "Idle", status.Scene)
 }
 
 func TestDirectorRecordsEachMatch(t *testing.T) {
@@ -238,4 +254,18 @@ func TestDirectorNotStarted(t *testing.T) {
 	assert.Error(t, director.Command(context.Background(), CommandConnect))
 	director.Stop() // Does nothing, and does not hang.
 	assert.True(t, director.Status().Enabled)
+}
+
+func TestBeginningHeardAfterTheStop(t *testing.T) {
+	director := NewDirector(bus.New(1))
+	event := func(state string) {
+		director.onObsEvent(Event{Type: "RecordStateChanged",
+			Data: json.RawMessage(`{"outputState": "OBS_WEBSOCKET_OUTPUT_` + state + `"}`)})
+	}
+	director.stopping = true
+	event("STARTED")
+	assert.False(t, director.Status().Recording)
+	event("STOPPED")
+	event("STARTED") // Somebody starts one in OBS.
+	assert.True(t, director.Status().Recording)
 }

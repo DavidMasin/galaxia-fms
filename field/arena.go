@@ -6,10 +6,14 @@
 package field
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/disk"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -18,10 +22,11 @@ import (
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/plc"
+	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"log"
 	"net"
-	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,6 +43,8 @@ const (
 	arenaLoopWarningMs       = 5
 	dsPacketPeriodMs         = 500
 	dsPacketWarningMs        = 550
+	dsPacketRepeatMs         = 50 // How soon a new order to the robots is repeated, and
+	dsPacketRepeats          = 2  // how many times, before the usual period: a packet may be lost on the way.
 	teamLogPeriodMs          = 500
 	periodicTaskPeriodSec    = 15
 	matchEndScoreDwellSec    = 3
@@ -82,12 +89,16 @@ type Arena struct {
 	BlackmagicClient      *partner.BlackmagicClient
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
+	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
+	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
 	AllianceStations      map[string]*AllianceStation
 	Displays              map[string]*Display
 	displayRevision       uint64
 	TeamSigns             *TeamSigns
 	ScoringPanelRegistry
 	ArenaNotifiers
+	arenaAutomation
+	Bench *bench.Bench // The devices at work for programmers; see arena_bench.go.
 	arenaLighting
 	arenaWebhooks
 	arenaJournal
@@ -114,9 +125,11 @@ type Arena struct {
 	expressionErrorsLogged            map[*gamedef.Expr]bool
 	lastStationStatuses               map[string]stationStatus
 	lastDsPacketTime                  time.Time
+	dsRepeatsLeft                     int // How often the last new order to the robots is still to be repeated soon.
 	lastTeamLogTime                   time.Time
 	lastPeriodicTaskTime              time.Time
 	EventStatus                       EventStatus
+	DiskWarning                       string // What to tell people about a disk that is almost full, or empty.
 	FieldVolunteers                   bool
 	FieldReset                        bool
 	StartGatePressed                  bool // The start button was pressed for the loaded match (see start_gate.go).
@@ -137,6 +150,10 @@ type Arena struct {
 	matchStopTime                     time.Time
 	breakDescription                  string
 	breakNextMatchName                string
+	lastPlayed                        *playedMatch
+	practice                          *practiceRun // What driver practice has loaded; see practice.go.
+	practiceLooked                    time.Time    // When the practice message was last compared with what was sent.
+	practiceSent                      practiceLook
 	preloadedTeams                    *[6]*model.Team
 	DriverStationUdpSocket            *net.UDPConn
 	Devices                           *device.Manager               // Field devices: registry, bindings, safety.
@@ -150,12 +167,14 @@ type Arena struct {
 	fieldActionMutex                  sync.Mutex
 	// The arena's lock and what goes with it; see arena_lock.go.
 	mutex          sync.Mutex
+	closing        bool                           // Set by PrepareToClose. Guarded by the lock.
 	lockHeld       atomic.Bool                    // Whether the lock is held, for Unlocked.
 	lockedAt       time.Time                      // When the lock was last taken. Guarded by the lock.
 	lockHolder     string                         // What holds the lock, if it said. Guarded by the lock.
 	lockWarnedAt   time.Time                      // When a long hold was last logged. Guarded by the lock.
 	sharedDatabase atomic.Pointer[model.Database] // Database, for readers that do not hold the lock.
 	busMatch       atomic.Value                   // The match events belong to, as a string; see refreshBusContext.
+	busRun         atomic.Value                   // The practice run they belong to, likewise.
 	// What the access point last reported about each station's radio link. The access point writes these, under its
 	// own lock, on its own goroutine; the arena reads them only through its Snapshot, in readAccessPoint.
 	apWifiStatuses [6]network.TeamWifiStatus
@@ -204,8 +223,13 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.configureNotifiers()
 
 	// Load the game definitions, first copying the built-in examples into place if there are none yet.
-	arena.Games = gamedef.NewRegistry(filepath.Join(model.BaseDir, gamesDir))
-	if err := arena.Games.Seed(games.FS); err != nil {
+	arena.Games = gamedef.NewRegistry(model.DataPath(gamesDir))
+	seed := arena.Games.Seed
+	if model.DataDir != "" {
+		// Installed, the games folder stays while the program around it is updated.
+		seed = arena.Games.SeedUpdates
+	}
+	if err := seed(games.FS); err != nil {
 		return nil, fmt.Errorf("failed to create the games directory: %w", err)
 	}
 	if err := arena.Games.Load(); err != nil {
@@ -229,6 +253,9 @@ func NewArena(dbPath string) (*Arena, error) {
 
 	var err error
 	arena.Database, err = model.OpenDatabase(dbPath)
+	if errors.Is(err, model.ErrDamagedDatabase) {
+		return nil, damagedDatabaseError(err, dbPath)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -238,9 +265,12 @@ func NewArena(dbPath string) (*Arena, error) {
 		return nil, err
 	}
 	arena.newLighting()
+	arena.newAutomation()
+	arena.newBench()
 	arena.newWebhooks()
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
+	arena.newRobot()
 	err = arena.LoadSettings()
 	if err != nil {
 		// Without a game to play there is no arena; do not leave the database locked behind it.
@@ -255,6 +285,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.PhaseIndex = -1
 	arena.endPhaseIndex = -1
 	arena.LoadTestMatch()
+	arena.closePracticeRecord()
 	arena.LastMatchTimeSec = 0
 	arena.lastMatchState = -1
 	arena.lastPhaseIndex = -1
@@ -271,6 +302,18 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.AllianceStationDisplayMode = "match"
 
 	return arena, nil
+}
+
+// damagedDatabaseError adds to the error what to do about it.
+func damagedDatabaseError(err error, dbPath string) error {
+	advice := "There is no copy of it. Rename the file to start with an empty event."
+	if backup := model.NewestBackup(); backup != "" {
+		advice = fmt.Sprintf(
+			"Rename the file, copy %s to %s and start again: it is the newest copy, made after a match or before a change.",
+			backup, dbPath,
+		)
+	}
+	return fmt.Errorf("%w\n%s", err, advice)
 }
 
 // Loads or reloads the event settings upon initial setup or change.
@@ -398,7 +441,10 @@ func (arena *Arena) LoadSettings() error {
 	// The devices and the lighting come after the game: they are given the database, the profile and the game
 	// together, and the lighting is compiled against the devices. A database they cannot be read from is reported
 	// like a game that cannot be used, after everything else is set up.
-	storeErr := errors.Join(arena.applyDeviceSettings(), arena.applyLightingDatabase())
+	storeErr := errors.Join(
+		arena.applyDeviceSettings(), arena.applyLightingDatabase(), arena.applyAutomationDatabase(),
+		arena.Bench.SetDatabase(arena.Database),
+	)
 
 	// Reconstruct the playoff tournament in memory.
 	if err = arena.CreatePlayoffTournament(); err != nil {
@@ -464,6 +510,7 @@ func (arena *Arena) LoadMatch(match *model.Match) error {
 		arena.applyPendingGame()
 	}
 
+	arena.leavePractice(match)
 	arena.CurrentMatch = match
 	arena.refreshBusContext()
 
@@ -547,11 +594,21 @@ func (arena *Arena) LoadTestMatch() error {
 
 // Loads the first unplayed match of the current match type.
 func (arena *Arena) LoadNextMatch(startScheduledBreak bool) error {
+	if arena.PracticeLoaded() {
+		return arena.loadPractice()
+	}
 	nextMatch, err := arena.getNextMatch(false)
 	if err != nil {
 		return err
 	}
 	if nextMatch == nil {
+		if canPlayAgain(arena.CurrentMatch.Type) {
+			if loaded, err := arena.loadMatchFromQueue(); loaded {
+				return err
+			} else if err != nil {
+				log.Printf("Failed to make a match from the practice queue: %v", err)
+			}
+		}
 		return arena.LoadTestMatch()
 	}
 	err = arena.LoadMatch(nextMatch)
@@ -589,6 +646,15 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 
 	if err := arena.validateTeams(red1, red2, red3, blue1, blue2, blue3); err != nil {
 		return err
+	}
+	// A station that was bypassed for being empty is not left bypassed when a team is put there before a match: its
+	// robot would stand still for no reason anybody sees.
+	if arena.MatchState == PreMatch && !arena.Rehearsing() {
+		for i, team := range [6]int{red1, red2, red3, blue1, blue2, blue3} {
+			if station := arena.AllianceStations[accessPointStationIds[i]]; station.Team == nil && team != 0 {
+				station.Bypass = false
+			}
+		}
 	}
 	if err := arena.assignTeam(red1, "R1"); err != nil {
 		return err
@@ -639,6 +705,7 @@ func (arena *Arena) SubstituteTeams(red1, red2, red3, blue1, blue2, blue3 int) e
 
 // publishMatchLoaded announces on the event bus which match is on the field and who plays in it.
 func (arena *Arena) publishMatchLoaded() {
+	arena.recordDeviceEvent(automation.EventMatchLoaded)
 	teams := make(map[string]int, len(arena.AllianceStations))
 	for stationId, allianceStation := range arena.AllianceStations {
 		if allianceStation.Team != nil {
@@ -659,8 +726,15 @@ func (arena *Arena) publishMatchLoaded() {
 // Starts the countdown to the match if all conditions are met. The match itself starts when the countdown ends, in
 // the arena loop; a game or an event without a countdown starts on the loop's next pass.
 func (arena *Arena) StartMatch() error {
+	if arena.PracticeLoaded() && arena.MatchState == PostMatch {
+		// The run before is recorded, so one press is enough, also of a start button on the field.
+		if err := arena.NextPractice(); err != nil {
+			return err
+		}
+	}
 	err := arena.checkCanStartMatch()
 	if err == nil {
+		arena.rehearsing = false
 		arena.startCountdown()
 	}
 	return err
@@ -669,6 +743,8 @@ func (arena *Arena) StartMatch() error {
 // openMatchRecords does the bookkeeping of a match that has just started. It runs in the pass of the arena loop that
 // starts the match, after the robots have been enabled, so that none of it delays them.
 func (arena *Arena) openMatchRecords() {
+	arena.rememberPlayedMatch()
+	arena.openPracticeRun()
 	arena.recordBypassedStations()
 	arena.resetBandwidthRecords()
 	arena.updateCycleTime(arena.CurrentMatch.StartedAt)
@@ -715,6 +791,14 @@ func (arena *Arena) AbortMatch() error {
 	go arena.BlackmagicClient.StopRecording()
 	go arena.CompanionClient.SendEvent(partner.EventMatchAbort)
 	return nil
+}
+
+// handleFieldStop ends the match or the countdown to it while a field stop is pressed. A timeout goes on: its robots are
+// disabled already, and a stop that is still pressed, or whose device has a fault, would end every break as it starts.
+func (arena *Arena) handleFieldStop(pressed bool) {
+	if pressed && !arena.matchAborted && arena.MatchState != TimeoutActive {
+		arena.AbortMatch()
+	}
 }
 
 // Clears out the match and resets the arena state unless there is a match underway.
@@ -847,7 +931,7 @@ func (arena *Arena) update() {
 		}
 		go arena.CompanionClient.SendEvent(partner.EventMatchStart)
 		arena.beginMatch(arena.finishCountdown())
-		matchTimeSec = 0
+		matchTimeSec = arena.MatchTimeSec()
 		sendDsPacket = true
 		matchStarted = true
 	case InMatch:
@@ -894,6 +978,12 @@ func (arena *Arena) update() {
 
 	// Send a packet if at a period transition point or if it's been long enough since the last one.
 	msSinceLastDsPacket := int(time.Since(arena.lastDsPacketTime).Seconds() * 1000)
+	if sendDsPacket {
+		arena.dsRepeatsLeft = dsPacketRepeats
+	} else if arena.dsRepeatsLeft > 0 && msSinceLastDsPacket >= dsPacketRepeatMs {
+		arena.dsRepeatsLeft--
+		sendDsPacket = true
+	}
 	if sendDsPacket || msSinceLastDsPacket >= dsPacketPeriodMs {
 		if msSinceLastDsPacket >= dsPacketWarningMs && arena.lastDsPacketTime.After(time.Time{}) {
 			log.Printf("Warning: Long time since last driver station packet: %dms", msSinceLastDsPacket)
@@ -913,6 +1003,13 @@ func (arena *Arena) update() {
 	// Handle field sensors/lights/actuators.
 	arena.handlePlcInputOutput()
 
+	// A stop, an abort or a bypass reaches the robots now, and not when the next packet happens to be due.
+	arena.sendChangedOrders()
+
+	// Every stop also stops what moves on the field, in the same cycle and whatever else is going on.
+	arena.updateMotionStop()
+	arena.updateBench()
+
 	// Log after PLC input so each sample includes the latest physical DS Ethernet state.
 	arena.logTeamSnapshots()
 
@@ -924,6 +1021,8 @@ func (arena *Arena) update() {
 	arena.updateDeviceOutputs()
 
 	arena.publishStationStatuses()
+
+	arena.updatePractice(time.Now())
 
 	// Handle the team number / timer displays.
 	arena.TeamSigns.Update(arena)
@@ -1040,7 +1139,10 @@ func (arena *Arena) Run() {
 	}
 	arena.startJournal()
 	arena.startWebhooks()
+	arena.Bench.Start(context.Background())
 	arena.Obs.Start()
+	go arena.Robot.Run(context.Background())
+	go arena.noteFieldForRobot()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and
@@ -1048,6 +1150,7 @@ func (arena *Arena) Run() {
 		arena.LockAs("a pass of the arena loop")
 		loopStartTime := time.Now()
 		arena.update()
+		arena.letRobotRest()
 		loopDuration := time.Since(loopStartTime)
 		delay := arena.passDelay()
 		arena.Unlock()
@@ -1065,8 +1168,9 @@ func (arena *Arena) Run() {
 
 // Checks that the given teams are present in the database, allowing team ID 0 which indicates an empty spot.
 func (arena *Arena) validateTeams(teamIds ...int) error {
+	var missing []int
 	for _, teamId := range teamIds {
-		if teamId == 0 {
+		if teamId == 0 || slices.Contains(missing, teamId) {
 			continue
 		}
 		team, err := arena.Database.GetTeamById(teamId)
@@ -1074,8 +1178,11 @@ func (arena *Arena) validateTeams(teamIds ...int) error {
 			return err
 		}
 		if team == nil {
-			return fmt.Errorf("Team %d is not present at the event.", teamId)
+			missing = append(missing, teamId)
 		}
+	}
+	if len(missing) > 0 {
+		return &TeamsNotListedError{Teams: missing}
 	}
 	return nil
 }
@@ -1323,8 +1430,16 @@ func (arena *Arena) getStartMatchConditions() []string {
 			"a match is still in progress or has results pending",
 		)
 	}
+	if arena.closing {
+		conditions = append(conditions, "Galaxia FMS is closing for an update")
+	}
 
-	conditions = append(conditions, arena.getAllianceStationStartConditions(arena.activeStationIds()...)...)
+	return append(conditions, arena.getReadyConditions()...)
+}
+
+// getReadyConditions returns what the field still lacks for a start, whatever is on it now.
+func (arena *Arena) getReadyConditions() []string {
+	conditions := arena.getAllianceStationStartConditions(arena.activeStationIds()...)
 	conditions = append(conditions, arena.preMatchCheckConditions()...)
 	conditions = append(conditions, arena.startGateConditions()...)
 
@@ -1357,6 +1472,7 @@ func (arena *Arena) getStartMatchConditions() []string {
 
 	// Field devices: a stop device that is offline or faulted, a required device that is offline, a field stop.
 	conditions = append(conditions, arena.Devices.StartConditions()...)
+	conditions = append(conditions, arena.Automation.StartConditions()...)
 
 	return conditions
 }
@@ -1370,7 +1486,7 @@ func (arena *Arena) checkAllianceStationsReady(stations ...string) error {
 }
 
 func (arena *Arena) getAllianceStationStartConditions(stations ...string) []string {
-	var eStoppedStations, aStopNotResetStations, disconnectedStations []string
+	var eStoppedStations, aStopNotResetStations, disconnectedStations, emptyStations []string
 	for _, station := range stations {
 		allianceStation := arena.AllianceStations[station]
 		if allianceStation.EStop {
@@ -1379,8 +1495,12 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 		if !allianceStation.aStopReset {
 			aStopNotResetStations = append(aStopNotResetStations, station)
 		}
-		if !allianceStation.Bypass && !arena.robotConnected(allianceStation) {
-			disconnectedStations = append(disconnectedStations, station)
+		if !allianceStation.Bypass && !arena.practiceWithoutRobots() && !arena.robotConnected(allianceStation) {
+			if allianceStation.Team == nil {
+				emptyStations = append(emptyStations, station)
+			} else {
+				disconnectedStations = append(disconnectedStations, arena.describeMissingRobot(station))
+			}
 		}
 	}
 
@@ -1409,7 +1529,25 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 			),
 		)
 	}
+	if len(emptyStations) > 0 {
+		conditions = append(
+			conditions,
+			fmt.Sprintf("stations without a team are not bypassed (%s)", strings.Join(emptyStations, ", ")),
+		)
+	}
 	return conditions
+}
+
+// describeMissingRobot says which team's robot is not there and the first thing it lacks, such as "5987 in R1: driver
+// station not connected".
+func (arena *Arena) describeMissingRobot(stationId string) string {
+	text := fmt.Sprintf("%d in %s", arena.AllianceStations[stationId].Team.Id, stationId)
+	for _, item := range arena.stationCheck(stationId).Items {
+		if !item.Ok {
+			return fmt.Sprintf("%s: %s %s", text, strings.ToLower(item.Name), item.Detail)
+		}
+	}
+	return text
 }
 
 // robotConnected says whether a station's robot is there for a match. With the driver stations in control Galaxia
@@ -1425,16 +1563,48 @@ func (arena *Arena) robotConnected(station *AllianceStation) bool {
 	return station.DsConn != nil && station.DsConn.RobotLinked
 }
 
+// robotOrder is what a driver station is told to do with its robot.
+type robotOrder struct {
+	auto, enabled, eStop, aStop bool
+}
+
+// orderFor returns what the driver station of the given station is to be told, while the field is in the given mode.
+func (allianceStation *AllianceStation) orderFor(auto, enabled bool) robotOrder {
+	return robotOrder{
+		auto: auto,
+		enabled: enabled && !allianceStation.EStop && !(auto && allianceStation.AStop) &&
+			!allianceStation.Bypass,
+		eStop: allianceStation.EStop,
+		aStop: allianceStation.AStop,
+	}
+}
+
+// sendChangedOrders sends the driver stations a packet if any of them was last told something else than what holds
+// now, and has it repeated soon.
+func (arena *Arena) sendChangedOrders() {
+	auto, enabled := arena.robotMode()
+	for _, allianceStation := range arena.AllianceStations {
+		dsConn := allianceStation.DsConn
+		if dsConn == nil {
+			continue
+		}
+		told := robotOrder{auto: dsConn.Auto, enabled: dsConn.Enabled, eStop: dsConn.EStop, aStop: dsConn.AStop}
+		if told != allianceStation.orderFor(auto, enabled) {
+			arena.sendDsPacket(auto, enabled)
+			arena.dsRepeatsLeft = dsPacketRepeats
+			arena.ArenaStatusNotifier.Notify()
+			return
+		}
+	}
+}
+
 func (arena *Arena) sendDsPacket(auto bool, enabled bool) {
 	for stationId, allianceStation := range arena.AllianceStations {
 		allianceStation.GameData = arena.stationGameData(stationId)
 		dsConn := allianceStation.DsConn
 		if dsConn != nil {
-			dsConn.Auto = auto
-			dsConn.Enabled = enabled && !allianceStation.EStop && !(auto && allianceStation.AStop) &&
-				!allianceStation.Bypass
-			dsConn.EStop = allianceStation.EStop
-			dsConn.AStop = allianceStation.AStop
+			order := allianceStation.orderFor(auto, enabled)
+			dsConn.Auto, dsConn.Enabled, dsConn.EStop, dsConn.AStop = order.auto, order.enabled, order.eStop, order.aStop
 			err := dsConn.update(arena, allianceStation.GameData)
 			if err != nil {
 				log.Printf("Unable to send driver station packet for team %d.", allianceStation.Team.Id)
@@ -1506,9 +1676,7 @@ func (arena *Arena) handlePlcInputOutput() {
 	if !arena.Plc.IsEnabled() {
 		// Without a PLC the only physical stops are those of field devices. Stops can still be made in software (the
 		// team E-stop displays), so every station's stops are latched and released at the same points as with a PLC.
-		if deviceStops.FieldStop && !arena.matchAborted {
-			arena.AbortMatch()
-		}
+		arena.handleFieldStop(deviceStops.FieldStop)
 		for stationId := range arena.AllianceStations {
 			stop := deviceStops.Stations[stationId]
 			arena.handleTeamStop(stationId, stop.EStop, stop.AStop)
@@ -1517,9 +1685,7 @@ func (arena *Arena) handlePlcInputOutput() {
 	}
 
 	// Handle PLC functions that are always active.
-	if (arena.Plc.GetFieldEStop() || deviceStops.FieldStop) && !arena.matchAborted {
-		arena.AbortMatch()
-	}
+	arena.handleFieldStop(arena.Plc.GetFieldEStop() || deviceStops.FieldStop)
 	redEStops, blueEStops := arena.Plc.GetTeamEStops()
 	redAStops, blueAStops := arena.Plc.GetTeamAStops()
 	redEthernets, blueEthernets := arena.Plc.GetEthernetConnected()
@@ -1578,6 +1744,9 @@ func (arena *Arena) handlePlcInputOutput() {
 func (arena *Arena) ToggleBypass(station string) error {
 	if _, ok := arena.AllianceStations[station]; !ok {
 		return fmt.Errorf("Invalid alliance station '%s'.", station)
+	}
+	if arena.Rehearsing() {
+		return fmt.Errorf("this is a rehearsal without robots: abort it to use a robot")
 	}
 	arena.AllianceStations[station].Bypass = !arena.AllianceStations[station].Bypass
 	arena.ArenaStatusNotifier.Notify()
@@ -1799,11 +1968,29 @@ func (arena *Arena) checkForUpdatedNexusLineup() {
 // Performs any actions that need to run at the interval specified by periodicTaskPeriodSec. It runs on a goroutine
 // of its own, so it takes the arena's lock.
 func (arena *Arena) runPeriodicTasks() {
+	// Asked before the lock is taken: a disk that is a shared folder may be slow to answer.
+	diskWarning := disk.Warning(model.DataPath("."))
+	if database := arena.sharedDatabase.Load(); database != nil {
+		arena.findRobotTeam(database)
+	}
 	arena.Lock()
 	defer arena.Unlock()
+	arena.setDiskWarning(diskWarning)
 	arena.updateEarlyLateMessage()
 	arena.purgeDisconnectedDisplays()
 	arena.checkForUpdatedNexusLineup()
+}
+
+// setDiskWarning keeps what is to be said about the disk, and tells the pages when that changes.
+func (arena *Arena) setDiskWarning(warning string) {
+	if warning == arena.DiskWarning {
+		return
+	}
+	if warning != "" && arena.DiskWarning == "" {
+		log.Print(warning)
+	}
+	arena.DiskWarning = warning
+	arena.ArenaStatusNotifier.Notify()
 }
 
 // Handles audience display automation from after score post to next match intro. It runs for a minute or more on a

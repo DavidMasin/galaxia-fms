@@ -1,0 +1,12 @@
+[Unit]
+Description=Mock SystemCore internet through the field's router (normal mode only)
+After=galaxia-sc-net.service
+
+[Service]
+ExecStart=/usr/local/sbin/galaxia-sc-internet
+ExecStopPost=/usr/local/sbin/galaxia-sc-internet --remove
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

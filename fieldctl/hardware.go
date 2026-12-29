@@ -23,6 +23,11 @@ type Hardware interface {
 	// AdapterAddresses lists the IPv4 addresses with masks ("10.0.100.5/24") on the named network adapter.
 	AdapterAddresses(adapter string) ([]string, error)
 	Adapters() []string
+	// What is wrong with the field (problems.go): the adapters with whether their cable is in, the first of the
+	// addresses a ProCurve 1700 answers at ("" for none), and the field name of a field app at host. They only read.
+	AdapterStates() []AdapterState
+	FindSwitch(ctx context.Context, addresses []string) string
+	FieldAppAt(ctx context.Context, host string) (fieldName string, found bool)
 	SetAddress(ctx context.Context, adapter string, address AddressMode) error
 	FmsRunning(ctx context.Context) bool
 	StartFms(ctx context.Context) error
@@ -58,6 +63,9 @@ type Hardware interface {
 	SetupShare(ctx context.Context, setup ShareSetup) error
 	RemoveShare(ctx context.Context, setup ShareSetup) error
 	SetShareFirewall(ctx context.Context, addresses []string) error
+	// Robot signs in to the robot at the first of the addresses that answers (robotaccess.go), and returns the login
+	// with the host key it found, when that was not known before.
+	Robot(ctx context.Context, addresses []string, login RobotLogin) (RobotShell, RobotLogin, error)
 	// The internet through the field devices' Wi-Fi router (see internet.go): turning it on or off, where this
 	// computer sends a packet for an address ("" for its own network), a name lookup on a DNS server (the number of
 	// answers), the start of a web page (a *PortalError when the network sends the browser to a login page first),
@@ -67,6 +75,11 @@ type Hardware interface {
 	RouteHops(ctx context.Context, ip string, hops int) []string
 	AskDns(ctx context.Context, server, name string) (int, error)
 	FetchText(ctx context.Context, url string) (string, error)
+	// Access by login (access.go): one more address on the adapter while the way to the robot is open, the firewall
+	// for the sign-in page and that way, and whether this computer passes traffic between its networks by itself.
+	SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error
+	SetAccessFirewall(ctx context.Context, on bool) error
+	Forwarding() bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.
@@ -216,13 +229,16 @@ func isGalaxiaAnswer(response *http.Response) bool {
 func (real *RealHardware) StartFms(ctx context.Context) error {
 	galaxia, other := probeFms(ctx, real.Profile.Fms.Url)
 	if galaxia {
+		if folder := real.Profile.StrangeFms(); folder != "" {
+			return strangeFmsError(folder)
+		}
 		return nil
 	}
 	if other {
 		return fmt.Errorf("another program answers at %s, so Galaxia FMS cannot start there: close it, or give "+
 			"Galaxia another port (its address on Setup and its -port argument)", real.Profile.Fms.Url)
 	}
-	exe := real.Profile.Resolve(real.Profile.Fms.Exe)
+	exe := real.Profile.FmsProgram()
 	if _, err := os.Stat(exe); err != nil {
 		return fmt.Errorf("Galaxia FMS is not at %s; set its place on Setup", exe)
 	}
@@ -267,7 +283,7 @@ func (real *RealHardware) StartFms(ctx context.Context) error {
 // StopFms asks Galaxia to close, and ends it if it does not: started without a window, it has nothing a polite
 // request reaches. Its database is safe to end at any moment.
 func (real *RealHardware) StopFms(ctx context.Context) error {
-	name := filepath.Base(real.Profile.Fms.Exe)
+	name := filepath.Base(real.Profile.FmsProgram())
 	for _, force := range []bool{false, true} {
 		var command *exec.Cmd
 		switch {
@@ -298,27 +314,27 @@ func (real *RealHardware) StopFms(ctx context.Context) error {
 }
 
 func (real *RealHardware) DriverStationControl(ctx context.Context) (bool, error) {
-	return NewFms(real.Profile.Fms).DriverStationControl(ctx)
+	return NewFms(real.Profile.FmsAccess()).DriverStationControl(ctx)
 }
 
 func (real *RealHardware) SetDriverStationControl(ctx context.Context, on bool) error {
-	return NewFms(real.Profile.Fms).SetDriverStationControl(ctx, on)
+	return NewFms(real.Profile.FmsAccess()).SetDriverStationControl(ctx, on)
 }
 
 func (real *RealHardware) FieldStatus(ctx context.Context) (*FieldStatus, error) {
-	return NewFms(real.Profile.Fms).FieldStatus(ctx)
+	return NewFms(real.Profile.FmsAccess()).FieldStatus(ctx)
 }
 
 func (real *RealHardware) SetFieldNetwork(ctx context.Context, accessPoint, password string) error {
-	return NewFms(real.Profile.Fms).SetFieldNetwork(ctx, accessPoint, password)
+	return NewFms(real.Profile.FmsAccess()).SetFieldNetwork(ctx, accessPoint, password)
 }
 
 func (real *RealHardware) TeamWpaKey(ctx context.Context, team int) (string, bool, error) {
-	return NewFms(real.Profile.Fms).TeamWpaKey(ctx, team)
+	return NewFms(real.Profile.FmsAccess()).TeamWpaKey(ctx, team)
 }
 
 func (real *RealHardware) SetTeamWpaKey(ctx context.Context, team int, key string) error {
-	return NewFms(real.Profile.Fms).SetTeamWpaKey(ctx, team, key)
+	return NewFms(real.Profile.FmsAccess()).SetTeamWpaKey(ctx, team, key)
 }
 
 func (real *RealHardware) Answers(ctx context.Context, address string) bool {
@@ -332,11 +348,11 @@ func (real *RealHardware) Answers(ctx context.Context, address string) bool {
 }
 
 func (real *RealHardware) LockFms(ctx context.Context, adminPassword string) (string, error) {
-	return NewFms(real.Profile.Fms).Lock(ctx, adminPassword)
+	return NewFms(real.Profile.FmsAccess()).Lock(ctx, adminPassword)
 }
 
 func (real *RealHardware) StationHealth(ctx context.Context) ([]StationHealth, error) {
-	return NewFms(real.Profile.Fms).StationHealth(ctx)
+	return NewFms(real.Profile.FmsAccess()).StationHealth(ctx)
 }
 
 func (real *RealHardware) Neighbors(ctx context.Context) ([]Neighbor, error) {
@@ -362,11 +378,11 @@ func (real *RealHardware) OwnMacs() []string {
 }
 
 func (real *RealHardware) FmsClients(ctx context.Context) (*FmsClients, error) {
-	return NewFms(real.Profile.Fms).Clients(ctx)
+	return NewFms(real.Profile.FmsAccess()).Clients(ctx)
 }
 
 func (real *RealHardware) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
-	return NewFms(real.Profile.Fms).SetAccess(ctx, grants)
+	return NewFms(real.Profile.FmsAccess()).SetAccess(ctx, grants)
 }
 
 // galaxiaServerAddress is the address Galaxia, started with args, listens for driver stations on: 10.0.100.5 unless

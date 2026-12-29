@@ -1,0 +1,190 @@
+#!/bin/bash
+# Lets someone drive this robot from home, over a private Tailscale connection that ends on the robot itself.
+#
+#   sudo galaxia-sc remote on [minutes]   let people in for this long (120 when left out). The first time it prints
+#                                         a link that signs the robot in to your Tailscale account
+#   sudo galaxia-sc remote off            cut everyone off now: the robot loses its Driver Station and disables
+#   galaxia-sc remote status              whether it is on, until when, and who can reach the robot
+#   sudo galaxia-sc remote install FILE   put Tailscale's arm64 .tgz on the robot (drive-from-home.cmd does this)
+#
+# It is off after every start of the robot and when the time is up, and nobody at home can switch it on: while it
+# is off there is no way in. Someone beside the robot does.
+#
+# Only the robot's team address (10.TE.AM.2) is offered to the other side, not the network the robot is on. The
+# connection ends here and not on a computer beside the robot, because a Driver Station's packets must arrive with
+# its own address on them: the robot answers to that address, which an address-translating relay would lose.
+
+SBIN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PROGRAMS="${GALAXIA_SC_REMOTE_PROGRAMS:-/usr/local/lib/galaxia-remote}"
+RUN="${GALAXIA_SC_RUN:-/run}"
+SOCKET="$RUN/galaxia-remote/tailscaled.sock"
+UNTIL="$RUN/galaxia-remote-until"
+LIMIT="$RUN/systemd/system/galaxia-sc-remote.service.d/limit.conf"
+UNIT=galaxia-sc-remote.service
+DEFAULT_MINUTES=120
+MAX_MINUTES=480
+TABLE=5200
+WAY="$RUN/systemd/system/galaxia-sc-remote.service.d/way.conf"
+# Where Tailscale's programs sign in, and the relay on the field computer (galaxia-relay.exe) for a network that does
+# not let them.
+CONTROL="${GALAXIA_SC_REMOTE_CONTROL:-https://controlplane.tailscale.com}"
+RELAY="${GALAXIA_SC_REMOTE_RELAY:-http://10.0.100.5:8790}"
+CERTIFICATES=/usr/local/share/galaxia-ca-certificates.crt
+
+tailscale() { "$PROGRAMS/tailscale" --socket="$SOCKET" "$@"; }
+
+fail() { echo "$*" >&2; exit 1; }
+
+need_root() {
+  [ "$(id -u)" = 0 ] || [ -n "$GALAXIA_SC_RUN" ] || fail "This needs root:  sudo galaxia-sc remote $*"
+}
+
+installed() { [ -x "$PROGRAMS/tailscaled" ] && [ -x "$PROGRAMS/tailscale" ]; }
+
+backend_state() {
+  tailscale status --json --peers=false 2>/dev/null | sed -n 's/.*"BackendState": *"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+# The robot's Driver Station link answers from whatever address the way back has, which would be the Tailscale one.
+# The Driver Station asked 10.TE.AM.2, so the way back to Tailscale's addresses gets that as its source. Its rule comes
+# before Tailscale's own (5210 and up).
+answer_from() { # the team address
+  forget_answer_from
+  ip route replace 100.64.0.0/10 dev tailscale0 src "$1" table "$TABLE" &&
+    ip rule add to 100.64.0.0/10 lookup "$TABLE" pref 5200
+}
+
+forget_answer_from() {
+  while ip rule del to 100.64.0.0/10 lookup "$TABLE" pref 5200 2>/dev/null; do :; done
+}
+
+# Whether Tailscale answers, asked straight or through the relay given. A block can take the connection and then say
+# nothing, so this asks for a page.
+tailscale_answers() { # the relay, or nothing
+  [ -r "$CERTIFICATES" ] && export SSL_CERT_FILE="${SSL_CERT_FILE:-$CERTIFICATES}"
+  python3 - "$CONTROL/key?v=100" "${1:-}" <<'PYTHON' 2>/dev/null
+import sys
+import urllib.request
+page, relay = sys.argv[1:]
+proxies = {"https": relay} if relay else {}
+opener = urllib.request.build_opener(urllib.request.ProxyHandler(proxies))
+sys.exit(0 if opener.open(page, timeout=12 if relay else 6).status == 200 else 1)
+PYTHON
+}
+
+# Tailscale warns, a line for every CAN bus, that this robot will not pass traffic on to other computers. It is
+# not meant to. Everything else, the sign-in link above all, goes through.
+without_router_warnings() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      "Warning: netfilter=off"* | "Warning: IP"*" forwarding is disabled"* | "Traffic received on "* | \
+        "Subnet routes and exit nodes may"* | *"/s/ip-forwarding"* | "Warning: UDP GRO"* | *"/s/ethtool-config"*) ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done
+}
+
+switch_off() {
+  systemctl stop "$UNIT"
+  forget_answer_from
+  rm -f "$UNTIL"
+}
+
+case "${1:-status}" in
+  install)
+    need_root "$@"
+    [ -r "${2:-}" ] || fail "usage: sudo galaxia-sc remote install tailscale_<version>_arm64.tgz"
+    unpacked="$(mktemp -d)"
+    trap 'rm -rf "$unpacked"' EXIT
+    tar -xzf "$2" -C "$unpacked" --strip-components=1 || fail "$2 could not be unpacked."
+    [ -f "$unpacked/tailscaled" ] && [ -f "$unpacked/tailscale" ] || fail "$2 is not a Tailscale download."
+    systemctl stop "$UNIT" 2>/dev/null
+    mkdir -p "$PROGRAMS" || exit 1
+    install -m 0755 "$unpacked/tailscaled" "$unpacked/tailscale" "$PROGRAMS/" || exit 1
+    echo "Tailscale is on the robot. Switch it on with:  sudo galaxia-sc remote on"
+    ;;
+  on)
+    need_root "$@"
+    installed || fail "Tailscale is not on the robot yet: run drive-from-home.cmd on a computer beside it, choice 1."
+    minutes="${2:-$DEFAULT_MINUTES}"
+    case "$minutes" in
+      *[!0-9]* | ?????*) fail "The time is a number of minutes, up to $MAX_MINUTES." ;;
+    esac
+    minutes=$((10#$minutes))
+    [ "$minutes" -ge 1 ] && [ "$minutes" -le "$MAX_MINUTES" ] ||
+      fail "The time is a number of minutes, up to $MAX_MINUTES."
+    address="$("$SBIN/galaxia-sc-net" --print)" || fail "No team number: run  sudo galaxia-sc team <number>"
+    address="${address%%/*}"
+    team="$(sed -n 's/^TEAM=//p' "${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}" 2>/dev/null | tr -cd '0-9')"
+
+    mkdir -p "$(dirname "$LIMIT")"
+    if tailscale_answers; then
+      rm -f "$WAY"
+    elif tailscale_answers "$RELAY"; then
+      echo "Going through the relay on the field computer."
+      # Everything takes the relay, also what Tailscale would send to the other side directly over the blocked network.
+      printf '[Service]\nEnvironment=HTTPS_PROXY=%s TS_DEBUG_NEVER_DIRECT_UDP=true\n' "$RELAY" >"$WAY"
+    else
+      echo "The robot cannot reach Tailscale, so it stays as it was. Check, in this order:" >&2
+      echo "  - the field is in normal mode, and the robot is online: galaxia-sc internet" >&2
+      echo "  - if that says online, the network blocks Tailscale: start galaxia-relay.exe on the field computer," >&2
+      fail "    wait until it says READY, and try again."
+    fi
+    printf '[Service]\nRuntimeMaxSec=%s\n' "$((minutes * 60))" >"$LIMIT"
+    systemctl daemon-reload
+    systemctl restart "$UNIT" || fail "Tailscale did not start: journalctl -u $UNIT"
+    # Counted in seconds: the image's date (BusyBox) does not know "+120 minutes".
+    date -d "@$(($(date +%s) + minutes * 60))" +%H:%M >"$UNTIL"
+    # Giving up on the sign-in, or losing the window, must not leave it on.
+    trap 'switch_off; echo "Stopped: it is off again."; exit 1' INT TERM HUP
+
+    # Right after its start the program is still working out whether it is signed in.
+    for _ in $(seq 40); do
+      state="$(backend_state)"
+      case "$state" in '' | NoState | Starting) sleep 0.5 ;; *) break ;; esac
+    done
+    wait=60s
+    if [ "$state" = NeedsLogin ]; then
+      wait=10m
+      echo "First time: open the link below on any computer and sign in to your Tailscale account."
+    fi
+    # The firewall is left alone (netfilter-mode): nothing passes through the robot, it only answers for itself.
+    # shellcheck disable=SC2086 # The tests' extra flags are words.
+    tailscale up --reset --timeout="$wait" --hostname="robot-${team:-frc}" --advertise-routes="$address/32" \
+      --accept-routes=false --accept-dns=false --netfilter-mode=off $GALAXIA_SC_REMOTE_FLAGS 2>&1 | without_router_warnings
+    if [ "${PIPESTATUS[0]}" != 0 ]; then
+      switch_off
+      fail "The robot could not connect, or nobody signed it in, so it is off again."
+    fi
+    if ! answer_from "$address"; then
+      switch_off
+      fail "The robot's way back to Tailscale could not be set, so it is off again."
+    fi
+    trap - INT TERM HUP
+    echo "ON until $(cat "$UNTIL") (the robot's clock). People at home reach the robot at $address."
+    if ! tailscale status --json --peers=false | tr -d ' \n' | grep -qF "\"PrimaryRoutes\":[\"$address/32\"]"; then
+      echo "One thing left, once: at https://login.tailscale.com/admin/machines open robot-${team:-frc}, choose"
+      echo "Edit route settings and tick $address/32. Turn off its key expiry in the same menu."
+    fi
+    ;;
+  off)
+    need_root "$@"
+    switch_off
+    echo "OFF. Nobody at home can reach the robot."
+    ;;
+  status)
+    if ! installed; then
+      echo "Driving from home is not set up on this robot."
+    elif ! systemctl is-active --quiet "$UNIT"; then
+      echo "OFF. Nobody at home can reach the robot."
+    else
+      echo "ON until $(cat "$UNTIL" 2>/dev/null || echo "the time is up"). Computers that can reach the robot:"
+      tailscale status 2>&1
+    fi
+    ;;
+  *)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

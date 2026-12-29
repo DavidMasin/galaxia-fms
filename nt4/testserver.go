@@ -17,6 +17,7 @@ type TestServer struct {
 	*httptest.Server
 	lock    sync.Mutex
 	ids     map[string]int64
+	topics  map[string]map[string]any // What each topic was published with.
 	clients map[*fakeConn]bool
 	values  map[string]any
 	// What the last client asked for when it connected.
@@ -34,7 +35,8 @@ type fakeConn struct {
 const testServerTimeUs = 5_000_000_000
 
 func NewTestServer(t testing.TB) *TestServer {
-	server := &TestServer{ids: map[string]int64{}, clients: map[*fakeConn]bool{}, values: map[string]any{}}
+	server := &TestServer{ids: map[string]int64{}, topics: map[string]map[string]any{},
+		clients: map[*fakeConn]bool{}, values: map[string]any{}}
 	upgrader := websocket.Upgrader{Subprotocols: []string{"v4.1.networktables.first.wpi.edu"}}
 	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
@@ -96,9 +98,9 @@ func (client *fakeConn) sendValue(id int64, timestampUs int64, kind int64, value
 	client.conn.WriteMessage(websocket.BinaryMessage, data)
 }
 
-func (client *fakeConn) announce(name string, id int64) {
+func (client *fakeConn) announce(name string, id int64, published map[string]any) {
 	data, _ := json.Marshal([]message{{Method: "announce", Params: map[string]any{"name": name, "id": id,
-		"type": "double", "properties": map[string]any{}}}})
+		"type": published["type"], "properties": published["properties"]}}})
 	client.writeLock.Lock()
 	defer client.writeLock.Unlock()
 	client.conn.WriteMessage(websocket.TextMessage, data)
@@ -112,11 +114,12 @@ func (server *TestServer) control(client *fakeConn, m message) {
 		name := m.Params["name"].(string)
 		if _, ok := server.ids[name]; !ok {
 			server.ids[name] = int64(len(server.ids) + 1)
+			server.topics[name] = m.Params
 		}
 		client.published[int64(m.Params["pubuid"].(float64))] = name
 		for other := range server.clients {
 			if other.wantsTopic(name) {
-				other.announce(name, server.ids[name])
+				other.announce(name, server.ids[name], server.topics[name])
 			}
 		}
 	case "subscribe":
@@ -125,7 +128,7 @@ func (server *TestServer) control(client *fakeConn, m message) {
 		}
 		for name, id := range server.ids {
 			if client.wantsTopic(name) {
-				client.announce(name, id)
+				client.announce(name, id, server.topics[name])
 			}
 		}
 	}

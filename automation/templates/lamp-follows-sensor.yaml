@@ -1,0 +1,14 @@
+title: Lamp shows that a sensor is on
+group: Lights and sounds
+description: The lamp is lit as long as the sensor sees something, in every game and between matches too.
+fields:
+  - { id: input, kind: input, label: Sensor, types: [digital] }
+  - { id: output, kind: output, label: Lamp, types: [digital, relay, pwm, led_strip] }
+config:
+automations:
+  - id: lamp
+    name: "{{name .output}} shows {{name .input}}"
+    every_game: true
+    when: { becomes: "{{on .input}}" }
+    while: "{{on .input}}"
+    steps: [{ output: "{{.output}}", {{lit .output "#ffffff" 0}}, stay: true }]

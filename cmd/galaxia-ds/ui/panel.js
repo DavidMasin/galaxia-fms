@@ -34,7 +34,7 @@ async function refresh() {
     const data = await (await fetch("/api/panel")).json();
     const station = document.getElementById("station");
     station.textContent = data.station;
-    station.style.setProperty("--c", data.station.startsWith("R") ? "#ef4444" : "#3b82f6");
+    station.style.setProperty("--c", data.station.startsWith("R") ? "var(--alliance-red)" : "var(--alliance-blue)");
     const route = document.getElementById("route");
     route.className = "route " + data.panel.route;
     document.getElementById("route-text").textContent = data.panel.connected && data.panel.approved &&
@@ -53,7 +53,11 @@ async function refresh() {
       document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"
         : "Stop the robot";
     }
-    document.getElementById("field").textContent = mode ? `${field.fieldName} · ${mode.title}` : "Field app not found";
+    // The first thing that keeps this computer from driving, in the place of the field's name until it is right.
+    const checks = (data.ready && data.ready.checks) || [];
+    const next = checks.find((check) => check.id === data.ready.next);
+    document.getElementById("field").textContent = (next ? `Next: ${next.title}. ${next.detail}`
+      : mode ? `${field.fieldName} · ${mode.title}` : "Field app not found");
     showHealth(field, data.station);
   } catch (error) {
     document.getElementById("route-text").textContent = "App closed";

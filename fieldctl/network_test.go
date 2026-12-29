@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/stretchr/testify/assert"
@@ -141,6 +142,14 @@ func TestNetworkMapAndGrants(t *testing.T) {
 	assert.Equal(t, []string{"mac:24:0a:c4:12:34:56", "mac:50:c7:bf:aa:00:09", "switch", "fms"},
 		flows["mac:24:0a:c4:12:34:56>fms"].Path)
 	assert.True(t, flows["fms>radio"].Active)
+	// The cameras' computers, and the one that collects the pictures; each keeps what else it is.
+	pi := nodes["mac:2c:cf:67:00:00:43"]
+	assert.Equal(t, []string{"camera", "Camera Bench side"}, []string{pi.Kind, pi.Name})
+	assert.Equal(t, "fms", nodes["fms"].Kind)
+	assert.Equal(t, []string{"field-pc", "field-pc-2"}, nodes["fms"].Cameras)
+	assert.True(t, nodes["mac:b8:af:67:00:00:12"].CollectsCameras)
+	assert.Equal(t, "camera", flows["mac:2c:cf:67:00:00:43>mac:b8:af:67:00:00:12"].Kind)
+	assert.True(t, flows["fms>mac:b8:af:67:00:00:12"].Active)
 
 	assert.Equal(t, []AddressGrant{
 		{Address: "10.0.100.20", Name: "Scoring laptop", Access: "scorer"},
@@ -363,4 +372,100 @@ func TestNetworkMapLeavesOutOldAddresses(t *testing.T) {
 	assert.Equal(t, "10.0.100.101", byMac[laptop].Ip)
 	assert.Equal(t, "mac:"+wifi, byMac[laptop].Parent)
 	assert.Equal(t, "", byMac[other].Ip)
+}
+
+// The school's computers, heard on the internet's two ports, stay off the map; a device the switch also places on a
+// field port stays on it, and without the internet set up those ports are ordinary ones.
+func TestNetworkMapLeavesOutTheVenue(t *testing.T) {
+	controller, _ := simulatedController(t, "normal")
+	profile := controller.Profile
+	saved := profile.Internet
+	defer func() { profile.Internet = saved }()
+	laptop, moved, school, wan := "54:14:f3:59:9c:9b", "54:14:f3:59:9c:9c", "00:1b:17:00:04:01", "30:de:4b:c8:00:01"
+	build := func() (map[string]MapNode, map[int]MapPort) {
+		networkMap := buildNetworkMap(networkInputs{profile: profile, mode: "normal", rules: profile.NetworkRules(),
+			fieldNets: fieldNets([]string{"10.0.100.5/24"}, profile.Modes["normal"]),
+			snapshot: &SwitchSnapshot{Ports: []SwitchPort{
+				{Port: 9, Enabled: true, Up: true, Macs: []MacEntry{{Mac: laptop, Vlan: 1}}},
+				{Port: 22, Enabled: true, Up: true, Macs: []MacEntry{{Mac: wan, Vlan: 900}}},
+				{Port: 23, Enabled: true, Up: true, Macs: []MacEntry{{Mac: school, Vlan: 900},
+					{Mac: moved, Vlan: 900}, {Mac: laptop, Vlan: 900}}}}},
+			neighbors: []Neighbor{{Ip: "10.0.100.101", Mac: laptop}, {Ip: "10.0.100.102", Mac: moved}}})
+		nodes, ports := map[string]MapNode{}, map[int]MapPort{}
+		for _, node := range networkMap.Nodes {
+			nodes[node.Mac] = node
+		}
+		for _, port := range networkMap.Switch.Ports {
+			ports[port.Port] = port
+		}
+		return nodes, ports
+	}
+
+	profile.Internet = InternetSettings{Router: DefaultInternetRouter}
+	nodes, ports := build()
+	for _, mac := range []string{school, moved, wan} {
+		assert.NotContains(t, nodes, mac)
+	}
+	assert.Equal(t, 9, nodes[laptop].Port)
+	for _, number := range []int{22, 23} {
+		assert.True(t, ports[number].Venue)
+		assert.True(t, ports[number].Up)
+		assert.Empty(t, ports[number].Nodes)
+	}
+	assert.False(t, ports[9].Venue)
+
+	profile.Internet = InternetSettings{}
+	nodes, ports = build()
+	assert.Equal(t, 23, nodes[school].Port)
+	assert.False(t, ports[23].Venue)
+}
+
+// restartingFms is Galaxia as far as its access rules go: it forgets them when it starts again.
+type restartingFms struct {
+	*SimulatedHardware
+	set    *bool
+	grants []AddressGrant
+	pushes int
+}
+
+func (fms *restartingFms) FmsClients(ctx context.Context) (*FmsClients, error) {
+	clients, err := fms.SimulatedHardware.FmsClients(ctx)
+	if clients != nil {
+		clients.AccessSet = fms.set
+	}
+	return clients, err
+}
+
+func (fms *restartingFms) SetFmsAccess(ctx context.Context, grants []AddressGrant) error {
+	fms.pushes++
+	fms.grants = grants
+	if fms.set != nil {
+		*fms.set = true
+	}
+	return nil
+}
+
+func TestRulesAreSentAgainWhenGalaxiaRestarts(t *testing.T) {
+	controller, hardware := simulatedController(t, "fms")
+	fms := &restartingFms{SimulatedHardware: hardware, set: new(bool)}
+	controller.Hardware = fms
+	assert.Nil(t, controller.Start("fms"))
+	assert.Equal(t, "done", waitForChange(t, controller).State)
+	assert.Nil(t, controller.Profile.SetDeviceAccess(laptopMac, &Access{Galaxia: AddressBlocked}))
+	controller.RefreshNetwork(t.Context())
+	sent := fms.pushes
+	assert.True(t, *fms.set)
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent, fms.pushes)
+
+	*fms.set, fms.grants = false, nil
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent+1, fms.pushes)
+	assert.Contains(t, fms.grants, AddressGrant{Address: "10.0.100.30", Name: "Computer 10.0.100.30",
+		Access: AddressBlocked})
+
+	// An older Galaxia does not say, and gets them once a minute as before.
+	fms.set = nil
+	controller.RefreshNetwork(t.Context())
+	assert.Equal(t, sent+1, fms.pushes)
 }

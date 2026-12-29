@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field cameras</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/page.css">
+</head>
+<body data-view="both">
+<galaxia-bar></galaxia-bar>
+<header>
+  <div id="top">
+  <h1><img class="logo" src="/static/icon.svg" alt=""><span>Field cameras</span></h1>
+  <nav id="views" aria-label="What to show">
+    <button data-view="cameras">Cameras</button><button data-view="both">Cameras and map</button><button
+      data-view="map">Map</button><button data-view="recordings" hidden>Recordings</button>
+  </nav>
+  <span id="count" role="status" hidden></span>
+  <div id="match" hidden></div>
+  <span class="space"></span>
+  <a id="stream" href="http://localhost:8792" target="_blank" rel="noopener" hidden></a>
+  <button id="clip" class="quiet" hidden>Save last 30 s</button>
+  <button id="record" class="quiet" hidden></button>
+  </div>
+  <button id="stop" hidden title="Ends the driving by the cameras. The real stop is letting go of L1.">Stop the robot</button>
+</header>
+<div id="not-stopped" role="alert" hidden><b>Stop did not arrive.</b> Let go of L1, or disable the robot.
+  <button id="stop-again">Try again</button> <button id="stop-seen">Close</button></div>
+<p id="notice" role="alert" hidden></p>
+<div id="asking" role="status" hidden></div>
+<ul id="problems" role="status" hidden></ul>
+<div id="marking" hidden>
+  <p><b>Mark where the robot may drive.</b> Click the corners of the floor one after the other around the edge, in any of
+    the pictures. Leave out everything that is in the way.</p>
+  <button id="mark-undo">Undo</button> <button id="mark-save" class="main">Save</button>
+  <button id="mark-cancel">Cancel</button>
+</div>
+<div id="aiming" hidden>
+  <p><b>Tilt the cameras to see the most of the field.</b> <span id="aim-says"></span></p>
+  <label><input id="aim-people" type="checkbox"> Whole people, not only the floor</label>
+  <label><input id="aim-aloud" type="checkbox"> Say it aloud for the large camera</label>
+  <button id="aim-files">Measured places</button> <button id="aim-done" class="main">Done</button>
+</div>
+<main id="field">
+  <section id="cameras" aria-label="Cameras">
+    <div id="empty" hidden><h2></h2><p></p>
+      <div id="first">
+        <ol>
+          <li>Plug a camera into a computer on the field's network (10.0.100.x). This one works too.</li>
+          <li>Run <b>start-camera.bat</b> there once, from the <b>galaxia-cameras</b> folder. From then on it starts by itself.</li>
+          <li>This page then asks about that computer. Press <b>Let it in</b>, and the camera shows up within half a minute.</li>
+        </ol>
+        <p>A Raspberry Pi with a camera needs only its power and the network. A phone can be one too:
+          <a href="/phone" target="_blank" rel="noopener">use a phone as a camera</a>. For a network camera, press
+          <b>Add a camera</b> below.</p>
+        <p>Nothing comes? Open <b>http://localhost:8793</b> on the computer with the camera: it says what is wrong. If Windows
+          asks there or here whether the program may use the network, allow it.</p>
+        <ul id="heard"></ul>
+      </div></div>
+  </section>
+  <aside id="side">
+    <div id="map-box"><canvas id="map" aria-label="Map of the field"></canvas><p id="map-says" role="status"></p>
+      <button id="drawing" class="quiet">Change the drawing</button></div>
+    <div id="robot"></div>
+  </aside>
+</main>
+<main id="recordings" hidden></main>
+<footer id="time">
+  <button id="play" title="Pause and look back (Space)">Pause</button>
+  <div id="track"><input id="when" type="range" min="0" max="120" step="0.1" value="120"
+    aria-label="Look back over the last two minutes"><output id="ago">Live</output></div>
+  <button id="live" class="main" hidden>Back to live</button>
+  <button id="aim" class="quiet" hidden title="Which way to tilt each camera to see more of the field">Aim the cameras</button>
+  <button id="add" class="quiet" hidden>Add a camera</button>
+  <button id="help" class="quiet" title="Keys and tips">Keys</button>
+</footer>
+<dialog id="dialog"></dialog>
+<script src="/static/bar.js" defer></script>
+<script type="module" src="/static/page.js"></script>
+</body>
+</html>

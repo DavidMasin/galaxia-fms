@@ -110,9 +110,22 @@ func matchStatusName(status model.MatchStatus) string {
 	return "unknown"
 }
 
-// summarizeMatch builds the API view of a match. The alliance ids come from the game the match was played with when
-// it has a result, and from the active game otherwise.
-func (web *Web) summarizeMatch(match *model.Match) (*apiMatchSummary, *scoring.Result, *model.MatchResult, error) {
+// matchSummarizer builds the API view of matches. It holds what it needs of the arena, so that a long list can be
+// built with the arena's lock let go: the loop that tells the robots about a stop waits for that lock.
+type matchSummarizer struct {
+	database    *model.Database
+	allianceIds [2]string // The red and the blue side in the active game.
+}
+
+func (web *Web) newMatchSummarizer() matchSummarizer {
+	return matchSummarizer{web.arena.Database, [2]string{web.arena.AllianceId(0), web.arena.AllianceId(1)}}
+}
+
+// summarize builds the API view of a match. The alliance ids come from the game the match was played with when it
+// has a result, and from the active game otherwise.
+func (summarizer matchSummarizer) summarize(
+	match *model.Match,
+) (*apiMatchSummary, *scoring.Result, *model.MatchResult, error) {
 	summary := &apiMatchSummary{
 		Id: match.Id, Type: match.Type.String(), TypeOrder: match.TypeOrder, ShortName: match.ShortName,
 		LongName: match.LongName, Time: match.Time.UTC(), Status: matchStatusName(match.Status),
@@ -122,14 +135,14 @@ func (web *Web) summarizeMatch(match *model.Match) (*apiMatchSummary, *scoring.R
 		started := match.StartedAt.UTC()
 		summary.StartedAt = &started
 	}
-	allianceIds := []string{web.arena.AllianceId(0), web.arena.AllianceId(1)}
-	matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
+	allianceIds := summarizer.allianceIds[:]
+	matchResult, err := summarizer.database.GetMatchResultForMatch(match.Id)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	var computed *scoring.Result
 	if matchResult != nil {
-		result, game, err := matchResult.Compute(web.arena.Database, match.UseTiebreakCriteria)
+		result, game, err := matchResult.Compute(summarizer.database, match.UseTiebreakCriteria)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("match %d: %w", match.Id, err)
 		}
@@ -165,21 +178,30 @@ func (web *Web) apiMatchesHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	matches, err := web.arena.Database.GetMatchesByType(matchType, false)
+	summarizer := web.newMatchSummarizer()
+	var summaries []*apiMatchSummary
+	web.arena.Unlocked(func() { summaries, err = summarizer.summarizeType(matchType) })
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	writeJson(w, http.StatusOK, map[string]any{"matches": summaries})
+}
+
+func (summarizer matchSummarizer) summarizeType(matchType model.MatchType) ([]*apiMatchSummary, error) {
+	matches, err := summarizer.database.GetMatchesByType(matchType, false)
+	if err != nil {
+		return nil, err
+	}
 	summaries := make([]*apiMatchSummary, 0, len(matches))
 	for i := range matches {
-		summary, _, _, err := web.summarizeMatch(&matches[i])
+		summary, _, _, err := summarizer.summarize(&matches[i])
 		if err != nil {
-			writeJsonError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, err
 		}
 		summaries = append(summaries, summary)
 	}
-	writeJson(w, http.StatusOK, map[string]any{"matches": summaries})
+	return summaries, nil
 }
 
 // apiMatchHandler returns one match with its full result: the computed score and the audit log of every change.
@@ -198,7 +220,7 @@ func (web *Web) apiMatchHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusNotFound, fmt.Sprintf("there is no match %d", id))
 		return
 	}
-	summary, computed, matchResult, err := web.summarizeMatch(match)
+	summary, computed, matchResult, err := web.newMatchSummarizer().summarize(match)
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -209,6 +231,38 @@ func (web *Web) apiMatchHandler(w http.ResponseWriter, r *http.Request) {
 		response["state"] = matchResult.State
 	}
 	writeJson(w, http.StatusOK, response)
+}
+
+// apiRobot is one station's robot in the current match, as anybody may see it.
+type apiRobot struct {
+	Station   string  `json:"station"`
+	Team      int     `json:"team"`
+	Connected bool    `json:"connected"`
+	Enabled   bool    `json:"enabled"`
+	Battery   float64 `json:"battery"` // Volts; 0 when there is no reading.
+	Bypassed  bool    `json:"bypassed"`
+	Stopped   bool    `json:"stopped"` // By an E-stop or an A-stop.
+}
+
+// apiRobots lists the robots of the stations that the game uses and that have a team.
+func (web *Web) apiRobots() []apiRobot {
+	robots := []apiRobot{}
+	for index := range web.arena.Game.Alliances.List {
+		for _, id := range web.arena.AllianceStationIds(index) {
+			station := web.arena.AllianceStations[id]
+			if station == nil || station.Team == nil {
+				continue
+			}
+			robot := apiRobot{
+				Station: id, Team: station.Team.Id, Bypassed: station.Bypass, Stopped: station.EStop || station.AStop,
+			}
+			if ds := station.DsConn; ds != nil && ds.RobotLinked {
+				robot.Connected, robot.Enabled, robot.Battery = true, ds.Enabled, ds.BatteryVoltage
+			}
+			robots = append(robots, robot)
+		}
+	}
+	return robots
 }
 
 // apiCurrentMatchHandler returns the match on the field now: what it is, the clock, and the live score.
@@ -224,6 +278,9 @@ func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 		"phaseRemainingSec":  matchTime.PhaseRemainingSec,
 		"timeoutDurationSec": matchTime.TimeoutDurationSec,
 		"score":              arena.RealtimeScoreSnapshot(),
+		"robots":             web.apiRobots(),
+		// For programs that could drive OBS too: only one may.
+		"drivesObs": arena.EventSettings.ObsEnabled,
 	}
 	if countdown := arena.CountdownInfo(); countdown != nil {
 		response["countdown"] = map[string]any{"t0": countdown.GoAt.UnixMilli(), "beats": countdown.Beats}
@@ -252,7 +309,8 @@ func (web *Web) apiCurrentMatchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		response["match"] = current
 	}
-	writeJson(w, http.StatusOK, response)
+	// What is in the answer is a copy, so it is written without keeping the arena loop waiting.
+	writeJson(streamResponse(w), http.StatusOK, response)
 }
 
 // apiRankingsHandler returns the qualification rankings with the active game's ranking columns.

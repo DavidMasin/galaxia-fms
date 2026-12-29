@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cameras on this computer</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 36px 0 8px; }
+  p { margin: 0 0 12px; max-width: 64ch; }
+  .quiet { color: var(--muted); }
+  .camera { display: grid; grid-template-columns: 200px 1fr; gap: 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius-l); padding: 12px; margin-bottom: 12px; }
+  .view { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; background: var(--ink); color: var(--muted); border: 0; padding: 0;
+    font: inherit; font-size: 14px; overflow: hidden; cursor: pointer; }
+  .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .state { font-weight: 500; } .live { color: var(--green); } .error, .busy, .unplugged { color: var(--red); }
+  .starting { color: var(--amber); }
+  button, input, select { font: inherit; }
+  .button { background: var(--panel-2); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--radius); font-weight: 500; padding: 6px 14px;
+    cursor: pointer; display: inline-block; text-decoration: none; }
+  .button:hover { border-color: var(--muted); }
+  .main { background: var(--brand-fill); color: #fff; border-color: var(--brand-fill); }
+  .main:hover { background: var(--brand-fill-hover); }
+  a { color: var(--brand-text); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  details { margin: 0 0 12px; } summary { cursor: pointer; }
+  input[type=text], input[type=password], select { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--radius);
+    padding: 6px 10px; min-width: 0; }
+  .wide { flex: 1 1 260px; }
+  label.check { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; }
+  label.check input { margin-top: 5px; width: 16px; height: 16px; flex: none; }
+  #message { position: sticky; top: 0; background: var(--panel-2); border: 1px solid var(--red); color: var(--text); padding: 10px 14px; border-radius: 6px;
+    margin-bottom: 16px; }
+  [hidden] { display: none !important; }
+  #next { margin: 20px 0 0; padding: 18px 20px 6px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-l); }
+  #next h2 { margin: 0 0 6px; font-size: 20px; }
+  #next.good { border-color: var(--green); } #next.bad { border-color: var(--red); }
+  #next .code { display: block; margin: 0 0 12px; font-size: 34px; font-weight: 700; letter-spacing: .06em; line-height: 1.2; }
+  #steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+  #steps li { display: flex; align-items: center; }
+  #steps li::before { content: ""; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--muted); }
+  #steps .done::before { background: var(--green); border-color: var(--green); }
+  #steps .now { color: var(--text); font-weight: 500; } #steps .now::before { border-color: var(--amber); }
+  @media (max-width: 560px) { .camera { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="message" role="alert" hidden></div>
+  <h1>Cameras on this computer</h1>
+  <p class="quiet" id="summary">Looking...</p>
+  <section id="next" aria-live="polite" hidden>
+    <ul id="steps"></ul>
+    <h2 id="next-title"></h2>
+    <p id="next-text"></p>
+    <output class="code" id="next-code" hidden></output>
+    <p id="next-actions" class="row"></p>
+  </section>
+
+  <h2>Cameras</h2>
+  <p id="choose" hidden>Tick the cameras that look at the field. Press a black picture to see what a camera sees.</p>
+  <div id="cameras"></div>
+  <p id="none" class="quiet">No camera is plugged in. Plug one in and it shows up here.</p>
+  <p id="ready" hidden><button class="button main" id="use">Use the chosen cameras</button>
+    <button class="button" id="use-none" hidden>Use no camera of this computer</button></p>
+  <label class="check" id="plugged"><input type="checkbox" id="add-plugged">
+    <span>Use a camera as soon as it is plugged in here</span></label>
+  <details id="find">
+    <summary>Add a network camera</summary>
+    <p><button type="button" class="button" id="look">Look for network cameras</button> <span class="quiet" id="looked"></span></p>
+    <div id="network-cameras"></div>
+    <p class="quiet">Or type its address, which begins with rtsp:// or http://:</p>
+  <form class="row" id="network">
+    <input type="text" class="wide" id="address" aria-label="Address of a network camera"
+      placeholder="rtsp://10.0.100.60/stream">
+    <button class="button">Add</button>
+  </form>
+  </details>
+  <p id="phone" hidden><a class="button" href="http://localhost:8791/phone">Use a phone as a camera</a></p>
+
+  <details id="pi" hidden><summary>Add a Raspberry Pi with a camera</summary>
+    <ol class="quiet">
+      <li>Write <b>Raspberry Pi OS Lite (64-bit)</b> on an SD card with Raspberry Pi Imager, and skip its settings.</li>
+      <li>Pull the card out and put it in again. It shows up here.</li>
+      <li>Choose a name, and the Wi-Fi unless the Pi gets a cable. Then make the card.</li>
+      <li>Put the card in the Pi, plug in the camera and the network, and turn it on. About ten minutes later the camera
+        is there. Only this first time it needs the internet.</li>
+    </ol>
+    <form id="card" class="row">
+      <select id="drive" aria-label="The card"></select>
+      <input type="text" id="card-name" aria-label="The camera's name" placeholder="Name, such as pi-2" required>
+      <input type="text" id="wifi" aria-label="Wi-Fi name" placeholder="Wi-Fi name (not with a cable)">
+      <input type="text" id="wifi-password" aria-label="Wi-Fi password" placeholder="Wi-Fi password" autocomplete="off">
+      <label><input type="checkbox" id="protect"> Protect the card, so that pulling the plug does not damage it</label>
+      <button class="button">Make the card</button>
+    </form>
+    <p id="card-said" role="status"></p>
+  </details>
+
+  <h2>Where the pictures go</h2>
+  <p id="target"></p>
+  <p id="code" class="quiet" hidden>This computer's code, if the driver station PC asks: <span id="own-code"></span></p>
+  <div id="found" class="row"></div>
+  <label class="check"><input type="checkbox" id="receive">
+    <span>This is the driver station PC, which gets the pictures of all cameras. Windows asks for
+      permission once; if nothing seems to happen, look at the taskbar.</span></label>
+  <details><summary>Send to a fixed address instead</summary>
+    <form class="row" id="fixed" style="margin-top:8px">
+      <input type="text" class="wide" id="to" aria-label="Fixed address" placeholder="Empty: find it">
+      <button class="button">Save</button></form></details>
+
+  <div id="start" hidden>
+    <h2>Starting</h2>
+    <label class="check"><input type="checkbox" id="autostart">
+      <span>Start by itself when somebody signs in to Windows</span></label>
+    <p><button class="button" id="quit">Stop the cameras until the next start</button></p>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const words = {live: "Sending", starting: "Starting", unplugged: "Not plugged in", busy: "In use elsewhere", off: "Not used",
+  error: "Not working"};
+const cards = new Map();
+const chosen = new Map(); // What is ticked before the first set-up.
+// A laptop's own camera looks at who sits there: it is neither ticked nor turned on without being asked. Many are called
+// something like "HD Webcam", so on a laptop no camera at the computer itself is.
+const mayBeBuiltIn = (camera) => state.laptop && camera.kind === "usb" || /integrated|built-?in|internal|facetime|camera (front|rear)|\bir camera/i.test(camera.device);
+let looking = Promise.resolve(); // The first pictures come one after the other.
+let state = null, stopped = false;
+
+async function tell(what) {
+  $("message").hidden = true;
+  try {
+    const answer = await fetch("/do", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(what)});
+    if (!answer.ok) throw new Error(await answer.text());
+    await refresh();
+    return true;
+  } catch (error) {
+    $("message").textContent = error.message.charAt(0).toUpperCase() + error.message.slice(1);
+    $("message").hidden = false;
+    return false;
+  }
+}
+
+function element(tag, properties, ...children) {
+  const made = Object.assign(document.createElement(tag), properties);
+  made.append(...children);
+  return made;
+}
+
+function makeCard(name) {
+  const card = {};
+  card.picture = element("img", {alt: "What " + name + " sees", hidden: true});
+  card.hint = element("span", {textContent: "Show"});
+  card.view = element("button", {type: "button", className: "view"}, card.picture, card.hint);
+  card.title = element("strong", {});
+  card.device = element("div", {className: "quiet"});
+  card.state = element("span", {className: "state"});
+  card.problem = element("div", {});
+  card.tick = element("input", {type: "checkbox"});
+  card.ticked = element("label", {className: "check"}, card.tick, element("span", {textContent: "Use this camera"}));
+  card.rename = element("button", {type: "button", className: "button", textContent: "Rename"});
+  card.lock = element("button", {type: "button", className: "button",
+    title: "The light and the sharpness stay as they are now, whatever the camera sees"});
+  card.onOff = element("button", {type: "button", className: "button"});
+  card.remove = element("button", {type: "button", className: "button", textContent: "Remove"});
+  card.input = element("input", {type: "text", value: name, maxLength: 30});
+  card.input.setAttribute("aria-label", "New name");
+  card.form = element("form", {className: "row", hidden: true}, card.input,
+    element("button", {className: "button", textContent: "Save"}),
+    element("div", {className: "quiet", textContent: "Its measured place on the field goes by its name, so measure again after this."}));
+  card.buttons = element("div", {className: "row", style: "margin-top:8px"}, card.onOff, card.lock, card.rename, card.remove);
+  card.root = element("div", {className: "camera"}, card.view, element("div", {},
+    element("div", {className: "row"}, card.title, card.state), card.device, card.problem, card.ticked, card.buttons,
+    card.form));
+  card.view.onclick = () => look(card, name);
+  card.tick.onchange = () => { chosen.set(name, card.tick.checked); show(); };
+  card.rename.onclick = () => { card.form.hidden = !card.form.hidden; if (!card.form.hidden) card.input.focus(); };
+  card.form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (card.input.value === name || await tell({camera: name, rename: card.input.value.trim()})) card.form.hidden = true;
+  };
+  card.lock.onclick = () => tell({camera: name, lock: !card.locked});
+  card.onOff.onclick = () => tell({set_up: {[name]: !card.on}});
+  card.remove.onclick = () => tell({camera: name, remove: true});
+  $("cameras").append(card.root);
+  return card;
+}
+
+async function look(card, name) {
+  if (card.busy) return;
+  card.busy = true;
+  if (card.picture.hidden) card.hint.textContent = "Looking...";
+  try {
+    const answer = await fetch("/look/" + encodeURIComponent(name));
+    if (!answer.ok) throw new Error(await answer.text());
+    const address = URL.createObjectURL(await answer.blob());
+    URL.revokeObjectURL(card.picture.src);
+    card.picture.src = address;
+    card.picture.hidden = false;
+    card.hint.hidden = true;
+  } catch (error) {
+    if (card.picture.hidden) card.hint.textContent = error.message;
+  }
+  card.busy = false;
+}
+
+function show() {
+  const names = new Set(state.cameras.map((camera) => camera.name));
+  for (const [name, card] of cards) if (!names.has(name)) { card.root.remove(); cards.delete(name); }
+  let place = 0;
+  for (const camera of state.cameras) {
+    if (!cards.has(camera.name)) cards.set(camera.name, makeCard(camera.name));
+    const card = cards.get(camera.name);
+    if ($("cameras").children[place++] !== card.root) $("cameras").insertBefore(card.root, $("cameras").children[place - 1]);
+    card.on = camera.on;
+    card.title.textContent = camera.name;
+    card.device.textContent = camera.device;
+    // It works, and what is missing is said once, at the top.
+    const waits = state.waiting && camera.on && camera.picture;
+    card.state.textContent = waits ? "Waits to be let in" : words[camera.state] || camera.state;
+    card.state.className = "state " + (waits ? "starting" : camera.state);
+    card.state.hidden = !state.set_up;
+    card.problem.textContent = !camera.on || waits ? "" : camera.problem || (camera.lock_problem ?
+      "Its exposure and focus are not locked: " + camera.lock_problem + ". Unlock and lock them to try again." : "");
+    card.ticked.hidden = state.set_up;
+    if (!chosen.has(camera.name)) chosen.set(camera.name, camera.on || !mayBeBuiltIn(camera));
+    if (!state.set_up && !card.shown && !mayBeBuiltIn(camera)) {
+      card.shown = true;
+      looking = looking.then(() => look(card, camera.name));
+    }
+    card.tick.checked = chosen.get(camera.name);
+    card.onOff.hidden = !state.set_up;
+    card.locked = Boolean(camera.locked);
+    card.lock.hidden = !state.set_up || !camera.on || !camera.can_lock;
+    card.lock.textContent = card.locked ? "Unlock exposure and focus" : "Lock exposure and focus";
+    card.onOff.textContent = camera.on ? "Turn off" : "Use it";
+    card.remove.hidden = !state.set_up || !camera.allowed || camera.state !== "unplugged" && camera.kind !== "network";
+    if (camera.picture) look(card, camera.name);
+  }
+  $("none").hidden = names.size > 0;
+  $("choose").hidden = $("ready").hidden = state.set_up || names.size === 0;
+  const ticked = state.cameras.filter((camera) => chosen.get(camera.name)).length;
+  $("use").disabled = !ticked;
+  $("use").textContent = ticked > 1 ? "Use these " + ticked + " cameras" : ticked ? "Use this camera" : "Tick a camera first";
+  $("use-none").hidden = !state.receive;
+  $("plugged").hidden = !state.set_up;
+  $("add-plugged").checked = state.add_plugged;
+  $("receive").checked = state.receive;
+  $("phone").hidden = !state.receive;
+  $("pi").hidden = !state.can_make_cards;
+  $("start").hidden = !state.can_autostart;
+  $("autostart").checked = state.autostart;
+  if (document.activeElement !== $("to")) $("to").value = (state.to || []).join(", ");
+
+  $("summary").textContent = state.health.firewall_closed ? "" : state.health.problem || "";
+  showNext();
+
+  const target = $("target"), there = state.reached ? "" : " It does not answer now; this keeps trying.";
+  target.textContent = "";
+  $("found").textContent = "";
+  $("code").hidden = state.waiting || state.receive;
+  $("own-code").textContent = state.code;
+  if (state.receive) {
+    target.append("To this computer. ", element("a", {href: "http://localhost:8791", textContent: "See all cameras"}));
+  } else if ((state.to || []).length) {
+    target.textContent = "To " + state.to.join(" and ") + "." + there;
+  } else if (state.receiver_at) {
+    target.textContent = "To " + state.receiver.computer + " (" + state.receiver_at.replace(/:8791$/, "") + ")." + there;
+  } else {
+    target.textContent = "Looking for the driver station PC. Start this program there and tick the box below.";
+  }
+  if (!state.receive && !(state.to || []).length) for (const one of state.found) {
+    if (one.galaxia_camera_receiver === state.receiver.galaxia_camera_receiver && state.receiver_at) continue;
+    const button = element("button", {type: "button", className: "button",
+      textContent: "Send to " + one.computer + " (" + one.address.replace(/:8791$/, "") + ")"});
+    button.onclick = () => tell({pair: one.galaxia_camera_receiver});
+    $("found").append(button);
+  }
+}
+
+// The one thing to do now, and how far this computer is.
+function showNext() {
+  const cameras = state.cameras.filter((camera) => camera.on);
+  const wrong = cameras.filter((camera) => camera.state !== "live" && camera.state !== "starting");
+  const starting = cameras.some((camera) => camera.state === "starting"), needed = !state.receive;
+  // A camera that the driver station PC does not take yet says so itself, but that is a step of its own.
+  const link = state.receive || state.reached, admitted = link && !state.waiting;
+  const seeAll = {text: "See all cameras", address: "http://localhost:8791"};
+  const next = (() => {
+    if (state.receive && state.health.firewall_closed) return {now: 1, look: "bad", title: "Let the other computers' cameras in",
+      text: "Windows' firewall on this computer keeps them out. Windows asks for permission; say yes.",
+      action: {text: "Let them in", do: {receive: true}}};
+    const unasked = !state.set_up && state.laptop && state.cameras.some(mayBeBuiltIn);
+    const press = unasked ? " On a laptop none is turned on by itself: press a black picture to see what that camera sees." : "";
+    if (!state.set_up && state.cameras.length) return state.receive ?
+      {now: 0, title: "Does a camera of this computer look at the field?", text: "Tick it below. If none does, press Use no camera of this computer, under them." + press} :
+      {now: 0, title: "Choose the cameras", text: "Tick those below that look at the field, and press the button under them." + press};
+    if (!cameras.length && needed) return {now: 0, title: state.set_up && state.cameras.length ? "No camera is in use" : "Plug in a camera",
+      text: state.set_up && state.cameras.length ? "Press Use it on a camera below, or plug another one in." :
+        "It shows up below within a few seconds. If it does not, try another USB port."};
+    if (!link && !(state.to || []).length && state.off_field) return {now: 1, look: "bad", title: "Connect this computer to the field's network",
+      text: state.off_field};
+    if (!link) return state.receiver_at || (state.to || []).length ?
+      {now: 1, look: "bad", title: "The driver station PC does not answer", text: "Is it on, and on the field's network? The cameras start to send by themselves as soon as it answers."} :
+      {now: 1, title: "Looking for the driver station PC", text: "Turn it on and run start-receiver.bat there once. If it runs already, look whether its camera setup page asks to let the cameras in."};
+    if (state.waiting) return {now: 2, title: "Let this computer in", code: true,
+      text: "On the driver station PC, the cameras page asks about this computer. If it shows this same code there, press Let it in:"};
+    if (wrong.length) return {look: "bad", title: wrong.length === 1 ? wrong[0].name + " does not work" : wrong.length + " cameras do not work",
+      text: wrong.map((camera) => (wrong.length > 1 ? camera.name + ": " : "") + (camera.problem || words[camera.state] + ".")).join(" ")};
+    if (starting) return {title: "The cameras are starting", text: "That takes a few seconds."};
+    const later = !state.can_autostart ? "" : state.autostart ? " From now on this starts with the computer, and you can close this page." :
+      " Tick Start by itself below, so that this works after a restart too.";
+    return {look: "good", title: "Everything works", action: state.receive ? seeAll : null,
+      text: (cameras.length ? (cameras.length === 1 ? "Its camera is" : cameras.length === 2 ? "Both cameras are" : "All " + cameras.length + " cameras are") + " sending." :
+        "This computer gets the pictures of the other computers' cameras.") + later};
+  })();
+  const done = [cameras.length > 0 || state.receive && (state.set_up || !state.cameras.length), link && !(state.receive && state.health.firewall_closed), admitted];
+  const steps = state.receive ? ["Cameras of this computer", "Lets the others in"] : ["Cameras", "Driver station PC", "Let in"];
+  const shown = JSON.stringify([next, done, steps, state.code]);
+  if ($("next").dataset.shown === shown) return; // A button that is replaced all the time loses its click.
+  $("next").dataset.shown = shown;
+  $("next").hidden = false;
+  $("next").className = next.look || "";
+  $("steps").hidden = !next.look && next.now === undefined || next.look === "good";
+  $("steps").replaceChildren(...steps.map((text, i) => element("li", {textContent: text + (done[i] ? ", done" : ""),
+    className: done[i] ? "done" : i === next.now ? "now" : ""})));
+  $("next-title").textContent = next.title;
+  $("next-text").textContent = next.text;
+  $("next-code").hidden = !next.code;
+  $("next-code").textContent = state.code;
+  const action = next.action, button = action && (action.address ?
+    element("a", {className: "button", href: action.address, textContent: action.text}) :
+    element("button", {type: "button", className: "button main", textContent: action.text, onclick: async () => {
+      button.disabled = true;
+      await tell(action.do);
+      button.disabled = false;
+    }}));
+  $("next-actions").hidden = !action;
+  $("next-actions").replaceChildren(...(button ? [button] : []));
+}
+
+async function refresh() {
+  const answer = await fetch("/state.json");
+  state = await answer.json();
+  show();
+}
+
+$("use").onclick = () => tell({set_up: Object.fromEntries(chosen)});
+$("use-none").onclick = () => tell({set_up: Object.fromEntries([...chosen.keys()].map((name) => [name, false]))});
+$("add-plugged").onchange = (event) => tell({add_plugged: event.target.checked});
+$("autostart").onchange = (event) => tell({autostart: event.target.checked});
+$("receive").onchange = async (event) => {
+  event.target.disabled = true;
+  await tell({receive: event.target.checked});
+  event.target.disabled = false;
+};
+$("network").onsubmit = async (event) => {
+  event.preventDefault();
+  if (await tell({add_url: $("address").value.trim()})) $("address").value = "";
+};
+$("look").onclick = async () => {
+  $("look").disabled = true;
+  $("looked").textContent = "Looking...";
+  $("network-cameras").replaceChildren();
+  try {
+    const found = await (await fetch("/network.json")).json();
+    $("looked").textContent = found.length ? "" :
+      "No new one answers. It has to be on the field's network, and some want ONVIF turned on in their own page first.";
+    for (const camera of found) {
+      const user = element("input", {type: "text", placeholder: "Name", value: "admin", autocomplete: "off"});
+      const password = element("input", {type: "password", placeholder: "Password", autocomplete: "off"});
+      user.setAttribute("aria-label", "The camera's user name");
+      password.setAttribute("aria-label", "The camera's password");
+      const add = element("button", {className: "button", textContent: "Add"});
+      const form = element("form", {className: "row"}, user, password, add);
+      const card = element("div", {className: "camera", style: "display: block"}, element("div", {},
+        element("strong", {textContent: camera.name}), element("div", {className: "quiet", textContent: camera.address}), form));
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        add.disabled = true;
+        if (await tell({found: {address: camera.address, user: user.value, password: password.value}})) card.remove();
+        add.disabled = false;
+      };
+      $("network-cameras").append(card);
+    }
+  } catch { $("looked").textContent = "That did not work. Try again."; }
+  $("look").disabled = false;
+};
+$("fixed").onsubmit = (event) => { event.preventDefault(); tell({to: $("to").value}); };
+async function findCards() {
+  const found = $("pi").open ? await (await fetch("/cards.json")).json() : [];
+  if (JSON.stringify(found) === $("drive").dataset.found) return;
+  $("drive").dataset.found = JSON.stringify(found);
+  $("drive").replaceChildren(...found.map((drive) => element("option", {textContent: drive})));
+  if (!found.length) $("drive").append(element("option", {textContent: "No card found", value: ""}));
+}
+$("card").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = $("card").querySelector("button");
+  button.disabled = true;
+  $("card-said").textContent = "Writing. Leave the card in.";
+  const made = await tell({card: {drive: $("drive").value, name: $("card-name").value.trim(), wifi: $("wifi").value,
+    wifi_password: $("wifi-password").value, protect: $("protect").checked}});
+  $("card-said").textContent = made ? "The card is ready. Take it out and put it in the Raspberry Pi." : "";
+  button.disabled = false;
+};
+$("quit").onclick = async () => {
+  if (!await tell({quit: true})) return;
+  stopped = true;
+  $("summary").textContent = "Stopped. Double-click galaxia-camera to start again.";
+};
+(async function loop() {
+  while (!stopped) {
+    try { await refresh(); await findCards(); } catch { $("summary").textContent = "The camera program does not answer. It may be starting."; }
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+})();
+</script>
+<script src="http://localhost:8791/static/bar.js" defer></script>
+</body>
+</html>

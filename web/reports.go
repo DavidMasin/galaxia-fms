@@ -359,11 +359,24 @@ const (
 )
 
 func (web *Web) couponsPdfReportHandler(w http.ResponseWriter, r *http.Request) {
-	pdf := newReportPdf()
-	pdf.SetLineWidth(1)
-
 	eventName := web.arena.EventSettings.Name
 	numAlliances := web.arena.EventSettings.NumPlayoffAlliances
+
+	// The logo is read again for each coupon, which takes longer than the arena loop may wait.
+	var pdf *reportPdf
+	web.arena.Unlocked(func() { pdf = drawCoupons(eventName, numAlliances) })
+
+	// Write out the PDF file as the HTTP response.
+	w.Header().Set("Content-Type", "application/pdf")
+	if err := web.writePdf(pdf, w); err != nil {
+		handleWebErr(w, err)
+		return
+	}
+}
+
+func drawCoupons(eventName string, numAlliances int) *reportPdf {
+	pdf := newReportPdf()
+	pdf.SetLineWidth(1)
 
 	for page := 0; page < (numAlliances+3)/4; page++ {
 		heightAcc := cTopMargin
@@ -383,13 +396,7 @@ func (web *Web) couponsPdfReportHandler(w http.ResponseWriter, r *http.Request) 
 			drawCoupon(pdf, eventName, couponX, couponY, i+1, "Backup Coupon")
 		}
 	}
-
-	// Write out the PDF file as the HTTP response.
-	w.Header().Set("Content-Type", "application/pdf")
-	if err := web.writePdf(pdf, w); err != nil {
-		handleWebErr(w, err)
-		return
-	}
+	return pdf
 }
 
 func drawCoupon(pdf *reportPdf, eventName string, x float64, y float64, allianceNumber int, text string) {
@@ -1018,6 +1025,10 @@ func (web *Web) cyclePdfReportHandler(w http.ResponseWriter, r *http.Request) {
 
 // Generates a CSV-formatted report of the FTA notes.
 func (web *Web) ftaCsvReportHandler(w http.ResponseWriter, r *http.Request) {
+	// The notes about teams are for those who run the event.
+	if !web.isIdentified(w, r) {
+		return
+	}
 	teams, err := web.arena.Database.GetAllTeams()
 	if err != nil {
 		handleWebErr(w, err)

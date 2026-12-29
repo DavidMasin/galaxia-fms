@@ -71,7 +71,11 @@ const getCurrentPhase = function (data) {
 //   During a stretch in which robots are enabled: the time left in that stretch.
 //   During a pause: zero.
 //   During a timeout: the time left in the timeout.
+//   While one part of a match is practised: the time that Galaxia says is left, since the clock starts in the middle.
 const getCountdown = function (data) {
+  if (data.RemainingSec !== undefined && data.RemainingSec !== null) {
+    return data.RemainingSec;
+  }
   switch (matchStates[data.MatchState]) {
     case "PRE_MATCH":
     case "COUNTDOWN": {

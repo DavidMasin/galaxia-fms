@@ -1,6 +1,7 @@
 // galaxia-ds is the driver station computer's app: it gives one chosen screen to the FRC Driver Station, Elastic
 // and a stop panel, keeps them there, and shows and changes the field's mode through the field app on the FMS
-// computer. It keeps its settings in galaxia-ds.yaml beside it.
+// computer. It keeps its settings in galaxia-ds.yaml beside it, or in the data folder when it is installed (see
+// docs/installing.md).
 
 package main
 
@@ -12,7 +13,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
-	"io"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"log"
 	"net"
 	"net/http"
@@ -22,23 +23,37 @@ import (
 )
 
 func main() {
+	if update.HandOver("ds") {
+		return
+	}
 	exe, _ := os.Executable()
 	dir := filepath.Dir(exe)
+	installation, version := update.Find()
+	if installation != nil {
+		dir = installation.Data
+	}
 	settingsPath := flag.String("settings", filepath.Join(dir, "galaxia-ds.yaml"), "The app's settings")
 	port := flag.Int("port", fieldctl.DriverStationPort, "The port the app's pages listen on")
 	noWindow := flag.Bool("no-window", false, "Do not open the app window")
 	flag.Parse()
-	startLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
+	desktop.StartLog(filepath.Join(filepath.Dir(*settingsPath), "galaxia-ds.log"))
 
 	url := fmt.Sprintf("http://localhost:%d/", *port)
-	if listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port)); err != nil {
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil && replaceStranger(installation) {
+		if listener, err = listenSoon(*port, 10*time.Second); err != nil {
+			// Without this app there are no stop buttons, so it must not end without a word.
+			fail(fmt.Errorf("the older one still uses port %d: end galaxia-ds.exe in Task Manager, then start "+
+				"Galaxia Driver Station again (%w)", *port, err))
+		}
+	}
+	if err != nil {
 		if !*noWindow && !desktop.ShowExisting(windowTitle) {
 			_, _ = desktop.Open(mainWindow(url))
 		}
 		return
-	} else {
-		listener.Close()
 	}
+	listener.Close()
 	dsctl.SetDpiAware()
 
 	settings, err := loadSettings(*settingsPath)
@@ -47,6 +62,12 @@ func main() {
 			"the stop panel in Galaxia again): %v", *settingsPath, err))
 	}
 	app := newApp(settings, *port)
+	app.loadKey()
+	app.updater = app.newUpdater(installation, version)
+	app.version = version
+	if installation != nil {
+		go installation.RefreshSetup()
+	}
 	ctx := context.Background()
 	go app.run(ctx)
 
@@ -78,6 +99,35 @@ func main() {
 	}
 }
 
+// listenSoon waits for a port whose program has just closed: Windows can free it a moment after the program is gone.
+func listenSoon(port int, most time.Duration) (net.Listener, error) {
+	for deadline := time.Now().Add(most); ; time.Sleep(100 * time.Millisecond) {
+		listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil || time.Now().After(deadline) {
+			return listener, err
+		}
+	}
+}
+
+// replaceStranger is for a start of the installed app that finds a copy from another folder running, started by an old
+// shortcut or by hand. It offers to close that one, and says whether to go on.
+func replaceStranger(installation *update.Installation) bool {
+	if installation == nil {
+		return false
+	}
+	stranger := installation.Stranger("ds")
+	if stranger == nil || !dsctl.Ask("An older Galaxia Driver Station is running", fmt.Sprintf(
+		"A Galaxia Driver Station that was copied by hand runs from\n%s\n\nIt has the settings of that folder, not "+
+			"the installed ones. Close it and start the installed one?\n\nDisable the robot first: the stop panel is "+
+			"away for a moment.", stranger.Folder)) {
+		return false
+	}
+	if !stranger.Close() {
+		log.Print("The older Galaxia Driver Station has not closed yet")
+	}
+	return true
+}
+
 // fail says why the app cannot start, in the log and, since the app has no console, in a message box.
 func fail(err error) {
 	log.Printf("Galaxia Driver Station could not start: %v", err)
@@ -94,12 +144,4 @@ func mainWindow(url string) desktop.Options {
 			return "Close Galaxia Driver Station?\n\nThe stop panel closes with it, and windows are no longer kept " +
 				"in place."
 		}}
-}
-
-func startLog(path string) {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	log.SetOutput(io.MultiWriter(os.Stderr, file))
 }

@@ -1,0 +1,13 @@
+title: Distance sensor
+group: Scoring sensors
+summary: Measures how far something is, such as how high a lift was raised or whether a robot stands in a zone.
+place: alliance
+boards: [devkit, eth]
+parts:
+  - { t: distance, id: distance, name: Distance, job: measure, pins: { devkit: [21, 22], eth: [14, 15] } }
+case: node_base
+build:
+  - It is good to about 1.2 m indoors, less on black surfaces and in the sun.
+  - Take the foil off the sensor.
+  - Keep its wires under 50 cm.
+without_fms: Nothing is scored. The FMS gets the distance again when it is back.

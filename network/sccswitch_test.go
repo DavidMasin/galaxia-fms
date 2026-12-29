@@ -138,15 +138,19 @@ func mockSSHSwitch(t *testing.T, port int, username, password string) chan []str
 				}
 				receivedMutex.Lock()
 				receivedData.Write(buffer[:n])
+				left := strings.HasSuffix(receivedData.String(), "exit\n")
 				receivedMutex.Unlock()
+				if left {
+					break
+				}
 			}
 		}()
 
 		select {
 		case <-done:
-			// Client closed the channel
-		case <-time.After(5 * time.Millisecond):
-			// All data should be read by now. Close the connection
+			// The client left the shell, as a real switch waits for, or closed the channel. Hanging up after a few
+			// milliseconds instead cut off a client that was slow to write, on a busy machine.
+		case <-time.After(5 * time.Second):
 		}
 
 		receivedMutex.Lock()

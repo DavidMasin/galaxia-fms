@@ -26,6 +26,9 @@ type Fms struct {
 	Client *http.Client
 }
 
+// ErrNotInThisGalaxia says that the Galaxia that runs is older than what it was asked for.
+var ErrNotInThisGalaxia = errors.New("this version of Galaxia FMS does not have this")
+
 func NewFms(settings FmsSettings) *Fms {
 	return &Fms{Url: strings.TrimRight(settings.Url, "/"), Token: settings.Token,
 		Client: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -39,9 +42,9 @@ func NewFms(settings FmsSettings) *Fms {
 func (fms *Fms) loginError() error {
 	if fms.Token != "" {
 		return fmt.Errorf("Galaxia FMS did not take the field app's API token: make a new admin API token on " +
-			"Setup → Users and API Tokens and put it in the field app's Setup")
+			"Setup → Accounts and put it in the field app's Setup")
 	}
-	return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Users and API Tokens " +
+	return fmt.Errorf("Galaxia FMS wants a login: make an admin API token on Setup → Accounts " +
 		"and put it in the field app's Setup")
 }
 
@@ -77,6 +80,9 @@ func (fms *Fms) request(ctx context.Context, method, path string, body any, resu
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden ||
 		response.StatusCode/100 == 3 && strings.Contains(response.Header.Get("Location"), "/login") {
 		return fms.loginError()
+	}
+	if response.StatusCode == http.StatusNotFound && strings.HasPrefix(path, "/api/v1/practice") {
+		return ErrNotInThisGalaxia
 	}
 	if response.StatusCode/100 != 2 {
 		var problem struct {
@@ -311,6 +317,32 @@ type FmsClients struct {
 		Who      string    `json:"who"`
 		Page     string    `json:"page"`
 	} `json:"web"`
+	Cameras struct {
+		Receivers []CameraReceiver `json:"receivers"`
+	} `json:"cameras"`
+	// Whether Galaxia was given the access rules since it started; nil from an older one, which does not say.
+	AccessSet *bool `json:"accessSet"`
+}
+
+// CameraReceiver is a computer that collects the field cameras' pictures, as it reports to Galaxia.
+type CameraReceiver struct {
+	Address   string `json:"address"`
+	Computer  string `json:"computer"`
+	Live      bool   `json:"live"`
+	Recording bool   `json:"recording"`
+	Problem   string `json:"problem"`
+	Cameras   []struct {
+		Name    string `json:"name"`
+		Label   string `json:"label"`
+		From    string `json:"from"` // The address of the computer it is plugged into.
+		Live    bool   `json:"live"`
+		State   string `json:"state"`
+		Problem string `json:"problem"`
+		Warning string `json:"warning"` // What does not go well though it is live.
+		Check   string `json:"check"`   // Why somebody should look whether it still sees what it should.
+		Width   int    `json:"width"`
+		Height  int    `json:"height"`
+	} `json:"cameras"`
 }
 
 func (fms *Fms) Clients(ctx context.Context) (*FmsClients, error) {
@@ -348,4 +380,46 @@ func firstLine(data []byte) string {
 		text = text[:200] + "…"
 	}
 	return text
+}
+
+// Version is the version the FMS says it is, or "" for one from before it did.
+func (fms *Fms) Version(ctx context.Context) string {
+	var field struct {
+		Version string `json:"version"`
+	}
+	if err := fms.request(ctx, http.MethodGet, "/api/v1/field", nil, &field); err != nil {
+		return ""
+	}
+	return field.Version
+}
+
+// Practice is what the field app shows of driver practice in Galaxia (see Practice in docs/openapi.yaml).
+type Practice struct {
+	State        string         `json:"state"`
+	OnField      string         `json:"onField"`
+	RobotsHeld   bool           `json:"robotsHeld"`
+	Teams        map[string]int `json:"teams"`
+	Part         string         `json:"part"`
+	Driver       string         `json:"driver"`
+	WaitingFor   []string       `json:"waitingFor"`
+	RemainingSec float64        `json:"remainingSec"`
+	Parts        []PracticePart `json:"parts"`
+}
+
+type PracticePart struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (fms *Fms) Practice(ctx context.Context) (*Practice, error) {
+	var practice Practice
+	err := fms.request(ctx, http.MethodGet, "/api/v1/practice", nil, &practice)
+	return &practice, err
+}
+
+// PracticePress starts or stops a run, or makes the next one ready: command is start, stop or next.
+func (fms *Fms) PracticePress(ctx context.Context, command string) (*Practice, error) {
+	var practice Practice
+	err := fms.request(ctx, http.MethodPost, "/api/v1/practice/"+command, nil, &practice)
+	return &practice, err
 }

@@ -9,23 +9,23 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="backdrop"></div>
 <header class="topbar">
   <div class="brand">
-    <div class="logo"><span></span></div>
+    <img class="logo" src="icon.svg" alt="">
     <div>
       <div class="brand-name">Galaxia Field</div>
       <div class="brand-sub" id="field-name">Field control</div>
     </div>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="field">Field</button>
+    <button class="tab active" data-tab="field">Field <span class="tab-count hidden" id="tab-problems"></span></button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
+    <button class="tab" data-tab="access">Access <span class="tab-count hidden" id="tab-joining"></span></button>
     <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
-    <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer ↗</a>
+    <a class="tab" href="timer.html" target="_blank" rel="noopener">Timer <span data-icon="external"></span></a>
   </nav>
   <div class="live" id="live"><span class="dot"></span><span id="live-text">Connecting</span></div>
 </header>
@@ -33,12 +33,34 @@
 <main>
   <!-- Field: the mode, the switch between modes, and what each part of the field is doing. -->
   <section class="page active" id="page-field">
+    <div id="versions"></div>
     <div class="sim-banner hidden" id="sim-banner">Simulated field: nothing real is touched. Start without <code>-simulate</code> to drive the real field.</div>
     <div class="hero">
       <div class="hero-label">The field is in</div>
       <div class="hero-mode" id="hero-mode">…</div>
       <div class="hero-desc" id="hero-desc"></div>
     </div>
+
+    <!-- Driver practice in Galaxia; hidden while Galaxia is closed or too old for it. -->
+    <div class="practice hidden" id="practice">
+      <div class="practice-what">
+        <h3>Practice</h3>
+        <div class="practice-state" id="practice-state"></div>
+        <div class="muted" id="practice-detail"></div>
+      </div>
+      <div class="practice-clock" id="practice-clock"></div>
+      <div class="practice-actions">
+        <button class="btn primary practice-go" id="practice-go" disabled>Start</button>
+        <a class="btn ghost" id="practice-open" target="_blank" rel="noopener">Open practice</a>
+      </div>
+      <div class="practice-note hidden" id="practice-note" role="status"></div>
+    </div>
+
+    <!-- What is wrong now, and what to do about it. -->
+    <div class="problems hidden" id="problems" aria-live="polite"></div>
+
+    <!-- Computers that wait to be let in; see joining.js. -->
+    <div class="joining-now hidden" id="joining-now" aria-live="polite"></div>
 
     <div class="modes" id="modes"></div>
 
@@ -57,32 +79,36 @@
       <ol class="steps" id="steps"></ol>
     </div>
 
-    <div class="tiles" id="tiles">
-      <div class="tile" id="tile-radio">
-        <div class="tile-icon">📡</div>
-        <div class="tile-body"><div class="tile-title">Radio</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-switch">
-        <div class="tile-icon">🔀</div>
-        <div class="tile-body"><div class="tile-title">Switch</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-computer">
-        <div class="tile-icon">🖥️</div>
-        <div class="tile-body"><div class="tile-title">This computer</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-internet">
-        <div class="tile-icon">🌐</div>
-        <div class="tile-body"><div class="tile-title">Internet</div><div class="tile-main"></div><div class="tile-sub"></div>
-          <div class="tile-actions"><button class="btn small" id="internet-toggle"></button><button class="btn ghost small" id="internet-test">Guide and test</button></div></div>
-        <div class="tile-state"></div>
-      </div>
-      <div class="tile" id="tile-fms">
-        <div class="tile-icon">🏁</div>
-        <div class="tile-body"><div class="tile-title">Galaxia FMS</div><div class="tile-main"></div><div class="tile-sub"></div></div>
-        <div class="tile-state"></div>
+    <div class="field-columns">
+    <div class="links">
+      <div class="links-head"><h3>Equipment</h3></div>
+      <div class="tiles" id="tiles">
+        <div class="tile" id="tile-radio">
+          <div class="tile-icon" data-icon="radio"></div>
+          <div class="tile-body"><div class="tile-title">Radio</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-switch">
+          <div class="tile-icon" data-icon="switch"></div>
+          <div class="tile-body"><div class="tile-title">Switch</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-computer">
+          <div class="tile-icon" data-icon="computer"></div>
+          <div class="tile-body"><div class="tile-title">This computer</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-internet">
+          <div class="tile-icon" data-icon="internet"></div>
+          <div class="tile-body"><div class="tile-title">Internet</div><div class="tile-main"></div><div class="tile-sub"></div>
+            <div class="tile-actions"><button class="btn small" id="internet-toggle"></button><button class="btn ghost small" id="internet-test">Guide and test</button></div></div>
+          <div class="tile-state"></div>
+        </div>
+        <div class="tile" id="tile-fms">
+          <div class="tile-icon" data-icon="fms"></div>
+          <div class="tile-body"><div class="tile-title">Galaxia FMS</div><div class="tile-main"></div><div class="tile-sub"></div></div>
+          <div class="tile-state"></div>
+        </div>
       </div>
     </div>
 
@@ -97,6 +123,7 @@
         <div class="links-summary" id="links-summary"></div>
       </div>
       <div class="links-list" id="links-list"></div>
+    </div>
     </div>
 
     <!-- Galaxia's displays for a TV, laptop or phone on the field Wi-Fi: their addresses, with QR codes. -->
@@ -133,6 +160,7 @@
       </div>
       <div class="net-actions">
         <span class="net-updated muted" id="net-updated"></span>
+        <button class="btn ghost" id="net-robot">Who can reach the robot</button>
         <button class="btn ghost" id="net-share">Shared folder</button>
         <button class="btn primary hidden" id="net-apply">Apply to switch</button>
       </div>
@@ -145,6 +173,44 @@
       </div>
       <aside class="net-panel" id="net-panel"></aside>
     </div>
+  </section>
+
+  <!-- Access: who has signed in on the field network, and the way to the robot. -->
+  <section class="page" id="page-access">
+    <div class="section-head">
+      <div>
+        <h2>Access</h2>
+        <p class="muted">People sign in with their account of this field, and their account decides what their device may reach. Accounts and what each may do are set in Galaxia, on Accounts.</p>
+      </div>
+      <button class="btn ghost" id="access-signout-all">Sign everyone out and close the robot</button>
+    </div>
+    <div class="notice hidden" id="access-notice"></div>
+    <h3 class="subhead">Computers that work on the robot</h3>
+    <p class="muted" id="joining-how"></p>
+    <div class="joining-now hidden" id="joining-waiting"></div>
+    <div class="existing" id="joining-list"></div>
+    <details class="joining-more"><summary>By hand, and checking the program</summary><div id="joining-more"></div></details>
+    <h3 class="subhead">Signing in</h3>
+    <div class="setup-grid" id="access-settings"></div>
+    <div class="hidden" id="stations-part">
+      <h3 class="subhead">Driver stations</h3>
+      <p class="muted">Galaxia Driver Station on another computer, let in once by its own key. It may then switch the field's mode, without a sign-in or the field key. Stops do not need it.</p>
+      <div class="existing" id="stations-list"></div>
+    </div>
+    <div class="hidden" id="access-wanting-part">
+      <h3 class="subhead">Asked to change the field, and may not</h3>
+      <div class="existing" id="access-wanting"></div>
+    </div>
+    <h3 class="subhead">On now</h3>
+    <div class="existing" id="access-devices"></div>
+    <h3 class="subhead">Waiting on the sign-in page</h3>
+    <div class="existing" id="access-waiting"></div>
+    <h3 class="subhead">Never asked to sign in</h3>
+    <div class="existing" id="access-exempt"></div>
+    <h3 class="subhead">Robot keys</h3>
+    <div class="existing" id="access-keys"></div>
+    <h3 class="subhead">What happened</h3>
+    <div class="existing" id="access-log"></div>
   </section>
 
   <!-- Health: uptime, drops and errors for the field hardware over the whole event. -->
@@ -191,27 +257,37 @@
     <div class="section-head">
       <div>
         <h2>Setup</h2>
-        <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code> beside the app. Everything here can also be edited in that file.</p>
+        <p class="muted">Saved to <code id="profile-path">galaxia-field.yaml</code>. Everything here can also be edited in that file.</p>
       </div>
       <button class="btn" id="setup-guide">Setup guide</button>
       <button class="btn primary" id="setup-save">Save</button>
     </div>
     <div class="notice hidden" id="setup-notice"></div>
+    <div class="card" id="update-card" style="padding:18px;margin-bottom:16px"><h3 style="margin-bottom:10px">Version and updates</h3><div id="update"></div></div>
     <div class="setup-grid" id="setup"></div>
   </section>
 </main>
 
 <div class="modal hidden" id="modal">
   <div class="modal-card">
-    <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" id="modal-close">✕</button></div>
+    <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" id="modal-close" aria-label="Close" data-icon="close"></button></div>
     <div class="modal-body" id="modal-body"></div>
     <div class="modal-foot" id="modal-foot"></div>
   </div>
 </div>
 <div class="toast hidden" id="toast"></div>
 <script src="qrcode.js"></script>
+<script src="icons.js"></script>
+<script src="update.js"></script>
+<script>updateCard.watch(document.getElementById("versions"), () => document.querySelector("[data-tab=setup]").click());</script>
 <script src="app.js"></script>
+<script src="computers.js"></script>
+<script src="practice.js"></script>
+<script src="problems.js"></script>
 <script src="network.js"></script>
+<script src="access.js"></script>
+<script src="stations.js"></script>
+<script src="joining.js"></script>
 <script src="health.js"></script>
 <script src="radio.js"></script>
 </body>

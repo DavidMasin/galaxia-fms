@@ -144,6 +144,29 @@ func assertMessage(t *testing.T, ws *Websocket, expectedMessageType string, expe
 	}
 }
 
+// A client may act on the first message it gets, and hears what comes of it from any of the notifiers.
+func TestHandleNotifiersListensBeforeItSends(t *testing.T) {
+	second := NewNotifier("second", nil)
+	first := NewNotifier("first", func() any {
+		second.NotifyWithMessage("what the client did")
+		return "go ahead"
+	})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := NewWebsocket(w, r)
+		if assert.Nil(t, err) {
+			defer ws.Close()
+			ws.HandleNotifiers(first, second)
+		}
+	}))
+	defer server.Close()
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):], nil)
+	assert.Nil(t, err)
+	defer conn.Close()
+	ws := NewTestWebsocket(conn)
+	assertMessage(t, ws, "first", "go ahead")
+	assertMessage(t, ws, "second", "what the client did")
+}
+
 // A message past the limit ends the connection instead of being read into memory.
 func TestAMessagePastTheLimitIsRefused(t *testing.T) {
 	results := make(chan error, 1)
@@ -166,7 +189,8 @@ func TestAMessagePastTheLimitIsRefused(t *testing.T) {
 	select {
 	case err := <-results:
 		assert.Error(t, err)
-	case <-time.After(10 * time.Second):
+	// Long, since the race detector makes reading this much slow. A refusal ends the wait at once.
+	case <-time.After(2 * time.Minute):
 		t.Fatal("the message past the limit was not refused")
 	}
 }

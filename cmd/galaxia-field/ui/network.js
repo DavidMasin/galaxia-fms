@@ -20,16 +20,20 @@
 
   const W = 1200;
   const SWITCH = { x0: 40, x1: 1160, top: 318, bottom: 432 };
-  const icons = { fms: "🖥️", switch: "🔀", radio: "📡", robot: "🤖", ds: "🎮", device: "📟", phone: "📱",
-    router: "📶", computer: "💻" };
+  const nodeIcon = (kind, attributes) => icon(kind === "fms" ? "monitor" : iconDrawings[kind] ? kind : "computer", attributes);
+  const badgeIcons = { "read-only": "look", referee: "referee", scorer: "scorer", admin: "admin" };
   const kindNames = { fms: "This computer", radio: "Field radio", robot: "Robot", ds: "Driver station",
-    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer" };
+    device: "Field device", phone: "Phone or tablet", router: "Wi-Fi access point", computer: "Computer",
+    camera: "Computer with field cameras" };
+  // The field's own things, which have no rules of their own.
+  const fieldKinds = ["fms", "radio", "robot", "switch"];
   const flowKinds = {
-    control: { name: "Driver station ↔ FMS", color: "#f5a524" },
-    drive: { name: "Driver station ↔ robot", color: "#22c55e" },
-    device: { name: "Field devices", color: "#22d3ee" },
-    web: { name: "Galaxia pages", color: "#c084fc" },
-    config: { name: "FMS ↔ radio", color: "#4f8cff" },
+    control: { name: "Driver station ↔ FMS", color: "#f2b233" },
+    drive: { name: "Driver station ↔ robot", color: "#45c986" },
+    device: { name: "Field devices", color: "#4fb9d8" },
+    web: { name: "Galaxia pages", color: "#b79cf0" },
+    config: { name: "FMS ↔ radio", color: "#edf3f5" },
+    camera: { name: "Field cameras", color: "#f08bb4" },
   };
   const networkChoices = [
     ["", "As the mode sets it", "The port stays as the field modes leave it."],
@@ -78,7 +82,7 @@
   let map = null;
   let active = false;
   let timer = null;
-  let selected = null; // {type: "port"|"node"|"share", id}
+  let selected = null; // {type: "port"|"node"|"share"|"robot", id}
   let dirty = false;
   const hiddenKinds = new Set();
   let applyWatch = null;
@@ -127,8 +131,8 @@
   function portCount() { return map.switch.ports.length; }
   function portX(port) {
     const columns = Math.ceil(portCount() / 2);
-    const step = (SWITCH.x1 - SWITCH.x0 - 200) / Math.max(1, columns - 1);
-    return SWITCH.x0 + 175 + (Math.ceil(port / 2) - 1) * step;
+    const step = (SWITCH.x1 - SWITCH.x0 - 255) / Math.max(1, columns - 1);
+    return SWITCH.x0 + 230 + (Math.ceil(port / 2) - 1) * step;
   }
   function portY(port) { return port % 2 === 1 ? 353 : 397; }
 
@@ -181,16 +185,19 @@
   }
 
   // -------------------------------------------------------------- drawing
+  // Lighter than the alliance colours of buttons: thin lines on a dark ground.
+  const cableColors = { field: "#8fa6b0", red: "#f0575c", blue: "#6f94ff", trunk: "#b79cf0", off: "#566a74", other: "#c9b38a" };
+
   function vlanColor(port) {
-    if (!port) return "#6366f1";
-    if (!port.enabled) return "#334155";
-    if (port.trunk) return "#a78bfa";
+    if (!port) return cableColors.field;
+    if (!port.enabled) return cableColors.off;
+    if (port.trunk) return cableColors.trunk;
     const name = port.vlanName || "";
-    if (name.startsWith("RED")) return "#ef4444";
-    if (name.startsWith("BLUE")) return "#3b82f6";
-    if (name === "FIELD") return "#6366f1";
-    if (name === "ISOLATED") return "#64748b";
-    return "#94a3b8";
+    if (name.startsWith("RED")) return cableColors.red;
+    if (name.startsWith("BLUE")) return cableColors.blue;
+    if (name === "FIELD") return cableColors.field;
+    if (name === "ISOLATED") return cableColors.off;
+    return cableColors.other;
   }
 
   function cablePath(from, to) {
@@ -229,8 +236,8 @@
         onclick: () => { hiddenKinds.has(kind) ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); render(); },
       }, el("span", { class: "dot" }), info.name, counts[kind] ? el("b", {}, counts[kind]) : null)),
       el("span", { class: "net-vlans" },
-        ...[["Field network", "#6366f1"], ["Red stations", "#ef4444"], ["Blue stations", "#3b82f6"],
-          ["Trunk to the radio", "#a78bfa"], ["Isolated or off", "#64748b"]]
+        ...[["Field network", cableColors.field], ["Red stations", cableColors.red], ["Blue stations", cableColors.blue],
+          ["Trunk to the radio", cableColors.trunk], ["Isolated or off", cableColors.off]]
           .map(([name, color]) => el("span", { class: "vlan-key" }, el("i", { style: `background:${color}` }), name))),
     );
   }
@@ -244,14 +251,6 @@
       if (id === "switch" || !node) return null;
       return positions[id];
     };
-
-    const defs = svgEl("defs", {},
-      svgEl("linearGradient", { id: "switch-body", x1: 0, y1: 0, x2: 0, y2: 1 },
-        svgEl("stop", { offset: "0", "stop-color": "#252d42" }), svgEl("stop", { offset: "1", "stop-color": "#151a28" })),
-      svgEl("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" },
-        svgEl("feGaussianBlur", { stdDeviation: 4, result: "blur" }),
-        svgEl("feMerge", {}, svgEl("feMergeNode", { in: "blur" }), svgEl("feMergeNode", { in: "SourceGraphic" }))),
-    );
 
     // Cables and radio links.
     const cables = svgEl("g", { class: "cables" });
@@ -276,7 +275,7 @@
     // The switch, its ports and their links.
     const body = svgEl("g", { class: "switch" },
       svgEl("rect", { x: SWITCH.x0, y: SWITCH.top, width: SWITCH.x1 - SWITCH.x0, height: SWITCH.bottom - SWITCH.top,
-        rx: 14, fill: "url(#switch-body)", stroke: "rgba(255,255,255,.12)" }),
+        rx: 14, class: "switch-body" }),
       svgEl("text", { x: SWITCH.x0 + 20, y: SWITCH.top + 34, class: "switch-name" }, map.switch.model || "Switch"),
       svgEl("text", { x: SWITCH.x0 + 20, y: SWITCH.top + 56, class: "switch-sub" },
         map.switch.read ? "● live" : (map.switch.driver === "manual" ? "set by hand" : "not read")),
@@ -287,18 +286,17 @@
       const at = socket(port.port);
       const color = vlanColor(port);
       const isSelected = selected && selected.type === "port" && selected.id === port.port;
-      const led = !port.known ? "#475569" : port.up ? "#22c55e" : "#1e293b";
       const title = `Port ${port.port}${port.label ? " · " + port.label : ""}\n` +
         (port.vlan ? `VLAN ${port.vlan} ${port.vlanName || ""}\n` : "") + (port.reach || "");
       body.append(svgEl("g", { class: "port" + (isSelected ? " selected" : "") + (port.rule ? " ruled" : ""),
         onclick: () => select({ type: "port", id: port.port }) },
         svgEl("title", {}, title),
         svgEl("rect", { x: at.x - 19, y: at.y - 16, width: 38, height: 32, rx: 6,
-          fill: color + "33", stroke: color, "stroke-width": isSelected ? 3 : 1.5 }),
+          class: "port-box", stroke: color }),
         svgEl("text", { x: at.x, y: at.y + 5, class: "port-num" }, port.port),
-        svgEl("circle", { cx: at.x + 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: led }),
-        port.rule ? svgEl("circle", { cx: at.x - 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: "#f5a524" }) : null,
-        !port.enabled ? svgEl("path", { d: `M${at.x - 11},${at.y - 10} L${at.x + 11},${at.y + 10}`, stroke: "#ef4444",
+        svgEl("circle", { cx: at.x + 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 4, class: port.known && port.up ? "led on" : "led" }),
+        port.rule ? svgEl("circle", { cx: at.x - 13, cy: port.port % 2 ? at.y - 10 : at.y + 10, r: 3.5, fill: "var(--amber)" }) : null,
+        !port.enabled ? svgEl("path", { d: `M${at.x - 11},${at.y - 10} L${at.x + 11},${at.y + 10}`, stroke: "var(--red)",
           "stroke-width": 2 }) : null,
       ));
     }
@@ -314,7 +312,7 @@
       const dimmed = selected && selected.type === "node" && !involved;
       flows.append(svgEl("g", { class: "flow" + (dimmed ? " dim" : "") + (involved ? " lit" : "") },
         svgEl("title", {}, flow.label),
-        svgEl("path", { d, class: "flow-glow", stroke: color }),
+        svgEl("path", { d, class: "flow-line", stroke: color }),
         svgEl("path", { d, class: "flow-dots", stroke: color }),
         svgEl("path", { d, class: "flow-dots back", stroke: color }),
       ));
@@ -331,11 +329,10 @@
       const at = positions[node.id];
       if (!at || node.kind === "switch") continue;
       const isSelected = selected && selected.type === "node" && selected.id === node.id;
-      const ring = node.kind === "robot" ? (node.station && node.station.startsWith("red") ? "#ef4444" : "#3b82f6") :
-        node.kind === "fms" ? "#a78bfa" : node.port ? vlanColor(portByNumber(node.port)) : "#6366f1";
+      const ring = node.kind === "robot" ? (node.station && node.station.startsWith("red") ? cableColors.red : cableColors.blue) :
+        node.kind === "fms" ? "var(--brand)" : node.port ? vlanColor(portByNumber(node.port)) : cableColors.field;
       const access = node.effective || {};
-      const badge = access.galaxia === "blocked" || access.fieldApp === "blocked" ? "⛔" :
-        access.galaxia ? ({ "read-only": "👁", referee: "🏳", scorer: "✎", admin: "★" })[access.galaxia] : null;
+      const badge = access.galaxia === "blocked" || access.fieldApp === "blocked" ? "blocked" : badgeIcons[access.galaxia];
       const label = (node.name || kindNames[node.kind] || "").slice(0, 22);
       const big = node.kind === "fms" || node.kind === "radio";
       const trying = reaching(node);
@@ -343,13 +340,14 @@
         class: "node" + (trying ? " " + node.link.state : node.online ? "" : " offline") + (isSelected ? " selected" : ""),
         transform: `translate(${at.x},${at.y})`, onclick: () => select({ type: "node", id: node.id }),
       },
-        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac].filter(Boolean).join("\n")),
+        svgEl("title", {}, [node.name, node.detail, node.ip, node.mac,
+          node.cameras && "Cameras: " + node.cameras.join(", "), node.collectsCameras && "Collects the cameras' pictures"].filter(Boolean).join("\n")),
         trying ? svgEl("circle", { r: big ? 44 : 37, class: "link-ring" }) : null,
-        svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring,
-          filter: isSelected ? "url(#glow)" : null }),
-        svgEl("text", { class: "node-icon", y: big ? 10 : 9 }, icons[node.kind] || "💻"),
+        svgEl("circle", { r: big ? 36 : 29, class: "node-disc", stroke: ring }),
+        nodeIcon(node.kind, big ? { x: -16, y: -16, width: 32, height: 32 } : { x: -13, y: -13, width: 26, height: 26 }),
         svgEl("circle", { cx: big ? 26 : 21, cy: big ? -26 : -21, r: 6, class: node.online ? "led on" : "led" }),
-        badge ? svgEl("text", { x: big ? -28 : -24, y: big ? -22 : -17, class: "node-badge" }, badge) : null,
+        badge ? svgEl("g", { class: "node-badge", transform: big ? "translate(-26,-26)" : "translate(-21,-21)" },
+          svgEl("circle", { r: 11 }), icon(badge, { x: -7, y: -7, width: 14, height: 14 })) : null,
         svgEl("text", { y: big ? 58 : 50, class: "node-name" }, label),
         svgEl("text", { y: big ? 76 : 67, class: "node-sub" + (trying ? " " + node.link.state : "") },
           trying ? reachingText(node.link) :
@@ -357,7 +355,7 @@
       ));
     }
 
-    svg.replaceChildren(defs, cables, body, flows, things);
+    svg.replaceChildren(cables, body, flows, things);
   }
 
   // flowPath follows a flow's path along the cables: from a thing down its cable to its port, along the switch to
@@ -401,6 +399,9 @@
     dirty = false;
     renderSvg();
     renderPanel();
+    // The device's panel says whether it can reach the robot, which only the robot knows.
+    const node = what && what.type === "node" ? nodeById(what.id) : null;
+    if (node && node.mac && !fieldKinds.includes(node.kind) && map.mode === "normal" && Date.now() - robotAsked > 30000) askRobot();
   }
 
   function choiceSelect(choices, value, onchange, inheritLabel) {
@@ -426,6 +427,8 @@
     let parts;
     if (selected && selected.type === "share") {
       parts = sharePanel();
+    } else if (selected && selected.type === "robot") {
+      parts = robotPanel();
     } else if (selected && selected.type === "port") {
       const port = portByNumber(selected.id);
       parts = port ? portPanel(port) : overview();
@@ -453,7 +456,8 @@
         el("li", {}, el("b", {}, "What it can reach"), ": the field network, one station's robot, a team's robot wherever it plays, nothing, or the port off. The switch does this."),
         el("li", {}, el("b", {}, "What it may do in Galaxia"), ": kept out, or signed in as audience, referee, scorer or admin without typing a password."),
         el("li", {}, el("b", {}, "What it may do in this app"), ": watch, kept out, or control the field."),
-        el("li", {}, el("b", {}, "The shared folder"), ": no access, read, or read and write. Set the folder up with Shared folder at the top.")),
+        el("li", {}, el("b", {}, "The shared folder"), ": no access, read, or read and write. Set the folder up with Shared folder at the top."),
+        el("li", {}, el("b", {}, "The robot"), ": which devices can reach it in normal mode. Open Who can reach the robot at the top.")),
       el("p", { class: "muted small" }, "Rules for a device (a phone on the field Wi-Fi, say) win over its port's. Galaxia and this app follow a rule as soon as it is saved; the network part reaches the switch when you press Apply to switch."),
     ];
   }
@@ -464,7 +468,7 @@
 
   function nodeLine(node) {
     return el("button", { class: "net-node-line", onclick: () => select({ type: "node", id: node.id }) },
-      el("span", {}, icons[node.kind] || "💻"), el("span", {}, node.name),
+      nodeIcon(node.kind), el("span", {}, node.name),
       el("span", { class: "muted" }, node.ip || node.mac || ""),
       el("i", { class: "led-dot" + (node.online ? " on" : "") }));
   }
@@ -536,7 +540,9 @@
         !port.enabled ? tag("Switched off", "bad") : null),
       port.reach ? el("p", { class: "net-reach" }, "Reaches: " + port.reach) : null,
       children.length ? el("div", { class: "net-children" }, ...children.map(nodeLine)) :
-        el("p", { class: "muted small" }, "Nothing seen on this port."),
+        el("p", { class: "muted small" }, port.venue ?
+          "The venue's side of the internet. Its computers are not on the field, so the map leaves them out." :
+          "Nothing seen on this port."),
       el("div", { class: "net-section" }, "Quick choices"),
       presetBar,
       form,
@@ -557,13 +563,15 @@
     const flows = map.flows.filter((flow) => flow.from === node.id || flow.to === node.id);
     const info = [
       ["Kind", kindNames[node.kind] || node.kind],
+      ["Cameras", (node.cameras || []).join(", ")],
+      ["Collects", node.collectsCameras ? "All cameras' pictures, and records the matches" : ""],
       ["Address", node.ip], ["MAC address", node.mac], ["Made by", node.vendor],
       ["Port", node.port ? `${node.port}${port && port.label ? " · " + port.label : ""}${node.wireless ? " (over Wi-Fi)" : ""}` : node.kind === "robot" ? "Over the air, through the field radio" : "Not known"],
       ["Team", node.team || ""], ["Station", node.station ? stationName(node.station) : ""],
       ["In Galaxia", node.page ? `${node.page}${node.who ? " as " + node.who : ""}` : ""],
     ].filter(([, value]) => value);
     const parts = [
-      el("div", { class: "net-panel-title" }, el("span", { class: "net-big-icon" }, icons[node.kind] || "💻"), node.name),
+      el("div", { class: "net-panel-title" }, nodeIcon(node.kind), node.name),
       el("div", { class: "net-tags" }, reaching(node) ? null : tag(node.online ? "Online" : "Not seen lately", node.online ? "ok" : ""),
         node.detail && node.detail !== node.ip ? tag(node.detail) : null),
       node.link && node.link.state !== "off" ? el("div", { class: "net-link " + linkLevel(node.link) },
@@ -578,8 +586,9 @@
           el("i", { style: `background:${(flowKinds[flow.kind] || {}).color}` }), flow.label,
           el("span", { class: "muted" }, flow.active ? "" : " (idle)")))));
     }
-    if (["fms", "radio", "robot", "switch"].includes(node.kind)) {
-      if (node.kind === "robot") parts.push(el("p", { class: "muted small" }, "To let a computer see this robot, give its port the network of this robot's station, or of team " + node.team + "."));
+    if (fieldKinds.includes(node.kind)) {
+      if (node.kind === "robot") parts.push(el("p", { class: "muted small" }, "To let a computer see this robot, give its port the network of this robot's station, or of team " + node.team + "."),
+        el("button", { class: "btn ghost wide", onclick: openRobot }, "Who can reach your robot"));
       return parts;
     }
     if (port) parts.push(el("button", { class: "btn ghost wide", onclick: () => select({ type: "port", id: port.port }) },
@@ -610,12 +619,15 @@
         choiceSelect(deviceShareChoices, rule.share, (value) => { rule.share = value; shareHint.textContent = hint(deviceShareChoices, value || portRule.share || "") || hint(shareChoices, ""); },
           inherit(shareChoices, portRule.share)), shareHint),
       shareSignIn(node),
+      ["computer", "ds", "camera"].includes(node.kind) ? window.computersSection(node, rule,
+        map.nodes.filter((other) => ["computer", "ds", "camera", "phone"].includes(other.kind)), () => { dirty = true; }) : null,
       row("Name", el("input", { value: rule.name, placeholder: node.name,
         oninput: (event) => { dirty = true; rule.name = event.target.value; } })),
       node.noAddress ? el("p", { class: "warn small" }, "Its address is not known yet, so Galaxia cannot tell it apart. The rule takes hold once it talks on the network.") : null,
       el("div", { class: "net-buttons" },
         node.rule ? el("button", { class: "btn ghost", onclick: () => saveDevice(node.mac, {}) }, "Remove the rule") : null,
         el("button", { class: "btn primary", onclick: () => saveDevice(node.mac, rule) }, "Save")),
+      el("div", { id: "net-device-robot" }, ...robotSection(node)),
     );
     return parts;
   }
@@ -669,7 +681,7 @@
       el("span", { class: "net-label" }, label),
       el("code", {}, user), el("span", {}, " password "), el("code", {}, password || "made when it is first shared"));
     const parts = [
-      el("div", { class: "net-panel-title" }, "📁 Shared folder"),
+      el("div", { class: "net-panel-title" }, icon("folder"), "Shared folder"),
       el("div", { class: "net-tags" }, tag(share.on ? "Shared" : "Not shared", share.on ? "ok" : "")),
       el("p", { class: "muted" }, "A folder on this computer that other computers on the field network open as a network folder. " +
         "Choose who may open it on each port or device: no access, read, or read and write."),
@@ -716,6 +728,170 @@
   }
 
   $("#net-share").addEventListener("click", openShare);
+
+  // -------------------------------------------------------------- who can reach the robot
+  let robotInfo = null; // what the robot last said; null while it is being asked
+  let robotWorking = ""; // what it is being asked to do
+  let robotAsked = 0; // when it last answered, or did not
+
+  // drawRobot shows what is known of the robot now. In a device's panel only the robot's part is drawn again, so that
+  // choices made there but not saved yet stay.
+  function drawRobot() {
+    if (!selected) return;
+    if (selected.type === "robot") {
+      renderPanel();
+    } else if (selected.type === "node") {
+      const node = nodeById(selected.id), section = $("#net-device-robot");
+      if (node && section) section.replaceChildren(...robotSection(node));
+    }
+  }
+
+  // robotSection is whether one device can reach the robot, in that device's panel. It does not wait for Save.
+  function robotSection(node) {
+    const heading = el("div", { class: "net-section" }, "The robot");
+    const list = el("button", { class: "btn ghost", onclick: openRobot }, "The whole list");
+    const say = (text, ...buttons) => [heading, el("p", { class: "net-reach" }, text), el("div", { class: "net-buttons" }, ...buttons, list)];
+    if (map.mode !== "normal") return say("Which devices reach the robot is chosen in normal mode.");
+    if (robotWorking) return say(robotWorking);
+    if (!robotInfo) return say("Not asked yet.");
+    if (robotInfo.state === "prepare") return say("Every device on the field can reach the robot. Set the robot up in the list first.");
+    if (robotInfo.state !== "ready") return say(robotInfo.problem || "The robot did not answer.");
+    const listed = robotInfo.devices.find((device) => device.mac === node.mac);
+    if (listed) {
+      return say(robotInfo.on ? `Allowed: it can drive the robot and deploy code to it. On the list as ${listed.name}.`
+        : `On the list as ${listed.name}. The list is off, so every other device can reach the robot too.`,
+      listed.this ? null : removeRobotDevice(listed));
+    }
+    if (!robotInfo.nearby.some((device) => device.mac === node.mac)) {
+      return say("Part of the field or of the robot itself, so it does not need to be on the list.");
+    }
+    return say(robotInfo.on ? "Kept out: it cannot reach the robot." : "Not on the list. The list is off, so it can reach the robot now, like every device.",
+      el("button", { class: "btn", onclick: () => allowRobotDevice(node.name, node.mac) }, "Allow"));
+  }
+
+  function allowRobotDevice(name, mac) {
+    return askRobot({ action: "add", name, mac }, "Adding it…", "Added.");
+  }
+
+  function removeRobotDevice(device) {
+    return el("button", { class: "btn ghost", disabled: !!robotWorking, onclick: () => {
+      if (!robotInfo.on || pressedTwice("remove " + device.name, `${device.name} is cut off at once, also while it drives. Press Remove again to go ahead.`)) {
+        askRobot({ action: "remove", name: device.name }, "Removing it…", "Removed.");
+      }
+    } }, "Remove");
+  }
+
+  function openRobot() {
+    robotInfo = null;
+    select({ type: "robot" });
+    askRobot();
+  }
+
+  // askRobot reads who can reach the robot, after a change when there is one.
+  async function askRobot(change = null, working = "Asking the robot…", done = "") {
+    if (robotWorking) return;
+    robotWorking = working;
+    drawRobot();
+    try {
+      robotInfo = await api("/api/robot-access", change ? { method: "POST", body: change } : undefined);
+      if (selected && selected.type === "robot") dirty = false;
+      if (done && !robotInfo.problem) toast(done);
+    } catch (error) {
+      toast(error.message, true);
+      robotInfo = robotInfo || { state: "unreachable", problem: error.message };
+    }
+    robotWorking = "";
+    robotAsked = Date.now();
+    drawRobot();
+  }
+
+  function robotPanel() {
+    const info = robotInfo || { state: "" };
+    const busy = !!robotWorking;
+    const again = el("button", { class: "btn ghost", disabled: busy, onclick: () => askRobot() }, "Look again");
+    const parts = [
+      el("div", { class: "net-panel-title" }, nodeIcon("robot"), "Who can reach the robot"),
+      el("div", { class: "net-tags" },
+        info.team ? tag("Team " + info.team) : null,
+        info.state === "ready" ? tag(info.on ? "Only the devices below" : "Every device on the field", info.on ? "ok" : "bad") : null),
+    ];
+    if (robotWorking) parts.push(el("p", { class: "muted" }, robotWorking));
+    if (info.problem) parts.push(el("p", { class: "warn small" }, info.problem));
+    if (info.state === "ready") return parts.concat(robotDevices(info, busy, again));
+    if (info.state === "prepare") {
+      parts.push(el("p", {}, "The robot answers. It needs a small program that keeps the list, or a newer one. Nothing is blocked until you switch the list on."),
+        el("div", { class: "net-buttons" }, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "prepare" }, "Setting the robot up…", "The robot is ready.") }, "Set the robot up")));
+    } else if (info.state === "login") {
+      const password = el("input", { type: "password", autocomplete: "off", oninput: () => { dirty = true; } });
+      parts.push(row("The robot's password", password, "For the user systemcore. It is systemcore too, unless somebody changed it."),
+        el("div", { class: "net-buttons" }, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "login", password: password.value }) }, "Sign in")));
+    } else if (info.state === "hostkey") {
+      parts.push(el("p", {}, "If you wrote the robot's SD card again, or this is your other robot, go on. If not, find out what has the robot's address first."),
+        el("div", { class: "net-buttons" }, again, el("button", { class: "btn primary", disabled: busy,
+          onclick: () => askRobot({ action: "trust" }) }, "It is my robot")));
+    } else if (info.state) {
+      parts.push(el("div", { class: "net-buttons" }, again));
+    }
+    return parts;
+  }
+
+  function robotDevices(info, busy, again) {
+    // Phones and new laptops can make up an address for each Wi-Fi; the second digit gives those away.
+    const madeUp = (mac) => /^.[26ae]/.test(mac);
+    const line = (device, name, button) => el("div", { class: "net-robot-line" },
+      nodeIcon(device.kind || "computer"),
+      el("div", {}, el("div", {}, name), el("div", { class: "muted small" }, [device.ip, device.mac].filter(Boolean).join(" · ")),
+        madeUp(device.mac) ? el("div", { class: "warn small" }, "A private Wi-Fi address, which may change: turn that off on the device for this Wi-Fi.") : null),
+      button);
+    const others = info.devices.filter((device) => !device.this);
+    const parts = [
+      el("p", { class: "muted" }, info.on
+        ? "Only these devices can drive the robot, deploy code to it or open its pages. A change works at once."
+        : "The list is off, so every device on the field can drive the robot, deploy code to it and open its pages. Choose the devices first, then switch the list on."),
+      el("div", { class: "net-section" }, "On the list"),
+      ...info.devices.map((device) => line(device, device.name + (device.this ? " (this computer)" : ""),
+        device.this ? null : removeRobotDevice(device))),
+      info.devices.length ? null : el("p", { class: "muted small" }, "Nobody yet. This computer is added by itself when you switch the list on."),
+      el("div", { class: "net-section" }, "Nearby, not on the list"),
+      ...info.nearby.map((device) => {
+        const name = el("input", { value: device.name, placeholder: "Name, such as Davids-laptop", "aria-label": "Name for " + device.mac,
+          oninput: () => { dirty = true; } });
+        return line(device, name, el("button", { class: "btn", disabled: busy, onclick: () => allowRobotDevice(name.value, device.mac) }, "Allow"));
+      }),
+      info.nearby.length ? null : el("p", { class: "muted small" }, "No other devices seen."),
+    ];
+    const name = el("input", { placeholder: "Name", "aria-label": "Name", oninput: () => { dirty = true; } });
+    const mac = el("input", { placeholder: "MAC address, a4:5e:60:12:34:56", "aria-label": "MAC address", oninput: () => { dirty = true; } });
+    parts.push(el("details", {}, el("summary", {}, "Add a device that is not here now"),
+      el("div", { class: "net-field" }, name, mac),
+      el("div", { class: "net-buttons" }, el("button", { class: "btn", disabled: busy, onclick: () => allowRobotDevice(name.value, mac.value) }, "Allow"))));
+    if (info.blocked && !info.on) parts.push(el("p", { class: "warn small" }, info.blocked));
+    parts.push(
+      el("div", { class: "net-buttons" }, again, info.on
+        ? el("button", { class: "btn", disabled: busy, onclick: () => askRobot({ action: "off" }, "Switching the list off…", "Every device can reach the robot again.") }, "Switch the list off")
+        : el("button", { class: "btn primary", disabled: busy || !!info.blocked, onclick: () => {
+          if (others.length || pressedTwice("on", "Only this computer is on the list, so no driver station could drive the robot. Press it again to go ahead.")) {
+            askRobot({ action: "on" }, "Switching the list on and checking the way back in…", "Only the devices on the list can reach the robot.");
+          }
+        } }, "Switch the list on")),
+      el("p", { class: "muted small" }, "Add every computer you drive from, with the network adapter it uses here: its Wi-Fi and its cable are two devices to the robot. " +
+        "A USB cable to the robot always works. Driving from home has its own switch."),
+    );
+    return parts;
+  }
+
+  // Like confirmNewPasswords: the second press within a few seconds says yes.
+  let pressed = { what: "", at: 0 };
+  function pressedTwice(what, question) {
+    if (pressed.what === what && Date.now() - pressed.at < 6000) return true;
+    pressed = { what, at: Date.now() };
+    toast(question);
+    return false;
+  }
+
+  $("#net-robot").addEventListener("click", openRobot);
 
   // reaching says whether the field is still trying to reach the thing, or lost it and is trying again.
   function reaching(node) { return node.link && (node.link.state === "trying" || node.link.state === "lost"); }

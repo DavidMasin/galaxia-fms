@@ -13,7 +13,6 @@ const pageText = function (response) {
 };
 
 var websocket;
-let scoreIsReady;
 let isReplay;
 const lowBatteryThreshold = 8;
 
@@ -26,11 +25,27 @@ let lastMatchTime = null;
 let lastRealtimeScore = null;
 let lastScoringStatus = null;
 let lastMatchType = null;
+let lastArenaStatus = null;
+let lastTeams = {}; // The team number that the field has in each station, 0 for none.
 
-// Sends a websocket message to load the specified match.
+// The match that is loaded once the question about the result on the field is answered.
+let matchToLoad = 0;
+
+// Loads the specified match, and asks first if the one on the field is over and its result is not committed.
 const loadMatch = function (matchId) {
+  if (lastArenaStatus !== null && matchStates[lastArenaStatus.MatchState] === "POST_MATCH") {
+    matchToLoad = matchId;
+    $("#confirmLoadName").text($("#matchName").text());
+    $("#confirmLoadMatch").modal("show");
+    return;
+  }
   websocket.send("loadMatch", {matchId: matchId});
 }
+
+// Loads the match that was asked about, in place of the result that is not committed.
+const discardAndLoadMatch = function () {
+  websocket.send("loadMatch", {matchId: matchToLoad, discardResult: true});
+};
 
 // Sends a websocket message to load the results for the specified match into the display buffer.
 const showResult = function (matchId) {
@@ -38,8 +53,9 @@ const showResult = function (matchId) {
 }
 
 // Sends a websocket message to load all teams into their respective alliance stations.
-const substituteTeams = function (team, position) {
+const substituteTeams = function (addTeams) {
   const teams = {
+    AddTeams: addTeams === true,
     Red1: getTeamNumber("R1"),
     Red2: getTeamNumber("R2"),
     Red3: getTeamNumber("R3"),
@@ -56,6 +72,48 @@ const toggleBypass = function (station) {
   websocket.send("toggleBypass", station);
 };
 
+// Sends a websocket message to bypass the stations that have no team.
+const bypassEmptyStations = function () {
+  websocket.send("bypassEmptyStations");
+};
+
+// Sends a websocket message to put the teams of the last test or practice match on the field again.
+const loadSameTeams = function () {
+  websocket.send("loadSameTeams");
+};
+
+// Shows a message at the bottom of the page, where it covers none of the match's controls, until it is closed or
+// another takes its place. A browser's own alert would hold up the whole page, and with it Abort. action, if there is
+// one, is {text, run}.
+const showNotice = function (text, action) {
+  const notice = $("#matchNotice").empty().removeClass("d-none");
+  $("<span></span>").text(text).appendTo(notice);
+  if (action) {
+    $("<button type='button' class='btn btn-sm btn-light'></button>").text(action.text).on("click", function () {
+      hideNotice();
+      action.run();
+    }).appendTo(notice);
+  }
+  $("<button type='button' class='btn-close' aria-label='Close'></button>").on("click", hideNotice).appendTo(notice);
+};
+
+const hideNotice = function () {
+  $("#matchNotice").addClass("d-none").empty();
+};
+
+// Handles a websocket message that says that teams typed into the stations are not in the team list.
+const handleTeamsNotListed = function (data) {
+  $("#substituteTeams").prop("disabled", false);
+  if (!data.canAdd) {
+    showNotice(data.message + " It cannot be changed any more, as there is a qualification schedule.");
+    return;
+  }
+  showNotice(data.message, {
+    text: data.teams.length === 1 ? "Add it and set teams" : "Add them and set teams",
+    run: () => substituteTeams(true),
+  });
+};
+
 // Sends a websocket message to start the match.
 const startMatch = function () {
   websocket.send("startMatch",
@@ -64,7 +122,26 @@ const startMatch = function () {
 
 // Sends a websocket message to abort the match.
 const abortMatch = function () {
-  websocket.send("abortMatch");
+  abortPress.press();
+};
+
+// An Abort that has not taken effect yet, and whether the next status is the first one of a new connection.
+const abortPress = AbortPress.create(() => websocket.send("abortMatch"), Date.now);
+let isNewConnection = true;
+
+// Whether something runs that Abort ends.
+const isAbortable = function () {
+  return lastArenaStatus !== null &&
+    ["COUNTDOWN", "IN_MATCH", "TIMEOUT_ACTIVE"].includes(matchStates[lastArenaStatus.MatchState]);
+};
+
+// Returns after how many silent seconds the connection is given up. While a match runs the clock comes every second,
+// and an Abort is answered at once.
+const quietLimitSec = function () {
+  if (abortPress.isWaiting()) {
+    return 1;
+  }
+  return lastArenaStatus !== null && matchStates[lastArenaStatus.MatchState] === "IN_MATCH" ? 4 : Infinity;
 };
 
 // Sends a websocket message to signal to the volunteers that they may enter the field.
@@ -79,7 +156,7 @@ const signalReset = function () {
 
 // Sends a websocket message to commit and post the match score, and load the next match.
 const commitAndPost = function () {
-  websocket.send("commitAndPost");
+  websocket.send(commitCommand);
 };
 
 // Sends a websocket message to discard the match score and load the next match.
@@ -139,11 +216,19 @@ const setTimeoutDisplay = function () {
   });
 };
 
-const confirmCommit = function () {
-  if (isReplay || !scoreIsReady) {
+// What the match is committed with once the question about it is answered.
+let commitCommand = "commitAndPost";
+
+// Commits the match, and asks first if it overwrites a result or somebody is still busy with the score. With
+// playAgain, a test or practice match is followed by another with the same teams.
+const confirmCommit = function (playAgain) {
+  commitCommand = playAgain ? "commitAndPlayAgain" : "commitAndPost";
+  const waiting = CommitCheck.waitingForWithReferee(lastScoringStatus, lastMatchType);
+  if (isReplay || waiting.length > 0 || lastScoringStatus === null) {
     // Show the appropriate message(s) in the confirmation dialog.
-    $("#confirmCommitReplay").css("display", isReplay ? "block" : "none");
-    $("#confirmCommitNotReady").css("display", scoreIsReady ? "none" : "block");
+    $("#confirmCommitReplay").toggle(isReplay);
+    $("#confirmCommitNotReady").toggle(waiting.length > 0);
+    $("#confirmCommitWaiting").empty().append(waiting.map(text => $("<li></li>").text(text)));
     $("#confirmCommitResults").modal("show");
   } else {
     commitAndPost();
@@ -194,6 +279,56 @@ const updateStartMatchTooltip = function (conditions) {
   }
 }
 
+// Says under the match controls what to do next, or why the match cannot be started yet, with the presses that help.
+const renderNext = function () {
+  if (lastArenaStatus === null) {
+    return;
+  }
+  const matchState = matchStates[lastArenaStatus.MatchState];
+  const conditions = lastArenaStatus.StartMatchConditions || [];
+  const repeatable = lastMatchType === testMatchType || lastMatchType === matchTypePractice;
+  let hint = "";
+  switch (matchState) {
+    case "PRE_MATCH":
+      if (conditions.length === 1 && !Object.values(lastArenaStatus.AllianceStations).some(station => station.Team)) {
+        hint = "No teams on the field: type their numbers below and press Enter, or load a match.";
+      } else {
+        hint = conditions.length === 0 ? "Ready to start." : "Not ready to start: " + conditions.join(" · ");
+      }
+      break;
+    case "COUNTDOWN":
+    case "IN_MATCH":
+      hint = "The match is running.";
+      break;
+    case "POST_MATCH": {
+      const waiting = CommitCheck.waitingForWithReferee(lastScoringStatus, lastMatchType);
+      hint = waiting.length > 0 ? "The match is over. Still waiting for: " + waiting.join(" · ") :
+        "The match is over. Commit the score, or discard it to play the match again.";
+      break;
+    }
+    case "TIMEOUT_ACTIVE":
+      hint = "A timeout is running. Abort ends it.";
+      break;
+    case "POST_TIMEOUT":
+      hint = "The timeout is over. The next match can be started in a moment.";
+      break;
+  }
+  if ($("#matchHint").text() !== hint) {
+    $("#matchHint").text(hint).attr("title", hint);
+  }
+  $("#matchHint").attr("data-ready", matchState === "PRE_MATCH" && conditions.length === 0);
+
+  const stations = Object.values(lastArenaStatus.AllianceStations);
+  const isPreMatch = matchState === "PRE_MATCH";
+  const inUse = Object.keys(lastArenaStatus.StationChecks || {}).map(id => lastArenaStatus.AllianceStations[id]);
+  $("#bypassEmpty").toggleClass("d-none", !(isPreMatch && stations.some(station => station.Team) &&
+    inUse.some(station => !station.Team && !station.Bypass)));
+  const sameTeams = lastArenaStatus.SameTeams || [];
+  $("#sameTeams").toggleClass("d-none", !(isPreMatch && lastMatchType === testMatchType && sameTeams.length > 0 &&
+    !stations.some(station => station.Team))).attr("title", "Teams " + sameTeams.join(", "));
+  $("#commitAgain").toggleClass("d-none", !(matchState === "POST_MATCH" && repeatable && sameTeams.length > 0));
+};
+
 // Shows a station's pre-match check: its position turns green or red before a match, and says why when hovered.
 const updateStationCheck = function (station, check, isPreMatch) {
   const light = $(`#status${station} .station-check`);
@@ -210,7 +345,11 @@ const updateStationCheck = function (station, check, isPreMatch) {
 
 // Handles a websocket message to update the team connection status.
 const handleArenaStatus = function (data) {
+  lastArenaStatus = data;
+  abortPress.status(isAbortable(), isNewConnection);
+  isNewConnection = false;
   const isPreMatch = matchStates[data.MatchState] === "PRE_MATCH";
+  $("#diskWarning").text(data.DiskWarning).toggleClass("d-none", !data.DiskWarning);
   // The field app turns driver station control on and off while this page is open.
   $("#driverStationsInControl").toggleClass("d-none", !data.DriverStationsInControl);
   $.each(data.AllianceStations, function (station) {
@@ -220,7 +359,6 @@ const handleArenaStatus = function (data) {
   // Update the team status view.
   $.each(data.AllianceStations, function (station, stationStatus) {
     const wifiStatus = stationStatus.WifiStatus;
-    $("#status" + station + " .radio-status").text(wifiStatus.TeamId);
 
     if (stationStatus.DsConn) {
       // Format the driver station status box.
@@ -231,20 +369,21 @@ const handleArenaStatus = function (data) {
       if (dsConn.DsLinked) {
         $("#status" + station + " .ds-status").text(wifiStatus.MBits.toFixed(2) + "Mb");
       } else {
-        $("#status" + station + " .ds-status").text("");
+        $("#status" + station + " .ds-status").text("No link");
       }
 
       // Format the robot status box.
       const robotOkay = dsConn.BatteryVoltage > lowBatteryThreshold && dsConn.RobotLinked;
       $("#status" + station + " .robot-status").attr("data-status-ok", robotOkay);
       if (stationStatus.DsConn.SecondsSinceLastRobotLink > 1 && stationStatus.DsConn.SecondsSinceLastRobotLink < 1000) {
-        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed());
+        $("#status" + station + " .robot-status").text(stationStatus.DsConn.SecondsSinceLastRobotLink.toFixed() + " s");
       } else {
         // 0 V is no reading (no robot, or nothing reported a voltage), not a flat battery.
-        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" : "-");
+        $("#status" + station + " .robot-status").text(dsConn.BatteryVoltage > 0 ? dsConn.BatteryVoltage.toFixed(1) + "V" :
+          dsConn.RobotLinked ? "-" : "No link");
       }
     } else {
-      $("#status" + station + " .ds-status").attr("data-status-ok", "");
+      $("#status" + station + " .ds-status").attr("data-status-ok", "").text("");
       $("#status" + station + " .robot-status").attr("data-status-ok", "");
       $("#status" + station + " .robot-status").text("");
     }
@@ -260,20 +399,24 @@ const handleArenaStatus = function (data) {
         radioStatus = 1;
       }
     }
-    $(`#status${station} .radio-status`).attr("data-status-ternary", radioStatus);
+    // When Galaxia does not set up the access point, that no team is on it says nothing.
+    const radioKnown = accessPointManaged || wifiStatus.TeamId > 0;
+    $(`#status${station} .radio-status`).attr("data-status-ternary", radioKnown ? radioStatus : 1)
+      .text(wifiStatus.TeamId || (radioKnown && expectedTeamId > 0 ? "Not set" : ""));
 
+    $("#status" + station + " .bypass-status").attr("data-bypassed", stationStatus.Bypass && !stationStatus.EStop);
     if (stationStatus.EStop) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", false);
-      $("#status" + station + " .bypass-status").text("ES");
+      $("#status" + station + " .bypass-status").text("E-stop");
     } else if (stationStatus.AStop) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", true);
-      $("#status" + station + " .bypass-status").text("AS");
+      $("#status" + station + " .bypass-status").text("A-stop");
     } else if (stationStatus.Bypass) {
       $("#status" + station + " .bypass-status").attr("data-status-ok", false);
-      $("#status" + station + " .bypass-status").text("B");
+      $("#status" + station + " .bypass-status").text("Bypassed");
     } else {
       $("#status" + station + " .bypass-status").attr("data-status-ok", true);
-      $("#status" + station + " .bypass-status").text("");
+      $("#status" + station + " .bypass-status").text("Bypass");
     }
   });
 
@@ -348,7 +491,8 @@ const handleArenaStatus = function (data) {
       $("#startTimeout").prop("disabled", true);
       break;
   }
-  updateStartMatchTooltip(data.StartMatchConditions);
+  updateStartMatchTooltip(isPreMatch ? data.StartMatchConditions : []);
+  renderNext();
 
   $("#accessPointStatus").attr("data-status", data.AccessPointStatus);
   $("#switchStatus").attr("data-status", data.SwitchStatus);
@@ -374,9 +518,22 @@ const handleArenaStatus = function (data) {
   $("#startGateStatus").text(data.StartGatePressed ? "Pressed" : "Not pressed");
 };
 
+// Returns what was typed into the stations and not set yet, as "254 in R1", where the match being loaded has another
+// team. The practice queue or another computer can load a match while somebody types.
+const unsentTeams = function (teams) {
+  if ($("#substituteTeams").prop("disabled")) {
+    return [];
+  }
+  return Object.keys(teams).filter(station => {
+    const typed = getTeamNumber(station);
+    return typed > 0 && typed !== lastTeams[station] && typed !== (teams[station] ? teams[station].Id : 0);
+  }).map(station => `${getTeamNumber(station)} in ${station}`);
+};
+
 // Handles a websocket message to update the teams for the current match.
 const handleMatchLoad = function (data) {
   isReplay = data.IsReplay;
+  const typedTeams = unsentTeams(data.Teams);
 
   fetch("/match_play/match_load")
     .then(pageText)
@@ -390,11 +547,17 @@ const handleMatchLoad = function (data) {
   $("#testMatchSettings").toggle(data.Match.Type === testMatchType);
   lastMatchType = data.Match.Type;
   renderScoreSummary();
+  renderNext();
+  hideNotice();
   $.each(data.Teams, function (station, team) {
     const teamId = $(`#status${station} .team-number`);
+    lastTeams[station] = team ? team.Id : 0;
     teamId.val(team ? team.Id : "");
     teamId.prop("disabled", !data.AllowSubstitution);
   });
+  if (typedTeams.length > 0) {
+    showNotice(`${data.Match.LongName} was loaded before these typed teams were set: ${typedTeams.join(", ")}.`);
+  }
   $("#playoffRedAllianceInfo").html(formatPlayoffAllianceInfo(data.Match.PlayoffRedAlliance, data.RedOffFieldTeams));
   $("#playoffBlueAllianceInfo").html(formatPlayoffAllianceInfo(data.Match.PlayoffBlueAlliance, data.BlueOffFieldTeams));
 
@@ -409,7 +572,8 @@ const handleMatchTime = function (data) {
   lastMatchTime = data;
   translateMatchTime(data, function (matchState, matchStateText, countdownSec, phase) {
     // While a phase is running, say which one: a game may split a stretch of the match into several.
-    $("#matchState").text(phase === null ? matchStateText : matchStateText + " \u2013 " + phase.name);
+    const samePhase = phase === null || phase.name.toLowerCase() === matchStateText.toLowerCase();
+    $("#matchState").text(samePhase ? matchStateText : matchStateText + " \u2013 " + phase.name);
     $("#matchTime").text(countdownSec);
   });
 };
@@ -461,10 +625,10 @@ const renderScoreSummary = function () {
         const value = score === null ? undefined : (score.rp || {})[rankingPoint.id];
         addRow(rankingPoint.name, value === undefined ? "" : GameView.formatNumber(value));
       });
-      addRow("Ranking Points", score === null ? "" : GameView.formatNumber(score.rpTotal), "score-summary-total");
+      addRow("Ranking points", score === null ? "" : GameView.formatNumber(score.rpTotal), "score-summary-total");
     }
-    const card = $("<div class='card card-body mb-2'></div>").addClass("bg-" + slot);
-    card.append($("<h6></h6>").text(alliance.name + " Score Summary"), table);
+    const card = $("<div class='card card-body'></div>").attr("data-side", GameView.alliances().indexOf(alliance));
+    card.append($("<h6></h6>").text(alliance.name + " score"), table);
     container.append($("<div class='col-lg-6'></div>").append(card));
   });
 };
@@ -472,7 +636,7 @@ const renderScoreSummary = function () {
 // Fills in everything on the page that the game names, and draws again what depends on it.
 const renderGame = function () {
   GameView.alliances().forEach(function (alliance, index) {
-    $(`[data-alliance-label=${index}]`).text(alliance.name + " Teams");
+    $(`[data-alliance-label=${index}]`).text(alliance.name);
   });
   if (lastMatchTime !== null) {
     handleMatchTime(lastMatchTime);
@@ -481,6 +645,7 @@ const renderGame = function () {
     handleScoringStatus(lastScoringStatus);
   }
   renderScoreSummary();
+  renderNext();
 };
 
 // Handles a websocket message to populate the final score data.
@@ -491,7 +656,10 @@ const handleScorePosted = function (data) {
   } else {
     matchName = "None"
   }
-  $("#savedMatchName").html(matchName);
+  $("#savedMatchName").text(matchName);
+  // A test match has no stored result to correct.
+  const savedMatchId = data.match ? data.match.Id : 0;
+  $("#editSavedMatch").toggleClass("d-none", !savedMatchId).attr("href", `/match_review/${savedMatchId}/edit`);
 }
 
 // Handles a websocket message to update the audience display screen selector.
@@ -502,14 +670,8 @@ const handleAudienceDisplayMode = function (data) {
 
 // Handles a websocket message to signal whether the referee and scorers have committed after the match.
 const handleScoringStatus = function (data) {
-  scoreIsReady = data.RefereeScoreReady;
-  for (const status of Object.values(data.PositionStatuses)) {
-    if (!status.Ready) {
-      scoreIsReady = false;
-      break;
-    }
-  }
   lastScoringStatus = data;
+  renderNext();
   $("#refereeScoreStatus").attr("data-ready", data.RefereeScoreReady);
 
   // One badge per scoring panel position of the game, under the name the game gives the panel.
@@ -528,12 +690,12 @@ const handleScoringStatus = function (data) {
     const badge = $("<span class='badge badge-scoring'></span>")
       .text(`${names[position] || position} ${status.NumPanelsReady}/${status.NumPanels}`)
       .attr("data-present", status.NumPanels > 0).attr("data-ready", status.Ready);
-    container.append("<br/>", badge);
+    container.append(" ", badge);
   });
   // The line referees' tablets, shown only when there are any; they do not hold up the commit.
   const lineReferees = data.LineReferees;
   if (lineReferees && lineReferees.NumPanels > 0) {
-    container.append("<br/>", $("<span class='badge badge-scoring'></span>")
+    container.append(" ", $("<span class='badge badge-scoring'></span>")
       .text(`Line referees ${lineReferees.NumPanelsReady}/${lineReferees.NumPanels}`)
       .attr("data-present", true).attr("data-ready", lineReferees.Ready));
   }
@@ -574,6 +736,15 @@ $(function () {
   // Draw what the game names when it arrives, and again whenever it changes.
   GameView.onChange(renderGame);
 
+  // Enter in a team number puts the teams on the field, as the button does.
+  $(".team-number").on("input", function () {
+    $("#substituteTeams").prop("disabled", false);
+  }).on("keydown", function (event) {
+    if (event.key === "Enter") {
+      substituteTeams();
+    }
+  });
+
   // Set up the websocket back to the server.
   websocket = new CheesyWebsocket("/match_play/websocket", {
     allianceStationDisplayMode: function (event) {
@@ -584,6 +755,12 @@ $(function () {
     },
     audienceDisplayMode: function (event) {
       handleAudienceDisplayMode(event.data);
+    },
+    error: function (event) {
+      showNotice(event.data);
+    },
+    teamsNotListed: function (event) {
+      handleTeamsNotListed(event.data);
     },
     deviceFaults: function (event) {
       handleDeviceFaults(event.data);
@@ -608,6 +785,14 @@ $(function () {
     },
     scoringStatus: function (event) {
       handleScoringStatus(event.data);
+    },
+  }, {
+    open: function () { isNewConnection = true; },
+    quietLimitSec: quietLimitSec,
+    lostText: function () {
+      return abortPress.isWaiting() ? "ABORT HAS NOT REACHED GALAXIA. It is sent as soon as the connection is back. " +
+        "If a robot has to stop now, use an emergency stop." :
+        "Lost the connection to Galaxia; reconnecting. Of what is pressed on this page only Abort is sent later.";
     },
   });
 });

@@ -7,7 +7,6 @@ package web
 
 import (
 	"encoding/csv"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -126,6 +125,10 @@ func (web *Web) matchLogsViewGetHandler(w http.ResponseWriter, r *http.Request) 
 		handleWebErr(w, err)
 		return
 	}
+	if matchLogs == nil {
+		handleWebErr(w, notFound("No team played in that station in that match."))
+		return
+	}
 
 	template, err := web.parseFiles("templates/view_match_log.html", "templates/base.html")
 	if err != nil {
@@ -136,10 +139,8 @@ func (web *Web) matchLogsViewGetHandler(w http.ResponseWriter, r *http.Request) 
 		firstMatch = matchLogs.Logs[0].StartTime
 	}
 	reports := map[string]*diag.ConnectionReport{}
-	if matchLogs != nil {
-		for _, log := range matchLogs.Logs {
-			reports[log.StartTime] = connectionReport(log)
-		}
+	for _, log := range matchLogs.Logs {
+		reports[log.StartTime] = connectionReport(log)
 	}
 	data := struct {
 		*model.EventSettings
@@ -172,7 +173,7 @@ func (web *Web) getMatchLogFromRequest(r *http.Request) (*model.Match, *MatchLog
 		return nil, nil, false, err
 	}
 	if match == nil {
-		return nil, nil, false, fmt.Errorf("Error: No such match: %d", matchId)
+		return nil, nil, false, notFound("Error: No such match: %d", matchId)
 	}
 	switch stationId {
 	case "R1":
@@ -195,7 +196,7 @@ func (web *Web) getMatchLogFromRequest(r *http.Request) (*model.Match, *MatchLog
 	}
 	var files []string
 	files, err = filepath.Glob(
-		filepath.Join(".", "static", "logs", "*_*_Match_"+match.ShortName+"_"+strconv.Itoa(logs.TeamId)+".csv"),
+		filepath.Join(matchLogsDir(), "*_*_Match_"+match.ShortName+"_"+strconv.Itoa(logs.TeamId)+".csv"),
 	)
 	if err != nil {
 		return nil, nil, false, err

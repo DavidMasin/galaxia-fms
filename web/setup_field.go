@@ -19,6 +19,7 @@ func (web *Web) addFieldRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /setup/field/driver_station_control", web.driverStationControlGetHandler)
 	mux.HandleFunc("POST /setup/field/driver_station_control", web.driverStationControlPostHandler)
 	mux.HandleFunc("GET /setup/field/status", web.fieldStatusHandler)
+	mux.HandleFunc("POST /setup/field/close", web.fieldClosePostHandler)
 	mux.HandleFunc("POST /setup/field/network", web.fieldNetworkPostHandler)
 	mux.HandleFunc("POST /setup/field/lock", web.fieldLockPostHandler)
 	mux.HandleFunc("GET /setup/field/stations", web.fieldStationsHandler)
@@ -128,13 +129,14 @@ func (web *Web) fieldStationsHandler(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		health := stationHealth{Station: id, Bypassed: station.Bypass, EStop: station.EStop, AStop: station.AStop,
-			SignalNoise: station.WifiStatus.SignalNoiseRatio}
+			// The access point knows of the robot's radio before a driver station does, and without one.
+			RadioLinked: station.WifiStatus.RadioLinked, SignalNoise: station.WifiStatus.SignalNoiseRatio}
 		if station.Team != nil {
 			health.Team = station.Team.Id
 		}
 		if ds := station.DsConn; ds != nil {
 			health.DriverStation = true
-			health.RadioLinked, health.RobotLinked = ds.RadioLinked, ds.RobotLinked
+			health.RadioLinked, health.RobotLinked = health.RadioLinked || ds.RadioLinked, ds.RobotLinked
 			health.Battery, health.TripTimeMs, health.MissedPackets = ds.BatteryVoltage, ds.DsRobotTripTimeMs,
 				ds.MissedPacketCount
 			health.SecondsSinceUp = ds.SecondsSinceLastRobotLink
@@ -211,7 +213,7 @@ func (web *Web) fieldNetworkPostHandler(w http.ResponseWriter, r *http.Request) 
 // field app, then sets the admin password, and answers with the token (shown this once).
 // {"adminPassword": "...", "tokenName": "field app"}.
 func (web *Web) fieldLockPostHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userIsAdmin(w, r) {
+	if !web.userMayManageAccounts(w, r) {
 		return
 	}
 	var request struct {
@@ -251,6 +253,8 @@ func (web *Web) fieldLockPostHandler(w http.ResponseWriter, r *http.Request) {
 		// As on the Settings page: a new admin password logs everyone out.
 		_ = web.arena.Database.TruncateUserSessions()
 	}
+	web.audit(r, "accounts.admin_password", "", nil)
+	web.recheckConnections()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJson(w, http.StatusOK, map[string]string{"token": token})
 }

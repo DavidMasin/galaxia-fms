@@ -7,7 +7,7 @@
   --section-color: #8a9099;
   border-top: 8px solid var(--section-color);
   border-radius: 10px;
-  background-color: #1d2125;
+  background-color: var(--gx-panel);
   padding: 10px 14px 14px;
   margin-bottom: 14px;
 }
@@ -25,15 +25,13 @@
 }
 .score-section-title {
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: 600;
   margin: 0 0 6px;
 }
 .score-group-title {
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.65;
+  color: var(--gx-muted);
   margin: 12px 0 6px;
 }
 .score-element {
@@ -52,17 +50,17 @@
 .score-control {
   flex: 1 1 150px;
   min-width: 0;
-  border: 1px solid #3b4148;
+  border: 1px solid var(--gx-line);
   border-radius: 10px;
   padding: 8px;
-  background-color: #262b30;
+  background-color: var(--gx-panel-2);
 }
 .score-control[data-enabled="false"] {
   opacity: 0.6;
 }
 .score-control-label {
   font-size: 1.3rem;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   margin-bottom: 6px;
 }
@@ -80,8 +78,8 @@
   font-size: 1.3rem;
   font-weight: 600;
   color: #fff;
-  background-color: #353b42;
-  border: 2px solid #5b636c;
+  background-color: var(--gx-panel-2);
+  border: 2px solid var(--gx-line-2);
   border-radius: 12px;
   touch-action: manipulation;
   user-select: none;
@@ -119,7 +117,7 @@
 .score-grid-row-name {
   padding-right: 8px;
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .score-control[data-cell="true"] {
@@ -136,19 +134,19 @@
 .score-readout {
   min-width: 4ch;
   font-size: 2rem;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .score-control[data-running="true"] .score-readout {
-  color: #4cd964;
+  color: var(--gx-green);
 }
 .score-select, .score-input, .score-control-phase {
   min-height: 52px;
   font-size: 1.2rem;
   color: #fff;
-  background-color: #353b42;
-  border: 2px solid #5b636c;
+  background-color: var(--gx-panel-2);
+  border: 2px solid var(--gx-line-2);
   border-radius: 10px;
   padding: 4px 10px;
 }
@@ -165,4 +163,28 @@
   margin-top: 8px;
   text-align: center;
   font-size: 0.95rem;
+}
+
+/* What was pressed without a connection and did not count, until it is dismissed (see panel_presses.js). */
+#pressesLost {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #000;
+  background-color: var(--gx-amber);
+}
+#pressesLost span {
+  flex: 1;
+}
+#pressesLost button {
+  min-width: 72px;
+  min-height: 44px;
+  font: inherit;
+  color: #fff;
+  background-color: #000;
+  border: 0;
+  border-radius: 8px;
 }

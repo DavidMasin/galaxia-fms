@@ -1,11 +1,12 @@
 # Practice schedule and queue
 
-Galaxia has two ways to fill the field with practice matches. Both make ordinary practice matches, so Match Play,
+For your own drivers use **Practice**, which needs neither ([Driver practice](practice.md)). For several teams, Galaxia has two ways to
+fill the field with practice matches. Both make ordinary practice matches, so Match Play,
 the queueing display, match logs and reports treat them the same.
 
 ## A fixed practice schedule
 
-**Setup > Match Scheduling > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
+**Tournament > Match schedule > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
 Use it when you know who is coming and want everyone to get the same number of matches.
 
 ## The self-serve queue
@@ -14,8 +15,10 @@ For an open practice field, where teams turn up when they are ready:
 
 1. Teams join from a phone at `http://<field computer>/queue` (no login), or by scanning the QR code on the
    queueing display. They type their team number and, if they like, a note such as who is driving. A team can be in
-   the line once. The page then shows the line and the practice matches still to play, with their own team marked.
-2. The operator opens **Run > Practice Queue**. It lists who is waiting, lets the operator add a team by hand, move
+   the line once. The page then says at the top which place they have, or which match and station, and shows the line
+   and
+   the practice matches still to play. **Leave the line** takes the team out again, on the phone it joined with.
+2. The operator opens **Tournament > Practice queue**. It lists who is waiting, lets the operator add a team by hand, move
    teams up or down, or take them out, and has one button: **Make the next match from the front of the line**.
 3. That button takes the first teams in line (as many as the game has stations, or fewer if chosen) and makes the
    next practice match, alternating between the alliances: the first team to the first station of the first alliance,
@@ -24,6 +27,23 @@ For an open practice field, where teams turn up when they are ready:
    done.
 4. With **Send them to the back of the line afterwards** ticked, the teams are moved to the back of the line instead of
    taken out, so a small group can keep rotating without rejoining.
+
+### Loading the next match by itself
+
+**Load the next match by itself** on **Tournament > Practice queue** (off until somebody turns it on) saves that button. When a
+match is committed or discarded and no practice match is left to play, the front of the line comes on the field with as
+many teams as chosen, or fewer if fewer wait. On an empty field a match is loaded when the team that completes it joins.
+A test match with teams in it is never replaced, and matches of the practice schedule come first. With **Send them to
+the back of the line afterwards** a group rotates all evening without touching the queue.
+
+Anyone on the field's network can join the line, so with this on, a phone that is not signed in can cause a match to be
+loaded on an empty field, and team numbers that are not in the team list are loaded too. Loading sets up the access point
+and the switch for those teams, as any load does. Turn it off if the line is open to people you do not know.
+
+If a match is loaded while somebody types teams into Match Play, a note there repeats the numbers that were not set.
+
+It only loads. The robots have to connect and the match is started on Match Play, by a person. The three choices are
+stored with the event, so they are the same on every computer.
 
 The line is stored in the event database, so it survives a restart. **Clear Practice Data** on the Settings page
 empties it along with the practice matches. At most 60 teams can wait at once.

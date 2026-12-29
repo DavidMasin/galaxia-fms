@@ -1,7 +1,8 @@
 /* A phone or tablet as a field element. */
-:root { --bg: #0b1120; --panel: #111a2e; --line: #23304d; --text: #e5edff; --muted: #8b9bbd; --blue: #4f8cff; --green: #22c55e; --amber: #f5a524; --red: #ef4444; }
+@import url("/static/css/tokens.css");
+:root { --bg: var(--gx-bg); --panel: var(--gx-panel); --line: var(--gx-line); --text: var(--gx-text); --muted: var(--gx-muted); --blue: var(--gx-brand-text); --green: var(--gx-green); --amber: var(--gx-amber); --red: var(--gx-red); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--gx-font); }
 body { display: flex; flex-direction: column; padding: 14px; gap: 14px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #name { font-size: 20px; font-weight: 700; }
@@ -14,7 +15,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 #matchPhase { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 main { flex: 1; display: grid; grid-template-rows: 1.6fr 1fr auto; gap: 14px; min-height: 0; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
-.big { border-radius: 28px; background: linear-gradient(160deg, #3f7cff, #2a5bd8); box-shadow: 0 10px 30px rgba(79,140,255,.3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.big { border-radius: 28px; background: var(--gx-brand-fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .big:active, .big.pressed { transform: scale(.98); filter: brightness(1.15); }
 .plus { font-size: clamp(64px, 22vw, 140px); font-weight: 900; line-height: 1; }
 #total { font-size: 20px; opacity: .85; font-variant-numeric: tabular-nums; }

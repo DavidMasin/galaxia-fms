@@ -28,6 +28,9 @@ change all come from the active game and are generated in the browser.
       <h2>Call a foul</h2>
       <div id="foulButtons"></div>
       <p class="hint">Pick the robot and the rule below if you know them; both can be left out.</p>
+      {{if .CamerasRecord}}
+      <button type="button" id="markButton" onclick="markMoment();" disabled>Mark this moment in the film</button>
+      {{end}}
     </section>
     <section id="doneSection" class="line-only">
       <button type="button" id="doneButton" onclick="sayDone();" disabled>Done calling fouls</button>
@@ -130,5 +133,7 @@ change all come from the active game and are generated in the browser.
 <script src="/static/js/game_view.js"></script>
 <script src="/static/js/match_timing.js"></script>
 <script src="/static/js/score_controls.js"></script>
+<script src="/static/js/panel_presses.js"></script>
+<script src="/static/js/commit_check.js"></script>
 <script src="/static/js/referee_panel.js"></script>
 {{end}}

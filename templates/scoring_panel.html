@@ -22,6 +22,9 @@ UI for entering realtime scores. The controls are generated in the browser from 
     <h2>Recent changes</h2>
     <ul id="changes"></ul>
     <button id="commit" onclick="commitMatchScore();" ontouchstart disabled>Commit</button>
+    <button id="uncommit" type="button" onclick="uncommitMatchScore();" ontouchstart style="display: none;">
+      Not done yet: change the score</button>
+    <p id="commitHint" role="status"></p>
   </aside>
 </main>
 {{end}}
@@ -36,5 +39,6 @@ UI for entering realtime scores. The controls are generated in the browser from 
 <script src="/static/js/game_view.js"></script>
 <script src="/static/js/match_timing.js"></script>
 <script src="/static/js/score_controls.js"></script>
+<script src="/static/js/panel_presses.js"></script>
 <script src="/static/js/scoring_panel.js"></script>
 {{end}}

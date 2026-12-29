@@ -472,7 +472,10 @@ func TestMatchPlayWebsocketCommands(t *testing.T) {
 
 	// Test match setup commands.
 	ws.Write("substituteTeams", map[string]int{"Red1": 0, "Red2": 0, "Red3": 0, "Blue1": 1, "Blue2": 0, "Blue3": 0})
-	assert.Equal(t, readWebsocketError(t, ws), "Team 1 is not present at the event.")
+	assert.Equal(
+		t, map[string]any{"teams": []any{1.0}, "message": "Team 1 is not in the team list.", "canAdd": true},
+		readWebsocketType(t, ws, "teamsNotListed"),
+	)
 	ws.Write("substituteTeams", map[string]int{"Red1": 0, "Red2": 0, "Red3": 0, "Blue1": 254, "Blue2": 0, "Blue3": 0})
 	readWebsocketType(t, ws, "matchLoad")
 	assert.Equal(t, 254, web.arena.CurrentMatch.Blue1)
@@ -560,17 +563,17 @@ func TestMatchPlayWebsocketCommands(t *testing.T) {
 	readWebsocketTypes(t, ws, 6, "matchLoad", "realtimeScore", "allianceStationDisplayMode", "scoringStatus")
 	assert.Equal(t, field.PreMatch, web.arena.MatchState)
 
-	// Test changing the displays.
+	// Test changing the displays. A score sent while the results were discarded can still be on its way.
 	ws.Write("setAudienceDisplay", "logo")
-	readWebsocketType(t, ws, "audienceDisplayMode")
+	readWebsocketUntil(t, ws, "audienceDisplayMode")
 	assert.Equal(t, "logo", web.arena.AudienceDisplayMode)
 	ws.Write("setAllianceStationDisplay", "logo")
-	readWebsocketType(t, ws, "allianceStationDisplayMode")
+	readWebsocketUntil(t, ws, "allianceStationDisplayMode")
 	assert.Equal(t, "logo", web.arena.AllianceStationDisplayMode)
 
 	// Test changing timeout display text.
 	ws.Write("setTimeoutDisplay", map[string]string{"Description": "Lunch Break", "NextMatchName": "Practice 2"})
-	message := readWebsocketType(t, ws, "matchLoad").(map[string]any)
+	message := readWebsocketUntil(t, ws, "matchLoad").(map[string]any)
 	assert.Equal(t, "Lunch Break", message["BreakDescription"])
 	assert.Equal(t, "Practice 2", message["BreakNextMatchName"])
 
@@ -626,8 +629,8 @@ func TestMatchPlayWebsocketLoadMatch(t *testing.T) {
 
 	matchIdMessage := struct{ MatchId int }{match.Id}
 	ws.Write("loadMatch", matchIdMessage)
-	readWebsocketType(t, ws, "matchLoad")
-	readWebsocketMultiple(t, ws, 3)
+	// Each kind of message has a queue of its own, so those sent together arrive in any order.
+	assert.Contains(t, readWebsocketMultiple(t, ws, 4), "matchLoad")
 	assert.Equal(t, 101, web.arena.CurrentMatch.Red1)
 	assert.Equal(t, 102, web.arena.CurrentMatch.Red2)
 	assert.Equal(t, 103, web.arena.CurrentMatch.Red3)
@@ -638,8 +641,7 @@ func TestMatchPlayWebsocketLoadMatch(t *testing.T) {
 	// Load a test match.
 	matchIdMessage.MatchId = 0
 	ws.Write("loadMatch", matchIdMessage)
-	readWebsocketType(t, ws, "matchLoad")
-	readWebsocketMultiple(t, ws, 3)
+	assert.Contains(t, readWebsocketMultiple(t, ws, 4), "matchLoad")
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red1)
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red2)
 	assert.Equal(t, 0, web.arena.CurrentMatch.Red3)

@@ -12,6 +12,11 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/guard"
+	"github.com/DavidMasin/galaxia-fms/join"
+	"github.com/DavidMasin/galaxia-fms/look"
+	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/update"
 	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
@@ -24,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -43,10 +49,14 @@ type server struct {
 	timer      fieldctl.Timer
 	timerGames []fieldctl.TimerGame
 	gamesOnce  sync.Once
+	updater    *update.Updater
+	others     update.Others // The driver station apps that ask this one.
+	fmsVersion atomic.Pointer[string]
+	join       joinProgram
 }
 
 func (s *server) fms() *fieldctl.Fms {
-	return fieldctl.NewFms(s.profile.Fms)
+	return fieldctl.NewFms(s.profile.FmsAccess())
 }
 
 func (s *server) routes() http.Handler {
@@ -54,23 +64,29 @@ func (s *server) routes() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
+	look.Handle(mux, "/")
 	mux.HandleFunc("GET /api/state", s.stateHandler)
 	mux.HandleFunc("GET /api/events", s.eventsHandler)
-	mux.HandleFunc("POST /api/mode", s.guard(s.modeHandler))
-	mux.HandleFunc("POST /api/cancel", s.guard(s.cancelHandler))
-	mux.HandleFunc("POST /api/confirm", s.guard(s.confirmHandler))
-	mux.HandleFunc("POST /api/dismiss", s.guard(s.dismissHandler))
+	mux.HandleFunc("POST /api/mode", s.control(s.modeHandler))
+	mux.HandleFunc("POST /api/cancel", s.control(s.cancelHandler))
+	mux.HandleFunc("POST /api/confirm", s.control(s.confirmHandler))
+	mux.HandleFunc("POST /api/dismiss", s.control(s.dismissHandler))
 	mux.HandleFunc("GET /api/plan/{mode}", s.planHandler)
-	mux.HandleFunc("GET /api/preflight/{mode}", s.guard(s.preflightHandler))
+	mux.HandleFunc("GET /api/preflight/{mode}", s.control(s.preflightHandler))
 	mux.HandleFunc("POST /api/fix/{mode}/{fix}", s.local(s.fixHandler))
 	mux.HandleFunc("POST /api/lock", s.local(s.lockHandler))
+	mux.HandleFunc("POST /api/problems/fix/{id}", s.local(s.problemFixHandler))
 	mux.HandleFunc("POST /api/quit", s.local(s.quitHandler))
-	mux.HandleFunc("POST /api/undo", s.guard(s.undoHandler))
+	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
-	mux.HandleFunc("POST /api/timer", s.guard(s.timerPostHandler))
+	mux.HandleFunc("POST /api/timer", s.control(s.timerPostHandler))
+	mux.HandleFunc("GET /api/practice", s.practiceHandler)
+	mux.HandleFunc("POST /api/practice/{command}", s.local(s.practicePressHandler))
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))
+	mux.HandleFunc("GET /api/backup", s.local(s.backupHandler))
+	mux.HandleFunc("POST /api/restore", s.local(s.restoreHandler))
 	mux.HandleFunc("POST /api/firmware/{mode}", s.local(s.firmwareHandler))
 	mux.HandleFunc("POST /api/switch/identify", s.local(s.identifyHandler))
 	mux.HandleFunc("GET /api/radio", s.local(s.radioSetupHandler))
@@ -83,8 +99,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/add", s.local(s.automationAddHandler))
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
-	mux.HandleFunc("GET /api/network", s.guard(s.networkHandler))
-	mux.HandleFunc("GET /api/health", s.guard(s.healthHandler))
+	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
 	mux.HandleFunc("PUT /api/network/device/{mac}", s.local(s.networkDeviceHandler))
@@ -96,14 +112,48 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
-	return sameOrigin(s.addressRules(mux))
+	mux.HandleFunc("GET /api/robot-access", s.local(s.robotAccessHandler))
+	mux.HandleFunc("POST /api/robot-access", s.local(s.robotAccessHandler))
+	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("POST /api/access", s.local(s.accessHandler))
+	mux.HandleFunc("GET /api/access/overview", s.local(s.accessOverviewHandler))
+	mux.HandleFunc("PUT /api/access/device/{mac}", s.local(s.accessDeviceHandler))
+	mux.HandleFunc("PUT /api/access/robot", s.local(s.accessRobotHandler))
+	mux.HandleFunc("PUT /api/access/asking/{key}", s.local(s.accessAskingHandler))
+	mux.HandleFunc("GET /api/match", s.matchHandler)
+	mux.HandleFunc("POST "+guard.Path, s.guardReportHandler)
+	mux.HandleFunc("GET /api/computers", s.local(s.computersHandler))
+	mux.HandleFunc("POST /api/computers/guard", s.local(s.computersGuardHandler))
+	mux.HandleFunc("POST /api/computers/test", s.local(s.computersTestHandler))
+	if s.updater != nil {
+		s.updater.Register(mux, s.local)
+	}
+	s.registerJoining(mux)
+	mux.HandleFunc("POST "+fieldctl.StationHelloPath, s.stationHelloHandler)
+	mux.HandleFunc("GET /api/driver-stations", s.local(s.stationsHandler))
+	mux.HandleFunc("POST /api/driver-stations", s.local(s.stationsChangeHandler))
+	rules := s.addressRules(s.stationKeys(s.hear(mux)))
+	return sameOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && (r.URL.Path == guard.Path || r.URL.Path == join.Path) {
+			// Keeping a computer out of this app must not leave it without its own list, or with an address on the robot's
+			// network. Both have a key.
+			mux.ServeHTTP(w, r)
+			return
+		}
+		rules.ServeHTTP(w, r)
+	}))
 }
 
 // sameOrigin refuses requests a browser makes for another site's page, so that a web page open on this computer
 // cannot switch the field. The app's own page sends its own origin; the driver station app calls from its program,
-// which sends none.
+// which sends none. A website whose name was made to lead to this computer (DNS rebinding) has the app's own origin, and
+// is told by its name.
 func sameOrigin(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if network.IsWebsiteName(r.Host) {
+			writeError(w, http.StatusForbidden, "open this app by its address: "+r.Host+" is not a name of this field")
+			return
+		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
 			writeError(w, http.StatusForbidden, "requests from other pages are refused")
 			return
@@ -120,6 +170,14 @@ func isLocal(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// hear notes the version of each driver station app that asks for something.
+func (s *server) hear(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.others.Heard(r, "Driver station")
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // addressRules keeps out the computers the network map keeps out of this app.
@@ -142,14 +200,32 @@ func (s *server) guard(handler http.HandlerFunc) http.HandlerFunc {
 		host, _, _ := net.SplitHostPort(r.Host)
 		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
 		local := isLocal(r) && (host == "localhost" || host == "127.0.0.1") ||
-			s.controller.FieldAppAccess(remote) == "control"
+			s.controller.FieldAppAccess(remote) == "control" || stationOf(r).In
 		if !local && key != "" &&
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Field-Key")), []byte(key)) != 1 {
-			writeError(w, http.StatusForbidden, "this field has a key: enter it in the driver station app")
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "this field has a key: enter it in the driver station app"))
 			return
 		}
 		handler(w, r)
 	}
+}
+
+// control is guard for what changes the field, and for the lists of what is on its network. Without a field key it takes a sign-in: with an account that may change
+// the field's mode, on that computer, unless the network map lets the computer or its driver station app was let in. Stop panels (ds/join) never need it.
+func (s *server) control(handler http.HandlerFunc) http.HandlerFunc {
+	return s.guard(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		remote, _, _ := net.SplitHostPort(r.RemoteAddr)
+		// With a key, guard has asked for it.
+		if s.profile.Key == "" && !(isLocal(r) && (host == "localhost" || host == "127.0.0.1")) &&
+			s.controller.FieldAppAccess(remote) != "control" && !stationOf(r).In && !s.controller.Access.MayChangeField(r.Context(), remote,
+			r.Header.Get("Cookie"), r.Header.Get("Authorization")) {
+			writeError(w, http.StatusForbidden, s.letInFirst(r, "to change the field from this computer, sign in to Galaxia "+
+				"on it with an account that may, or allow this computer on the field computer: field app, Access"))
+			return
+		}
+		handler(w, r)
+	})
 }
 
 // local keeps the setup, which holds passwords, to this computer.
@@ -186,6 +262,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
+		s.controller.Access.Close()
 		quit(0)
 	}()
 }
@@ -235,7 +312,7 @@ func (s *server) modeHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
-	log.Printf("Mode change to %s asked for by %s", request.Mode, r.RemoteAddr)
+	log.Printf("Mode change to %s asked for by %s%s", request.Mode, r.RemoteAddr, s.stationName(r))
 	if err := s.controller.Start(request.Mode); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, fieldctl.ErrBusy) {
@@ -259,6 +336,15 @@ func (s *server) preflightHandler(w http.ResponseWriter, r *http.Request) {
 func (s *server) fixHandler(w http.ResponseWriter, r *http.Request) {
 	if err := s.controller.Fix(r.Context(), r.PathValue("mode"), r.PathValue("fix")); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// problemFixHandler presses a problem's button on the Field tab.
+func (s *server) problemFixHandler(w http.ResponseWriter, r *http.Request) {
+	if err := s.controller.FixProblem(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
@@ -323,7 +409,7 @@ func (s *server) audioHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeFile(w, r, filepath.Join(s.profile.Resolve(filepath.Join("static", "audio")), name))
+	http.ServeFile(w, r, s.profile.ProgramFile(filepath.Join("static", "audio", name)))
 }
 
 func (s *server) cancelHandler(w http.ResponseWriter, r *http.Request) {
@@ -356,6 +442,7 @@ func (s *server) planHandler(w http.ResponseWriter, r *http.Request) {
 		"vlans":    fieldctl.PlanVlans(s.profile, mode),
 		"commands": s.controller.Hardware.Switch().Commands(mode),
 		"ports":    s.profile.Switch.Ports,
+		"notes":    s.controller.SwitchNotes(r.Context(), mode),
 	})
 }
 
@@ -365,7 +452,11 @@ type profileView struct {
 	Profile  map[string]any  `json:"profile"`
 	Secrets  map[string]bool `json:"secrets"`
 	Adapters []string        `json:"adapters"`
-	Path     string          `json:"path"`
+	// Each adapter's cable, in a word or two for the list, and the one the field's cable seems to be in ("" when
+	// it is not clear).
+	AdapterNotes     map[string]string `json:"adapterNotes"`
+	SuggestedAdapter string            `json:"suggestedAdapter"`
+	Path             string            `json:"path"`
 	// For each mode, the firmware file the app would flash, found by name in the firmware folder when none is
 	// chosen; empty when there is none.
 	Firmware map[string]string `json:"firmware"`
@@ -382,6 +473,7 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 	delete(plain, "key")
 	// The shared folder, with its passwords, is the Network tab's.
 	delete(plain, "share")
+	delete(plain, "robot_login")
 	for _, section := range []string{"radio", "switch", "fms"} {
 		if values, ok := plain[section].(map[string]any); ok {
 			for _, secret := range []string{"password", "enable", "token"} {
@@ -389,8 +481,9 @@ func (s *server) profileGetHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	notes, suggested := fieldctl.DescribeAdapters(s.controller.Profile, s.controller.Hardware.AdapterStates())
 	writeJson(w, http.StatusOK, profileView{
-		Profile: plain,
+		Profile: plain, AdapterNotes: notes, SuggestedAdapter: suggested,
 		Secrets: map[string]bool{
 			"radioPassword":  s.profile.Radio.Password != "",
 			"switchPassword": s.profile.Switch.Password != "",
@@ -454,6 +547,8 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	// The network rules are the Network tab's, not the setup's.
 	updated.Network = s.profile.NetworkRules()
 	updated.Share = s.profile.ShareSettings()
+	updated.RobotLogin = s.profile.RobotLoginSettings()
+	updated.Access = s.profile.AccessSettings()
 	for name, value := range request.Secrets {
 		switch name {
 		case "radioPassword":
@@ -480,12 +575,66 @@ func (s *server) profilePostHandler(w http.ResponseWriter, r *http.Request) {
 	path := s.profile.Path()
 	*s.profile = *updated
 	s.profile.SetPath(path)
+	s.profile.SetPrograms(programsFolder())
 	if err := s.profile.Save(); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	go s.controller.Refresh(context.Background())
 	writeJson(w, http.StatusOK, map[string]bool{"saved": true})
+}
+
+// backupHandler gives Galaxia, on this computer, the app's part of a field backup, passwords included: Galaxia locks
+// them or leaves them out. ?whole=true is for the copy Galaxia keeps on this computer before it restores one.
+func (s *server) backupHandler(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	backup, err := s.profile.Backup(r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJson(w, http.StatusOK, backup)
+}
+
+// restoreHandler puts the app's part of a field backup in place of the setup, whose file is copied first. It changes
+// nothing on the radio or the switch: the next change of mode does. ?check=true only says what would be wrong.
+func (s *server) restoreHandler(w http.ResponseWriter, r *http.Request) {
+	var backup fieldctl.ProfileBackup
+	if err := readJson(r, &backup); err != nil {
+		writeError(w, http.StatusBadRequest, "the backup does not read")
+		return
+	}
+	if s.controller.Busy() {
+		writeError(w, http.StatusConflict, "a mode change is under way: restore the backup once it has finished")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	restored, err := s.profile.FromBackup(&backup, r.URL.Query().Get("whole") == "true")
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	answer := map[string]any{"fieldName": restored.FieldName, "missingFirmware": restored.MissingFirmware()}
+	if r.URL.Query().Get("check") == "true" {
+		writeJson(w, http.StatusOK, answer)
+		return
+	}
+	if _, err = s.profile.SaveCopy(time.Now()); err != nil {
+		writeError(w, http.StatusInternalServerError, "the setup could not be copied first: "+err.Error())
+		return
+	}
+	// Written first, so that a disk that refuses it leaves the app as it was.
+	if err = restored.Save(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// In place, so that the controller and every handler see it.
+	*s.profile = *restored
+	go s.controller.Refresh(context.Background())
+	writeJson(w, http.StatusOK, answer)
 }
 
 // firmwareHandler keeps an uploaded firmware image in the firmware folder and points the mode at it.
@@ -759,6 +908,7 @@ func (s *server) dsJoinHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the request does not read")
 		return
 	}
+	s.others.Joined(r, "Driver station", panel.DeviceId)
 	if err := fieldctl.JoinStopPanel(r.Context(), s.fms(), panel); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -817,11 +967,74 @@ func (s *server) networkDeviceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	if before := s.profile.NetworkRules().Devices[fieldctl.NormalizeMac(r.PathValue("mac"))]; before != nil {
+		rule.Until = before.Until // The map does not know ends; Galaxia's page of who can reach what does.
+	}
 	if err := s.profile.SetDeviceAccess(r.PathValue("mac"), &rule); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
 	s.saveNetwork(w, r)
+}
+
+// accessOverviewHandler is what every device reaches, for Galaxia's Access page on this computer. With ?robot=1 the
+// robot is asked for its own list too, for the next time.
+func (s *server) accessOverviewHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if r.URL.Query().Get("robot") != "" {
+		s.controller.LookAtRobot()
+	}
+	writeJson(w, http.StatusOK, s.controller.AccessOverview(ctx))
+}
+
+// accessDeviceHandler changes what one device may do, and says what changed, for Galaxia's activity log.
+func (s *server) accessDeviceHandler(w http.ResponseWriter, r *http.Request) {
+	var change fieldctl.AccessChange
+	if err := readJson(r, &change); err != nil {
+		writeError(w, http.StatusBadRequest, "the change does not read")
+		return
+	}
+	if change.ForRobot() {
+		// Without the lock: a robot that does not answer would hold up every other change.
+		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+		defer cancel()
+		overview, said, err := s.controller.ChangeRobotDevice(ctx, r.PathValue("mac"), change)
+		answerAccessChange(w, overview, said, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	overview, said, err := s.controller.ChangeAccess(ctx, r.PathValue("mac"), change)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+}
+
+// accessRobotHandler sets the robot up for its list, or switches the list on or off: {"action": "on"}.
+func (s *server) accessRobotHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotListRequest
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the change does not read")
+		return
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	overview, said, err := s.controller.ChangeRobotList(ctx, request)
+	answerAccessChange(w, overview, said, err)
+}
+
+func answerAccessChange(w http.ResponseWriter, overview *fieldctl.AccessOverview, said string, err error) {
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
 }
 
 func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
@@ -832,6 +1045,92 @@ func (s *server) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJson(w, http.StatusOK, s.controller.RefreshNetwork(ctx))
+}
+
+// accessAskingHandler lets the guard of another computer in, or takes it off the list.
+func (s *server) accessAskingHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ LetIn bool }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	overview, said, err := s.controller.AnswerAsking(ctx, r.PathValue("key"), request.LetIn)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"overview": overview, "said": said})
+}
+
+// guardReportHandler answers the guard of another computer (package guard), which signs what it says.
+func (s *server) guardReportHandler(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var signed guard.Signed
+	if err := readJson(r, &signed); err != nil {
+		writeError(w, http.StatusBadRequest, "the report does not read")
+		return
+	}
+	address, _, _ := net.SplitHostPort(r.RemoteAddr)
+	answer, err := s.controller.Guard(signed, address)
+	if errors.Is(err, fieldctl.ErrGuardReport) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, answer)
+}
+
+// computersHandler is which computers may open which, by MAC address, and how sure that is.
+func (s *server) computersHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJson(w, http.StatusOK, s.controller.RefreshComputers(ctx))
+}
+
+// computersGuardHandler lets a guard in, or takes it off the list: {"action": "accept"|"remove", "key": "..."}.
+func (s *server) computersGuardHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ Action, Key string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	change := map[string]func(string) error{"accept": s.controller.LetGuardIn, "remove": s.controller.RemoveGuard}[request.Action]
+	if change == nil {
+		writeError(w, http.StatusBadRequest, "the action is accept or remove")
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := change(request.Key); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	s.computersHandler(w, r)
+}
+
+// computersTestHandler tries whether one computer can open another now, by MAC address: {"from": "...", "to": "..."}.
+// No from is this computer. It can take half a minute.
+func (s *server) computersTestHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct{ From, To string }
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	result, err := s.controller.TestComputers(ctx, fieldctl.NormalizeMac(request.From), fieldctl.NormalizeMac(request.To))
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, result)
 }
 
 func (s *server) networkApplyHandler(w http.ResponseWriter, r *http.Request) {
@@ -915,6 +1214,39 @@ func (s *server) internetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("The internet was turned %s from the field app", map[bool]string{true: "on", false: "off"}[request.On])
 	writeJson(w, http.StatusOK, map[string]bool{"on": request.On})
+}
+
+// saveRobotLogin keeps what the app learned of the robot, whoever asked.
+func (s *server) saveRobotLogin() {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if err := s.profile.Save(); err != nil {
+		log.Printf("Could not save the robot's login: %v", err)
+	}
+}
+
+// robotAccessHandler reads which devices can reach the robot, and with a POST changes it first:
+// {"action": "add", "name": "Davids-laptop", "mac": "..."}; see fieldctl.RobotAccessRequest.
+func (s *server) robotAccessHandler(w http.ResponseWriter, r *http.Request) {
+	var request fieldctl.RobotAccessRequest
+	if r.Method == http.MethodPost {
+		if err := readJson(r, &request); err != nil || request.Action == "" {
+			writeError(w, http.StatusBadRequest, "the request does not read")
+			return
+		}
+	}
+	// Longer than the robot's one-minute trial of the list.
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	view, err := s.controller.RobotAccess(ctx, request)
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if request.Action != "" {
+		log.Printf("Who can reach the robot: %s %s %s", request.Action, request.Name, request.Mac)
+	}
+	writeJson(w, http.StatusOK, view)
 }
 
 // shareGetHandler is the shared folder's settings with its accounts' passwords, for this computer's own window.

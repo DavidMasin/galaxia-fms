@@ -8,12 +8,20 @@ The page a team opens from the QR code on the queueing display to put itself in 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="shortcut icon" href="/static/img/favicon.ico">
     <link rel="stylesheet" href="/static/css/lib/bootstrap.min.css"/>
+    <link rel="stylesheet" href="/static/css/tokens.css"/>
+    <link rel="stylesheet" href="/static/css/galaxia.css"/>
     <link rel="stylesheet" href="/static/css/practice_queue.css"/>
   </head>
   <body class="queue-join" data-bs-theme="dark">
     <div class="container py-3">
-      <h1 class="h3 mb-0">Practice queue</h1>
+      <h1 class="h3 mb-0"><img src="/static/img/galaxia-mark.svg" alt="" width="32" height="32"> Practice queue</h1>
       <div class="text-body-secondary mb-3">{{.EventSettings.Name}}</div>
+
+      <div id="myPlace" class="card card-body mb-3 queue-mine d-none" role="status">
+        <div id="myPlaceText" class="h5 mb-0"></div>
+        <div id="myPlaceDetail" class="text-body-secondary"></div>
+        <button type="button" id="leave" class="btn btn-secondary mt-3 d-none">Leave the line</button>
+      </div>
 
       <form id="joinForm" class="card card-body mb-3" autocomplete="off">
         <div class="mb-2">
@@ -36,7 +44,7 @@ The page a team opens from the QR code on the queueing display to put itself in 
       <h2 class="h5">Waiting</h2>
       <ol id="entries" class="list-group list-group-numbered mb-3"></ol>
       <p class="text-body-secondary small">
-        Need to leave the line or change something? Ask the field operator.
+        A team can leave the line on the phone it joined with. For anything else, ask the field operator.
       </p>
     </div>
   </body>

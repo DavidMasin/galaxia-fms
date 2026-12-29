@@ -85,6 +85,7 @@ func (m *Manager) UpdateOutputs(snapshot *Snapshot) {
 	m.mu.Lock()
 	now := snapshot.Time
 	roots := m.outputExtraRoots(snapshot)
+	m.updateMotion(snapshot)
 	for _, binding := range m.set.outputs {
 		dev := m.devices[binding.ref.Device]
 		if dev == nil || binding.channelType == "" {
@@ -102,7 +103,7 @@ func (m *Manager) UpdateOutputs(snapshot *Snapshot) {
 			}
 			continue
 		}
-		if send && (command.Transient || !command.Equal(dev.outputs[channel.ID])) {
+		if send && (command.Transient || !command.Equal(dev.base[channel.ID])) {
 			m.sendOutput(binding.ref.Device, binding.ref.Channel, command)
 		}
 	}
@@ -121,7 +122,7 @@ func (m *Manager) UpdateOutputs(snapshot *Snapshot) {
 }
 
 // outputExtraRoots are the names output expressions see besides the game's: stations, field_reset, volunteers,
-// start_gate and fault. The caller holds mu.
+// start_gate, fault and inputs. The caller holds mu.
 func (m *Manager) outputExtraRoots(snapshot *Snapshot) map[string]any {
 	stations := make(map[string]any, len(m.stations))
 	for _, id := range m.stations {
@@ -135,6 +136,7 @@ func (m *Manager) outputExtraRoots(snapshot *Snapshot) map[string]any {
 		"stations": stations, "field_reset": snapshot.FieldReset, "volunteers": snapshot.Volunteers,
 		"fault":      len(m.faults) > 0,
 		"start_gate": map[string]any{"on": snapshot.StartGateOn, "pressed": snapshot.StartGatePressed},
+		"inputs":     m.inputRoots(),
 	}
 }
 
@@ -239,6 +241,7 @@ func (binding *outputBinding) level(on bool, eval func(*rules.Program) (any, err
 			if now.Sub(binding.since)%period >= period/2 {
 				level = 0
 			}
+			return &Command{V: number(level), Pausing: level == 0 && high != 0}, nil
 		}
 	}
 	return &Command{V: number(level)}, nil
@@ -325,19 +328,24 @@ func evalFraction(eval func(*rules.Program) (any, error), program *rules.Program
 	return math.Round(math.Max(0, math.Min(1, fill))*1000) / 1000, nil
 }
 
-// sendOutput records the command in force on a channel and sends it to every transport. A nil command clears the
-// channel. A transient command (a sound) is sent but not kept. The caller holds mu.
+// sendOutput records what normally drives a channel, and sends it to every transport unless something else is shown on
+// top of it or it is a moving part that must be still (see motion.go). A nil command clears the channel. A transient
+// command (a sound) is sent but not kept. The caller holds mu.
 func (m *Manager) sendOutput(deviceID, channel string, command *Command) {
-	if dev := m.devices[deviceID]; dev != nil && !command.isTransient() {
-		if command == nil {
-			delete(dev.outputs, channel)
-		} else {
-			dev.outputs[channel] = command.Clone()
+	ref := ChannelRef{Device: deviceID, Channel: channel}
+	dev := m.devices[deviceID]
+	if command.isTransient() || dev == nil {
+		if !m.motion.outputsOff && !m.motion.closing {
+			m.transmit(ref, command)
 		}
+		return
 	}
-	sent := command.Clone()
-	m.emit("device.output", map[string]any{"id": deviceID, "channel": channel, "command": sent})
-	m.broadcast(func(transport Transport) { transport.SendOutput(deviceID, channel, sent.Clone()) })
+	if command == nil {
+		delete(dev.base, channel)
+	} else {
+		dev.base[channel] = command.Clone()
+	}
+	m.applyOutput(ref)
 }
 
 func (c *Command) isTransient() bool {
@@ -354,7 +362,7 @@ func (m *Manager) releaseUndriven(previous *compiledSet) {
 		if m.set.driven[ref] != nil || m.claims[ref] != "" {
 			continue
 		}
-		if dev := m.devices[ref.Device]; dev != nil && dev.outputs[ref.Channel] != nil {
+		if dev := m.devices[ref.Device]; dev != nil && dev.base[ref.Channel] != nil {
 			m.sendOutput(ref.Device, ref.Channel, nil)
 		}
 	}
@@ -387,7 +395,7 @@ func (m *Manager) ClaimOutputs(owner string, refs []ChannelRef) error {
 	for ref, claimant := range m.claims {
 		if claimant == owner && !wanted[ref] {
 			delete(m.claims, ref)
-			if dev := m.devices[ref.Device]; dev != nil && dev.outputs[ref.Channel] != nil {
+			if dev := m.devices[ref.Device]; dev != nil && dev.base[ref.Channel] != nil {
 				m.sendOutput(ref.Device, ref.Channel, nil)
 			}
 		}
@@ -429,7 +437,7 @@ func (m *Manager) DriveOutput(owner string, ref ChannelRef, command *Command) er
 	if dev == nil {
 		return fmt.Errorf("there is no device %q", ref.Device)
 	}
-	if command.isTransient() || !command.Equal(dev.outputs[ref.Channel]) {
+	if command.isTransient() || !command.Equal(dev.base[ref.Channel]) {
 		m.sendOutput(ref.Device, ref.Channel, command)
 	}
 	return nil

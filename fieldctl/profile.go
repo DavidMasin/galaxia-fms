@@ -7,6 +7,7 @@ package fieldctl
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"go.yaml.in/yaml/v3"
 	"maps"
 	"net"
@@ -47,10 +48,17 @@ type Profile struct {
 	Internet InternetSettings `yaml:"internet,omitempty" json:"internet"`
 	// A network folder on this computer, set on the Network tab. See share.go.
 	Share ShareSettings `yaml:"share,omitempty" json:"share"`
+	// How the app signs in to the robot, to choose which devices can reach it. See robotaccess.go.
+	RobotLogin RobotLogin `yaml:"robot_login,omitempty" json:"robotLogin"`
+	// Who may reach what by signing in with an account of this field, set on the Access tab. See access.go.
+	Access AccessSettings `yaml:"access,omitempty" json:"access"`
 	// The first-run guide has been through once.
 	SetupDone bool `yaml:"setup_done,omitempty" json:"setup_done"`
 	// Where the profile was read from; firmware paths are relative to its folder.
 	path string
+	// The folder of the installed programs, for an app that was installed: Galaxia FMS is started from there and
+	// nowhere else, whatever the profile says. Empty for programs that run from a folder of their own with their data.
+	programs string
 }
 
 // FmsSettings says where Galaxia FMS is and how to start it.
@@ -399,6 +407,9 @@ func (profile *Profile) addDevicesPort() bool {
 
 // Save writes the profile back to where it was read from.
 func (profile *Profile) Save() error {
+	// The rules change while others are saved, and one save at a time writes the file.
+	networkMutex.Lock()
+	defer networkMutex.Unlock()
 	data, err := yaml.Marshal(profile)
 	if err != nil {
 		return err
@@ -447,6 +458,24 @@ func (profile *Profile) Resolve(path string) string {
 		return path
 	}
 	return filepath.Join(filepath.Dir(profile.path), path)
+}
+
+// FmsAccess is how to reach Galaxia, with the token Galaxia left for this app when Setup has none (see giveFieldAppToken
+// in web/accounts.go). Galaxia keeps its database beside its program, or beside this profile when they were installed.
+func (profile *Profile) FmsAccess() FmsSettings {
+	settings := profile.Fms
+	if settings.Token == "" {
+		folder := filepath.Dir(profile.Resolve(settings.Exe))
+		if profile.programs != "" {
+			folder = filepath.Dir(profile.path)
+		}
+		if path, err := secrets.FieldAppTokenPath(folder); err == nil {
+			if data, err := os.ReadFile(path); err == nil {
+				settings.Token = strings.TrimSpace(string(data))
+			}
+		}
+	}
+	return settings
 }
 
 var modeIdPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)

@@ -12,6 +12,7 @@ as they are.
 |-------|--------------|
 | `can-bringup.service` | Names the CAN HAT's two buses `can_s0` and `can_s1`, makes the missing SystemCore buses as virtual ones, then loads the `robot_heartbeat` module so enabling reaches the motor controllers |
 | `galaxia-sc-net.service` | Keeps 10.TE.AM.2 on the wired port, beside whatever address the image gives it |
+| `galaxia-sc-internet.service` | In normal mode, gives the robot the internet through the field's router (see [Internet on the robot](#internet-on-the-robot)) |
 | `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
 | `galaxia-sc-rsl.service` | Runs a Robot Signal Light on one of the Pi's pins: solid while the robot is disabled, blinking while it is enabled |
 | `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
@@ -42,17 +43,20 @@ in to the Pi, and nothing else needs installing on the computer.
    make changes: it needs that to write the card. Choose 1, "Everything".
 2. Give the team number and the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and pick the card.
    Everything on the card is erased.
-3. It downloads SystemCore OS 2027.0.0-beta17 (850 MB, once: later cards reuse it) and CTRE's CANivore driver
+3. It downloads SystemCore OS 2027.1.1 (875 MB, once: later cards reuse it) and CTRE's CANivore driver
    for it, sets the image up, writes it to the card and reads it back to check it. About ten minutes.
 4. Put the card in the Pi and power it. It installs the kit and the CANivore driver, restarts once by itself and
    is ready after about two minutes: team address, CAN HAT buses, CANivore and voltage. Windows may offer to
    format parts of the card when it is written: press Cancel.
 
-Why that OS build: CTRE's CANivore driver is built for one kernel, and beta17 (kernel 6.12.112) is the newest
-build it exists for. The 2027.1.0 builds have no driver yet, so a CANivore would not work on them. Downloads are
-kept in `%LOCALAPPDATA%\Galaxia\sc-setup`.
+**Which OS build.** CTRE's CANivore driver is built for one kernel, so the program knows the builds that have one:
+2027.1.1 (kernel 6.12.121, choice 1) and 2027.0.0-beta17 (kernel 6.12.112, choice 2, `-os 2027.0.0-beta17`). Robot code
+has to be built for the OS: CTRE's page pairs 2027.1 with WPILib 2027.1-1, Phoenix 6 27.0.0-beta-1 and device firmware
+27.0.X. Code made with an older WPILib may not start on it. As of 2026-12-29 the 2027.1.1 image has been prepared and
+its files checked on another computer, and has not run on a real Pi. Downloads are kept in
+`%LOCALAPPDATA%\Galaxia\sc-setup`.
 
-**Your own image.** Choose 2 and give the image file (`.img`, `.img.xz`, `.img.gz` or `.zip`), or drop it on the
+**Your own image.** Choose 3 and give the image file (`.img`, `.img.xz`, `.img.gz` or `.zip`), or drop it on the
 program. The CANivore driver is put on too, but the Pi installs it only when its kernel is the one the driver is
 built for (see [The CANivore's driver](#the-canivores-driver)); `setup.log` says which.
 
@@ -62,7 +66,7 @@ your own with `-image`). If Imager offers to apply OS customisation settings, an
 good for any number of cards; for another team change `TEAM=` in `galaxia/setup.txt` on a freshly written card
 before its first start.
 
-**A card that is already written.** Choose 3. It finds the card's boot drive (the one with `cmdline.txt`), asks
+**A card that is already written.** Choose 4. It finds the card's boot drive (the one with `cmdline.txt`), asks
 the same questions and prepares the card in place.
 
 **Seeing how it went, without logging in.** Put the card back in the computer. Its boot drive has a `galaxia`
@@ -162,10 +166,10 @@ What the installer changes:
   and `spi3` overlays, the `sc-mcp2518` controllers and `i2c1,pins_10_11`) by putting `#galaxia#` in front. They
   are for the five controllers on a real SystemCore's board and use pins the HAT needs: its two chip selects, its
   data lines and one of its interrupts. With `--no-hat` they are left alone.
-- It switches off the image's `limelight_canbusprocess` and `limelight_canbuswatchdog` services. The first one
+- It switches off the image's `limelight_canbusprocess`, `limelight_canbuswatchdog` and `limelight_canbusconfig` services. The first one
   sets up the five on-board controllers, fails on the virtual buses a Pi has in their place and tries again every
   five seconds, taking the HAT's buses down each time. `can-bringup.service` does its work.
-- It clears the 15 second wait at the start of the image's `robot.service`, which waits for all five buses to
+- It clears the wait (5 to 15 seconds) at the start of the image's `robot.service`, which waits for all five buses to
   report "UP", something a virtual bus never does.
 
 The SystemCore image keeps `config.txt` on a boot partition it does not mount (the second partition of the card,
@@ -212,13 +216,13 @@ The SystemCore image has no CANivore driver. CTRE ships it as a package (`canivo
 installed on top, once per card, and it is built for one kernel, so it has to match the OS build on the card.
 The links are on CTRE's SystemCore page: https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md
 
-- `galaxia-sc-setup` puts the beta17 driver on the card and the first start installs it, when the card's kernel
+- `galaxia-sc-setup` puts the driver for the chosen OS build on the card and the first start installs it, when the card's kernel
   matches. By hand:
 - Install it from the SystemCore's own web page (its package upload), or copy the file to the Pi and run
   `sudo opkg install <file>.ipk`. No restart is needed; `galaxia-sc check` then shows the CANivore with a CAN
   interface.
-- On 2026-12-17 CTRE listed packages for OS builds alpha 14, beta 14 and 15 (kernel 6.12.77) and 17
-  (kernel 6.12.112). `uname -r` on the Pi prints the kernel. An OS build with no package for its kernel cannot
+- CTRE has packages for OS builds alpha 14, beta 14 and 15 (kernel 6.12.77), 17 (kernel 6.12.112) and 2027.1
+  (kernel 6.12.121). `uname -r` on the Pi prints the kernel. An OS build with no package for its kernel cannot
   use a CANivore: use a build that has one.
 - Without the driver the CANivore still shows on USB, but as a serial port only, and Phoenix Tuner X lists
   nothing that hangs on it.
@@ -237,6 +241,113 @@ the Pi is 10.TE.AM.2.
   voltage.
 
 Nothing else changes on the FMS, the field app or the driver station app for a mock SystemCore: they see a robot.
+
+## Internet on the robot
+
+With the field in normal mode, its internet router connected and the field app's Internet tile on, the robot is
+online by itself. Log in to it and download with:
+
+    galaxia-sc download https://example.com/file.zip
+
+The file lands in the current folder; a name or a folder after the address puts it elsewhere. The SystemCore image
+has no `curl`, and its `wget` and `git` cannot open https addresses, which is why the kit brings its own command
+and Mozilla's list of certificate authorities (`ca-certificates.crt`, from https://curl.se/docs/caextract.html). A
+Python program of your own can use that list too: run it with
+`SSL_CERT_FILE=/usr/local/share/galaxia-ca-certificates.crt`.
+
+`galaxia-sc internet` says whether the robot is online and, if not, what is missing. `sudo galaxia-sc internet off`
+switches it off until `on`; do that before taking the robot to an event.
+
+**How it works.** The router only shares the internet with 10.0.100.x addresses, and in normal mode the robot's
+network and the field's are one. The service gives the Pi a second address, 10.0.100.80 to .98 by team number
+(`INTERNET_ADDRESS` sets another), and asks the router every few seconds whether it is there. While it answers, the
+Pi's default route goes through it and names are looked up at the field PC, 10.0.100.5. In FMS mode each team is on
+a network of its own, the router does not answer, and both come off again within about fifteen seconds. The
+robot's own address, 10.TE.AM.2, is never touched.
+
+## Driving the robot from home
+
+Someone at home can drive the robot with their own Driver Station, over a private connection made by
+[Tailscale](https://tailscale.com). Their computer reaches the robot at 10.TE.AM.2 as if it were in the room: the
+Driver Station, dashboards and code deploy. It works with the field in **normal mode** and the
+[robot's internet](#internet-on-the-robot) on.
+
+**Somebody must be beside the robot the whole time**, with a hand near its main breaker. The person at home cannot
+see everything around the robot, and the stop panel of the driver station app at the field does not reach a Driver
+Station at home. The connection is off until somebody beside the robot switches it on, it goes off by itself (after
+two hours, or at a restart of the robot), and while it is off nobody can get in. Ask whoever runs the network the
+robot's internet comes from before the first time: this is a way in from outside, though only to the robot.
+
+**Once, beside the robot:**
+
+1. Make a free account at https://tailscale.com.
+2. On a computer on the robot's network, double-click `drive-from-home.cmd` in this folder and choose **1**.
+3. Choose **2**. It shows a link: open it and sign in with that account.
+4. On https://login.tailscale.com/admin/machines open the robot, choose **Edit route settings** and tick
+   10.TE.AM.2/32. In the same menu choose **Disable key expiry**.
+5. For another person, use **Invite external users** on the Users page. Whoever is in the account can reach the robot
+   while it is on, so take people out again there. (Tailscale's "share" of one machine leaves the route out.)
+
+**Once, at home:** install Tailscale from https://tailscale.com/download, sign in, and install the same Driver Station
+version as at the field.
+
+**Each time:**
+
+1. Beside the robot: close the Driver Station there, start a video call that shows the robot, double-click
+   `drive-from-home.cmd` and choose **2**.
+2. At home: check that Tailscale says Connected, open the Driver Station and set the team number. If it does not
+   find the robot, try `ping 10.TE.AM.2` first, then give the Driver Station that address in place of the team number.
+3. Try it with the robot on blocks first, and drive slowly: the video is behind the robot by up to a second.
+4. To stop: disable at home, or choose **3** beside the robot. When in doubt, the main breaker.
+
+Do not run Tailscale on the driver station computer at the field: it would send the robot's packets out over the
+internet and back.
+
+**If the connection drops,** no Driver Station packets arrive, and the image's Driver Station link has its own timeout
+that disables the robot. Check it on blocks the first time: enable, switch the home computer's Wi-Fi off, and see
+the motors stop.
+
+**If the robot cannot reach Tailscale,** the network behind the field's router may block it, as wired school networks
+can. Open https://controlplane.tailscale.com/key?v=100 on a computer behind that router: a line of text means it is
+let through, a page that never loads means it is blocked. Whoever runs the network can allow it
+([what it needs](https://tailscale.com/kb/1082/firewall-ports)), which gives the least delay. If the field computer is
+also on a Wi-Fi that does let Tailscale through, **and the people who run that Wi-Fi agree**, start `galaxia-relay.exe`
+on the field computer (on an installed Galaxia: `C:\Program Files\Galaxia\versions`, the folder of the newest version),
+wait for READY, and switch the robot on as usual: it finds the relay by itself. Only the robot
+can use the relay, only for Tailscale's servers. Everything then goes by way of those servers, so the robot reacts
+later. Closing the relay's window cuts the driver off too.
+
+On the robot itself the commands are `sudo galaxia-sc remote on [minutes]`, `off` and `status`. The Tailscale program
+runs on the robot, not on a computer beside it, because the robot answers a Driver Station at the address its
+packets come from, and a relay would replace that address with its own.
+
+## Who can reach the robot
+
+| From | Without the list | With the list on |
+|---|---|---|
+| A device on the field network or its Wi-Fi, normal mode | Yes, with a 10.TE.AM.x address | Only if it is on the list |
+| The team's driver station in FMS mode | Yes | Only if it is on the list |
+| Another team's station, or the field devices, in FMS mode | No: another VLAN | No |
+| Somebody at home | Only while `galaxia-sc remote` is on, with your Tailscale account | The same: the list does not cover it |
+| A USB cable to the robot | Yes | Yes: the way back in after a mistake |
+| Galaxia FMS (10.0.100.5) | Yes | Only the battery voltage and ping |
+
+"Reach" means everything on the robot: driving, code deploy, SSH, dashboards and web pages. The devices are known by
+their MAC address. One can be faked by somebody who knows it, so keep the field Wi-Fi's password to your team too.
+
+**In the field app:** Network tab, **Who can reach the robot** (see
+[field-modes.md](../docs/field-modes.md#who-can-reach-the-robot)). It sets the robot up too.
+
+**Without the field app:** double-click `robot-access.cmd` on a computer on the robot's network. Its menu shows the list and the
+devices nearby, adds and removes one, and switches the list on and off. Add the computer you are on first, and every
+driver station you use, with the adapter it uses for the field: a laptop's Wi-Fi and its Ethernet have a MAC address each.
+
+**On the robot:** `galaxia-sc access` shows the list, and `sudo galaxia-sc access nearby`, `add NAME DEVICE`,
+`remove NAME`, `on` and `off` change it. A removed device is cut off at once: do not remove the one that is driving.
+Switching it on is a trial until you type KEEP: if you locked yourself out, it goes off again after a minute.
+
+A phone or tablet may use another MAC address on each Wi-Fi ("Private Wi-Fi Address"). Set it to Fixed for the
+field's Wi-Fi.
 
 ## Battery voltage
 
@@ -353,6 +464,8 @@ five buses are virtual.
     galaxia-sc-setup.exe        downloads the image, prepares it and writes the card (in the release zip; source in cmd/galaxia-sc-setup)
     firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
+    robot-access.cmd, .ps1      chooses which devices can reach the robot, from Windows
+    drive-from-home.cmd, .ps1   lets someone drive the robot from home, from Windows
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc
     sbin/galaxia-sc             check, status, team, apply, voltage, rsl-test, logs

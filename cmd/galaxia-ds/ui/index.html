@@ -9,10 +9,9 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="backdrop"></div>
 <header class="topbar">
   <div class="brand">
-    <div class="logo"><span></span></div>
+    <img class="logo" src="icon.svg" alt="">
     <div>
       <div class="brand-name">Galaxia Driver Station</div>
       <div class="brand-sub" id="sub">Your screen, your field</div>
@@ -22,11 +21,14 @@
 </header>
 
 <main>
+  <div id="versions"></div>
   <div class="notice hidden" id="message"></div>
+  <!-- Everything between this computer and the robot, and the first thing to put right. -->
+  <section class="card ready-card hidden" id="ready" aria-live="polite"></section>
   <div class="grid">
     <!-- The field: its mode, and switching it from here. -->
     <section class="card field-card" id="field-card">
-      <div class="card-label">Field</div>
+      <h3>Field</h3>
       <div class="field-mode" id="field-mode">Looking…</div>
       <div class="muted" id="field-desc"></div>
       <div class="pills" id="field-pills"></div>
@@ -36,14 +38,16 @@
         <div class="muted small" id="progress-step"></div>
       </div>
       <div class="field-buttons" id="field-buttons"></div>
-      <a class="btn ghost" href="/timer" target="_blank" rel="noopener" style="margin-top:8px">Practice timer ↗</a>
+      <div class="let-in small hidden" id="let-in"></div>
+      <a class="btn hidden" id="practice" href="/practice" target="_blank" rel="noopener">Open practice</a>
+      <a class="btn ghost" id="timer" href="/timer" target="_blank" rel="noopener">Practice timer</a>
       <details class="field-address">
-        <summary class="muted small">Field app address</summary>
-        <div class="inline" style="margin-top:8px">
+        <summary class="muted">Field app address</summary>
+        <div class="inline">
           <input id="field-input" placeholder="Found on the network (or 10.0.100.5:8770)">
           <button class="btn" id="field-save">Use</button>
         </div>
-        <div class="inline" style="margin-top:8px">
+        <div class="inline">
           <input id="key-input" type="password" placeholder="Field key, if the field has one">
           <button class="btn" id="key-save">Save</button>
         </div>
@@ -52,23 +56,29 @@
 
     <!-- The stop panel and the station it stops. -->
     <section class="card">
-      <div class="card-label">Station and stops</div>
+      <h3>Station and stops</h3>
       <div class="stations" id="stations"></div>
       <div class="muted small" id="station-port"></div>
       <div class="route" id="route"></div>
       <div class="stop-row">
-        <button class="mini-stop estop" id="test-estop" title="E-stop">E-STOP</button>
-        <button class="mini-stop astop" id="test-astop" title="A-stop">A-STOP</button>
+        <button class="mini-stop estop" id="test-estop" title="E-stop">E-STOP<small></small></button>
+        <button class="mini-stop astop" id="test-astop" title="A-stop">A-STOP<small></small></button>
       </div>
       <div class="muted small">The same two buttons sit on the driver station screen. The Driver Station's own space bar is still the primary E-stop.</div>
     </section>
   </div>
 
+  <!-- This computer's own way to the robot, through Galaxia Join. -->
+  <section class="card reach-card hidden" id="reach" aria-live="polite">
+    <h3>Reach the robot too</h3>
+    <div id="reach-body"></div>
+  </section>
+
   <!-- The screen: which one, and how it is shared. -->
   <section class="card screen-card">
     <div class="screen-head">
       <div>
-        <div class="card-label">Driver station screen</div>
+        <h3>Driver station screen</h3>
         <div class="muted">Click the screen to use. The Driver Station goes along the bottom, Elastic above it, and the stops beside the Driver Station.</div>
       </div>
       <div class="inline">
@@ -83,8 +93,20 @@
     </div>
     <div class="programs" id="programs"></div>
   </section>
+
+  <section class="card" style="margin-top:16px">
+    <h3>Version and updates</h3>
+    <div id="update"></div>
+  </section>
 </main>
 <div class="toast hidden" id="toast"></div>
+<script src="update.js"></script>
 <script src="app.js"></script>
+<script src="ready.js"></script>
+<script src="reach.js"></script>
+<script>
+updateCard.show(document.getElementById("update"));
+updateCard.watch(document.getElementById("versions"), () => document.getElementById("update").scrollIntoView({ behavior: "smooth" }));
+</script>
 </body>
 </html>

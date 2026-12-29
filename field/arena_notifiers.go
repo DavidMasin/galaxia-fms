@@ -29,9 +29,11 @@ type ArenaNotifiers struct {
 	MatchLoadNotifier                  *websocket.Notifier
 	MatchTimeNotifier                  *websocket.Notifier
 	PlaySoundNotifier                  *websocket.Notifier
+	PracticeNotifier                   *websocket.Notifier
 	PracticeQueueNotifier              *websocket.Notifier
 	RealtimeScoreNotifier              *websocket.Notifier
 	ReloadDisplaysNotifier             *websocket.Notifier
+	RobotNotifier                      *websocket.Notifier
 	ScoreChangeNotifier                *websocket.Notifier
 	ScorePostedNotifier                *websocket.Notifier
 	ScoringStatusNotifier              *websocket.Notifier
@@ -48,6 +50,9 @@ type MatchTimeMessage struct {
 	PhaseTimeSec       int
 	PhaseRemainingSec  int
 	TimeoutDurationSec int
+	// RemainingSec is what a clock shows in practice of a part of a match, which ends or lasts otherwise than the phases
+	// of the game say. It is left out in every other match.
+	RemainingSec *int `json:",omitempty"`
 }
 
 // RealtimeScoreMessage is the live score as browsers receive it. State is raw; everything else is computed.
@@ -153,6 +158,7 @@ func (arena *Arena) configureNotifiers() {
 	arena.MatchLoadNotifier = websocket.NewNotifier("matchLoad", arena.GenerateMatchLoadMessage)
 	arena.MatchTimeNotifier = websocket.NewNotifier("matchTime", arena.generateMatchTimeMessage)
 	arena.PlaySoundNotifier = websocket.NewNotifier("playSound", nil)
+	arena.PracticeNotifier = websocket.NewNotifier("practice", arena.generatePracticeMessage)
 	arena.PracticeQueueNotifier = websocket.NewNotifier("practiceQueue", arena.generatePracticeQueueMessage)
 	arena.RealtimeScoreNotifier = websocket.NewNotifier("realtimeScore", arena.generateRealtimeScoreMessage)
 	arena.ReloadDisplaysNotifier = websocket.NewNotifier("reload", nil)
@@ -167,7 +173,8 @@ func (arena *Arena) configureNotifiers() {
 		arena.AllianceSelectionNotifier, arena.AllianceStationDisplayModeNotifier, arena.ArenaStatusNotifier,
 		arena.AudienceDisplayModeNotifier, arena.CountdownNotifier, arena.EventStatusNotifier, arena.GameNotifier,
 		arena.LowerThirdNotifier,
-		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeQueueNotifier, arena.RealtimeScoreNotifier,
+		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeNotifier, arena.PracticeQueueNotifier,
+		arena.RealtimeScoreNotifier,
 		arena.ScorePostedNotifier, arena.ScoringStatusNotifier,
 	} {
 		notifier.SetProducerLocker(arena)
@@ -195,12 +202,19 @@ func (arena *Arena) generateAllianceStationDisplayModeMessage() any {
 
 func (arena *Arena) generateArenaStatusMessage() any {
 	startMatchConditions := arena.getStartMatchConditions()
+	stations := make(map[string]*AllianceStation, len(arena.AllianceStations))
+	for id, station := range arena.AllianceStations {
+		shown := *station
+		shown.Team = withoutWpaKey(station.Team)
+		stations[id] = &shown
+	}
 	return &struct {
 		MatchId          int
 		AllianceStations map[string]*AllianceStation
 		MatchState
 		CanStartMatch         bool
 		StartMatchConditions  []string
+		DiskWarning           string // Empty while there is room for what a match leaves behind.
 		StationChecks         map[string]*StationCheck
 		AccessPointStatus     string
 		SwitchStatus          string
@@ -214,12 +228,15 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		StartGatePressed      bool
 		// Galaxia turns the driver stations away, so its stops reach no robot.
 		DriverStationsInControl bool
+		// The teams of the last test or practice match, which can be put on the field again.
+		SameTeams []int
 	}{
 		arena.CurrentMatch.Id,
-		arena.AllianceStations,
+		stations,
 		arena.MatchState,
 		len(startMatchConditions) == 0,
 		startMatchConditions,
+		arena.DiskWarning,
 		arena.StationChecks(),
 		arena.accessPoint.GetStatus(),
 		arena.networkSwitch.GetStatus(),
@@ -232,7 +249,19 @@ func (arena *Arena) generateArenaStatusMessage() any {
 		arena.EventSettings.StartGateEnabled,
 		arena.StartGatePressed,
 		arena.EventSettings.DriverStationsInControl,
+		arena.SameTeams(),
 	}
+}
+
+// withoutWpaKey copies a team for a message: the displays get it without a login, and nobody needs the key of a
+// team's radio there.
+func withoutWpaKey(team *model.Team) *model.Team {
+	if team == nil {
+		return nil
+	}
+	shown := *team
+	shown.WpaKey = ""
+	return &shown
 }
 
 func (arena *Arena) generateAudienceDisplayModeMessage() any {
@@ -269,7 +298,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 	teams := make(map[string]*model.Team)
 	var allTeamIds []int
 	for station, allianceStation := range arena.AllianceStations {
-		teams[station] = allianceStation.Team
+		teams[station] = withoutWpaKey(allianceStation.Team)
 		if allianceStation.Team != nil {
 			allTeamIds = append(allTeamIds, allianceStation.Team.Id)
 		}
@@ -301,7 +330,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 			if err != nil {
 				log.Printf("Failed to get red off-field team %d while generating match load message: %v", teamId, err)
 			}
-			redOffFieldTeams = append(redOffFieldTeams, team)
+			redOffFieldTeams = append(redOffFieldTeams, withoutWpaKey(team))
 			allTeamIds = append(allTeamIds, teamId)
 		}
 		for _, teamId := range blueOffFieldTeamIds {
@@ -309,7 +338,7 @@ func (arena *Arena) GenerateMatchLoadMessage() any {
 			if err != nil {
 				log.Printf("Failed to get blue off-field team %d while generating match load message: %v", teamId, err)
 			}
-			blueOffFieldTeams = append(blueOffFieldTeams, team)
+			blueOffFieldTeams = append(blueOffFieldTeams, withoutWpaKey(team))
 			allTeamIds = append(allTeamIds, teamId)
 		}
 	}
@@ -378,7 +407,11 @@ func (arena *Arena) generateMatchTimeMessage() any {
 		message.PhaseIndex = arena.PhaseIndex
 		message.PhaseId = phase.ID
 		message.PhaseTimeSec = int(phaseTimeSec)
-		message.PhaseRemainingSec = int(math.Ceil(math.Max(0, phase.Duration-phaseTimeSec)))
+		message.PhaseRemainingSec = int(math.Ceil(arena.phaseRemainingSec()))
+	}
+	if arena.practisesPart() && arena.MatchState <= InMatch {
+		remaining := int(math.Ceil(arena.modeRemainingSec()))
+		message.RemainingSec = &remaining
 	}
 	return message
 }
@@ -611,9 +644,11 @@ func (arena *Arena) generateScoringStatusMessage() any {
 		RefereeScoreReady bool
 		PositionStatuses  map[string]positionStatus
 		LineReferees      positionStatus
+		NumHeadReferees   int // How many head referee's panels are open.
 	}{
 		arena.RefereeScoreReady(),
 		positionStatuses,
 		lineReferees,
+		arena.ScoringPanelRegistry.GetNumPanels(HeadRefereePosition),
 	}
 }

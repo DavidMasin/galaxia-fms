@@ -51,6 +51,14 @@
   opacity: 0;
   top: 130px;
   font-size: 1.4vw;
-  font-family: "FuturaLTBold";
+  font-family: var(--gx-font);
+  font-weight: 700;
   color: #fff;
+}
+
+/* On a phone, to look at rather than to hang on a wall. */
+@media (max-width: 480px) {
+  #overlayCentering {
+    zoom: 0.8;
+  }
 }

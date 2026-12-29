@@ -37,6 +37,7 @@ class Clock:
 def clean(monkeypatch):
     BROKER.reset()
     machine.Pin.pins.clear()
+    machine.Timer.timers.clear()
     machine.resets.clear()
     neopixel.strips.clear()
     clock = Clock()
@@ -58,6 +59,7 @@ async def settle():
 class Harness:
     def __init__(self, clock):
         self.clock = clock
+        self.fms_alive = True
 
     async def start(self, dev, approve=True):
         if approve:
@@ -73,8 +75,13 @@ class Harness:
         done = 0
         while done < ms:
             delta = min(tick, ms - done)
+            second = self.clock.ms // 1000
             self.clock.ms += delta
             done += delta
+            if self.fms_alive and self.clock.ms // 1000 != second:
+                # The FMS speaks every second. Without a time, so that tests choose what the field clock says.
+                BROKER.publish("galaxia/v1/field/clock", "{}")
+                await settle()
             dev.tick()
             await settle()
 
@@ -458,3 +465,275 @@ def test_ids_are_checked():
     dev = galaxia.Device("beam")
     with pytest.raises(ValueError):
         dev.counter("Count")
+
+
+# Without the FMS, and the limits of moving parts
+
+AMBER = (255, 110, 0)
+
+
+def field():
+    """A lamp, a lamp that stays, a motor, a servo and a strip."""
+    dev = galaxia.Device("kit-1", "Kit")
+    dev.digital_out("lamp", 2)
+    dev.digital_out("exit", 3)
+    dev.relay("motor", 4, active_low=True)
+    dev.pwm("servo", 5)
+    dev.led_strip("strip", 6, 2).when_offline({"p": "solid", "c": ["#ff6e00"]})
+    dev.keep_when_offline("exit")
+    dev.moving("motor")
+    dev.holds_place("servo")
+    return dev
+
+
+def channel(dev, channel_id):
+    return dev._find(channel_id, galaxia.Channel, "")
+
+
+def state(dev):
+    pins = machine.Pin.pins
+    return [pins[2].value(), pins[3].value(), 1 - pins[4].value(), channel(dev, "servo")._pwm.duty,
+            neopixel.strips[0].shown[0]]
+
+
+async def command(h, channel_id, payload, retain=False):
+    await h.fms("dev/kit-1/out/" + channel_id, payload, retain=retain)
+
+
+async def all_on(h):
+    await command(h, "lamp", {"v": 1}, retain=True)
+    await command(h, "exit", {"v": 1}, retain=True)
+    await command(h, "motor", {"v": 1, "ttl": 60_000})
+    await command(h, "servo", {"v": 1})
+    await command(h, "strip", {"p": "solid", "c": ["#ff0000"]}, retain=True)
+
+
+def test_manifest_and_status_tell_the_fms_about_the_parts(clock, monkeypatch):
+    async def scenario(h):
+        dev = field()
+        dev.counter("count")
+        dev.job("count", "count")
+        dev.on_limits("motor", max_on_ms=2000, min_off_ms=500)
+        assert not {"kind", "place", "ota"} & set(dev.manifest())
+        dev.kind, dev.place, dev.ota = "all-rounder", "R1", True
+        manifest = dev.manifest()
+        assert (manifest["kind"], manifest["place"], manifest["ota"]) == ("all-rounder", "R1", True)
+        channels = {c["id"]: c for c in manifest["channels"]}
+        assert channels["lamp"] == {"id": "lamp", "dir": "out", "type": "digital"}
+        assert channels["exit"]["offline"] == "keep"
+        assert channels["motor"] == {"id": "motor", "dir": "out", "type": "relay", "moving": True, "max_on_ms": 2000,
+                                     "min_off_ms": 500}
+        assert channels["servo"] == {"id": "servo", "dir": "out", "type": "pwm", "offline": "keep", "moving": True}
+        assert channels["count"]["job"] == "count"
+        for wrong in (lambda: dev.moving("strip"), lambda: dev.on_limits("count", 100), lambda: dev.job("no", "lamp"),
+                      lambda: dev.keep_when_offline("motor"), lambda: dev.only_while("servo", lambda: True)):
+            with pytest.raises(ValueError):
+                wrong()
+        await h.start(dev)
+        status = h.sent(dev, "status")[-1]
+        assert status["reset"] == "power" and not {"batt", "update"} & set(status)
+        dev.battery(81.6)
+        dev.update_status("37%")
+        await h.step(dev, 5)
+        status = h.sent(dev, "status")[-1]
+        assert (status["batt"], status["update"]) == (82, "37%")
+
+    run(clock, scenario)
+    monkeypatch.setattr(machine, "cause", machine.WDT_RESET)
+    assert galaxia._reset_reason() == "watchdog"
+    monkeypatch.setattr(sys, "platform", "rp2")  # where a reboot is made with the watchdog too
+    assert galaxia._reset_reason() is None
+
+
+def test_a_lost_connection(clock):
+    async def scenario(h):
+        dev = field()
+        assert state(dev)[4] == AMBER  # also before the first connection
+        await h.start(dev)
+        await all_on(h)
+        await h.step(dev, 2000)
+        assert state(dev) == [1, 1, 1, 65535, RED]
+        BROKER.reachable = False
+        BROKER.drop(BROKER.clients[0])
+        await settle()
+        assert state(dev) == [1, 1, 0, 65535, RED]  # what moves stops at once
+        await h.step(dev, 995)
+        assert state(dev)[0] == 1 and dev.fms_heard
+        await h.step(dev, 5)
+        assert not dev.fms_heard
+        assert state(dev) == [0, 1, 0, 65535, AMBER]
+        # On the new connection the FMS sends its retained outputs again, all but the strip's and the exit's.
+        BROKER.retained.pop("galaxia/v1/dev/kit-1/out/strip")
+        BROKER.retained.pop("galaxia/v1/dev/kit-1/out/exit")
+        BROKER.reachable = True
+        await settle()
+        await h.step(dev, 1490)
+        assert state(dev) == [1, 1, 0, 65535, AMBER]
+        await h.step(dev, 20)
+        assert state(dev) == [1, 0, 0, 65535, BLACK]
+
+    run(clock, scenario)
+
+
+def test_a_silent_fms(clock):
+    async def scenario(h):
+        dev = field()
+        played = []
+        dev.sound("buzzer", on_play=played.append)
+        await h.start(dev)
+        await all_on(h)
+        await command(h, "buzzer", {"play": "horn"})
+        await h.step(dev, 2000)
+        await h.fms("field/clock", "{}")
+        h.fms_alive = False
+        await h.step(dev, 2500)
+        assert state(dev) == [1, 1, 1, 65535, RED]
+        await h.step(dev, 5)
+        assert state(dev) == [0, 1, 0, 65535, AMBER]
+        # Heard again on the same connection: lamps get their last command back, what moves waits for a new one.
+        await h.fms("field/clock", "{}")
+        await h.step(dev, 5)
+        assert state(dev) == [1, 1, 0, 65535, RED]
+        assert played == ["horn"]
+        await command(h, "motor", {"v": 1, "ttl": 1000})
+        assert state(dev)[2] == 1
+        # Silent for longer: the connection is made again.
+        assert BROKER.connects == 1
+        await h.step(dev, 7990)
+        assert BROKER.connects == 1
+        await h.step(dev, 30)
+        assert BROKER.connects == 2 and dev.connected
+
+    run(clock, scenario)
+
+
+def test_a_pending_device_has_no_fms(clock):
+    async def scenario(h):
+        dev = field()
+        await h.start(dev, approve=False)
+        await h.step(dev, 5000)
+        assert not dev.fms_heard and state(dev)[4] == AMBER
+        BROKER.approve("kit-1")
+        await h.step(dev, 10)
+        assert dev.fms_heard
+        await all_on(h)
+        BROKER.approved.discard("kit-1")
+        BROKER.drop(BROKER.clients[0])
+        await h.step(dev, 10)
+        assert state(dev) == [0, 1, 0, 65535, AMBER]
+
+    run(clock, scenario)
+
+
+def test_a_moving_part_stops_when_its_command_is_not_repeated(clock):
+    async def scenario(h):
+        dev = field()
+        dev.on_limits("lamp", max_on_ms=300, min_off_ms=200)
+        await h.start(dev)
+        for _ in range(6):
+            await command(h, "motor", {"v": 1, "ttl": 1000})
+            await h.step(dev, 250)
+        await h.step(dev, 745)
+        assert state(dev)[2] == 1
+        await h.step(dev, 5)
+        assert state(dev)[2] == 0
+
+        await command(h, "lamp", {"v": 1})
+        await h.step(dev, 200)
+        await command(h, "lamp", {"v": 1})  # repeating the command does not buy more time
+        await h.step(dev, 95)
+        assert state(dev)[0] == 1
+        await h.step(dev, 5)
+        assert state(dev)[0] == 0
+        await h.step(dev, 500)
+        await command(h, "lamp", {"v": 1})
+        assert state(dev)[0] == 0  # it has to be switched off once first
+        await command(h, "lamp", {"v": 0})
+        await command(h, "lamp", {"v": 1})
+        assert state(dev)[0] == 1
+        await command(h, "lamp", {"v": 0})
+        await h.step(dev, 100)
+        await command(h, "lamp", {"v": 1})
+        assert state(dev)[0] == 0  # still resting
+
+    run(clock, scenario)
+
+
+def test_a_repeat_after_a_silence_starts_nothing(clock):
+    async def scenario(h):
+        dev = field()
+        await h.start(dev)
+
+        async def ask(since):
+            await command(h, "motor", {"v": 1, "ttl": 1000, "since": since})
+            await h.step(dev, 5)
+
+        await ask(1794510000001)
+        assert state(dev)[2] == 1
+        await h.step(dev, 1500)
+        assert state(dev)[2] == 0
+        await ask(1794510000001)
+        assert state(dev)[2] == 0
+        # The FMS is told, so that it stops asking.
+        assert h.sent(dev, "status")[-1]["stopped"] == {"motor": 1794510000001}
+        await ask(1794510000002)
+        assert state(dev)[2] == 1
+
+    run(clock, scenario)
+
+
+def test_the_timer_holds_the_limits_while_the_program_is_busy(clock):
+    async def scenario(h):
+        dev = field()
+        closed = [True]
+        dev.digital_out("fan", 7)
+        dev.only_while("fan", lambda: closed[0])
+        await h.start(dev)
+        [timer] = machine.Timer.timers
+        await command(h, "motor", {"v": 1, "ttl": 1000})
+        await command(h, "fan", {"v": 1})
+        clock.ms += 990  # nothing else runs: the program is busy
+        timer.fire()
+        assert state(dev)[2] == 1 and machine.Pin.pins[7].value() == 1
+        clock.ms += 10
+        closed[0] = False
+        timer.fire()
+        closed[0] = True
+        assert state(dev)[2] == 0 and machine.Pin.pins[7].value() == 0
+        # A command that is handled before tick() ran counts as a new one.
+        await command(h, "motor", {"v": 1, "ttl": 1000})
+        assert state(dev)[2] == 1
+        dev.tick()
+        assert state(dev)[2] == 1
+        assert channel(dev, "fan").value is False and machine.Pin.pins[7].value() == 0
+        await command(h, "fan", {"v": 1})
+        assert machine.Pin.pins[7].value() == 1
+
+    run(clock, scenario)
+    machine.Timer.timers.clear()
+
+    async def nothing_to_guard(h):
+        dev = galaxia.Device("lamp-1")
+        dev.digital_out("lamp", 2)
+        await h.start(dev)
+        assert machine.Timer.timers == []
+
+    run(clock, nothing_to_guard)
+
+
+def test_safety_pin_with_a_second_contact(clock):
+    async def scenario(h):
+        dev = galaxia.Device("estop-box-red")
+        stop = dev.safety_stop("stop", 15, open_pin=14)
+        machine.Pin.pins[15].drive(0)
+        await h.start(dev)
+        await h.step(dev, 60)
+        assert stop.safe
+        machine.Pin.pins[14].drive(0)  # both closed: a stuck contact or a short circuit
+        await h.step(dev, 5)
+        assert not stop.safe
+        machine.Pin.pins[14].drive(1)
+        await h.step(dev, 60)
+        assert stop.safe
+
+    run(clock, scenario)

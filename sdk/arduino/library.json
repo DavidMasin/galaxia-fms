@@ -1,6 +1,6 @@
 {
   "name": "Galaxia",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connect sensors, buttons, lights and LED strips on an ESP32 to Galaxia FMS, a field management system for FRC practice fields.",
   "keywords": "frc, fms, field, mqtt, sensor, led, neopixel, robotics",
   "repository": {

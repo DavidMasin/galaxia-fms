@@ -50,7 +50,8 @@ func (arena *Arena) StationChecks() map[string]*StationCheck {
 
 func (arena *Arena) stationCheck(stationId string) *StationCheck {
 	station := arena.AllianceStations[stationId]
-	check := &StationCheck{Light: "off"}
+	// The list is never null, as programs that read it go through it.
+	check := &StationCheck{Light: "off", Items: []StationCheckItem{}}
 	if station.Bypass || station.Team == nil {
 		return check
 	}
@@ -139,7 +140,7 @@ func linked(ok bool) string {
 
 // preMatchCheckConditions are the start conditions the check adds when it is required: one per failing station.
 func (arena *Arena) preMatchCheckConditions() []string {
-	if !arena.EventSettings.PreMatchCheckRequired {
+	if !arena.EventSettings.PreMatchCheckRequired || arena.practiceWithoutRobots() {
 		return nil
 	}
 	var conditions []string

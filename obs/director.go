@@ -16,6 +16,7 @@ import (
 const (
 	requestTimeout = 5 * time.Second
 	dialTimeout    = 5 * time.Second
+	readyTimeout   = 5 * time.Second
 	maxRetry       = 30 * time.Second
 	logLength      = 30
 	busBuffer      = 256
@@ -71,6 +72,7 @@ type Status struct {
 
 type command struct {
 	name  string
+	call  func() error // Carried out instead of a named command.
 	reply chan error
 }
 
@@ -83,6 +85,7 @@ type Director struct {
 	commands        chan command
 	stop            chan struct{}
 	stopped         chan struct{}
+	onEvent         func(Event)
 
 	lock            sync.Mutex
 	pendingSettings *Settings
@@ -146,8 +149,29 @@ func (director *Director) Status() Status {
 	return status
 }
 
+// OnEvent has every event from OBS handed to handle too. It must be called before Start; handle must not block, and
+// must not call back into the Director.
+func (director *Director) OnEvent(handle func(Event)) {
+	director.onEvent = handle
+}
+
 // Command carries out one of the page's commands and waits for OBS to answer.
 func (director *Director) Command(ctx context.Context, name string) error {
+	return director.hand(ctx, command{name: name})
+}
+
+// Call sends OBS a request of the caller's own, and puts the answer in into unless that is nil.
+func (director *Director) Call(ctx context.Context, requestType string, data any, into any) error {
+	// The answer may come after the caller has given up, so it must not be written where the caller reads.
+	var answer json.RawMessage
+	err := director.hand(ctx, command{call: func() error { return director.request(requestType, data, &answer) }})
+	if err != nil || into == nil || len(answer) == 0 {
+		return err
+	}
+	return json.Unmarshal(answer, into)
+}
+
+func (director *Director) hand(ctx context.Context, order command) error {
 	director.lock.Lock()
 	running := director.running
 	director.lock.Unlock()
@@ -155,8 +179,9 @@ func (director *Director) Command(ctx context.Context, name string) error {
 		return errors.New("the OBS connection is not running")
 	}
 	reply := make(chan error, 1)
+	order.reply = reply
 	select {
-	case director.commands <- command{name: name, reply: reply}:
+	case director.commands <- order:
 	case <-ctx.Done():
 		return errors.New("the OBS connection is busy; try again")
 	}
@@ -219,10 +244,17 @@ func (director *Director) run(subscription *bus.Subscription) {
 				director.setScene(director.settings.ResultsScene)
 			}
 		case command := <-director.commands:
-			command.reply <- director.onCommand(command.name)
+			if command.call != nil {
+				command.reply <- command.call()
+			} else {
+				command.reply <- director.onCommand(command.name)
+			}
 		case event, ok := <-obsEvents:
 			if ok {
 				director.onObsEvent(event)
+				if director.onEvent != nil {
+					director.onEvent(event)
+				}
 			}
 		case <-obsDone:
 			err := director.client.Err()
@@ -305,10 +337,33 @@ func (director *Director) connect() {
 		return
 	}
 	director.client = client
+	if err = director.waitUntilReady(); err != nil {
+		client.Close()
+		director.client = nil
+		director.failed(err)
+		return
+	}
 	director.retry = 0
 	director.update(func(status *Status) { status.Connected, status.Problem = true, "" })
 	director.refresh()
 	director.logf(false, "Connected to OBS %s.", director.Status().ObsVersion)
+}
+
+// notReady is OBS's code for a request that came while it starts or changes its scene collection.
+const notReady = 207
+
+// waitUntilReady waits for an OBS that is still starting. It takes connections before that and refuses every request,
+// so what is read then would stay empty.
+func (director *Director) waitUntilReady() error {
+	for end := time.Now().Add(readyTimeout); ; time.Sleep(50 * time.Millisecond) {
+		var refused *RequestError
+		if err := director.request("GetVersion", nil, nil); !errors.As(err, &refused) || refused.Code != notReady {
+			return err
+		}
+		if time.Now().After(end) {
+			return errors.New("OBS is still starting")
+		}
+	}
 }
 
 // failed records why there is no connection and tries again later, waiting longer each time up to maxRetry.
@@ -419,7 +474,11 @@ func (director *Director) onObsEvent(event Event) {
 		json.Unmarshal(event.Data, &data)
 		switch data.OutputState {
 		case "OBS_WEBSOCKET_OUTPUT_STARTED":
-			director.update(func(status *Status) { status.Recording = true })
+			// Before the end of a recording that has been stopped here, this can only be that one's own beginning,
+			// heard late.
+			if !director.stopping {
+				director.update(func(status *Status) { status.Recording = true })
+			}
 		case "OBS_WEBSOCKET_OUTPUT_STOPPED":
 			if director.stopping {
 				// The stop the FMS asked for, which it has dealt with already; a recording it started since must
@@ -461,6 +520,10 @@ func (director *Director) onObsEvent(event Event) {
 		}
 		json.Unmarshal(event.Data, &data)
 		director.update(func(status *Status) { status.Scene = data.SceneName })
+	case "CurrentSceneCollectionChanged":
+		// OBS does not say which scene of the other collection is on air.
+		scene, scenes := director.currentScene(), director.sceneList()
+		director.update(func(status *Status) { status.Scene, status.Scenes = scene, scenes })
 	case "SceneCreated", "SceneRemoved", "SceneNameChanged", "SceneListChanged":
 		scenes := director.sceneList()
 		director.update(func(status *Status) { status.Scenes = scenes })
@@ -569,6 +632,9 @@ func (director *Director) startMatchRecording(match string) {
 		time.Sleep(500 * time.Millisecond)
 		err = director.request("StartRecord", nil, nil)
 	}
+	if err == nil {
+		director.waitForRecording()
+	}
 	if original.ParameterValue != nil {
 		director.request("SetProfileParameter", map[string]any{
 			"parameterCategory": category, "parameterName": parameter, "parameterValue": *original.ParameterValue,
@@ -581,6 +647,20 @@ func (director *Director) startMatchRecording(match string) {
 	director.recordOwned = true
 	director.update(func(status *Status) { status.Recording, status.RecordingMatch = true, match })
 	director.logf(false, "Recording %s.", MatchLabel(match))
+}
+
+// waitForRecording waits until OBS is really recording. OBS answers StartRecord before it has read the file name format,
+// so putting the person's own format back at once would name the match's file with that one.
+func (director *Director) waitForRecording() {
+	for range 30 {
+		var record struct {
+			OutputActive bool `json:"outputActive"`
+		}
+		if director.request("GetRecordStatus", nil, &record) != nil || record.OutputActive {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func isOutputRunning(err error) bool {

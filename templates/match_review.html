@@ -28,53 +28,58 @@ UI for listing matches and their results.
   <div class="tab-content">
     {{range $type, $matches := .MatchesByType}}
     <div class="tab-pane {{if eq $.CurrentMatchType $type }} active{{end}}" id="{{$type}}">
-      <table class="table table-striped table-hover ">
-        <thead>
-          <tr>
-            <th>Match</th>
-            <th>Time</th>
-            {{range $alliance := gameAlliances}}
-            <th class="text-center">{{$alliance.Name | html}} Alliance</th>
-            {{end}}
-            {{range $alliance := gameAlliances}}
-            <th class="text-center">{{$alliance.Name | html}} Score</th>
-            {{end}}
-            <th class="text-center">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range $m := $matches}}
-          <tr>
-            <td class="bg-{{$m.ColorClass}}">{{$m.ShortName}}</td>
-            <td class="bg-{{$m.ColorClass}}">{{$m.Time}}</td>
-            {{range $side := $m.Sides}}
-            <td class="bg-{{$m.ColorClass}} text-center {{$side.Slot}}-text">
-              {{range $i, $team := $side.Teams}}{{if $i}}, {{end}}{{$team}}{{end}}
-            </td>
-            {{end}}
-            {{range $side := $m.Sides}}
-            <td class="bg-{{$m.ColorClass}} text-center {{$side.Slot}}-text">
-              {{if $m.IsComplete}}
-              {{$side.Score}}
-              {{if and (ne $type playoffMatch) $side.RankingPoints}}
-              {{template "rankingPoints" $side}}
+      <div class="table-responsive">
+        <table class="table table-striped table-hover ">
+          <thead>
+            <tr>
+              <th>Match</th>
+              <th>Time</th>
+              {{range $alliance := gameAlliances}}
+              <th class="text-center">{{$alliance.Name | html}} Alliance</th>
               {{end}}
+              {{range $alliance := gameAlliances}}
+              <th class="text-center">{{$alliance.Name | html}} Score</th>
               {{end}}
-            </td>
+              <th class="text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range $m := $matches}}
+            <tr>
+              <td class="bg-{{$m.ColorClass}}">{{$m.ShortName}}</td>
+              <td class="bg-{{$m.ColorClass}}">{{$m.Time}}</td>
+              {{range $side := $m.Sides}}
+              <td class="bg-{{$m.ColorClass}} text-center {{$side.Slot}}-text">
+                {{range $i, $team := $side.Teams}}{{if $i}}, {{end}}{{$team}}{{end}}
+              </td>
+              {{end}}
+              {{range $side := $m.Sides}}
+              <td class="bg-{{$m.ColorClass}} text-center {{$side.Slot}}-text">
+                {{if $m.IsComplete}}
+                {{$side.Score}}
+                {{if and (ne $type playoffMatch) $side.RankingPoints}}
+                {{template "rankingPoints" $side}}
+                {{end}}
+                {{end}}
+              </td>
+              {{end}}
+              <td class="bg-{{$m.ColorClass}} text-center nowrap">
+                <a href="/cameras?match={{$m.Id}}" class="btn btn-secondary btn-sm d-none"
+                  data-cameras-match="{{$m.Id}}"><i class="bi bi-camera-video"></i> Video</a>
+                <a href="/match_review/{{$m.Id}}/edit"><b class="btn btn-secondary btn-sm">Edit</b></a>
+              </td>
+            </tr>
             {{end}}
-            <td class="bg-{{$m.ColorClass}} text-center nowrap">
-              <a href="/match_review/{{$m.Id}}/edit"><b class="btn btn-primary btn-sm">Edit</b></a>
-            </td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
     {{end}}
   </div>
 </div>
 {{end}}
 {{define "script"}}
+<script src="/static/js/cameras.js"></script>
 {{end}}
 {{define "rankingPoints"}}
 <span class="match-review-rps nowrap"

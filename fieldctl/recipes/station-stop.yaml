@@ -1,12 +1,13 @@
 # A wired or wireless stop button for one station. Never the only stop: the driver station's own stays primary.
 title: Station stop button
 icon: "🛑"
-description: An E-stop or A-stop button for one driver station. Use a normally-closed safety channel if you can.
+description: An E-stop or A-stop button for one driver station. The button must be normally closed, on a safety channel of its device. A broken wire then stops the robot too.
 needs:
   - id: button
     kind: device_channel
     label: Stop button
     types: [digital]
+    safety: true
   - id: station
     kind: station
     label: Station

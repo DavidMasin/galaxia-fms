@@ -70,12 +70,15 @@ Built and checked with the `espressif32@8.0.0` PlatformIO platform (Arduino-ESP3
 | `GalaxiaDevice dev(id, name, firmware)` | `id`: lowercase letters, digits and dashes, at most 40, not `plc` or `inline`. `name` and `firmware` (default `"1.0.0"`) show on the Devices page. |
 | `dev.wifi(ssid, password)` | Use the ESP32's Wi-Fi (power saving off, automatic reconnection). |
 | `dev.ethernet(client, localIpFunction)` | Use any Arduino `Client`: a W5500 `EthernetClient` or a `NetworkClient` over the ESP32's own Ethernet. See [examples/EthernetW5500](examples/EthernetW5500) and [examples/EthernetESP32](examples/EthernetESP32). |
+| `dev.usb(Serial)`, then `dev.connect()` | Use the USB cable to the FMS computer instead of a network. With `dev.usb(port, false)` the sketch reads the port and passes each line on with `dev.usbLine(line, length)`. |
 | `dev.connect(host, token, port = 1883)` | Where the FMS is. Call in `setup()`; the connection itself is made by `loop()`. |
 | `dev.loop()` | Call on every pass of `loop()`. Avoid `delay()` in the sketch: it holds up the heartbeat and the outputs. |
 | `dev.disconnect()` | Status offline, then close. |
 | `dev.connected()`, `dev.approved()` | Connected to the broker; output subscriptions accepted (the device is approved). |
+| `dev.fmsHeard()` | The FMS is really heard, and not only the connection still open. |
+| `dev.server(host, port = 1883)` | Go to another address at the next attempt. |
 | `dev.refusal()` | Why the FMS refused the last attempt: 2 (id invalid or reserved), 4 (wrong token), 5 (blocked), or 0. The reason is also logged, and the attempt repeated every 30 s. |
-| `dev.field()` | The last `field/state`: `valid`, `state`, `phase`, `phaseRemaining`, `matchRemaining`, `phaseRemainingNow()` (counted down locally while running), `score("red")`. |
+| `dev.field()` | The last `field/state`: `valid`, `state`, `phase`, `phaseRemaining`, `matchRemaining`, `phaseRemainingNow()` (counted down locally while running), `score("red")`, and `t0`, when the match starts, while it is counted down to. |
 | `dev.onFieldState(fn)` | `fn(const FieldState&)` on each `field/state`. |
 | `dev.fieldTimeMs()`, `dev.clockSynced()` | FMS time (UTC ms) from `field/clock`, 0 before the first message. |
 | `dev.onCommand(fn)` | `fn(const char* action, JsonObjectConst command)` for commands other than identify and reboot. |
@@ -94,7 +97,7 @@ Built and checked with the `espressif32@8.0.0` PlatformIO platform (Arduino-ESP3
 | `Analog a = dev.analog(id)`; `a.set(double)`; `a.deadband(x).minInterval(ms).unit("kg").range(0, 40)` | A number; scaling belongs in the binding. |
 | `Encoder e = dev.encoder(id)`; `e.set(int32_t)` | A signed position. |
 | `Text t = dev.text(id)`; `t.set("04a1b2c3")` | A string, each time. |
-| `SafetyStop s = dev.safetyStop(id, pin = -1, mode = INPUT_PULLUP)`; `s.safe()`; `s.set(bool)` without a pin | A normally-closed stop with a heartbeat every 200 ms. |
+| `SafetyStop s = dev.safetyStop(id, pin = -1, mode = INPUT_PULLUP)`; `s.safe()`; `s.set(bool)` without a pin; `s.alsoOpen(pin)` | A normally-closed stop with a heartbeat every 200 ms. `alsoOpen` takes the button's second, normally open contact: both closed at once is a stop too. |
 
 Every factory takes an optional `name` as its last argument, shown in the FMS binding editors.
 
@@ -108,6 +111,33 @@ Every factory takes an optional `name` as its last argument, shown in the FMS bi
 | `LedStrip s = dev.ledStrip(id, pin, pixels, type = NEO_GRB + NEO_KHZ800)`; `s.limit(0.5)`; `s.pixels()` | Every pattern of docs/devices.md, segments, brightness and `at`, drawn by the library from the field clock, exactly as the Lighting page previews them. `limit` caps the brightness for small power supplies. |
 | `Display d = dev.display(id, [](const char* text) {...})`; `d.text()`, `d.number()`, `d.isNumber()`, `d.changed()` | `{"text":"1:32"}` or `{"v":92}` |
 | `dev.sound(id, [](const char* name) {...})` | `{"play":"buzzer"}` |
+
+### Without the FMS
+
+Outputs go off when the FMS is gone; the times and rules are in [sdk/README.md](../README.md#without-the-fms). These
+calls change that for one channel, by its id. Call them after creating the channel and before `connect()`.
+
+| Call | |
+|------|---|
+| `dev.moving(id)` | A digital, relay or PWM output that moves something: off at once when the connection is lost, off when the FMS stops repeating its command, and off after a restart. |
+| `dev.holdsPlace(id)` | A part that is told a position, such as a servo: without the FMS it stays where it is. |
+| `dev.onLimits(id, maxOnMs, minOffMs = 0)` | The longest time on, after which the FMS has to switch it off once, and the shortest rest. For a horn, or a solenoid that burns. |
+| `dev.onlyWhile(id, fn)` | A digital or relay output that is on only while `fn()` returns true, such as "the gate is not fully open". It is called from a timer too: only read pins or variables in it. |
+| `dev.keepWhenOffline(id)` | A lamp that keeps its last command. Not for moving or limited parts. |
+| `strip.whenOffline(look)` | What a strip shows without the FMS (a `galaxia::StripCommand`), also before the first connection. |
+
+A timer checks these limits every 10 ms, so they hold even when the sketch hangs.
+
+### What the FMS is told
+
+All optional; the fields are in [docs/devices.md](../../docs/devices.md).
+
+| Call | |
+|------|---|
+| `dev.kind("goal-counter")`, `dev.place("R1")` | What the device is, and where it stands: `R1` to `B3`, `red`, `blue` or `field`. |
+| `dev.job(id, "count")` | What a channel is for; the FMS suggests it when the device is added. |
+| `dev.battery(percent)` | What is left of a battery; -1 for none. |
+| `dev.ota(true)`, `dev.updateStatus("37%")` | Only if the sketch installs updates itself: the `update` command then comes to `onCommand`. |
 
 ### Limits
 
@@ -130,7 +160,7 @@ manifest and each message), `GALAXIA_QUEUE` (8 waiting `at` commands per output)
 ## Tests
 
 `test/native/` checks the parts that need no board (rendering against the shared cases, JSON reading, the
-schedule, the clock estimate) with any C++17 compiler:
+schedule, the clock estimate, the time limits of outputs) with any C++17 compiler:
 
 ```sh
 python sdk/arduino/test/native/run_native_tests.py --arduinojson <path to ArduinoJson/src>

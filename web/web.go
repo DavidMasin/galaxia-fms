@@ -6,23 +6,29 @@
 package web
 
 import (
+	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"log"
+	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"text/template"
-	"time"
 )
 
 const (
 	sessionTokenCookie = "session_token"
+	// The cookie of a login over HTTPS has a name of its own: browsers do not let plain HTTP replace a secure cookie, so
+	// with one name a later login over HTTP would be lost without a word.
+	secureSessionTokenCookie = "session_token_secure"
 )
 
 type Web struct {
@@ -30,17 +36,40 @@ type Web struct {
 	templateHelpers template.FuncMap
 	// Access by address, set by the field app; see address_access.go.
 	access addressAccess
+	// What the cameras' computers report; see cameras.go.
+	cameras cameraReports
 	// Set when the game selection was changed while a match was on the field. The settings are reloaded, which
 	// is what takes the selection into use, once that match has been reset.
 	gameChangePending atomic.Bool
+	// The patterns of all routes.
+	pages []string
 	// Slows password guessing on the login page.
 	logins loginThrottle
+	// Websockets and streams that stay open, to close when their sender's access changes; see accounts.go.
+	connections openConnections
+	// Lets a phone make the first account; shown on the field's own computer only.
+	setupCode string
+	// One-time addresses that open a page signed in, by their ticket; see api_auth.go. Guarded by the arena's lock.
+	webTickets map[string]webTicket
+	// What the phones that joined the practice queue leave it with, by entry. Guarded by the arena's lock.
+	queueLeaveKeys map[int]string
 	// Set while a match is being committed or the next one loaded; see beginMatchFlow. Guarded by the arena's lock.
 	matchFlowBusy bool
+	// What the field proves itself with over HTTPS, set before the server starts; see https.go. Nil without HTTPS.
+	certificate *tls.Certificate
+	// Teams whose names are still to be fetched; see team_info.go.
+	teamInfo teamInfoFetcher
+	// The computers that ask to work on the robot; see api_computers.go.
+	waitingComputers waitingComputers
 }
 
 func NewWeb(arena *field.Arena) *Web {
-	web := &Web{arena: arena}
+	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
+	arena.AskFieldAppTeam = askFieldAppTeam
+	var err error
+	if web.setupCode, err = model.NewCode(); err != nil {
+		log.Fatalf("Failed to make a setup code: %v", err)
+	}
 
 	// Helper functions that can be used inside templates.
 	web.templateHelpers = template.FuncMap{
@@ -73,6 +102,9 @@ func NewWeb(arena *field.Arena) *Web {
 		"multiply": func(a, b int) int {
 			return a * b
 		},
+		"list": func(values ...string) []string {
+			return values
+		},
 		"seq": func(count int) []int {
 			seq := make([]int, count)
 			for i := 0; i < count; i++ {
@@ -87,10 +119,17 @@ func NewWeb(arena *field.Arena) *Web {
 		"formatNumber": formatNumber,
 		// The scoring panel positions of the active game, for the navigation bar.
 		"scoringPanels": arena.ScoringPanels,
+		// What the field is used for (see api_practice.go), which decides what the menu and the home page show first.
+		"fieldUse": web.fieldUse,
+		// Whether this build of Galaxia has the page, such as "/robot".
+		"hasPage": func(path string) bool {
+			return slices.Contains(web.pages, "GET "+path)
+		},
 		// The alliances of the active game, whose colours every page takes its two sides from.
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
 		},
+		"diskWarning": func() string { return arena.DiskWarning },
 		// The name of the form input holding the event's override of a game parameter.
 		"gameParamInputName": gameParamInputName,
 
@@ -113,15 +152,26 @@ func NewWeb(arena *field.Arena) *Web {
 
 // Starts the webserver and blocks, waiting on requests. Does not return until the application exits.
 func (web *Web) ServeWebInterface(port int) {
-	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(http.Dir("static/")))))
+	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(staticFiles()))))
 	http.Handle("/", web.newHandler())
-	log.Printf("Serving HTTP requests on port %d", port)
+	if err := web.loadCertificate(); err != nil {
+		// The pages and field devices work without it; only the app cannot sign in.
+		log.Printf("No HTTPS, so the app cannot sign in: %v", err)
+	}
+	web.renewFieldAppToken()
+	go web.watchEnds(context.Background())
+	go web.announceField(context.Background(), port)
+	web.arena.Do(web.fetchMissingTeamInfo)
 
 	// Start Server
 	// A field management system without its web interface cannot be operated, so failing to serve it is fatal.
-	// A client that sends its request's headers slowly, or never, does not hold a connection for good.
-	server := &http.Server{Addr: fmt.Sprintf(":%d", port), ReadHeaderTimeout: 10 * time.Second}
-	if err := server.ListenAndServe(); err != nil {
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		log.Fatalf("HTTP server error: %v", err)
+	}
+	log.Printf("Serving HTTP and HTTPS requests on port %d", port)
+	go web.announceField(context.Background(), port)
+	if err = web.serve(listener, http.DefaultServeMux); err != nil {
 		log.Fatalf("HTTP server error: %v", err)
 	}
 }
@@ -134,19 +184,17 @@ func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusNotFound, "there is no "+r.URL.Path+" in Galaxia's API (see /api/v1/openapi.yaml)")
 		return
 	}
-	template, err := web.parseFiles("templates/index.html", "templates/base.html")
-	if err != nil {
-		handleWebErr(w, err)
-		return
-	}
 	data := struct {
-		*model.EventSettings
-	}{web.arena.EventSettings}
-	err = template.ExecuteTemplate(w, "base", data)
-	if err != nil {
-		handleWebErr(w, err)
-		return
+		practicePage
+		NoAccounts bool
+		Guide      *setupGuide // What is left to set up, for those who can do it; nil if there is nothing.
+		MayChoose  bool        // What the field is used for.
+		Chosen     bool
+	}{
+		web.practicePageData(r), !web.hasLogin(), web.setupGuideForHome(r), web.requestMay(r, model.PermSettings),
+		web.arena.EventSettings.FieldUse != "",
 	}
+	web.renderPage(w, "templates/index.html", data, "templates/practice_panel.html")
 }
 
 // Adds a "Cache-Control: no-cache" header to the given handler to force browser validation of last modified time.
@@ -161,7 +209,7 @@ func addNoCacheHeader(handler http.Handler) http.Handler {
 
 // Sets up the mapping between URLs and handlers.
 func (web *Web) newHandler() http.Handler {
-	return web.addressGuard(web.newRoutes())
+	return web.hostGuard(web.addressGuard(crossSiteGuard(web.newRoutes())))
 }
 
 // newRoutes registers every route of the server.
@@ -221,9 +269,11 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /displays/webpage/websocket", web.webpageDisplayWebsocketHandler)
 	mux.HandleFunc("GET /displays/youtube", web.youtubeDisplayHandler)
 	mux.HandleFunc("GET /displays/youtube/websocket", web.youtubeDisplayWebsocketHandler)
+	mux.HandleFunc("GET /handbook", web.handbookHandler)
+	mux.HandleFunc("GET /handbook/images/{name}", web.handbookImageHandler)
 	mux.HandleFunc("GET /login", web.loginHandler)
 	mux.HandleFunc("POST /login", web.loginPostHandler)
-	mux.HandleFunc("GET /logout", web.logoutHandler)
+	mux.HandleFunc("POST /logout", web.logoutHandler)
 	mux.HandleFunc("GET /match_play", web.matchPlayHandler)
 	mux.HandleFunc("GET /match_play/match_load", web.matchPlayMatchLoadHandler)
 	mux.HandleFunc("GET /match_play/websocket", web.matchPlayWebsocketHandler)
@@ -243,6 +293,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /practice/queue", web.practiceQueueGetHandler)
 	mux.HandleFunc("POST /practice/queue/add", web.practiceQueueAddPostHandler)
 	mux.HandleFunc("POST /practice/queue/make_match", web.practiceQueueMakeMatchPostHandler)
+	mux.HandleFunc("POST /practice/queue/options", web.practiceQueueOptionsPostHandler)
 	mux.HandleFunc("POST /practice/queue/{id}/{action}", web.practiceQueueEntryPostHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}", web.scoringPanelHandler)
 	mux.HandleFunc("GET /panels/scoring/{position}/manifest", web.scoringPanelManifestHandler)
@@ -268,6 +319,7 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /reports/pdf/teams", web.teamsPdfReportHandler)
 	mux.HandleFunc("GET /queue", web.queueJoinPageHandler)
 	mux.HandleFunc("POST /queue/join", web.queueJoinPostHandler)
+	mux.HandleFunc("POST /queue/leave", web.queueLeavePostHandler)
 	mux.HandleFunc("GET /queue/state", web.queueStateHandler)
 	mux.HandleFunc("GET /queue/websocket", web.queueWebsocketHandler)
 	mux.HandleFunc("GET /setup/awards", web.awardsGetHandler)
@@ -292,11 +344,11 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("POST /setup/schedule/save", web.scheduleSavePostHandler)
 	mux.HandleFunc("GET /setup/settings", web.settingsGetHandler)
 	mux.HandleFunc("POST /setup/settings", web.settingsPostHandler)
-	mux.HandleFunc("GET /setup/settings/publish_alliances", web.settingsPublishAlliancesHandler)
-	mux.HandleFunc("GET /setup/settings/publish_awards", web.settingsPublishAwardsHandler)
-	mux.HandleFunc("GET /setup/settings/publish_matches", web.settingsPublishMatchesHandler)
-	mux.HandleFunc("GET /setup/settings/publish_rankings", web.settingsPublishRankingsHandler)
-	mux.HandleFunc("GET /setup/settings/publish_teams", web.settingsPublishTeamsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_alliances", web.settingsPublishAlliancesHandler)
+	mux.HandleFunc("POST /setup/settings/publish_awards", web.settingsPublishAwardsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_matches", web.settingsPublishMatchesHandler)
+	mux.HandleFunc("POST /setup/settings/publish_rankings", web.settingsPublishRankingsHandler)
+	mux.HandleFunc("POST /setup/settings/publish_teams", web.settingsPublishTeamsHandler)
 	mux.HandleFunc("GET /setup/sponsor_slides", web.sponsorSlidesGetHandler)
 	mux.HandleFunc("POST /setup/sponsor_slides", web.sponsorSlidesPostHandler)
 	mux.HandleFunc("GET /setup/teams", web.teamsGetHandler)
@@ -305,17 +357,28 @@ func (web *Web) newRoutes() *routeMux {
 	mux.HandleFunc("GET /setup/teams/{id}/edit", web.teamEditGetHandler)
 	mux.HandleFunc("POST /setup/teams/{id}/edit", web.teamEditPostHandler)
 	mux.HandleFunc("POST /setup/teams/clear", web.teamsClearHandler)
-	mux.HandleFunc("GET /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
-	mux.HandleFunc("GET /setup/teams/progress", web.teamsUpdateProgressBarHandler)
-	mux.HandleFunc("GET /setup/teams/refresh", web.teamsRefreshHandler)
+	mux.HandleFunc("POST /setup/teams/generate_wpa_keys", web.teamsGenerateWpaKeysHandler)
+	mux.HandleFunc("POST /setup/teams/refresh", web.teamsRefreshHandler)
 	web.addApiRoutes(mux)
+	web.addDeviceApiRoutes(mux)
 	web.addDeviceRoutes(mux)
 	web.addFieldRoutes(mux)
 	web.addDeviceTransportRoutes(mux)
 	web.addLightingRoutes(mux)
+	web.addAutomationRoutes(mux)
 	web.addWebhookRoutes(mux)
 	web.addObsRoutes(mux)
+	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
+	web.addAccessRoutes(mux)
+	web.addAppApiRoutes(mux)
+	web.addPracticeRoutes(mux)
+	web.addAuthRoutes(mux)
+	web.addRobotRoutes(mux)
+	web.addSetupGuideRoutes(mux)
+	web.addBackupRoutes(mux)
+	web.addProgrammingRoutes(mux)
+	web.pages = mux.patterns
 	return mux
 }
 

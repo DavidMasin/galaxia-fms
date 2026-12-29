@@ -21,6 +21,9 @@ const (
 	DirOut = "out"
 )
 
+// OfflineKeep is the only value of a channel's offline field.
+const OfflineKeep = "keep"
+
 // Channel types. TypeDigital is both an input and an output type.
 const (
 	TypeDigital  = "digital"
@@ -52,12 +55,17 @@ const PhoneSDK = "galaxia-phone"
 
 // Manifest is what a device says about itself when it connects.
 type Manifest struct {
-	Proto    int        `json:"proto"`
-	ID       string     `json:"id"`
-	Name     string     `json:"name,omitempty"`
-	Firmware string     `json:"fw,omitempty"`
-	SDK      string     `json:"sdk,omitempty"`
-	Board    string     `json:"board,omitempty"`
+	Proto    int    `json:"proto"`
+	ID       string `json:"id"`
+	Name     string `json:"name,omitempty"`
+	Firmware string `json:"fw,omitempty"`
+	SDK      string `json:"sdk,omitempty"`
+	Board    string `json:"board,omitempty"`
+	// What follows is optional and only a help to the person who sets the device up. A value that makes no sense is
+	// ignored rather than refused.
+	Kind     string     `json:"kind,omitempty"`  // The ready-made design it is built from, such as goal-counter.
+	Place    string     `json:"place,omitempty"` // Where it is meant for: a station, an alliance or "field".
+	OTA      bool       `json:"ota,omitempty"`   // It takes the update command.
 	Channels []*Channel `json:"channels"`
 }
 
@@ -72,6 +80,16 @@ type Channel struct {
 	Unit   string   `json:"unit,omitempty"`
 	Min    *float64 `json:"min,omitempty"`
 	Max    *float64 `json:"max,omitempty"`
+	Job    string   `json:"job,omitempty"` // The job it is made for; see jobs.go. Only a suggestion.
+	// Moving marks an output that moves something, on a device that turns it off by itself when the FMS goes silent
+	// (Command.TTL). See motion.go.
+	Moving bool `json:"moving,omitempty"`
+	// MaxOnMs and MinOffMs are how long an output may be on without a break and how long it then rests, as its maker
+	// says. For a moving output, people can choose otherwise on the Automation page.
+	MaxOnMs  int `json:"max_on_ms,omitempty"`
+	MinOffMs int `json:"min_off_ms,omitempty"`
+	// Offline is OfflineKeep if the device leaves the output as it is when it loses the FMS, instead of turning it off.
+	Offline string `json:"offline,omitempty"`
 }
 
 // ValidDeviceID reports whether id can name a device: lowercase letters, digits and dashes, at most 40 characters.
@@ -139,6 +157,12 @@ func (m *Manifest) Validate() error {
 		default:
 			add("%s: dir must be in or out, not %q", where, channel.Dir)
 		}
+		if channel.Moving && (channel.Dir != DirOut || !movable(channel.Type)) {
+			add("%s: only digital, relay and pwm outputs can be moving", where)
+		}
+		if channel.MaxOnMs < 0 || channel.MinOffMs < 0 {
+			add("%s: max_on_ms and min_off_ms cannot be negative", where)
+		}
 		if channel.Safety && channel.Dir == DirIn && channel.Type != TypeDigital {
 			add("%s: a safety channel is a stop circuit, so it must be digital", where)
 		}
@@ -162,6 +186,11 @@ func (m *Manifest) Validate() error {
 		return errors.New("invalid manifest: " + strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// movable reports whether an output of the given type can move something.
+func movable(channelType string) bool {
+	return channelType == TypeDigital || channelType == TypeRelay || channelType == TypePWM
 }
 
 // Channel returns the channel with the given id, or nil.

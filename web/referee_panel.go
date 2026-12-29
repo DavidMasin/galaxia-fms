@@ -95,7 +95,7 @@ type refereeFoul struct {
 
 // Renders the referee interface for assigning fouls.
 func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -107,8 +107,9 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		*model.EventSettings
-		HeadReferee bool
-	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee}
+		HeadReferee   bool
+		CamerasRecord bool
+	}{web.arena.EventSettings, refereePanelRoleOf(r).HeadReferee, web.cameras.record()}
 	err = template.ExecuteTemplate(w, "base_no_navbar", data)
 	if err != nil {
 		handleWebErr(w, err)
@@ -118,7 +119,7 @@ func (web *Web) refereePanelHandler(w http.ResponseWriter, r *http.Request) {
 
 // Renders a partial template for when the foul list is updated.
 func (web *Web) refereePanelFoulListHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -201,7 +202,7 @@ func buildRefereeFouls(g *gamedef.Game, matchResult *model.MatchResult, role ref
 
 // The websocket endpoint for the refereee interface client to send control commands and receive status updates.
 func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Request) {
-	if !web.userHasRole(w, r, model.RoleReferee) {
+	if !web.userMay(w, r, model.PermReferee) {
 		return
 	}
 
@@ -215,21 +216,22 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 	}
 	defer closeWebsocket(ws)
 
-	// Tell the panel what has been scored so far, so that it can offer to undo it. A line referee's tablet is
-	// counted, so that the head referee can see when every line referee is done calling fouls.
+	// Tell the panel what has been scored so far, so that it can offer to undo it. The tablets are counted: the head
+	// referee sees when every line referee is done calling fouls, and Match Play whether there is a head referee.
+	position := field.LineRefereePosition
+	if role.HeadReferee {
+		position = field.HeadRefereePosition
+	}
 	web.withArena(ws, func() {
-		if !role.HeadReferee {
-			web.arena.ScoringPanelRegistry.RegisterPanel(field.LineRefereePosition, ws)
-			web.arena.ScoringStatusNotifier.Notify()
-		}
+		web.arena.ScoringPanelRegistry.RegisterPanel(position, ws)
+		web.resumePanel(r, position, ws)
+		web.arena.ScoringStatusNotifier.Notify()
 		web.writeScoreChangeHistory(ws)
 	})
-	if !role.HeadReferee {
-		defer web.arena.Do(func() {
-			web.arena.ScoringPanelRegistry.UnregisterPanel(field.LineRefereePosition, ws)
-			web.arena.ScoringStatusNotifier.Notify()
-		})
-	}
+	defer web.arena.Do(func() {
+		web.arena.ScoringPanelRegistry.UnregisterPanel(position, ws)
+		web.arena.ScoringStatusNotifier.Notify()
+	})
 
 	// Subscribe the websocket to the notifiers whose messages will be passed on to the client, in a separate goroutine.
 	go ws.HandleNotifiers(
@@ -256,10 +258,14 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 		}
 
 		web.withArena(ws, func() {
+			if !web.arena.ScoringPanelRegistry.IsRegistered(position, ws) || !web.takePress(ws, data) {
+				return
+			}
 			if !role.HeadReferee && headRefereeCommands[messageType] {
 				writeWebsocketError(ws, "Only the head referee's panel can do that.")
 				return
 			}
+			web.auditCommand(r, "referee", messageType, data)
 			switch messageType {
 			case "done":
 				if web.arena.MatchState != field.PostMatch {
@@ -337,6 +343,13 @@ func (web *Web) refereePanelWebsocketHandler(w http.ResponseWriter, r *http.Requ
 					writeWebsocketError(ws, err.Error())
 					return
 				}
+			case "mark":
+				// It changes nothing here: the camera program puts it in its recording of the match.
+				if web.arena.MatchState != field.InMatch {
+					writeWebsocketError(ws, "A moment can be marked only during a match.")
+					return
+				}
+				web.arena.Bus.Publish("match.marked", map[string]any{"by": source.Name})
 			case "signalVolunteers":
 				web.arena.SignalVolunteers()
 			case "signalReset":

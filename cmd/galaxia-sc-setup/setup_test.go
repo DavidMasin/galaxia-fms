@@ -489,3 +489,19 @@ func TestAnImageIsWrittenToTheCardAndCheckedBack(t *testing.T) {
 	assert.True(t, bytes.Equal(image, written[:len(image)]))
 	assert.Equal(t, make([]byte, 600), written[len(image):], "the last sector is padded with zeros")
 }
+
+func TestTheOsBuildGoesWithTheImage(t *testing.T) {
+	for _, test := range []struct{ version, image, want string }{
+		{"", "", "2027.1.1"},
+		{"2027.0.0-beta17", "", "2027.0.0-beta17"},
+		{"", "/cards/limelightsystemcorebetacm5-limelightosr-2027.0.0-beta17.zip", "2027.0.0-beta17"},
+		{"", "/2027.0.0-beta17/my.img", "2027.1.1"},
+		{"2027.1.1", "limelightosr-2027.0.0-beta17.zip", "2027.1.1"},
+	} {
+		build, err := chooseBuild(test.version, test.image)
+		assert.NoError(t, err)
+		assert.Equal(t, test.want, build.version, "%+v", test)
+	}
+	_, err := chooseBuild("2026", "")
+	assert.ErrorContains(t, err, "2027.1.1, 2027.0.0-beta17")
+}

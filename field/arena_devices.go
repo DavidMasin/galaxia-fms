@@ -35,6 +35,8 @@ func (arena *Arena) newDevices() error {
 	if err != nil {
 		return err
 	}
+	// Nothing moves because the FMS was started: a person looks at the field first.
+	arena.Devices.StopMotion("Galaxia has just started")
 	arena.DeviceVirtual = device.NewVirtualTransport()
 	arena.DeviceMqtt = device.NewMqttTransport(device.MqttConfig{})
 	if err = arena.Devices.AddTransport(arena.DeviceVirtual); err != nil {
@@ -112,6 +114,9 @@ func (arena *Arena) deviceMatchInfo() device.MatchInfo {
 // here, on the arena goroutine: the score changes of their inputs, which the manager keeps until now so that it never
 // calls back into the arena from another goroutine or from under the arena's lock, and their field actions.
 func (arena *Arena) updateDevices() {
+	if arena.MatchState == Countdown || arena.MatchState == InMatch {
+		arena.Devices.PrepareForMatch()
+	}
 	arena.Devices.SetMatch(arena.deviceMatchInfo())
 	arena.Devices.Tick(time.Now())
 	arena.Devices.ApplyScoreChanges()
@@ -119,6 +124,12 @@ func (arena *Arena) updateDevices() {
 		var err error
 		switch action.Action {
 		case device.ActionStartMatch:
+			if arena.PracticeLoaded() && arena.MatchState == PostMatch {
+				// Made ready first, so that the press below counts for the run it starts.
+				if err = arena.NextPractice(); err != nil {
+					break
+				}
+			}
 			// A start button on the field is a press of the start gate as well (a phone never gets here).
 			if arena.EventSettings.StartGateEnabled && arena.MatchState == PreMatch {
 				arena.PressStartGate()

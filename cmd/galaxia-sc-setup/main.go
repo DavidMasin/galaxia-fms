@@ -31,6 +31,7 @@ var input = bufio.NewReader(os.Stdin)
 type options struct {
 	team       int
 	image      string
+	os         string
 	out        string
 	card       string
 	disk       string
@@ -49,7 +50,9 @@ func main() {
 	var o options
 	flag.IntVar(&o.team, "team", 0, "the team number")
 	flag.StringVar(&o.image, "image", "", "a SystemCore image file (.img, or packed as .xz, .gz or .zip) to use "+
-		"instead of downloading "+defaultBuild.name)
+		"instead of downloading one")
+	flag.StringVar(&o.os, "os", "", "the SystemCore OS build: "+osBuilds[0].version+" (the usual one) or "+
+		osBuilds[1].version)
 	flag.StringVar(&o.out, "out", "", "only write the prepared image to this file, and do not write a card")
 	flag.BoolVar(&o.noFlash, "no-flash", false, "only make the prepared image (beside the image), and do not "+
 		"write a card")
@@ -63,11 +66,11 @@ func main() {
 	flag.StringVar(&o.agentPath, "agent", "", "the voltage program built for the Pi, when this program does not "+
 		"carry it")
 	flag.StringVar(&o.canivore, "canivore", "", "CTRE's canivore-usb .ipk to put on the card, instead of "+
-		"downloading the one for "+defaultBuild.name)
+		"downloading the one for the OS build")
 	flag.BoolVar(&o.noCanivore, "no-canivore", false, "leave the CANivore driver off the card")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "galaxia-sc-setup [options] [image file or card drive]")
-		fmt.Fprintln(os.Stderr, "With nothing given it asks, downloads "+defaultBuild.name+
+		fmt.Fprintln(os.Stderr, "With nothing given it asks, downloads "+osBuilds[0].String()+
 			", writes it to the SD card and sets it up. Options:")
 		flag.PrintDefaults()
 	}
@@ -118,9 +121,13 @@ func run(o options) error {
 		}
 	}
 	if o.asked && o.image == "" && o.card == "" {
-		if o.image, o.card, err = askSource(); err != nil {
+		if o.image, o.card, o.os, err = askSource(); err != nil {
 			return err
 		}
+	}
+	build, err := chooseBuild(o.os, o.image)
+	if err != nil {
+		return err
 	}
 	flash := o.card == "" && o.out == "" && !o.noFlash
 
@@ -167,13 +174,13 @@ func run(o options) error {
 
 	var remarks []string
 	if o.card == "" && o.image == "" {
-		if o.image, err = fetch(defaultBuild.image, defaultBuild.name); err != nil {
+		if o.image, err = fetch(build.image, build.String()); err != nil {
 			return err
 		}
 	}
 	var canivore []byte
 	if !o.noCanivore {
-		canivore, a.canivoreKernel, err = loadCanivore(o.canivore)
+		canivore, a.canivoreKernel, err = loadCanivore(o.canivore, build)
 		if err != nil {
 			remarks = append(remarks, fmt.Sprint("The CANivore driver is not on the card (", err, "). The rest "+
 				"works without it; see the kit's README to install it later."))
@@ -282,11 +289,11 @@ func run(o options) error {
 
 // loadCanivore reads CTRE's CANivore driver package, from the file given or from CTRE, and returns its files and
 // the kernel it is built for.
-func loadCanivore(given string) ([]byte, string, error) {
+func loadCanivore(given string, build osBuild) ([]byte, string, error) {
 	path := given
 	if path == "" {
 		var err error
-		if path, err = fetch(defaultBuild.canivore, "the CANivore driver"); err != nil {
+		if path, err = fetch(build.canivore, "the CANivore driver for "+build.String()); err != nil {
 			return nil, "", err
 		}
 	}
@@ -366,38 +373,47 @@ func ask(question string) string {
 }
 
 // askSource asks what to start from: nothing (download the image), an image file, or a card already written.
-func askSource() (image string, card string, err error) {
+func askSource() (image string, card string, version string, err error) {
 	for _, found := range findCards() {
 		fmt.Printf("A Raspberry Pi card is at %s.\n", found)
 	}
 	fmt.Println("What should it do?")
-	fmt.Println("  1. Everything: download " + defaultBuild.name + ", write it to the SD card and set it up")
-	fmt.Println("  2. The same with a SystemCore image file I have")
-	fmt.Println("  3. Only set up a card that the image is already written to")
-	switch ask("1, 2 or 3 (Enter for 1)? ") {
+	fmt.Printf("  1. Everything: download %s, write it to the SD card and set it up\n", osBuilds[0])
+	fmt.Printf("  2. The same with the older %s\n", osBuilds[1])
+	fmt.Println("  3. The same with a SystemCore image file I have")
+	fmt.Println("  4. Only set up a card that the image is already written to")
+	fmt.Println("The robot code has to be built with the WPILib version that goes with the OS.")
+	switch ask("1, 2, 3 or 4 (Enter for 1)? ") {
 	case "", "1":
-		return "", "", nil
+		return "", "", osBuilds[0].version, nil
 	case "2":
+		return "", "", osBuilds[1].version, nil
+	case "3":
 		fmt.Println("Give the image file: type its path, or drag the file onto this window, then Enter.")
 		answer := ask("> ")
 		if _, err := os.Stat(answer); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
-		return answer, "", nil
-	case "3":
+		return answer, "", "", nil
+	case "4":
 		for _, found := range findCards() {
 			answer := strings.ToLower(ask(fmt.Sprintf("Set up the card at %s (y or n)? ", found)))
 			if answer == "" || answer == "y" || answer == "yes" {
-				return "", found, nil
+				card = found
+				break
 			}
 		}
-		answer := ask("The card's boot drive, such as E: ")
-		if answer == "" {
-			return "", "", errors.New("nothing was given")
+		if card == "" {
+			if card = ask("The card's boot drive, such as E: "); card == "" {
+				return "", "", "", errors.New("nothing was given")
+			}
 		}
-		return "", answer, nil
+		if strings.ToLower(ask(fmt.Sprintf("Is %s on it (y or n)? ", osBuilds[0]))) == "n" {
+			version = osBuilds[1].version
+		}
+		return "", card, version, nil
 	}
-	return "", "", errors.New("that is not 1, 2 or 3")
+	return "", "", "", errors.New("that is not 1, 2, 3 or 4")
 }
 
 // findCards lists the mounted volumes that look like a Raspberry Pi's boot partition.

@@ -4,6 +4,10 @@
 #   galaxia-sc check            go through everything the robot needs and say what is wrong
 #   galaxia-sc status           the short version: address, CAN buses, voltage
 #   sudo galaxia-sc team 5987   change the team number (and so the address) now
+#   galaxia-sc internet         whether the robot is online; sudo ... internet on|off switches it
+#   galaxia-sc download URL     download a file to this folder over the field's internet
+#   sudo galaxia-sc remote on   let someone drive from home for two hours; off, status (see the README)
+#   galaxia-sc access           which devices can reach the robot; add, remove, on, off (see the README)
 #   sudo galaxia-sc apply       restart the kit's services after editing /etc/galaxia-systemcore.conf
 #   galaxia-sc voltage          where the battery voltage comes from right now
 #   sudo galaxia-sc rsl-test    show the Robot Signal Light's patterns once, to check its wiring
@@ -137,8 +141,8 @@ check() {
     overlays="$(grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config")"
     break
   done
-  for unit in limelight_canbusprocess limelight_canbuswatchdog; do
-    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+  for unit in limelight_canbusprocess limelight_canbuswatchdog limelight_canbusconfig; do
+    if active "$unit" || systemctl is-enabled --quiet "$unit" 2>/dev/null; then
       fail "the image's own $unit.service is on and will keep taking the buses down: sudo systemctl disable --now $unit"
     fi
   done
@@ -207,6 +211,7 @@ check() {
       fi
     done
   fi
+  note "internet: $("$SBIN/galaxia-sc-internet" status)"
   local ports
   ports="$(ss -Hltun 2>/dev/null | awk '{print $5}' | sed 's/.*://' | sort -un | tr '\n' ' ')"
   for target in 1740 5810 6810; do
@@ -374,14 +379,29 @@ case "${1:-}" in
     fi
     # An address set by hand would hide the team's.
     sed -i 's/^ROBOT_ADDRESS=.*/ROBOT_ADDRESS=/' "$CONF"
-    systemctl restart galaxia-sc-net
+    systemctl restart galaxia-sc-net galaxia-sc-internet
     sleep 1
     echo "Team $((10#$2)): $("$SBIN/galaxia-sc-net" --print)"
     ;;
   apply)
     need_root "$@"
-    systemctl restart galaxia-sc-net galaxia-sc-voltage galaxia-sc-rsl
+    systemctl restart galaxia-sc-net galaxia-sc-internet galaxia-sc-voltage galaxia-sc-rsl
     echo "Network, voltage and signal light restarted. CAN changes take a reboot."
+    ;;
+  internet)
+    exec "$SBIN/galaxia-sc-internet" "${2:-status}"
+    ;;
+  access)
+    shift
+    exec "$SBIN/galaxia-sc-access" "$@"
+    ;;
+  remote)
+    shift
+    exec "$SBIN/galaxia-sc-remote" "$@"
+    ;;
+  download)
+    shift
+    exec "$SBIN/galaxia-sc-internet" download "$@"
     ;;
   voltage)
     # shellcheck disable=SC2046
@@ -427,10 +447,11 @@ case "${1:-}" in
     echo "Also saved as /tmp/galaxia-report.txt"
     ;;
   logs)
-    journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-voltage -u galaxia-sc-rsl
+    journalctl -b --no-pager -u can-bringup -u galaxia-sc-net -u galaxia-sc-internet -u galaxia-sc-voltage \
+      -u galaxia-sc-rsl
     ;;
   *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

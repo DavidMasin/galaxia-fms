@@ -11,7 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,11 +45,17 @@ type SimulatedHardware struct {
 	// The shared folder: whether it is shared, how, and the addresses the firewall lets reach it.
 	share         *ShareSetup
 	shareFirewall []string
+	// The pretend robot's list of who can reach it.
+	robot simulatedRobot
 	// The internet through the Wi-Fi router: its routes, as set.
 	internet *InternetRouting
 	// A pretend person setting a 1700's VLANs by hand: the mode they are setting, and when they will be done.
 	handMode string
 	handDone time.Time
+	// What is wrong with the pretend field, on purpose; see problems_hardware.go.
+	fault string
+	// Ports that somebody put in a VLAN by hand, on the switch's own page.
+	otherVlans map[int]int
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -68,6 +76,7 @@ var simulatedThings = []struct {
 	{9, "7a:11:22:33:44:55", "10.0.100.60"},
 	{12, "b8:af:67:00:00:12", "10.0.100.20"},
 	{14, "8c:16:45:00:00:14", "10.0.100.30"},
+	{15, "2c:cf:67:00:00:43", "10.0.100.43"},
 }
 
 func NewSimulatedHardware(profile *Profile, startMode string) *SimulatedHardware {
@@ -106,6 +115,9 @@ func (sim *SimulatedHardware) Switch() SwitchDriver {
 }
 
 func (sim *SimulatedHardware) Adapters() []string {
+	if sim.hasFault("adapter") {
+		return []string{simulatedOtherAdapter, "Wi-Fi"}
+	}
 	return []string{"Ethernet", "Wi-Fi"}
 }
 
@@ -114,6 +126,20 @@ func (sim *SimulatedHardware) AdapterAddresses(adapter string) ([]string, error)
 	defer sim.mutex.Unlock()
 	return append([]string(nil), sim.addresses...), nil
 }
+
+func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return address == ip+"/24" })
+	if on {
+		sim.addresses = append(sim.addresses, ip+"/24")
+	}
+	return nil
+}
+
+func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
+
+func (sim *SimulatedHardware) Forwarding() bool { return false }
 
 func (sim *SimulatedHardware) SetAddress(ctx context.Context, adapter string, address AddressMode) error {
 	time.Sleep(sim.wait(800 * time.Millisecond))
@@ -307,7 +333,13 @@ func (sim *SimulatedHardware) FmsClients(ctx context.Context) (*FmsClients, erro
 			{"id": "phone-a1b2c3", "name": "Referee phone", "state": "approved", "sdk": "galaxia-phone",
 			 "online": true, "address": "10.0.100.60"}],
 		"web": [{"address": "10.0.100.20", "lastSeen": %[3]q, "who": "", "page": "/panels/scoring/red_near"},
-			{"address": "10.0.100.60", "lastSeen": %[4]q, "who": "", "page": "/panels/element"}]}`,
+			{"address": "10.0.100.60", "lastSeen": %[4]q, "who": "", "page": "/panels/element"}],
+		"cameras": {"receivers": [{"address": "10.0.100.20", "computer": "GALAXIA", "live": true, "recording": false,
+			"cameras": [
+				{"name": "field-pc", "from": "10.0.100.5", "live": true, "width": 1280, "height": 720},
+				{"name": "field-pc-2", "from": "10.0.100.5", "live": true, "width": 1280, "height": 720},
+				{"name": "pi", "label": "Bench side", "from": "10.0.100.43", "live": %[2]t, "width": 1280,
+				 "height": 720, "problem": ""}]}]}}`,
 		map[bool]string{true: "", false: `{"station": "R1", "team": 5987, "address": "10.59.87.20",
 			"robotLinked": true, "radioLinked": true},
 			{"station": "B2", "team": 1690, "address": "10.16.90.20", "robotLinked": false, "radioLinked": false}`}[sim.dsControl],
@@ -358,7 +390,7 @@ func (radio *simulatedRadio) Status(ctx context.Context) (*RadioStatus, error) {
 	sim := radio.sim
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()
-	if time.Now().Before(sim.flashingTil) {
+	if !sim.radioAnswers() || time.Now().Before(sim.flashingTil) {
 		return nil, fmt.Errorf("dial tcp %s:80: i/o timeout", radio.address)
 	}
 	if sim.nextMode != "" {
@@ -476,6 +508,9 @@ func (sw *simulatedSwitch) Apply(ctx context.Context, modeId string, log func(st
 }
 
 func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	sw.sim.mutex.Lock()
 	mode := sw.sim.Profile.Modes[sw.sim.switchMode]
 	sw.sim.mutex.Unlock()
@@ -512,6 +547,9 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 					{Mac: "00:1b:17:00:04:02", Vlan: settings.vlan()}}
 			}
 		}
+		if port == sw.sim.Profile.Switch.Ports["ap"] && sw.sim.hasFault("radio") {
+			entry.Up, entry.Macs = false, nil
+		}
 		if port == 14 {
 			entry.InErrors = 1200 + uint64(running/(25*time.Second))
 			entry.OutErrors = 40 + uint64(running/(4*time.Minute))
@@ -522,6 +560,9 @@ func (sw *simulatedSwitch) Inspect(ctx context.Context) (*SwitchSnapshot, error)
 }
 
 func (sw *simulatedSwitch) Identify(ctx context.Context) (*SwitchIdentity, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	return ParseSwitchIdentity("ProCurve J9021A Switch 2810-24G\n System Name : Galaxia-Field\n" +
 		" Software revision  : N.11.25\n"), nil
 }
@@ -541,11 +582,19 @@ func (sw *simulatedHP1700) Commands(modeId string) []string {
 // Apply sets the pretend switch the way the real one is set, through its page, unless the pretend page is down
 // (simulatedHP1700ByHand), when a pretend person makes the clicks a little later.
 func (sw *simulatedHP1700) Apply(ctx context.Context, modeId string, log func(string)) error {
+	plan := planHP1700(sw.sim.Profile, modeId, sw.vlans())
+	if err := plan.refusal(sw.sim.Profile); err != nil {
+		return err
+	}
+	for _, note := range plan.notes() {
+		log(note)
+	}
 	sw.sim.mutex.Lock()
 	defer sw.sim.mutex.Unlock()
 	if !simulatedHP1700ByHand {
 		log("Setting the VLANs on the switch's page (simulated).")
 		sw.sim.switchMode, sw.sim.handMode = modeId, ""
+		maps.DeleteFunc(sw.sim.otherVlans, func(port, _ int) bool { _, set := plan.want[port]; return set })
 		log("Set on the switch's page and checked over SNMP.")
 		return nil
 	}
@@ -563,15 +612,18 @@ func (sw *simulatedHP1700) ManualSteps(ctx context.Context, modeId string) []str
 }
 
 func (sw *simulatedHP1700) Verify(ctx context.Context, modeId string) (string, error) {
-	return sw.vlans().differences(hp1700Layout(sw.sim.Profile, modeId)), nil
+	return sw.vlans().differencesFrom(sw.sim.Profile, modeId), nil
 }
 
 func (sw *simulatedHP1700) Identify(ctx context.Context) (*SwitchIdentity, error) {
+	if err := sw.sim.switchError(); err != nil {
+		return nil, err
+	}
 	return ParseSwitchIdentity("ProCurve J9080A Switch 1700-24, revision VA.02.09\n System Name : Galaxia-Field\n"), nil
 }
 
 func (sw *simulatedHP1700) ReadVlans(ctx context.Context) (*SwitchVlans, error) {
-	return sw.vlans(), nil
+	return sw.vlans(), sw.sim.switchError()
 }
 
 // vlans is what the pretend switch would say over SNMP: the VLANs of the mode it was last set to.
@@ -581,10 +633,13 @@ func (sw *simulatedHP1700) vlans() *SwitchVlans {
 	if sim.handMode != "" && !time.Now().Before(sim.handDone) {
 		sim.switchMode, sim.handMode = sim.handMode, ""
 	}
-	mode := sim.switchMode
+	mode, others := sim.switchMode, maps.Clone(sim.otherVlans)
 	sim.mutex.Unlock()
 	vlans := &SwitchVlans{Members: map[int][]int{}, Untagged: map[int][]int{}, Pvid: map[int]int{}}
 	for port, layout := range hp1700Layout(sim.Profile, mode) {
+		if other, ok := others[port]; ok {
+			layout = hp1700Port{pvid: other, members: []int{other}}
+		}
 		vlans.Pvid[port] = layout.pvid
 		vlans.Untagged[layout.pvid] = append(vlans.Untagged[layout.pvid], port)
 		for _, vlan := range layout.members {

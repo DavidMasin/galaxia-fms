@@ -148,8 +148,10 @@ const DevicePages = {
     DevicePages.notify(error.message, "danger");
   },
 
+  // Text for HTML, attributes included: a device that nobody let in chooses its own name.
   escape: function (text) {
-    return $("<div>").text(text === null || text === undefined ? "" : String(text)).html();
+    return $("<div>").text(text === null || text === undefined ? "" : String(text)).html()
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   },
 
   isZeroTime: function (time) {

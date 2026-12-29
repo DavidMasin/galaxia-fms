@@ -47,6 +47,11 @@ func TestAddressAccess(t *testing.T) {
 	assert.Equal(t, 400, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1",
 		`[{"address":"10.0.100.20","access":"boss"}]`, bearer).Code)
 
+	// The cameras' computer asks for the match all the time, which is not looking at Galaxia; reading a page is.
+	camera := map[string]string{"User-Agent": cameraUserAgent}
+	web.requestFrom("GET", "/api/v1/match", "10.0.100.21", "", camera)
+	web.requestFrom("GET", "/", "10.0.100.22", "", camera)
+
 	recorder = web.requestFrom("GET", "/setup/field/clients", "127.0.0.1", "", bearer)
 	assert.Equal(t, 200, recorder.Code)
 	var clients fieldClient
@@ -55,10 +60,26 @@ func TestAddressAccess(t *testing.T) {
 	for _, client := range clients.Web {
 		seen[client.Address] = client.Who
 	}
-	assert.Equal(t, map[string]string{"10.0.100.20": "Scoring laptop", "10.0.100.30": "Visitor"}, seen)
+	assert.Equal(t, map[string]string{
+		"10.0.100.20": "Scoring laptop", "10.0.100.22": "", "10.0.100.30": "Visitor",
+	}, seen)
 
 	// An empty list takes the grants away.
 	assert.Equal(t, 200, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1", `[]`, bearer).Code)
 	assert.Equal(t, 307, web.requestFrom("GET", "/panels/scoring/red_near", "10.0.100.20", "", nil).Code)
 	assert.Equal(t, 200, web.requestFrom("GET", "/", "10.0.100.30", "", nil).Code)
+}
+
+// The field app asks for this every few seconds, and sends the rules again when Galaxia has started without them.
+func TestAccessSetIsToldAfterAStart(t *testing.T) {
+	web := setupTestWeb(t)
+	accessSet := func() bool {
+		var clients fieldClient
+		recorder := web.requestFrom("GET", "/setup/field/clients", "127.0.0.1", "", nil)
+		assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &clients))
+		return clients.AccessSet
+	}
+	assert.False(t, accessSet())
+	assert.Equal(t, 200, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1", `[]`, nil).Code)
+	assert.True(t, accessSet())
 }

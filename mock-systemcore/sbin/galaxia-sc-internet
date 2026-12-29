@@ -1,0 +1,207 @@
+#!/bin/bash
+# Internet for the robot, through the field's internet router (the devices Wi-Fi's, 10.0.100.9).
+#
+# In normal mode the robot's network and the field's are one, but the router only shares the internet with
+# 10.0.100.x addresses. This gives the Pi a second address there and, only while the router answers, sends
+# everything that is not for the robot's own network through it. In FMS mode the router does not answer on the
+# robot's network, so the routes and the name server come off again within seconds and the Pi is as it was.
+#
+#   galaxia-sc-internet                       keep it that way, for ever (what the service runs)
+#   galaxia-sc-internet status                say whether the robot is online, and what is missing
+#   galaxia-sc-internet download URL [FILE]   download a file (the SystemCore image has nothing that reads https)
+#   sudo galaxia-sc-internet on|off           switch it on or off, also after a restart
+#   galaxia-sc-internet --remove              take the address, routes and name server off again
+#
+# Settings: /etc/galaxia-systemcore.conf (INTERNET, INTERNET_ROUTER, INTERNET_DNS, INTERNET_ADDRESS).
+
+CONF="${GALAXIA_SC_CONF:-/etc/galaxia-systemcore.conf}"
+STATE="${GALAXIA_SC_RUN:-/run}/galaxia-sc-internet"
+CERTIFICATES="${GALAXIA_SC_CERTIFICATES:-/usr/local/share/galaxia-ca-certificates.crt}"
+TEAM=0 ROBOT_IFACE=auto
+INTERNET=on INTERNET_ROUTER=10.0.100.9 INTERNET_DNS=10.0.100.5 INTERNET_ADDRESS=''
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+
+MARK="# galaxia-sc-internet: the field's name server"
+METRIC=5
+RESOLV="$(readlink -f "${GALAXIA_SC_RESOLV:-/etc/resolv.conf}")"
+
+say() { echo "galaxia-sc-internet: $*"; }
+
+# The Pi's address on the field network: 10.0.100.80 to .98, by team, below the router's DHCP range.
+if [ -z "$INTERNET_ADDRESS" ]; then
+  case "$TEAM" in
+    '' | *[!0-9]*) TEAM=0 ;;
+  esac
+  INTERNET_ADDRESS="10.0.100.$((80 + 10#$TEAM % 19))"
+fi
+
+# Taken off with the address it was put on with, also after the team or the settings changed.
+if [ "${1:-}" = --remove ] && [ -r "$STATE.address" ]; then
+  INTERNET_ADDRESS="$(cat "$STATE.address")"
+fi
+
+port="$ROBOT_IFACE"
+{ [ -n "$port" ] && [ "$port" != auto ]; } || port=eth0
+
+router_answers() {
+  # The address and the way to the router stay on while the service runs: without them there is nothing to ask
+  # with. They are for this one address each (/32), so the rest of 10.0.100.x is reached as before.
+  ip addr show dev "$port" 2>/dev/null | grep -qF " $INTERNET_ADDRESS/32 " ||
+    ip addr add "$INTERNET_ADDRESS/32" dev "$port" 2>/dev/null
+  ip route replace "$INTERNET_ROUTER/32" dev "$port" src "$INTERNET_ADDRESS" 2>/dev/null || return 1
+  ping -c 1 -W 1 -I "$INTERNET_ADDRESS" "$INTERNET_ROUTER" >/dev/null 2>&1
+}
+
+name_server_off() {
+  grep -qsF "$MARK" "$RESOLV" || return 0
+  local rest
+  rest="$(awk -v mark="$MARK" '$0 == mark {skip = 1; next} skip {skip = 0; next} {print}' "$RESOLV")"
+  printf '%s\n' "$rest" >"$RESOLV"
+}
+
+# dhcpcd writes this file again whenever a network comes or goes, so it is looked at every time.
+name_server_on() {
+  [ "$(head -n 1 "$RESOLV" 2>/dev/null)" = "$MARK" ] && return 0
+  name_server_off
+  local rest
+  rest="$(cat "$RESOLV" 2>/dev/null)"
+  printf '%s\nnameserver %s\n%s\n' "$MARK" "$INTERNET_DNS" "$rest" >"$RESOLV"
+}
+
+connect() {
+  ip route replace "$INTERNET_DNS/32" dev "$port" src "$INTERNET_ADDRESS" &&
+    ip route replace default via "$INTERNET_ROUTER" dev "$port" src "$INTERNET_ADDRESS" metric "$METRIC" &&
+    name_server_on
+}
+
+disconnect() {
+  ip route del default via "$INTERNET_ROUTER" dev "$port" metric "$METRIC" 2>/dev/null
+  ip route del "$INTERNET_DNS/32" dev "$port" src "$INTERNET_ADDRESS" 2>/dev/null
+  name_server_off
+}
+
+remove() {
+  disconnect
+  ip route del "$INTERNET_ROUTER/32" dev "$port" src "$INTERNET_ADDRESS" 2>/dev/null
+  ip addr del "$INTERNET_ADDRESS/32" dev "$port" 2>/dev/null
+  rm -f "$STATE" "$STATE.address"
+}
+
+run() {
+  if [ "$INTERNET" != on ]; then
+    say "switched off (sudo galaxia-sc internet on)"
+    exec sleep infinity
+  fi
+  local misses=0 online=no
+  echo "$INTERNET_ADDRESS" >"$STATE.address"
+  say "looking for the internet router $INTERNET_ROUTER on $port, as $INTERNET_ADDRESS"
+  while true; do
+    if router_answers; then
+      misses=0
+      if connect && [ "$online" = no ]; then
+        online=yes
+        echo online >"$STATE"
+        say "the router answers: the robot's internet goes through it"
+      fi
+    else
+      misses=$((misses + 1))
+      # One lost ping over the robot's radio is no reason to cut a download off.
+      if [ "$misses" -ge 3 ] && [ "$online" = yes ]; then
+        disconnect
+        online=no
+        rm -f "$STATE"
+        say "the router is gone (FMS mode, or it is off): the robot's network is as it was"
+      fi
+    fi
+    sleep "${GALAXIA_SC_POLL:-3}"
+  done
+}
+
+status() {
+  if [ "$INTERNET" != on ]; then
+    echo "off: switched off in the settings (sudo galaxia-sc internet on)"
+    return 1
+  fi
+  if [ ! -e "$STATE" ]; then
+    echo "offline: the internet router $INTERNET_ROUTER does not answer (FMS mode, the router is off, or the service is not running)"
+    return 1
+  fi
+  if ! ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+    echo "offline: the router answers but the internet does not (is the venue's cable in?)"
+    return 1
+  fi
+  if ! python3 -c 'import socket; socket.getaddrinfo("github.com", 443)' 2>/dev/null; then
+    echo "half: the internet answers, but names do not (is the field PC $INTERNET_DNS on, and its Internet tile?)"
+    return 1
+  fi
+  echo "online, as $INTERNET_ADDRESS through $INTERNET_ROUTER"
+}
+
+download() {
+  if [ -z "${1:-}" ]; then
+    echo "usage: galaxia-sc download URL [FILE]" >&2
+    return 2
+  fi
+  [ -r "$CERTIFICATES" ] && export SSL_CERT_FILE="${SSL_CERT_FILE:-$CERTIFICATES}"
+  python3 - "$@" <<'PYTHON'
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+url = sys.argv[1]
+if "://" not in url:
+    url = "https://" + url
+target = sys.argv[2] if len(sys.argv) > 2 else ""
+# Some sites turn away Python's own name for itself.
+request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; galaxia-sc)"})
+try:
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if not target or os.path.isdir(target):
+            name = response.headers.get_filename() or urllib.parse.unquote(urllib.parse.urlsplit(url).path)
+            target = os.path.join(target, os.path.basename(name) or "download")
+        size = int(response.headers.get("Content-Length") or 0)
+        partial = target + ".part"
+        done, started, shown = 0, time.monotonic(), 0.0
+        with open(partial, "wb") as output:
+            while block := response.read(1 << 18):
+                output.write(block)
+                done += len(block)
+                if sys.stderr.isatty() and time.monotonic() - shown > 0.5:
+                    shown = time.monotonic()
+                    share = f" of {size / 1e6:.1f}" if size else ""
+                    print(f"\r{done / 1e6:.1f}{share} MB ", end="", file=sys.stderr, flush=True)
+        if size and done != size:
+            sys.exit(f"\nThe download stopped at {done} of {size} bytes. What came is in {partial}.")
+        os.replace(partial, target)
+        print(f"\r{target}: {done / 1e6:.1f} MB in {time.monotonic() - started:.1f} s")
+except KeyboardInterrupt:
+    sys.exit("\nStopped.")
+except (OSError, ValueError) as error:
+    sys.exit(f"The download failed: {error}\nIs the robot online? See: galaxia-sc internet")
+PYTHON
+}
+
+switch() {
+  if [ "$(id -u)" != 0 ]; then
+    echo "This needs root:  sudo galaxia-sc internet $1" >&2
+    return 1
+  fi
+  if grep -q '^INTERNET=' "$CONF" 2>/dev/null; then
+    sed -i "s/^INTERNET=.*/INTERNET=$1/" "$CONF"
+  else
+    echo "INTERNET=$1" >>"$CONF"
+  fi
+  systemctl restart galaxia-sc-internet && echo "The robot's internet is switched $1."
+}
+
+case "${1:-}" in
+  '') run ;;
+  status) status ;;
+  download) shift; download "$@" ;;
+  on | off) switch "$1" ;;
+  --remove) remove ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

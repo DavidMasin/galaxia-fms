@@ -54,10 +54,12 @@ func (m *Manager) authenticate(deviceID, token string, hasToken bool) (Access, e
 			if dev.refusal != nil && dev.refusal.Reason == badTokenRefusal {
 				dev.refusal = nil // what was wrong has been put right
 			}
+			dev.refusedToken = ""
 			return AccessApproved, nil
 		}
 		// Shown on the device's row: a device flashed again, say, makes a new token and is refused from then on.
 		m.refuse(deviceID, "", badTokenRefusal)
+		dev.refusedToken = HashToken(token)
 		return AccessNone, ErrBadToken
 	case model.DevicePending:
 		if hasToken {
@@ -104,6 +106,9 @@ func (m *Manager) Online(transport, deviceID, remote string) {
 		// The transport saw a new connection before it saw the old one go: the device lost its connection.
 		m.latchDeviceFaults(deviceID, "it reconnected, so its connection had dropped")
 	}
+	if dev.presence[transport] != nil {
+		m.tripMoving(deviceID, "its device lost the connection while it was moving")
+	}
 	dev.presence[transport] = &Presence{Remote: remote, Since: now}
 	dev.hbTime = now
 	dev.record.LastSeen = now.UTC()
@@ -127,7 +132,9 @@ func (m *Manager) Offline(transport, deviceID string) {
 	dev.record.LastSeen = now.UTC()
 	m.persist(deviceID)
 	m.releaseInputs(deviceID, now)
+	m.tripMoving(deviceID, "its device lost the connection while it was moving")
 	if dev.approved() && !dev.reconnectingAfterApproval(now) {
+		dev.drops = append(unsteady(dev.drops, now), now)
 		m.latchDeviceFaults(deviceID, "it disconnected")
 	}
 }
@@ -171,8 +178,11 @@ func (m *Manager) Status(transport, deviceID string, status Status) {
 	if dev == nil || dev.record.State == model.DeviceBlocked {
 		return
 	}
-	dev.status = status
-	dev.statusTime = m.now()
+	now := m.now()
+	m.noteStatus(dev, status, now)
+	m.movementEnded(dev, status.Stopped)
+	status.Stopped = nil
+	dev.status, dev.statusTime = status, now
 	dev.record.LastSeen = dev.statusTime.UTC()
 }
 
@@ -249,6 +259,9 @@ func (m *Manager) Outputs() []OutputCommand {
 			continue
 		}
 		for _, channel := range sortedKeys(dev.outputs) {
+			if !m.replayable(ChannelRef{Device: id, Channel: channel}) {
+				continue
+			}
 			output := OutputCommand{Device: id, Channel: channel, Command: dev.outputs[channel].Clone()}
 			outputs = append(outputs, output)
 		}
@@ -263,6 +276,9 @@ func (m *Manager) OutputsOf(deviceID string) map[string]*Command {
 	outputs := make(map[string]*Command)
 	if dev := m.devices[deviceID]; dev != nil && !dev.builtIn {
 		for channel, command := range dev.outputs {
+			if !m.replayable(ChannelRef{Device: deviceID, Channel: channel}) {
+				continue
+			}
 			outputs[channel] = command.Clone()
 		}
 	}
@@ -329,7 +345,12 @@ func channelValue(channel *Channel, value any) (any, error) {
 func (m *Manager) recordInput(
 	dev *device, channel *Channel, value any, conf *float64, seq *int64, now time.Time, publish bool,
 ) {
-	dev.inputs[channel.ID] = &InputValue{Value: value, Conf: conf, Seq: seq, Time: now}
+	since := now
+	if last := dev.inputs[channel.ID]; last != nil && last.Value == value {
+		since = last.Since
+	}
+	dev.inputs[channel.ID] = &InputValue{Value: value, Conf: conf, Seq: seq, Time: now, Since: since}
+	m.observeCheck(dev, channel, value)
 	dev.record.LastSeen = now.UTC()
 	if publish {
 		data := map[string]any{"id": dev.record.DeviceId, "channel": channel.ID, "value": value}

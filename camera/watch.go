@@ -851,11 +851,12 @@ func (watch *Watch) word(light *Light, starting, saving bool, now time.Time) {
 		return
 	}
 	light.Saved = watch.saved
-	// A new film is more than what became of the last one, and so is what is wrong now, unless that says the same.
-	worse := slices.ContainsFunc(wrong, func(one WatchProblem) bool { return one.Camera == "" })
-	if !light.Recording && !worse && (len(wrong) == 0 || !watch.saved.Whole) {
-		light.Text = watch.saved.Text
-		if !watch.saved.Whole {
+	// A new film is more than what became of the last one, and so is what keeps the next one from being made at all.
+	urgent := slices.ContainsFunc(wrong, func(one WatchProblem) bool {
+		return one.Code == "disk" || one.Code == "no_film" || one.Code == "no_cameras"
+	})
+	if !light.Recording && !urgent {
+		if light.Text, light.Level = watch.saved.Text, ""; !watch.saved.Whole {
 			light.Level = lightAmber
 		}
 	}

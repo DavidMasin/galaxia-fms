@@ -392,6 +392,12 @@ func TestLightWhenAnEnableIsNotRecorded(t *testing.T) {
 	assert.Empty(t, bench.pass(5).Problems, "it may only be starting")
 	light = bench.pass(10)
 	assert.Equal(t, []string{"fms"}, codes(light))
+	// What became of a film by hand is shown all the same, for its moment.
+	bench.receiver.Watch.saved = &SavedFilm{Text: "Saved: 3 s, 1 camera", Whole: true, At: bench.clock.now()}
+	light = bench.pass(1)
+	assert.Equal(t, "Saved: 3 s, 1 camera", light.Text)
+	assert.Empty(t, light.Level)
+	assert.Contains(t, bench.pass(5).Text, "the FMS does not answer")
 	no := false
 	_, err = bench.recorder.choose(choicesChange{Enables: &no})
 	require.NoError(t, err)

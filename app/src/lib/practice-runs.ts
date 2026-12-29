@@ -15,7 +15,10 @@ export function isUnderWay(practice: PracticeState | undefined): boolean {
 
 // The field says how long is left when something changes, and the phone counts on from there.
 export function secondsLeft(practice: PracticeState, heardAt: number, now: number): number {
-  const gone = isUnderWay(practice) ? Math.max(0, now - heardAt) / 1000 : 0;
+  if (!isUnderWay(practice)) {
+    return Math.max(0, Math.ceil(practice.runSec ?? practice.remainingSec ?? 0));
+  }
+  const gone = Math.max(0, now - heardAt) / 1000;
   return Math.max(0, Math.ceil((practice.remainingSec ?? 0) - gone));
 }
 

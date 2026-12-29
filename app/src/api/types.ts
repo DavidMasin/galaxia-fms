@@ -191,6 +191,8 @@ export interface PracticeState {
   state: 'idle' | 'ready' | 'waiting' | 'countdown' | 'running' | 'over' | 'busy';
   phase?: string;
   remainingSec?: number;
+  // The length of the whole run before it starts, and what is left of it then.
+  runSec?: number;
   elapsedSec?: number;
   waitingFor?: string[] | null;
   // False in the field's normal mode and while the driver stations enable the robots: then this only runs a clock.

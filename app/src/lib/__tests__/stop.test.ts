@@ -1,4 +1,4 @@
-import { sendStop, sheetTakesPresses, stopEndsMs, stopTimeoutMs, stopTries } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopEndsMs, stopTimeoutMs, stopTries, withPractice } from '@/lib/stop';
 
 const answer = (stopped: boolean, driverStationsInControl = false) => (
   { stopped, state: 'post_match', driverStationsInControl }
@@ -9,6 +9,16 @@ test('a stop is only done when the field says so', async () => {
   expect(await sendStop('estop', async () => answer(false))).toEqual({ outcome: 'no_answer' });
   expect(await sendStop('estop', async () => answer(false, true))).toEqual({ outcome: 'driver_stations' });
   expect(await sendStop('estop', async () => ({}) as never)).toEqual({ outcome: 'no_answer' });
+});
+
+test('it never says stopped while the driver stations hold the robots', async () => {
+  // Ending the clock of a practice run may be answered with stopped, but no robot was.
+  for (const said of [answer(true), answer(false), answer(true, true)]) {
+    expect(await sendStop('estop', async () => withPractice(said, false))).toEqual({ outcome: 'driver_stations' });
+  }
+  for (const held of [true, undefined]) {
+    expect((await sendStop('estop', async () => withPractice(answer(true), held))).outcome).toBe('stopped');
+  }
 });
 
 test('a stop that did not arrive is sent again', async () => {

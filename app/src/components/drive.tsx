@@ -22,7 +22,7 @@ import { haptics } from './haptics';
 import { Button, Choices, Empty, Field, Figure, HoldButton, List, Notice, Panel, Pill, Row, Screen, Section, Txt, useAction } from './ui';
 
 const somebodyElse = '+';
-const minutes = ['2', '5', '10', '20', '30'];
+const minutes = ['2', '5', '10', '15'];
 
 export function Drive() {
   const practice = useLive('practice');
@@ -77,7 +77,7 @@ function Practice({ practice }: { practice: PracticeState }) {
           disabled={!online || waits || practice.state === 'waiting'} busy={busy === 'start'} testID="drive.start" onDone={() => act('start')}
         />
       )}
-      {mayRun && underWay && (
+      {mayRun && underWay && ( // Stopping never asks.
         <Button title={held ? t.drive.end : t.drive.endClock} busy={busy === 'stop'} disabled={!online} testID="drive.end" onPress={() => act('stop')} />
       )}
       {mayRun && stationsWithTeams > 0 && (practice.state === 'idle' || (practice.state === 'busy' && matchState(time) === 'pre')) && (
@@ -140,7 +140,7 @@ function Clock({ practice, left, partName }: { practice: PracticeState; left: nu
     <Panel style={{ alignItems: 'center', gap: space.xs }} testID="drive.clock">
       <Txt variant="heading" style={{ textAlign: 'center' }}>{[practice.driver || t.drive.nobody, partName].filter(Boolean).join(', ')}</Txt>
       <Figure size={88} testID="drive.time" label={t.match.timeLabel(Math.floor(left / 60), left % 60)}>{clockText(left)}</Figure>
-      <Txt variant="small" tone={frozen ? 'bad' : running ? 'good' : 'muted'} style={{ fontWeight: '600' }} testID="drive.state">
+      <Txt variant="small" tone={frozen ? 'bad' : running && practice.robotsHeld ? 'good' : 'muted'} style={{ fontWeight: '600' }} testID="drive.state">
         {frozen ? t.drive.frozen : running && practice.phase ? practice.phase : t.drive.states[practice.state]}
       </Txt>
       {points.some((score) => score > 0) && <Txt variant="small" testID="drive.score">{t.drive.score(points.join(' : '))}</Txt>}
@@ -191,10 +191,10 @@ function LastRun({ run }: { run: PracticeRun }) {
       </View>
       <Txt>
         {[
-          t.drive.points(points), cycle === null ? '' : t.drive.averageCycle(cycle.toFixed(1)),
+          points > 0 ? t.drive.points(points) : '', cycle === null ? '' : t.drive.averageCycle(cycle.toFixed(1)),
           run.minBattery > 0 ? t.drive.battery(run.minBattery.toFixed(1)) : '',
           run.linkLostSec > 0 ? t.drive.lost(run.linkLostSec.toFixed(1)) : '',
-        ].filter(Boolean).join('\n')}
+        ].filter(Boolean).join('\n') || t.logs.nothing}
       </Txt>
     </Panel>
   );

@@ -60,7 +60,9 @@ export default function Runs() {
               detail={[
                 dayAndTime(run.startedAt), clockText(Math.round(run.seconds)), run.stopped ? t.runs.stopped : '', run.note ?? '',
               ].filter(Boolean).join(', ')}
-              value={run.id === newest ? t.runs.newest(pointsOf(game, run)) : t.drive.points(pointsOf(game, run))}
+              value={[
+                run.id === newest ? t.runs.last : '', pointsOf(game, run) > 0 ? t.drive.points(pointsOf(game, run)) : '',
+              ].filter(Boolean).join(', ')}
               onPress={() => router.push({ pathname: '/match/run/[id]', params: { id: run.id } })}
             />
           ))}

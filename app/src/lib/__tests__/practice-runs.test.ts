@@ -44,6 +44,7 @@ describe('the practice clock', () => {
     expect(secondsLeft(state({ state: 'running' }), 1000, 4500)).toBe(57);
     expect(secondsLeft(state({ state: 'running' }), 1000, 99000)).toBe(0);
     expect(secondsLeft(state({}), 1000, 99000)).toBe(60);
+    expect(secondsLeft(state({ runSec: 163 }), 1000, 99000)).toBe(163);
     expect(secondsLeft(state({ state: 'running' }), 1000, 900)).toBe(60);
   });
 

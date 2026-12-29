@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
 import { may, stoppableStations } from '@/lib/permissions';
-import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult, withPractice } from '@/lib/stop';
 import { matchState } from '@/lib/clock';
 import { useClient, useLive, useOnline, useSession } from '@/store/session';
 import { useStopSheet } from '@/store/stop';
@@ -41,7 +41,8 @@ export function StopBar() {
     return null;
   }
   // In the field's normal mode too no stop of Galaxia reaches a robot; only the practice says that.
-  const text = !online ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
+  // Until the field has told how it stands, the bar must not look as if it could stop anything.
+  const text = !online || status === undefined ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
   return (
     <Pressable
       testID="stop.bar" accessibilityRole="button" accessibilityLabel={`${t.stop.bar}. ${text ?? t.stop.barHint}`}
@@ -75,6 +76,8 @@ function OpenSheet() {
   const game = useLive('game');
   const time = useLive('matchTime');
   const status = useLive('arenaStatus');
+  const held = useRef<boolean | undefined>(undefined);
+  held.current = useLive('practice')?.robotsHeld;
   const { online } = useOnline();
   const { whole, stations, teams } = useStopRights();
   const [chosen, setKind] = useState<'estop' | 'astop'>('estop');
@@ -107,7 +110,9 @@ function OpenSheet() {
     const mine = ++turn.current;
     haptics.heavy();
     setShown({ target: what, kind: how, result: null, again });
-    const result = await sendStop(how, (timeoutMs) => client.stop(what, how, timeoutMs));
+    const result = await sendStop(how, async (timeoutMs) => (
+      withPractice(await client.stop(what, how, timeoutMs), held.current)
+    ));
     if (mine === turn.current) {
       const good = isGood(result);
       if (good === again) {

@@ -311,7 +311,7 @@ export const t = {
     runs: 'runs',
     stopped: 'stopped',
     stoppedOf: (planned: string) => `Stopped, of ${planned}`,
-    newest: (points: number) => `Last, ${points === 1 ? '1 point' : `${points} points`}`,
+    last: 'Last',
     amount: 'Runs',
     time: 'Time driven',
     bestPoints: 'Best score',

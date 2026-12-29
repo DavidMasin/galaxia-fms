@@ -41,8 +41,9 @@ const (
 	betweenEnables = 8 * time.Second
 	// The film begins before the enable, and the robot's values are asked for some seconds after it.
 	filmsWithin = 90 * time.Second
-	// The robot shows this value for a moment in each enable, so that somebody can find the moment in log and film.
-	flashValue = "/Robot/Flash"
+	// The robot shows this value for a moment in each enable, so that somebody can find the moment in log and film. Its name
+	// is as DogLog's library publishes one.
+	flashValue = "/Telemetry/Flash"
 )
 
 // enabled is one time the robot was enabled, as the driver knows it.
@@ -142,6 +143,7 @@ func playLogsEvening(count int) func(repository, programs string, out io.Writer)
 		e.everyFilm()
 		e.inTheCloud()
 		e.lookBack()
+		e.deleteOne()
 		e.everythingThere()
 		return e.findings, nil
 	}

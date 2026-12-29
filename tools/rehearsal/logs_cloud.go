@@ -16,7 +16,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -337,6 +339,16 @@ func (e *logsEvening) inTheCloud() {
 		}
 		return nil
 	})
+	e.check("no two files have the same name, by which Studio finds a log's run", func() error {
+		names := map[string]string{}
+		for file := range e.cloud.objects() {
+			if names[path.Base(file)] != "" {
+				return fmt.Errorf("%s and %s", names[path.Base(file)], file)
+			}
+			names[path.Base(file)] = file
+		}
+		return nil
+	})
 	e.check("in each, the moment that the robot flashes is the same one in the log and in the films",
 		eachFilm(e.linedUp))
 	e.check("DogLog was told no person's name, and no key of the storage", func() error {
@@ -350,6 +362,53 @@ func (e *logsEvening) inTheCloud() {
 		return nil
 	})
 	e.check("no key is in what the program wrote, or in the recordings' folder", e.noKeyLeft)
+}
+
+// deleteOne is a person who deletes a recording, which goes from everywhere, and only that one.
+func (e *logsEvening) deleteOne() {
+	if e.cloud == nil {
+		return
+	}
+	e.check("a recording that a person deletes goes from this computer, DogLog and the storage, and no other does", func() error {
+		all, err := e.films()
+		if err != nil {
+			return err
+		}
+		films, err := e.sentFilms()
+		if err != nil {
+			return err
+		}
+		gone := films[0]
+		before, err := e.cloud.runs()
+		if err != nil {
+			return err
+		}
+		if before[gone.DogLog.Run] == nil {
+			return fmt.Errorf("DogLog has no run %q", gone.DogLog.Run)
+		}
+		if _, err = e.atCameras().post("/recordings/"+url.PathEscape(gone.Id)+"/delete", object{}); err != nil {
+			return err
+		}
+		return within(time.Minute, func() error {
+			after, err := e.cloud.runs()
+			if err != nil {
+				return err
+			}
+			if after[gone.DogLog.Run] != nil || len(after) != len(before)-1 {
+				return fmt.Errorf("DogLog has %d runs after %d", len(after), len(before))
+			}
+			for _, file := range before[gone.DogLog.Run].files {
+				if _, there := e.cloud.object(file.Path); there {
+					return fmt.Errorf("%s is still in the storage", file.Path)
+				}
+			}
+			left, err := e.films()
+			if err == nil && len(left) != len(all)-1 {
+				err = fmt.Errorf("%d recordings are left of %d", len(left), len(all))
+			}
+			return err
+		})
+	})
 }
 
 // sentFilms are the recordings from after DogLog was set up.

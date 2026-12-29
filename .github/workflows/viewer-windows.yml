@@ -1,0 +1,83 @@
+name: Recordings viewer on Windows
+
+# Whether the films of the cameras and their viewer work on Windows as they do on the Linux computers they are written on:
+# in the window that people see them in, with other letters in the folders' names, and Windows' own file dialog. See
+# tools/viewer-try/README.md. What depends on this computer's speed is reported and never fails.
+on:
+  push: # Only while this is being written.
+    branches: [claude/project-thread-6x7ky2]
+  pull_request:
+    paths: [camera/**, "!camera/browser/**", desktop/**, logfile/**, studiolink/**, cmd/galaxia-camera/**, cmd/galaxia-ds/**,
+      tools/viewer-try/**, .github/workflows/viewer-windows.yml]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: A branch whose programs are tried. Empty for the one chosen above.
+      enables:
+        description: How many times the robot is enabled.
+        default: "40"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewer-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: Try the ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [recording, viewer]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Check out the programs to try
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          path: tried
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the programs
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $programs = "$env:RUNNER_TEMP\programs"
+          Push-Location tried
+          go build -o "$programs\" . ./cmd/galaxia-camera ./cmd/galaxia-ds
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          go build -o "$programs\" ./tools/viewer-try/helper
+          if ($LASTEXITCODE) { exit 1 }
+          $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/8.1/ffmpeg-8.1-essentials_build.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '8748283d821613d930b0e7be685aaa9df4ca6f0ad4d0c42fd02622b3623463c6') { throw 'This is another ffmpeg.' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ffmpeg"
+          Copy-Item "$env:RUNNER_TEMP\ffmpeg\*\bin\ff*e*.exe" $programs
+      - name: Try them
+        env:
+          ONLY_REPORT: "1"
+          ENABLES: ${{ inputs.enables || '12' }}
+        run: |
+          npm install --no-save --no-package-lock --prefix tools/viewer-try playwright-core@1.56
+          node tools/viewer-try/try.mjs ${{ matrix.part }} "$env:RUNNER_TEMP\programs" tried "$env:RUNNER_TEMP\results"
+      - name: Show what was found
+        if: always()
+        run: if (Test-Path "$env:RUNNER_TEMP\results\report.md") { Get-Content "$env:RUNNER_TEMP\results\report.md" >> $env:GITHUB_STEP_SUMMARY }
+      - name: Keep the pictures and what the programs said
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: viewer-windows-${{ matrix.part }}
+          path: ${{ runner.temp }}/results
+          retention-days: 14
+          if-no-files-found: ignore

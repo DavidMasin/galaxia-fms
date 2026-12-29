@@ -45,7 +45,8 @@ export default function Computers() {
     ask({
       title: t.computers.letInAsk(name), text: sentence(one.text), confirm: t.computers.letIn,
       points: [t.computers.same(short(one.code)), t.computers.until[ends]],
-      onConfirm: () => answer(one.key, { letIn: true, ends }, t.computers.done(name)),
+      // The code that was on the screen, so that the field can refuse if the computer has another one by now.
+      onConfirm: () => answer(one.key, { letIn: true, ends, code: one.code }, t.computers.done(name)),
     });
   };
   // The field says itself what is lost, as it may be the computer that drives the robot now.

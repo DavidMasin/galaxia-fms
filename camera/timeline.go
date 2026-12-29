@@ -506,7 +506,11 @@ func (recorder *Recorder) step(id string, direction int, by string) (timelineSte
 		result.Words = "There is no earlier " + stepWords[by] + "."
 	}
 	if result.Reading > 0 && (by == "auto" || by == "trouble") {
-		result.Words += fmt.Sprintf(" %d recordings are still being looked through.", result.Reading)
+		if result.Reading == 1 {
+			result.Words += " 1 recording is still being looked through."
+		} else {
+			result.Words += fmt.Sprintf(" %d recordings are still being looked through.", result.Reading)
+		}
 	}
 	return result, nil
 }

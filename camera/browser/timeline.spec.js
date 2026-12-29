@@ -166,9 +166,11 @@ test("a small picture shows the moment under the mouse, where the program has th
 });
 
 test("in a low window the strip is one line, and still says what matters", async ({ page }) => {
-  await page.setViewportSize({ width: 1246, height: 488 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(review(LAST));
   await expect(lit(page)).toHaveAttribute("data-id", LAST);
+  expect((await strip(page).boundingBox()).height).toBeLessThanOrEqual(41);
+  await page.setViewportSize({ width: 1246, height: 488 });
   expect((await strip(page).boundingBox()).height).toBeLessThanOrEqual(41);
   await expect(strip(page).locator("#says")).toBeHidden();
   await strip(page).getByRole("button", { name: "Next" }).click();

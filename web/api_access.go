@@ -244,7 +244,7 @@ func (web *Web) apiAccessDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		change.Asker, change.EndsAt = web.requestAddress(r), nil
 		if change.Ends != nil {
 			var at time.Time
-			if at, err = endTime(*change.Ends, time.Now()); err != nil {
+			if at, err = fieldctl.EndTime(*change.Ends, time.Now()); err != nil {
 				return err
 			}
 			text := ""

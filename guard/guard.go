@@ -193,3 +193,13 @@ func newNonce() string {
 	_, _ = rand.Read(data)
 	return hex.EncodeToString(data)
 }
+
+// Sign signs a value for another of the field's programs that asks with a key of its own (package join). The purpose
+// keeps a signature made for one thing from counting for another.
+func Sign(key ed25519.PrivateKey, purpose string, value any) Signed { return sign(key, purpose, value) }
+
+// Open reads what Sign signed, and does not say whose key that was: that is signed.Key.
+func (signed Signed) Open(purpose string, value any) error { return signed.open(purpose, value) }
+
+// NewNonce is a word nobody can guess, for telling one question from another.
+func NewNonce() string { return newNonce() }

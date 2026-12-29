@@ -17,6 +17,7 @@ package fieldctl
 import (
 	"fmt"
 	"net"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -59,6 +60,11 @@ type NetworkSettings struct {
 	Guards map[string]*GuardedComputer `yaml:"guards,omitempty" json:"guards,omitempty"`
 	// The driver station apps that were let in, by their key; see driverstations.go.
 	DriverStations map[string]*KnownStation `yaml:"driver_stations,omitempty" json:"driverStations,omitempty"`
+	// The computers that were let in to the robot, by their key; the keys of those that were refused or taken off; and
+	// the MAC addresses that are still to come off the robot's own list. See joining.go.
+	RobotComputers map[string]*RobotComputer `yaml:"robot_computers,omitempty" json:"robotComputers,omitempty"`
+	RobotSentAway  []string                  `yaml:"robot_sent_away,omitempty" json:"robotSentAway,omitempty"`
+	RobotLeaving   []string                  `yaml:"robot_leaving,omitempty" json:"robotLeaving,omitempty"`
 }
 
 // Access is what a computer may do in Galaxia and in this app.
@@ -164,6 +170,17 @@ func (profile *Profile) NetworkRules() NetworkSettings {
 			copied.DriverStations[key] = &value
 		}
 	}
+	for key, known := range profile.Network.RobotComputers {
+		if known != nil {
+			value := *known
+			if copied.RobotComputers == nil {
+				copied.RobotComputers = map[string]*RobotComputer{}
+			}
+			copied.RobotComputers[key] = &value
+		}
+	}
+	copied.RobotSentAway = slices.Clone(profile.Network.RobotSentAway)
+	copied.RobotLeaving = slices.Clone(profile.Network.RobotLeaving)
 	return copied
 }
 

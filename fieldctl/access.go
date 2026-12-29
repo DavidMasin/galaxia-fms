@@ -434,7 +434,7 @@ func (access *LoginAccess) mustChoose(ip net.IP) bool {
 	if _, exempt := settings.NoSignIn[mac]; exempt {
 		return false
 	}
-	if access.isFieldDevice(mac) {
+	if access.isFieldDevice(mac) || access.controller.robotComputerAt(mac) {
 		return false
 	}
 	// A device with an internet rule of its own on the Network tab has been decided about already.

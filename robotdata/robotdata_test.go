@@ -101,7 +101,7 @@ func TestRecordingOfAnEnabledRobot(t *testing.T) {
 	assert.True(t, status.Connected)
 	assert.False(t, *status.Enabled)
 	assert.Equal(t, 12.6, *status.Battery)
-	assert.Equal(t, &Code{Version: "012345678", Changed: true}, status.Code)
+	assert.Equal(t, &Code{Version: "012345678", Changed: true, ChangedTold: true}, status.Code)
 	assert.Less(t, *status.Age, 2.0)
 	assert.Nil(t, status.Recording)
 	_, _, err := recorder.AddMark("too early", "Dana", 0)
@@ -457,4 +457,17 @@ func TestCellsAreNoFormulas(t *testing.T) {
 	assert.Equal(t, "'=1+1", safeCell("=1+1"))
 	assert.Equal(t, "-1.5", safeCell(-1.5))
 	assert.Equal(t, "arm", safeCell("arm"))
+}
+
+func TestWhetherAProgramToldItsChanges(t *testing.T) {
+	for value, expected := range map[any]Code{
+		"0": {ChangedTold: true}, 0: {ChangedTold: true}, false: {ChangedTold: true}, "All changes committed": {ChangedTold: true},
+		1: {Changed: true, ChangedTold: true}, true: {Changed: true, ChangedTold: true},
+		"Uncomitted changes": {Changed: true, ChangedTold: true}, "Uncommitted changes": {Changed: true, ChangedTold: true},
+		-1: {}, "Unknown": {}, "": {},
+	} {
+		code := Code{}
+		assert.True(t, code.take("/Metadata/GitDirty", value))
+		assert.Equal(t, expected, code, value)
+	}
 }

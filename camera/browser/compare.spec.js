@@ -29,7 +29,7 @@ const run = (n, more) => ({
   worked: "", worked_by: "", battery: 12.5, code: {}, ...more,
 });
 const code = (key, runs, more) => ({
-  key, known: true, words: key, project: "", version: key, branch: "main", changed: false, built: "", message: "", note: "", runs, ...more });
+  key, known: true, words: key, project: "", version: key, branch: "main", changed: false, changedTold: true, built: "", message: "", note: "", runs, ...more });
 
 function made() {
   return {
@@ -100,6 +100,14 @@ test("a box for each code, and the newest beside the last one with other code", 
   await expect(cards(page)).toHaveCount(2);
   await expect(page.locator("#legend")).toContainText("2 other runs");
   await expect(page.locator("#broke")).toBeDisabled();
+});
+
+test("a program that does not tell its changes is not taken for the same", async ({ page }) => {
+  answer.codes = [code("one", [run(3)], { changedTold: false, built: "18:46" }), code("two", [run(1), run(2)], { known: false, changedTold: false })];
+  await page.goto("/recordings/compare");
+  await expect(page.locator(".code").nth(0)).toContainText("Built 18:46. The program does not say whether it had changes");
+  await expect(page.locator(".code").nth(1)).toContainText("These runs can have different code.");
+  await expect(page.locator(".tag")).toHaveCount(0);
 });
 
 test("the films and the curves begin with autonomous", async ({ page }) => {

@@ -34,7 +34,8 @@ one?** at a run puts a wrong name right, and what a person says wins.
 
 **Which code** comes from the FMS's [journal](code-journal.md), so the program has to tell its commit as described there. Two runs are in
 one box only when their code was surely the same: the same commit without changes, or the same build that stayed on the robot. With
-changes that were not committed every build is a code of its own. Without code facts there is a box for each start of the program.
+changes that were not committed every build is a code of its own, and so it is when the program does not tell `GitDirty`. Without a
+build time too, the page goes by the commit and says that this is not sure. Without code facts there is a box for each start of the program.
 
 ## Good to know
 

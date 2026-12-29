@@ -6017,6 +6017,7 @@ components:
         branch: {type: string}
         changed: {type: boolean, description: Built with changes that were not committed}
         built: {type: string}
+        changedTold: {type: boolean, description: "The program said whether it had such changes. Missing when it did not, and changed then says nothing"}
     RobotSeries:
       type: object
       required: [name, kind, unit, times, values]

@@ -74,10 +74,15 @@ type autoCode struct {
 	Branch  string `json:"branch,omitempty"`
 	Changed bool   `json:"changed,omitempty"` // Built with changes that were not committed.
 	Built   string `json:"built,omitempty"`
+	// The program said whether there were such changes.
+	ChangedTold bool `json:"changedTold,omitempty"`
 }
 
 // says whether the program told anything by which one code can be told from another.
 func (code autoCode) known() bool { return code.Version != "" || code.Built != "" }
+
+// clean says whether it is surely what the commit holds.
+func (code autoCode) clean() bool { return code.Version != "" && code.ChangedTold && !code.Changed }
 
 type autoFile struct {
 	Version int       `json:"version"`
@@ -104,7 +109,7 @@ type journalEntry struct {
 
 func (entry *journalEntry) code() autoCode {
 	return autoCode{Entry: entry.Id, Project: entry.Project, Version: entry.Version, Branch: entry.Branch,
-		Changed: entry.Changed, Built: entry.Built}
+		Changed: entry.Changed, Built: entry.Built, ChangedTold: entry.Changed}
 }
 
 // autoStore is what is known of the autonomous in all recordings. The recorder has one.
@@ -251,6 +256,8 @@ type aboutRobot struct {
 		Branch  string `json:"branch"`
 		Changed bool   `json:"changed"`
 		Built   string `json:"built"`
+		// An FMS from before it had this does not tell it, and then it counts as not said.
+		ChangedTold bool `json:"changedTold"`
 	} `json:"code"`
 }
 
@@ -522,7 +529,7 @@ func (recorder *Recorder) codeOf(ctx context.Context, robot string, about aboutR
 	code := autoCode{}
 	if about.Code != nil {
 		code = autoCode{Project: about.Code.Project, Version: about.Code.Version, Branch: about.Code.Branch,
-			Changed: about.Code.Changed, Built: about.Code.Built}
+			Changed: about.Code.Changed, Built: about.Code.Built, ChangedTold: about.Code.ChangedTold}
 	}
 	entries, _, err := recorder.codeJournal(ctx, func(entries []journalEntry, asked time.Time) bool {
 		// One that was asked for after the recording and does not have it will not have it later either.
@@ -536,7 +543,8 @@ func (recorder *Recorder) codeOf(ctx context.Context, robot string, about aboutR
 	case entry == nil:
 	case !code.known():
 		code = entry.code()
-	case entry.Version == code.Version && entry.Changed == code.Changed && entry.Built == code.Built:
+	// The journal takes one commit that was built twice for one code, and tells when it was built first.
+	case entry.Version == code.Version && entry.Changed == code.Changed && (entry.Built == code.Built || !code.Changed):
 		code.Entry = entry.Id
 	}
 	return code, nil

@@ -93,6 +93,8 @@ export interface MatchTime {
   PhaseIndex: number;
   PhaseId: string;
   TimeoutDurationSec: number;
+  // Of a practice that does not end with the game's phases.
+  RemainingSec?: number;
 }
 export interface StationTeam { Id: number; Nickname: string; YellowCard?: boolean; FtaNotes?: string }
 export interface DsConn {
@@ -160,7 +162,50 @@ export interface PostedScore {
   alliances: Record<string, { name: string; score: number; rpTotal: number; teams: number[] }>;
 }
 
+// The driver's practice. Not there before the Galaxia of 2026-12-29.
+export interface PracticeRun {
+  id: number;
+  startedAt: string;
+  driver: string;
+  teams: Record<string, number>;
+  part: string;
+  partName: string;
+  seconds: number;
+  plannedSeconds: number;
+  stopped: boolean;
+  score: Record<string, number> | null;
+  minBattery: number;
+  linkLostSec: number;
+  // Seconds since the start at which somebody saw the robot score.
+  marks?: number[] | null;
+  note?: string;
+}
+export interface PracticeState {
+  active: boolean;
+  teams: Record<string, number> | null;
+  part: string;
+  driver: string;
+  freeMinutes: number;
+  maxFreeMinutes?: number;
+  parts: { id: string; name: string; seconds?: number }[];
+  state: 'idle' | 'ready' | 'waiting' | 'countdown' | 'running' | 'over' | 'busy';
+  phase?: string;
+  remainingSec?: number;
+  // The length of the whole run before it starts, and what is left of it then.
+  runSec?: number;
+  elapsedSec?: number;
+  waitingFor?: string[] | null;
+  // False in the field's normal mode and while the driver stations enable the robots: then this only runs a clock.
+  robotsHeld: boolean;
+  score?: Record<string, number> | null;
+  drivers?: string[] | null;
+  onField?: string;
+  marks?: number[] | null;
+  lastRun?: PracticeRun | null;
+}
+
 export interface LiveMessages {
+  practice: PracticeState;
   game: GameView;
   matchTime: MatchTime;
   matchLoad: MatchLoad;

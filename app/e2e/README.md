@@ -12,6 +12,7 @@ about 90 minutes when the native part of the app has to be built anew; "light ha
 | `galaxia_scenario.py` | What is tried in the app: every screen, stops that fail or come late, scoring, roles, links, large text, landscape, another field at the address, and whether a sign-in is left in a file |
 | `build_app.sh`, `rebundle.sh` | Build the app, or put today's JavaScript into one built before |
 | `branches.txt`, `branches.sh` | Other branches to take in before a test, while work is still apart |
+| `practice_scenarios.py` | A driver's practice, or without one on the field that the tabs are as before |
 | `more_scenarios.py` | The rest of the scenario: a practice match, correcting a result, adding a device, logs, permissions |
 | `programming_scenarios.py` | The programming team's screens, each only where the field has its routes |
 | `probe_scenario.py`, `probe/` | A small app, and its scenario, that show whether the tests themselves work |

@@ -57,7 +57,8 @@ go on working.
 ## For the programming team
 
 **More → Programming** is there when the field's Galaxia has at least one of these, and shows those it has. They need no
-match and no schedule.
+match and no schedule. When the field is used for programming or practice it is a tab of its own, and for programming the
+app opens there.
 
 | Screen | What it is for | Who sees it |
 |---|---|---|
@@ -74,6 +75,26 @@ match and no schedule.
   say nothing about whose it is. Without a code there is no button.
 - An output that was switched on goes off by itself soon after the screen is closed. Parts that move are not there.
 - While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
+
+## A driver's practice
+
+With a Galaxia that knows what the field is used for, the tabs follow it. For programming and practice they are Field,
+Practice, Score and More, and the tournament is a row on Field and in More. For an event they are as before, and so they are
+with an older Galaxia.
+
+1. Choose the robot once, under **Robots of the practice**. No schedule and no committing is needed.
+1. Choose who drives and what: a whole match, a part of it, or free driving with a clock. The field remembers it.
+1. Hold **Start** for a second. The clock counts down, and the phone shakes at each change and in the last three seconds.
+1. Tap **Scored** each time the robot scores. The app shows how long the last cycle took and the average.
+1. After the run it shows the score, the lowest battery and the time without a connection. Hold **Start again** for the
+   next one: nothing starts by itself.
+
+**Practice runs** lists the runs and what each driver did: best score, fastest and average cycle. A run can be given to the
+right driver, get a note, or be removed.
+
+While the driver stations enable their robots themselves, as in the field's normal mode, a run is only a clock and a line
+in that list. The button then says **Start the clock**, and the page and the stop bar say that a robot is stopped on its
+driver station. When the field is not heard, the clock stands still and says so. The phone plays no sounds.
 
 ## What the app does
 

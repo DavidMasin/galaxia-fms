@@ -258,18 +258,21 @@ func passes() {
 	}
 }
 
+// client does not follow the way to the sign-in page: with accounts made, each pass would count there as a wrong password.
+var client = http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 func send(method, path, body string) error {
 	request, err := http.NewRequest(method, fms+path, bytes.NewBufferString(body))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
-	if response.StatusCode < 400 {
+	if response.StatusCode < 300 {
 		return nil
 	}
 	text, _ := io.ReadAll(io.LimitReader(response.Body, 4096))

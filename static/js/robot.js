@@ -38,6 +38,10 @@ $(function () {
 
   const drawStatus = function () {
     $("#robotName").text(status.team ? "Robot " + status.team : "Robot");
+    $("#robotTeamFrom").text({
+      team_list: "The only team on the team list.",
+      field_app: "The team that Galaxia Field has for normal mode.",
+    }[status.teamFrom] || "");
     const age = drawState();
     let problem = status.problem;
     if (!status.connected && !status.resting && status.team && age !== null) {

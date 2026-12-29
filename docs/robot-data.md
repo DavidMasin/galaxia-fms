@@ -10,8 +10,9 @@ the space bar is the emergency stop). In a match the field's stops work as alway
 
 ## The first time
 
-1. Open **Run > Robot**. With one team on the team list, that team's robot is read by itself. Otherwise press
-   **Settings** and enter the team.
+1. Open **Run > Robot**. With one team on the team list, that team's robot is read by itself, and otherwise the
+   team that Galaxia Field has for normal mode. The page says which it was. For another one press **Settings** and enter the
+   team.
 2. Turn the robot on. The page says **Disabled, says the robot** when it is connected.
 3. In **All values** press **Pin** beside the values you work on. They are drawn as graphs.
 

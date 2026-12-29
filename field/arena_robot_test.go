@@ -2,7 +2,9 @@ package field
 
 import (
 	"context"
+	"errors"
 	"github.com/DavidMasin/galaxia-fms/device"
+	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"github.com/stretchr/testify/assert"
@@ -83,4 +85,38 @@ func TestRecordingHoldsTheField(t *testing.T) {
 	for _, name := range []string{"/Field/goal/beam", "/Field/goal/lamp", "/Field/stopwatch/Cycle"} {
 		assert.Contains(t, string(data), name)
 	}
+}
+
+// Without a choice the robot is that of the only team on the list, or else of the team the field app has. A choice
+// wins, and a field without the field app has none.
+func TestWhichRobotIsRead(t *testing.T) {
+	arena := setupTestArena(t)
+	fieldApp, asked := 0, 0
+	arena.AskFieldAppTeam = func() (int, error) {
+		if asked++; fieldApp == 0 {
+			return 0, errors.New("it is not running")
+		}
+		return fieldApp, nil
+	}
+	expect := func(team int, from string) {
+		t.Helper()
+		arena.findRobotTeam(arena.Database)
+		status := arena.Robot.Status()
+		assert.Equal(t, team, status.Team)
+		assert.Equal(t, from, status.TeamFrom)
+	}
+	expect(0, "")
+	require.NoError(t, arena.Database.CreateTeam(&model.Team{Id: 254}))
+	expect(254, "team_list")
+	require.NoError(t, arena.Database.CreateTeam(&model.Team{Id: 1114}))
+	expect(0, "")
+	fieldApp = 5987
+	expect(5987, "field_app")
+	fieldApp = 0
+	expect(5987, "field_app") // It may only be starting again.
+	_, err := arena.Robot.ChangeSettings(func(settings *robotdata.Settings) { settings.Team = 1114 })
+	require.NoError(t, err)
+	asked = 0
+	expect(1114, "chosen")
+	assert.Zero(t, asked)
 }

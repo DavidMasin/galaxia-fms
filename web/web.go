@@ -60,6 +60,7 @@ type Web struct {
 
 func NewWeb(arena *field.Arena) *Web {
 	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
+	arena.AskFieldAppTeam = askFieldAppTeam
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {
 		log.Fatalf("Failed to make a setup code: %v", err)

@@ -421,7 +421,8 @@ func TestThinKeepsPeaks(t *testing.T) {
 func TestSettings(t *testing.T) {
 	recorder := New(t.TempDir(), nil)
 	assert.Equal(t, "", recorder.Address())
-	recorder.SetDefaultTeam(5987)
+	recorder.SetDefaultTeam(5987, FromTeamList)
+	assert.Equal(t, "team_list", recorder.Status().TeamFrom)
 	assert.Equal(t, "10.59.87.2", recorder.Address())
 	assert.Equal(t, []string{"10.59.87.2:5810", "10.0.100.82:5810"}, recorder.addresses())
 	for _, change := range []func(settings *Settings){

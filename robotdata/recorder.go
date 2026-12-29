@@ -133,6 +133,7 @@ type Recorder struct {
 	mutex       sync.Mutex
 	settings    Settings
 	defaultTeam int
+	teamFrom    string // Where defaultTeam comes from.
 	holder      Holder
 
 	client    link
@@ -293,11 +294,18 @@ func (recorder *Recorder) SetResting(resting bool) {
 	}
 }
 
-// SetDefaultTeam says which team it is as long as nobody chose one; 0 for none.
-func (recorder *Recorder) SetDefaultTeam(team int) {
+// Where the team comes from, unless somebody chose it.
+const (
+	FromTeamList = "team_list"
+	FromFieldApp = "field_app"
+	chosenTeam   = "chosen"
+)
+
+// SetDefaultTeam says which team it is as long as nobody chose one, and where that comes from; 0 for none.
+func (recorder *Recorder) SetDefaultTeam(team int, from string) {
 	recorder.mutex.Lock()
 	moved := recorder.defaultTeam != team
-	recorder.defaultTeam = team
+	recorder.defaultTeam, recorder.teamFrom = team, from
 	recorder.publish()
 	recorder.mutex.Unlock()
 	if moved {
@@ -777,6 +785,7 @@ type LimitStatus struct {
 // Status is the robot at a glance. What is not known is null.
 type Status struct {
 	Team       int           `json:"team"`
+	TeamFrom   string        `json:"teamFrom"` // chosen, team_list, field_app, or empty without a team.
 	Address    string        `json:"address"`
 	Connected  bool          `json:"connected"`
 	Age        *float64      `json:"age"` // Seconds since the robot last said anything.
@@ -813,8 +822,15 @@ func (recorder *Recorder) Status() Status {
 }
 
 func (recorder *Recorder) status(now time.Time) Status {
+	from := ""
+	if recorder.settings.Team > 0 {
+		from = chosenTeam
+	} else if recorder.defaultTeam > 0 {
+		from = recorder.teamFrom
+	}
 	status := Status{
-		Team: recorder.team(), Address: recorder.address(), Connected: recorder.client != nil, Problem: recorder.problem,
+		TeamFrom: from,
+		Team:     recorder.team(), Address: recorder.address(), Connected: recorder.client != nil, Problem: recorder.problem,
 		Resting: recorder.resting.Load(), Alerts: append([]Alert{}, recorder.alerts.now...),
 		Limits: []LimitStatus{}, Pins: append([]string{}, recorder.settings.Pins...),
 	}

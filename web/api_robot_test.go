@@ -3,11 +3,13 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -231,4 +233,21 @@ func TestRobotOnTheLiveConnection(t *testing.T) {
 		assert.Equal(t, sees, saw, role)
 		assert.NoError(t, conn.Close())
 	}
+}
+
+// The field app says which team normal mode is for.
+func TestFieldAppTeam(t *testing.T) {
+	before := fieldAppUrl
+	defer func() { fieldAppUrl = before }()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "GET /api/access", r.Method+" "+r.URL.Path)
+		writeJson(w, http.StatusOK, fieldctl.AccessView{RobotTeam: 5987})
+	}))
+	fieldAppUrl = server.URL
+	team, err := askFieldAppTeam()
+	assert.NoError(t, err)
+	assert.Equal(t, 5987, team)
+	server.Close()
+	_, err = askFieldAppTeam()
+	assert.Error(t, err)
 }

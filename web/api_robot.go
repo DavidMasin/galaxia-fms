@@ -7,6 +7,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -400,4 +401,15 @@ func (web *Web) apiRobotSettingsPatchHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeJson(w, http.StatusOK, settings)
+}
+
+// askFieldAppTeam asks the field app which team normal mode is for. A field without one, or with an older one, has none.
+func askFieldAppTeam() (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var access struct {
+		RobotTeam int `json:"robotTeam"`
+	}
+	err := askFieldApp(ctx, http.MethodGet, "/api/access", nil, &access)
+	return access.RobotTeam, err
 }

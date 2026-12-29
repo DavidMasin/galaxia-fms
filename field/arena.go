@@ -89,6 +89,7 @@ type Arena struct {
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
 	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
+	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
 	AllianceStations      map[string]*AllianceStation
 	Displays              map[string]*Display
 	displayRevision       uint64

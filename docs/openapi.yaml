@@ -4229,10 +4229,14 @@ components:
         safeToEnter: {type: boolean}
     Robot:
       type: object
-      required: [team, address, connected, age, problem, resting, enabled, mode, eStop, battery, batteryAge, code, alerts,
+      required: [team, teamFrom, address, connected, age, problem, resting, enabled, mode, eStop, battery, batteryAge, code, alerts,
         console, limits, pins, recording, newest, holder, manage]
       properties:
         team: {type: integer, description: 0 when no robot is chosen}
+        teamFrom:
+          type: string
+          enum: ["", chosen, team_list, field_app]
+          description: Somebody chose the team, it is the only one on the team list, or the field app has it for normal mode
         address: {type: string}
         connected: {type: boolean}
         age: {type: [number, "null"], description: Seconds since the robot last said anything}

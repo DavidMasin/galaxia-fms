@@ -37,18 +37,28 @@ func (arena *Arena) letRobotRest() {
 	arena.Robot.SetResting(scheduled && (arena.MatchState == Countdown || arena.MatchState == InMatch))
 }
 
-// findRobotTeam makes the only team on the list the one whose robot is read, until somebody chooses.
+// findRobotTeam finds the team whose robot is read until somebody chooses: the only one on the list, or else the one
+// that the field app has for normal mode. A field app that does not answer leaves it as it was, as it may only be
+// starting again.
 func (arena *Arena) findRobotTeam(database *model.Database) {
 	teams, err := database.GetAllTeams()
 	if err != nil {
 		log.Printf("The teams could not be read for the robot page: %v", err)
 		return
 	}
-	only := 0
 	if len(teams) == 1 {
-		only = teams[0].Id
+		arena.Robot.SetDefaultTeam(teams[0].Id, robotdata.FromTeamList)
+		return
 	}
-	arena.Robot.SetDefaultTeam(only)
+	if arena.AskFieldAppTeam != nil && arena.Robot.Settings().Team == 0 {
+		if team, err := arena.AskFieldAppTeam(); err == nil && team > 0 {
+			arena.Robot.SetDefaultTeam(team, robotdata.FromFieldApp)
+			return
+		}
+	}
+	if arena.Robot.Status().TeamFrom == robotdata.FromTeamList {
+		arena.Robot.SetDefaultTeam(0, "") // It is not the only one on the list any more.
+	}
 }
 
 // noteFieldForRobot puts what the field's devices see and do on the time line of the robot's recording, and tells it

@@ -4498,3 +4498,16 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: A client for DogLog's Cloud API
+
+Thread "Talk to DogLog's Cloud API" of the round "robot logs with video". `doglog/` lists the team's runs and files and sends
+changes; `tools/pretend-doglog` is a Cloud that is not there, for tests and for trying things by hand.
+
+**Decided:** all changes are checked before the first is sent. Two changes that touch the same file or run never share a
+request, so that after a timeout the list says of each one whether it took effect, and only what is missing goes out again. The
+key is asked for by a function, kept in memory, asked for again after a 401, and goes to no other address, not even by a
+redirect. The pretend Cloud checks requests with DogLog's own OpenAPI file and not with our types, so that a mistake in the types
+shows. Where that file is silent, it does what DogLog's public server code was seen to do (commit 5ab1aaa); nothing was copied.
+
+**Not tried:** DogLog's real Cloud, with any key.

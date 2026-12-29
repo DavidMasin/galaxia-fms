@@ -70,9 +70,18 @@
       [
         "expo-font",
         {
-          "fonts": [
-            "./assets/fonts/Rubik.ttf"
-          ]
+          "ios": {
+            "fonts": ["./assets/fonts/Rubik.ttf"]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Rubik",
+                "path": "./assets/fonts/Rubik.ttf",
+                "fontDefinitions": [{ "weight": 600 }]
+              }
+            ]
+          }
         }
       ],
       [

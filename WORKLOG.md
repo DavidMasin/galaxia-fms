@@ -4840,3 +4840,14 @@ use, or every dark night would tell. The workshop screen has a camera's short na
 
 **Measured** with six simulated cameras of 720p, 20 seconds of film: 1.00 s of processor time in place of 0.81 s, and 672 of 672
 pictures in every film with and without it. **Not tried:** real cameras, a real disk that fills or hangs, Windows.
+
+## 2026-12-29: blur in the recordings
+
+David asked to blur parts of the picture in each camera's recordings, and for a button for people's faces. The page **Blur**
+of the camera program does both. When a film is finished a blurred copy is made beside it, with the same picture times, and
+whatever leaves the computer is to be made from that copy (`Recorder.ShareFile`). Faces are found by YuNet, a small
+network that runs in plain Go inside the program (`blur/net.go`); no picture goes anywhere. [docs/blur.md](docs/blur.md) says
+what it does not do.
+
+**Tried** with simulated cameras that show public photos of groups, and in a browser. **Not tried:** the real cameras, the
+driver station PC, Windows.

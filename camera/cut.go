@@ -206,6 +206,7 @@ func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*R
 			camera.File = "/recordings/" + url.PathEscape(clip.Id) + "/" + camera.base + ".mp4"
 			camera.Bytes, camera.Seconds, camera.Problem = saved.bytes, saved.seconds, ""
 			camera.StartsAt = film.StartsAt + began - from
+			recorder.blurAsIn(camera, film)
 		} else {
 			log.Printf("%s, %s: %v", clip.Id, camera.Name, err)
 			camera.Problem = "It could not be saved: " + plainDisk(err)
@@ -218,6 +219,7 @@ func (recorder *Recorder) writeCut(clip *Recording, source Recording, films []*R
 		copyShifted(at(source.Id, robotValuesFile), at(clip.Id, robotValuesFile), "recordings", from)
 	recorder.values.Unlock()
 	recorder.mutex.Lock()
+	recorder.lookForBlur()
 	clip.RobotLog, clip.RobotData, clip.GoingOn, clip.Asked = hasLog, hasData, false, source.Asked
 	if hasData {
 		clip.Robots = source.Robots

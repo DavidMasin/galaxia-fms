@@ -49,7 +49,7 @@ const (
 	// Then the watch itself is stuck, which only a disk that does not answer does to it.
 	watchStuck = 6 * time.Second
 
-	lookAgain    = 12 * time.Second // A little longer than compareEvery, whose look is used where there is one.
+	watchAgain   = 12 * time.Second // A little longer than compareEvery, whose look is used where there is one.
 	lookInAFilm  = 4 * time.Second  // While something is recorded.
 	lookWhenOdd  = time.Second
 	darkFor      = 10 * time.Second
@@ -443,7 +443,7 @@ func (watch *Watch) takePicture(camera watchedCamera, now time.Time) {
 		one.bytes += (size - one.bytes) / 30
 	}
 	since := now.Sub(one.looked)
-	due := one.looked.IsZero() || since >= lookAgain || watch.light.Recording && since >= lookInAFilm ||
+	due := one.looked.IsZero() || since >= watchAgain || watch.light.Recording && since >= lookInAFilm ||
 		(small || one.sees != "") && since >= lookWhenOdd
 	watch.mutex.Unlock()
 	if !due {

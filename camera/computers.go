@@ -506,7 +506,8 @@ func (receiver *Receiver) addNetworkCamera(asked change) error {
 
 // viewerPaths are what other computers get when a person lets them look: what the cameras see now, and nothing that
 // changes anything or shows what was before.
-var viewerPaths = []string{"/cameras.json", "/status.json", "/picture/", "/video/", "/view/", "/live/", "/watch", "/static/"}
+var viewerPaths = []string{"/cameras.json", "/status.json", "/picture/", "/video/", "/view/", "/live/", "/watch", "/static/",
+	"/blur.json"}
 
 // mayLook says whether a reader gets the pictures: this computer, and the computers that a person listed.
 func (receiver *Receiver) mayLook(ip netip.Addr, host, path string) bool {

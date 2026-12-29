@@ -82,6 +82,8 @@ type RecordedCamera struct {
 	Late     float64 `json:"late,omitempty"`    // What the camera itself needed, in seconds. StartsAt is without it. See timing.go.
 	Checked  bool    `json:"checked,omitempty"` // Late is what a person measured.
 	base     string  // The file's name without its ending.
+	// Blur is what is blurred before the film may leave this computer; nil for nothing. See blur.go.
+	Blur *FilmBlur `json:"blur,omitempty"`
 }
 
 // Recording is what all cameras saw during a match, or for as long as somebody wanted.
@@ -142,6 +144,10 @@ func (recording *Recording) clone() Recording {
 	result.Cameras = make([]*RecordedCamera, len(recording.Cameras))
 	for i, camera := range recording.Cameras {
 		copied := *camera
+		if camera.Blur != nil { // It changes while a copy is made or told.
+			blurred := *camera.Blur
+			copied.Blur = &blurred
+		}
 		result.Cameras[i] = &copied
 	}
 	return result
@@ -212,6 +218,7 @@ type Recorder struct {
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
+	blur     blurring
 	disk     *diskQueue
 	timeline timeline // Going from one recording to the next, see timeline.go.
 	largest  int64    // largestVideo, but for tests.
@@ -263,6 +270,7 @@ func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	}
 	recorder.opener.zero = recorder.studioZero
 	recorder.loadChoices()
+	recorder.loadBlur()
 	paths, _ := filepath.Glob(filepath.Join(folder, "*", recordingFile))
 	defer recorder.checkDisk()
 	recorder.mutex.Lock()
@@ -637,6 +645,7 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 			camera.Bytes, camera.Seconds, camera.Problem = saved.bytes, saved.seconds, ""
 			camera.StartsAt += saved.skipped
 			length = max(length, camera.StartsAt+camera.Seconds)
+			recorder.wantBlur(camera)
 		} else {
 			// What there is stays on the disk, for somebody who can do more with it.
 			log.Printf("%s, %s: %v", recording.Id, camera.Name, err)
@@ -658,6 +667,7 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 	}
 	recording.GoingOn = false
 	recorder.save(recording)
+	recorder.lookForBlur()
 	recorder.mutex.Unlock()
 	recorder.disk.flush()
 	recorder.mutex.Lock()
@@ -766,7 +776,10 @@ func (recorder *Recorder) checkDisk() {
 	recorder.mutex.Unlock()
 
 	for _, recording := range old {
-		if err := recorder.removeFiles(recording); err != nil {
+		blurAgain := recorder.withoutBlur(recording.Id)
+		err := recorder.removeFiles(recording)
+		blurAgain()
+		if err != nil {
 			recorder.mutex.Lock()
 			recorder.fail("Could not delete an old recording: " + plainDisk(err))
 			recorder.list = slices.Insert(recorder.list, 0, recording) // To be tried again.
@@ -806,7 +819,8 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 	var paths []string
 	for _, camera := range recording.Cameras {
 		base := filepath.Join(folder, camera.base)
-		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
+		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished,
+			base+blurredEnd, base+blurredEnd+".new", base+blurredEnd+".making")
 	}
 	var folders []string
 	for _, pattern := range besideFilms {
@@ -967,6 +981,7 @@ func (recorder *Recorder) Clip(length time.Duration, name string) (Recording, er
 
 // Delete removes a finished recording.
 func (recorder *Recorder) Delete(id string) error {
+	defer recorder.withoutBlur(id)()
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 	recording := recorder.find(id)
@@ -1051,6 +1066,7 @@ func (recorder *Recorder) List() RecordingList {
 	now := recorder.now()
 	for _, recording := range recorder.list {
 		copied := recording.clone()
+		recorder.tellBlur(&copied)
 		if copied.GoingOn && copied.Seconds == 0 {
 			copied.Seconds = now.Sub(copied.Started).Seconds()
 		}

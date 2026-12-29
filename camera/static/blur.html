@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blur in the recordings</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 320px; }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 0 0 6px; } p { margin: 0 0 8px; }
+  a { color: var(--brand-text); }
+  small, .quiet { color: var(--muted); }
+  button { font: inherit; font-weight: 500; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  nav button[aria-pressed=true] { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+  #picture { position: relative; background: var(--ink); border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; touch-action: none; cursor: crosshair; user-select: none; }
+  #picture img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #picture p { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 20px; text-align: center; color: var(--muted); pointer-events: none; }
+  .area { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; cursor: move; }
+  .area.new { border-style: dashed; }
+  .area i { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; background: #fff; border: 1px solid #000; cursor: nwse-resize; }
+  .area button { position: absolute; top: 2px; left: 2px; padding: 0 7px; font-size: 13px; line-height: 22px; border-radius: 6px; background: var(--ink); color: #fff; border-color: #fff; }
+  aside > section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  label { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin-bottom: 6px; cursor: pointer; }
+  input[type=checkbox] { width: 19px; height: 19px; margin: 1px 0 0; accent-color: var(--brand); flex: none; }
+  #problem { grid-column: 1 / -1; background: var(--panel-2); border-left: 4px solid var(--red); padding: 10px 14px; margin: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<galaxia-bar></galaxia-bar>
+<main>
+  <header>
+    <h1>Blur in the recordings</h1>
+    <nav id="cameras" aria-label="Camera"></nav>
+    <span id="saved" role="status" class="quiet"></span>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+  <div>
+    <div id="picture"><img alt="" hidden><p id="nothing"></p></div>
+    <p style="margin-top: 8px"><small id="hint">Drag over the picture to blur an area. Drag an area to move it, and its white corner to change its size.</small></p>
+  </div>
+  <aside>
+    <section>
+      <label><input type="checkbox" id="faces"><span>Blur people's faces</span></label>
+      <p><small>This computer looks for faces in each film by itself; no picture goes anywhere for it. <b>It misses some</b>: faces
+        that are turned away, covered or far off. For a place where nobody may be recognised, draw an area.</small></p>
+      <p id="found" role="status"></p>
+      <label id="live-row" hidden><input type="checkbox" id="live"><span>Still show this camera on the livestream, <b>with faces that are not blurred</b></span></label>
+    </section>
+    <section>
+      <h2>What it does</h2>
+      <p>Films of this camera from now on. The blurred film is made after the recording, when nothing is recorded and no stream is on.
+        Until then the film stays on this computer.</p>
+      <p>Live pictures on this computer stay as they are, and so does what the follow program sees. Faces are never blurred live.</p>
+      <p id="waiting" role="status"></p>
+    </section>
+    <section>
+      <label><input type="checkbox" id="delete-whole"><span>Delete the film without blur</span></label>
+      <p><small>For all cameras. Off: it stays on this computer beside the blurred one, and takes up room. On: it is deleted when the
+        blurred one is ready, and cannot be brought back.</small></p>
+    </section>
+    <p><a href="/">Back to the cameras</a></p>
+  </aside>
+</main>
+<script src="/static/bar.js" defer></script>
+<script type="module" src="/static/blur.js"></script>
+</body>
+</html>

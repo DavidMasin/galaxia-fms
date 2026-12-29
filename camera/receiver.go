@@ -329,7 +329,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	if receiver.serveView(w, r) {
+	if receiver.serveView(w, r) || receiver.serveBlur(w, r) {
 		return
 	}
 	switch {

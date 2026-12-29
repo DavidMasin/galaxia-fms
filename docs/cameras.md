@@ -188,6 +188,7 @@ Below the title it says how sure the program is, and why when it is a guess.
 
 ## More
 
+- [Blur](blur.md): areas and faces that nobody is to see in a recording
 - [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
 - [Measuring the places](../field-devices/camera/positions/README.md)
 - [Robot follow](../field-devices/follow/README.md): what it does, and its limits. It is not a safety device

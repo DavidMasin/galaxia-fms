@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 func HideWindow(*exec.Cmd) {}
@@ -24,3 +25,6 @@ func devicesMark() string {
 	}
 	return strings.Join(targets, "\n")
 }
+
+// stepBack lets every other program on this computer go first; what this one starts does so too.
+func stepBack() { _ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, 19) }

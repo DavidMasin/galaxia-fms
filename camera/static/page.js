@@ -890,7 +890,7 @@ repeat(async () => {
   const match = !!list.recording && !going;
   $("record").classList.toggle("on", going || match);
   $("record").disabled = match || recordBusy;
-  $("record").textContent = match ? "Recording match" : going ? "Stop recording" : "Record";
+  $("record").textContent = match ? "Recording" : going ? "Stop recording" : "Record";
   $("record").onclick = async () => {
     $("record").disabled = recordBusy = true;
     try {

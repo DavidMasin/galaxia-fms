@@ -556,6 +556,8 @@ type pretendFms struct {
 	lost   bool // The robot's connection.
 	logs   []any
 	asked  []string // For the logs of which time.
+	robot  *pretendRobot
+	runs   []any
 }
 
 func (fms *pretendFms) happen(state, phase string, events ...map[string]any) {
@@ -613,10 +615,16 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answerJson(w, 200, map[string]any{"brownoutRiskVolts": 7, "logs": fms.logs})
+	case "/api/v1/practice/runs":
+		answerJson(w, 200, map[string]any{"runs": fms.runs})
 	case "/api/v1/cameras":
 		_ = json.NewDecoder(r.Body).Decode(&fms.report)
 		w.WriteHeader(http.StatusNoContent)
 	default:
+		if fms.robot != nil {
+			fms.robot.ServeHTTP(w, r)
+			return
+		}
 		http.NotFound(w, r)
 	}
 }

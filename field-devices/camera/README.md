@@ -219,13 +219,16 @@ The camera program on the driver station PC follows the match in Galaxia FMS, an
 camera: from 3 seconds before the countdown until 10 seconds after the end. They go to
 `Documents\field-cameras\recordings`, a folder for each match with an ordinary `.mp4` for each camera and
 `recording.json`: the teams, the score, and at which second each phase, score and foul came, and a robot was stopped or
-lost its connection. A video is saved as the camera sent it, so recording costs the computer very little; a match of
+lost its connection. Practice runs of the FMS are recorded like matches, with who drove, which part, and the marks of the run. With no
+camera at all there is a recording too, with what the robot told; it is deleted again when nobody told anything. A video is saved as the camera sent it, so recording costs the computer very little; a match of
 three minutes takes about 90 MB a camera. A start that is called off leaves nothing.
 
 - **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
   recorded. `-record-matches=false` turns it off.
-- Above 50 GB the oldest matches are deleted; `-keep-gb 200` changes that, and `0` keeps all. What somebody recorded by
-  hand, and clips, are never deleted by themselves. With less than 5 GB free on the disk nothing is recorded,
+- Above 50 GB the oldest are deleted; `-keep-gb 200` changes that, and `0` keeps all. *Change* on the page's *Recordings* does
+  the same, wins over the option, and can also set a number of days. Its choices are in `recordings\settings.json`; when that file cannot
+  be read nothing is deleted. What is marked **Keep**, what somebody recorded by hand, and clips are never deleted by themselves, and
+  neither is the newest recording. An evening of 4 hours with 3 cameras that never stop is about 22 GB. With less than 5 GB free on the disk nothing is recorded,
   and the pages warn from 10 GB.
 - After a power cut, a recording that was cut off is finished at the next start.
 - While a camera program records, the referee panel has **Mark this moment in the film**. The mark is set 3 seconds
@@ -237,26 +240,41 @@ In normal mode, where the FMS runs no matches, the field app's **practice timer*
 starts a recording, with a mark for each phase, and it ends 5 seconds after the last phase, at Reset, or after a pause
 of a minute. Without the timer, record by hand.
 
+**Every enable**, for the programming team, is off until somebody turns it on with *Change*. The program then asks the FMS's Robot page
+about twice a second whether the robot is enabled, and records from 3 seconds before until 5 seconds after it. An enable shorter than a
+second leaves nothing, and one of over 20 minutes is recorded for 20. During a match or a run only that is recorded.
+
 ### The film and what the robots did, together
 
 `http://localhost:8791/recordings/review` on the driver station PC shows a match's films above what the FMS logged of every
 robot, on one time line: enabled, disabled, stopped or not connected, battery, trip time and lost packets. **Click on
 a graph and all films go to that moment**; drag to go through it. The robot with the most trouble is chosen at first; a click on another
 team shows that one. At the side are the moments to look at, such as the lowest battery. Space plays, the arrows go a second, with
-Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** for it on that PC.
+Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** for it on that PC. What else the page does is in
+[Replay](../../docs/cameras.md#replay-the-film-and-the-robots-values-on-one-time-line).
+
+- **The robot's own values** come from the FMS's recordings of the robot (Run, Robot) of the same time: the battery, the pinned values,
+  limits that were passed and the field's sensors, 36 at most. They are in `robot.json` beside the films. Another value is asked for when
+  somebody chooses it, as long as the FMS has that recording, and kept too. An FMS before 1.3.0 has none, and the page then shows
+  its logs only.
+- A graph has some thousand points at most, so in a long recording a very short spike can be missing. The recording in the FMS has all.
+- How exactly the film and the robot's values fit was tried with a pretend robot and simulated cameras only. On the real field, compare a
+  move that both show, such as an arm that begins to rise.
 
 - The camera program asks the FMS for the logs some seconds after each match and keeps them as `robots.json` beside the
   films, so they can be looked at without the FMS. Recordings from before are filled in too, while the FMS still has their logs.
   Films do not leave the PC for it.
 - The page says so when the clocks of the FMS's computer and this one had not been compared before the recording: the graphs
   can then be off against the film.
-- Practice by the field app's timer has films only: the FMS does not run then, and nothing logs the robots.
+- In normal mode the FMS does not see the driver stations, so its logs are empty and only the robot's own values are shown.
 - The FMS logs twice a second, so a graph can show something up to half a second after the film does. What a camera itself needs for a
   picture comes on top.
 
 The FMS is looked for at `10.0.100.5:8080`; `-fms <address>` is for another one, and `-fms ""` for none. The field app
 is looked for on the same computer (`-field-app <address>` for another). While the FMS wants logins, make an API token
-of the read-only role in it (Setup, Accounts) and give it with `-fms-token`. These options go after
+in it (Setup, Accounts) and give it with `-fms-token`: of the **Viewer** role for the matches and runs, or of the **Team** role for the
+robot's values and *every enable* too. Team may reach the robot, and besides watching it can only join the queue and stop its own robot.
+Whoever has the token can do that, so it belongs only on this PC. These options go after
 `receive`. The live stream program on the same computer gets the match's events through this program then, and never the
 token.
 
@@ -274,6 +292,11 @@ For programs on the driver station PC, at `http://localhost:8791`:
 | `POST /recordings/start` `{"name": "Drive practice"}`, `POST /recordings/stop` | record by hand, 3 hours at most |
 | `POST /recordings/clip` `{"seconds": 30}` | save the last seconds of every camera, 60 at most |
 | `POST /recordings/<id>/delete` | delete one |
+| `GET /recordings/<id>/robot.json` | what the robot told in it, when `robot_data` is true in the list |
+| `GET /recordings/<id>/value?robot=<recording of the FMS>&name=<value>` | one more value of the robot, which is then kept too |
+| `POST /recordings/<id>/clip` `{"from": 12, "to": 20, "name": "Arm"}` | cut a clip from it; answers with the clip's `id` |
+| `POST /recordings/<id>/keep` `{"kept": true}` | never delete it by itself, or do again |
+| `POST /recordings/choices` `{"enables": true, "keep_gb": 50, "keep_days": 0}` | what is recorded and how long it stays; what is left out stays as it is |
 
 A POST needs `Content-Type: application/json`.
 

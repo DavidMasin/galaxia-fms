@@ -120,7 +120,8 @@ func receive(ctx context.Context, arguments []string) error {
 	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
 		"FMS's computer)")
 	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
-	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all")
+	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all. "+
+		"What is chosen on the cameras page wins")
 	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, and practice by the field "+
 		"app's timer")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
@@ -162,6 +163,7 @@ func receive(ctx context.Context, arguments []string) error {
 			return err
 		}
 		go receiver.Fms.Run(ctx)
+		go camera.NewEnableFollower(receiver.Fms, receiver.Recorder).Run(ctx)
 		if *recordMatches {
 			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
 			if err != nil {

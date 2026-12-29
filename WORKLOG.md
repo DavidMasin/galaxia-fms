@@ -4397,3 +4397,18 @@ rule for switching by hand as it is: no moving part, and it ends at every stop a
 **Checked** with the real program, a browser, virtual devices and the pretended robot, also over a restart; and
 against WPILib 2026's own NetworkTables server, which reads every sensor as before, with the time it happened.
 **Not checked:** a real board, a real robot, Windows. How late a sensor is, is an estimate and not measured.
+
+## 2026-12-29: Replay of practice runs, the film beside the robot's values
+
+Every practice run of the FMS is recorded, with a camera or without one, and says who drove and which part. The page at
+`/recordings/review` puts the films above the battery, any value of the robot, the field's sensors and the marks; two runs stand
+beside each other from the same moment, and a part is saved as a clip. Every enable is recorded too, once somebody turns it on. What
+is marked Keep never goes by itself, and the page says how full the disk is and how much film still fits. Guide: `docs/cameras.md`.
+
+**Decided:** the films and the page stay on the driver station PC, so nothing about who may see pictures changed. The camera program
+asks the FMS for the robot's values after a recording and keeps them beside it, so a replay works without the FMS. A run in
+which nothing was filmed and nothing told leaves nothing. The FMS's camera report has a run's number and no driver's name.
+**Changed after a try:** in normal mode the FMS's own log says of every robot that it never connected, so it is hidden there. A
+sensor tells 0 and 1, which is now shown as on and off. A pause of 5 seconds after each enable lost the next one; it is 2.
+**Checked** with the real programs, two simulated cameras, a pretended robot and a virtual sensor, and without a camera.
+**Not checked:** real cameras, a real robot, Windows, and an evening long enough to fill the disk.

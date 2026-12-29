@@ -4999,7 +4999,7 @@ components:
             required: [id, kind, match, started, seconds, goingOn, cameras]
             properties:
               id: {type: string}
-              kind: {type: string, description: "match (practice by the timer too), hand or clip"}
+              kind: {type: string, description: "match (practice too), enable (a robot enabled outside of one), hand or clip"}
               match: {type: string}
               matchId: {type: integer, description: 0 for a test match and what is not of a match}
               started: {type: string, format: date-time}
@@ -5008,6 +5008,13 @@ components:
               cameras: {type: array, items: {type: string}}
               fouls: {type: integer}
               robotLog: {type: boolean, description: The robots' match logs are kept beside the film}
+              robotData: {type: boolean, description: The values that the robot told of itself are kept beside the film}
+              robots:
+                type: array
+                items: {type: string}
+                description: The robot's own recordings (/api/v1/robot/recordings) whose values those are
+              run: {type: integer, description: The practice run it is of; missing without one}
+              kept: {type: boolean, description: "Somebody marked it, so that it is never deleted by itself"}
     MatchState:
       type: string
       description: >-

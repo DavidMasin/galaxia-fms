@@ -26,6 +26,7 @@ const (
 	maxReportedCameras   = 32
 	maxReportedVideos    = 200
 	maxReportedText      = 300
+	maxReportedRobots    = 100
 	cameraUserAgent      = "galaxia-camera"
 	// A computer that has not reported for this long has its cameras shown as off.
 	cameraReceiverSilent = 10 * time.Second
@@ -38,7 +39,7 @@ const (
 
 // What the cameras' computer reads all the time to follow the match, and where it reports.
 var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match",
-	"/api/v1/match_logs", "/api/v1/time"}
+	"/api/v1/match_logs", "/api/v1/time", "/api/v1/practice/runs", "/api/v1/robot"}
 
 var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
@@ -84,6 +85,11 @@ type reportedRecording struct {
 	Fouls   int       `json:"fouls"`
 	// RobotLog says that the robots' match logs are kept beside the film, to be looked at together.
 	RobotLog bool `json:"robotLog"`
+	// RobotData says so of the values that the robot told of itself, and Robots are the ids of its recordings here.
+	RobotData bool     `json:"robotData"`
+	Robots    []string `json:"robots,omitempty"`
+	Run       int      `json:"run,omitempty"` // The practice run it is of.
+	Kept      bool     `json:"kept"`          // Somebody marked it, so that it is never deleted by itself.
 }
 
 // cameraReport is what a receiver sends every few seconds.
@@ -167,6 +173,12 @@ func (report *cameraReport) check() error {
 			if !validCameraName.MatchString(name) {
 				return fmt.Errorf("a camera's name is 1-30 small letters, digits and dashes")
 			}
+		}
+		if len(recording.Robots) > maxReportedRobots {
+			return fmt.Errorf("at most %d recordings of the robot in one of the cameras", maxReportedRobots)
+		}
+		for j := range recording.Robots {
+			shorten(&recording.Robots[j])
 		}
 		if recording.Cameras == nil {
 			recording.Cameras = []string{}
@@ -318,6 +330,12 @@ func (reports *cameraReports) record() bool {
 		}
 	}
 	return false
+}
+
+// asksForCameras says whether a request is one of those that the cameras' computer makes all the time.
+func asksForCameras(r *http.Request) bool {
+	return r.UserAgent() == cameraUserAgent &&
+		(slices.Contains(cameraPaths, r.URL.Path) || strings.HasPrefix(r.URL.Path, "/api/v1/robot/recordings"))
 }
 
 // recordingOf finds the recording of the match that ran at a time.

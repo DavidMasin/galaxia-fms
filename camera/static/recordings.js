@@ -1,13 +1,19 @@
 // The recorded matches: every camera's film side by side, kept together on one clock.
 import { ask, clock, gaps, gapWords, make, minutes, noFilm, notice, send } from "/static/common.js";
 
+const gigabytes = bytes => `${(bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1 : 0)} GB`;
+const hours = seconds => seconds < 5400 ? `${Math.max(Math.round(seconds / 60), 0)} minutes` : `${Math.round(seconds / 3600)} hours`;
+const automatic = recording => (recording.kind === "match" || recording.kind === "enable") && !recording.kept && !recording.going_on;
+const sizeOf = recording => recording.cameras.reduce((sum, camera) => sum + camera.bytes, 0);
+
 const KINDS = { phase: "phase", foul: "foul", score: "score", end: "phase" };
 
 export class Recordings {
   constructor(place) {
     this.list = make("div", { className: "list" });
+    this.room = make("div", { className: "room" });
     this.stage = make("div", { className: "player" });
-    place.append(this.list, this.stage);
+    place.append(make("div", { className: "shelf" }, this.room, this.list), this.stage);
     this.chosen = null;
     this.all = [];
     this.at = 0;
@@ -23,25 +29,69 @@ export class Recordings {
     else if (!this.chosen && this.all.length) this.open(this.all[0]);
   }
 
-  tell({ recordings, problem }) {
+  tell(told) {
+    const { recordings, problem } = told;
     this.all = recordings;
     this.problem = problem;
+    this.tellRoom(told);
     // Built again only when it changed, so that a click on it is not lost.
-    const now = JSON.stringify([problem, this.chosen?.id, recordings.map(r => [r.id, r.match, r.going_on, r.going_on ? 0 : r.seconds])]);
+    const now = JSON.stringify([problem, this.chosen?.id, recordings.map(r => [r.id, r.match, r.going_on, r.going_on ? 0 : r.seconds, r.kept, r.run?.id])]);
     if (now === this.told) return;
     this.told = now;
     this.list.replaceChildren(...(problem ? [make("p", {}, problem)] : []), ...recordings.map(recording => {
       const names = [...new Set(recording.cameras.map(camera => camera.name))];
       const broken = recording.going_on ? [] : names.filter(name => gaps(recording, name).length || !recording.cameras.some(camera => camera.name === name && camera.file));
-      const button = make("button", { onclick: () => this.open(recording) }, make("b", {}, recording.match || "Recording"),
+      const button = make("button", { onclick: () => this.open(recording) }, make("b", {}, (recording.kept ? "★ " : "") + ([recording.match, recording.run?.part, recording.run?.driver].filter(Boolean).join(", ") || "Recording")),
         make("small", {}, `${new Date(recording.started).toLocaleDateString()} ${clock(recording.started).slice(0, 5)}, ` +
           (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${names.length} ${names.length === 1 ? "camera" : "cameras"}`)),
         ...(broken.length ? [make("small", { className: "broken" }, `Not whole: ${broken.join(", ")}`)] : []));
       button.setAttribute("aria-pressed", recording.id === this.chosen?.id);
       return button;
     }));
-    if (!recordings.length && !problem) this.list.append(make("p", {}, "No recordings yet. Matches are recorded by themselves; Record starts one by hand."));
+    if (!recordings.length && !problem) this.list.append(make("p", {}, "No recordings yet. Matches and practice are recorded by themselves; Record starts one by hand."));
     if (this.chosen && !recordings.some(r => r.id === this.chosen.id)) this.close();
+  }
+
+  // How full it is, what goes when, and the button to change that.
+  tellRoom({ recordings, used_bytes: used, keep_bytes: most, kept_bytes: kept, room_seconds: room, choices, enables_problem: problem }) {
+    if (!choices) return;
+    const lines = [most ? `${gigabytes(used)} of ${gigabytes(most)} used. The oldest go first.` : `${gigabytes(used)} used. Nothing is deleted to make room.`];
+    if (choices.keep_days) lines.push(`Nothing is kept longer than ${choices.keep_days} days, but what is marked ★, clips and recordings by hand.`);
+    if (kept >= 5e7) lines.push(`${gigabytes(kept)} of it is never deleted by itself.`);
+    if (room != null) lines.push(`The disk has room for about ${hours(room)} more.`);
+    lines.push(choices.enables ? "Every time the robot is enabled is recorded." : "Matches and practice runs are recorded.");
+    if (choices.enables && problem) lines.push(problem);
+    const text = lines.join(" ");
+    if (this.room.dataset.text === text) return;
+    this.room.dataset.text = text;
+    this.room.replaceChildren(make("small", {}, text), make("button", { onclick: () => this.choose(choices, most) }, "Change"));
+  }
+
+  choose(choices, most) {
+    const enables = make("input", { type: "checkbox", name: "enables", checked: choices.enables });
+    const gb = make("input", { type: "number", name: "gb", min: 0, max: 100000, step: 1, value: Math.round(most / 2 ** 30), required: true });
+    const days = make("input", { type: "number", name: "days", min: 0, max: 3650, step: 1, value: choices.keep_days, required: true });
+    const effect = make("p", { className: "problem" });
+    // As the program does it: the oldest first, and never the newest.
+    const look = () => {
+      let used = this.all.reduce((sum, one) => sum + sizeOf(one), 0), count = 0;
+      const may = this.all.filter(automatic).reverse().slice(0, -1), limit = Number(gb.value) * 2 ** 30;
+      for (const one of may) {
+        const old = Number(days.value) > 0 && Date.now() - new Date(one.started).getTime() - one.seconds * 1000 > Number(days.value) * 864e5;
+        if (limit > 0 && used > limit || old) { used -= sizeOf(one); count++; }
+      }
+      effect.textContent = count ? `This deletes the ${count === 1 ? "oldest recording" : count + " oldest recordings"} now. It cannot be undone.` : "";
+    };
+    gb.oninput = days.oninput = look;
+    look();
+    ask("Recordings", [
+      make("label", { className: "tick" }, enables, "Also record every time the robot is enabled, without a match or practice"),
+      make("p", {}, make("small", {}, "For the programming team. It ends 5 seconds after the robot is disabled, and after 20 minutes at the latest. The people at the field have to know that they are filmed.")),
+      make("label", {}, "Room for recordings, in GB (0: no limit)", gb),
+      make("label", {}, "Days to keep them (0: no limit)", days),
+      make("p", {}, make("small", {}, "The oldest are deleted first. What is marked with Keep, clips and recordings by hand always stay.")),
+      effect,
+    ], { check: () => send("/recordings/choices", { enables: enables.checked, keep_gb: Number(gb.value), keep_days: Number(days.value) }) });
   }
 
   openById(id) {
@@ -106,11 +156,21 @@ export class Recordings {
     const speed = make("select", { ariaLabel: "Speed", onchange: () => { this.speed = Number(speed.value); this.settle(); } },
       ...[0.25, 0.5, 1, 2].map(x => make("option", { value: x, selected: x === 1 }, `${x}×`)));
     this.speed = 1;
+    const replay = make("a", { className: "button", href: "/recordings/review?id=" + encodeURIComponent(recording.id),
+      title: "The film and what the robot said on one time line, beside another run, and clips of it" }, "Replay with data");
+    const keep = make("button", { className: "quiet", title: "A kept recording is never deleted by itself", onclick: async () => {
+      try {
+        await send(`/recordings/${encodeURIComponent(recording.id)}/keep`, { kept: !recording.kept });
+        recording.kept = !recording.kept;
+        keep.textContent = recording.kept ? "★ Kept" : "Keep";
+      } catch (problem) { notice("This was not saved: " + problem.message); }
+    } }, recording.kept ? "★ Kept" : "Keep");
+    keep.hidden = recording.kind === "clip" || recording.kind === "hand"; // These stay anyway.
     const remove = make("button", { className: "quiet", onclick: () => ask(`Delete ${recording.match || "this recording"}?`,
       [make("p", {}, "Its films are deleted from this computer. This cannot be undone.")],
       { yes: "Delete", danger: true, check: () => send(`/recordings/${encodeURIComponent(recording.id)}/delete`) }) }, "Delete");
     this.stage.replaceChildren(
-      make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), remove), films,
+      make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), replay, keep, remove), films,
       make("div", { className: "controls" }, this.button, this.slider, this.time, speed),
       make("div", { className: "marks" }, ...this.places.flatMap(({ name }) => gaps(recording, name).map(gap =>
         make("button", { className: "broken", onclick: () => this.seek(Math.max(gap[0] - 2, 0)) }, `${name}: ${gapWords(recording, gap)}`))),

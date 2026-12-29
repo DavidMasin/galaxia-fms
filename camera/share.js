@@ -54,6 +54,16 @@ export function readTime(text) {
 
 const inside = (folder, name) => folder + (/[\\/]$/.test(folder) ? "" : folder.includes("\\") ? "\\" : "/") + name;
 
+// The Driver Station hears the space bar and Enter from every window: they press nothing here, also not the button that was
+// clicked last, and only write in a field.
+function leaveDriverStationKeys(dialog) {
+  for (const kind of ["keydown", "keyup"]) {
+    dialog.addEventListener(kind, event => {
+      if ((event.key === " " || event.key === "Enter") && !event.composedPath()[0].matches?.("input[type=text]")) event.preventDefault();
+    }, true);
+  }
+}
+
 let open = null; // The one that is open.
 
 export async function openShare(wanted) {
@@ -64,6 +74,7 @@ export async function openShare(wanted) {
   document.body.append(host);
   // The page behind has keys for playing; what is typed here is not for it.
   for (const kind of ["keydown", "keyup", "keypress"]) dialog.addEventListener(kind, event => event.stopPropagation());
+  leaveDriverStationKeys(dialog);
   let timer = 0;
   dialog.onclose = () => { clearInterval(timer); host.remove(); if (open === dialog) open = null; };
   open = dialog;

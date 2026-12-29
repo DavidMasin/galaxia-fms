@@ -496,10 +496,10 @@ func (share *sharing) live() bool {
 	return share.streams
 }
 
-var streamClient = &http.Client{Timeout: 700 * time.Millisecond, Transport: &http.Transport{}}
+var shareStreamClient = &http.Client{Timeout: 700 * time.Millisecond, Transport: &http.Transport{}}
 
 func streamIsLive() bool {
-	response, err := streamClient.Get("http://127.0.0.1:8792/state.json")
+	response, err := shareStreamClient.Get("http://127.0.0.1:8792/state.json")
 	if err != nil {
 		return false
 	}

@@ -2921,7 +2921,7 @@ paths:
       description: >
         Puts practice on the field in place of the match that waits there; nothing starts. Fields that are left out
         stay as they were. While no team was ever named, the rest is only kept for later. A team that is not on the team list is added to it. Refused with 409 while a match or a run
-        is going on, or while the result of a match is not committed. Needs the run_matches permission.
+        is going on, or while the result of a match is not committed. Needs the run_matches or the practice permission.
       requestBody:
         required: true
         content:
@@ -2951,7 +2951,7 @@ paths:
       summary: Start the run
       description: >
         It starts for the same reasons, and is refused for the same reasons, as a match. Right after a run it starts the
-        next one with the same setup. Needs the run_matches permission.
+        next one with the same setup. Needs the run_matches or the practice permission.
       responses:
         "200":
           description: How practice stands now
@@ -2965,7 +2965,7 @@ paths:
     post:
       summary: End the run
       description: >
-        Ends it as a match is aborted: every robot stops. Needs the run_matches or the stop permission.
+        Ends it as a match is aborted: every robot stops. Needs the run_matches, practice or stop permission.
       responses:
         "200":
           description: How practice stands now
@@ -2979,7 +2979,7 @@ paths:
     post:
       summary: Make the next run ready
       description: >
-        The same teams and part again. It does not start it. Needs the run_matches permission.
+        The same teams and part again. It does not start it. Needs the run_matches or the practice permission.
       responses:
         "200":
           description: How practice stands now
@@ -2993,7 +2993,7 @@ paths:
     post:
       summary: Mark this moment of the run
       description: >
-        Keeps the seconds since the start, to find the moment again. Needs the run_matches or the score permission.
+        Keeps the seconds since the start, to find the moment again. Needs the run_matches, practice or score permission.
       responses:
         "200":
           description: How practice stands now
@@ -3006,7 +3006,7 @@ paths:
     delete:
       summary: Take the last mark back
       description: >
-        Needs the run_matches or the score permission.
+        Needs the run_matches, practice or score permission.
       responses:
         "200":
           description: How practice stands now
@@ -3019,6 +3019,7 @@ paths:
   /api/v1/practice/runs:
     get:
       summary: The practice runs there have been, the latest first
+      description: Without a sign-in, on a field with accounts, driver and note are empty.
       parameters:
         - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}
         - {name: limit, in: query, schema: {type: integer, default: 100, maximum: 1000}}
@@ -3040,7 +3041,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: integer}}
     patch:
       summary: Correct the driver or the note of a run
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       requestBody:
         required: true
         content:
@@ -3062,7 +3063,7 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
     delete:
       summary: Delete a run
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       responses:
         "204": {description: It is deleted}
         "400": {$ref: "#/components/responses/Error"}
@@ -3255,6 +3256,8 @@ paths:
       description: >
         Needs a sign-in with the let_in, robot and robot_code permissions to change anything, and let_in to read. Passed on to
         the field app on the same computer.
+      parameters:
+        - {name: code, in: query, schema: {type: string}, description: Only the waiting one whose own screen shows this code}
       responses:
         "200": {$ref: "#/components/responses/Computers"}
         "400": {$ref: "#/components/responses/Error"}
@@ -3283,7 +3286,11 @@ paths:
                 wants: {type: array, items: {type: string}, description: "What it asks for as it was shown; without it, robot"}
                 ends:
                   type: string
-                  description: Until when, as "tonight", "week" or a time; empty for until it is taken off. A driver station has no end.
+                  description: >
+                    Until when, as "tonight", "week" or a time; empty for until it is taken off; "own", with an owner, for as long as
+                    the admin has somebody's own laptop remembered. An admin's yes to a driver station has no end. Anybody else gives a
+                    week at most, or "own"
+                owner: {type: string, description: "The username of whose own computer it is, one of people in the answer"}
                 confirm: {type: boolean}
       responses:
         "200": {$ref: "#/components/responses/Computers"}
@@ -3842,6 +3849,855 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code:
+    get:
+      summary: Which code runs on the robot
+      description: >
+        What the code says of itself: anything that reaches the robot can write it, so it is no proof. running is null while
+        the robot does not answer or has only just done so.
+      responses:
+        "200":
+          description: The code that runs, and the last that was seen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connected, running, last]
+                properties:
+                  connected: {type: boolean}
+                  running:
+                    oneOf: [{$ref: "#/components/schemas/RobotCodeEntry"}, {type: "null"}]
+                  last:
+                    oneOf: [{$ref: "#/components/schemas/RobotCodeEntry"}, {type: "null"}]
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code/journal:
+    get:
+      summary: Which code ran on the robot, newest first
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "Only this day, from 5:00 to 5:00, such as 2026-12-29 or today"}
+        - {name: limit, in: query, schema: {type: integer}, description: "At most this many, 50 without it"}
+        - {name: before, in: query, schema: {type: string}, description: Only older ones than the entry with this id}
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, more]
+                properties:
+                  entries: {type: array, items: {$ref: "#/components/schemas/RobotCodeEntry"}}
+                  more: {type: boolean, description: There are older ones}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code/journal/{id}:
+    patch:
+      summary: Write a note to an entry
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: {type: string, description: "Up to 500 letters; empty takes it away"}
+      responses:
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotCodeEntry"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/tonight:
+    get:
+      summary: The evening with the robot
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "From 5:00 to 5:00, such as 2026-12-29; today without it"}
+      responses:
+        "200":
+          description: The evening
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotEvening"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries:
+    get:
+      summary: The robot's batteries
+      description: >
+        Which one is in the robot, how tired each is, which to take next, and whether to change it now. It rests on what the
+        robot says and on what people entered, so it is advice only. A team's account sees its own.
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Add a battery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 30}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/current:
+    post:
+      summary: Say which battery is in the robot
+      description: >
+        Give the battery, or an empty one if none is in it, or same if it was not changed; same also puts the advice away.
+        It counts from since, or without it from when the question about it came up, or from now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                battery: {type: string}
+                same: {type: boolean}
+                since: {type: string, format: date-time}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/uses:
+    get:
+      summary: The recordings of which nobody said the battery, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}, description: "At most this many, 100 without it"}
+      responses:
+        "200":
+          description: The recordings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uses]
+                properties:
+                  uses: {type: array, items: {$ref: "#/components/schemas/BatteryUse"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/uses/{recording}:
+    patch:
+      summary: Say which battery a recording was made with
+      parameters:
+        - {name: recording, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [battery]
+              properties:
+                battery: {type: string, description: "Empty if it is not known"}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/{id}:
+    get:
+      summary: One battery and what it did, newest first
+      description: >
+        A battery's printed label has the address http://field/batteries/ID as a QR code.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The battery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [battery, uses, manage]
+                properties:
+                  battery: {$ref: "#/components/schemas/Battery"}
+                  uses: {type: array, items: {$ref: "#/components/schemas/BatteryUse"}}
+                  manage: {type: boolean}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Change a battery
+      description: What is left out stays.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, maxLength: 30}
+                note: {type: string, maxLength: 500}
+                bought: {type: string, description: "The month, as 2025-01, or empty"}
+                aside: {type: boolean}
+                retired: {type: boolean}
+                charged: {type: boolean, description: "It is full now"}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete a battery
+      description: Its recordings stay, as those of a battery nobody named. Needs the permission to put code on the robot.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/notices:
+    get:
+      summary: What somebody at the field should know now
+      description: >
+        The notices of the evening that whoever asks may see, newest first. A notice is told once and stays until it is over.
+        It changes nothing at the field and does not say that a robot is stopped.
+      responses:
+        "200":
+          description: The notices
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Notices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/seen:
+    post:
+      summary: Remember that an account has looked at the notices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: integer, description: The newest notice that was looked at}
+      responses:
+        "200":
+          description: The newest one this account has looked at now; 0 without an account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seen]
+                properties:
+                  seen: {type: integer}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/ws:
+    get:
+      summary: The notices as they come
+      description: >
+        A websocket. The message `notices` has the newest 50 in the shape of `GET /api/v1/notices`, at once and after each
+        change. The app gets the same message on `/api/v1/app/live`. The part of the app that listens on a locked phone answers
+        `{"type": "told", "data": {"id": 1767024000000}}` once it has shown one, so that Apple is not asked too.
+      responses:
+        "101": {description: The websocket is open}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/access/ending:
+    get:
+      summary: What ends soon and concerns whoever asks
+      description: >
+        From a quarter of an hour before the end: one's own account and laptop, and those of others for whoever may give them more
+        time. A computer stays in it past its end while the robot may be driving. See docs/access.md.
+      responses:
+        "200":
+          description: What ends, the soonest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, ending]
+                properties:
+                  now: {type: string, format: date-time}
+                  ending: {type: array, items: {$ref: "#/components/schemas/AccessEnding"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/computers/{key}/extend:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Give a computer that was let in more time at the robot
+      description: From its end, or from now when that is over. For whoever may let it in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours: {type: integer, minimum: 1, maximum: 12}
+      responses:
+        "200": {$ref: "#/components/responses/Computers"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/extend:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Give an account that ends more time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours: {type: integer, minimum: 1, maximum: 12}
+      responses:
+        "200":
+          description: The account now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/invites/team:
+    post:
+      summary: Make an invite for each name on a list
+      description: All of them, or none. Each is for one person. Not for admins and mentors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, names]
+              properties:
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                names: {type: array, maxItems: 60, items: {type: string}}
+                hours: {type: integer, default: 24, description: How long the codes work}
+                ends: {type: string, description: When their accounts stop by themselves, as in /api/v1/invites}
+      responses:
+        "201":
+          description: The invites in the order of the names; codes and links are shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites:
+                    type: array
+                    items:
+                      type: object
+                      required: [invite, code, link]
+                      properties:
+                        invite: {$ref: "#/components/schemas/Invite"}
+                        code: {type: string}
+                        link: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/check:
+    get:
+      summary: What is wrong with the robot, and what to do
+      description: >
+        It only reads. The answer is what the robot and the field's radio say, and never means that the robot cannot move.
+        What nobody told is in notKnown. Programs that check often leave measure out, and ask once a second at most.
+      parameters:
+        - name: measure
+          in: query
+          schema: {type: string, enum: ["1"]}
+          description: Measure the link closely for 3 seconds first. During a match it is left out
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotCheck"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/connection:
+    get:
+      summary: The connection to the robot over the last hours
+      parameters:
+        - {name: minutes, in: query, schema: {type: integer}, description: "At most 1440, 240 without it"}
+      responses:
+        "200":
+          description: A point for every 10 seconds, oldest first. While the robot is away there is only the first one
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, every, points, words]
+                properties:
+                  now: {type: string, format: date-time}
+                  every: {type: number, description: Seconds that a point stands for}
+                  points: {type: array, items: {$ref: "#/components/schemas/RobotLinkPoint"}}
+                  words: {type: array, items: {type: string}, description: What the bad moments have in common}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/join:
+    get:
+      summary: Where a new computer starts, for a QR code
+      description: Open to everybody on the network, without a sign-in. It says nothing of who is here.
+      responses:
+        "200":
+          description: The page of the field app for a new computer
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/JoinStart"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/history:
+    get:
+      summary: The last seconds of some sensors
+      description: >
+        In the shape of /api/v1/robot/history, so that both can be drawn on one time line.
+      parameters:
+        - {name: name, in: query, explode: true, schema: {type: array, items: {type: string}}, description: "Sensors as device/channel, at most 12"}
+        - {name: seconds, in: query, schema: {type: integer}, description: "At most 60, 30 without it"}
+      responses:
+        "200":
+          description: What each sensor was. It holds from its time until the next one; null while it was not connected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, series]
+                properties:
+                  now: {type: string, format: date-time}
+                  series: {type: array, items: {$ref: "#/components/schemas/RobotSeries"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/trying:
+    post:
+      summary: Say what is tried now
+      description: >
+        A few words, such as "kP 0.2". The results from now on are put together under them. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, maxLength: 80}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: A measurement with everything it gave
+      description: >
+        For who may see the robot, or change things on the Programming page.
+      responses:
+        "200":
+          description: The measurement and its results
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BenchResults"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results.csv:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: The results of a measurement as a table
+      description: >
+        For who may see the robot, or change things on the Programming page.
+      responses:
+        "200":
+          description: One line for each result, newest first
+          content:
+            text/csv: {}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: Delete all results of a measurement
+      description: >
+        Needs the devices or robot_code permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results/{result}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: result, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Leave a result out, or count it again
+      description: >
+        Such as a run that somebody walked through. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [leftOut]
+              properties:
+                leftOut: {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Start a test, or end it
+      description: >
+        A lamp goes on after a pause and a sensor answers, so many times. It switches only what may be switched here, and starts nothing on a robot. It ends by itself when nobody reads /api/v1/bench or the measurement for 20 seconds, at a stop of the field and when a match comes. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ["on"]
+              properties:
+                "on": {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills:
+    get:
+      summary: The drills, and the field's sensors and lamps that one can use
+      responses:
+        "200":
+          description: The drills
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drills, removed, sensors, lamps]
+                properties:
+                  drills: {type: array, items: {$ref: "#/components/schemas/Drill"}}
+                  removed:
+                    type: array
+                    description: Those that were taken off the list and can be brought back
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                  sensors: {type: array, items: {$ref: "#/components/schemas/DrillChannel"}}
+                  lamps: {type: array, items: {$ref: "#/components/schemas/DrillChannel"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make a drill, or change one
+      description: >-
+        Needs the run_matches or the practice permission. Without an id it is a new one. When what the drill asks changes, its version goes
+        up and results count from there. A lamp that may be a moving part is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Drill"}
+      responses:
+        "200":
+          description: The drill as it was stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Drill"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: Take a drill off the list; its runs stay
+      description: Needs the run_matches or the practice permission.
+      responses:
+        "204": {description: It is off the list}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills/{id}/restore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Bring a drill back that was taken off the list
+      description: Needs the run_matches or the practice permission.
+      responses:
+        "204": {description: It is on the list}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/progress:
+    get:
+      summary: How a driver does over time
+      description: Needs a sign-in once the field has accounts, also when everybody may watch.
+      parameters:
+        - name: driver
+          in: query
+          schema: {type: string}
+          description: The driver, in any case of letters. Without it only the list of drivers has something in it
+      responses:
+        "200":
+          description: The progress
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PracticeProgress"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/runs.csv:
+    get:
+      summary: The practice runs as a table for a spreadsheet, the latest first
+      description: Needs a sign-in once the field has accounts, also when everybody may watch.
+      parameters:
+        - {name: driver, in: query, schema: {type: string}, description: Only runs of this driver}
+        - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}
+      responses:
+        "200":
+          description: The table, with a first line of column names
+          content:
+            text/csv:
+              schema: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/phone:
+    get:
+      summary: How this field can tell the phone that asks while its app is closed
+      description: Only for the app, with the token of its own sign-in, as the other requests under this path.
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Give the field the phone's push token
+      description: It is kept with the app's sign-in and ends with it. A field without a key for Apple does not keep it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: {type: string, description: The token in hexadecimal digits}
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Tell this phone nothing more while its app is closed
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/phone/key:
+    post:
+      summary: Get a token that can only listen to `/api/v1/notices/ws`
+      description: The one that this phone had before stops working. It ends with the app's sign-in.
+      responses:
+        "200":
+          description: The token, which is not shown again
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: {type: string}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices:
+    get:
+      summary: How notices on phones are set up
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/wifi:
+    post:
+      summary: Set the names of the field's Wi-Fi networks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wifi]
+              properties:
+                wifi: {type: array, items: {type: string}}
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/key:
+    post:
+      summary: Put in the key for Apple's push service
+      description: Only from the field's own computer. No request gives the key out again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, keyId, teamId]
+              properties:
+                key: {type: string, description: The text of the .p8 file}
+                keyId: {type: string}
+                teamId: {type: string}
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Forget the key, and what Apple knows the phones by
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/try:
+    post:
+      summary: Have Apple show the line on every phone that asked for it
+      responses:
+        "200":
+          description: How many of the phones Apple took it for
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent, phones]
+                properties:
+                  sent: {type: integer}
+                  phones: {type: integer}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -3954,10 +4810,20 @@ components:
             type: object
             required: [id, name, seconds, robots]
             properties:
-              id: {type: string, description: "match, auto, driving, free, or phase: and the id of a phase"}
+              id: {type: string, description: "match, auto, driving, free, phase: and the id of a phase, or drill: and one of a drill"}
               name: {type: string}
-              seconds: {type: number}
+              seconds: {type: number, description: "At most: a drill with a goal ends when it is reached"}
               robots: {type: string, description: The robot mode it starts with}
+              drill:
+                type: object
+                description: Only of a drill
+                required: [kind, goal, presses, counts, words]
+                properties:
+                  kind: {type: string, enum: [cycles, fastest, targets, endurance]}
+                  goal: {type: string, enum: [count, time], description: "What the result is: a count, or a time, of which less is better"}
+                  presses: {type: integer, description: "How many cycles or targets end it, or 0"}
+                  counts: {type: string, enum: [press, sensor]}
+                  words: {type: string}
         waitingFor: {type: array, items: {type: string}, description: Why the run cannot start}
         runId: {type: integer, description: The run that is going on, or 0}
         phase: {type: string, description: The name of the phase that is on}
@@ -3965,6 +4831,25 @@ components:
         runSec: {type: number, description: Left of the run}
         elapsedSec: {type: number}
         startedAt: {type: [string, "null"], format: date-time}
+        startsInSec: {type: number, description: Until the start during the countdown}
+        drill:
+          type: [object, "null"]
+          description: How the chosen drill goes, null for a part of the match. In a drill a mark is a cycle or a target
+          required: [kind, count, goal, target, last, problem]
+          properties:
+            kind: {type: string}
+            count: {type: integer}
+            goal: {type: integer, description: 0 when only the clock ends it}
+            target:
+              type: [object, "null"]
+              description: Where to drive to now
+              required: [name, number, since]
+              properties:
+                name: {type: string}
+                number: {type: integer, description: "Its place in the drill, from 1"}
+                since: {type: number, description: Seconds since the start of the run}
+            last: {type: number, description: Seconds that the last cycle or target took}
+            problem: {type: string, description: "What does not work, such as a sensor that is not connected"}
         marks: {type: array, items: {type: number}, description: Seconds since the start of the run}
         score: {type: object, additionalProperties: {type: number}, description: By alliance}
         drivers: {type: array, items: {type: string}, description: Names of late runs}
@@ -4002,9 +4887,37 @@ components:
         minBattery: {type: number, description: "Lowest voltage seen, 0 without a reading"}
         linkLostSec: {type: number, description: How long a robot was not connected}
         marks: {type: array, items: {type: number}, description: Seconds since the start}
+        drill:
+          type: object
+          description: The drill it was, as it stood then
+          required: [id, version, kind, name, goal, finished, targets]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            kind: {type: string}
+            name: {type: string}
+            goal: {type: integer}
+            finished: {type: boolean, description: "Played to its end, so that it has a result"}
+            targets:
+              type: array
+              items:
+                type: object
+                required: [name, lit, seconds]
+                properties:
+                  name: {type: string}
+                  lit: {type: number, description: Seconds since the start}
+                  seconds: {type: number, description: From then until the robot was there}
+        result: {$ref: "#/components/schemas/PracticeResult"}
+        best: {$ref: "#/components/schemas/PracticeResult", description: "The driver's best before this run"}
+        standing:
+          type: object
+          required: [best, words]
+          properties:
+            best: {type: boolean, description: A personal best}
+            words: {type: string, description: What to say at the end of the run}
     Role:
       type: string
-      enum: [admin, operator, technician, scorer, referee, team, read-only]
+      enum: [admin, mentor, programmer, driver, operator, technician, scorer, referee, team, read-only]
     Permissions:
       type: array
       items: {type: string}
@@ -4393,7 +5306,7 @@ components:
             required: [id, kind, match, started, seconds, goingOn, cameras]
             properties:
               id: {type: string}
-              kind: {type: string, description: "match (practice by the timer too), hand or clip"}
+              kind: {type: string, description: "match (practice too), enable (a robot enabled outside of one), hand or clip"}
               match: {type: string}
               matchId: {type: integer, description: 0 for a test match and what is not of a match}
               started: {type: string, format: date-time}
@@ -4402,6 +5315,13 @@ components:
               cameras: {type: array, items: {type: string}}
               fouls: {type: integer}
               robotLog: {type: boolean, description: The robots' match logs are kept beside the film}
+              robotData: {type: boolean, description: The values that the robot told of itself are kept beside the film}
+              robots:
+                type: array
+                items: {type: string}
+                description: The robot's own recordings (/api/v1/robot/recordings) whose values those are
+              run: {type: integer, description: The practice run it is of; missing without one}
+              kept: {type: boolean, description: "Somebody marked it, so that it is never deleted by itself"}
     MatchState:
       type: string
       description: >-
@@ -4795,14 +5715,28 @@ components:
         safeToEnter: {type: boolean}
     Computers:
       type: object
-      required: [waiting, computers, page, sum, free, simulated]
+      required: [waiting, computers, page, sum, free, simulated, people, ownLaptops, noEnd, more, short, programs]
       properties:
-        waiting:
+        more:
+          type: integer
+          description: How many more wait than waiting shows. With ?code= the one whose screen shows the code is found.
+        short: {type: string, description: "The page by its short name, such as http://join.local; empty while that does not answer"}
+        programs:
           type: array
-          description: Those that ask, the longest waiting first
+          description: The programs that new computers get, to compare
           items:
             type: object
-            required: [key, name, address, code, wants, text, since, sameName, station, mayLetIn, why]
+            required: [system, file, sum]
+            properties:
+              system: {type: string}
+              file: {type: string}
+              sum: {type: string, description: SHA-256}
+        waiting:
+          type: array
+          description: The first few of those that ask, the longest waiting first, with one from every address before the second of any
+          items:
+            type: object
+            required: [key, name, address, code, wants, text, since, sameName, sameCode, station, mayLetIn, why]
             properties:
               key: {type: string}
               name: {type: string, description: What the computer calls itself; anybody can choose any name}
@@ -4815,6 +5749,7 @@ components:
               text: {type: string, description: What the yes gives, in words}
               since: {type: string, format: date-time}
               sameName: {type: boolean, description: Another one asks under the same name}
+              sameCode: {type: boolean, description: Another one shows the same code; neither is let in}
               station: {type: boolean, description: "It has the driver station app, so its time does not end"}
               mayLetIn: {type: boolean, description: Whether whoever asks may let this one in}
               why: {type: string, description: Why not, or empty}
@@ -4823,7 +5758,7 @@ components:
           description: Those that were let in
           items:
             type: object
-            required: [key, name, here, robot, address, robotAddress, list, until, station, state]
+            required: [key, name, here, robot, address, robotAddress, list, until, station, state, owner, ownerName, ending]
             properties:
               key: {type: string}
               name: {type: string}
@@ -4835,6 +5770,27 @@ components:
               until: {type: [string, "null"], format: date-time}
               station: {type: boolean}
               state: {type: string, description: How it stands, in words}
+              owner: {type: string, description: "The username of whose own it is, or empty"}
+              ownerName: {type: string}
+              ending:
+                anyOf: [{$ref: "#/components/schemas/ComputerEnding"}, {type: "null"}]
+        people:
+          type: array
+          description: The accounts a computer can be the own one of
+          items:
+            type: object
+            required: [username, name]
+            properties:
+              username: {type: string}
+              name: {type: string}
+        ownLaptops:
+          type: object
+          description: How long the admin has somebody's own laptop remembered
+          required: [id, name]
+          properties:
+            id: {type: string, enum: ["", week, month, season, always]}
+            name: {type: string}
+        noEnd: {type: boolean, description: Whether whoever asks may let one in without an end or for longer than a week}
         page: {type: string, description: "The page a new computer opens; empty when the field app does not have the program"}
         sum: {type: string, description: The SHA-256 of that program}
         free: {type: string, description: "A free address on the robot's network, for a computer set up by hand"}
@@ -4851,16 +5807,29 @@ components:
         "off": {type: boolean, description: When it turns off, not on}
     BenchStopwatch:
       type: object
-      required: [name, start, stop]
+      description: A measurement. At first there were only stopwatches, which measure a time
+      required: [name, stop]
       properties:
         id: {type: string}
         name: {type: string}
         start: {$ref: "#/components/schemas/BenchTrigger"}
         stop: {$ref: "#/components/schemas/BenchTrigger"}
         longestSec: {type: number, description: A longer run does not count. 0 stands for 60}
+        kind:
+          type: string
+          enum: ["", time, count, speed, test]
+          description: >
+            time (or nothing) is from start to stop; count is how often stop happens within windowSec after start; speed is
+            from start to stop, distanceM apart; test is from when a lamp goes on to stop, times times
+        windowSec: {type: number}
+        distanceM: {type: number}
+        lamp: {type: string, description: "The output of a test, as device/channel"}
+        show: {type: string, description: "What it shows, in the words of robot code. Nothing stands for on, or green"}
+        times: {type: integer, description: 1 to 100}
+        pauseSec: {type: number, description: "Before each time, a third longer or shorter by chance"}
     Bench:
       type: object
-      required: [now, profile, inMatch, stop, robot, sensors, outputs, stopwatches, triggers]
+      required: [now, profile, inMatch, stop, robot, sensors, outputs, stopwatches, measurements, trying, triggers]
       properties:
         now: {type: string, format: date-time}
         profile: {type: string}
@@ -4868,7 +5837,7 @@ components:
         stop: {type: string, description: Why the field is stopped, or nothing}
         robot:
           type: object
-          required: ["on", connected, address, problem, refused]
+          required: ["on", connected, address, problem, refused, missing]
           properties:
             "on": {type: boolean}
             connected: {type: boolean}
@@ -4883,6 +5852,15 @@ components:
                 properties:
                   time: {type: string, format: date-time}
                   text: {type: string}
+            missing:
+              type: array
+              description: What robot code says it uses and the field does not have
+              items:
+                type: object
+                required: [name, words]
+                properties:
+                  name: {type: string}
+                  words: {type: string}
         sensors:
           type: array
           items:
@@ -4925,8 +5903,14 @@ components:
                 type: [boolean, "null"]
                 description: False keeps it off here until somebody is sure. null for what cannot drive a motor
               topic: {type: string, description: Where robot code asks for it}
+        trying: {type: string, description: What the programmers say they try now}
+        measurements:
+          type: array
+          description: Every kind of them with what is kept. Empty for who may not see the robot
+          items: {$ref: "#/components/schemas/BenchMeasurement"}
         stopwatches:
           type: array
+          description: Only those that measure a time, with their runs since Galaxia started
           items:
             allOf:
               - {$ref: "#/components/schemas/BenchStopwatch"}
@@ -5045,7 +6029,8 @@ components:
     RobotRecording:
       type: object
       required: [id, team, started, seconds, goingOn, run, match, byHand, modes, end, title, note, result, starred, code,
-        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs, driver]
+        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs, driver,
+        batteryTopic, fieldMarks]
       properties:
         id: {type: string}
         team: {type: integer}
@@ -5102,6 +6087,18 @@ components:
               at: {type: number}
               text: {type: string}
               by: {type: string}
+        fieldMarks:
+          type: array
+          description: What the field's own sensors saw
+          items:
+            type: object
+            required: [at, text, source, exactMs]
+            properties:
+              at: {type: number}
+              text: {type: string}
+              source: {type: string}
+              exactMs: {type: number, description: How far off the moment may be}
+        batteryTopic: {type: string, description: "The value that says the voltage over time, or empty"}
         incomplete: {type: boolean, description: "Some values are missing, as the disk was too slow"}
         bytes: {type: integer}
         startUs: {type: integer, description: "The start by the robot's clock, which the log's times are in"}
@@ -5124,3 +6121,521 @@ components:
               topic: {type: string}
               kind: {type: string, enum: [above, below, "on", "off"]}
               value: {type: number}
+    RobotCodeEntry:
+      type: object
+      description: One code on the robot, from its first start until other code started
+      required: [id, team, at, kind, words, running, project, version, branch, changed, built, message, builtBy, builtOn,
+        computers, holder, starts, sameAs, note, by, runs, recordings, secondsDriven, batteryLow, compare]
+      properties:
+        id: {type: string}
+        team: {type: integer}
+        at: {type: string, format: date-time, description: When it started first}
+        kind:
+          type: string
+          enum: [new, first, unknown]
+          description: "Other code than before, the first one seen, or a start that may be new code or a restart"
+        words: {type: string, description: The kind in words for people}
+        running: {type: boolean}
+        project: {type: string}
+        version: {type: string}
+        branch: {type: string}
+        changed: {type: boolean, description: Built with changes that were not committed}
+        built: {type: string}
+        message: {type: string}
+        builtBy: {type: string, description: "As the code says, no proof of who"}
+        builtOn: {type: string, description: "As the code says, no proof of where"}
+        computers:
+          type: [array, "null"]
+          items: {type: string}
+          description: >
+            Those let in to the robot and there when it started, any of which may have put it there. Null when that is not known
+            or not for this account.
+        holder: {type: string, description: Who had the robot then}
+        starts: {type: array, items: {type: string, format: date-time}}
+        sameAs: {type: string, description: "An earlier entry with the same code, or empty"}
+        note: {type: string}
+        by: {type: string, description: Who wrote the note}
+        runs:
+          type: array
+          items:
+            type: object
+            required: [id, driver]
+            properties:
+              id: {type: string}
+              driver: {type: string}
+        recordings:
+          type: array
+          description: Newest first
+          items:
+            type: object
+            required: [id, started, seconds, title, result, driver]
+            properties:
+              id: {type: string}
+              started: {type: string, format: date-time}
+              seconds: {type: number}
+              title: {type: string}
+              result: {type: string}
+              driver: {type: string}
+        secondsDriven: {type: number, description: How long the robot was enabled in the recordings}
+        batteryLow: {type: [number, "null"]}
+        compare: {type: string, description: "The page that compares its newest recording with the code before, or empty"}
+    RobotEvening:
+      type: object
+      required: [day, from, to, code, starts, codes, enables, secondsDriven, fromRecordings, battery, faults, recordings,
+        notes, practice, letIn]
+      properties:
+        day: {type: string}
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        code: {type: array, items: {$ref: "#/components/schemas/RobotCodeEntry"}}
+        starts: {type: integer, description: How often the robot's program started}
+        codes: {type: integer, description: How many of the entries surely were new code}
+        enables: {type: integer}
+        secondsDriven: {type: number}
+        fromRecordings: {type: boolean, description: "Enables and time are from the recordings, which leave out short ones"}
+        battery:
+          type: [object, "null"]
+          required: [volts, recording, started]
+          properties:
+            volts: {type: number}
+            recording: {type: string}
+            started: {type: string, format: date-time}
+        faults:
+          type: array
+          items:
+            type: object
+            required: [level, text, count, first]
+            properties:
+              level: {type: string, enum: [error, warning]}
+              text: {type: string}
+              count: {type: integer}
+              first: {type: string, format: date-time}
+        recordings: {type: integer}
+        notes:
+          type: array
+          items:
+            type: object
+            required: [recording, started, title, note, result]
+            properties:
+              recording: {type: string}
+              started: {type: string, format: date-time}
+              title: {type: string}
+              note: {type: string}
+              result: {type: string}
+        practice:
+          type: array
+          items:
+            type: object
+            required: [driver, runs]
+            properties:
+              driver: {type: string}
+              runs: {type: integer}
+        letIn:
+          type: [array, "null"]
+          description: Computers let in to the robot in Galaxia; null for an account that may not see it
+          items:
+            type: object
+            required: [at, text, by]
+            properties:
+              at: {type: string, format: date-time}
+              text: {type: string}
+              by: {type: string}
+    Batteries:
+      type: object
+      required: [team, current, question, advice, next, unassigned, batteries, manage]
+      properties:
+        team: {type: integer, description: Whose robot is read; 0 if that is not known}
+        current:
+          type: [object, "null"]
+          description: The battery in the robot, or null if nobody said
+          required: [battery, name, since, by, seconds, uses, low]
+          properties:
+            battery: {type: string}
+            name: {type: string}
+            since: {type: string, format: date-time}
+            by: {type: string}
+            seconds: {type: number, description: That the robot was enabled with it since then}
+            uses: {type: integer}
+            low: {type: [number, "null"], description: The lowest voltage since then}
+        question:
+          type: [object, "null"]
+          required: [at, kind, words, before, now, guess]
+          properties:
+            at: {type: string, format: date-time}
+            kind: {type: string, enum: [which, changed]}
+            words: {type: string}
+            before: {type: [number, "null"], description: The voltage before the robot was off}
+            now: {type: number}
+            guess: {type: string, description: "The battery it probably is, or empty"}
+        advice:
+          type: object
+          required: [level, words, since]
+          properties:
+            level: {type: string, enum: ["", soon, now], description: Empty if the battery can stay}
+            words: {type: string}
+            since: {type: [string, "null"], format: date-time}
+        next:
+          type: [object, "null"]
+          required: [battery, name, words]
+          properties:
+            battery: {type: string}
+            name: {type: string}
+            words: {type: string}
+        unassigned: {type: integer, description: Recordings of which nobody said the battery}
+        batteries: {type: array, items: {$ref: "#/components/schemas/Battery"}}
+        manage: {type: boolean, description: Whoever asks may delete a battery}
+    Battery:
+      type: object
+      required: [id, name, note, bought, team, aside, retired, chargedAt, inRobot, restingSince, lastUsed, uses, seconds,
+        low, load, drop, milliOhm, tired]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        note: {type: string}
+        bought: {type: string, description: "The month, as 2025-01, or empty"}
+        team: {type: integer}
+        aside: {type: boolean, description: Not to be taken for now}
+        retired: {type: boolean}
+        chargedAt: {type: [string, "null"], format: date-time, description: When somebody last said that it is full}
+        inRobot: {type: boolean}
+        restingSince: {type: [string, "null"], format: date-time, description: When it came out of the robot}
+        lastUsed: {type: [string, "null"], format: date-time}
+        uses: {type: integer, description: Recordings made with it}
+        seconds: {type: number, description: That the robot was enabled with it}
+        low: {type: [number, "null"], description: The lowest voltage it ever had}
+        load: {type: [number, "null"], description: Its usual voltage under load}
+        drop: {type: [number, "null"], description: How far its voltage usually goes down under load}
+        milliOhm: {type: [number, "null"], description: Only if the robot publishes its total current}
+        tired:
+          type: object
+          required: [level, words, ratio, from]
+          properties:
+            level: {type: string, enum: [unknown, good, tired, retire]}
+            words: {type: string}
+            ratio: {type: [number, "null"], description: "To the best battery that this robot had; 1 is as good"}
+            from: {type: string, enum: ["", voltage, current], description: What the estimate rests on}
+    BatteryUse:
+      type: object
+      required: [recording, battery, byHand, team, started, seconds, start, low, load, milliOhm]
+      properties:
+        recording: {type: string, description: The id of the recording}
+        battery: {type: string, description: Empty if nobody said}
+        byHand: {type: boolean}
+        team: {type: integer}
+        started: {type: string, format: date-time}
+        seconds: {type: number, description: That the robot was enabled}
+        start: {type: [number, "null"]}
+        low: {type: [number, "null"]}
+        load: {type: [number, "null"], description: It was at or below this for a twentieth of the time}
+        milliOhm: {type: [number, "null"]}
+    Notices:
+      type: object
+      required: [now, seen, notices]
+      properties:
+        now: {type: string, format: date-time}
+        seen: {type: integer, description: "The newest one this account has looked at, on any screen; 0 without an account"}
+        notices: {type: array, items: {$ref: "#/components/schemas/Notice"}}
+    Notice:
+      type: object
+      required: [id, key, kind, level, title, text, page, at, overAt, count]
+      properties:
+        id: {type: integer, description: Grows with each one that is told}
+        key: {type: string, description: "What it is about, such as robot.battery"}
+        kind: {type: string, description: "computer, robot, battery, code, device, access, disk or field_app; more may come"}
+        level: {type: string, enum: [info, warning, problem]}
+        title: {type: string}
+        text: {type: string}
+        page: {type: string, description: "The FMS's page to look at, or empty"}
+        at: {type: string, format: date-time}
+        overAt: {type: [string, "null"], format: date-time, description: Null while it is still so}
+        count: {type: integer, description: How often it came back within a short time}
+    ComputerEnding:
+      type: object
+      description: There from a quarter of an hour before a computer's time ends
+      required: [at, latest, over, seen, asked, text]
+      properties:
+        at: {type: string, format: date-time}
+        latest: {type: string, format: date-time, description: When it ends whatever the robot does}
+        over: {type: boolean, description: "Its time is over, and it keeps the robot until that is disabled"}
+        seen: {type: boolean, description: The warning was on the computer's own screen}
+        asked: {type: boolean, description: Somebody at the computer asked for more time}
+        text: {type: string}
+    AccessEnding:
+      type: object
+      required: [kind, id, name, at, latest, over, asked, mine, mayExtend, text]
+      properties:
+        kind: {type: string, enum: [computer, account]}
+        id: {type: string, description: The computer's key or the account's id}
+        name: {type: string}
+        at: {type: string, format: date-time}
+        latest: {type: string, format: date-time}
+        over: {type: boolean}
+        asked: {type: boolean}
+        mine: {type: boolean}
+        mayExtend: {type: boolean, description: Whether whoever asks may give it more time}
+        text: {type: string}
+    RobotCheck:
+      type: object
+      required: [at, team, state, words, lines, notKnown]
+      properties:
+        at: {type: string, format: date-time}
+        team: {type: integer}
+        state: {type: string, enum: [ok, warn, bad, ""], description: "That of the worst line, or empty if nothing was looked at"}
+        words: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, name, state, words, fix, quote]
+            properties:
+              id: {type: string, description: "Such as battery. More may come: show one you do not know by its name"}
+              name: {type: string}
+              state: {type: string, enum: [ok, warn, bad]}
+              words: {type: string}
+              fix: {type: string, description: "What to do, empty when it is ok"}
+              quote: {type: string, description: "What the robot's program itself said, or empty. Show it as plain text"}
+        notKnown:
+          type: array
+          items:
+            type: object
+            required: [id, name, words, fix]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              words: {type: string}
+              fix: {type: string}
+    RobotLinkPoint:
+      type: object
+      description: What is not known is null.
+      required: [at, team, state, delayMs, worstMs, asked, late, signalDb, rxMbps, txMbps, usedMbps, lost, battery, enabled, started]
+      properties:
+        at: {type: string, format: date-time}
+        team: {type: integer}
+        state: {type: string, enum: [connected, silent, away, resting]}
+        delayMs: {type: [number, "null"], description: "To the robot, through its program, and back, as a rule"}
+        worstMs: {type: [number, "null"]}
+        asked: {type: integer, description: Times that the robot was asked}
+        late: {type: integer, description: Answers that took more than 100 ms}
+        signalDb: {type: [integer, "null"], description: "The lowest above the noise, says the field's radio"}
+        rxMbps: {type: [number, "null"], description: "The speed of the link, not what is used"}
+        txMbps: {type: [number, "null"]}
+        usedMbps: {type: [number, "null"]}
+        lost: {type: [integer, "null"], description: "Packets, which only FMS mode counts"}
+        battery: {type: [number, "null"], description: The lowest}
+        enabled: {type: [boolean, "null"]}
+        started: {type: boolean, description: The robot's program started}
+    JoinStart:
+      type: object
+      required: [field, team, page, short, ready, waits]
+      properties:
+        field: {type: string}
+        team: {type: integer}
+        page: {type: string, description: "The page's address, for the QR code"}
+        short: {type: string, description: "Its short name for typing, such as http://join.local; empty while that does not answer"}
+        ready: {type: boolean, description: The field computer has the program for new computers}
+        waits: {type: string, description: "Why nobody gets to the robot now, such as FMS mode, or empty"}
+    BenchMeasurement:
+      allOf:
+        - {$ref: "#/components/schemas/BenchStopwatch"}
+        - type: object
+          required: [id, kind, unit, startText, stopText, since, counted, last, lastExact, higherIsBetter, note, test, verdict, groups]
+          properties:
+            unit: {type: string, enum: [s, times, m/s]}
+            startText: {type: string}
+            stopText: {type: string}
+            since: {type: [string, "null"], format: date-time, description: When the one that is going on began}
+            counted: {type: [integer, "null"], description: "So far, of a count that is going on"}
+            last: {type: [number, "null"]}
+            lastExact: {type: [number, "null"], description: How far off it may be}
+            higherIsBetter: {type: boolean}
+            note: {type: string, description: Why the last one did not count}
+            test:
+              type: [object, "null"]
+              description: A test that is going on
+              required: [left, done, missed, lampOn]
+              properties:
+                left: {type: integer}
+                done: {type: integer}
+                missed: {type: integer}
+                lampOn: {type: boolean}
+            verdict:
+              type: object
+              required: [state, words]
+              properties:
+                state: {type: string, enum: [better, worse, same, few, none]}
+                words: {type: string}
+            groups:
+              type: array
+              description: The results by the code on the robot and by what was tried, newest first
+              items:
+                type: object
+                required: [key, code, trying, words, from, to, count, missed, best, average, spread]
+                properties:
+                  key: {type: string}
+                  code: {$ref: "#/components/schemas/BenchCode"}
+                  trying: {type: string}
+                  words: {type: string}
+                  from: {type: string, format: date-time}
+                  to: {type: string, format: date-time}
+                  count: {type: integer}
+                  missed: {type: integer}
+                  best: {type: [number, "null"]}
+                  average: {type: [number, "null"]}
+                  spread: {type: [number, "null"], description: The standard deviation}
+    BenchCode:
+      type: object
+      description: The program on the robot, as it says itself
+      required: [version, branch, changed, built, started]
+      properties:
+        version: {type: string}
+        branch: {type: string}
+        changed: {type: boolean, description: With changes that were not committed}
+        built: {type: string}
+        started: {type: [string, "null"], format: date-time, description: "When it was first seen, for one that says no version"}
+    BenchResults:
+      type: object
+      required: [measurement, results, mayChange]
+      properties:
+        measurement: {$ref: "#/components/schemas/BenchMeasurement"}
+        mayChange: {type: boolean}
+        results:
+          type: array
+          description: Newest first
+          items:
+            type: object
+            required: [id, at, value, exact, missed, leftOut, code, trying, recording, group]
+            properties:
+              id: {type: integer}
+              at: {type: string, format: date-time}
+              value: {type: number}
+              exact: {type: number, description: How far off it may be}
+              missed: {type: boolean}
+              leftOut: {type: boolean}
+              code: {$ref: "#/components/schemas/BenchCode"}
+              trying: {type: string}
+              recording: {type: string, description: "The robot's recording it is in, or nothing"}
+              group: {type: string, description: The key of the group it belongs to}
+    Drill:
+      type: object
+      required: [name, kind, seconds]
+      properties:
+        record: {type: integer, readOnly: true}
+        id: {type: string, description: "It stays the same when the name changes; empty for a new drill"}
+        name: {type: string, maxLength: 40}
+        kind:
+          type: string
+          enum: [cycles, fastest, targets, endurance]
+          description: >-
+            cycles and endurance: as many as fit in the time; fastest: goal cycles, as fast as possible; targets: to goal
+            targets, each called at random after the one before
+        seconds: {type: integer, description: "How long it lasts, or after how long one with a goal is given up"}
+        goal: {type: integer, description: 0 for the kinds that end by the clock}
+        counter: {$ref: "#/components/schemas/DrillInput"}
+        quietSec: {type: number, description: How long the sensor counts nothing after a cycle}
+        targets:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: {type: string, maxLength: 20}
+              sensor: {$ref: "#/components/schemas/DrillInput"}
+              lamp:
+                type: object
+                description: An output that is lit with the target; an empty device for none
+                properties:
+                  device: {type: string}
+                  channel: {type: string}
+        version: {type: integer, readOnly: true, description: Results are compared only within one version}
+        part: {type: string, readOnly: true, description: What to give /practice/setup}
+        words: {type: string, readOnly: true}
+    DrillInput:
+      type: object
+      description: A sensor of a field device; an empty device when a person presses
+      properties:
+        device: {type: string}
+        channel: {type: string}
+        "off": {type: boolean, description: "It counts when the sensor turns off, not on"}
+    DrillChannel:
+      type: object
+      required: [device, channel, name, type, online, problem]
+      properties:
+        device: {type: string}
+        channel: {type: string}
+        name: {type: string}
+        type: {type: string}
+        online: {type: boolean}
+        problem: {type: string, description: "Why it cannot be chosen now, or empty"}
+    PracticeResult:
+      type: object
+      required: [value, text]
+      properties:
+        value: {type: number}
+        unit: {type: string, enum: [cycles, seconds]}
+        better: {type: string, enum: [more, less]}
+        text: {type: string, description: "In words, such as 14 cycles"}
+        runId: {type: integer, description: The run it is from}
+    PracticeProgress:
+      type: object
+      required: [drivers, driver, runs, seconds, days, exercises]
+      properties:
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [name, runs, last]
+            properties:
+              name: {type: string}
+              runs: {type: integer}
+              last: {type: string, format: date-time}
+        driver: {type: string}
+        runs: {type: integer}
+        seconds: {type: number}
+        days: {type: integer, description: On how many days they drove}
+        exercises:
+          type: array
+          items:
+            type: object
+            required: [id, name, unit, better, count, earlier, best, typical, recent, trend, points]
+            properties:
+              id: {type: string, description: As the part of a run}
+              name: {type: string}
+              unit: {type: string}
+              better: {type: string, enum: [more, less]}
+              count: {type: integer}
+              earlier: {type: integer, description: "Results from before the drill was changed, which are left out"}
+              best: {$ref: "#/components/schemas/PracticeResult"}
+              typical: {$ref: "#/components/schemas/PracticeResult", description: The one in the middle}
+              recent: {$ref: "#/components/schemas/PracticeResult", description: The one in the middle of the last few}
+              trend: {type: string, enum: ["", better, same, worse]}
+              points:
+                type: array
+                description: The oldest first
+                items:
+                  type: object
+                  required: [runId, at, value, text, best]
+                  properties:
+                    runId: {type: integer}
+                    at: {type: string, format: date-time}
+                    value: {type: number}
+                    text: {type: string}
+                    best: {type: boolean, description: The best until then}
+    PhoneNotices:
+      type: object
+      required: [apple, wifi, listens]
+      properties:
+        apple: {type: boolean, description: Whether the field tells phones through Apple}
+        wifi: {type: array, items: {type: string}, description: The Wi-Fi networks on which the phone can listen itself}
+        listens: {type: boolean, description: Whether this phone has a token for that}
+    PhoneNoticesSetup:
+      type: object
+      required: [wifi, hasKey, keyId, teamId, sentAt, problem, applePhones, listeningPhones]
+      properties:
+        wifi: {type: array, items: {type: string}}
+        hasKey: {type: boolean}
+        keyId: {type: string}
+        teamId: {type: string}
+        sentAt: {type: [string, "null"], format: date-time, description: When Apple last took a message}
+        problem: {type: string, description: What went wrong with the last message, or empty}
+        applePhones: {type: integer}
+        listeningPhones: {type: integer}

@@ -8,8 +8,9 @@ import signal
 import subprocess
 import sys
 import time
+from collections import deque
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 SKILL = Path(os.environ.get("IOS_SIMULATOR_SKILL", "ios-simulator-skill"))
@@ -18,11 +19,17 @@ sys.path.insert(0, str(SCRIPTS))
 
 CONTROLS = {"Button", "Link", "Cell", "Switch", "CheckBox", "Tab", "TextField", "SecureTextField", "SearchField"}
 BACKSPACE = 42  # The key's number in the USB standard, which idb takes.
+APP, SIMULATOR = "app", "simulator"  # Who did not answer when the screen was read.
 SMALLEST_TARGET = 44  # Points, from Apple's Human Interface Guidelines.
 
 
 class Problem(Exception):
     """The app did not do what the test asked."""
+
+
+class ToolProblem(Exception):
+    """The simulator, or what presses and reads it, did not work, so nothing is known about the app. Only this is tried
+    again, and every time is in the report. It is no Problem on purpose: a test that waits for one must not catch this."""
 
 
 @dataclass
@@ -34,6 +41,10 @@ class Finding:
     look: str
     screen: str
     what: str
+    kind: str = "app"  # Who failed: the "app", the "tool", or the "test" itself.
+    part: str = ""
+    picture: str = ""
+    steps: list = field(default_factory=list)  # The last things that were done before it.
 
 
 def simctl(*arguments, check=True, **options):
@@ -63,6 +74,11 @@ class Phone:
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.findings, self.shots = [], []
+        self.planned = []  # Each part of the test that should run: its name and look.
+        self.parts = []  # Each part of the test that ran: its name, look, seconds and how it ended.
+        self.part = ""  # The one that runs now.
+        self.steps = deque(maxlen=12)  # What was done last, for the report.
+        self.retries = []  # Each time the tool, not the app, needed another try.
         self.stalled = 0.0  # Seconds spent on looks at the screen that failed.
         self.reads = {"plain": [], "deep": []}  # How long each look at the screen took.
         self.deep = False  # Whether to look inside the app first. React Native's containers are only there.
@@ -80,8 +96,37 @@ class Phone:
         result = subprocess.run([sys.executable, SCRIPTS / name, *map(str, arguments), "--udid", self.udid],
                                 capture_output=True, text=True, timeout=600)
         if result.returncode:
-            raise Problem(f"{name} {' '.join(map(str, arguments))}: {(result.stdout + result.stderr).strip()[-600:]}")
+            raise ToolProblem(f"{name} {' '.join(map(str, arguments))}: {(result.stdout + result.stderr).strip()[-600:]}")
         return result.stdout.strip()
+
+    def step(self, what):
+        self.steps.append(f"{time.strftime('%H:%M:%S')} {what}")
+
+    def again(self, what):
+        """Notes that the tool gets another try. The report counts them."""
+        self.retries.append({"look": self.look, "part": self.part, "what": what})
+        self.step(f"tried again: {what}")
+        print(f"  tried again: {what}", flush=True)
+
+    def recover(self):
+        """Gets a simulator back that cannot be read or pressed: first the program that reads it, then all of it."""
+        self.stop_reader()
+        try:
+            self.elements()
+            return
+        except (Problem, ToolProblem):
+            print("  the simulator is started again", flush=True)
+        simctl("shutdown", self.udid, check=False, timeout=120)
+        self.script("simctl_boot.py", "--wait-ready")
+        self.appearance(self.look)
+        self.wait_until_ready()
+
+    def stop_reader(self):
+        """Ends idb's helper, which starts by itself with the next look."""
+        try:
+            subprocess.run(["idb", "kill"], capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as problem:
+            print(f"  idb could not be ended: {problem}", flush=True)
 
     def offer_no_passwords(self):
         """Forbids iOS to fill in passwords, as a school's or company's settings can. Its offer of a strong password lies
@@ -105,28 +150,30 @@ class Phone:
         simctl("install", self.udid, app)
 
     def wait_until_ready(self, minutes=8):
-        """A simulator that was just made is busy with itself for minutes. It is ready once it is quick five times running."""
+        """A simulator that was just made is busy with itself for minutes. It is ready once it is quick eight times running."""
         self.launch()
         start = time.monotonic()
         quick = 0
-        while quick < 5 and time.monotonic() - start < minutes * 60:
+        while quick < 8 and time.monotonic() - start < minutes * 60:
             before = time.monotonic()
             try:
                 self.elements()
                 quick = quick + 1 if time.monotonic() - before < 3 else 0
-            except Problem:
+            except (Problem, ToolProblem):
                 quick = 0
             time.sleep(1)
-        print(f"The simulator {'was ready' if quick == 5 else 'was still slow'} after {time.monotonic() - start:.0f} s.",
+        print(f"The simulator {'was ready' if quick == 8 else 'was still slow'} after {time.monotonic() - start:.0f} s.",
               flush=True)
 
     def launch(self, *arguments, **environment):
+        self.step("started the app")
         simctl("terminate", self.udid, self.bundle, check=False)
         simctl("launch", self.udid, self.bundle, *arguments,
                env={**os.environ, **{f"SIMCTL_CHILD_{name}": value for name, value in environment.items()}})
 
     def open(self, address):
         """Opens a link, as from the camera or a message, and says yes when iOS asks whether the app may."""
+        self.step(f"opened {address}")
         simctl("openurl", self.udid, address)
         time.sleep(2)
         self.elements(deep=False)  # The question is not the app's, so it is only seen from outside.
@@ -160,18 +207,28 @@ class Phone:
         from navigator import is_stuck_tree
 
         deep = self.deep if deep is None else deep
-        # A simulator that was just made is so busy that one look can take half a minute. An app that hangs looks the same,
-        # so this ends too.
-        end = time.monotonic() + 90
-        attempt = 0
-        while attempt < 4 or time.monotonic() < end:
-            tree = self.read_screen(deep != (attempt % 2 == 1))
+        # A simulator that was just made is so busy that one look can take half a minute. An app that hangs is told from
+        # that by who did not answer: idb names the app, or it gets no answer from the simulator at all.
+        start = time.monotonic()
+        attempt, answers = 0, []
+        while True:
+            tree, trouble = self.read_screen(deep != (attempt % 2 == 1))
             if tree and not is_stuck_tree(tree):
                 self.navigator._tree_cache = tree
+                if len(answers) > 2:
+                    self.again(f"the screen could be read only after {len(answers)} looks that failed")
                 return self.navigator.list_elements()
+            answers.append(trouble)
             attempt += 1
+            waited = time.monotonic() - start
+            of_the_app = all(each == APP for each in answers)
+            if attempt >= 4 and waited > 90 and of_the_app:
+                raise Problem(f"The app did not answer for {waited:.0f} s, whenever its screen was read.")
+            if attempt >= 4 and waited > 240:
+                raise ToolProblem(f"The screen could not be read for {waited:.0f} s.")
+            if attempt == 4 and not of_the_app:
+                self.stop_reader()
             time.sleep(0.5)
-        raise Problem("The screen could not be read.")
 
     def tree(self, force_refresh=False):
         """For the skill, which ends the whole test when the simulator stands still during a single look."""
@@ -180,19 +237,22 @@ class Phone:
         return self.navigator._tree_cache
 
     def read_screen(self, deep):
-        """The same look as the skill's, with a limit: idb can wait for ever for an app that is busy."""
+        """The same look as the skill's, with a limit: idb can wait for ever for an app that is busy. Returns what is
+        there, and who did not answer if nothing is."""
         command = ["idb", "ui", "describe-all", "--json", "--nested", "--udid", self.udid]
         start = time.monotonic()
         try:
             text = subprocess.run(command + (["--api", "axbridge"] if deep else []), check=True, capture_output=True,
                                   text=True, timeout=30).stdout
             tree = json.loads(text)
-            return tree[0] if isinstance(tree, list) and tree else tree
+            # An empty screen is what a plain look finds after the app was started again.
+            return tree[0] if isinstance(tree, list) and tree else tree, SIMULATOR
         except (subprocess.SubprocessError, json.JSONDecodeError) as problem:
+            said = str(getattr(problem, "stderr", "") or problem).strip()
             print(f"  could not look at the screen {'from inside ' if deep else ''}({type(problem).__name__}: "
-                  f"{str(getattr(problem, 'stderr', '') or problem).strip()[-160:]})", flush=True)
+                  f"{said[-160:]})", flush=True)
             self.stalled += time.monotonic() - start
-            return {}
+            return {}, APP if "application with pid" in said else SIMULATOR
         finally:
             self.reads["deep" if deep else "plain"].append(time.monotonic() - start)
 
@@ -234,8 +294,9 @@ class Phone:
 
     def tap(self, text=None, seconds=10, **how):
         element = self.find(text, seconds, **how)
+        self.step(f"tapped {element.description}")
         if not self.navigator.tap(element):
-            raise Problem(f"Could not tap {element.description}: {self.navigator.last_error}")
+            raise ToolProblem(f"Could not tap {element.description}: {self.navigator.last_error}")
         time.sleep(0.7)  # For the animation to the next screen.
 
     def by_id(self, identifier):
@@ -260,13 +321,13 @@ class Phone:
     def view(self):
         """The top and bottom of what a finger can reach on this screen, in points."""
         elements = self.navigator.list_elements()
-        height = elements[0].frame["height"]
-        top, bottom = 100, height - 8
+        width, height = elements[0].frame["width"], elements[0].frame["height"]
+        # Under a Dynamic Island the title bar ends at about 116 points, and it takes the touch of what is under it.
+        top, bottom = 128 if width < 500 and height > 800 else 100, height - 8
         for each in elements:
             # On an iPad the tabs are at the side.
             if each.identifier in ("stop.bar", "tab.field") and each.frame["y"] > height / 2:
                 bottom = min(bottom, each.frame["y"])
-            # On a phone with a Dynamic Island the title bar ends lower, and it takes the touch of what is under it.
             if each.identifier == "BackButton" and each.frame["y"] < height / 4:
                 top = max(top, each.frame["y"] + each.frame["height"] + 12)
         return top, min(bottom, keyboard_top(elements))
@@ -274,24 +335,41 @@ class Phone:
     def reach(self, identifier, seconds=10):
         """Scrolls until a finger can touch the element with this testID."""
         self.wait(identifier, seconds=seconds)
+        unmoved = 0
         for _ in range(30):  # With the largest text on the smallest phone, twelve swipes did not reach the end of Match.
             element = self.by_id(identifier)
             if element is None:
                 raise Problem(f"{identifier} went away while scrolling to it.")
             top, bottom = self.view()
             middle = element.center[1]
-            if element.identifier.startswith(("tab.", "stop.", "BackButton")) or top <= middle <= bottom - 4:
+            if element.identifier.startswith(("tab.", "stop.", "BackButton")):
                 return element
+            if top <= middle <= bottom - 4:
+                # A page that still glides after a swipe or on its way to this screen takes a touch for "stop".
+                self.elements()
+                now = self.by_id(identifier)
+                if now is None or abs(now.center[1] - middle) >= 2:
+                    self.when_still(identifier)
+                    continue
+                return now
             width = self.navigator.list_elements()[0].frame["width"]
             step = max(-0.7, min(0.7, (middle - (top + bottom) / 2) / (bottom - top))) * (bottom - top)
-            x, start = round(width * 0.6), round((top + bottom) / 2 + step / 2)
-            self.idb("swipe", *self.glass(x, start), *self.glass(x, round(start - step)), "--duration", "0.3")
-            before, after = middle, self.when_still(identifier)
-            if after and abs(after.center[1] - before) < 2:
-                if 60 <= middle < top:
-                    return after  # At the top of its screen, just under the title.
+            # Another place and a slower finger each time that nothing moved.
+            x, start = round(width * (0.6, 0.35, 0.85)[unmoved]), round((top + bottom) / 2 + step / 2)
+            self.idb("swipe", *self.glass(x, start), *self.glass(x, round(start - step)),
+                     "--duration", (0.3, 0.6, 0.9)[unmoved])
+            after = self.when_still(identifier)
+            if after is None or abs(after.center[1] - middle) >= 2:
+                if unmoved:
+                    self.again(f"a swipe towards {identifier} did not arrive, and the next one did")
+                unmoved = 0
+                continue
+            if 60 <= middle < top:
+                return after  # At the top of its screen, just under the title.
+            unmoved += 1
+            if unmoved == 3:
                 raise Problem(f"{identifier} is at {middle} points and cannot be scrolled into reach (view ends at "
-                              f"{bottom:.0f}).")
+                              f"{bottom:.0f}), after three swipes.")
         raise Problem(f"{identifier} could not be scrolled into reach.")
 
     def when_still(self, identifier):
@@ -308,11 +386,15 @@ class Phone:
 
     def touch(self, identifier, seconds=10):
         """A finger on the element with this testID. What lies over it gets the touch, as on a real phone."""
-        self.idb("tap", *self.glass(*self.reach(identifier, seconds).center))
+        x, y = self.reach(identifier, seconds).center
+        self.step(f"touched {identifier} at {x}, {y}")
+        self.idb("tap", *self.glass(x, y))
         time.sleep(0.6)
 
     def hold(self, identifier, seconds=1.6):
-        self.idb("tap", *self.glass(*self.reach(identifier).center), "--duration", seconds)
+        x, y = self.reach(identifier).center
+        self.step(f"held {identifier} at {x}, {y} for {seconds} s")
+        self.idb("tap", *self.glass(x, y), "--duration", seconds)
 
     def glass(self, x, y):
         """Where a point of the app is on the glass. idb always counts from the top of the upright phone."""
@@ -321,19 +403,36 @@ class Phone:
 
     def write(self, value, identifier):
         self.touch(identifier)
+        before = self.by_id(identifier)
+        if before and before.value and before.value != before.label:  # It holds something, which goes first.
+            self.idb("key-sequence", *[BACKSPACE] * (len(before.value) + 2))
+        self.step(f"typed into {identifier}")
         self.idb("text", value)
         if self.holds(identifier, value):
             return
         # A busy simulator loses keys, above all while the keyboard comes up.
         for _ in range(3):
-            print(f"  {identifier} did not get all of its text, so it is typed again", flush=True)
+            field = self.by_id(identifier)
+            held = "a password of another length" if field and field.type == "SecureTextField" else repr(field and field.value)
+            self.again(f"{identifier} did not get all of its text: it held {held}")
+            if field and field.type == "SecureTextField":
+                self.close_password_offer()
             self.touch(identifier)
             self.idb("key-sequence", *[BACKSPACE] * (len(value) + 2))
             for letter in value:
                 self.idb("text", letter)
             if self.holds(identifier, value):
                 return
-        raise Problem(f"{identifier} does not take what is typed. It holds {self.by_id(identifier).value!r}.")
+        field = self.by_id(identifier)
+        raise Problem(f"{identifier} does not take what is typed. It holds {field.value if field else 'nothing'!r}.")
+
+    def close_password_offer(self):
+        """iOS sometimes offers a strong password although it is forbidden to. Its sheet takes every key and cannot be
+        read from here, but a finger can pull it down. Without a sheet this only scrolls the page."""
+        size = self.navigator.list_elements()[0].frame
+        x, top, bottom = round(size["width"] / 2), round(size["height"] * 0.57), round(size["height"] * 0.97)
+        self.idb("swipe", *self.glass(x, top), *self.glass(x, bottom), "--duration", "0.2")
+        time.sleep(1)
 
     def holds(self, identifier, value):
         """Whether this field shows the value. Of a password only the length can be seen."""
@@ -347,22 +446,24 @@ class Phone:
         return False
 
     def idb(self, *arguments):
-        from common import run_idb
-
-        ok, error = run_idb(["idb", "ui", *map(str, arguments), "--udid", self.udid])
-        if not ok:
-            raise Problem(f"idb {' '.join(map(str, arguments))}: {error}")
+        """A press, swipe or key. It is not tried again here, as nobody knows whether a failed one arrived."""
+        try:
+            subprocess.run(["idb", "ui", *map(str, arguments), "--udid", self.udid], check=True, capture_output=True,
+                           text=True, timeout=60)
+        except subprocess.SubprocessError as problem:
+            said = str(getattr(problem, "stderr", "") or problem).strip()
+            raise ToolProblem(f"idb {' '.join(map(str, arguments))}: {said[-300:]}") from None
 
     def type(self, value, text=None, **how):
         element = self.find(text, **how)
         if not self.navigator.enter_text(value, element):
-            raise Problem(f"Could not type into {element.description}: {self.navigator.last_error}")
+            raise ToolProblem(f"Could not type into {element.description}: {self.navigator.last_error}")
 
     def fill(self, value, text=None, **how):
         """Replaces what a field holds."""
         element = self.find(text, **how)
         if not self.navigator.set_value(value, element):
-            raise Problem(f"Could not fill {element.description}: {self.navigator.last_error}")
+            raise ToolProblem(f"Could not fill {element.description}: {self.navigator.last_error}")
 
     def scroll(self, direction="down", amount=1):
         self.script("gesture.py", "--scroll", direction, "--scroll-amount", amount)
@@ -396,11 +497,28 @@ class Phone:
             if issue["severity"] == "critical":
                 self.note("poor", screen, f"{issue['issue']} ({issue['element']['type']})")
 
-    def note(self, severity, screen, what):
-        finding = Finding(severity, self.kind, self.look, screen, what)
-        if finding not in self.findings:
-            self.findings.append(finding)
-            print(f"  [{severity}] {self.kind}, {self.look}, {screen}: {what}", flush=True)
+    def note(self, severity, screen, what, kind="app"):
+        finding = Finding(severity, self.kind, self.look, screen, what, kind, self.part)
+        if any((each.severity, each.look, each.screen, each.what) == (severity, self.look, screen, what)
+               for each in self.findings):
+            return
+        self.findings.append(finding)
+        print(f"  [{severity}] {self.kind}, {self.look}, {screen}: {what}", flush=True)
+        if severity == "broken":
+            finding.steps = list(self.steps)
+            finding.picture = self.picture(f"{screen} went wrong")
+
+    def picture(self, screen):
+        """A picture of what went wrong, whatever state the simulator is in. "" when it gives none."""
+        name = re.sub(r"[^a-z0-9]+", "-", f"{self.kind} {self.look} wrong {len(self.findings):02} {screen}".lower())[:120]
+        path = self.output / f"{name.strip('-')}.png"
+        try:
+            simctl("io", self.udid, "screenshot", "--type=png", path, timeout=60)
+        except (OSError, subprocess.SubprocessError) as problem:
+            print(f"  no picture: {problem}", flush=True)
+            return ""
+        self.shots.append({"file": path.name, "device": self.kind, "look": self.look, "screen": screen})
+        return path.name
 
     def log(self, minutes=10):
         """What the app wrote to the system log, newest last."""
@@ -451,7 +569,8 @@ class Phone:
     def save(self):
         """What was found so far. Called after each part, as a run can be cut short."""
         (self.output / "result.json").write_text(json.dumps(
-            {"findings": [asdict(each) for each in self.findings], "shots": self.shots}, indent=1))
+            {"device": self.kind, "planned": self.planned, "parts": self.parts, "retries": self.retries,
+             "findings": [asdict(each) for each in self.findings], "shots": self.shots}, indent=1))
 
     def finish(self):
         for kind, times in self.reads.items():
@@ -464,8 +583,10 @@ class Phone:
 
 def keyboard_top(elements):
     """Where the keyboard begins, or infinity without one."""
+    # One that is hidden is still there, just below the screen.
+    height = elements[0].frame["height"] if elements else 0
     keys = [each.frame["y"] for each in elements if each.type in ("Button", "Key", "KeyboardKey")
-            and (each.label or "").lower() in ("q", "1")]
+            and (each.label or "").lower() in ("q", "1") and each.frame["y"] < height]
     return min(keys) - 60 if keys else float("inf")
 
 

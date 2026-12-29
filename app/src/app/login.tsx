@@ -10,7 +10,7 @@ import { useAgain } from '@/lib/use-again';
 import { explain, type Trouble } from '@/store/find';
 import { Button, Field, Notice, Panel, Screen, Section, Txt } from '@/components/ui';
 import { askField, deviceName, type FoundField, useSession } from '@/store/session';
-import { enterField } from '@/lib/enter-field';
+import { enterField, learnField } from '@/lib/enter-field';
 import { t } from '@/strings';
 import { space } from '@/theme';
 
@@ -81,8 +81,9 @@ export default function Login() {
         '/api/v1/auth/login', { username: username.trim(), password, device: deviceName() },
       );
       setPassword('');
+      await learnField(field.id, new FieldClient(field.host, answer.token, now.cert), answer.account);
       await signedIn(field, answer.token, answer.account);
-      enterField();
+      await enterField({ id: field.id, role: answer.account.role });
     } catch (failure) {
       setError(await explain(failure, field.host, field.cert));
     } finally {

@@ -22,6 +22,7 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[2]
 FMS_PORT = 18080
 FIELD_APP_PORT = 18770
+ROBOT_PORT = 15810
 
 UP, DOWN, SILENT = "up", "down", "silent"
 TLS_HANDSHAKE = b"\x16"  # The first byte of an HTTPS connection.
@@ -49,6 +50,7 @@ class Link:
         self.target_is_secure = True
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
+        self.moved = False  # Whether the computer has another address now: nothing answers at the usual one.
         self.handshake = 0.0  # Seconds until a new HTTPS connection is answered, as on a weak Wi-Fi.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
         self.requests = []  # What the phone asked for: (request line, headers).
@@ -78,6 +80,9 @@ class Link:
             if self.listener is not listener:
                 phone.close()
                 return
+            if self.moved and phone.getsockname()[0].endswith("127.0.0.1"):
+                phone.close()
+                continue
             threading.Thread(target=self.connect, args=(phone,), daemon=True).start()
 
     def connect(self, phone):
@@ -363,6 +368,29 @@ class Field:
         finally:
             saying.kill()
             saying.wait()
+
+    @contextmanager
+    def robot(self, token):
+        """A pretended robot (tools/pretend-robot) that the Robot page and the recordings read: 6 s of autonomous, 14 s of
+        driving, 8 s of rest, again and again. `token` is of an account that may set up the field. Afterwards the field
+        looks for its robot where it did before."""
+        path = "/api/v1/robot/settings"
+        status, before = self.api("GET", path, token=token)
+        if status != 200:
+            raise RuntimeError(f"This field answers {status} to {path}, so it cannot be told where a robot is.")
+        before = before.get("settings", before)["address"]
+        with open(self.folder / "pretend-robot.log", "ab") as log:
+            program = subprocess.Popen([self.programs / "pretend-robot", "-listen", f"127.0.0.1:{ROBOT_PORT}"], stdout=log,
+                                       stderr=log)
+        try:
+            status, answer = self.api("PATCH", path, {"address": f"127.0.0.1:{ROBOT_PORT}"}, token)
+            if status != 200:
+                raise RuntimeError(f"The field did not take the robot's address: {status} {answer}")
+            yield
+        finally:
+            self.api("PATCH", path, {"address": before}, token)
+            program.kill()
+            program.wait()
 
     def link(self, state):
         self.fms.set(state)

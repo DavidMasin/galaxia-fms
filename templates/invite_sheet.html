@@ -1,0 +1,42 @@
+{{/*
+A team's invites on one sheet: a card with a QR code for each person, to print or to hold up. The codes are shown this
+once, so the page says so and has no way back to them.
+*/}}
+{{define "title"}}Invites{{end}}
+{{define "body"}}
+<link href="/static/css/invite_sheet.css" rel="stylesheet">
+<div class="invite-tools">
+  <h3 class="mb-1">{{len .Invites}} invite{{if ne (len .Invites) 1}}s{{end}}: {{.First.RoleName}}{{if .First.Team}} {{.First.Team}}{{end}}</h3>
+  <p class="text-secondary">
+    One card for each person. Print this page or let each one scan their own card now: the codes are shown only this once.
+    Each makes one account, until {{.First.ExpiresAt.Local.Format "January 2, 15:04"}}.{{if .First.EndsAt}} The accounts
+    stop by themselves on {{.First.EndsAt.Local.Format "January 2, 15:04"}}.{{end}}
+  </p>
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <button type="button" class="btn btn-primary" id="printSheet"><i class="bi bi-printer"></i> Print</button>
+    <a href="/setup/users" class="btn btn-secondary">Back to the accounts</a>
+  </div>
+</div>
+<div class="invite-cards">
+  {{range .Invites}}
+  <section class="invite-card">
+    <div class="invite-qr" data-link="{{html .Link}}" role="img" aria-label="QR code of the invite for {{html .Invite.Name}}"></div>
+    <div class="invite-words">
+      <h4>{{html .Invite.Name}}</h4>
+      <p>{{.Invite.RoleName}}{{if .Invite.Team}} {{.Invite.Team}}{{end}}, {{html $.Field.Name}}</p>
+      <ol>
+        <li>Get the Galaxia app from TestFlight.</li>
+        <li>Join the field's Wi-Fi.</li>
+        <li>Scan this in the app and choose a username and password.</li>
+      </ol>
+      <p>By hand: <span class="invite-code">{{$.Address}}</span>, code <span class="invite-code">{{.Code}}</span>{{if $.FieldCheck}},
+        check code <span class="invite-code">{{$.FieldCheck}}</span>{{end}}</p>
+    </div>
+  </section>
+  {{end}}
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+<script src="/static/js/invite_sheet.js"></script>
+{{end}}

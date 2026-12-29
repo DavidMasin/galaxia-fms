@@ -79,7 +79,14 @@ type Hardware interface {
 	// for the sign-in page and that way, and whether this computer passes traffic between its networks by itself.
 	SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error
 	SetAccessFirewall(ctx context.Context, on bool) error
+	// OpenJoinFirewall lets new computers find their page by its short name (joinname.go).
+	OpenJoinFirewall(ctx context.Context) error
 	Forwarding() bool
+	// This computer's own address on the robot's network (robotaddress.go).
+	TakeRobotAddress(adapter, ip string) error
+	DropRobotAddress(ctx context.Context, adapter, ip string, forGood bool) error
+	RobotAddressLost(adapter, ip string) bool
+	RobotAnswers(ctx context.Context, own, address string) bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.

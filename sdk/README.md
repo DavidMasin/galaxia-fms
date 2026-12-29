@@ -10,6 +10,9 @@ status, heartbeat, the field clock, scheduled outputs and LED strip patterns.
 | MicroPython module `galaxia` | Raspberry Pi Pico W and Pico 2 W | [micropython/](micropython/) |
 | Python package `galaxia-device` | Raspberry Pi, vision programs, scripts on any computer | [python/](python/) |
 
+**Robot code** does not connect a device. It reads the field's sensors and asks for its lamps with the library in
+[robot/](robot/), for Java, Kotlin and Python.
+
 If all you need is a stop button, a team light, a timer or a sensor, take one of the
 [ready-made devices](../field-devices/kits/): they need no programming.
 

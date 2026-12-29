@@ -23,3 +23,8 @@ export function useKeyboardHeight(): number {
   }, []);
   return height;
 }
+
+// What a screen without the stop bar has to leave free at its bottom. An iPhone's lists see to that themselves.
+export function useRoomBelow(): number {
+  return 0;
+}

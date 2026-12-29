@@ -43,8 +43,8 @@ $(function () {
         to: next ? next.at : recording.seconds};
     }).filter((band) => !band.off);
   };
-  const moments = () => recording.marks.concat(recording.alerts.filter((alert) => alert.at > 0), recording.limits)
-    .map((one) => one.at);
+  const moments = () => recording.marks.concat((recording.fieldMarks || []).slice(0, 300),
+    recording.alerts.filter((alert) => alert.at > 0), recording.limits).map((one) => one.at);
 
   const hover = (at) => charts.forEach((one) => one.point(at));
   const choose = function (from, to) {
@@ -145,6 +145,8 @@ $(function () {
       " beyond its limit for " + number(limit.seconds) + " s" + (limit.worst ? ", at worst " + number(limit.worst) : "")]));
     recording.marks.forEach((mark) => events.push([mark.at, "bi-pin-angle", (mark.text || "Marked") +
       (mark.by ? " (" + mark.by + ")" : "")]));
+    (recording.fieldMarks || []).slice(0, 300).forEach((mark) => events.push([mark.at, "bi-broadcast-pin", mark.text +
+      (mark.exactMs >= 1 ? ", give or take " + number(mark.exactMs) + " ms" : "")]));
     events.sort((a, b) => a[0] - b[0]);
     if (recording.end) {
       events.push([recording.seconds, "bi-flag", ends[recording.end] || recording.end]);

@@ -93,9 +93,16 @@ func isAppRequest(r *http.Request) bool {
 // requestIdentity returns who the request comes from, or nil for nobody (or for a token or session that is no longer
 // valid, or an account that is turned off).
 func (web *Web) requestIdentity(r *http.Request) *identity {
+	if who, ok := r.Context().Value(workshopReader{}).(*identity); ok {
+		return who // Galaxia itself asks, for the workshop screen; nothing that comes over the network has this.
+	}
 	if token, ok := bearerToken(r); ok {
 		if strings.HasPrefix(token, model.AppTokenPrefix) {
-			return web.sessionIdentity(web.validSession(token, true), r)
+			session := web.validSession(token, true)
+			if session != nil && session.NoticesOnly && !web.mayListenOnly(r, session) {
+				return nil
+			}
+			return web.sessionIdentity(session, r)
 		}
 		record, err := web.arena.Database.GetApiTokenByToken(token)
 		if err != nil {
@@ -124,6 +131,15 @@ func (web *Web) requestIdentity(r *http.Request) *identity {
 
 // sessionIdentity is whose sign-in a session is, or nil if its account can no longer be used.
 func (web *Web) sessionIdentity(session *model.UserSession, r *http.Request) *identity {
+	who := web.identityOf(session)
+	if who != nil {
+		web.noteSessionUse(session, who.user, r)
+	}
+	return who
+}
+
+// identityOf is sessionIdentity without a request, which leaves no trace of a use.
+func (web *Web) identityOf(session *model.UserSession) *identity {
 	if session == nil {
 		return nil
 	}
@@ -132,7 +148,6 @@ func (web *Web) sessionIdentity(session *model.UserSession, r *http.Request) *id
 		if web.arena.EventSettings.AdminPassword == "" {
 			return nil
 		}
-		web.noteSessionUse(session, nil, r)
 		return &identity{
 			Name: model.AdminUsername, Role: model.RoleAdmin, Permissions: model.RoleAdmin.Info().Permissions,
 			session: session,
@@ -146,7 +161,6 @@ func (web *Web) sessionIdentity(session *model.UserSession, r *http.Request) *id
 	if user == nil || !user.Active() {
 		return nil
 	}
-	web.noteSessionUse(session, user, r)
 	return &identity{
 		Name: user.Username, Role: user.Role, Permissions: user.Permissions(), user: user, session: session,
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -388,8 +389,10 @@ func TestTheTimeOfAComputerEnds(t *testing.T) {
 	assert.Equal(t, EveningEnds, until.Local().Hour())
 	field.keepRobotLines(t.Context())
 	assert.Equal(t, []string{bobMac}, onRobot(hardware))
-	assert.False(t, field.Profile.endComputers(until.Add(-time.Second)))
-	assert.True(t, field.Profile.endComputers(*until))
+	assert.False(t, field.endComputers(t.Context(), until.Add(-time.Second)))
+	bob.hello.Robot = false
+	bob.asks()
+	assert.True(t, field.endComputers(t.Context(), *until), "it does not reach the robot, so nobody drives from it")
 	field.keepRobotLines(t.Context())
 	assert.Empty(t, onRobot(hardware))
 	assert.Equal(t, join.Asking, bob.asks().State, "it asks again, and somebody has to say yes again")
@@ -433,24 +436,121 @@ func TestTheRobotsNetworkIsClosedInOtherModes(t *testing.T) {
 	assert.Equal(t, join.Unknown, bob.asks().Network)
 }
 
-func TestOnlySoManyComputersMayAsk(t *testing.T) {
+// One computer that asks under many names, from many addresses, leaves nobody without a place, and nobody unfound.
+func TestManyThatAsk(t *testing.T) {
 	field, _ := newJoinField(t)
 	refused := 0
-	for range maxAskingFromOne + 2 {
-		if _, err := newLaptop(t, field, "Many", bobIp, bobMac).try(); err != nil {
+	for range maxWaitingFromOne + 2 {
+		if _, err := newLaptop(t, field, "Many", aliceIp, aliceMac).try(); err != nil {
 			refused++
 		}
 	}
 	assert.Equal(t, 2, refused)
-	for i := range 40 {
-		_, _ = newLaptop(t, field, "Many", fmt.Sprintf("10.0.100.%d", 130+i), "").try()
+	for i := range 6 {
+		for range maxWaitingFromOne {
+			newLaptop(t, field, "Many", fmt.Sprintf("10.0.100.%d", 130+i), "").asks()
+		}
 	}
+	bob := newLaptop(t, field, "Bob", bobIp, bobMac)
+	assert.Equal(t, join.Asking, bob.asks().State)
 	view, err := field.RobotComputers()
 	require.NoError(t, err)
-	assert.Len(t, view.Waiting, maxAsking)
-	for _, waiting := range view.Waiting {
-		assert.True(t, waiting.SameName)
+	assert.Len(t, view.Waiting, maxShown)
+	assert.Equal(t, 7*maxWaitingFromOne+1-maxShown, view.More)
+	code := waitingComputer(t, field, bob.id()).Code // One of every address comes before the second of any.
+	for i := range 40 {
+		_, _ = newLaptop(t, field, "Many", fmt.Sprintf("10.0.100.%d", 140+i), "").try()
 	}
+	for _, typed := range []string{code, strings.ToLower(code), " " + strings.ReplaceAll(code, "-", " ")} {
+		view, err = field.FindRobotComputers(typed)
+		require.NoError(t, err)
+		require.Len(t, view.Waiting, 1, typed)
+		assert.Equal(t, "Bob", view.Waiting[0].Name)
+	}
+	view, err = field.FindRobotComputers("AAAA-AAAA")
+	require.NoError(t, err)
+	assert.Empty(t, view.Waiting)
+	_, err = field.AnswerComputer(bob.id(), ComputerAnswer{LetIn: true, Code: code})
+	require.NoError(t, err)
+	assert.Equal(t, join.In, bob.asks().State)
+}
+
+func TestTwoWithTheSameCode(t *testing.T) {
+	waiting := []WaitingComputer{{Key: "a", Code: "ABCD-EFGH"}, {Key: "b", Code: "ABCD-EFGH"}, {Key: "c", Code: "ABCD-EFGJ"}}
+	markAlike(waiting)
+	assert.True(t, waiting[0].SameCode && waiting[1].SameCode)
+	assert.False(t, waiting[2].SameCode)
+	err := mayAnswer(waiting[0], ComputerAnswer{LetIn: true, Code: "ABCD-EFGH", Wants: waiting[0].Wants})
+	assert.ErrorContains(t, err, "let neither in")
+}
+
+func TestANameThatHoldsACode(t *testing.T) {
+	for name, hidden := range map[string]bool{"Dana CODE WHEB-6PM3": true, "whe b_6pm3!": true, "TEAM-5987": false,
+		"JOHN-ASUS": false, "WHEB": false} {
+		waiting := []WaitingComputer{{Key: "a", Code: "WHEB-6PM3", Name: "Honest"}, {Key: "b", Code: "ABCD-EFGJ", Name: name}}
+		markAlike(waiting)
+		assert.Equal(t, hidden, waiting[1].Name != name, name)
+		assert.Equal(t, "Honest", waiting[0].Name)
+	}
+}
+
+func TestLeaving(t *testing.T) {
+	field, hardware := newJoinField(t)
+	_, err := field.RobotAccess(t.Context(), RobotAccessRequest{Action: "prepare"})
+	require.NoError(t, err)
+	alice, bob := newLaptop(t, field, "Alice", aliceIp, aliceMac), newLaptop(t, field, "Bob", bobIp, bobMac)
+	for _, one := range []*laptop{alice, bob} {
+		one.asks()
+		letIn(t, field, one.id(), "")
+		one.asks()
+	}
+	field.keepRobotLines(t.Context())
+	require.Contains(t, onRobot(hardware), bobMac)
+
+	// Alice signs with her own key, so she cannot leave for Bob, and what Bob said once does not count again.
+	stolen, _ := bob.sign()
+	alice.hello.Leaving = true
+	signed, hello := alice.sign()
+	hello.Key = bob.key.Public().(ed25519.PublicKey)
+	forged := join.SignHello(alice.key, hello)
+	forged.Key = hello.Key
+	_, err = field.SaysToJoin(forged, bobIp)
+	assert.Error(t, err)
+	assert.NotNil(t, field.Profile.NetworkRules().RobotComputers[bob.id()])
+
+	bob.hello.Leaving = true
+	leaves, _ := bob.sign()
+	_, err = field.SaysToJoin(leaves, bobIp)
+	require.NoError(t, err)
+	assert.Nil(t, field.Profile.NetworkRules().RobotComputers[bob.id()])
+	field.keepRobotLines(t.Context())
+	assert.NotContains(t, onRobot(hardware), bobMac)
+	assert.Contains(t, onRobot(hardware), aliceMac)
+
+	// Bob comes back and is let in anew. The recorded goodbye does not take him off again.
+	bob.hello.Leaving = false
+	assert.Equal(t, join.Asking, bob.asks().State, "nobody said no to him")
+	letIn(t, field, bob.id(), "")
+	for _, old := range []guard.Signed{leaves, stolen} {
+		_, err = field.SaysToJoin(old, bobIp)
+		require.NoError(t, err)
+	}
+	assert.NotNil(t, field.Profile.NetworkRules().RobotComputers[bob.id()])
+	_, err = field.SaysToJoin(signed, aliceIp)
+	require.NoError(t, err)
+	assert.Nil(t, field.Profile.NetworkRules().RobotComputers[alice.id()])
+}
+
+func TestWhatOneThatWaitsIsTold(t *testing.T) {
+	field, _ := newJoinField(t)
+	bob := newLaptop(t, field, "Bob", bobIp, bobMac)
+	answer := bob.asks()
+	assert.Contains(t, answer.Asked, "field computer")
+	require.NotNil(t, answer.Since)
+	letIn(t, field, bob.id(), "")
+	answer = bob.asks()
+	assert.Empty(t, answer.Asked)
+	assert.Nil(t, answer.Since)
 }
 
 func TestADriverStationComputerIsLetInOnce(t *testing.T) {

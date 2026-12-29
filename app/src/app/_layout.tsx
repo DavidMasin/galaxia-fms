@@ -7,10 +7,13 @@ import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardedScreen } from '@/components/screen-guard';
 import { StopBar, StopSheet } from '@/components/stop';
-import { useKeyboardHeight } from '@/lib/use-keyboard-height';
+import '@/lib/notices-phone'; // The phone may start the app only to look for notices.
+import { Notice, Screen } from '@/components/ui';
+import { useKeyboardHeight, useRoomBelow } from '@/lib/use-keyboard-height';
 import { SessionProvider, useSession } from '@/store/session';
 import { StopProvider } from '@/store/stop';
 import { t } from '@/strings';
+import { firstWords } from '@/strings/app-first';
 import { useColors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -34,9 +37,10 @@ function Root() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
+  const roomBelow = useRoomBelow();
   const segments = useSegments();
   const base = useColorScheme() === 'light' ? DefaultTheme : DarkTheme;
-  const { ready, field, live } = useSession();
+  const { ready, shut, field, live } = useSession();
   const [fontsLoaded, fontsFailed] = useFonts({ Rubik: require('@assets/fonts/Rubik.ttf') });
   const shown = ready && (fontsLoaded || fontsFailed !== null);
   useEffect(() => {
@@ -51,6 +55,19 @@ function Root() {
       router.replace(field === null ? '/fields' : '/login');
     }
   }, [signedOut, field]);
+  const waiting = !ready && shut;
+  useEffect(() => {
+    if (waiting) {
+      SplashScreen.hideAsync();
+    }
+  }, [waiting]);
+  if (waiting) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+        <Screen id="shut"><Notice tone="warn" title={firstWords.shutTitle} text={firstWords.shut} /></Screen>
+      </View>
+    );
+  }
   if (!shown) {
     return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   }
@@ -69,7 +86,7 @@ function Root() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="auto" />
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: outside ? keyboard : 0 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: outside ? keyboard : inTabs ? 0 : roomBelow }}>
         <Stack
           screenLayout={guardedScreen}
           screenOptions={{

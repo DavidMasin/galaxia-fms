@@ -4,7 +4,7 @@ have been. Drawn by static/js/practice.js on its own page and on the home page o
 Works with the data of web.practicePageData.
 */}}
 {{define "practicePanel"}}
-<div class="practice" id="practice" data-may-run="{{.MayRun}}" data-may-stop="{{.MayStop}}" data-may-mark="{{.MayMark}}">
+<div class="practice{{if .Far}} practice-far{{end}}" id="practice" data-far="{{.Far}}" data-may-run="{{.MayRun}}" data-may-stop="{{.MayStop}}" data-may-mark="{{.MayMark}}">
   <section class="card card-body practice-run" aria-label="The run">
     <div id="practiceClockOnly" class="alert alert-warning mb-0 d-none">
       <b>This is only a clock.</b> The driver stations are in control: enable and stop the robot on its own Driver
@@ -17,6 +17,12 @@ Works with the data of web.practicePageData.
       </div>
       <div id="practiceClock" class="num" aria-label="Time left">&ndash;</div>
     </div>
+    <div id="practiceDrill" class="practice-drill d-none">
+      <div id="practiceTarget" class="practice-target d-none" role="status" aria-live="assertive"></div>
+      <div id="practiceCounts" class="practice-counts"></div>
+      <div id="practiceDrillProblem" class="text-warning"></div>
+    </div>
+    <div id="practiceResult" class="practice-result d-none" role="status"></div>
     <ul id="practiceRobots" class="practice-robots"></ul>
     <div id="practiceWaiting" class="practice-waiting d-none"></div>
     {{if or .MayRun .MayStop}}
@@ -28,18 +34,27 @@ Works with the data of web.practicePageData.
     <div class="practice-tools">
       {{if .MayMark}}
       <button type="button" id="practiceMark" class="btn btn-secondary" disabled><i class="bi bi-bookmark-plus"></i>
-        Mark this moment</button>
+        <span id="practiceMarkText">Mark this moment</span></button>
       <button type="button" id="practiceUnmark" class="btn btn-secondary d-none">Take the last mark back</button>
       {{end}}
       <div class="form-check form-switch practice-sounds">
         <input class="form-check-input" type="checkbox" role="switch" id="practiceSounds">
-        <label class="form-check-label" for="practiceSounds">Match sounds on this device</label>
+        <label class="form-check-label" for="practiceSounds">Sounds on this device</label>
       </div>
+      {{if .Far}}
+      <button type="button" id="practiceFull" class="btn btn-secondary">Full screen</button>
+      <a class="btn btn-secondary" href="/practice">Close</a>
+      {{else}}
+      <a class="btn btn-secondary" href="/practice/clock" target="_blank"><i class="bi bi-display"></i>Big clock</a>
+      {{end}}
     </div>
   </section>
 
   <section class="card card-body" aria-label="What is practised">
-    <h2 class="h5">What to practise</h2>
+    <div class="practice-runs-head">
+      <h2 class="h5">What to practise</h2>
+      <a href="/practice/drills">Drills</a>
+    </div>
     <form id="practiceSetup" autocomplete="off">
       <fieldset {{if not .MayRun}}disabled{{end}}>
         <div class="practice-fields">
@@ -53,8 +68,9 @@ Works with the data of web.practicePageData.
             <select class="form-select" id="practiceStation"></select>
           </div>
         </div>
-        <label class="form-label" for="practicePart">Part of the match</label>
+        <label class="form-label" for="practicePart">Drill or part of the match</label>
         <select class="form-select" id="practicePart"></select>
+        <div id="practiceWords" class="form-text"></div>
         <div id="practiceFree" class="d-none">
           <label class="form-label" for="practiceMinutes">Ends by itself after</label>
           <select class="form-select" id="practiceMinutes"></select>
@@ -74,13 +90,14 @@ Works with the data of web.practicePageData.
   <section class="card card-body practice-runs" aria-label="Runs">
     <div class="practice-runs-head">
       <h2 class="h5">Runs</h2>
+      <a href="/practice/progress" id="practiceProgress">Progress</a>
       <label class="visually-hidden" for="practiceFilter">Driver</label>
       <select class="form-select" id="practiceFilter"></select>
     </div>
     <div id="practiceSummary" class="text-secondary"></div>
     <table class="table table-stack practice-table">
       <thead>
-        <tr><th>When</th><th>Driver</th><th>Part</th><th>Ran</th><th>Marks</th><th>Score</th><th>Robot</th><th>Note</th><th></th></tr>
+        <tr><th>When</th><th>Driver</th><th>Part</th><th>Ran</th><th>Result or marks</th><th>Score</th><th>Robot</th><th>Note</th><th></th></tr>
       </thead>
       <tbody id="practiceRuns"></tbody>
     </table>
@@ -90,6 +107,8 @@ Works with the data of web.practicePageData.
 {{end}}
 {{define "practiceScripts"}}
 <script src="/static/js/game_view.js"></script>
+<script src="/static/js/practice_shared.js"></script>
+<script src="/static/js/practice_sounds.js"></script>
 <script src="/static/js/practice_recordings.js"></script>
 <script src="/static/js/practice.js"></script>
 {{end}}

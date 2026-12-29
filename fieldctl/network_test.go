@@ -155,6 +155,10 @@ func TestNetworkMapAndGrants(t *testing.T) {
 		{Address: "10.0.100.20", Name: "Scoring laptop", Access: "scorer"},
 		{Address: "10.0.100.30", Name: "Computer 10.0.100.30", Access: "blocked"},
 		{Address: "10.0.100.60", Name: "Referee phone", Access: "referee"},
+		{Address: "10.59.87.250", Name: "This computer on the robot's network", Access: "blocked"},
+		{Address: "10.59.87.251", Name: "This computer on the robot's network", Access: "blocked"},
+		{Address: "10.59.87.252", Name: "This computer on the robot's network", Access: "blocked"},
+		{Address: "10.59.87.253", Name: "This computer on the robot's network", Access: "blocked"},
 	}, hardware.FmsGrants())
 	assert.Equal(t, "control", controller.FieldAppAccess("10.0.100.20"))
 	assert.Equal(t, "blocked", controller.FieldAppAccess("10.0.100.30"))

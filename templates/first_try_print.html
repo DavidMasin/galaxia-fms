@@ -1,0 +1,68 @@
+{{/*
+The first evening on paper: one A4 page with a line for each step, and with ?full all of the steps after it.
+*/}}
+{{define "title"}}First evening{{end}}
+{{define "first_try_print"}}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>First evening on the real field - Galaxia FMS</title>
+    <link href="/static/css/tokens.css" rel="stylesheet">
+    <link href="/static/css/first_try_print.css" rel="stylesheet">
+  </head>
+  <body>
+    <p class="screen-only">
+      <button type="button" onclick="window.print()">Print</button>
+      {{if .Full}}<a href="/first-try/print">Only the one page</a>{{else}}<a href="/first-try/print?full">With every
+        step in full</a>{{end}}
+      <a href="/first-try">Back</a>
+    </p>
+    <section class="sheet">
+      <h1>First evening on the real field</h1>
+      <p><b>Normal mode: the space bar of the Driver Station is the stop.</b> One person sits there whenever the robot is on.
+        Galaxia stops nothing. <b>A match in FMS mode: the space bar does nothing.</b> Abort match, E-STOP in Galaxia Driver
+        Station, or pull its network cable. If a stop does not work: robot off, nobody drives today.</p>
+      <table>
+        <thead><tr><th></th><th>Step</th><th>Where, robot</th><th>You should see</th><th>Yes</th><th>No</th><th>Note</th></tr></thead>
+        <tbody>
+          {{range $part := .Parts}}
+          <tr class="part"><td colspan="7">{{html $part.Title}}</td></tr>
+          {{range $step := $part.Steps}}
+          <tr{{if $step.NoGo}} class="stop"{{end}}>
+            <td>{{$step.Number}}</td><td>{{html $step.Title}}</td>
+            <td>{{$step.Place}}, {{if eq $step.Robot "off"}}off{{else if eq $step.Robot "blocks"}}on blocks{{else if eq $step.Robot "floor"}}on the
+              floor{{else}}any{{end}}</td>
+            <td>{{call $.Text (index $step.See 0)}}</td><td class="box">&#9744;</td><td class="box">&#9744;</td><td class="note"></td>
+          </tr>
+          {{end}}
+          {{end}}
+        </tbody>
+      </table>
+    </section>
+    {{if .Full}}
+    {{range $part := .Parts}}
+    <section class="full">
+      <h2>{{html $part.Title}}</h2>
+      <p>{{html $part.About}}</p>
+      {{range $step := $part.Steps}}
+      <article>
+        <h3>{{$step.Number}}. {{html $step.Title}}</h3>
+        <p class="where">{{$step.Place}}{{if $step.RobotWords}}, {{$step.RobotWords}}{{end}}, about {{$step.Minutes}} minutes</p>
+        {{if $step.Careful}}<p class="careful">{{call $.Text $step.Careful}}</p>{{end}}
+        <ol>{{range $step.Do}}<li>{{call $.Text .}}</li>{{end}}</ol>
+        <p><b>You should see</b></p>
+        <ul>{{range $step.See}}<li>{{call $.Text .}}</li>{{end}}</ul>
+        <p><b>If not</b></p>
+        <ul>{{range $step.IfNot}}<li>{{call $.Text .}}</li>{{end}}</ul>
+        <p class="result">&#9744; worked &nbsp; &#9744; did not &nbsp; &#9744; skipped &nbsp; Note:</p>
+      </article>
+      {{end}}
+    </section>
+    {{end}}
+    {{end}}
+    <p class="foot">Galaxia {{.Version}}</p>
+  </body>
+</html>
+{{end}}

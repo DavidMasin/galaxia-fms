@@ -1,6 +1,8 @@
 // galaxia-join brings the computer it runs on to the field's robot, for whoever writes the robot's code (package join).
 // Started by hand it puts itself on the computer, after which it runs in the background from the start of the computer
-// on, and opens its page. Started again it shows that page, and can be taken off.
+// on, and opens its page. Started again it shows that page, which can also take it off.
+//
+// On Windows it is a service, on Linux one of systemd's, on a Mac a launch daemon.
 //
 //	galaxia-join add [-field 10.0.100.5:8770] [-station KEY]   puts it on; -station is for the driver station app
 //	galaxia-join remove
@@ -66,6 +68,8 @@ func runUntilStopped(ctx context.Context, folder, field string) error {
 	if err != nil {
 		return err
 	}
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	server := &http.Server{Addr: join.PageAddress, Handler: computer.Page(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		for ctx.Err() == nil {
@@ -79,7 +83,17 @@ func runUntilStopped(ctx context.Context, folder, field string) error {
 		}
 	}()
 	computer.Run(ctx)
-	return server.Close()
+	stop()
+	// The page that asked for the end gets its answer first.
+	closing, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err = server.Shutdown(closing); err != nil {
+		err = server.Close()
+	}
+	if computer.Left() {
+		return errors.Join(err, takeSelfOff(folder))
+	}
+	return err
 }
 
 func runInForeground(folder, field string) error {

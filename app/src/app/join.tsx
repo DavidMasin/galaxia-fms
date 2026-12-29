@@ -13,8 +13,10 @@ import { CheckCode } from '@/components/check-code';
 import { isCertificate } from '@/lib/certificate';
 import { normalizeCode, parseAddress, usualAddress } from '@/lib/address';
 import { askField, deviceName, type FoundField, useSession } from '@/store/session';
-import { enterField } from '@/lib/enter-field';
+import { suggestedUsername } from '@/lib/first-screen';
+import { enterField, learnField } from '@/lib/enter-field';
 import { t } from '@/strings';
+import { firstWords } from '@/strings/app-first';
 
 interface Invite { role: string; roleName: string; team: number; name: string }
 
@@ -22,12 +24,16 @@ export default function Join() {
   const params = useLocalSearchParams<{
     host?: string; code?: string; setup?: string; field?: string; name?: string; cert?: string;
   }>();
-  const { fields, addField, chooseField, signedIn } = useSession();
+  const { fields, addField, chooseField, signedIn, leaveDemo } = useSession();
+  // An invitation is to a real field.
+  useEffect(leaveDemo, [leaveDemo]);
   const [address, setAddress] = useState(params.host ?? usualAddress);
   const [code, setCode] = useState(normalizeCode(params.code ?? ''));
   const [found, setFound] = useState<{ host: string; info: FoundField; invite: Invite | null } | null>(null);
   const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
+  // Until somebody types one it follows the name.
+  const [typedUsername, setUsername] = useState<string | null>(null);
+  const username = typedUsername ?? suggestedUsername(name);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +116,7 @@ export default function Join() {
       return;
     }
     if (signedInAlready) {
-      enterField();
+      await enterField(fields.find((other) => other.id === field.id) ?? field);
     } else {
       router.replace('/login');
     }
@@ -123,8 +129,9 @@ export default function Join() {
         '/api/v1/auth/join', { code, username: username.trim(), password, name: name.trim(), device: deviceName() },
       );
       const field = await addField(found!.host, found!.info, scanned);
+      await learnField(field.id, new FieldClient(field.host, answer.token, field.cert ?? ''), answer.account);
       await signedIn(field, answer.token, answer.account);
-      enterField();
+      await enterField({ id: field.id, role: answer.account.role });
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -173,7 +180,7 @@ export default function Join() {
             <Field label={t.account.name} testID="join.name" value={name} onChangeText={setName} autoComplete="name" />
             <Field
               label={t.login.username} testID="join.username" value={username} onChangeText={setUsername}
-              autoCapitalize="none" autoCorrect={false} textContentType="username"
+              autoCapitalize="none" autoCorrect={false} textContentType="username" hint={firstWords.usernameHint}
             />
             <Field
               label={t.login.newPassword} testID="join.password" value={password} onChangeText={setPassword}

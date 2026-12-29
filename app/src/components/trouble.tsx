@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import type { Trouble } from '@/store/find';
 import { t } from '@/strings';
@@ -11,6 +12,7 @@ export function TroubleNotice({ trouble, trying = false, testID }: { trouble: Tr
       {trouble.settings && (
         <Button small title={t.noAnswer.settings} onPress={() => Linking.openSettings()} testID="trouble.settings" />
       )}
+      {trouble.scan && <Button small title={t.connect.scan} onPress={() => router.push('/scan')} testID="trouble.scan" />}
     </Notice>
   );
 }

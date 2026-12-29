@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
 import { may, stoppableStations } from '@/lib/permissions';
 import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult, withPractice } from '@/lib/stop';
+import { failedWords } from '@/lib/stop-words';
 import { matchState } from '@/lib/clock';
 import { useClient, useLive, useOnline, useSession } from '@/store/session';
 import { useStopSheet } from '@/store/stop';
 import { t } from '@/strings';
+import { demoWords } from '@/strings/app-first';
 import { radius, space, target, useColors } from '@/theme';
 import { haptics } from './haptics';
 import { Icon } from './icon';
@@ -33,7 +35,7 @@ function useStopRights() {
 
 export function StopBar() {
   const { show } = useStopSheet();
-  const { live, permissions } = useSession();
+  const { live, permissions, demo } = useSession();
   const { online } = useOnline();
   const status = useLive('arenaStatus');
   const practice = useLive('practice');
@@ -42,7 +44,7 @@ export function StopBar() {
   }
   // In the field's normal mode too no stop of Galaxia reaches a robot; only the practice says that.
   // Until the field has told how it stands, the bar must not look as if it could stop anything.
-  const text = !online || status === undefined ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
+  const text = demo ? demoWords.stopBar : !online || status === undefined ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
   return (
     <Pressable
       testID="stop.bar" accessibilityRole="button" accessibilityLabel={`${t.stop.bar}. ${text ?? t.stop.barHint}`}
@@ -219,6 +221,7 @@ function targetName(what: string): string {
 function SheetHead({ shown }: { shown: Shown }) {
   const colors = useColors();
   const { online } = useOnline();
+  const { demo } = useSession();
   // The stop for which the first try got no answer. Nobody is to wait for the other tries without knowing that.
   const [late, setLate] = useState<Shown>(null);
   useEffect(() => {
@@ -229,7 +232,7 @@ function SheetHead({ shown }: { shown: Shown }) {
   }, [shown]);
   if (shown === null) {
     return online
-      ? <Txt variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{t.stop.title}</Txt>
+      ? <Txt variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{demo ? demoWords.stopTitle : t.stop.title}</Txt>
       : (
         <View testID="stop.lost" accessibilityLiveRegion="assertive" accessibilityRole="alert" style={styles.message}>
           <Icon name="warning" color={colors.red} size={28} />
@@ -269,11 +272,8 @@ function SheetHead({ shown }: { shown: Shown }) {
 
 function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; onAgain: () => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  const { result } = shown;
-  // Neither this app nor the field's own button reaches a robot then, and trying again changes nothing.
-  const elsewhere = result?.outcome === 'driver_stations';
-  const why = result === null ? t.stop.sending : result.outcome === 'refused' ? result.reason
-    : result.outcome === 'driver_stations' ? t.stop.whyDriverStations : t.stop.whyNoAnswer;
+  const { demo } = useSession();
+  const words = failedWords(demo, shown.result);
   return (
     <View
       testID="stop.failed" accessibilityViewIsModal accessibilityRole="alert" accessibilityLiveRegion="assertive"
@@ -281,11 +281,11 @@ function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; on
     >
       <ScrollView contentContainerStyle={styles.failedContent}>
         <Icon name="warning" color="#ffffff" size={64} />
-        <Text style={styles.failedTitle} maxFontSizeMultiplier={1.3}>{t.stop.notStopped}</Text>
-        <Text style={styles.failedText}>{elsewhere ? t.stop.useDriverStation : t.stop.useFieldStop}</Text>
-        <Text style={styles.failedWhy}>{targetName(shown.target)}. {why}</Text>
+        <Text style={styles.failedTitle} maxFontSizeMultiplier={1.3}>{words.title}</Text>
+        <Text style={styles.failedText}>{words.text}</Text>
+        {words.why !== null && <Text style={styles.failedWhy}>{targetName(shown.target)}. {words.why}</Text>}
       </ScrollView>
-      {!elsewhere && (
+      {words.again && (
         <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
           <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
         </Pressable>

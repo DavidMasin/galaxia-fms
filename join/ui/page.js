@@ -3,8 +3,15 @@
 
 const $ = (id) => document.getElementById(id);
 let status = null;
+let gone = false;
+let leaving = false;
 
-function step(state, title, text) {
+// How to come back to this page, and how to put the program on anew, on this kind of computer.
+const again = () => status.system === "windows" ? "open Galaxia Join in the Start menu" : "open " + location.origin;
+const anew = () => status.system === "windows" ? "open Galaxia Join in the Start menu and choose No, then put it on again" :
+  "start galaxia-join in a terminal, as you did at first";
+
+function step(state, title, text, fix) {
   const item = document.createElement("li");
   item.className = state;
   const add = (tag, value, name) => {
@@ -19,7 +26,13 @@ function step(state, title, text) {
   mark.setAttribute("role", "img");
   add("strong", title);
   if (text) add("span", text, "muted small");
+  if (fix) add("span", fix, "fix small");
   return item;
+}
+
+function ago(text) {
+  const minutes = Math.floor((Date.now() - new Date(text)) / 60000);
+  return minutes < 1 ? "just now" : minutes === 1 ? "a minute ago" : minutes < 60 ? minutes + " minutes ago" : "at " + when(text);
 }
 
 function when(text) {
@@ -35,13 +48,14 @@ function render() {
   if (out) $("outText").textContent = s.why || "Somebody at the field took this computer off.";
   const code = s.found && !out && (!s.confirmed || !letIn) && !s.station;
   $("codeCard").classList.toggle("hidden", !code);
+  $("asked").textContent = code && s.state === "asking" ? [s.asked, s.since && "You asked " + ago(s.since) + "."].filter(Boolean).join(" ") : "";
   if (code) {
     $("code").textContent = s.code;
     $("confirm").classList.toggle("hidden", s.confirmed || s.replaced);
     $("code").classList.toggle("hidden", s.replaced);
     $("codeTitle").textContent = s.replaced ? "This is not the field that let this computer in" : "This computer's code";
     $("codeText").textContent = s.replaced
-      ? "Another computer answers in the field computer's place, so nothing is done. If the field computer was replaced, open Galaxia Join in the Start menu and choose No, then put it on again."
+      ? "Another computer answers in the field computer's place, so nothing is done. If the field computer was replaced, " + anew() + "."
       : letIn ? "Did the field show this same code when this computer was let in?"
       : s.confirmed ? "Whoever lets this computer in compares it with the one on their screen."
       : "Read it to whoever runs the field. They press Let it in, in Galaxia Field, in Galaxia or in the phone app. If they see the same code, press:";
@@ -59,11 +73,15 @@ function render() {
     if (waiting) {
       title = out ? "This computer is not let in" : letIn ? "Compare the code" : "Wait to be let in";
       steps.push(step("wrong", letIn ? "The field let this computer in" : "Let in",
-        s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again above." : "Somebody at the field says yes once."));
+        s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again above." : "Somebody at the field says yes once. Until then nothing on this computer is changed."));
       steps.push(step("later", robot));
     } else {
-      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + ". From then on this computer loses the robot, also while somebody drives from it." : "Until somebody at the field takes it off."));
-      if (s.deploy) {
+      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + ". This page says so 15 minutes before, and whoever runs the field can give it longer." : "Until somebody at the field takes it off."));
+      if (s.checks && s.checks.length) {
+        const bad = s.checks.find((check) => check.state === "bad");
+        title = !bad ? "You can put code on the robot" : bad.id === "code" ? "The robot takes no code from here now" : "The robot cannot be reached now";
+        steps.push(...s.checks.map((check) => step(check.state === "ok" ? "done" : check.state === "warn" ? "later" : "wrong", check.words, "", check.fix)));
+      } else if (s.deploy) {
         title = "You can put code on the robot";
         steps.push(step("done", robot, (s.dashboard ? "It answers, and its program is running." : "It answers, but no robot program is running on it yet. Deploy one.")));
       } else if (s.dashboard) {
@@ -81,6 +99,7 @@ function render() {
   $("about").textContent = s.name;
   $("steps").replaceChildren(...steps);
   $("robotCard").classList.toggle("hidden", !s.address);
+  $("again").textContent = again();
   $("team").textContent = s.team;
   $("robot").textContent = "10." + Math.floor(s.team / 100) + "." + s.team % 100 + ".2";
   $("until").textContent = (s.own ? "This computer already had " : "This computer has ") + s.address + " on the robot's network" +
@@ -90,13 +109,14 @@ function render() {
 }
 
 async function look() {
+  if (gone) return;
   try {
     const response = await fetch("/api/status");
     status = await response.json();
     render();
   } catch (error) {
     $("title").textContent = "Galaxia Join is not running";
-    $("about").textContent = "Open Galaxia Join in the Start menu.";
+    if (status) $("about").textContent = status.system === "windows" ? "Open Galaxia Join in the Start menu." : "Start galaxia-join in a terminal.";
   }
 }
 
@@ -111,6 +131,35 @@ $("confirm").addEventListener("click", async () => {
 $("ask").addEventListener("click", async () => {
   await fetch("/api/ask", { method: "POST" });
   setTimeout(look, 500);
+});
+
+// Asked twice, since it may be the computer that drives the robot now.
+function sure(on) {
+  leaving = on;
+  $("leave").textContent = on ? "Yes, take it off" : "Take it off this computer";
+  $("stay").classList.toggle("hidden", !on);
+  $("leaveText").textContent = on ? "This computer loses the robot at once, also while somebody drives from it or puts code on it. To come back, it is let in anew." :
+    "You need not do anything when you go: away from the field's network Galaxia Join does nothing. To put this computer back as it was before, take it off.";
+}
+
+$("stay").addEventListener("click", () => sure(false));
+
+$("leave").addEventListener("click", async () => {
+  if (!leaving) return sure(true);
+  $("leaveProblem").textContent = "";
+  $("leave").disabled = true;
+  try {
+    const response = await fetch("/api/leave", { method: "POST" });
+    if (!response.ok) throw new Error((await response.json()).error + ".");
+    gone = true;
+    $("title").textContent = "Galaxia Join is gone";
+    $("about").textContent = "This computer is as it was before. You can close this page.";
+    for (const card of document.querySelectorAll(".card, #foot")) card.classList.add("hidden");
+  } catch (error) {
+    $("leaveProblem").textContent = error.message;
+    sure(false);
+  }
+  $("leave").disabled = false;
 });
 
 look();

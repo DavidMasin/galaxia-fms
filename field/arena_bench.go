@@ -5,14 +5,54 @@ package field
 import (
 	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"time"
 )
 
 // newBench builds the bench. LoadSettings gives it the database, and Run starts it.
 func (arena *Arena) newBench() {
 	arena.Bench = bench.New(bench.Options{
 		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus,
-		Robot: benchRobot{arena},
+		Robot: benchRobot{arena}, Program: arena.robotProgram, Mark: arena.markForRobot,
 	})
+}
+
+// robotProgram is what the robot says of its program, for the results of the Programming page.
+func (arena *Arena) robotProgram() bench.Program {
+	if arena.Robot == nil {
+		return bench.Program{}
+	}
+	status := arena.Robot.Status()
+	program := bench.Program{Connected: status.Connected}
+	if code := status.Code; code != nil {
+		program.Code = model.BenchCode{
+			Version: code.Version, Branch: code.Branch, Changed: code.Changed, Built: code.Built,
+		}
+	}
+	if status.Recording != nil {
+		program.Recording = status.Recording.Id
+	}
+	return program
+}
+
+// markForRobot puts something that the field saw into the robot's recording. A Galaxia whose recordings have no such
+// marks still has the sensors' values in them.
+func (arena *Arena) markForRobot(text, source string, at time.Time, exact time.Duration) {
+	if recorder, ok := any(arena.Robot).(interface {
+		MarkField(text, source string, at time.Time, exact time.Duration)
+	}); ok && arena.Robot != nil {
+		recorder.MarkField(text, source, at, exact)
+	}
+}
+
+// fieldForRobot puts a value of the field into the robot's recording, at the moment it came to be.
+func (arena *Arena) fieldForRobot(name string, value any, at time.Time) {
+	if recorder, ok := any(arena.Robot).(interface {
+		FieldAt(name string, value any, at time.Time)
+	}); ok {
+		recorder.FieldAt(name, value, at)
+		return
+	}
+	arena.Robot.Field(name, value)
 }
 
 // updateBench tells the bench about the field. It runs on every pass of the arena loop.

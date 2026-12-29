@@ -306,7 +306,7 @@ func TestDevicesWebsocket(t *testing.T) {
 		event, _ := readWebsocketUntil(t, ws, "deviceEvent").(map[string]any)
 		require.True(t, event != nil && i < 10, "no input event")
 		if event["type"] == "device.input" {
-			assert.Equal(t, map[string]any{"id": "arcade", "channel": "button", "value": 1.0}, event["data"])
+			assert.Equal(t, map[string]any{"id": "arcade", "channel": "button", "value": 1.0, "via": "virtual"}, event["data"])
 			break
 		}
 	}

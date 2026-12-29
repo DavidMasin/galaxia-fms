@@ -4,21 +4,27 @@ import * as Device from 'expo-device';
 import {
   createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { FieldClient, FieldError } from '@/api/client';
+import { DemoClient } from '@/api/demo-client';
 import { fieldLink } from '@modules/field-link';
 import type { Account, FieldInfo, LiveMessages } from '@/api/types';
+import { demoSaved } from '@/lib/demo';
+import { resetAppRobotDemo } from '@/lib/demo/app-robot';
 import { may, type Permission } from '@/lib/permissions';
 import { SameField } from '@/lib/same-field';
 import { stopTimeoutMs } from '@/lib/stop';
 import { orAfter } from '@/lib/time';
+import { untilRead } from '@/lib/until-read';
 import { t } from '@/strings';
 import { freeColor } from '@/theme/field-colors';
 import { LiveField, type LiveKey } from './live';
-import { readFields, readToken, type SavedField, writeFields, writeToken } from './storage';
+import { keepApart, readFields, readToken, type SavedField, writeFields, writeToken } from './storage';
 
 interface Session {
   ready: boolean;
+  // The phone does not give out what the app has kept, as while it is locked. Until it does, ready stays false.
+  shut: boolean;
   fields: SavedField[];
   field: SavedField | null;
   client: FieldClient | null;
@@ -30,10 +36,17 @@ interface Session {
   // Another field answered at the address of this one.
   otherField: FoundField | null;
   signedOut: boolean;
+  // Whether this is the demo field: made up, and without any way to a network. It takes the place of the client and of
+  // the live connection, so no screen has to know.
+  demo: boolean;
+  startDemo: () => void;
+  leaveDemo: () => void;
   // scanned says that the certificate comes from the field's own screen. Another one than before is only taken then.
   addField: (host: string, info: FoundField, scanned?: boolean) => Promise<SavedField>;
   chooseField: (field: SavedField) => Promise<boolean>;
   forgetField: (field: SavedField) => Promise<void>;
+  // The computer of the field in use has another address now. Only for one that has shown the field's certificate there.
+  moveField: (host: string) => void;
   signedIn: (field: SavedField, token: string, account: Account) => Promise<void>;
   signOut: () => Promise<void>;
   refreshAccount: () => Promise<void>;
@@ -100,20 +113,51 @@ export const isOpen = (field: { id: string }) => field.id.startsWith('open:');
 // A field saved by an app from before HTTPS: anybody on the Wi-Fi may have seen its token, so it is not used again.
 const isUnproven = (field: SavedField) => !field.cert && !isOpen(field) && Platform.OS !== 'web';
 
+// Until the person comes back to the app, or a moment later.
+function untilActive(): Promise<void> {
+  return new Promise((resolve) => {
+    const go = () => {
+      clearTimeout(timer);
+      watching.remove();
+      resolve();
+    };
+    const timer = setTimeout(go, 1000);
+    const watching = AppState.addEventListener('change', (state) => state === 'active' && go());
+  });
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [shut, setShut] = useState(false);
   const [fields, setFields] = useState<SavedField[]>([]);
   const [field, setField] = useState<SavedField | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [otherField, setOtherField] = useState<FoundField | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const [demo, setDemo] = useState<DemoClient | null>(null);
   const known = useRef<SavedField[]>([]);
 
   const keep = useCallback(async (next: SavedField[]) => {
     known.current = [...next].sort((a, b) => b.usedAt - a.usedAt);
     setFields(known.current);
     await writeFields(known.current);
+  }, []);
+
+  const leaveDemo = useCallback(() => {
+    keepApart(false);
+    setDemo(null);
+  }, []);
+  // The phone leaves the field it was on first, and only a person who picks a field again goes back to one.
+  const startDemo = useCallback(() => {
+    keepApart(true);
+    setOtherField(null);
+    setAccount(null);
+    setField(null);
+    setToken(null);
+    setSignedOut(false);
+    resetAppRobotDemo();
+    setDemo(new DemoClient());
   }, []);
 
   const enter = useCallback(async (next: SavedField): Promise<boolean> => {
@@ -123,24 +167,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await writeToken(used.id, null);
     }
     const saved = isOpen(used) ? null : await readToken(used.id);
+    leaveDemo();
     setOtherField(null);
     setAccount(null);
     setField(used);
     setToken(saved);
     setSignedOut(false);
     return saved !== null || isOpen(used);
-  }, [keep]);
+  }, [keep, leaveDemo]);
 
   useEffect(() => {
     (async () => {
+      // Nothing is shown before this has worked: adding a field to a list that could not be read would forget all others.
+      known.current = await untilRead(readFields, untilActive, () => setShut(true));
+      setShut(false);
       try {
-        known.current = await readFields();
         setFields(known.current);
         if (known.current.length > 0) {
           await enter(known.current[0]);
         }
       } finally {
-        // Whatever the keychain says: without this the app would show nothing but its first picture for ever.
+        // Whatever the keychain says about the token: without this the app would show nothing but its first picture for ever.
         setReady(true);
       }
     })();
@@ -149,7 +196,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const open = field !== null && isOpen(field);
   const active = field !== null && (open || token !== null);
 
-  const client = useMemo(() => {
+  const fieldClient = useMemo(() => {
     if (field === null) {
       return null;
     }
@@ -172,6 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return made;
   }, [field, token]);
+  const client = demo ?? fieldClient;
 
   const signOutHere = useCallback(async (of: SavedField, byField: boolean) => {
     await writeToken(of.id, null);
@@ -180,8 +228,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSignedOut(byField);
   }, []);
 
-  const keepPermissions = useCallback(async (permissions: string[]) => {
-    await keep(known.current.map((other) => (other.id === field?.id ? { ...other, permissions } : other)));
+  const keepAccount = useCallback(async ({ permissions, role }: Account) => {
+    await keep(known.current.map((other) => (other.id === field?.id ? { ...other, permissions, role } : other)));
   }, [field, keep]);
 
   const refreshAccount = useCallback(async () => {
@@ -191,20 +239,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const answer = await client.get<{ account: Account | null }>('/api/v1/auth');
     if (answer.account) {
       setAccount(answer.account);
-      await keepPermissions(answer.account.permissions);
+      await keepAccount(answer.account);
     }
-  }, [client, keepPermissions]);
+  }, [client, keepAccount]);
 
   const live = useMemo(
-    () => (client !== null && active ? new LiveField(client) : null), [client, active],
+    () => (client !== null && (active || demo !== null) ? new LiveField(client) : null), [client, active, demo],
   );
 
   useEffect(() => {
-    if (client === null || field === null || live === null) {
+    if (client === null || live === null) {
       return undefined;
     }
     client.onSignedOut = () => {
-      signOutHere(field, true);
+      if (field !== null) {
+        signOutHere(field, true);
+      }
     };
     live.start();
     // The role can change while the app is away; the field's word about it comes with every new connection.
@@ -224,8 +274,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const keptPermissions = token === null ? null : fields.find((other) => other.id === field?.id)?.permissions;
   const value: Session = {
-    ready, fields, field, client, live, account, open, otherField, signedOut,
-    permissions: open ? everything : (account?.permissions ?? keptPermissions ?? null),
+    ready, shut, fields, client, live, open, otherField, signedOut, startDemo, leaveDemo,
+    demo: demo !== null,
+    field: demo === null ? field : demoSaved,
+    account: demo === null ? account : demo.demo.recorded.auth.account,
+    permissions: demo !== null ? demo.demo.recorded.auth.account.permissions : open ? everything : (account?.permissions ?? keptPermissions ?? null),
     addField: async (host, info, scanned = false) => {
       const before = known.current.find((other) => other.id === info.id);
       if (before?.cert && before.cert !== info.cert) {
@@ -235,7 +288,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Anybody can show a code with this field's id, so whoever is behind it does not get the account's token.
         await writeToken(info.id, null);
       }
-      const others = known.current.filter((other) => other.id !== info.id && other.host !== host);
+      // Most fields have the same address. Each is known by its certificate, so one does not push the other out.
+      const others = known.current.filter((other) => other.id !== info.id && (other.host !== host || other.cert));
       const added = {
         id: info.id, name: info.name || t.connect.unnamedField, host, usedAt: Date.now(), cert: info.cert,
         scanned: scanned || (before?.scanned === true && before.cert === info.cert),
@@ -245,6 +299,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return added;
     },
     chooseField: enter,
+    moveField: (host) => {
+      // A sign-in goes on: the token is for this certificate, whatever its address.
+      if (field?.cert && demo === null) {
+        setOtherField(null);
+        setField({ ...field, host });
+        keep(known.current.map((other) => (other.id === field.id ? { ...other, host } : other))).catch(() => undefined);
+      }
+    },
     forgetField: async (gone) => {
       await writeToken(gone.id, null);
       await keep(known.current.filter((other) => other.id !== gone.id));
@@ -256,10 +318,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signedIn: async (of, newToken, newAccount) => {
       await writeToken(of.id, newToken);
-      await enter({ ...of, permissions: newAccount.permissions });
+      await enter({ ...of, permissions: newAccount.permissions, role: newAccount.role });
       setAccount(newAccount);
     },
     signOut: async () => {
+      if (demo !== null) {
+        leaveDemo();
+        return;
+      }
       if (field !== null && client !== null) {
         // The field removes the session if it can be reached; the phone forgets it in any case.
         await client.post('/api/v1/auth/logout').catch(() => undefined);

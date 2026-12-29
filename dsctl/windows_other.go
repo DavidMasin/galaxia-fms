@@ -2,6 +2,10 @@
 
 package dsctl
 
+import "errors"
+
+var errNotWindows = errors.New("this computer is not Windows")
+
 // SetDpiAware does nothing away from Windows.
 func SetDpiAware() {}
 
@@ -25,7 +29,23 @@ func FindWindowByTitle(title string) *Window { return nil }
 func (window *Window) Rect() Rect        { return Rect{} }
 func (window *Window) Place(target Rect) {}
 func (window *Window) Restore()          {}
-func (window *Window) Focus()            {}
+
+// Frameless, Topmost and Dock do nothing where there are no windows.
+func (window *Window) Frameless() {}
+func (window *Window) Topmost()   {}
+func (window *Window) Dock(place Rect, edge Edge) (func(), error) {
+	return func() {}, nil
+}
+
+// OpenPrograms pretends that two are open.
+func OpenPrograms() []Program {
+	return []Program{{Title: "Phoenix Tuner X", Path: `C:\\Program Files\\Tuner\\Tuner.exe`},
+		{Title: "Notes", Path: `C:\\Windows\\notepad.exe`}}
+}
+
+func FindProgram(is func(title, exe string) bool) *Window { return nil }
+
+func StartApp(name string) error { return errNotWindows }
 
 func PressSpace() {}
 

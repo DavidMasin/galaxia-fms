@@ -3,11 +3,14 @@ package dsctl
 import (
 	"fmt"
 	"golang.org/x/sys/windows"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -20,6 +23,7 @@ var (
 	procEnumWindows          = user32.NewProc("EnumWindows")
 	procIsWindowVisible      = user32.NewProc("IsWindowVisible")
 	procGetWindowThreadPid   = user32.NewProc("GetWindowThreadProcessId")
+	procGetWindowText        = user32.NewProc("GetWindowTextW")
 	procGetWindowTextLength  = user32.NewProc("GetWindowTextLengthW")
 	procGetWindow            = user32.NewProc("GetWindow")
 	procGetWindowRect        = user32.NewProc("GetWindowRect")
@@ -27,7 +31,6 @@ var (
 	procShowWindow           = user32.NewProc("ShowWindow")
 	procIsZoomed             = user32.NewProc("IsZoomed")
 	procIsIconic             = user32.NewProc("IsIconic")
-	procSetForegroundWindow  = user32.NewProc("SetForegroundWindow")
 	procKeybdEvent           = user32.NewProc("keybd_event")
 	procSetDpiAwarenessCtx   = user32.NewProc("SetProcessDpiAwarenessContext")
 	procGetDpiForMonitor     = shcore.NewProc("GetDpiForMonitor")
@@ -220,6 +223,71 @@ func FindWindow(exeNames ...string) *Window {
 	return &Window{handle: best.handle}
 }
 
+func (candidate windowCandidate) title() string {
+	text := make([]uint16, 256)
+	_, _, _ = procGetWindowText.Call(candidate.handle, uintptr(unsafe.Pointer(&text[0])), uintptr(len(text)))
+	return windows.UTF16ToString(text)
+}
+
+// FindProgram returns the largest window that is the one looked for by its title and its program's file name, or nil.
+func FindProgram(is func(title, exe string) bool) *Window {
+	candidates := listWindows()
+	var best *windowCandidate
+	for i := range candidates {
+		candidate := &candidates[i]
+		if (best == nil || candidate.area > best.area) && is(candidate.title(), filepath.Base(processImage(candidate.pid))) {
+			best = candidate
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	return &Window{handle: best.handle}
+}
+
+// OpenPrograms lists the programs that have a window, each once with its largest one, without this program and the Driver
+// Station.
+func OpenPrograms() []Program {
+	candidates := listWindows()
+	sort.Slice(candidates, func(i, j int) bool { return candidates[i].area > candidates[j].area })
+	seen := map[string]bool{}
+	for _, name := range append(DriverStationNames(""), "explorer.exe", "textinputhost.exe") {
+		seen[strings.ToLower(name)] = true
+	}
+	programs := []Program{}
+	for _, candidate := range candidates {
+		path, title := processImage(candidate.pid), candidate.title()
+		key := strings.ToLower(filepath.Base(path))
+		if path == "" || candidate.pid == windows.GetCurrentProcessId() || seen[key] {
+			continue
+		}
+		// This one has a window for each app from the Microsoft Store.
+		if key != "applicationframehost.exe" {
+			seen[key] = true
+		}
+		programs = append(programs, Program{Title: title, Path: path})
+	}
+	return programs
+}
+
+// StartApp starts the app of the Start menu whose name begins so, for one that has no file to start, such as an app from
+// the Microsoft Store.
+func StartApp(name string) error {
+	command := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+		"(Get-StartApps | Where-Object Name -like ($env:GALAXIA_APP + '*') | Select-Object -First 1).AppID")
+	command.Env = append(os.Environ(), "GALAXIA_APP="+name)
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	output, err := command.Output()
+	if err != nil {
+		return err
+	}
+	id := strings.TrimSpace(string(output))
+	if id == "" {
+		return fmt.Errorf("%s is not in the Start menu", name)
+	}
+	return exec.Command("explorer.exe", `shell:AppsFolder\`+id).Start()
+}
+
 // FindWindowByTitle returns the top-level window with exactly this title, or nil.
 func FindWindowByTitle(title string) *Window {
 	text, _ := windows.UTF16PtrFromString(title)
@@ -268,14 +336,11 @@ func (window *Window) Place(target Rect) {
 		swpNoZOrder|swpNoActivate|swpShowWindow)
 }
 
-// Focus brings the window to the front.
-func (window *Window) Focus() {
-	_, _, _ = procSetForegroundWindow.Call(window.handle)
-}
-
-// PressSpace presses the space bar, which the FRC Driver Station takes as an E-stop.
+// PressSpace presses the space bar, which the Driver Station takes as an E-stop whichever window has the keyboard. It is
+// held as a finger holds it, for a program that looks at the keys now and then and not at each press.
 func PressSpace() {
 	_, _, _ = procKeybdEvent.Call(vkSpace, 0x39, 0, 0)
+	time.Sleep(100 * time.Millisecond)
 	_, _, _ = procKeybdEvent.Call(vkSpace, 0x39, keyEventFKeyUp, 0)
 }
 

@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/codejournal"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
@@ -61,11 +62,21 @@ type Web struct {
 	teamInfo teamInfoFetcher
 	// The computers that ask to work on the robot; see api_computers.go.
 	waitingComputers waitingComputers
+	// Which code ran on the robot, and when; see journal_robot.go.
+	codeJournal *codejournal.Journal
+	// The first evening on the real field; see first_try.go.
+	firstTry        firstTryStore
+	firstTryLooks   firstTryLooks
+	endingComputers endingComputers
+	robotMeasuring  robotMeasuring
+	// Which phones have been told of what; see phones.go.
+	phones phoneState
 }
 
 func NewWeb(arena *field.Arena) *Web {
 	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
-	arena.AskFieldAppTeam = askFieldAppTeam
+	arena.AskFieldAppTeam, arena.AskRobotRadio = askFieldAppTeam, askRobotRadio
+	web.newCodeJournal()
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {
 		log.Fatalf("Failed to make a setup code: %v", err)
@@ -160,6 +171,10 @@ func (web *Web) ServeWebInterface(port int) {
 	}
 	web.renewFieldAppToken()
 	go web.watchEnds(context.Background())
+	go web.codeJournal.Run(context.Background())
+	go web.watchForNotices(context.Background())
+	go web.watchOwners(context.Background())
+	go web.tellPhones(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -371,13 +386,21 @@ func (web *Web) newRoutes() *routeMux {
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	web.addAccessRoutes(mux)
+	web.addEndingRoutes(mux)
+	web.addTeamInviteRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addPracticeRoutes(mux)
 	web.addAuthRoutes(mux)
 	web.addRobotRoutes(mux)
+	web.addBatteryRoutes(mux)
 	web.addSetupGuideRoutes(mux)
 	web.addBackupRoutes(mux)
 	web.addProgrammingRoutes(mux)
+	web.addCodeJournalRoutes(mux)
+	web.addWorkshopRoutes(mux)
+	web.addFirstTryRoutes(mux)
+	web.addNoticeRoutes(mux)
+	web.addAndroidAppRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

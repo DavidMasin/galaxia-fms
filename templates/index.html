@@ -87,6 +87,7 @@ or an event with its matches. The rest is further down, never gone.
   <a href="/setup/schedule">Match schedule</a>
   <a href="/practice/queue">Practice queue</a>
   <a href="/match_review">Match review</a>
+  <a href="/match_logs">Match logs</a>
   <a href="/panels/referee">Referee</a>
   <a href="/setup/displays">Displays</a>
   <a href="/alliance_selection">Alliance selection</a>
@@ -115,14 +116,19 @@ or an event with its matches. The rest is further down, never gone.
   <a href="/join"><i class="bi bi-laptop"></i><span><b>This computer to the robot</b>Let it put code on the robot</span></a>
   {{end}}
   {{if hasPage "/robot"}}
-  <a href="/robot"><i class="bi bi-robot"></i><span><b>Robot</b>Live values and recordings</span></a>
+  <a href="/robot"><i class="bi bi-robot"></i><span><b>Robot</b>Check it, live values, recordings</span></a>
   {{end}}
   {{if hasPage "/programming"}}
   <a href="/programming"><i class="bi bi-lightbulb"></i><span><b>Programming</b>Field devices for code, stopwatches</span></a>
   {{end}}
+  <a href="/batteries"><i class="bi bi-battery-half"></i><span><b>Batteries</b>Which to take next</span></a>
   <a href="/setup/devices"><i class="bi bi-cpu"></i><span><b>Devices</b>Sensors, buttons and lights</span></a>
   <a href="/cameras"><i class="bi bi-camera-video"></i><span><b>Cameras</b>Pictures and recordings</span></a>
+  {{if eq fieldUse "event"}}
   <a href="/match_logs"><i class="bi bi-graph-up"></i><span><b>Match logs</b>What each robot did</span></a>
+  {{else}}
+  <a href="/robot/code"><i class="bi bi-journal-code"></i><span><b>Code on the robot</b>Which code ran, the whole evening</span></a>
+  {{end}}
 {{end}}
 {{define "script"}}
 {{$use := fieldUse}}

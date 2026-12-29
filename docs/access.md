@@ -51,6 +51,30 @@ There is one rule for each side, and the page puts them together:
 
 The page is `web/setup_access.go` over `GET /api/v1/access`; the devices come from `fieldctl/accessoverview.go`.
 
+# When a computer's time ends
+
+A computer that was [let in to the robot](joining.md) for a time may be driving the robot at that moment, and a robot that loses
+its driver station stops where it is. So the end is announced, and it waits for the robot, but not for ever:
+
+1. **A quarter of an hour before**, a warning is on the computer itself, in Galaxia Field, and on Galaxia's pages for its owner
+   and for whoever may let computers in. Those give **one more hour** with one press, and somebody at the computer can ask for it.
+   A press gives up to 12 hours, and a computer never has more than 13 ahead of it this way.
+2. **At the end** it loses the robot at once if it is not here, if it does not reach the robot, if the field is in FMS mode, or
+   once the robot has been disabled for 20 seconds. A practice run's short breaks do not count as that.
+3. **While the robot is enabled**, or when Galaxia cannot tell, it keeps the robot: ten minutes at most if the warning was on the
+   computer's screen, and an hour at most if nobody there saw it. Galaxia can only tell when the field computer has an address on the
+   robot's network. In normal mode it often has none, so count on **up to an hour past the end** for a laptop that reaches the robot.
+
+The last moment is there on purpose. That the robot is enabled is what the robot's own network says, and any computer there can
+say it: that may put an end off, and never prevents one. **Take it off** waits for nothing. This is about computers that were let
+in; the end of a device's rule or of a sign-in on the Wi-Fi comes at its time, and neither of them can drive.
+
+**Somebody's own laptop:** whoever lets a computer in can say whose it is. It is then remembered as long as the admin chose
+(Setup → Accounts, This field), also when a mentor lets it in. If that person's account is turned off, ends, or may no longer use
+the robot and its code, the laptop loses the robot a quarter of an hour later, with the same
+warning. Galaxia has to run for that: Galaxia Field alone does not know the accounts, and only keeps to the time it was given. Nobody but an admin lets a
+computer in for longer than a week otherwise.
+
 # Signing in on the field network
 
 People join the field devices' Wi-Fi, sign in with their account of this field, and their account decides what their
@@ -63,7 +87,7 @@ Galaxia ([accounts.md](accounts.md)). Driver stations, field devices, stop panel
 ## Setting it up
 
 1. Make the accounts in Galaxia (Setup, Accounts). `Reach the robot` lets an account reach the robot's pages and
-   dashboards; `Put code on the robot` adds SSH, and only admins have it unless it is given.
+   dashboards; `Put code on the robot` adds SSH; admins, mentors and programmers have it.
 2. Set the internet up (field app, Setup, Internet) with "Phones and tablets on the Wi-Fi get the internet too". The
    Wi-Fi router has to give out this computer, `10.0.100.5`, as the only DNS server, as that guide says.
 3. Field app, **Access**: tick what you want and press **Save**. Everything connected at that moment, except phones,

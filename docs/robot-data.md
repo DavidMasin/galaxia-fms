@@ -17,9 +17,8 @@ the space bar is the emergency stop). In a match the field's stops work as alway
 3. In **All values** press **Pin** beside the values you work on. They are drawn as graphs.
 
 If it says **Not connected** in normal mode while the robot is on, the field computer probably has no address on the robot's
-network. Galaxia never adds one by itself. Open **It is on, and the field is in normal mode** on the page: it has the command to
-add one, `10.TE.AM.250`, and the one to take it off. **Take it off before you change to FMS mode.** There each team's network is
-behind the access point, and with that address the field computer would look for the team's driver station in the wrong place.
+network. On the field computer, open Galaxia Field and press **Reach the robot**, on the Field tab under **This computer**
+([field-modes.md](field-modes.md)). It takes the address off by itself before FMS mode, where it would do harm.
 
 For a robot that is not at its team's address,
 or a simulated one, enter its address in **Settings**, such as `localhost` or `10.0.100.20:5810`. It has
@@ -41,6 +40,60 @@ to be on a local network; names and addresses on the internet are refused.
 - **Who has it**: a note, so that two people do not put code on the robot at once. It stops nobody, and goes after three
   hours.
 - **What the program prints**: topics named `Console`, as logging libraries make them.
+
+## Check the robot before you drive
+
+![The check of a robot with an empty battery](images/robot/robot-check.jpg)
+
+The strip under **Before you drive** is always live. **Check the robot** measures the link for 3 seconds, then lists every line,
+the worst first, with what to do. It only looks: it cannot enable, stop or change the robot, and **that nothing is wrong does
+not mean that the robot is safe to be near**.
+
+| Line | Look at it | Wrong |
+|---|---|---|
+| Robot | | It does not answer |
+| Robot code | Changes that were not committed, or 3 starts in 10 minutes | |
+| Emergency stop | | The field holds it, or the robot says so |
+| Driver Station, Joysticks | None is connected | |
+| Battery, at rest | Below 12.3 V | Below 11.8 V |
+| Voltage under load | Below 8 V | A brownout in the last 10 minutes |
+| CAN bus | 3 errors in a minute, or 80% busy | A bus is down, or 95% busy |
+| Loop time | Over 20 ms now and then | Over 20 ms more than one time in five |
+| Radio link | Below 20 dB above the noise, or a slow link | Not linked |
+| Delay to the robot | Over 50 ms, or late answers | Over 150 ms, or one answer in five late |
+| Lost packets, in FMS mode | Over 5% | |
+| Robot's clock | A minute off, or never set | |
+| Robot's disk | 85% full | 95% full |
+| Robot controller | 80 °C, or 90% busy | |
+| The program's own warnings | Warnings and limits | Errors |
+
+What nobody tells is **not known** and never counts as well. The radio's line comes from the field's own radio, through Galaxia
+Field on the same computer. The delay is the robot program's: there, through its loop, and back.
+
+![The connection over an evening, with a weak signal for eight minutes](images/robot/robot-lag.jpg)
+
+**Why does my robot lag?** draws the delay, the radio's signal, what the robot sends and the battery over the evening, and says what
+the bad moments have in common. That is a hint of where to look and no proof. It is kept for a day.
+
+### What the program has to publish
+
+**AdvantageKit** publishes all of it by itself. Any other program can use the same names, in any folder:
+
+| Name | |
+|---|---|
+| `SystemStats/BatteryVoltage` | Volts |
+| `SystemStats/BrownedOut`, or `SystemStats/Faults/Brownout` | true while browned out |
+| `SystemStats/CANBus/Utilization` | From 0 to 1 |
+| `SystemStats/CANBus/ReceiveErrorCount`, `TransmitErrorCount`, `OffCount`, `TxFullCount` | Counts |
+| `SystemStats/Network/CAN0/Utilization`, `RX/Errors`, `TX/Errors` | Of one bus: percent, and counts |
+| `LoggedRobot/FullCycleMS`, or `LoopMs` | The loop, in milliseconds |
+| `DriverStation/Joystick0/Name` to `Joystick5` | Empty when there is none |
+| `DriverStation/DSAttached` | Not needed beside WPILib's own control word |
+| `SystemStats/EpochTimeMicros` | The robot's clock |
+| `SystemStats/Storage/Utilization` | Percent |
+| `SystemStats/CPUTempCelsius` | |
+
+CAN errors, loop overruns and missing joysticks are also read from what the program prints, if it publishes its `Console`.
 
 ## Recordings
 
@@ -89,7 +142,7 @@ A team's account sees only its own team's robot and recordings. The activity log
 ## For programs
 
 `/api/v1/robot` and the routes under it ([openapi.yaml](openapi.yaml)) give everything the page shows. The events
-`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit` and `robot.recording_saved` go to
+`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved` go to
 [webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as proof
 that a robot cannot move, and never let one move a part of the field.
 

@@ -5,7 +5,7 @@
 const Cameras = (function () {
   const REFRESH_MS = 2000;
   const RECEIVER_PORT = 8791;
-  const KINDS = {hand: "By hand", clip: "Clip"};
+  const KINDS = {hand: "By hand", clip: "Clip", enable: "Enabled"};
 
   let view = null;
 
@@ -118,6 +118,12 @@ const Cameras = (function () {
       if (KINDS[recording.kind]) {
         name.append(" ", $("<span class='badge text-bg-secondary'></span>").text(KINDS[recording.kind]));
       }
+      if (recording.run) {
+        name.append(" ", $("<span class='text-secondary'></span>").text("run " + recording.run));
+      }
+      if (recording.kept) {
+        name.append(" ", $("<i class='bi bi-star-fill' role='img' aria-label='Kept' title='Never deleted by itself'></i>"));
+      }
       if (recording.goingOn) {
         name.append(" ", $("<span class='badge text-bg-danger'></span>").text("Now"));
       }
@@ -129,9 +135,9 @@ const Cameras = (function () {
       if (entry.receiver.here && entry.receiver.live && !recording.goingOn) {
         $("<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener'>Open</a>")
           .attr("href", receiverLink("#recording=" + encodeURIComponent(recording.id))).appendTo(action);
-        if (recording.robotLog) {
+        if (recording.robotLog || recording.robotData) {
           $("<a class='btn btn-primary btn-sm ms-1' target='_blank' rel='noopener'>With robot data</a>")
-            .attr("title", "The film and the robots' match log on one time line")
+            .attr("title", "The film and the robot's data on one time line")
             .attr("href", receiverLink("recordings/review?id=" + encodeURIComponent(recording.id))).appendTo(action);
         }
       }

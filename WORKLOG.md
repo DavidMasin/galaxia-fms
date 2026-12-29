@@ -4193,3 +4193,308 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: A journal of the robot's code
+
+**Run > Code on the robot** notes each start of the robot's program, with the version if the code says it, its recordings, its
+practice runs and a note. **The whole evening** (`/tonight`) sums the evening up for a mentor, also as a PDF. The guide is
+`docs/code-journal.md`, the package `codejournal/`.
+
+**Decided:** what the code says of itself is shown as that, never as who did it; which computer deployed cannot be seen, so the
+page names those that were let in and there. A start is known by the robot's clock or, where that goes on, by all values being newer than
+the break. The journal is a file of its own, at most 5000 starts, and part of the field's backup.
+**Checked** with `tools/pretend-robot` in a browser, also stopped and started again. **Not checked:** a real robot, a real
+deploy, a SystemCore, real laptops.
+## 2026-12-29: Reach the robot in normal mode
+
+**Reach the robot** in Galaxia Field gives the field computer its address on the robot's network, which had to be typed as a
+command before, and takes it off by itself: before a change to an FMS mode, when the field turns out to be in one, when the team
+changes, and when the app closes. A closed app had left the addresses of access by login behind when it closed for an update; that
+is put right too.
+
+**Decided:** 250 to 253, which neither the radios nor Galaxia Join give out. The page reads the adapter and remembers nothing. A change
+to an FMS mode stops at its first step if the address stays, since a match would not work with it. One that somebody typed goes with
+that change too, but no timer takes it off. Galaxia and the field app refuse whoever comes in at the computer's addresses on the
+robot's network, where a device that is kept out by its field address has another one; the field app sends them with its rules. The address is put on with Galaxia Join's code.
+**Checked** on the simulated field in a browser; on a real Windows by a test on GitHub, with a container in the robot's
+place. While nobody is at the robot's address, Windows sends what is for it to another adapter's gateway, route or not; so the
+field app asks for the robot from its own address there every five seconds, which brings the way back when the robot comes on. **Not checked:** a real robot, radio or
+field computer.
+
+## 2026-12-29: A screen for the workshop's TV
+
+**Displays → Workshop** (`/displays/workshop`): the robot, its battery and code, the practice clock, quiet field devices and the
+code to scan for a new computer, in type that is read from across the room. The guide is `docs/workshop-screen.md`.
+
+**Decided:** it goes by what the field is used for, and shows nothing of a robot at an event. It has no sign-in, like the other
+displays, so what it gets is chosen field by field: no person's or computer's name, no driver, no note, none of the texts of the
+robot's program. What the robot said over two seconds ago is "Not known", and "Disabled" has no calm colour. What other parts of
+Galaxia know (which battery, the robot check, since when the code runs) is asked over their own routes, as somebody who may only
+watch and see the robot, and is left out where a route does not exist.
+**Checked** in a browser at 1920 by 1080, 1280 by 720 and phone size, with a pretended robot and a simulated field: a run in
+normal mode, a robot that hangs or is off, Galaxia hanging and starting again. **Not checked:** a real TV's browser, a real robot,
+and the tiles of the parts that are not merged, which were tried with made-up answers.
+
+## 2026-12-29: A page for the first evening on the real field
+
+**Setup → First evening** (`/first-try`): the steps to try the field for real, in an order in which nobody gets hurt, each with
+what to do, what to see, an answer, a note and what the field sees by itself. The answers end in one text file to send.
+There is a page to print. The page only tells; it switches nothing.
+
+**Decided:** normal mode comes first, as most evenings are in it, and FMS mode with its stops is another evening. The robot's
+wheels turn only after the space bar was seen to stop them. In a match with FMS the Driver Station ignores its space bar and Enter
+(WPILib's pages say so), so there the first stops are Abort match, E-STOP in Galaxia Driver Station and the pulled cable. A stop that did not work holds every step with a robot that is on,
+until it worked: skipping it or taking the answer back does not help. A step for a page that this Galaxia does not have is not
+shown, so the steps can be written before their part is merged.
+**Checked** in a browser with a simulated field and a pretended robot. **Not checked:** the real field, for which it is made.
+
+## 2026-12-29: The robot's side screen on the iPhone
+
+**Programming** in the app has a **Side screen** (state, battery with its last minute, six values in big digits, a mark in one
+press) and lays two recordings over each other. The check of the robot, the journal of its code, the batteries and the
+measurements each show once the field's Galaxia has their routes ([docs/robot-on-the-phone.md](docs/robot-on-the-phone.md)).
+
+**Decided:** the chosen values are kept on the phone and do not change the pins others look at. A battery is changed only after a
+yes, also when its label was scanned.
+**Checked** in a browser with Galaxia 1.3.0 and a pretend robot, with made-up answers for the parts that are not in 1.3.0, and with
+1.2.0, where nothing shows. **Not checked:** a real iPhone, robot or battery label.
+
+## 2026-12-29: the coach runs practice from the phone
+
+The app's Practice tab has a clock across the whole width, sounds beside the vibration, the driver's best and a note at the end
+of a run, and a chart of each driver's runs. A **stopwatch** times laps and cycles with no field at all and keeps its runs on the
+phone ([docs/app-practice.md](docs/app-practice.md)). Drills of the field are shown once the field has them.
+
+**Decided:** the stopwatch's runs are never sent to a field. In normal mode the clock itself says that only the driver stops the
+robot. A run that was ended early counts for no best. The sounds play on a silent phone too, and one switch turns them off.
+**New native part:** `expo-audio`, without a microphone, so the app needs a new build.
+**Checked** in a browser of phone size, alone and with a Galaxia 1.3.0 whose robots listened to their own driver station; drills only
+with made-up answers. **Not checked:** a real iPhone, its sounds and vibration, a robot that the field holds.
+
+## 2026-12-29: A field library for robot code, and a pretend field
+
+`sdk/robot/` replaces the two classes in `field-devices/robot/`: one file for Java and Kotlin, one for Python, with sensors,
+counters, lamps, sounds, stopwatch results and marks. `galaxia-build.gradle` puts into the program which code it is, under
+`/Galaxia/Code/`; the library also says which sensors and lamps the code uses, under `/Galaxia/Uses/`. `tools/pretend-field`
+stands in for the field beside the WPILib simulator, on the same computer only.
+
+**Found on the way:** the betas of WPILib 2027 count NetworkTables time in nanoseconds, the alphas in microseconds, under the same
+names. With a beta the old classes said "not connected" for ever. A lamp switched with true could not be given back with an empty
+text, since a topic keeps its first type. The same sound asked for twice was played once.
+
+**Decided:** no vendordep, since it needs a server or an absolute path; one file that needs no change is less to go wrong. The
+pretend field refuses every address that is not this computer. The names of the computer and its user are left out of the build
+facts, since everybody who reaches the robot can read those; one line adds them.
+
+**Checked:** the same program in Java and Python on WPILib's own NetworkTables, against the code of the Programming page and
+against the pretend field, with alpha 6 (Java) and the first beta (both). **Not checked:** the WPILib simulator itself, a real
+robot, Windows, a deploy with GradleRIO or RobotPy.
+
+## 2026-12-29: The robot's batteries
+
+**Run > Batteries** says which battery is in the robot, what each one did, how tired it seems, which to take next, and when to
+change it (`battery/`, `web/batteries.go`, `docs/batteries.md`). It works through the recordings of the Robot page, old ones too.
+
+**Decided:** it only advises, and nothing moves by it, as anything on the robot's network can fake a voltage. A higher voltage
+after the robot was off makes one question to people, never a change by itself. How tired a battery is, is a comparison with the best
+battery of the same robot and not an absolute number. `batteries.json` is beside the database, and it is a part of the field's backup file.
+**Not checked:** a real robot or battery. The limits (12.2 and 11.9 V at rest, 9.5 and 8 V under load, 35% and 70% more sag) are chosen
+from how lead-acid batteries behave and have to prove themselves.
+
+## 2026-12-29: One list of notices, on every page and in the iPhone app
+
+**A bell on every FMS page** and **More → Notices** in the app show what needs somebody: a computer that waits, a robot that is not
+heard, a low battery, a quiet field device, access that ends, a full disk. Each person gets what their permissions allow. With an
+older Galaxia the app has no such row and tells what it told before.
+
+**Decided:** a notice opens a screen and carries no button that acts. Notices by the phone itself are switched on by the person.
+They come from the phone's own look at the field, which iOS allows seldom, and the screen says so. The sign-in stays readable on an
+unlocked phone only, so a locked iPhone finds nothing; making it readable would have weakened every phone for a look hours apart.
+No push token is asked for. The two ways to be told on a locked phone are in docs/notices.md, and wait for David.
+**Checked** in browsers from 320 to 1280 px with a simulated field and a pretend robot. **Not checked:** a real iPhone, the phone's
+permission question, its own look in the background, a real robot.
+
+## 2026-12-29: The driver station app on a programming evening
+
+Galaxia Driver Station arranges the screen for what the field is used for. For programming: the editor, Elastic or AdvantageScope, and a
+strip with the robot, its battery, its code, the time this computer has left and the field's sensors; for practice the strip with
+the clock. Joining stands at the top of the page with the code while it waits. The stop panel says what it does in normal mode. Over the Driver Station goes Elastic, Tuner X, AdvantageScope or any open program.
+Closed: the app took requests from a page of any other local port.
+
+**The stops, after David: "when I try to click it it works (if it works) bad".** Found by reading and arithmetic, not on his laptop:
+the FIRST Driver Station needs 1280 pixels at 100 % and was asked to be narrower, so it lay over E-STOP on a laptop's screen; a press
+brought the Driver Station to the front, over the stops, and gave it the key for whichever of its own buttons was used last; the key
+was down for no time at all; and the button said "Sent" whatever happened. Now the stops have a column along the right edge that Windows
+keeps free, the Driver Station stays behind, the key is held for 100 ms, and the button says what Galaxia sees of the robot.
+
+**Decided:** the Driver Station and the stops never change places. Windows move on a press only. An editor is never started. The strip
+does not read `/api/v1/bench`, since whoever reads that counts as somebody at the bench and keeps lamps on that were switched by hand.
+The strip has no colour that says "safe", and no stop.
+**Checked** with a simulated field, a pretended robot and a pretended Galaxia Join, its pages in a browser, and its windows under Wine.
+**Not checked:** Windows keeping the strip's line free with a maximized editor on a real computer, WPILib's own VS Code and AdvantageScope
+(their program names are from memory), a real robot, field or laptop.
+
+## 2026-12-29: Ready roles, remembered laptops, and access that warns before it ends
+
+**Setup → Accounts** has the roles mentor, programmer and driver, each filled in with one press, and makes a sheet of invites from
+a list of names. A programmer's laptop can be let in as their own and is then remembered as long as the admin chose. A quarter of
+an hour before a computer's or an account's time ends, those it concerns are told, and one press gives one more hour. Guides:
+`docs/accounts.md`, `docs/access.md`.
+
+**Decided:** at its end a computer keeps the robot while that is enabled, ten minutes at most after a warning somebody saw and an
+hour at most otherwise, because "enabled" is only the robot's own word. An own laptop asks again every evening until an admin
+chooses longer. A mentor may let computers in for a week at most, and cannot make accounts. A programmer has no `devices`
+permission, which moves parts of the field. Driver practice got a permission of its own, `practice`.
+**Not checked:** a real laptop, robot or field.
+
+## 2026-12-29: The app's first start
+
+**Look around without a field**, on the first screen, opens the whole app with made-up data and a robot that drives a pretend
+run. The demo takes the place of the client and of the live connection (`app/src/api/demo-client.ts`, `app/src/lib/demo/`) and has
+no network code, so no screen knows of it. It is marked in the title bar and above the stop, and its stop says that it stops
+nothing. A person who joins gets a user name to begin with and lands on the screen of their role. A field the phone knows is seen
+in the list when it is on this Wi-Fi, and is found again at another address by its certificate.
+
+**Decided:** the demo is entered only by a press, never by a failed connect, is not offered while a field answers, and is not
+kept: the next start is as if it had not been. Its data are real answers of a simulated field on 1.3.0 with other names, in one
+file. Programmers start on Programming; drivers on Practice, but on Field while the field is used for an event; scorers and
+referees on Score at an event. Two fields with the same address no longer push each other out of the list, as most fields have the same one.
+While the phone does not give out the saved fields, as when it is locked, the app waits and says so; it had taken that for no fields, and
+the next one added would have replaced them all.
+**Checked** in a browser: all screens of the demo at the size of an iPhone SE, no request in it with a real field beside it, and
+joining, losing and coming back with an FMS of 1.3.0. **Not checked:** a real iPhone, and a field's computer that changes its address.
+
+## 2026-12-29: Check the robot before driving
+
+**Run > Robot** has a strip that is always live and a button **Check the robot**: battery, brownouts, CAN, loop time, joysticks, the
+radio link, the delay, the robot's clock and disk, each with what to do. **Why does my robot lag?** draws the connection over
+the evening. Also `GET /api/v1/robot/check` and `/connection`, and the event `robot.check`.
+
+**Decided:** it only reads. What the robot does not publish is "not known", never well, and nothing says "safe". What the robot
+wrote is only quoted, never in Galaxia's own words. The radio's numbers come from the question that Galaxia Field asks it anyway,
+and only a program on the field's computer gets them. The delay is measured with NetworkTables' own time question, since a ping
+does not go through the robot's program; not closely during a match. Packets are counted only in FMS mode.
+A recording can also hold marks of the field's sensors, for the field's own measurements.
+**Checked** with a pretend robot, well and ill, and a simulated field radio. **Not checked:** a real robot, whose limits may need
+other numbers, and a real VH-109. AdvantageKit's names were read in its source.
+
+## 2026-12-29: Any laptop joins: Mac and Linux, a short name, a check, and leaving
+
+**Galaxia Join runs on a Mac and Linux too**, as a launch daemon or a systemd service, with the same page, code and yes.
+`http://join.local` leads to the page for new computers, and `/join/sign` is a sign with a QR code for the wall screen. After the
+yes the laptop tries the way to the robot (its answer, port 22, its program, its page) and has words for each thing that fails. One
+press takes everything off and tells the field. A router that answers for every address no longer makes every address look taken.
+
+**Decided:** not `galaxia.local`, since a driver station PC may have that name. The page shows no checksum, only the command for
+it: whoever puts up a false page could put up a false sum, so it is compared with the field computer's own screen. The door on
+port 80 leads to `/join` and nothing else. Two computers with one code can neither be let in. One address can have eight
+requests at most, and the list takes one from each address first. `GET /api/v1/join` needs no sign-in and says the page's
+address and whether joining is open, no names.
+**Checked** on a played network with the real programs (Linux), with a router that answers for all and a computer that has the
+address. The whole way of a laptop, from the service to taking it off, passed on
+GitHub's own Windows, Mac and Linux machines. **Not checked:** a real laptop,
+robot or field router, and `join.local` from a phone.
+**Three faults of the recordings, found by the fault hunt of the same evening:** an infinite value beyond a limit took the Robot
+page away from everybody; a power cut lost a recording's marks, which are now written every two seconds; and a recording
+whose notes a power cut emptied is kept from its log, for administrators, as the log does not say whose robot it was.
+
+## 2026-12-29: Measuring the robot without code
+
+**Run → Programming** measures times, counts and speeds with the field's sensors, keeps each result with the code on the robot
+and a few words of the programmer, and says whether the newest is faster than the one before or too close to tell. A lamp test
+repeats itself. What the sensors see is in the robot's recording at the moment it happened, with how far off that may be. A
+sensor can be drawn above any value of the robot (`bench/`, `docs/programming.md`).
+
+**Decided:** a comparison needs 5 results on each side, and says "faster" only when chance seldom does it. The lamp test uses the
+rule for switching by hand as it is: no moving part, and it ends at every stop and match. Results are not in the backup.
+**Checked** with the real program, a browser, virtual devices and the pretended robot, also over a restart; and
+against WPILib 2026's own NetworkTables server, which reads every sensor as before, with the time it happened.
+**Not checked:** a real board, a real robot, Windows. How late a sensor is, is an estimate and not measured.
+
+## 2026-12-29: Replay of practice runs, the film beside the robot's values
+
+Every practice run of the FMS is recorded, with a camera or without one, and says who drove and which part. The page at
+`/recordings/review` puts the films above the battery, any value of the robot, the field's sensors and the marks; two runs stand
+beside each other from the same moment, and a part is saved as a clip. Every enable is recorded too, once somebody turns it on. What
+is marked Keep never goes by itself, and the page says how full the disk is and how much film still fits. Guide: `docs/cameras.md`.
+
+**Decided:** the films and the page stay on the driver station PC, so nothing about who may see pictures changed. The camera program
+asks the FMS for the robot's values after a recording and keeps them beside it, so a replay works without the FMS. A run in
+which nothing was filmed and nothing told leaves nothing. The FMS's camera report has a run's number and no driver's name.
+**Changed after a try:** in normal mode the FMS's own log says of every robot that it never connected, so it is hidden there. A
+sensor tells 0 and 1, which is now shown as on and off. A pause of 5 seconds after each enable lost the next one; it is 2.
+**Checked** with the real programs, two simulated cameras, a pretended robot and a virtual sensor, and without a camera.
+**Not checked:** real cameras, a real robot, Windows, and an evening long enough to fill the disk.
+
+## 2026-12-29: Drills and each driver's progress
+
+**Practice** has drills beside the parts of a match: cycles in a time, a number of cycles as fast as possible, targets called at
+random, and an endurance set. Four are ready and work with presses alone; a page makes more, with the field's sensors and lamps. **Progress**
+shows each driver's best, usual and latest results over the weeks, and a run ends with the words whether it was a personal best. There is a
+count-in, a big clock for a far screen, and a table for a spreadsheet. The guide is `docs/practice.md`.
+
+**Decided:** a drill is one more part of a practice run, so it starts only by the same press through the same checks, and nothing in it
+starts the next one. It switches lamps only. A best is per driver and version of the drill; a run that was stopped has no result. The
+comparison is worked out when runs are read and never stored, so a corrected name is right everywhere. The big clock shows no names.
+
+**Changed after trying it:** the answer to a press could reach a page after the news that the drill had ended, and the page then stayed
+at "running". A page now leaves an answer that is older than the news, and the field says its last news once more after a second.
+
+**Checked** in a browser with virtual devices, as a clock in normal mode. **Not checked:** a real robot, sensor or lamp, and the voices of a
+phone.
+**Checked** in a browser of phone size, alone and with a Galaxia 1.3.0 whose robots listened to their own driver station, and with the
+drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:** drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.
+
+## 2026-12-29: The app on Android phones
+
+The same app, built for Android 8 and newer (`docs/app-android.md`). `app/modules/field-link/android` is the Android half of the
+connection: HTTPS and the live connection only to the field's own certificate, finding fields by themselves, and a web view for
+the FMS's pages that takes that certificate. `app/plugins/with-android-field.js` is what Android needs beyond `app.json`. The FMS
+gives the app to phones at `/android`, with a QR code, once `galaxia-android.apk` lies beside the database.
+
+**Decided:** in no store. The app holds on to a Wi-Fi without internet, where Android would take the mobile network. Phones older than
+Android 8 are left out. Google's code scanner stays, without the parts that tell Google of its use. Without a key of the team's own
+the app is signed with the one of every React Native project, which is for trying only.
+drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:**
+drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.
+The app does not look by itself while it is closed: iOS lets it hours apart, and an app that iOS starts on a locked phone finds
+none of its fields and could forget them (found in the review, and taken out).
+**Checked** in browsers from 320 to 1280 px with a simulated field and a pretend robot. **Not checked:** a real iPhone, a real robot.
+
+**Being told on a locked phone (David: "Do both options").** Both ways are built, and both are off. Over the field's Wi-Fi an
+extension of the app listens to the field's computer, with a token that opens the notices and nothing else. Through Apple the field
+sends a phone's push token and one fixed line, and only what the phone did not hear by itself. **Setup → Notices on phones** takes
+the Wi-Fi's name and the key; the key only on the field's computer itself. Neither is in a build of the app before `extra.push` in
+`app/app.json` says so, as Apple refuses a build with something that it has not allowed.
+**Decided:** the key stays in a file beside the database and in no backup. What a robot, a person or a computer is called goes
+neither to Apple nor to the lock screen; a computer that asks to be let in is no longer named in its notice, as it names itself.
+**Checked** against a pretend Apple, the page in a browser, the extension's Xcode project, and its rule for what is new on Linux.
+**Not checked:** Apple itself, an iPhone, and a whole build of the app with the extension in it.
+
+## 2026-12-29: iPhone simulator tests that fail only for the app's faults
+
+The last four runs were red on one or two phones each, for reasons of the test's own: a swipe that moved nothing, a tap on a row
+under the title bar, iOS's sheet for a strong password, and a simulator that answered nobody for over a minute. `app/e2e/phone.py`
+now handles each, and tells a failure of the simulator (`ToolProblem`) from one of the app (`Problem`). Only for the first does a
+part begin again, once, and the report counts it. `report.html` shows each fault with its picture and what was done before it.
+
+**Decided:** a pull request runs the parts that its change needs, followed through the imports, on one iPhone 17; what is around
+every screen still runs every part. All parts on all four devices run when somebody starts them by hand, and only that is called
+green. A tap is never repeated. A new part is one file, `*_scenarios.py`.
+
+## 2026-12-29: A hunt for faults in release 1.3.0
+
+Thread "Hunt faults in release 1.3.0" of the round of 25. Main was looked at, not the evening's branches, for what would
+spoil the first evening on the real field. Every fix has a test that fails without it. The whole list, with what was looked
+at and found sound, is in the project files: `round-25/hunt/found.md`.
+
+**In this pull request:** a NetworkTables value nested without end no longer ends the FMS (`nt4/msgpack.go`); the client
+follows the computer's clock when Windows sets it anew (`nt4/client.go`); an installed galaxia-fms keeps a database named
+without a folder in the data folder (`data_folder.go`); the test server tells a late subscriber the last values, which two
+bench tests needed; the handbook no longer says that the space bar stops a robot in every mode; and `tools/soak`, a week of
+programming evenings on the real program with power cuts, a robot that comes and goes and a disk that fills up.
+
+**Sent to the Robot page's owner as patches** (pull request 229): a robot that says infinity no longer takes the Robot page
+away, and a recording that a power cut ends keeps its marks and is not lost from the list.
+
+**Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.

@@ -28,38 +28,38 @@ var practiceApiRoutes = []appApiRoute{
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/setup", func(web *Web) http.HandlerFunc { return web.practiceSetupHandler }},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/start", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("start", web.arena.StartPractice)
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		// Whoever may stop any robot may end a run too: ending it stops them all.
 		apiRoute{"POST", "/api/v1/practice/stop", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("stop", web.arena.StopPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermStop},
+		append(slices.Clone(model.MayPractise), model.PermStop),
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/next", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("next", web.arena.NextPractice)
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/mark", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("mark", web.arena.MarkPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermScore},
+		append(slices.Clone(model.MayPractise), model.PermScore),
 	},
 	{
 		apiRoute{"DELETE", "/api/v1/practice/mark", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("unmark", web.arena.UnmarkPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermScore},
+		append(slices.Clone(model.MayPractise), model.PermScore),
 	},
 	{
 		apiRoute{"GET", "/api/v1/practice/runs", func(web *Web) http.HandlerFunc { return web.practiceRunsHandler }},
@@ -69,13 +69,13 @@ var practiceApiRoutes = []appApiRoute{
 		apiRoute{"PATCH", "/api/v1/practice/runs/{id}", func(web *Web) http.HandlerFunc {
 			return web.practiceRunChangeHandler
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"DELETE", "/api/v1/practice/runs/{id}", func(web *Web) http.HandlerFunc {
 			return web.practiceRunDeleteHandler
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"GET", "/api/v1/field-use", func(web *Web) http.HandlerFunc { return web.fieldUseHandler }},
@@ -90,6 +90,7 @@ var practiceApiRoutes = []appApiRoute{
 func (web *Web) addPracticeRoutes(mux *routeMux) {
 	web.addPermittedRoutes(mux, practiceApiRoutes)
 	mux.HandleFunc("GET /practice", web.practicePageHandler)
+	web.addDrillRoutes(mux)
 	mux.HandleFunc("GET /practice/websocket", web.practiceWebsocketHandler)
 }
 
@@ -105,12 +106,15 @@ func (web *Web) practicePageHandler(w http.ResponseWriter, r *http.Request) {
 type practicePage struct {
 	*model.EventSettings
 	MayRun, MayMark, MayStop bool
+	Far                      bool // Drawn large, for a screen that the driver sees from the field.
 }
 
 func (web *Web) practicePageData(r *http.Request) practicePage {
 	return practicePage{
-		web.arena.EventSettings, web.requestMay(r, model.PermRunMatches),
-		web.requestMay(r, model.PermRunMatches, model.PermScore), web.requestMay(r, model.PermRunMatches, model.PermStop),
+		web.arena.EventSettings, web.requestMay(r, model.MayPractise...),
+		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermScore)...),
+		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermStop)...),
+		r.URL.Path == "/practice/clock",
 	}
 }
 
@@ -129,6 +133,7 @@ func (web *Web) practiceWebsocketHandler(w http.ResponseWriter, r *http.Request)
 	if !web.userMay(w, r, model.PermView) {
 		return
 	}
+	practice := web.practiceNotifier(r)
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		handleWebErr(w, err)
@@ -136,12 +141,29 @@ func (web *Web) practiceWebsocketHandler(w http.ResponseWriter, r *http.Request)
 	}
 	defer closeWebsocket(ws)
 	ws.HandleNotifiers(
-		web.arena.GameNotifier, web.arena.MatchTimeNotifier, web.arena.PlaySoundNotifier, web.arena.PracticeNotifier,
+		web.arena.GameNotifier, web.arena.MatchTimeNotifier, web.arena.PlaySoundNotifier, practice,
 	)
 }
 
+// seesDrivers reports whether the request may be told who drives and how well. Where people sign in, that takes a sign-in:
+// open reading lets everybody on the field's network watch, and drivers' names are not for everybody.
+func (web *Web) seesDrivers(r *http.Request) bool {
+	return !web.authEnabled() || web.requestIdentity(r) != nil
+}
+
+func (web *Web) practiceNotifier(r *http.Request) *websocket.Notifier {
+	if web.seesDrivers(r) {
+		return web.arena.PracticeNotifier
+	}
+	return web.arena.PracticeNamelessNotifier
+}
+
 func (web *Web) practiceHandler(w http.ResponseWriter, r *http.Request) {
-	writeJson(w, http.StatusOK, web.arena.Practice())
+	practice := web.arena.Practice()
+	if !web.seesDrivers(r) {
+		practice = practice.Nameless()
+	}
+	writeJson(w, http.StatusOK, practice)
 }
 
 // practiceCommand carries out what takes no more than a press, and answers with how practice stands then.
@@ -207,10 +229,15 @@ func (web *Web) practiceRunsHandler(w http.ResponseWriter, r *http.Request) {
 	if numbers["limit"] == 0 || numbers["limit"] > mostPracticeRuns {
 		numbers["limit"] = mostPracticeRuns
 	}
-	runs, err := web.arena.Database.GetPracticeRuns(numbers["team"], numbers["limit"])
+	runs, err := web.arena.PracticeRuns(numbers["team"], numbers["limit"])
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if !web.seesDrivers(r) {
+		for i := range runs {
+			runs[i] = runs[i].Nameless()
+		}
 	}
 	writeJson(w, http.StatusOK, map[string]any{"runs": runs})
 }

@@ -1,20 +1,19 @@
 import { type Href, Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { firstPage } from '@/lib/field-use';
+import { rememberedFirst } from '@/lib/enter-field';
+import type { FirstScreen } from '@/lib/first-screen';
 import { useSession } from '@/store/session';
-import { readFieldUse, readHasProgramming } from '@/store/storage';
 
 export default function Start() {
   const { field, live } = useSession();
-  const [first, setFirst] = useState<ReturnType<typeof firstPage> | null>(null);
+  const [first, setFirst] = useState<FirstScreen | null>(null);
   const id = field?.id;
+  const role = field?.role;
   useEffect(() => {
     if (id !== undefined) {
-      // As the phone remembers it: asking the field would keep the app closed until it answers.
-      Promise.all([readFieldUse(id), readHasProgramming(id)])
-        .then(([use, programming]) => setFirst(firstPage(use, programming)), () => setFirst('/field'));
+      rememberedFirst({ id, role }).then(setFirst);
     }
-  }, [id]);
+  }, [id, role]);
   if (live === null) {
     return <Redirect href={field === null ? '/fields' : '/login'} />;
   }

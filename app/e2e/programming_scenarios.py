@@ -74,3 +74,6 @@ def look_in(phone, row, there, name):
 
 
 SCENARIOS = [programming]
+SCREENS = {"programming": ["(tabs)/more/programming/index", "(tabs)/more/programming/values",
+                           "(tabs)/more/programming/recordings", "(tabs)/more/programming/bench",
+                           "(tabs)/more/programming/computers"]}

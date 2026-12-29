@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"golang.org/x/sys/windows"
+	"log"
 	"net"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -24,6 +26,7 @@ var (
 	createAddress  = ipHelper.NewProc("CreateUnicastIpAddressEntry")
 	deleteAddress  = ipHelper.NewProc("DeleteUnicastIpAddressEntry")
 	resolveAddress = ipHelper.NewProc("ResolveIpNetEntry2")
+	setInterface   = ipHelper.NewProc("SetIpInterfaceEntry")
 	duplicateWait  = 6 * time.Second
 	errNotFinished = errors.New("Windows did not finish checking the address")
 )
@@ -68,18 +71,75 @@ func whoHas(adapter net.Interface, address netip.Addr) string {
 	return net.HardwareAddr(entry.Physical[:min(entry.PhysicalLength, 32)]).String()
 }
 
-// An address for examples (RFC 5737), which no computer has.
-var nobody = netip.MustParseAddr("192.0.2.1")
+// whoAnswers is whoHas for isTaken. Windows passes on one answer only, so behind a router that answers for every address a
+// computer that has this one may stay unseen here.
+func whoAnswers(adapter net.Interface, address netip.Addr) []string {
+	if mac := whoHas(adapter, address); mac != "" {
+		return []string{mac}
+	}
+	return nil
+}
+
+// leftOff is for as long as this program runs, and a restart of the computer, which ends that, switches the check on again.
+var leftOff atomic.Bool
 
 // Add gives the adapter the address, unless another computer has it. Windows asks the network by itself, but it can miss a
 // computer that has only just come up, and that one then loses its address. So this asks first, and Windows after it.
 func (WindowsAddresses) Add(adapter net.Interface, address netip.Prefix) error {
+	everybody := false
 	if !there(adapter, address) {
-		// Some routers answer for every address there is. Those say nothing about this one.
-		if owner := whoHas(adapter, address.Addr()); owner != "" && owner != whoHas(adapter, nobody) {
+		var taken bool
+		if taken, everybody = isTaken(address.Addr(), func(asked netip.Addr) []string {
+			return whoAnswers(adapter, asked)
+		}); taken {
 			return ErrTaken
 		}
 	}
+	err := add(adapter, address)
+	if !everybody || !errors.Is(err, ErrTaken) {
+		return err
+	}
+	// Windows heard the router that answers for every address, and takes that for another computer. Its check is left out
+	// for this one address, and is on again right after it.
+	log.Printf("Something on %s answers for every address, so Windows' own check for %s is left out", adapter.Name, address)
+	before, err := checksForDuplicates(adapter, 0)
+	if err != nil {
+		return fmt.Errorf("%w: a router on this network answers for every address (proxy ARP), and Windows did not leave "+
+			"its check out: %w", ErrTaken, err)
+	}
+	err = add(adapter, address)
+	var back error
+	for range 5 {
+		if _, back = checksForDuplicates(adapter, before); back == nil {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	log.Printf("Windows' check for duplicate addresses on %s stays off until a restart: %v", adapter.Name, back)
+	leftOff.Store(true)
+	return err
+}
+
+// LeftOff says that Windows' own check for duplicate addresses could not be switched on again.
+func (WindowsAddresses) LeftOff() bool { return leftOff.Load() }
+
+// checksForDuplicates sets how often Windows asks before an adapter takes an address, until the next restart, and returns how
+// often it did.
+func checksForDuplicates(adapter net.Interface, times uint32) (before uint32, err error) {
+	entry := windows.MibIpInterfaceRow{Family: windows.AF_INET, InterfaceIndex: uint32(adapter.Index)}
+	if err = windows.GetIpInterfaceEntry(&entry); err != nil {
+		return 0, err
+	}
+	before, entry.DadTransmits = entry.DadTransmits, times
+	entry.SitePrefixLength = 0 // Windows gives one, and does not take it back for IPv4.
+	if code, _, _ := setInterface.Call(uintptr(unsafe.Pointer(&entry))); code != 0 {
+		return before, windows.Errno(code)
+	}
+	return before, nil
+}
+
+// add gives the adapter the address and waits until Windows has looked for another computer that has it.
+func add(adapter net.Interface, address netip.Prefix) error {
 	entry := row(adapter, address)
 	entry.SkipAsSource = 0
 	code, _, _ := createAddress.Call(uintptr(unsafe.Pointer(entry)))

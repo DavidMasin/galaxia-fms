@@ -57,8 +57,11 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 		writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
 	})
 	mux.HandleFunc("GET /api/robot-computers", func(w http.ResponseWriter, r *http.Request) {
-		computers, _ := controller.RobotComputers()
+		computers, _ := controller.FindRobotComputers(r.URL.Query().Get("code"))
 		writeJson(w, http.StatusOK, computers)
+	})
+	mux.HandleFunc("GET /api/join", func(w http.ResponseWriter, r *http.Request) {
+		writeJson(w, http.StatusOK, controller.JoinStart())
 	})
 	mux.HandleFunc("POST /api/robot-computers/{key}", func(w http.ResponseWriter, r *http.Request) {
 		var answer fieldctl.ComputerAnswer
@@ -70,6 +73,24 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 		}
 		computers, _ := controller.RobotComputers()
 		writeJson(w, http.StatusOK, map[string]any{"computers": computers, "said": said})
+	})
+	changed := func(w http.ResponseWriter, said string, err error) {
+		if err != nil {
+			writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		computers, _ := controller.RobotComputers()
+		writeJson(w, http.StatusOK, map[string]any{"computers": computers, "said": said})
+	}
+	mux.HandleFunc("POST /api/robot-computers/{key}/extend", func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ Hours int }
+		_ = json.NewDecoder(r.Body).Decode(&request)
+		said, err := controller.ExtendComputer(r.PathValue("key"), request.Hours)
+		changed(w, said, err)
+	})
+	mux.HandleFunc("POST /api/robot-computers/{key}/end-soon", func(w http.ResponseWriter, r *http.Request) {
+		said, err := controller.EndComputerSoon(r.PathValue("key"))
+		changed(w, said, err)
 	})
 	mux.HandleFunc("POST /api/computers/test", func(w http.ResponseWriter, r *http.Request) {
 		var request struct{ From, To string }
@@ -158,7 +179,9 @@ func TestAccessPageAndApi(t *testing.T) {
 		assert.Equal(t, 403, web.request("POST", "/api/v1/access/asking/x", `{"letIn":true}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("POST", robot, `{"action":"off"}`, bearer(token)).Code, role)
 		assert.Equal(t, 403, web.request("POST", try, `{"to":"x"}`, bearer(token)).Code, role)
-		assert.Equal(t, 403, web.request("GET", "/setup/access", "", bearer(token)).Code, role)
+		if role != model.RoleMentor { // Who gets the part with the computers.
+			assert.Equal(t, 403, web.request("GET", "/setup/access", "", bearer(token)).Code, role)
+		}
 	}
 	assert.Equal(t, 401, web.getHttpResponse(all).Code)
 	assert.Equal(t, 200, web.request("GET", "/setup/access", "", bearer(admin)).Code)

@@ -50,10 +50,14 @@ function render() {
   renderField();
   renderStations();
   renderReach();
+  renderLayouts();
   renderMonitors();
   renderPrograms();
+  renderDashboards();
   $("#opt-start").checked = state.settings.arrangeOnStart;
   $("#opt-keep").checked = state.settings.keepArranged;
+  $("#opt-editor").checked = !state.settings.leaveEditor;
+  $("#opt-stops").checked = !state.settings.hideStops;
   const message = $("#message");
   const text = state.message || (state.supported ? "" : "This computer is not Windows: screens are pretend and windows are not moved.");
   message.className = "notice " + (state.message ? "error" : "info") + (text ? "" : " hidden");
@@ -97,6 +101,7 @@ function renderField() {
     $("#field-progress").classList.add("hidden");
     $("#let-in").classList.add("hidden");
     $("#practice").classList.add("hidden");
+    $("#programming").classList.add("hidden");
     return;
   }
   const fieldState = field.state;
@@ -117,6 +122,7 @@ function renderField() {
 
   // Galaxia's practice page, which starts a run and keeps each one with its driver.
   $("#practice").classList.toggle("hidden", !fieldState.fms.running);
+  $("#programming").classList.toggle("hidden", !fieldState.fms.running || state.settings.fieldUse !== "programming");
 
   const change = fieldState.change;
   const progress = $("#field-progress");
@@ -164,7 +170,9 @@ function renderLetIn() {
   const key = state.key || {};
   const box = $("#let-in");
   const shown = JSON.stringify(key);
-  box.classList.toggle("hidden", !key.problem && key.state !== "asking" && key.state !== "in");
+  // While Galaxia Join asks too, one yes at the field covers both, and its card has the code.
+  const both = key.state === "asking" && state.reach && state.reach.join && state.reach.code === key.code;
+  box.classList.toggle("hidden", both || !key.problem && key.state !== "asking" && key.state !== "in");
   if (box.dataset.key === shown) return;
   box.dataset.key = shown;
   if (key.problem) {
@@ -182,10 +190,14 @@ function renderLetIn() {
   }
 }
 
+function fieldMode() {
+  const fieldState = state.field && state.field.found && state.field.state;
+  return fieldState && (fieldState.modes || []).find((m) => m.id === fieldState.mode);
+}
+
 // dsInControl says whether the field is in a mode where each driver station enables its own robot.
 function dsInControl() {
-  const fieldState = state.field && state.field.found && state.field.state;
-  const mode = fieldState && (fieldState.modes || []).find((m) => m.id === fieldState.mode);
+  const mode = fieldMode();
   return !!(mode && mode.driverStationsInControl);
 }
 
@@ -214,14 +226,14 @@ function renderStations() {
     fms: `Stops go through Galaxia FMS to ${state.settings.station}`,
     "driver-station": (dsInControl() ? "The driver stations are in control"
       : panel.connected && panel.approved && !panel.bound ? `Not bound to ${state.settings.station} in Galaxia yet`
-        : "No FMS") +
-      ": E-stop presses the Driver Station's space bar",
+        : fieldMode() && !fieldMode().usesFms ? "Galaxia cannot stop a robot in normal mode" : "No FMS") +
+      ": E-stop presses the Driver Station's space bar, which stops only the robot this computer drives",
     none: "Stops are not linked",
   }[panel.route] + (panel.error && panel.route !== "fms" ? ` (${panel.error})` : ""));
   // The same rule as on the stop panel (panel.js).
   const off = {
     estop: panel.route === "none" ? "No stop is linked" : "",
-    astop: panel.route === "fms" ? "" : dsInControl() ? "Not while the driver stations are in control"
+    astop: panel.route === "fms" ? "" : fieldMode() && !fieldMode().usesFms ? "Not in normal mode" : dsInControl() ? "Not while the driver stations are in control"
       : panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode",
   };
   for (const [kind, reason] of Object.entries(off)) {
@@ -230,10 +242,38 @@ function renderStations() {
   }
 }
 
+const layouts = [["", "What the field is used for"], ["programming", "Programming"], ["practice", "Driver practice"], ["match", "Match"]];
+const uses = { programming: "programming", practice: "driver practice", event: "a tournament" };
+
+function renderLayouts() {
+  const { layout, fieldUse,  leaveEditor } = state.settings;
+  const key = JSON.stringify([layout, fieldUse, state.kind, state.arranged && state.arranged.kind, state.programs.dashboard.name, leaveEditor]);
+  const box = $("#layouts");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (box.children.length === 1) {
+    box.append(...layouts.map(([id, name]) => el("label", {},
+      el("input", { type: "radio", name: "layout", value: id, onchange: () => saveSettings({ layout: id }) }), name)));
+  }
+  for (const input of box.querySelectorAll("input")) input.checked = input.value === (layout || "");
+  for (const node of document.querySelectorAll(".for-programming")) node.classList.toggle("hidden", state.kind !== "programming");
+  const dashboard = state.programs.dashboard.name;
+  const text = {
+    programming: leaveEditor ? `A slim strip on top shows the robot, its battery and code, and the field's sensors. ${dashboard} is below it.`
+      : `A slim strip on top shows the robot, its battery and code, and the field's sensors. Your code editor goes beside ${dashboard}, or on your other screen.`,
+    practice: "As for a match, with a slim strip on top that has the practice clock and the robot's battery.",
+    match: "Elastic over the rest of the screen, and nothing else.",
+  }[state.kind];
+  // Windows move on a press only: somebody may be typing in one of them.
+  const other = state.arranged && state.arranged.kind !== state.kind ? " The screen is still arranged as before: press Arrange now." : "";
+  $("#layout-text").textContent = (layout ? "" : fieldUse ? `The field is used for ${uses[fieldUse]}. `
+    : "Galaxia has not said yet what the field is used for. ") + text + other;
+}
+
 function renderMonitors() {
   const monitors = state.monitors || [];
   const box = $("#monitors");
-  const key = JSON.stringify([monitors, state.chosen, state.preview]);
+  const key = JSON.stringify([monitors, state.chosen, state.preview, state.kind, state.settings.dashboard, state.settings.hideStops]);
   if (box.dataset.key === key || !monitors.length) return;
   box.dataset.key = key;
   const minX = Math.min(...monitors.map((m) => m.bounds.x)), minY = Math.min(...monitors.map((m) => m.bounds.y));
@@ -260,8 +300,17 @@ function renderMonitors() {
         style: `left:${(rect.x - monitor.bounds.x) * scale}px;top:${(rect.y - monitor.bounds.y) * scale}px;` +
           `width:${rect.width * scale - 2}px;height:${rect.height * scale - 2}px`,
       }, label);
-      node.append(zone(state.preview.dashboard, "dash", "Elastic"), zone(state.preview.driverStation, "ds", "Driver Station"),
+      if (state.preview.strip.height) node.append(zone(state.preview.strip, "strip", ""));
+      node.append(zone(state.preview.dashboard, "dash", state.programs.dashboard.name), zone(state.preview.driverStation, "ds", "Driver Station"),
         zone(state.preview.panel, "stops", "Stops"));
+    }
+    if (state.preview.editor.width && monitor.id === (state.preview.editorMonitor || state.chosen)) {
+      const rect = state.preview.editor;
+      node.append(el("div", {
+        class: "zone editor",
+        style: `left:${(rect.x - monitor.bounds.x) * scale}px;top:${(rect.y - monitor.bounds.y) * scale}px;` +
+          `width:${rect.width * scale - 2}px;height:${rect.height * scale - 2}px`,
+      }, state.settings.leaveEditor ? "" : "Code editor"));
     }
     return node;
   }));
@@ -278,12 +327,48 @@ function renderPrograms() {
           program.running ? "Running" : program.path ? "Not running" : "Not found")),
       input);
   };
-  const key = JSON.stringify([programs, state.settings.driverStation, state.settings.elastic]);
+  const { dashboard, driverStation, elastic, advantageScope, otherProgram } = state.settings;
+  const key = JSON.stringify([programs, state.kind, dashboard, driverStation, elastic, advantageScope, otherProgram]);
   if ($("#programs").dataset.key === key) return;
   $("#programs").dataset.key = key;
+  const chosen = state.kind === "programming" ? dashboard || "elastic" : "elastic";
+  const place = { elastic: "elastic", advantagescope: "advantageScope" }[chosen];
   $("#programs").replaceChildren(card("Driver Station", programs.driverStation, "driverStation"),
-    card("Elastic", programs.elastic, "elastic"));
+    ...(place ? [card(programs.dashboard.name, programs.dashboard, place)] : []));
 }
+
+// What goes over the Driver Station for the programmers. "Another program" is one that is open now.
+const dashboards = [["elastic", "Elastic"], ["tuner", "Tuner X"], ["advantagescope", "AdvantageScope"], ["other", "Another program"], ["none", "Nothing"]];
+
+function renderDashboards() {
+  const box = $("#dashboards");
+  const chosen = state.settings.dashboard || "elastic";
+  if (box.children.length === 1) {
+    box.append(...dashboards.map(([id, name]) => el("label", {},
+      el("input", { type: "radio", name: "dashboard", value: id, onchange: () => saveSettings({ dashboard: id }) }), name)));
+  }
+  for (const input of box.querySelectorAll("input")) input.checked = input.value === chosen;
+  const select = $("#other-program");
+  const show = state.kind === "programming" && chosen === "other";
+  if (show && select.classList.contains("hidden")) listPrograms();
+  select.classList.toggle("hidden", !show);
+}
+
+async function listPrograms() {
+  const select = $("#other-program");
+  const now = state.settings.otherProgram || {};
+  let open = [];
+  try { open = await api("/api/programs"); } catch (error) { toast(error.message, true); }
+  const name = (program) => `${program.title} (${program.path.split("\\").pop()})`;
+  const option = (program, text) => el("option", { value: JSON.stringify(program) }, text);
+  const others = open.filter((program) => program.path !== now.path);
+  select.replaceChildren(now.path ? option(now, name(now)) : option(null, "Choose an open program"), ...others.map((p) => option(p, name(p))));
+}
+$("#other-program").onfocus = listPrograms;
+$("#other-program").onchange = (event) => {
+  const program = JSON.parse(event.target.value);
+  if (program) saveSettings({ otherProgram: program });
+};
 
 async function saveSettings(change) {
   try {
@@ -307,6 +392,8 @@ $("#arrange").onclick = async () => {
 $("#identify").onclick = () => api("/api/identify", {}).catch((error) => toast(error.message, true));
 $("#opt-start").onchange = (event) => saveSettings({ arrangeOnStart: event.target.checked });
 $("#opt-keep").onchange = (event) => saveSettings({ keepArranged: event.target.checked });
+$("#opt-editor").onchange = (event) => saveSettings({ leaveEditor: !event.target.checked });
+$("#opt-stops").onchange = (event) => saveSettings({ hideStops: !event.target.checked });
 // The app tidies what was typed ("10.0.100.5" becomes "10.0.100.5:8770"); the box shows what it will use.
 $("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() })
   .then(() => { $("#field-input").value = state.settings.field || ""; });

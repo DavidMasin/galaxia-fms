@@ -4,6 +4,8 @@ Galaxia FMS on an iPhone or iPad: watch and run matches, score, referee, see the
 manage who may do what. It is in `app/` (Expo and React Native). It has no server of its own: it talks only to the
 field's computer, and each field has its own [accounts](accounts.md).
 
+It runs on Android phones too: [app-android.md](app-android.md) says how they get it and what is different.
+
 ![The app during a match](images/app-phone.png)
 
 ## Connecting to a field
@@ -12,9 +14,13 @@ field's computer, and each field has its own [accounts](accounts.md).
 1. Scan the code on Setup → Accounts of the FMS, or type the address of the field's computer (usually `10.0.100.5:8080`).
    With the code the phone knows the field for certain. After typing, compare the check code on the screen with the one
    beside the code on Setup → Accounts.
-   A field that is on the same Wi-Fi is mostly in the list by itself after a few seconds.
+   A field that is on the same Wi-Fi is mostly in the list by itself after a few seconds. One the phone knows says **on this
+   Wi-Fi now**, also when its computer has another address.
 1. The first person makes the field's admin account, with the setup code shown on the field's own computer. Everybody
-   else joins with an invitation, or asks for an account.
+   else joins with an invitation, or asks for an account. Then the app opens on the screen of their role.
+
+**Without a field**, press **Look around without a field** on the first screen. Everything there is made up and nothing is sent. The
+stop there stops nothing. **Leave** is above it.
 
 The app remembers several fields. A field is known by its id, not by its address: if another field answers at an address,
 the app says so and sends it nothing of the first one's account. It asks for the id before the first request and after each
@@ -69,6 +75,9 @@ app opens there.
 | New computers | Letting a computer in that wants to put code on the robot | accounts with "Let computers in to the robot" |
 | Devices without a match | Sensors live, lamps, displays and sounds to try, stopwatches between two sensors, sharing with the robot | everybody; changing needs "Add and test field devices" or "Put code on the robot" |
 
+The side screen beside the laptop, comparing two recordings, checking the robot, its code and its batteries are in
+[The robot on the phone](robot-on-the-phone.md).
+
 - What the robot said more than two seconds ago is shown as "Not known". No state of the robot is ever green: a disabled
   robot can be enabled by its driver at any moment.
 - When a computer begins to wait, the app says so on every screen to those who may let one in. The alert only opens the
@@ -82,6 +91,8 @@ app opens there.
 - While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
 
 ## A driver's practice
+
+[Coaching from the phone](app-practice.md) has the drills, the notes and the stopwatch that needs no field.
 
 With a Galaxia that knows what the field is used for, the tabs follow it. For programming and practice they are Field,
 Practice, Score and More, and the tournament is a row on Field and in More. For an event they are as before, and so they are
@@ -113,6 +124,7 @@ driver station. When the field is not heard, the clock stands still and says so.
 | Commit or discard, let volunteers or teams enter | yes |
 | Timeout | yes |
 | Alerts while the app is open: a robot lost its link in a match, a device failed, your team is next in the queue | yes; none while the phone is locked |
+| The list of what needs somebody ([Notices](notices.md)) | yes, under More, with a Galaxia that has it. A closed or locked phone may tell nothing |
 | Audience and station displays | yes, choosing what they show |
 | Scoring panels of any game, undo, "my score is right" | yes, made from the game's definition |
 | Head referee and line referee: fouls, rules, cards | yes |

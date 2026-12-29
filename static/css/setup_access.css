@@ -31,6 +31,7 @@ button.access-line:focus-visible { outline: 2px solid var(--gx-brand); outline-o
 .access-code { font-family: var(--bs-font-monospace); font-size: 1.75rem; font-weight: 600; letter-spacing: 1px; }
 #computers .access-line { display: flex; flex-wrap: wrap; }
 #computers .access-who { flex: 1 1 14rem; }
+#computers .access-ends { color: var(--bs-warning-text-emphasis); }
 
 @media (max-width: 991px) {
   .access-head { display: none; }

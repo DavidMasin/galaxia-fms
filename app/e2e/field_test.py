@@ -39,6 +39,19 @@ class FieldTest(unittest.TestCase):
         self.field.link(field.UP)
         self.assertEqual(len(self.ask()), 10)
 
+    def test_a_moved_field_answers_only_elsewhere(self):
+        self.field.fms.moved = True
+        try:
+            with self.assertRaises(OSError):
+                self.ask()
+            elsewhere = f"http://127.0.0.2:{self.field.fms.port}/api/v1/field"
+            if sys.platform == "linux":  # Where the whole of 127 is this computer.
+                with urllib.request.urlopen(elsewhere, timeout=2) as answer:
+                    self.assertEqual(answer.status, 200)
+        finally:
+            self.field.fms.moved = False
+        self.assertEqual(len(self.ask()), 10)
+
     def test_silent_never_answers(self):
         self.field.link(field.SILENT)
         start = time.monotonic()
@@ -159,6 +172,26 @@ class FieldTest(unittest.TestCase):
         self.field.restart_fms()
         self.assertEqual(self.field.api("GET", "/api/v1/field")[1]["id"], before)
         self.assertEqual(len(self.ask()), 10)
+
+    def test_has_a_robot_for_a_while(self):
+        self.field.api("POST", "/api/v1/auth/setup", {"username": "fta", "password": "galaxy-5987-field", "name": "Tester",
+                                                      "device": "The test"})
+        token = self.field.api("POST", "/api/v1/auth/login", {"username": "fta", "password": "galaxy-5987-field",
+                                                              "device": "The test"})[1]["token"]
+
+        def robot():
+            return json.dumps(self.field.api("GET", "/api/v1/robot", token=token)[1])
+
+        def address():
+            return self.field.api("GET", "/api/v1/robot/settings", token=token)[1]
+
+        before = address()
+        with self.field.robot(token):
+            deadline = time.monotonic() + 15
+            while '"connected": true' not in robot():
+                self.assertLess(time.monotonic(), deadline, robot()[:600])
+                time.sleep(0.3)
+        self.assertEqual(address(), before)
 
     @unittest.skipUnless(shutil.which("dns-sd"), "Only a Mac has dns-sd.")
     def test_is_announced(self):

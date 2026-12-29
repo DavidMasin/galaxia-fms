@@ -140,7 +140,8 @@ The fields the payloads above leave open (added; this is what the FMS and all th
   - It never reorders or drops a message because of its `seq`. Counters are safe to repeat, because a counter
     sends its running total.
 - **`ts` in `in`** is when the device read the value, in field-clock UTC milliseconds (the device's estimate from
-  `field/clock`). It is optional and, for now, informational: the FMS applies an input when it arrives.
+  `field/clock`). It is optional: the FMS applies an input when it arrives. The Programming page times by it, to about a
+  hundredth of a second instead of a twentieth ([programming.md](programming.md#how-exact)).
 - **`up` in `status`** is the device's uptime in seconds.
 - **Several commands with future `at` times** on one channel queue in time order. A new command replaces every
   pending command due at or after its own time.
@@ -886,7 +887,7 @@ Devices publish on the event bus:
 | `device.online`, `device.offline` | `id`, `transport` |
 | `device.pending` | `id`, `name` |
 | `device.manifest` | `id`, the manifest |
-| `device.input` | `id`, `channel`, `value`, `conf` |
+| `device.input` | `id`, `channel`, `value`, `conf`, `via` (the transport), `ts` if the device sent one |
 | `device.output` | `id`, `channel`, the command |
 | `device.fault`, `device.fault_cleared` | `id`, `binding`, `reason` |
 | `device.refused` | `id`, `binding`, `reason`: an input the FMS would not apply |

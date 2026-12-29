@@ -50,12 +50,18 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, file, _ := strings.Cut(path, "/")
+	if file == "value" {
+		recorder.showValue(w, r, id)
+		return
+	}
 	kind := "video/mp4"
 	recorder.mutex.Lock()
 	found := false
 	if recording := recorder.find(id); recording != nil {
 		if file == robotLogFile {
 			found, kind = recording.RobotLog, "application/json"
+		} else if file == robotValuesFile {
+			found, kind = recording.RobotData, "application/json"
 		}
 		for _, camera := range recording.Cameras {
 			found = found || camera.File != "" && camera.base+".mp4" == file
@@ -74,6 +80,10 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	var request struct {
 		Name    string  `json:"name"`
 		Seconds float64 `json:"seconds"`
+		From    float64 `json:"from"`
+		To      float64 `json:"to"`
+		Kept    bool    `json:"kept"`
+		choicesChange
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil &&
 		!errors.Is(err, io.EOF) {
@@ -82,7 +92,8 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	}
 	var err error
 	var answer any = map[string]bool{"ok": true}
-	switch id, isDelete := strings.CutSuffix(path, "/delete"); {
+	id, what, _ := strings.Cut(path, "/")
+	switch {
 	case path == "start":
 		answer, err = recorder.StartByHand(request.Name)
 	case path == "stop":
@@ -92,7 +103,13 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 			request.Seconds = 30
 		}
 		answer, err = recorder.Clip(time.Duration(request.Seconds*float64(time.Second)), request.Name)
-	case isDelete:
+	case path == "choices":
+		answer, err = recorder.choose(request.choicesChange)
+	case what == "clip":
+		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
+	case what == "keep":
+		err = recorder.Keep(id, request.Kept)
+	case what == "delete":
 		err = recorder.Delete(id)
 	default:
 		err = os.ErrNotExist

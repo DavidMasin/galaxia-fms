@@ -19,16 +19,20 @@ import (
 
 // The parts of a backup, each of which can be restored without the others.
 const (
-	PartAccounts  = "accounts"
-	PartDevices   = "devices"
-	PartBehaviour = "behaviour"
-	PartSettings  = "settings"
-	PartGames     = "games"
-	PartFieldApp  = "fieldApp"
+	PartAccounts    = "accounts"
+	PartDevices     = "devices"
+	PartBehaviour   = "behaviour"
+	PartSettings    = "settings"
+	PartGames       = "games"
+	PartFieldApp    = "fieldApp"
+	PartBatteries   = "batteries"
+	PartCodeJournal = "codeJournal"
 )
 
 // Parts lists every part.
-var Parts = []string{PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp}
+var Parts = []string{
+	PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp, PartBatteries, PartCodeJournal,
+}
 
 // Options says how a backup is restored.
 type Options struct {
@@ -390,6 +394,7 @@ func applyBehaviour(db *model.Database, behaviour *Behaviour, outcome *Outcome) 
 	if err = errors.Join(
 		db.TruncateFieldProfiles(), db.TruncateBindingSets(), db.TruncateAutomationSets(),
 		db.TruncateLightingFixtures(), db.TruncateLightingScenes(), db.TruncateBenchSets(),
+		db.TruncateDrills(),
 	); err != nil {
 		return err
 	}
@@ -449,6 +454,11 @@ func applyBehaviour(db *model.Database, behaviour *Behaviour, outcome *Outcome) 
 		if err = db.SaveBenchSet(&model.BenchSet{
 			ProfileId: id, RobotLink: bench.RobotLink, RobotOutputs: bench.RobotOutputs, Stopwatches: bench.Stopwatches,
 		}); err != nil {
+			return err
+		}
+	}
+	for _, drill := range behaviour.Drills {
+		if err = db.SaveDrill(&drill); err != nil {
 			return err
 		}
 	}

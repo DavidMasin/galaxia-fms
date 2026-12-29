@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -47,12 +48,12 @@ func TestJoinOnANetwork(t *testing.T) {
 		command("-n", "gj-"+name, "link", "set", adapter, "up")
 	}
 	for name, addresses := range map[string][]string{"field": {"10.0.100.5/24"}, "robot": {"10.59.87.2/24"},
-		"laptop": {"10.0.100.30/24"}} {
+		"laptop": {"10.0.100.30/24"}, "other": {"10.0.100.40/24"}, "router": {"10.0.100.9/24"}} {
 		command("netns", "add", "gj-"+name)
 		t.Cleanup(func() { _ = exec.Command("ip", "netns", "del", "gj-"+name).Run() })
 		command("-n", "gj-"+name, "link", "set", "lo", "up")
 		plug(name, "eth0", map[string]string{"field": "02:00:00:00:01:05", "robot": "02:00:00:00:01:02",
-			"laptop": "02:00:00:00:01:30"}[name], addresses...)
+			"laptop": "02:00:00:00:01:30", "other": "02:00:00:00:01:40", "router": "02:00:00:00:01:09"}[name], addresses...)
 	}
 	// It returns how to send it a signal; an interrupt ends it.
 	start := func(name string, arguments ...string) func(os.Signal) {
@@ -89,6 +90,9 @@ func TestJoinOnANetwork(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(folder, "field"), 0o755))
 	profile.RobotRadio.TeamNumber = 5987
 	require.NoError(t, profile.Save())
+	// The program for a laptop such as this one lies beside the field app.
+	require.NoError(t, copyProgram(filepath.Join(programs, "galaxia-join"), filepath.Join(programs,
+		"galaxia-join-"+runtime.GOOS+"-"+runtime.GOARCH)))
 	field := []string{filepath.Join(programs, "galaxia-field"), "-simulate", "-no-window", "-profile", profile.Path()}
 	tellField := start("field", field...)
 	// The robot has nothing but the ports that are tried: where code goes to, and where its program answers.
@@ -130,6 +134,21 @@ func TestJoinOnANetwork(t *testing.T) {
 	require.Equal(t, stands().Code, waiting.Code, "both screens show the same code")
 	require.Equal(t, []string{"10.0.100.30/24"}, addresses())
 
+	// How somebody gets there who types the short name, and the line of the page for a terminal.
+	run := func(name, script string) string {
+		t.Helper()
+		output, err := exec.Command("ip", "netns", "exec", "gj-"+name, "bash", "-c", script).CombinedOutput()
+		require.NoError(t, err, "%s: %s", script, output)
+		return strings.TrimSpace(string(output))
+	}
+	require.Equal(t, "10.0.100.5", run("laptop", "ip route add 224.0.0.0/4 dev eth0; python3 - <<'END'\n"+askForName+"\nEND"))
+	const byName = "curl -s --noproxy '*' --resolve join.local:80:10.0.100.5 "
+	require.Equal(t, "http://10.0.100.5:8770/join", run("laptop", byName+"-o /dev/null -w '%{redirect_url}' http://join.local"))
+	require.Contains(t, run("laptop", byName+"-L http://join.local"), `"http://10.0.100.5:8770/join/get/$(uname -s)-$(uname -m)"`)
+	require.Contains(t, run("laptop", byName+"-L http://join.local/join/sign"), "Bring your laptop")
+	require.Equal(t, "same", run("laptop", "cd "+folder+` && curl --noproxy '*' -sfo galaxia-join "http://10.0.100.5:8770/join/get/$(uname -s)-$(uname -m)" && cmp galaxia-join `+
+		filepath.Join(programs, "galaxia-join")+" && echo same"))
+
 	// One yes at the field, one at the laptop.
 	answer(waiting.Key, fieldctl.ComputerAnswer{LetIn: true, Code: waiting.Code, Wants: waiting.Wants})
 	eventually("it is let in", func() bool { return stands().State == join.In })
@@ -139,6 +158,12 @@ func TestJoinOnANetwork(t *testing.T) {
 	// The robot is off, then on without a program, then its program runs: each is said as it is.
 	eventually("it has an address", func() bool { return stands().Address != "" })
 	require.False(t, stands().Deploy || stands().Dashboard, "no robot answers yet")
+	// It answers a ping, and it says that nothing listens: it is on, and holds nobody back.
+	eventually("the check says so", func() bool { return len(stands().Checks) == 2 })
+	require.Contains(t, stands().Checks[1].Fix, "Restart the robot")
+	command("-n", "gj-robot", "link", "set", "eth0", "down")
+	eventually("it is off", func() bool { return len(stands().Checks) == 1 && stands().Checks[0].State == join.CheckBad })
+	command("-n", "gj-robot", "link", "set", "eth0", "up")
 	listens("22")
 	eventually("it reaches the robot", func() bool { return stands().Deploy })
 	require.False(t, stands().Dashboard, "no program runs on it")
@@ -179,4 +204,67 @@ func TestJoinOnANetwork(t *testing.T) {
 	require.NotContains(t, addresses(), given+"/24")
 	answer(waiting.Key, fieldctl.ComputerAnswer{Confirm: true})
 	eventually("it knows that it is off", func() bool { return stands().State == join.Out })
+	require.NoError(t, ask("laptop", "http://"+join.PageAddress+"/api/leave", "{}", nil))
+	eventually("the program ends when it is asked to", func() bool { return stands().Name == "" })
+
+	// Back in normal mode another program comes, on a network where a router answers for every address of the robot's network,
+	// and where another computer took the first one that the field gives.
+	require.NoError(t, ask("field", "http://localhost:8770/api/mode", `{"mode":"normal"}`, nil))
+	eventually("normal mode again", func() bool {
+		var state fieldctl.FieldState
+		_ = ask("field", "http://localhost:8770/api/state", "", &state)
+		return state.Mode == "normal" && (state.Change == nil || state.Change.State != "running")
+	})
+	before := addresses()
+	start("router", "python3", "-c", answersForAll)
+	command("-n", "gj-other", "addr", "add", "10.59.87.220/24", "dev", "eth0")
+	command("-n", "gj-other", "addr", "add", "10.59.87.221/24", "dev", "eth0")
+	start("laptop", filepath.Join(programs, "galaxia-join"), "run", "-folder", filepath.Join(folder, "another"))
+	eventually("it asks", func() bool {
+		for _, waiting = range computers().Waiting {
+			if waiting.Name != "Simulated laptop" {
+				return stands().Code == waiting.Code
+			}
+		}
+		return false
+	})
+	require.NotEmpty(t, stands().Asked)
+	answer(waiting.Key, fieldctl.ComputerAnswer{LetIn: true, Code: waiting.Code, Wants: waiting.Wants})
+	eventually("it is let in", func() bool { return stands().State == join.In })
+	key, _ = json.Marshal(map[string][]byte{"key": stands().Key})
+	require.NoError(t, ask("laptop", "http://"+join.PageAddress+"/api/confirm", string(key), nil))
+	eventually("it finds an address that is free, and reaches the robot", func() bool { return stands().Deploy })
+	require.True(t, join.GivenAddress(stands().Address, 5987), stands().Address)
+	require.NotContains(t, []string{"10.59.87.220", "10.59.87.221"}, stands().Address)
+
+	// Leaving: the computer is as it was, and the field has forgotten it.
+	require.NoError(t, ask("laptop", "http://"+join.PageAddress+"/api/leave", "{}", nil))
+	eventually("it is as it was", func() bool { return fmt.Sprint(addresses()) == fmt.Sprint(before) })
+	for _, computer := range computers().Computers {
+		require.NotEqual(t, waiting.Key, computer.Key)
+	}
 }
+
+// askForName asks the network for join.local as a computer does, and prints the address.
+const askForName = `import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.settimeout(3)
+q = b"\x00\x07\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x04join\x05local\x00\x00\x01\x00\x01"
+for _ in range(10):
+    s.sendto(q, ("224.0.0.251", 5353))
+    try:
+        answer = s.recv(2000)
+    except socket.timeout:
+        continue
+    print(socket.inet_ntoa(answer[answer.rindex(b"\x00\x04") + 2:][:4]) if answer.count(b"\x00\x04") else "none")
+    break`
+
+// answersForAll is a router that says of every address on the robot's network that it is there, but for the robot's own.
+const answersForAll = `import socket
+s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0806))
+s.bind(("eth0", 0x0806))
+own = bytes.fromhex("020000000109")
+while True:
+    p = s.recv(2000)
+    if p[20:22] == b"\x00\x01" and p[38:41] == bytes([10, 59, 87]) and p[41] != 2 and p[6:12] != own:
+        s.send(p[6:12] + own + p[12:20] + b"\x00\x02" + own + p[38:42] + p[22:28] + p[28:32] + bytes(18))`

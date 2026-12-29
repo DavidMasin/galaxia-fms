@@ -70,17 +70,19 @@ type Locked struct {
 
 // Contents is what a backup holds in the open. A part that is nil is not in the file.
 type Contents struct {
-	MadeAt    time.Time        `json:"madeAt"`
-	MadeWith  string           `json:"madeWith"` // The version of Galaxia.
-	FieldName string           `json:"fieldName"`
-	Field     map[string]any   `json:"field"` // The rest of model.FieldInfo that is not the computer's own.
-	Accounts  *Accounts        `json:"accounts,omitempty"`
-	Devices   []Device         `json:"devices"`
-	Behaviour *Behaviour       `json:"behaviour,omitempty"`
-	Settings  map[string]any   `json:"settings"` // By the names of model.EventSettings.
-	Games     []Game           `json:"games"`
-	FieldApp  *string          `json:"fieldApp,omitempty"` // The field app's profile, as YAML.
-	LeftOut   LeftOutOfTheFile `json:"leftOut"`
+	MadeAt      time.Time        `json:"madeAt"`
+	MadeWith    string           `json:"madeWith"` // The version of Galaxia.
+	FieldName   string           `json:"fieldName"`
+	Field       map[string]any   `json:"field"` // The rest of model.FieldInfo that is not the computer's own.
+	Accounts    *Accounts        `json:"accounts,omitempty"`
+	Devices     []Device         `json:"devices"`
+	Behaviour   *Behaviour       `json:"behaviour,omitempty"`
+	Settings    map[string]any   `json:"settings"` // By the names of model.EventSettings.
+	Games       []Game           `json:"games"`
+	FieldApp    *string          `json:"fieldApp,omitempty"`    // The field app's profile, as YAML.
+	Batteries   *string          `json:"batteries,omitempty"`   // What package battery keeps, as it writes it.
+	CodeJournal *string          `json:"codeJournal,omitempty"` // What package codejournal keeps, as it writes it.
+	LeftOut     LeftOutOfTheFile `json:"leftOut"`
 }
 
 // LeftOutOfTheFile names what the field had that is not in the file, or only behind its password.
@@ -136,6 +138,8 @@ type Behaviour struct {
 	Automations   []Set      `json:"automations"`
 	Lighting      []Lighting `json:"lighting"`
 	Benches       []Bench    `json:"benches,omitempty"`
+	// Drills belong to the whole field; they name its devices.
+	Drills []model.Drill `json:"drills,omitempty"`
 }
 
 // Bench is the setup of the Programming page in one field profile.

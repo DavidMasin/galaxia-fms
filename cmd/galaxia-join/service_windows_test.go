@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/stretchr/testify/assert"
@@ -81,14 +80,14 @@ func TestDhcpStays(t *testing.T) {
 	t.Log(state())
 	address := netip.MustParsePrefix("10.59.87.220/24")
 	addresses := join.NewAddresses()
-	err = addresses.Add(*adapter, address)
-	if errors.Is(err, join.ErrTaken) {
-		// The network of a cloud machine answers for every address. TestTheServiceOnThisComputer tries the check for real.
-		t.Log("This network says that every address is taken; Windows does not ask it for this test")
-		do(t, "netsh", "interface", "ipv4", "set", "interface", strconv.Itoa(index), "dadtransmits=0", "store=active")
-		err = addresses.Add(*adapter, address)
+	// The network of a cloud machine answers for every address, as some routers do. TestTheServiceOnThisComputer tries the
+	// other side, that a computer which has the address is found.
+	checks := func() string {
+		return powershell(t, "(Get-NetIPInterface -AddressFamily IPv4 -InterfaceIndex "+strconv.Itoa(index)+").DadTransmits")
 	}
-	require.NoError(t, err)
+	often := checks()
+	require.NoError(t, addresses.Add(*adapter, address))
+	assert.Equal(t, often, checks(), "Windows checks other addresses as before")
 	defer addresses.Remove(*adapter, address)
 	assert.False(t, addresses.Lost(*adapter, address))
 	check := func(when string) {
@@ -274,4 +273,15 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	assert.NoDirExists(t, filepath.Dir(programPath()))
 	assert.NoFileExists(t, shortcutPath())
 	assert.Error(t, exec.Command("sc.exe", "query", serviceName).Run())
+
+	// And from its own page, where the service takes itself off.
+	program("add", "-field", net.JoinHostPort(field.Addr().String(), "8770"))
+	eventually("it runs again", func() bool { return stands().Name != "" })
+	require.NoError(t, ask("http://"+join.PageAddress+"/api/leave", map[string]bool{}, nil))
+	eventually("nothing of it is left", func() bool {
+		_, data := os.Stat(dataFolder())
+		return stands().Name == "" && os.IsNotExist(data) && !installed() &&
+			exec.Command("sc.exe", "query", serviceName).Run() != nil
+	})
+	assert.Equal(t, before, addressesOf(t, adapter))
 }

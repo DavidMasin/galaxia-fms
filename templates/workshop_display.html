@@ -1,0 +1,35 @@
+{{/*
+The workshop screen, for the TV in the room on programming and practice evenings. Everything on it comes over the
+websocket; see web/workshop_display.go and static/js/workshop_display.js.
+*/}}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Workshop - {{.EventSettings.Name}} - Galaxia FMS</title>
+    <link rel="shortcut icon" href="/static/img/favicon.ico">
+    <link rel="stylesheet" href="/static/css/tokens.css"/>
+    <link rel="stylesheet" href="/static/css/workshop_display.css"/>
+  </head>
+  <body>
+    <header>
+      <img src="/static/img/galaxia-mark.svg" alt="">
+      <span id="field">{{.FieldName}}</span>
+      <span id="clock"></span>
+    </header>
+    <div id="lost" role="alert" hidden></div>
+    <main>
+      <div class="tiles" id="mainTiles"></div>
+      <div class="tiles" id="otherTiles"></div>
+    </main>
+    <footer id="foot"></footer>
+    <script src="/static/js/lib/jquery.min.js"></script>
+    <script src="/static/js/lib/jquery.json-2.4.min.js"></script>
+    <script src="/static/js/lib/jquery.websocket-0.0.1.js"></script>
+    <script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+    <script src="/static/js/cheesy-websocket.js"></script>
+    <script src="/static/js/workshop_tiles.js"></script>
+    <script src="/static/js/workshop_display.js"></script>
+  </body>
+</html>

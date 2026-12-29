@@ -132,3 +132,11 @@ def account(simulated, username):
 
 
 SCENARIOS = [practice_match, correct_a_result, devices_and_logs, who_may_do_what]
+SCREENS = {
+    "practice_match": ["(tabs)/match/practice", "(tabs)/match/index", "(tabs)/match/control"],
+    "correct_a_result": ["(tabs)/event/review", "(tabs)/event/matches", "(tabs)/event/match/[id]",
+                         "(tabs)/event/correct/[id]"],
+    "devices_and_logs": ["(tabs)/more/devices", "(tabs)/more/add-device", "(tabs)/event/logs"],
+    "who_may_do_what": ["(tabs)/more/index", "(tabs)/more/access/index", "(tabs)/more/accounts/*"],
+}
+ONCE = ["correct_a_result", "who_may_do_what"]

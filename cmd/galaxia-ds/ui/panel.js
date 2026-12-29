@@ -16,6 +16,7 @@ async function press(kind) {
   button.classList.remove("fired");
   void button.offsetWidth;
   button.classList.add("fired");
+  button.blur();
   try {
     const response = await fetch("/api/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) });
     const data = await response.json();
@@ -23,10 +24,20 @@ async function press(kind) {
   } catch (error) {
     document.getElementById(kind + "-sub").textContent = "The app is not answering";
   }
-  setTimeout(refresh, 300);
+  refresh();
 }
 for (const kind of ["estop", "astop"]) {
   document.getElementById(kind).addEventListener("pointerdown", () => press(kind));
+}
+
+// The app presses the space bar for the Driver Station while this window has the keyboard. That key must press nothing here.
+for (const type of ["keydown", "keyup"]) {
+  window.addEventListener(type, (event) => { if (event.code === "Space") event.preventDefault(); });
+}
+
+// The space bar reaches a robot only through the Driver Station of this computer.
+function dsClosed(data) {
+  return ((data.ready && data.ready.checks) || []).some((check) => check.id === "driver-station" && check.state === "fail");
 }
 
 async function refresh() {
@@ -37,26 +48,49 @@ async function refresh() {
     station.style.setProperty("--c", data.station.startsWith("R") ? "var(--alliance-red)" : "var(--alliance-blue)");
     const route = document.getElementById("route");
     route.className = "route " + data.panel.route;
-    document.getElementById("route-text").textContent = data.panel.connected && data.panel.approved &&
-      !data.panel.bound ? "Space bar until Galaxia binds " + data.station : routes[data.panel.route];
     document.getElementById("astop").disabled = data.panel.route !== "fms";
     document.getElementById("estop").disabled = data.panel.route === "none";
     const field = data.field && data.field.found && data.field.state;
     const mode = field && (field.modes || []).find((m) => m.id === field.mode);
+    // In a match with the FMS the Driver Station ignores its keys. Until Galaxia has these stops, only the field's own work there.
+    const byKey = data.panel.route === "driver-station";
+    const unlinked = byKey && !!mode && mode.usesFms && !mode.driverStationsInControl;
+    if (unlinked) route.className = "route none";
+    document.getElementById("route-text").textContent = !unlinked ? routes[data.panel.route]
+      : data.panel.connected && data.panel.approved ? "Galaxia has not bound " + data.station + " yet" : "Not linked to Galaxia";
+    // What a press did, as Galaxia sees the robot, stays on its button until it is old.
+    const pressed = data.pressed;
+    for (const kind of ["estop", "astop"]) {
+      const result = pressed && pressed.kind === kind ? pressed : null;
+      const button = document.getElementById(kind);
+      for (const state of ["stopped", "moving", "unknown"]) button.classList.toggle(state, !!result && result.state === state);
+      if (result) {
+        pressedAt[kind] = Date.now() - pressShownMs + 1000;
+        document.getElementById(kind + "-sub").textContent = result.text;
+      }
+    }
+    // Without the FMS there is no autonomous period to stop, and a button that never works is only in the way.
+    document.querySelector(".buttons").classList.toggle("alone", !!mode && !mode.usesFms);
     const recent = (kind) => Date.now() - pressedAt[kind] < pressShownMs;
     if (!recent("astop")) {
       document.getElementById("astop-sub").textContent = data.panel.route === "fms" ? "Stop autonomous"
+        : mode && !mode.usesFms ? "Not in normal mode"
         : mode && mode.driverStationsInControl ? "Not while the driver stations are in control"
         : data.panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode";
     }
     if (!recent("estop")) {
       document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"
-        : "Stop the robot";
+        : data.panel.route === "fms" ? "Stop the robot"
+        : unlinked ? "May stop nothing in a match: use the field's E-stop"
+        : dsClosed(data) ? "Stops nothing: the Driver Station is not open"
+        : mode ? "Only the robot this computer drives" : "Only outside a match with the FMS";
     }
     // The first thing that keeps this computer from driving, in the place of the field's name until it is right.
     const checks = (data.ready && data.ready.checks) || [];
     const next = checks.find((check) => check.id === data.ready.next);
-    document.getElementById("field").textContent = (next ? `Next: ${next.title}. ${next.detail}`
+    const outside = mode && !mode.usesFms; // What Galaxia cannot do comes before what this computer still needs.
+    document.getElementById("field").textContent = (outside ? `${mode.title}: Galaxia cannot stop a robot here.${next ? ` Next: ${next.title}` : ""}`
+      : next ? `Next: ${next.title}. ${next.detail}`
       : mode ? `${field.fieldName} · ${mode.title}` : "Field app not found");
     showHealth(field, data.station);
   } catch (error) {
@@ -64,7 +98,7 @@ async function refresh() {
   }
 }
 refresh();
-setInterval(refresh, 1000);
+setInterval(refresh, 500);
 
 // The station's links, beside the stops: from Galaxia in the FMS modes, from the field radio in normal mode.
 function showHealth(field, stationId) {

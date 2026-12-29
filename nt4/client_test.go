@@ -45,6 +45,14 @@ func TestPublishedValueReachesASubscriber(t *testing.T) {
 		t.Fatal("the value never arrived")
 	}
 	assert.Equal(t, 12.5, server.Value("/sys/battery"))
+
+	// A robot ignores a value older than the one it has.
+	now := time.Now()
+	require.NoError(t, battery.SetAt(12.0, now))
+	require.NoError(t, battery.SetAt(11.5, now.Add(-time.Second)))
+	first, second := <-received, <-received
+	assert.Equal(t, 11.5, second.Value)
+	assert.Greater(t, second.TimestampUs, first.TimestampUs)
 }
 
 func TestDialFailsWithoutAServer(t *testing.T) {
@@ -115,4 +123,21 @@ func TestMessagePackReadsWhatNtcoreSends(t *testing.T) {
 		assert.Error(t, err)
 	}
 	assert.Nil(t, DecodeMessagePack([]byte{0xc1}))
+}
+
+func TestRoundTripsAreTakenOnce(t *testing.T) {
+	server := NewTestServer(t)
+	client, err := Dial(context.Background(), server.Address(), "reader")
+	require.NoError(t, err)
+	defer client.Close()
+	client.TakeRoundTrips()
+	require.NoError(t, client.AskTime())
+	var trips []time.Duration
+	require.Eventually(t, func() bool {
+		trips = client.TakeRoundTrips()
+		return len(trips) > 0
+	}, time.Second, time.Millisecond)
+	assert.GreaterOrEqual(t, trips[0], time.Duration(0))
+	assert.Less(t, trips[0], time.Second)
+	assert.Empty(t, client.TakeRoundTrips())
 }

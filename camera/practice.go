@@ -199,9 +199,6 @@ func (practice *PracticeFollower) follow(run practiceRun) {
 		current = nil
 	}
 	if run.running && !matchRuns && current == nil {
-		if len(recorder.tapes) == 0 {
-			return
-		}
 		session, err := recorder.startNow(KindMatch, run.name)
 		if err != nil {
 			return

@@ -144,24 +144,26 @@ off is refused while a match runs or when Galaxia does not say whether one does.
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
 hold is there because a change flashes the radio. The app then runs these steps and shows each one live:
 
-1. **This computer's address.** Set with `netsh`, which needs an administrator: the app asks Windows for that when
+1. **Leave the robot's network** (FMS modes). Takes off the address that [Reach the robot](#reach-the-robot) gave this
+   computer, or that somebody typed. If Windows keeps it, the change stops here, before anything else is touched.
+2. **This computer's address.** Set with `netsh`, which needs an administrator: the app asks Windows for that when
    it starts. Skipped when the address is already right.
-2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
+3. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
    commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
    Ports the field does not use are left alone where somebody put them in a VLAN of their own; see
    [below](#ports-that-are-not-the-fields).
-3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
+4. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
    not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
    [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
    the radio to come back on the other side, up to six minutes. **Do not unplug the radio while this runs.**
-4. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
+5. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
    radio's `/configuration`, so the robot's radio links to it.
-5. **Start Galaxia FMS** (FMS mode).
-6. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
+6. **Start Galaxia FMS** (FMS mode).
+7. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
    and gives out the teams' addresses) and to leave the switch alone: "Configure the Layer 3 switch" sends Cisco
    commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
-7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
-8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
+8. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
+9. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
 
 ### Ports that are not the field's
 
@@ -393,7 +395,7 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Screen.** The app draws your screens as Windows arranges them. Click one; **Identify screens** shows each
   screen's number on it. **Arrange now** starts the Driver Station and Elastic if they are not running (the Driver
   Station often starts Elastic itself, so the app waits a moment first), then puts the Driver Station along the
-  bottom at its own size, the stop panel beside it, and Elastic over the rest. It can do this when it starts, and
+  bottom at its own size, the stops along the right edge, and Elastic over the rest. It can do this when it starts, and
   put a window back when it leaves that screen. The app looks for the FIRST Driver Station
   (`C:\Program Files\FIRST Driver Station\FirstDriverStation.exe`) first and the older FRC Driver Station
   (`C:\Program Files (x86)\FRC Driver Station\DriverStation.exe`) after it, and finds either one running;
@@ -402,12 +404,69 @@ element counted per robot gets a robot question of its own. The device itself is
   the field is in FMS mode, the field app approves it and binds its E-stop and A-stop to your station, and does so
   again when you change station. A press then stops your station through the FMS and latches, as the Driver
   Station's own stop does. When the FMS is not running, E-STOP presses the Driver Station's space bar instead, and
-  A-STOP is off. **The Driver Station's own space bar stays the primary E-stop.**
+  A-STOP is off. **Outside a match with the FMS the keyboard's space bar is the primary E-stop**: the Driver Station hears it from
+  any window while the robot is enabled. In a match with the FMS it ignores its keys, as
+  [WPILib says](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html), and the
+  field's stops and this panel are the ones that work.
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
 - **Reach the robot too.** Puts Galaxia Join on this computer, which gives it its address on the robot's network by itself,
-  once it was let in ([joining.md](joining.md)).
+  once it was let in ([joining.md](joining.md)). While it waits, this stands at the top of the page with the code to compare in large
+  letters. Where the app finds that this computer has no address for the robot, the same button is offered there.
+
+### Arranged for what the field is used for
+
+**Arrange for** follows what Galaxia says the field is used for (programming, driver practice, an event), or stays on what you
+choose. The Driver Station and the stops are in the same places each time; only what is beside them changes.
+
+| Arranged for | Over the Driver Station and the stops |
+|---|---|
+| **Match** | Elastic, and nothing else |
+| **Driver practice** | the strip, and Elastic below it |
+| **Programming** | the strip; below it the code editor (three fifths of the width) and Elastic. With a second screen the editor has that one |
+
+For programming, **Over the Driver Station** says which program stands there in place of Elastic: Tuner X, AdvantageScope, any other
+that is open now (choose it from the list), or nothing. The app remembers it and starts it if it can; one from the Microsoft Store
+other than Tuner X has to be open already. The editor can be left where it is. The app places an editor that is
+open (VS Code with WPILib, VSCodium, Cursor, IntelliJ IDEA) and never starts one. When the field's use changes, windows
+wait for **Arrange now**, since somebody may be typing in one of them. With Galaxia before 1.3.0 it is **Match** until you choose.
+
+**The strip** is one line along the top of the driver station's screen. Windows keeps that line free, so a window that fills the
+screen ends below it. It shows what is known and leaves out the rest:
+
+- the robot: disabled, enabled and how, E-stopped, or what is missing (its radio, its computer, its code), and its battery;
+- the practice clock and the driver, while a practice run is prepared or goes on;
+- the code that runs: its branch, its commit, and whether it was built with changes that were not committed;
+- how long this computer may still reach the robot, with **Ask for more** near its end, where the field can be asked;
+- the field's sensors, on or off, or their number.
+
+On a narrow screen it ends with "and 3 more"; what needs a look is left out last. A press on a part opens Galaxia's page about it, and
+**×** takes the strip away until the next **Arrange now**. The strip only shows: it stops nothing, and the robot's state comes over
+the network a moment late (older than two seconds it says "On, may be enabled"), so look at the Driver Station before going near the robot. It needs WebView2.
+
+### The stops
+
+They stand along the right edge of the screen, out to its last pixel, so that the mouse only has to be pushed to the right. Windows
+keeps their column free and nothing covers them: the Driver Station takes 1280 pixels (at 100 %), and where that leaves no room beside
+it the stops end above it. While the field is in an FMS mode and Galaxia has not linked
+them yet, they say "May stop nothing in a match: use the field's E-stop". A press acts at once, whichever window has the keyboard, and the button then says what became of the
+robot: **"The robot is E-stopped"**, **"The robot is disabled"**, **"STILL ENABLED: press the space bar"**, or that Galaxia does not know. In normal
+mode it knows only while it hears the robot (the [Robot page](robot-data.md)).
+
+The key that E-STOP presses goes to every window that listens, so a space may appear where you were typing.
+
+**In normal mode** Galaxia cannot stop a robot, and the stop panel says so. E-STOP presses the space bar of the Driver Station on this
+computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open or the robot is not enabled. There is no
+A-STOP then. Whoever stops with the space bar can take the stops away for normal mode (**Show the stops in normal mode too**); they
+come back by themselves in the FMS modes.
+
+### Who may use the app's page
+
+The app's page at `http://localhost:8780` answers to its own windows and to a browser on this computer. A page from anywhere else,
+also from another program on this computer, can neither read it nor press anything on it, and cannot show it inside itself.
+
+### Letting this computer change the field
 
 Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
 station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
@@ -419,8 +478,8 @@ where it shows after the first try. Or set a field key on the field app's Setup 
 The top of the page goes through everything between this computer and the robot, in the order it has to work: the
 network cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's
 computer, the robot code, and where the E-stop button goes. The first that is not right says what to do; the ones
-behind it wait. The stop panel shows the same next step under its buttons. On a first start the app asks for the
-station; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
+behind it wait. The stop panel shows the same next step under its buttons (in normal mode after what Galaxia cannot do). The app asks for the
+station the first time the field is in an FMS mode, since normal mode has none; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
 button offers that station.
 
 Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:
@@ -670,6 +729,26 @@ delete. The app makes both accounts (hidden from the sign-in screen, passwords m
 **New passwords** replaces them) and gives them the folder. A device let in to read could write only if it were given
 the write account's password. **Stop sharing** takes the share and the firewall rule away and turns the accounts
 off; the folder and its files stay. It needs the field app running as administrator.
+
+### Reach the robot
+
+In normal mode the robot is at `10.TE.AM.2`, and Galaxia's Robot page, its recordings and the Programming page read it from
+this computer. For that this computer needs an address there too. Press **Reach the robot**, on the Field tab under **This
+computer** or at the top of the Network tab. It says whether the robot answers. **Leave the robot's network** takes the
+address off.
+
+- The address is `10.TE.AM.250`, or 251 to 253 when another computer has it. Do not give those to anything by hand.
+- It works in normal mode, with the team number on the Radio tab, and not while a match runs in Galaxia. In FMS mode the team's
+  network is behind the field radio, and with this address the computer would look for the team's driver station in the wrong place.
+- So it goes by itself: as the first step of a change to an FMS mode, when the field turns out to be in one, when the team number
+  changes, and when this app closes. Nothing puts it back by itself.
+- What the page shows is read from the network adapter, so it is right after a crash or a restart too. Windows forgets the address
+  when the computer restarts.
+- An address on the robot's network that somebody typed is shown as well. Closing the app leaves it, a change to an FMS mode takes it
+  off for good, and in an FMS mode it is listed on the Field tab with **Take it off**.
+- Nobody comes in at that address: Galaxia and this app refuse what arrives there, since a rule that keeps a device out goes by
+  its address on the field network. Use `10.0.100.5`. Galaxia is told by this app, so it knows some seconds after a start.
+- Only this computer's own window has the button. The code is `fieldctl/robotaddress.go`.
 
 ### Who can reach the robot
 

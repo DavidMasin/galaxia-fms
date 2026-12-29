@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/battery"
 	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
@@ -18,13 +19,16 @@ import (
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/notices"
 	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/plc"
+	"github.com/DavidMasin/galaxia-fms/push"
 	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"log"
 	"net"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
@@ -39,6 +43,8 @@ const (
 	arenaLoopPeriodMs        = 10
 	busRingSize              = 5000
 	gamesDir                 = "games"
+	noticesFile              = "notices.json" // Beside the database file.
+	phonesFile               = "phones.json"  // The same. It can hold a key, so nothing else reads or copies it.
 	gamesPollPeriodSec       = 2
 	arenaLoopWarningMs       = 5
 	dsPacketPeriodMs         = 500
@@ -90,11 +96,16 @@ type Arena struct {
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
 	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
+	Batteries             *battery.Keeper     // Which battery is in the robot, and how tired each is; see arena_batteries.go.
+	Notices               *notices.Feed       // What somebody at the field should know now.
+	Phones                *push.Sender        // Tells locked phones of it, once somebody set that up.
 	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
-	AllianceStations      map[string]*AllianceStation
-	Displays              map[string]*Display
-	displayRevision       uint64
-	TeamSigns             *TeamSigns
+	// What the field's radio says of a team's robot, asked of the field app; set before Run.
+	AskRobotRadio    func(team int) (*robotdata.Radio, error)
+	AllianceStations map[string]*AllianceStation
+	Displays         map[string]*Display
+	displayRevision  uint64
+	TeamSigns        *TeamSigns
 	ScoringPanelRegistry
 	ArenaNotifiers
 	arenaAutomation
@@ -154,6 +165,7 @@ type Arena struct {
 	practice                          *practiceRun // What driver practice has loaded; see practice.go.
 	practiceLooked                    time.Time    // When the practice message was last compared with what was sent.
 	practiceSent                      practiceLook
+	drills                            []model.Drill // What LoadSettings and the drills page read; see practice_drill.go.
 	preloadedTeams                    *[6]*model.Team
 	DriverStationUdpSocket            *net.UDPConn
 	Devices                           *device.Manager               // Field devices: registry, bindings, safety.
@@ -271,6 +283,9 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
 	arena.newRobot()
+	arena.newBatteries()
+	arena.Notices = notices.New(filepath.Join(filepath.Dir(arena.Database.Path), noticesFile))
+	arena.Phones = push.New(filepath.Join(filepath.Dir(arena.Database.Path), phonesFile))
 	err = arena.LoadSettings()
 	if err != nil {
 		// Without a game to play there is no arena; do not leave the database locked behind it.
@@ -443,7 +458,7 @@ func (arena *Arena) LoadSettings() error {
 	// like a game that cannot be used, after everything else is set up.
 	storeErr := errors.Join(
 		arena.applyDeviceSettings(), arena.applyLightingDatabase(), arena.applyAutomationDatabase(),
-		arena.Bench.SetDatabase(arena.Database),
+		arena.Bench.SetDatabase(arena.Database), arena.readDrills(),
 	)
 
 	// Reconstruct the playoff tournament in memory.
@@ -1142,7 +1157,10 @@ func (arena *Arena) Run() {
 	arena.Bench.Start(context.Background())
 	arena.Obs.Start()
 	go arena.Robot.Run(context.Background())
+	go arena.Batteries.Run(context.Background())
 	go arena.noteFieldForRobot()
+	go arena.watchRobotLink()
+	go arena.watchRobotCheck()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and

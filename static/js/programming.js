@@ -9,6 +9,7 @@ $(function () {
   let status = null;
   let clockOffset = 0; // The FMS's clock minus this browser's, in milliseconds.
   let editing = null;
+  let typing = false; // Somebody types what they try now.
   let setsUpDevices = false;
   const drawn = {};
 
@@ -109,43 +110,62 @@ $(function () {
         link("/setup/devices/virtual", "make a virtual one"), " to try this page."]);
   };
 
-  const drawStopwatches = function () {
-    boxes("stopwatches", status.stopwatches, function (watch) { return watch.id; },
-      function (watch) { return [watch.name, watch.startText, watch.stopText, watch.longestSec]; },
-      function (element, watch) {
-        element.append(
-          $("<div class='name'>").text(watch.name), line(watch.startText + " → " + watch.stopText),
-          $("<div class='value'>"), $("<dl class='facts'>"), $("<div class='small-line runs'>"),
-          $("<div class='small-line text-warning note'>"),
-          $("<div class='buttons may-change'>").append(
-            button("Drop the last", function () { post("/stopwatches/" + watch.id + "/clear", {last: true}); }),
-            button("Start over", function () { post("/stopwatches/" + watch.id + "/clear", {last: false}); }),
-            button("Change", function () { edit(watch.id); })
-          ),
-          $("<code>").text("/Galaxia/Stopwatch/" + watch.id));
-      }, function (element, watch) {
-        element.toggleClass("on", watch.since !== null);
-        const facts = [["Best", seconds(watch.best)], ["Average", seconds(watch.average)],
-          ["Spread", seconds(watch.spread, 3)], ["Runs", String(watch.count)]];
-        element.find(".facts").empty().append(facts.map(function (fact) {
-          return [$("<dt>").text(fact[0]), $("<dd>").text(fact[1])];
-        }).flat());
-        element.find(".runs").text(watch.runs.length === 0 ? "" : "Newest first: " +
-          watch.runs.slice(0, 8).map(function (run) { return run.seconds.toFixed(2); }).join(", "));
-        element.find(".note").text(watch.note);
-      }, "None yet. A stopwatch measures from one sensor to another, or from the moment the robot is enabled.");
+  const groupRow = function (group, unit) {
+    return $("<tr>").append($("<td>").text(group.words), $("<td class='num'>").text(group.count),
+      $("<td class='num'>").text(ProgrammingShared.value(group.average, unit)),
+      $("<td class='num'>").text(ProgrammingShared.value(group.best, unit)));
+  };
+
+  const drawMeasurements = function () {
+    boxes("measurements", status.measurements, function (one) { return one.id; },
+      function (one) { return [one.name, one.kind, one.lamp, one.windowSec, one.distanceM, one.times, one.startText, one.stopText]; },
+      function (element, one) {
+        const buttons = $("<div class='buttons'>");
+        if (one.kind === "test") {
+          buttons.append(button("", function () {
+            const now = status.measurements.find(function (item) { return item.id === one.id; });
+            post("/measurements/" + one.id + "/test", {on: now.test === null});
+          }).addClass("test may-change"));
+        }
+        buttons.append($("<a class='btn btn-secondary btn-sm'>").attr("href", "/programming/measurements/" + one.id)
+          .text("Results"),
+        button("Drop the last", function () { post("/stopwatches/" + one.id + "/clear", {last: true}); })
+          .addClass("may-change"),
+        button("Change", function () { edit(one.id); }).addClass("may-change"));
+        element.append($("<div class='name'>").text(one.name), line(ProgrammingShared.what(one)),
+          $("<div class='value' role='status'>"), $("<div class='bench-verdict'>"),
+          $("<table class='table table-sm mb-0 bench-groups'>").append($("<thead>").append($("<tr>").append(
+            $("<th>").text("Code and what was tried"), $("<th class='num'>").text("Results"),
+            $("<th class='num'>").text("Average"), $("<th class='num'>").text("Best"))), $("<tbody>")),
+          $("<div class='small-line text-warning note'>"), buttons);
+      }, function (element, one) {
+        element.toggleClass("on", one.since !== null || one.test !== null);
+        ProgrammingShared.verdict(element.find(".bench-verdict"), one.verdict);
+        element.find("table").toggleClass("d-none", one.groups.length === 0)
+          .find("tbody").empty().append(one.groups.slice(0, 3).map(function (group) { return groupRow(group, one.unit); }));
+        element.find(".note").text(one.note);
+        element.find(".test").text(one.test === null ? "Start the test" : "End the test");
+      }, "None yet. Measure the time from when the robot is enabled to a sensor, for example, change the code, and see " +
+        "whether it got faster.");
+    if (!typing) { $("#trying").val(status.trying); }
+    $("#tryingSave").prop("disabled", $("#trying").val().trim() === status.trying);
     drawClocks();
   };
 
   // What runs between two messages of the feed.
   const drawClocks = function () {
     if (status === null) { return; }
-    status.stopwatches.forEach(function (watch) {
-      const known = (drawn.stopwatches || {})[watch.id];
-      if (known) {
-        known.element.find(".value").text(watch.since !== null ? "Running, " + ago(watch.since) :
-          watch.last === null ? "Ready" : seconds(watch.last));
+    status.measurements.forEach(function (one) {
+      const known = (drawn.measurements || {})[one.id];
+      if (!known) { return; }
+      let text = one.last === null ? "Ready" : ProgrammingShared.value(one.last, one.unit, one.lastExact);
+      if (one.test !== null) {
+        const which = (one.test.done + 1) + " of " + (one.test.done + one.test.left);
+        text = one.test.lampOn && one.since !== null ? "Lamp on, " + which + ": " + ago(one.since) : "Get ready, " + which;
+      } else if (one.since !== null) {
+        text = one.kind === "count" ? one.counted + " times in " + ago(one.since) : "Running, " + ago(one.since);
       }
+      known.element.find(".value").text(text);
     });
     status.sensors.forEach(function (sensor) {
       const known = (drawn.sensors || {})[channelKey(sensor)];
@@ -261,13 +281,25 @@ $(function () {
     $("#robotLink").text(robot.on ? "Stop sharing" : "Share with the robot");
     $("#robotText").text(!robot.on ?
       "Share the field's sensors with the robot's program, and let it switch the lights you allow below." :
-      robot.connected ? "The sensors are on the robot's NetworkTables at " + robot.address + "." : robot.problem);
+      robot.connected ? "The sensors are on the robot's NetworkTables at " + robot.address + "." : robot.problem +
+        (robot.address ? " If it is on and the field is in normal mode, press Reach the robot in Galaxia Field on the field " +
+          "computer." : ""));
     const refused = JSON.stringify(robot.refused);
     if (drawn.refused !== refused) {
       drawn.refused = refused;
       $("#robotRefused").empty().append(robot.refused.slice(0, 3).map(function (problem) {
         return line(new Date(problem.time).toLocaleTimeString() + "  Not done for robot code: " + problem.text)
           .addClass("text-warning");
+      }));
+    }
+  };
+
+  const drawMissing = function () {
+    const missing = JSON.stringify(status.robot.missing);
+    if (drawn.missing !== missing) {
+      drawn.missing = missing;
+      $("#robotMissing").empty().append(status.robot.missing.map(function (one) {
+        return line(one.words).addClass("text-warning");
       }));
     }
   };
@@ -320,17 +352,47 @@ $(function () {
     }
   };
 
+  const words = {
+    time: {stop: "Stops when", longest: "Leave out runs longer than (seconds)"},
+    count: {stop: "What to count"},
+    speed: {stop: "Stops when", longest: "Leave out runs longer than (seconds)"},
+    test: {stop: "The sensor that answers", longest: "Wait for the answer at most (seconds)"},
+  };
+  const drawKind = function () {
+    const kind = $("#measureKind").val();
+    $("#measureForm [data-kinds]").each(function () {
+      const used = $(this).attr("data-kinds").split(" ").includes(kind);
+      $(this).toggleClass("d-none", !used).find("input, select").prop("disabled", !used)
+        .not("#measureShow").prop("required", used);
+    });
+    $("#measureStopLabel").text(words[kind].stop);
+    $("#measureLongestLabel").text(words[kind].longest || "");
+  };
+
   const edit = function (id) {
-    const watch = status.stopwatches.find(function (item) { return item.id === id; });
-    editing = watch ? watch.id : "";
-    $("#stopwatchTitle").text(watch ? "Change the stopwatch" : "Add a stopwatch");
-    $("#stopwatchError").addClass("d-none");
-    $("#stopwatchName").val(watch ? watch.name : "");
-    $("#stopwatchLongest").val(watch ? watch.longestSec : 60);
-    fillTriggers($("#stopwatchStart"), watch && Object.assign({text: watch.startText}, watch.start));
-    fillTriggers($("#stopwatchStop"), watch && Object.assign({text: watch.stopText}, watch.stop));
-    $("#stopwatchDelete").toggleClass("d-none", !watch);
-    bootstrap.Modal.getOrCreateInstance("#stopwatchModal").show();
+    const one = status.measurements.find(function (item) { return item.id === id; });
+    const now = Object.assign({kind: "time", name: "", longestSec: 60, windowSec: 30, distanceM: 1, times: 10, pauseSec: 3,
+      show: ""}, one);
+    editing = one ? one.id : "";
+    $("#measureTitle").text(one ? "Change the measurement" : "Add a measurement");
+    $("#measureError").addClass("d-none");
+    $("#measureKind").val(now.kind);
+    $("#measureName").val(now.name);
+    $("#measureLongest").val(now.longestSec);
+    $("#measureWindow").val(now.windowSec);
+    $("#measureDistance").val(now.distanceM);
+    $("#measureTimes").val(now.times);
+    $("#measurePause").val(now.pauseSec);
+    $("#measureShow").val(now.show);
+    $("#measureLamp").empty().append($("<option value=''>Choose</option>"),
+      status.outputs.filter(function (output) { return output.nothingMoves !== false; }).map(function (output) {
+        return $("<option>").val(channelKey(output)).text(nameOf(output));
+      })).val(now.lamp || "");
+    fillTriggers($("#measureStart"), one && one.kind !== "test" && Object.assign({text: one.startText}, one.start));
+    fillTriggers($("#measureStop"), one && Object.assign({text: one.stopText}, one.stop));
+    $("#measureDelete, #measureChanges").toggleClass("d-none", !one);
+    drawKind();
+    bootstrap.Modal.getOrCreateInstance("#measureModal").show();
   };
 
   const trigger = function (select) {
@@ -340,21 +402,40 @@ $(function () {
 
   const closing = function (request) {
     request.then(function () {
-      bootstrap.Modal.getOrCreateInstance("#stopwatchModal").hide();
+      bootstrap.Modal.getOrCreateInstance("#measureModal").hide();
     }).catch(function (error) {
-      $("#stopwatchError").text(error.message).removeClass("d-none");
+      $("#measureError").text(error.message).removeClass("d-none")[0].scrollIntoView();
     });
   };
 
-  $("#stopwatchForm").on("submit", function (event) {
+  $("#measureKind").on("change", drawKind);
+  $("#measureForm").on("submit", function (event) {
     event.preventDefault();
-    closing(send("POST", "/stopwatches", {
-      id: editing, name: $("#stopwatchName").val(), start: trigger($("#stopwatchStart")),
-      stop: trigger($("#stopwatchStop")), longestSec: Number($("#stopwatchLongest").val()),
-    }));
+    const kind = $("#measureKind").val();
+    const def = {id: editing, name: $("#measureName").val(), kind: kind, stop: trigger($("#measureStop")),
+      longestSec: Number($("#measureLongest").val())};
+    if (kind === "test") {
+      Object.assign(def, {lamp: $("#measureLamp").val(), show: $("#measureShow").val(),
+        times: Number($("#measureTimes").val()), pauseSec: Number($("#measurePause").val())});
+    } else {
+      def.start = trigger($("#measureStart"));
+    }
+    if (kind === "count") { def.windowSec = Number($("#measureWindow").val()); }
+    if (kind === "speed") { def.distanceM = Number($("#measureDistance").val()); }
+    closing(send("POST", "/stopwatches", def));
   });
-  $("#stopwatchDelete").on("click", function () { closing(send("DELETE", "/stopwatches/" + editing)); });
-  $("#addStopwatch").on("click", function () { edit(""); });
+  $("#measureDelete").on("click", function () { closing(send("DELETE", "/stopwatches/" + editing)); });
+  $("#addMeasurement").on("click", function () { edit(""); });
+  $("#trying").on("focus", function () { typing = true; }).on("blur", function () {
+    // What was typed and not saved stays, so that a press on Save finds it.
+    typing = $(this).val().trim() !== status.trying;
+  }).on("input", function () {
+    $("#tryingSave").prop("disabled", $(this).val().trim() === status.trying);
+  });
+  $("#tryingForm").on("submit", function (event) {
+    event.preventDefault();
+    send("POST", "/trying", {text: $("#trying").val()}).then(function () { typing = false; }).catch(DevicePages.fail);
+  });
   $("#zero").on("click", function () { post("/zero"); });
   $("#robotLink").on("click", function () { post("/robot", {on: !status.robot.on}); });
 
@@ -362,17 +443,20 @@ $(function () {
   new CheesyWebsocket("/programming/websocket", {
     may: function (event) {
       setsUpDevices = event.data.devices;
-      $("#programming").toggleClass("may-change-it", event.data.change);
+      $("#programming").toggleClass("may-change-it", event.data.change)
+        .toggleClass("sees-results", event.data.results);
     },
     bench: function (event) {
       status = event.data.status;
       clockOffset = Date.parse(event.data.now) - Date.now();
       drawRobot();
+      drawMissing();
       drawSensors();
-      drawStopwatches();
+      drawMeasurements();
       drawOutputs();
       drawAlerts();
       drawExample();
+      $(document).trigger("bench", [status]);
     },
   }, {
     open: function () { $("#feedStatus").addClass("d-none"); },

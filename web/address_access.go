@@ -14,10 +14,10 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net"
 	"net/http"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -128,6 +128,15 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if at, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
+			// The field app also keeps this computer's own addresses on the robot's network closed: a computer that is kept
+			// out by its address on the field's network has another one there.
+			if own, ok := web.access.grant(at.IP.String()); ok && own.Access == AddressBlocked {
+				turnAway(w, r, "Not from here", "Galaxia is not open from the robot's network. Use this computer's address on "+
+					"the field's network")
+				return
+			}
+		}
 		grant, granted := web.access.grant(address)
 		who := ""
 		if granted {
@@ -135,28 +144,33 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 		}
 		// Field devices and the cameras' computer ask all the time, and are listed on their own.
 		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") &&
-			!(r.UserAgent() == cameraUserAgent && slices.Contains(cameraPaths, r.URL.Path)) {
+			!asksForCameras(r) {
 			web.access.note(address, who, r.URL.Path, time.Now())
 		}
 		if granted && grant.Access == AddressBlocked {
-			if strings.HasPrefix(r.URL.Path, "/api/") {
-				writeJsonError(w, http.StatusForbidden, "this computer is not let into Galaxia; ask at the field")
-				return
-			}
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(blockedPage))
+			turnAway(w, r, "Not on this port", "This computer is not let into Galaxia FMS. Ask whoever runs the "+
+				"field to give its port access")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+// turnAway refuses a request in words, for a page or for a program.
+func turnAway(w http.ResponseWriter, r *http.Request, title, why string) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		writeJsonError(w, http.StatusForbidden, why)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	_, _ = fmt.Fprintf(w, blockedPage, title, why)
+}
+
 const blockedPage = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
 	`<title>Galaxia FMS</title></head><body style="font-family:sans-serif;background:#0b0f1e;color:#dfe6ff;` +
-	`display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><h1>Not on this port</h1>` +
-	`<p>The field has not let this computer into Galaxia FMS.<br>Ask whoever runs the field to give its port access.` +
-	`</p></div></body></html>`
+	`display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><h1>%s</h1>` +
+	`<p>%s.</p></div></body></html>`
 
 // addressIdentity is who a request is by its address alone, when the field app gave the address a role.
 func (web *Web) addressIdentity(r *http.Request) *identity {

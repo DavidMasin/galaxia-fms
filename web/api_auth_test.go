@@ -146,11 +146,12 @@ func TestAppIsHeldToItsPermissionsWithOpenPages(t *testing.T) {
 func TestRolesDecideWhatTheAppMayDo(t *testing.T) {
 	web := setupTestWeb(t)
 	addTestUsers(t, web, false)
+	const everybody = "admin mentor programmer driver operator technician scorer referee team read-only"
 	for path, allowed := range map[string]string{
-		"/match_play":                    "admin operator",
-		"/setup/displays":                "admin operator",
-		"/setup/lighting":                "admin technician",
-		"/setup/devices":                 "admin technician",
+		"/match_play":                    "admin mentor operator",
+		"/setup/displays":                "admin mentor operator",
+		"/setup/lighting":                "admin mentor technician",
+		"/setup/devices":                 "admin mentor technician",
 		"/panels/referee":                "admin referee",
 		"/panels/scoring/red_near":       "admin scorer",
 		"/setup/settings":                "admin",
@@ -160,11 +161,11 @@ func TestRolesDecideWhatTheAppMayDo(t *testing.T) {
 		"/api/v1/invites":                "admin",
 		"/api/v1/auth/devices":           "admin",
 		"/setup/db/save":                 "admin",
-		"/api/v1/matches":                "admin operator technician scorer referee team read-only",
-		"/api/v1/auth/sessions":          "admin operator technician scorer referee team read-only",
-		"/api/v1/field-app/health":       "admin technician",
+		"/api/v1/matches":                everybody,
+		"/api/v1/auth/sessions":          everybody,
+		"/api/v1/field-app/health":       "admin mentor technician",
 		"/api/v1/field-app/radio":        "admin",
-		"/api/v1/field-app/plan/{mode}":  "admin operator technician scorer referee team read-only",
+		"/api/v1/field-app/plan/{mode}":  everybody,
 		"/api/v1/field-app/automation":   "admin",
 		"/api/v1/field-app/share":        "",
 		"/api/v1/field-app/setup/config": "",
@@ -442,6 +443,8 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 		// Ends the session of whoever sends it, if there is one.
 		"POST /logout",
 		// A team's phone, without an account, and devices, which send a token of their own.
+		// The address of the page for a new computer, which a wall screen shows to whoever stands there.
+		"GET /api/v1/join",
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
 		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",
 		// The boards fetch their firmware here, and have no login; the files hold no passwords.

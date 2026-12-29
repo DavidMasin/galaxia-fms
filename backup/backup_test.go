@@ -74,6 +74,10 @@ func makeField(t *testing.T) *model.Database {
 		Cells: map[string]map[string]model.LightingLook{"idle": {"strip": {P: "solid", C: []string{"#00ff00"}}}}}))
 
 	require.Nil(t, db.SaveBenchSet(&model.BenchSet{ProfileId: gym.Id, RobotLink: true, RobotOutputs: []string{"goal/lamp"}}))
+	require.Nil(t, db.SaveDrill(&model.Drill{
+		DrillId: "lap", Name: "Lap", Kind: model.DrillCycles, Seconds: 60, Version: 3,
+		Counter: model.DrillInput{Device: "goal", Channel: "count"},
+	}))
 
 	settings, err := db.GetEventSettings()
 	require.Nil(t, err)
@@ -158,6 +162,9 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Equal(t, "paused: true\n", automations.Yaml)
 	bench, _ := db.GetBenchSet(gym.Id)
 	assert.Equal(t, []string{"goal/lamp"}, bench.RobotOutputs)
+	drills, _ := db.GetDrills()
+	require.Len(t, drills, 1)
+	assert.Equal(t, []any{"lap", 3, "goal"}, []any{drills[0].DrillId, drills[0].Version, drills[0].Counter.Device})
 	fixtures, _ := db.GetLightingFixtures(gym.Id)
 	require.Len(t, fixtures, 1)
 	assert.Equal(t, 0.5, fixtures[0].Brightness)
@@ -286,6 +293,29 @@ func stripTimes(contents *Contents) *Contents {
 		}
 	}
 	return contents
+}
+
+// The batteries are not in the database: they go through the file as they are, and an older file has none.
+func TestBatteriesTravel(t *testing.T) {
+	contents, secrets := collect(t, makeField(t), false)
+	assert.Nil(t, contents.Batteries)
+	contents, _ = carry(t, contents, secrets, "")
+	assert.Nil(t, contents.Batteries)
+	batteries := `{"batteries":[{"id":"1","name":"<One>"}]}`
+	contents.Batteries = &batteries
+	contents, _ = carry(t, contents, secrets, filePassword)
+	assert.Equal(t, batteries, *contents.Batteries)
+}
+
+// The journal of the robot's code is not in the database: it goes through the file as it is, and an older file has none.
+func TestCodeJournalTravels(t *testing.T) {
+	contents, secrets := collect(t, makeField(t), false)
+	contents, _ = carry(t, contents, secrets, "")
+	assert.Nil(t, contents.CodeJournal)
+	journal := `{"starts":[{"note":"<fast>"}]}`
+	contents.CodeJournal = &journal
+	contents, _ = carry(t, contents, secrets, filePassword)
+	assert.Equal(t, journal, *contents.CodeJournal)
 }
 
 func TestOnlySomeParts(t *testing.T) {

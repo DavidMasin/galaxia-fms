@@ -1,0 +1,66 @@
+/* The batteries, one battery, and the labels to print. */
+
+.battery-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s2) var(--gx-s3);
+  margin-bottom: var(--gx-s3); }
+.battery-state { padding: var(--gx-s1) var(--gx-s3); border: 1px solid var(--gx-line-2); border-radius: var(--gx-radius-s); }
+.battery-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gx-s3);
+  margin-bottom: var(--gx-s3); }
+.battery-big { margin: 0; font-size: var(--gx-t-big); font-weight: var(--gx-w-title); line-height: 1.15;
+  overflow-wrap: anywhere; }
+.battery-add { flex: 1 1 14rem; max-width: 26rem; }
+
+.battery-row { display: grid; align-items: center; gap: 0 var(--gx-s3); padding: var(--gx-s2) 0;
+  border-top: 1px solid var(--gx-line);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 8.5rem; }
+.battery-row a { font-weight: var(--gx-w-strong); font-size: var(--gx-t-lead); overflow-wrap: anywhere; }
+.battery-row small { display: block; color: var(--gx-muted); overflow-wrap: anywhere; }
+.battery-row.battery-out { opacity: .75; }
+.battery-tired .bi { margin-right: var(--gx-s1); }
+.battery-tired[data-level=good] .bi { color: var(--gx-green); }
+.battery-tired[data-level=tired] .bi { color: var(--gx-amber); }
+.battery-tired[data-level=retire] .bi { color: var(--gx-red); }
+
+.battery-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--gx-s3); }
+.battery-facts > div { padding: var(--gx-s3); background: var(--gx-panel); border: 1px solid var(--gx-line);
+  border-radius: var(--gx-radius); }
+.battery-facts dt { font-weight: var(--gx-w-body); font-size: var(--gx-t-small); color: var(--gx-muted); }
+.battery-facts dd { margin: 0; }
+.battery-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gx-s4);
+  align-items: start; }
+.battery-use { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) 10rem; align-items: center;
+  gap: 0 var(--gx-s3); padding: var(--gx-s2) 0; border-top: 1px solid var(--gx-line); }
+
+.battery-chart { position: relative; }
+.battery-chart svg { display: block; width: 100%; }
+.battery-chart text { fill: var(--gx-muted); font-size: 12px; font-family: var(--gx-font); }
+.battery-chart .grid { stroke: var(--gx-line); }
+.battery-chart .dot { fill: var(--gx-brand); stroke: var(--gx-panel); stroke-width: 2; }
+.battery-chart .hit { fill: transparent; }
+.battery-chart a:focus-visible .dot, .battery-chart a:hover .dot { fill: var(--gx-text); }
+.battery-tip { position: absolute; z-index: 2; pointer-events: none; padding: var(--gx-s1) var(--gx-s2);
+  background: var(--gx-panel-2); border: 1px solid var(--gx-line-2); border-radius: var(--gx-radius-s);
+  font-size: var(--gx-t-small); white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); }
+
+/* A label is black on white wherever it is, as it is on paper. */
+.battery-labels { display: flex; flex-wrap: wrap; gap: var(--gx-s3); }
+.battery-label { display: flex; align-items: center; gap: 12px; width: 300px; padding: 8px; background: #fff; color: #000;
+  border: 1px dashed #888; break-inside: avoid; }
+.battery-label svg { width: 120px; flex: none; }
+.battery-label b { display: block; font-size: 44px; line-height: 1.05; overflow-wrap: anywhere; }
+.battery-label b.long { font-size: 24px; }
+
+@media (max-width: 991.98px) {
+  .battery-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .battery-cards { grid-template-columns: minmax(0, 1fr); }
+  .battery-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .battery-row > * { grid-column: 1; }
+  .battery-row > .battery-none { display: none; }
+  .battery-row > .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .battery-use { grid-template-columns: minmax(0, 1fr); gap: var(--gx-s1); }
+}
+@media print {
+  nav, .battery-screen, #batteryFailed { display: none !important; }
+  body { background: #fff !important; }
+}

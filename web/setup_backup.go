@@ -174,6 +174,12 @@ func (web *Web) collectField(
 	if err != nil {
 		return nil, nil, err
 	}
+	if err = web.collectBatteries(contents, whole); err != nil {
+		return nil, nil, err
+	}
+	if err = web.collectCodeJournal(contents, whole); err != nil {
+		return nil, nil, err
+	}
 	// The field app's own token is made anew by itself.
 	contents.LeftOut.ApiTokens = slices.DeleteFunc(
 		contents.LeftOut.ApiTokens, func(name string) bool { return name == fieldAppTokenName },
@@ -429,6 +435,12 @@ func (restore *fieldRestore) apply(r *http.Request, fieldAppNow *fieldctl.Profil
 		return err
 	}
 	restore.report.Outcome = outcome
+	if err = restore.checkBatteries(); err != nil {
+		return err
+	}
+	if err = restore.checkCodeJournal(); err != nil {
+		return err
+	}
 	if restore.check {
 		return nil
 	}
@@ -447,6 +459,8 @@ func (restore *fieldRestore) apply(r *http.Request, fieldAppNow *fieldctl.Profil
 	if !swapped {
 		return restoreFailure{err}
 	}
+	restore.applyBatteries()
+	restore.applyCodeJournal()
 	// Other devices and other limits than the parts were allowed to move with.
 	web.arena.Devices.StopMotion("a backup of the field was restored")
 	if err != nil {
@@ -551,6 +565,12 @@ func (restore *fieldRestore) describe(fieldAppNow *fieldctl.ProfileBackup, field
 			}
 			return strings.Join(ids, ", ")
 		})
+	}
+	if file.Batteries != nil {
+		add(backup.PartBatteries, "The robot's batteries", describeBatteries)
+	}
+	if file.CodeJournal != nil {
+		add(backup.PartCodeJournal, "Journal of the robot's code", describeCodeJournal)
 	}
 	if file.FieldApp != nil {
 		add(backup.PartFieldApp, "Field app: switch, radio, modes and network", func(contents *backup.Contents) string {

@@ -270,6 +270,11 @@ func TestBadDay(t *testing.T) {
 		ok = ok && well("all of it together", 25*time.Second)
 	}
 
+	// A receiver that starts deletes the pictures there were, and the last stretch can be a short one.
+	assert.Eventually(t, func() bool {
+		kept, _ := filepath.Glob(filepath.Join(folder, "history", "camera-*", "*"))
+		return len(kept) > 5
+	}, 10*time.Second, 50*time.Millisecond)
 	cancel()
 	select {
 	case <-ended:

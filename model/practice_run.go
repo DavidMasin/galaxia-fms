@@ -29,6 +29,50 @@ type PracticeRun struct {
 	MinBattery     float64            `json:"minBattery"`     // Lowest voltage seen; 0 without a reading.
 	LinkLostSec    float64            `json:"linkLostSec"`    // How long a robot was not connected.
 	Marks          []float64          `json:"marks"`          // Seconds since the start, one for each press.
+	// Of a drill only. The last three are worked out from all runs when they are read (drills.Compare), and never stored.
+	Drill    *PracticeDrill    `json:"drill,omitempty"`
+	Result   *PracticeResult   `json:"result,omitempty"`
+	Best     *PracticeResult   `json:"best,omitempty"` // The driver's best before this run.
+	Standing *PracticeStanding `json:"standing,omitempty"`
+}
+
+// PracticeDrill is the drill a run was, as it stood then.
+type PracticeDrill struct {
+	Id       string           `json:"id"`
+	Version  int              `json:"version"`
+	Kind     string           `json:"kind"`
+	Name     string           `json:"name"`
+	Goal     int              `json:"goal"`
+	Finished bool             `json:"finished"` // Played to its end, so that it has a result.
+	Targets  []PracticeTarget `json:"targets"`  // The ones that were reached, in order.
+}
+
+// PracticeTarget is a target that was lit and reached.
+type PracticeTarget struct {
+	Name    string  `json:"name"`
+	Lit     float64 `json:"lit"`     // Seconds since the start.
+	Seconds float64 `json:"seconds"` // From then until the robot was there.
+}
+
+// PracticeResult is what a drill came to.
+type PracticeResult struct {
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit,omitempty"`   // cycles or seconds.
+	Better string  `json:"better,omitempty"` // more or less.
+	Text   string  `json:"text"`
+	RunId  int     `json:"runId,omitempty"` // The run it is from, where that is another one.
+}
+
+// PracticeStanding is how a result compares with the driver's own before it, in words.
+type PracticeStanding struct {
+	Best  bool   `json:"best"`
+	Words string `json:"words"`
+}
+
+// Nameless returns the run without the driver's name and the note, in which people write names too.
+func (run PracticeRun) Nameless() PracticeRun {
+	run.Driver, run.Note = "", ""
+	return run
 }
 
 // CreatePracticeRun stores a run, and drops the oldest ones once there are too many.
@@ -56,7 +100,9 @@ func (database *Database) GetPracticeRunById(id int) (*PracticeRun, error) {
 }
 
 func (database *Database) UpdatePracticeRun(run *PracticeRun) error {
-	return database.practiceRunTable.update(run)
+	stored := *run
+	stored.Result, stored.Best, stored.Standing = nil, nil, nil
+	return database.practiceRunTable.update(&stored)
 }
 
 func (database *Database) DeletePracticeRun(id int) error {

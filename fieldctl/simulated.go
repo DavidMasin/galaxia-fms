@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"maps"
 	"net"
 	"slices"
@@ -56,6 +57,9 @@ type SimulatedHardware struct {
 	fault string
 	// Ports that somebody put in a VLAN by hand, on the switch's own page.
 	otherVlans map[int]int
+	// For the tests of robotaddress.go: the addresses another computer has, and that none can be taken off.
+	addressTaken   map[string]bool
+	keepsAddresses bool
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -137,7 +141,40 @@ func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip s
 	return nil
 }
 
+func (sim *SimulatedHardware) TakeRobotAddress(adapter, ip string) error {
+	time.Sleep(sim.wait(4 * time.Second)) // Windows makes sure that nobody else has it.
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.addressTaken[ip] {
+		return join.ErrTaken
+	}
+	sim.addresses = append(sim.addresses, ip+"/24")
+	return nil
+}
+
+func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string, _ bool) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.keepsAddresses {
+		return errors.New("the pretend computer keeps it")
+	}
+	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return strings.HasPrefix(address, ip+"/") })
+	return nil
+}
+
+func (sim *SimulatedHardware) RobotAnswers(ctx context.Context, own, address string) bool {
+	return sim.Answers(ctx, address)
+}
+
+func (sim *SimulatedHardware) RobotAddressLost(adapter, ip string) bool {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	return sim.addressTaken[ip]
+}
+
 func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
+
+func (sim *SimulatedHardware) OpenJoinFirewall(ctx context.Context) error { return nil }
 
 func (sim *SimulatedHardware) Forwarding() bool { return false }
 
@@ -298,6 +335,11 @@ func (sim *SimulatedHardware) OpenFirewall(ctx context.Context) error {
 }
 
 func (sim *SimulatedHardware) Answers(ctx context.Context, address string) bool {
+	if host, _, _ := net.SplitHostPort(address); host == robotAddress(sim.Profile.RobotRadio.TeamNumber, 2) {
+		sim.mutex.Lock()
+		defer sim.mutex.Unlock()
+		return sim.robotLinked()
+	}
 	return true
 }
 
@@ -441,7 +483,11 @@ func (sim *SimulatedHardware) robotLinked() bool {
 func simulatedLink(ssid, key string, linked bool) *RadioLinkState {
 	const salt = "simulatedsalt"
 	sum := sha256.Sum256([]byte(key + salt))
-	return &RadioLinkState{Ssid: ssid, IsLinked: linked, HashedWpaKey: hex.EncodeToString(sum[:]), WpaKeySalt: salt}
+	link := &RadioLinkState{Ssid: ssid, IsLinked: linked, HashedWpaKey: hex.EncodeToString(sum[:]), WpaKeySalt: salt}
+	if linked {
+		link.SignalNoiseRatio, link.RxRateMbps, link.TxRateMbps, link.BandwidthUsedMbps = 38, 516.2, 412.9, 1.8
+	}
+	return link
 }
 
 func (radio *simulatedRadio) ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error {

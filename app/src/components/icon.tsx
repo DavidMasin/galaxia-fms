@@ -16,6 +16,7 @@ const names = {
   cross: ['xmark.circle.fill', 'cancel'],
   close: ['xmark', 'close'],
   warning: ['exclamationmark.triangle.fill', 'warning'],
+  bell: ['bell', 'notifications'],
   info: ['info.circle', 'info'],
   chevron: ['chevron.right', 'chevron_right'],
   plus: ['plus', 'add'],

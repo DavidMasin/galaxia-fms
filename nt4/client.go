@@ -11,13 +11,20 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
 	syncInterval = 2 * time.Second
 	readTimeout  = 3 * syncInterval
-	writeTimeout = 2 * time.Second
+	// More than this nobody took; then nobody asks for them.
+	mostRoundTrips = 200
+	writeTimeout   = 2 * time.Second
+
+	mostMessageBytes = 32 << 20
+	// The clocks of two computers drift apart by far less than this between two comparisons.
+	clockJumpUs = 500_000
 )
 
 // Wire codes of the value types. Types without a code of their own (json, msgpack, struct and protobuf types)
@@ -51,6 +58,7 @@ type Client struct {
 	announced   []func(Topic)
 	nextUid     int
 	heardAt     time.Time
+	roundTrips  []time.Duration // Not taken yet.
 	err         error
 	done        chan struct{}
 	closeOnce   sync.Once
@@ -92,6 +100,8 @@ func Dial(ctx context.Context, address string, name string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A robot's largest values are pictures and logs of a few megabytes. Nothing larger is held in memory for it.
+	conn.SetReadLimit(mostMessageBytes)
 	client := &Client{conn: conn, topics: map[int64]topic{}, synced: make(chan struct{}), done: make(chan struct{}),
 		bestRttUs: -1}
 	go client.read()
@@ -137,8 +147,11 @@ func (client *Client) fail(err error) {
 	})
 }
 
+// clockShiftUs is how far the tests have moved this computer's clock.
+var clockShiftUs atomic.Int64
+
 func nowUs() int64 {
-	return time.Now().UnixMicro()
+	return time.Now().UnixMicro() + clockShiftUs.Load()
 }
 
 // ServerTimeUs is the server's clock now, in microseconds.
@@ -160,6 +173,16 @@ func (client *Client) HeardAt() time.Time {
 	client.lock.Lock()
 	defer client.lock.Unlock()
 	return client.heardAt
+}
+
+// TakeRoundTrips gives how long the server took to answer each question for its time since the last call: to it, through
+// its program, and back.
+func (client *Client) TakeRoundTrips() []time.Duration {
+	client.lock.Lock()
+	defer client.lock.Unlock()
+	taken := client.roundTrips
+	client.roundTrips = nil
+	return taken
 }
 
 // AskTime asks the server for its time out of turn. The answer shows that it is still there; see HeardAt.
@@ -278,10 +301,22 @@ func (client *Client) handleValue(frame any) {
 		sentUs, _ := fields[3].(int64)
 		now := nowUs()
 		rtt := now - sentUs
+		if rtt < 0 || rtt > readTimeout.Microseconds() {
+			// This computer's clock was set between the question and the answer: the next answer tells.
+			return
+		}
+		offset := timestampUs + rtt/2 - now
 		client.lock.Lock()
-		if client.bestRttUs < 0 || rtt <= client.bestRttUs {
+		if len(client.roundTrips) < mostRoundTrips && rtt >= 0 {
+			client.roundTrips = append(client.roundTrips, time.Duration(rtt)*time.Microsecond)
+		}
+		// The answer that came back fastest compares the clocks best. But when this computer's clock is set anew, as
+		// Windows does once it has found the time, every older comparison is wrong by that much, and no faster answer
+		// would ever put it right.
+		jumped := client.bestRttUs >= 0 && max(offset-client.offsetUs, client.offsetUs-offset) > clockJumpUs+rtt
+		if client.bestRttUs < 0 || rtt <= client.bestRttUs || jumped {
 			client.bestRttUs = rtt
-			client.offsetUs = timestampUs + rtt/2 - now
+			client.offsetUs = offset
 		}
 		client.lock.Unlock()
 		client.syncedOnce.Do(func() { close(client.synced) })
@@ -372,6 +407,9 @@ type Publisher struct {
 	client *Client
 	uid    int64
 	kind   int64
+
+	mu   sync.Mutex
+	last int64 // The time of the last value, in microseconds of the server.
 }
 
 // Publish announces that this client will send values of a topic. kind is the NetworkTables type name, such as
@@ -395,5 +433,15 @@ func (client *Client) Publish(name string, kind string) (*Publisher, error) {
 
 // Set sends a new value, stamped with the server's time now.
 func (publisher *Publisher) Set(value any) error {
-	return publisher.client.sendValue(publisher.uid, publisher.client.ServerTimeUs(), publisher.kind, value)
+	return publisher.SetAt(value, time.Now())
+}
+
+// SetAt is Set for something that happened a moment ago, by this computer's clock. It never goes back behind the value
+// sent before: NetworkTables would throw the new one away.
+func (publisher *Publisher) SetAt(value any, at time.Time) error {
+	ago := max(time.Since(at), 0)
+	publisher.mu.Lock()
+	defer publisher.mu.Unlock()
+	publisher.last = max(publisher.client.ServerTimeUs()-ago.Microseconds(), publisher.last+1)
+	return publisher.client.sendValue(publisher.uid, publisher.last, publisher.kind, value)
 }

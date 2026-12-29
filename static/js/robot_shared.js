@@ -101,6 +101,17 @@ const RobotShared = (function () {
     return steps;
   };
 
+  // Whole minutes or hours between two times of the day, in seconds since 1970.
+  const clockSteps = function (from, to, most) {
+    const step = [60, 300, 600, 1800, 3600, 7200, 14400, 28800].find((one) => (to - from) / one <= most) || 86400;
+    const offset = new Date(to * 1000).getTimezoneOffset() * 60;
+    const steps = [];
+    for (let at = Math.ceil((from - offset) / step) * step + offset; at <= to; at += step) {
+      steps.push(at);
+    }
+    return steps;
+  };
+
   // A value at a moment: it holds from the time it was set until the next one.
   const valueAt = function (series, at) {
     let low = 0;
@@ -117,7 +128,7 @@ const RobotShared = (function () {
   };
 
   // chart makes one graph. draw takes {series: [{color, label, unit, kind, times, values}], from, to, limits, bands,
-  // moments}. onHover is told the time under the pointer, or null, so that graphs above each other show the same moment;
+  // moments, clock, exactClock}, the last two to write times that are of the day. onHover is told the time under the pointer, or null, so that graphs above each other show the same moment;
   // onChoose is told the stretch that was dragged over.
   const chart = function (name, onHover, onChoose) {
     const height = 156;
@@ -197,9 +208,9 @@ const RobotShared = (function () {
         add("line", {class: "grid", x1: edge.left, x2: width - edge.right, y1: y(step), y2: y(step)});
         add("text", {x: edge.left - 6, y: y(step) + 4, "text-anchor": "end"}, flags ? (step ? "On" : "Off") : number(step));
       });
-      roundSteps(data.from, data.to, Math.max(Math.floor(width / 110), 2)).forEach(function (step) {
+      (data.clock ? clockSteps : roundSteps)(data.from, data.to, Math.max(Math.floor(width / 110), 2)).forEach(function (step) {
         add("text", {x: x(step), y: height - 5, "text-anchor": step >= data.to ? "end" : "middle"},
-          data.live && step === 0 ? "now" : number(step) + " s");
+          data.clock ? data.clock(step) : data.live && step === 0 ? "now" : number(step) + " s");
       });
       (data.limits || []).filter((limit) => limit > low && limit < high).forEach(function (limit) {
         add("line", {class: "limit", x1: edge.left, x2: width - edge.right, y1: y(limit), y2: y(limit)});
@@ -241,7 +252,8 @@ const RobotShared = (function () {
         return;
       }
       image.append(svg("line", {class: "cross", x1: x(at), x2: x(at), y1: edge.top, y2: height - edge.bottom}));
-      tip.empty().append(make("div", "text-secondary", number(Math.round(at * 100) / 100) + " s"));
+      tip.empty().append(make("div", "text-secondary", data.clock ? data.exactClock(at) :
+        number(Math.round(at * 100) / 100) + " s"));
       data.series.forEach((series) => tip.append(make("div").append(
         make("span", "robot-key").css("background", series.color),
         document.createTextNode((series.label ? series.label + ": " : "") + shown(valueAt(series, at), series.unit)))));

@@ -34,7 +34,12 @@ type UserSession struct {
 	// Made by the app, whose token goes in a header, rather than by a browser, whose token is a cookie.
 	App bool
 	// The app's sign-in this browser session was opened from, or zero. It ends with it.
-	Parent     int
+	Parent int
+	// Good for nothing but hearing the notices over a connection that stays open, for the part of the app that listens on a
+	// locked phone. Its Parent is the app's own sign-in.
+	NoticesOnly bool
+	// What Apple's push service knows the phone by, while the person wants notices there and the field can send them.
+	PushToken  string
 	LastSeenAt time.Time
 	Address    string // Where it was last used from.
 }
@@ -110,6 +115,10 @@ func (database *Database) GetAllUserSessions() ([]UserSession, error) {
 		}
 	}
 	return valid, nil
+}
+
+func (database *Database) GetUserSessionById(id int) (*UserSession, error) {
+	return database.userSessionTable.getById(id)
 }
 
 func (database *Database) UpdateUserSession(session *UserSession) error {

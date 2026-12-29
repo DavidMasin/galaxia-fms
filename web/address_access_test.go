@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/stretchr/testify/assert"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,4 +84,25 @@ func TestAccessSetIsToldAfterAStart(t *testing.T) {
 	assert.False(t, accessSet())
 	assert.Equal(t, 200, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1", `[]`, nil).Code)
 	assert.True(t, accessSet())
+}
+
+// The field app closes its computer's addresses on the robot's network, where a computer that is kept out has another
+// address than the one the field knows. Signing in there does not help either.
+func TestNoWayInAtAClosedAddress(t *testing.T) {
+	web := setupTestWeb(t)
+	assert.Equal(t, 200, web.requestFrom("PUT", "/setup/field/access", "127.0.0.1",
+		`[{"address":"10.59.87.250","access":"blocked"},{"address":"10.0.100.5","access":"scorer"}]`, nil).Code)
+	ask := func(at, from, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.RemoteAddr, r.Host = from+":51000", at+":8080"
+		recorder := httptest.NewRecorder()
+		web.newHandler().ServeHTTP(recorder, r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey,
+			&net.TCPAddr{IP: net.ParseIP(at), Port: 8080})))
+		return recorder
+	}
+	assert.Equal(t, 200, ask("10.0.100.5", "10.59.87.40", "/").Code)
+	assert.Equal(t, 403, ask("10.59.87.250", "10.59.87.40", "/").Code)
+	assert.Contains(t, ask("10.59.87.250", "10.59.87.40", "/").Body.String(), "robot's network")
+	assert.Equal(t, 403, ask("10.59.87.250", "10.59.87.40", "/api/rankings").Code)
+	assert.Equal(t, 200, ask("127.0.0.1", "127.0.0.1", "/").Code)
 }

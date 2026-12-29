@@ -10,6 +10,7 @@ type Permission string
 const (
 	PermView       Permission = "view"        // Every page and API read that shows the event.
 	PermRunMatches Permission = "run_matches" // Load, start, commit and discard matches; timeouts.
+	PermPractice   Permission = "practice"    // Prepare, start and end runs of driver practice; part of running matches.
 	PermStop       Permission = "stop"        // Stop any robot.
 	PermStopOwn    Permission = "stop_own"    // Stop the robot of the account's own team.
 	PermScore      Permission = "score"       // The scoring panels.
@@ -41,6 +42,7 @@ type PermissionInfo struct {
 var Permissions = []PermissionInfo{
 	{PermView, "Watch matches, scores and teams"},
 	{PermRunMatches, "Run matches"},
+	{PermPractice, "Run driver practice"},
 	{PermStop, "Stop robots"},
 	{PermStopOwn, "Stop their own robot"},
 	{PermScore, "Score matches"},
@@ -68,6 +70,9 @@ func (permission Permission) Asked() bool {
 	return !slices.Contains([]Permission{PermShare, PermInternet, PermNetwork, PermQueueOwn}, permission)
 }
 
+// MayPractise are the permissions of which one is enough to run driver practice.
+var MayPractise = []Permission{PermRunMatches, PermPractice}
+
 // RoleInfo describes a role to people, with the permissions that come with it.
 type RoleInfo struct {
 	Id          Role         `json:"id"`
@@ -79,9 +84,27 @@ type RoleInfo struct {
 var roleInfos = []RoleInfo{
 	{RoleAdmin, "Admin", "Everything, including accounts and settings.", allPermissions()},
 	{
+		RoleMentor, "Mentor", "Runs the evening: lets computers in to the robot, and runs practice, matches and devices.",
+		[]Permission{
+			PermView, PermRunMatches, PermPractice, PermStop, PermQueue, PermQueueOwn, PermDisplays, PermDevices,
+			PermLighting, PermFieldMode, PermNetwork, PermRobot, PermRobotCode, PermLetIn, PermInternet, PermShare,
+		},
+	},
+	{
+		RoleProgrammer, "Programmer", "Puts code on the robot, tries field devices with it, and runs driver practice.",
+		[]Permission{
+			PermView, PermPractice, PermStop, PermQueueOwn, PermNetwork, PermRobot, PermRobotCode,
+			PermInternet, PermShare,
+		},
+	},
+	{
+		RoleDriver, "Driver", "Runs driver practice, and sees the robot's data and recordings.",
+		[]Permission{PermView, PermPractice, PermStop, PermQueueOwn, PermRobot, PermInternet},
+	},
+	{
 		RoleOperator, "Field operator", "Runs matches, the practice queue and the displays.",
 		[]Permission{
-			PermView, PermRunMatches, PermStop, PermQueue, PermQueueOwn, PermDisplays, PermNetwork, PermInternet,
+			PermView, PermRunMatches, PermPractice, PermStop, PermQueue, PermQueueOwn, PermDisplays, PermNetwork, PermInternet,
 		},
 	},
 	{

@@ -75,6 +75,24 @@ func (real *RealHardware) SetAccessFirewall(ctx context.Context, on bool) error 
 	return nil
 }
 
+// OpenJoinFirewall lets the field's network come to the door of the page for new computers and ask for its name
+// (joinname.go).
+func (real *RealHardware) OpenJoinFirewall(ctx context.Context) error {
+	for _, rule := range []struct{ name, protocol, ports string }{
+		{"Galaxia FMS (join.local, TCP)", "TCP", "80,443"},
+		{"Galaxia FMS (join.local, UDP)", "UDP", "5353"},
+	} {
+		_, _ = runQuiet(ctx, "netsh", "advfirewall", "firewall", "delete", "rule", "name="+rule.name)
+		output, err := runQuiet(ctx, "netsh", "advfirewall", "firewall", "add", "rule", "name="+rule.name, "dir=in",
+			"action=allow", "protocol="+rule.protocol, "localport="+rule.ports, "remoteip=localsubnet", "profile=any",
+			"program="+ownProgram())
+		if err != nil {
+			return fmt.Errorf("netsh: %s (%v)", output, err)
+		}
+	}
+	return nil
+}
+
 func ownProgram() string {
 	path, err := os.Executable()
 	if err != nil {

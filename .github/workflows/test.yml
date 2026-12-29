@@ -50,13 +50,14 @@ jobs:
         # The real programs, each on a computer of its own, with sign-ins, let-in driver stations and a guard. It
         # needs root for the same reason, and takes about a minute and a half.
         run: |
-          go build -o "$RUNNER_TEMP/programs/" . ./cmd/galaxia-{field,ds,guard,camera,stream} ./tools/rehearsal
+          go build -o "$RUNNER_TEMP/programs/" . ./cmd/galaxia-{field,ds,guard,camera,stream,join} ./tools/rehearsal
           sudo "$RUNNER_TEMP/programs/rehearsal" -network -programs "$RUNNER_TEMP/programs"
+          sudo "$RUNNER_TEMP/programs/rehearsal" -team -programs "$RUNNER_TEMP/programs"
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/*_test.js
       - name: Check that the programs' own pages load
-        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
+        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js cmd/galaxia-field/joinpage/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
 
   race:
     name: Race detector
@@ -91,6 +92,8 @@ jobs:
         run: |
           packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./cmd/galaxia-sign ./desktop ./dsctl ./fieldctl ./secrets ./update"
           go vet -composites=false -hostport=false -structtag=false $packages
+          # Says what of the windows, keys and clicks this machine's desktop could try.
+          go test -count=1 -v -run "Dock|SpaceBar|FirstClick" ./dsctl ./cmd/galaxia-ds
           go test $packages
       - name: Start the camera program, end it by force, put a newer one on
         shell: pwsh
@@ -100,6 +103,30 @@ jobs:
           go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
           Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
           ./field-devices/camera/test_start.ps1 $folder
+
+  join-unix:
+    name: Galaxia Join on a real ${{ matrix.system }}
+    # It gives the machine addresses and puts a service on it, on a machine that is thrown away.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: Mac, machine: macos-latest}
+          - {system: Linux, machine: ubuntu-latest}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Bring this computer to a robot
+        run: |
+          go vet ./join ./cmd/galaxia-join
+          go build ./cmd/galaxia-field ./cmd/galaxia-join # Before root does, so that the cache stays readable.
+          sudo env "PATH=$PATH" "HOME=$HOME" GALAXIA_JOIN_TEST=1 go test -v ./join ./cmd/galaxia-join
 
   guard-windows:
     name: The guard and Galaxia Join on Windows
@@ -136,6 +163,12 @@ jobs:
         env:
           GALAXIA_JOIN_TEST: "1"
         run: go vet ./join ./cmd/galaxia-join && go test -v ./join ./cmd/galaxia-join
+      - name: Reach the robot from the field computer
+        if: always()
+        shell: bash
+        env:
+          GALAXIA_JOIN_TEST: "1"
+        run: go test -v -run OnThisComputer ./fieldctl
 
   installer:
     name: Install, update and go back on Windows
@@ -373,3 +406,25 @@ jobs:
           go-version-file: go.mod
       - name: Try the native half against a running Galaxia
         run: app/modules/field-link/test/run.sh
+      - name: Try the part that listens for notices
+        run: app/local-push/test/run.sh
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # It is in no build before Apple allowed it, so nothing else would show that it stopped fitting into the app.
+      - name: Build that part as it is put into the app
+        shell: bash
+        working-directory: app
+        env:
+          GALAXIA_PUSH: apple,local
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform ios --no-install
+          xcodebuild -project ios/GalaxiaFMS.xcodeproj -target GalaxiaNotices -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/ios/build" build | tail -40
+          part=ios/build/Release-iphoneos/GalaxiaNotices.appex
+          test "$(plutil -extract NSExtension.NSExtensionPrincipalClass raw "$part/Info.plist")" = GalaxiaNotices.NoticesProvider
+          test -x "$part/GalaxiaNotices"

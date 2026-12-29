@@ -9,6 +9,7 @@
     "scheme": "galaxia",
     "platforms": [
       "ios",
+      "android",
       "web"
     ],
     "icon": "./assets/icons/icon.png",
@@ -34,6 +35,20 @@
         "tinted": "./assets/icons/icon-tinted.png"
       }
     },
+    "android": {
+      "package": "com.frcbom.galaxiafms",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icons/android-front.png",
+        "monochromeImage": "./assets/icons/android-one-colour.png",
+        "backgroundColor": "#0b1013"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
     "web": {
       "bundler": "metro",
       "output": "single"
@@ -43,6 +58,7 @@
       "expo-secure-store",
       "expo-sharing",
       "./plugins/with-no-url-cache",
+      "./plugins/with-android-field",
       [
         "expo-camera",
         {
@@ -54,9 +70,18 @@
       [
         "expo-font",
         {
-          "fonts": [
-            "./assets/fonts/Rubik.ttf"
-          ]
+          "ios": {
+            "fonts": ["./assets/fonts/Rubik.ttf"]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Rubik",
+                "path": "./assets/fonts/Rubik.ttf",
+                "fontDefinitions": [{ "weight": 600 }]
+              }
+            ]
+          }
         }
       ],
       [
@@ -70,12 +95,30 @@
             "image": "./assets/icons/mark-on-dark.png"
           }
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
+      "push": {
+        "apple": false,
+        "local": false
+      },
       "eas": {
         "projectId": "d53d3dab-3726-478f-a185-aa12769827b2"
       }

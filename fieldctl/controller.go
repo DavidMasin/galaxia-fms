@@ -84,6 +84,8 @@ type FieldState struct {
 	Problems []Problem `json:"problems,omitempty"`
 	// The team whose robot the field radio serves in a mode for one team (normal mode).
 	Team int `json:"team,omitempty"`
+	// This computer's own address on the robot's network; see robotaddress.go.
+	RobotAddress *RobotAddressView `json:"robotAddress,omitempty"`
 }
 
 type ModeView struct {
@@ -163,6 +165,8 @@ type Controller struct {
 	held              bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
+	// What the field radio said last of the robots' links; see linkquality.go.
+	robotLinks RobotLinks
 	// What takes a while to find out about what is wrong; see problems.go.
 	problems problemWatch
 	// How that went over the whole event; see health.go.
@@ -191,6 +195,10 @@ type Controller struct {
 	stations driverStations
 	// The computers that come to work on the robot; see joining.go.
 	joins joins
+	// This computer's own address on the robot's network; see robotaddress.go.
+	robotAddress robotAddressState
+	// The name and the door of the page they start at; see joinname.go.
+	shortName shortName
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -212,6 +220,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.health = NewHealth(profile.healthPath(), time.Now())
 	controller.Access = newAccess(controller)
 	controller.guards.probe = guard.Probe
+	controller.shortName.port, controller.shortName.secure = 80, 443
 	if simulated {
 		// The simulated field's addresses may be somebody's real ones.
 		controller.guards.probe = func(context.Context, []string) []guard.Answer { return nil }
@@ -298,6 +307,8 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
 	go controller.watchRobotComputers(ctx)
+	go controller.watchRobotAddress(ctx)
+	go controller.runShortName(ctx)
 	if controller.Simulated {
 		go controller.simulateLaptop(ctx)
 	}
@@ -446,6 +457,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	controller.trackCameras(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
+	controller.robotLinks = robotLinksOf(radioStatus, time.Now())
 	controller.mutex.Unlock()
 	controller.update(func(state *FieldState) {
 		state.FieldName = profile.FieldName
@@ -813,6 +825,7 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			change.State = "done"
 		}
 	})
+	controller.showRobotAddress()
 	controller.lookAgain()
 }
 

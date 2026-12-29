@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { FieldError } from '@/api/client';
 import { useAgain } from '@/lib/use-again';
-import { explain, type Trouble } from '@/store/find';
+import { explain, findAgain, type Trouble } from '@/store/find';
 import { isOpen, useOnline, useSession } from '@/store/session';
 import { t } from '@/strings';
 import { space, useColors } from '@/theme';
@@ -12,7 +12,7 @@ import { Button, Txt } from './ui';
 
 // Says at the foot of every screen that the field does not answer, so that nobody takes old values for new ones.
 export function ConnectionBanner() {
-  const { field, otherField, addField, chooseField } = useSession();
+  const { field, otherField, addField, chooseField, moveField } = useSession();
   const { online, everOnline } = useOnline();
   // The first connection takes a moment, which is nothing to report.
   const [waited, setWaited] = useState(false);
@@ -27,14 +27,24 @@ export function ConnectionBanner() {
   // A break is mostly over before the reason is known, so it is looked for only when it lasts.
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const lasting = !online && waited && field !== null && otherField === null;
+  const looking = !online && waited && field !== null;
+  const stillLooking = useRef(looking);
   useAgain(async () => {
     setTrouble(await explain(new FieldError(0, t.errors.noAnswer), field!.host, field!.cert));
   }, 5000, lasting);
+  // The field's computer may have got another address. Then the phone goes on there, still signed in.
+  useAgain(async () => {
+    const host = await findAgain(field!);
+    if (host !== null && stillLooking.current) {
+      moveField(host);
+    }
+  }, 5000, looking);
   useEffect(() => {
+    stillLooking.current = looking;
     if (!lasting) {
       setTrouble(null);
     }
-  }, [lasting]);
+  }, [lasting, looking]);
   if (online || !waited || field === null) {
     return null;
   }

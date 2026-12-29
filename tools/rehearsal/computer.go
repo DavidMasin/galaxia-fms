@@ -127,6 +127,10 @@ func (n *wiring) add(name string, last byte, addresses ...string) (*computer, er
 	if err := n.namespace(inside); err != nil {
 		return nil, err
 	}
+	// A new namespace can take over "pass traffic between networks" from the machine it is made on (a runner with
+	// Docker has it on). No computer of the field passes traffic, and the field app refuses to reach the robot on one
+	// that does, so each starts with it off.
+	_ = exec.Command("ip", "netns", "exec", inside, "sysctl", "-q", "-w", "net.ipv4.ip_forward=0").Run()
 	lines := []string{
 		"link add " + inside + " type veth peer name eth0 address " + c.mac + " netns " + inside,
 		"link set " + inside + " netns " + switchName,

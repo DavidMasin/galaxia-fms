@@ -26,6 +26,8 @@ const (
 	Path        = "/api/join/hello"
 	PagePath    = "/join"
 	ProgramPath = "/join/galaxia-join.exe"
+	// GetPath has the program for a Mac or Linux, by what uname -s and uname -m say there, such as Darwin-arm64.
+	GetPath = "/join/get/"
 	// PageAddress is the program's own page, for this computer alone.
 	PageAddress = "127.0.0.1:8775"
 )
@@ -82,6 +84,12 @@ type Hello struct {
 	Again bool `json:"again,omitempty"`
 	// The key of the driver station app on this computer, or "": the two are let in as one (fieldctl/joining.go).
 	Station string `json:"station,omitempty"`
+	// The end of its time that its page showed to somebody; see Ending.
+	EndSeen *time.Time `json:"endSeen,omitempty"`
+	// The end past which somebody at the computer asks to stay.
+	More *time.Time `json:"more,omitempty"`
+	// A person at the computer takes the program off: the field forgets it.
+	Leaving bool `json:"leaving,omitempty"`
 }
 
 // Answer is what the field says to it.
@@ -102,6 +110,11 @@ type Answer struct {
 	List string `json:"list,omitempty"`
 	// When it ends by itself, or nil.
 	Until *time.Time `json:"until,omitempty"`
+	// Only shortly before that end, and after it while the robot may be driving.
+	Ending *Ending `json:"ending,omitempty"`
+	// While it waits: since when, and who can say yes, in words for whoever sits at the computer.
+	Since *time.Time `json:"since,omitempty"`
+	Asked string     `json:"asked,omitempty"`
 }
 
 const (

@@ -38,7 +38,11 @@ type Options struct {
 	Bus      *bus.Bus
 	// Robot is asked from any goroutine.
 	Robot Robot
-	Now   func() time.Time
+	// Program says which program is on the robot now, and which recording of the robot goes on. May be nil.
+	Program func() Program
+	// Mark puts a moment into the robot's recording, with how far off it may be. May be nil.
+	Mark func(text, source string, at time.Time, exact time.Duration)
+	Now  func() time.Time
 }
 
 // Bench is the setup of the active field profile at work.
@@ -66,8 +70,18 @@ type Bench struct {
 	official bool // A match of a tournament is loaded or played: robots are left alone.
 	stop     string
 	link     link
-	ran      []any // Runs to tell the bus of, once mu is released.
+	started  time.Time // When the program on the robot was first seen.
 	problems []Problem
+
+	// What is to be stored and told once mu is released; settle does it.
+	ran     []any
+	done    []model.BenchResult
+	marks   []markNote
+	pending chan struct{}
+
+	settleMu  sync.Mutex // Taken before storeMu and mu.
+	marksFrom time.Time  // The minute that marksIn counts the marks of. Guarded by settleMu.
+	marksIn   int
 }
 
 type hand struct {
@@ -94,7 +108,7 @@ func New(options Options) *Bench {
 	b := &Bench{
 		options: options, devices: options.Devices, now: options.Now, db: options.Database,
 		sensors: map[device.ChannelRef]*sensor{}, watches: map[string]*watch{}, hands: map[device.ChannelRef]hand{},
-		asks: map[device.ChannelRef]*ask{},
+		asks: map[device.ChannelRef]*ask{}, pending: make(chan struct{}, 1),
 	}
 	if b.now == nil {
 		b.now = time.Now
@@ -109,7 +123,7 @@ func New(options Options) *Bench {
 
 // Start listens to the devices and keeps the robot link, until the context ends.
 func (b *Bench) Start(ctx context.Context) {
-	events := b.options.Bus.Subscribe([]string{"device", "robot"}, eventBuffer)
+	events := b.options.Bus.Subscribe([]string{"device", "robot", "motion.stopped", "outputs.off"}, eventBuffer)
 	go func() {
 		defer events.Close()
 		for {
@@ -118,22 +132,13 @@ func (b *Bench) Start(ctx context.Context) {
 				return
 			case event := <-events.C:
 				b.handle(event)
-				b.publishRuns()
+				b.settle()
+			case <-b.pending:
+				b.settle()
 			}
 		}
 	}()
 	go b.runLink(ctx)
-}
-
-// publishRuns tells the bus of the runs that ended: bench.run.
-func (b *Bench) publishRuns() {
-	b.mu.Lock()
-	ran := b.ran
-	b.ran = nil
-	b.mu.Unlock()
-	for _, run := range ran {
-		b.options.Bus.Publish("bench.run", run)
-	}
 }
 
 // SetDatabase takes a database into use, and with it the setup of the active field profile.
@@ -155,10 +160,22 @@ func (b *Bench) reload() error {
 	if err != nil {
 		return fmt.Errorf("the setup of the Programming page could not be read: %w", err)
 	}
+	results, err := b.db.GetBenchResults(profile)
+	if err != nil {
+		return fmt.Errorf("the results of the Programming page could not be read: %w", err)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.profile = profile
 	b.use(*set)
+	for _, watch := range b.watches {
+		watch.results = nil
+	}
+	for _, result := range results {
+		if watch := b.watches[result.Measurement]; watch != nil {
+			watch.results = append(watch.results, result)
+		}
+	}
 	return nil
 }
 
@@ -167,11 +184,16 @@ func (b *Bench) use(set model.BenchSet) {
 	watches := make(map[string]*watch, len(set.Stopwatches))
 	for _, def := range set.Stopwatches {
 		old := b.watches[def.Id]
-		if old == nil || old.def.Start != def.Start || old.def.Stop != def.Stop {
+		if old == nil || !measuresSame(old.def, def) {
 			old = &watch{}
 		}
 		old.def = def
 		watches[def.Id] = old
+	}
+	for id, old := range b.watches {
+		if watches[id] != old {
+			b.endTest(old, "")
+		}
 	}
 	b.set, b.watches = set, watches
 	for ref, asked := range b.asks {
@@ -289,11 +311,16 @@ func (b *Bench) Switch(ref device.ChannelRef, command *device.Command) error {
 	if b.inMatch {
 		return fmt.Errorf("not while a match is running")
 	}
-	if err = b.devices.KeepOutput(ref, command); err != nil {
+	b.watched = b.now()
+	return b.show(ref, channel, command)
+}
+
+// show keeps an output at a command. The caller holds mu, and has asked output() about it.
+func (b *Bench) show(ref device.ChannelRef, channel *device.Channel, command *device.Command) error {
+	if err := b.devices.KeepOutput(ref, command); err != nil {
 		return err
 	}
 	if channel.Type != device.TypeSound {
-		b.watched = b.now()
 		b.hands[ref] = hand{command: command.Clone(), until: b.now().Add(HandTime)}
 	}
 	return nil
@@ -344,8 +371,10 @@ func (b *Bench) onOutputTick(snapshot *device.Snapshot) {
 		}
 	}
 	for _, watch := range b.watches {
-		watch.expire(now)
+		b.expire(watch, now)
+		b.tickTest(watch, now, left)
 	}
+	b.wakeSettle()
 }
 
 // Watched says that somebody who may switch outputs has the page or the app open. What they switched on goes off by
@@ -394,10 +423,14 @@ func (b *Bench) MoveDevice(from, to string, channels map[string]string) error {
 			}
 		}
 		for j := range set.Stopwatches {
-			for _, trigger := range []*model.BenchTrigger{&set.Stopwatches[j].Start, &set.Stopwatches[j].Stop} {
+			watch := &set.Stopwatches[j]
+			for _, trigger := range []*model.BenchTrigger{&watch.Start, &watch.Stop} {
 				if trigger.Device == from {
 					trigger.Device, trigger.Channel = to, moved(trigger.Channel)
 				}
+			}
+			if id, channel, _ := strings.Cut(watch.Lamp, "/"); id == from {
+				watch.Lamp = to + "/" + moved(channel)
 			}
 		}
 		if err = b.db.SaveBenchSet(set); err != nil {
@@ -429,6 +462,9 @@ func (b *Bench) ChannelsOf(deviceID string) ([]string, error) {
 		for _, watch := range set.Stopwatches {
 			add(watch.Start.Device, watch.Start.Channel)
 			add(watch.Stop.Device, watch.Stop.Channel)
+			if id, channel, isTest := strings.Cut(watch.Lamp, "/"); isTest {
+				add(id, channel)
+			}
 		}
 	}
 	sort.Strings(channels)

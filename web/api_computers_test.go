@@ -73,12 +73,24 @@ func TestLettingAComputerIn(t *testing.T) {
 	waiting := do(admin, "GET", all, "", 200)["waiting"].([]any)[0].(map[string]any)
 	assert.Equal(t, "Bob's laptop", waiting["name"])
 	assert.Equal(t, true, waiting["mayLetIn"])
+	for code, count := range map[string]int{waiting["code"].(string): 1, "AAAA-AAAA": 0} {
+		recorder := web.request("GET", all+"?code="+code, "", admin)
+		require.Equal(t, 200, recorder.Code)
+		description.check(t, "GET", all, recorder)
+		var found struct {
+			Waiting []any
+			More    int
+		}
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &found))
+		assert.Len(t, found.Waiting, count)
+		assert.Equal(t, 1-count, found.More)
+	}
 	yes := fmt.Sprintf(`{"letIn":true,"code":%q,"wants":["robot"],"ends":"tonight"}`, waiting["code"])
 
-	// Nobody else: not by their role, not without a sign-in, not with a program's token, not by an address, and no team
+	// Nobody but admins and mentors: not by their role, not without a sign-in, not with a program's token, not by an address, and no team
 	// account even when it was given.
 	for _, role := range model.Roles {
-		if role != model.RoleAdmin {
+		if role != model.RoleAdmin && role != model.RoleMentor {
 			who := signedIn(personOf(role))
 			do(who, "GET", all, "", 403)
 			do(who, "POST", one, yes, 403)
@@ -127,6 +139,13 @@ func TestLettingAComputerIn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, fmt.Sprint(entries), "Bob's laptop: let in to robot until")
 	assert.Contains(t, fmt.Sprint(entries), "Bob's laptop: taken off the robot")
+
+	// Where a new computer starts is for everybody, and names nobody.
+	recorder = web.request("GET", "/api/v1/join", "", nil)
+	require.Equal(t, 200, recorder.Code, recorder.Body.String())
+	description.check(t, "GET", "/api/v1/join", recorder)
+	assert.Contains(t, recorder.Body.String(), "http://10.0.100.5:8770/join")
+	assert.NotContains(t, recorder.Body.String(), "Bob")
 
 	fieldAppUrl = "http://127.0.0.1:1"
 	do(crew, "GET", all, "", 502)

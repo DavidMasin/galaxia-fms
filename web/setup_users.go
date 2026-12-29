@@ -40,6 +40,7 @@ type usersPage struct {
 	Invites       []apiInvite
 	Log           []model.AuditEntry
 	Field         *model.FieldInfo
+	OwnLaptops    []model.OwnLaptopsChoice
 	AuthEnabled   bool
 	SharedAs      string // What the database's folder is shared as on the network, or "".
 	CanSetUp      bool   // There is no account yet, so the page only makes the first one.
@@ -69,7 +70,7 @@ func (web *Web) usersGetHandler(w http.ResponseWriter, r *http.Request) {
 
 func (web *Web) renderUsers(w http.ResponseWriter, r *http.Request, page usersPage, status int) {
 	page.EventSettings = web.arena.EventSettings
-	page.Field = web.fieldInfo()
+	page.Field, page.OwnLaptops = web.fieldInfo(), model.OwnLaptopsChoices
 	page.Roles, page.Permissions = model.RoleInfos(), model.Permissions
 	page.AuthEnabled = web.authEnabled()
 	page.Me = web.requestIdentity(r)
@@ -416,8 +417,18 @@ func (web *Web) fieldAccessPostHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PostFormValue("name")
 	signIn, openReading := r.PostFormValue("sign_in") == "on", r.PostFormValue("open_reading") == "on"
-	err := web.changeField(&name, &signIn, &openReading)
-	web.audit(r, "field.change", fmt.Sprintf("%s, login needed %t, watching open %t", name, signIn, openReading), err)
+	ownLaptops := model.OwnLaptops(r.PostFormValue("own_laptops"))
+	err := ownLaptops.Check()
+	if err == nil {
+		err = web.changeField(&name, &signIn, &openReading)
+	}
+	if err == nil {
+		info := web.fieldInfo()
+		info.OwnLaptops = ownLaptops
+		err = web.arena.Database.UpdateFieldInfo(info)
+	}
+	web.audit(r, "field.change", fmt.Sprintf("%s, login needed %t, watching open %t, own laptops: %s", name, signIn, openReading,
+		ownLaptops.Name()), err)
 	if err != nil {
 		web.usersError(w, r, err)
 		return

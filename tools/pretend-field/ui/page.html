@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pretend field</title>
+<link rel="stylesheet" href="/tokens.css">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--t-body)/1.5 var(--font); }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+header > div, main { max-width: 68rem; margin: 0 auto; padding: 12px 20px; }
+header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+h1 { font-size: var(--t-title); font-weight: var(--w-title); margin: 0; }
+h2 { font-size: var(--t-lead); font-weight: var(--w-title); margin: 28px 0 8px; }
+p { margin: 0 0 12px; max-width: 46rem; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); }
+.push { margin-left: auto; }
+.tag { border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 10px; font-size: var(--t-small); white-space: nowrap; }
+.tag.good { color: var(--green); border-color: currentColor; } .tag.warn { color: var(--amber); border-color: currentColor; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card.isOn { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.name { font: 500 var(--t-body) var(--mono); overflow-wrap: anywhere; }
+.value { font-size: var(--t-lead); font-weight: var(--w-strong); overflow-wrap: anywhere; }
+.swatch { width: 100%; height: 14px; border-radius: 7px; border: 1px solid var(--line-2); }
+button, input, select { font: inherit; color: var(--text); background: var(--panel-2); min-height: 38px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-s); padding: 6px 12px; }
+button { cursor: pointer; } button:hover { border-color: var(--brand); }
+button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+button.main:hover { background: var(--brand-fill-hover); }
+button.quiet { background: none; border-color: transparent; color: var(--muted); padding: 6px 8px; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+input[type=number] { width: 7rem; } input[type=text] { min-width: 0; flex: 1 1 9rem; }
+form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+label { display: grid; gap: 2px; font-size: var(--t-small); color: var(--muted); } label > * { font-size: var(--t-body); }
+#problem { color: var(--red); min-height: 1.5em; margin: 8px 0 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Pretend field</h1>
+  <span class="tag" id="link" role="status"></span>
+  <button type="button" id="silent" class="push"></button>
+  <button type="button" id="stop"></button>
+</div></header>
+<main>
+<p class="muted">Nothing here is real. This stands in for the practice field, for robot code in the simulator on this computer.</p>
+<p id="help" hidden></p>
+<p id="problem" role="alert"></p>
+
+<h2>Sensors</h2>
+<p class="muted small" id="noSensors">None yet. The sensors that your code reads appear here by themselves.</p>
+<div class="grid" id="sensors"></div>
+<p class="small" id="unknown" hidden></p>
+
+<h2>Lamps, displays and sounds</h2>
+<p class="muted small" id="noLamps">What your code asks for appears here. On the real field somebody allows each one first, on the Programming page.</p>
+<div class="grid" id="lamps"></div>
+
+<h2>Marks and stopwatches</h2>
+<p class="muted small" id="noMarks">Field.mark("shot") in your code shows here.</p>
+<div class="row" id="marks"></div>
+<div class="grid" id="stopwatches" style="margin-top:12px"></div>
+
+<h2>Add</h2>
+<form id="addSensor">
+  <label>Sensor<input type="text" id="sensorName" placeholder="goal/beam" required></label>
+  <label>Kind<select id="sensorKind"></select></label>
+  <button>Add sensor</button>
+</form>
+<form id="addStopwatch" style="margin-top:12px">
+  <label>Stopwatch<input type="text" id="watchName" placeholder="line-to-goal" required></label>
+  <label>From<select id="watchStart" required></select></label>
+  <label>To<select id="watchStop" required></select></label>
+  <button>Add stopwatch</button>
+</form>
+
+<h2>Which code this is</h2>
+<p class="small" id="code"></p>
+<p class="muted small">Sensors and stopwatches are kept in <span id="file" class="name"></span></p>
+</main>
+<script src="/page.js"></script>
+</body>
+</html>

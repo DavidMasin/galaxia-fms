@@ -15,7 +15,10 @@ import { space } from '@/theme';
 const most = 4; // Charts on one screen of a phone.
 const listed = 60;
 
-export interface Charts { series: RobotSeries[]; from: number; to: number; end: number }
+// second are the same values of the recording this one is compared with, and marks the moments somebody marked.
+export interface Charts {
+  series: RobotSeries[]; from: number; to: number; end: number; second?: { series: RobotSeries[]; end: number }; marks?: number[];
+}
 
 export function RobotValues({ path, id, everyMs, loadCharts, chartQuery }: {
   // Where the values are, and the same for the series of some of them.
@@ -39,9 +42,16 @@ export function RobotValues({ path, id, everyMs, loadCharts, chartQuery }: {
       {picked.length > 0 && (
         <View style={{ gap: space.m }} testID="values.charts">
           {charts.error !== null && <Notice text={charts.error} />}
-          {charts.data?.series.map((series) => (
-            <ValueChart key={series.name} series={series} from={charts.data!.from} to={charts.data!.to} end={charts.data!.end} testID={`values.chart.${series.name}`} />
-          ))}
+          {charts.data?.series.map((series) => {
+            const { from, to, end, second, marks } = charts.data!;
+            const other = second?.series.find(({ name }) => name === series.name);
+            return (
+              <ValueChart
+                key={series.name} series={series} from={from} to={to} end={end} marks={marks} testID={`values.chart.${series.name}`}
+                second={other && { series: other, end: second!.end }}
+              />
+            );
+          })}
         </View>
       )}
       <Field

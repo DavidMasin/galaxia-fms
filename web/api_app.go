@@ -95,7 +95,8 @@ func readAppRequest(w http.ResponseWriter, r *http.Request, target any) bool {
 // tells: what the app wants done, it asks for in a request, which has an answer.
 func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 	// While the arena's lock is still held.
-	letsIn := web.mayGive(r, web.requestIdentity(r))
+	letsIn, phone := web.mayGive(r, web.requestIdentity(r)), web.phoneOf(r)
+	practice := web.practiceNotifier(r)
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		log.Printf("The app's websocket could not be opened: %v", err)
@@ -119,14 +120,15 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 		web.arena.RealtimeScoreNotifier,
 		web.arena.ScorePostedNotifier,
 		web.arena.ScoringStatusNotifier,
-		web.arena.PracticeNotifier,
+		practice,
 	)
 	deviceEvents := web.arena.Bus.Subscribe([]string{"device.fault", "device.fault_cleared"}, 64)
 	defer deviceEvents.Close()
 	go web.sendDeviceFaults(ws, deviceEvents)
+	done := make(chan struct{})
+	defer close(done)
+	go web.sendNotices(ws, r, done)
 	if letsIn {
-		done := make(chan struct{})
-		defer close(done)
 		go web.sendWaitingComputers(ws, done)
 	}
 
@@ -139,6 +141,7 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if messageType == "ping" {
+			web.phones.open(phone)
 			// The app measures with it whether the field still hears it.
 			if ws.Write("pong", nil) != nil {
 				return

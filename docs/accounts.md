@@ -25,6 +25,9 @@ beside its program, put a token in the field app's Setup instead.
   code, and choose their own username and password. An invite makes as many accounts as you say, for as long as you say.
   **For an evening**, one of the buttons above the form fills it in for volunteers, a team or visitors: their accounts
   then stop by themselves at 5:00, and nobody has to remember to remove them.
+- **A whole team at once**: write the names, one on each line, and press **Make the sheet**. Each person gets a card with a QR
+  code of their own, to print or to scan from the screen. The codes are shown only this once; one that got lost is withdrawn
+  under Open invites and made again. Admins and mentors are invited alone, since a sheet goes round.
 - **They ask**: in the app somebody can ask for an account. It can do nothing until an admin lets it in.
 - **By hand**: with a username and a first password.
 
@@ -35,6 +38,9 @@ beside its program, put a token in the field app's Setup instead.
 | Role | Can |
 |------|-----|
 | Admin | Everything, including accounts and settings |
+| Mentor | Run an evening of the team: practice and matches, devices, lights, displays and the field's mode; the robot and its code; let computers in to it; stop robots |
+| Programmer | Work on the robot's code: the robot, its code, the field's sensors; run driver practice; stop robots |
+| Driver | Run driver practice; watch the robot; stop robots |
 | Field operator | Run matches, the practice queue and the displays; stop robots |
 | Field technician | Devices, lights and the field's mode; stop robots |
 | Scorer | Score matches and correct results; stop robots |
@@ -42,12 +48,23 @@ beside its program, put a token in the field app's Setup instead.
 | Team | Join the practice queue; stop and reach its own robot |
 | Viewer | Watch |
 
+The first three below an admin are for the people of one's own team. A button above the forms on Setup → Accounts fills each in.
+A programmer uses the lamps and sensors on the Programming page, and cannot move a part of the field. A mentor cannot make
+accounts or change settings, since whoever makes accounts could make themselves an admin.
+
 An admin can add single permissions to one account, or take single ones of its role away, on Setup → Who can reach what
 ([access.md](access.md)). `model/permission.go` is the list that decides. The internet, the shared folder and the field's
 computers are decided for each device instead.
 
-**Let computers in to the robot** is an admin's only, until you tick it for somebody. A team's account cannot have it. See
-[A new computer to the robot](joining.md).
+**Let computers in to the robot** is an admin's and a mentor's, until you tick it for somebody else. A team's account cannot
+have it. See [A new computer to the robot](joining.md). How long a programmer's own laptop is remembered is chosen under
+Setup → Accounts, This field: every evening asks again, unless you choose longer.
+
+## When an account ends
+
+A quarter of an hour before, a line on top of Galaxia's pages says so, to that person and to whoever manages the accounts, who
+gives one more hour with one press. An account that ends stays in the list. A laptop that was let in as that person's own
+then has a quarter of an hour left, with [a warning of its own](access.md#when-a-computers-time-ends).
 
 A phone on Wi-Fi is never the only emergency stop: keep a wired button or the driver stations' own stop at hand.
 

@@ -1,0 +1,105 @@
+name: Android app
+
+# Builds the Android app and walks its first screens on an emulator against a simulated field (app/android-test/). The app
+# is in the run's artifacts. It runs when something changes that is only Android's, and by hand for anything else.
+on:
+  pull_request:
+    paths:
+      - app/android-test/**
+      - app/modules/field-link/android/**
+      - app/plugins/with-android-field.js
+      - .github/workflows/android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/cache/restore@v6
+        id: gradle
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('app/package-lock.json', 'app/modules/field-link/android/build.gradle') }}
+          restore-keys: android-gradle-
+      - name: Make room, as the build and an emulator need more than there is
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+      - name: Build the app for phones and for the emulator
+        # A key is only there in this repository's own runs, and only once somebody has put it there.
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          GALAXIA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GALAXIA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GALAXIA_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/galaxia.keystore"
+            export GALAXIA_KEYSTORE="$RUNNER_TEMP/galaxia.keystore"
+          fi
+          app/android-test/build_app.sh build armeabi-v7a,arm64-v8a,x86_64
+      - uses: actions/cache/save@v6
+        if: steps.gradle.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: galaxia-android
+          path: build/galaxia-android.apk
+          retention-days: 30
+
+  walk:
+    name: Try the app
+    # Apart from the build, so that this can be run again without building again.
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the simulated field's programs
+        run: go build -o build/ . ./cmd/galaxia-field ./app/e2e/seed
+      - uses: actions/download-artifact@v8
+        with:
+          name: galaxia-android
+          path: build
+      - name: Let the emulator use the computer's own help
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Walk the first screens
+        run: app/android-test/emulator.sh build results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-test-results
+          path: results
+          retention-days: 14

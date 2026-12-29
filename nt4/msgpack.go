@@ -84,6 +84,19 @@ func appendValue(b []byte, value any) ([]byte, error) {
 // decodeValue reads one value from the front of data and returns what is left. Integers come back as int64,
 // both float sizes as float64, arrays as []any and maps as map[string]any.
 func decodeValue(data []byte) (any, []byte, error) {
+	return decodeNested(data, 0)
+}
+
+// mostNested is how deep lists and maps may be within each other. NetworkTables itself has lists of plain values only.
+const mostNested = 32
+
+var errTooDeep = errors.New("nt4: MessagePack data is nested too deep")
+
+func decodeNested(data []byte, depth int) (any, []byte, error) {
+	// Each level is a call within a call, and a sender chooses how many there are with a byte for each.
+	if depth > mostNested {
+		return nil, nil, errTooDeep
+	}
 	if len(data) == 0 {
 		return nil, nil, errShortMessage
 	}
@@ -123,7 +136,7 @@ func decodeValue(data []byte) (any, []byte, error) {
 	array := func(n int) (any, []byte, error) {
 		items := make([]any, 0, min(n, 1024))
 		for range n {
-			item, left, err := decodeValue(rest)
+			item, left, err := decodeNested(rest, depth+1)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -134,11 +147,11 @@ func decodeValue(data []byte) (any, []byte, error) {
 	object := func(n int) (any, []byte, error) {
 		fields := map[string]any{}
 		for range n {
-			key, left, err := decodeValue(rest)
+			key, left, err := decodeNested(rest, depth+1)
 			if err != nil {
 				return nil, nil, err
 			}
-			value, left, err := decodeValue(left)
+			value, left, err := decodeNested(left, depth+1)
 			if err != nil {
 				return nil, nil, err
 			}

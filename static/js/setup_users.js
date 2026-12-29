@@ -15,15 +15,19 @@ $(function () {
       $(this).text($("#" + $(this).data("for") + " option:selected").attr("title"));
     });
   };
-  $(".role-select").on("change", describe);
+  $(".role-select, #teamRole").on("change", describe);
   describe();
 
-  // An invite for one evening: it only fills the form in, so it can be changed before it is made.
+  // They only fill the form in, so it can be changed before an invite or an account is made.
+  $(".role-preset").on("click", function () {
+    $("#newRole").val($(this).data("role")).trigger("change");
+    $("#newUsername").trigger("focus");
+  });
   $(".invite-preset").on("click", function () {
     $("#inviteRole").val($(this).data("role")).trigger("change");
     $("#inviteUses").val($(this).data("people"));
     $("#inviteHours").val("24");
-    $("#inviteEnds").val("tonight");
+    $("#inviteEnds").val($(this).data("ends") ?? "tonight");
     if ($(this).data("role") === "team") {
       $("#inviteTeam").trigger("focus");
     } else {

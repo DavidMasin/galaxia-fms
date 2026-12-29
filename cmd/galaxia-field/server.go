@@ -52,7 +52,7 @@ type server struct {
 	updater    *update.Updater
 	others     update.Others // The driver station apps that ask this one.
 	fmsVersion atomic.Pointer[string]
-	join       joinProgram
+	join       joinPrograms
 }
 
 func (s *server) fms() *fieldctl.Fms {
@@ -100,6 +100,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
 	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/robot-link", s.local(s.robotLinkHandler))
 	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))
@@ -112,6 +113,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("POST /api/robot-address", s.local(s.robotAddressHandler))
 	mux.HandleFunc("GET /api/robot-access", s.local(s.robotAccessHandler))
 	mux.HandleFunc("POST /api/robot-access", s.local(s.robotAccessHandler))
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
@@ -180,12 +182,19 @@ func (s *server) hear(handler http.Handler) http.Handler {
 	})
 }
 
-// addressRules keeps out the computers the network map keeps out of this app.
+// addressRules keeps out the computers the network map keeps out of this app, and whoever comes in from the robot's network,
+// where a computer has another address than the one it is kept out by.
 func (s *server) addressRules(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		if !isLocal(r) && s.controller.FieldAppAccess(host) == "blocked" {
 			writeError(w, http.StatusForbidden, "the field has not let this computer into the field app")
+			return
+		}
+		if at, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && !at.IP.IsLoopback() &&
+			s.controller.IsRobotDoor(at.IP.String()) {
+			writeError(w, http.StatusForbidden, "the field app is not open from the robot's network; use this computer's "+
+				"address on the field's network")
 			return
 		}
 		handler.ServeHTTP(w, r)
@@ -262,7 +271,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
-		s.controller.Access.Close()
+		s.controller.Close()
 		quit(0)
 	}()
 }

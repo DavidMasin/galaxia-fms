@@ -1,6 +1,6 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { router, useIsFocused } from 'expo-router';
+import { type Href, router, useIsFocused, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
@@ -11,9 +11,13 @@ import { parseAddress, usualAddress } from '@/lib/address';
 import { useAgain } from '@/lib/use-again';
 import { ago } from '@/lib/words';
 import { explain, type FieldNearby, lookAround, type Trouble } from '@/store/find';
-import { askField, type FoundField, useSession } from '@/store/session';
+import { askField, type FoundField, useOnline, useSession } from '@/store/session';
+import { demoSaved } from '@/lib/demo';
 import { enterField } from '@/lib/enter-field';
+import type { SavedField } from '@/store/storage';
+import { sortNearby } from '@/lib/again-at';
 import { t } from '@/strings';
+import { demoWords, firstWords } from '@/strings/app-first';
 import { space } from '@/theme';
 import { fieldColor } from '@/theme/field-colors';
 
@@ -24,10 +28,13 @@ const lookOftenForMs = 90000;
 
 const failureOf = (failure: unknown): Trouble => ({ text: messageOf(failure), settings: false, waiting: false });
 
-const go = (signedIn: boolean) => (signedIn ? enterField() : router.push('/login'));
+const go = (signedIn: boolean, field: SavedField) => (signedIn ? enterField(field) : router.push('/login'));
 
 export default function Fields() {
-  const { fields, addField, chooseField, forgetField, live, field } = useSession();
+  const { fields, addField, chooseField, forgetField, field, demo, startDemo, leaveDemo } = useSession();
+  const { online } = useOnline();
+  // A screen of its own that needs no field. The app does not have it yet everywhere this screen is.
+  const hasStopwatch = (useNavigation().getState()?.routeNames as string[] | undefined)?.includes('stopwatch') ?? false;
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -36,11 +43,14 @@ export default function Fields() {
   const mounted = useRef(true);
 
   const look = useCallback(async () => {
+    if (demo) {
+      return; // The demo asks nobody anything, not even who is there.
+    }
     const now = await lookAround();
     if (mounted.current) {
       setAround(now);
     }
-  }, []);
+  }, [demo]);
   useEffect(() => {
     mounted.current = true;
     look();
@@ -63,9 +73,9 @@ export default function Fields() {
   useAgain(look, everyMs, focused);
 
   const open = async (host: string, info: FoundField) => {
+    const before = fields.find((known) => known.id === info.id);
     const added = await addField(host, info);
-    const inside = await chooseField(added);
-    go(inside);
+    await go(await chooseField(added), { ...added, role: before?.role });
   };
   const connect = async () => {
     const host = parseAddress(address);
@@ -84,8 +94,27 @@ export default function Fields() {
       setBusy(false);
     }
   };
-  const isNew = ({ host, info }: FieldNearby) => !fields.some((known) => known.id === info.id && known.host === host);
-  const found = (around?.found ?? []).filter(isNew);
+  if (demo) {
+    return (
+      <Screen id="fields">
+        <Notice tone="warn" title={demoWords.insideTitle} text={demoWords.inside} testID="fields.insideDemo">
+          <Button title={demoWords.leaveIt} kind="primary" onPress={leaveDemo} testID="fields.leaveDemo" />
+        </Notice>
+      </Screen>
+    );
+  }
+  const { here, others: found } = sortNearby<FieldNearby>(fields, around?.found ?? []);
+  // A known field is opened where it answers now, which can be another address than the last time. The one that is connected
+  // stays where it is, also when it is seen at a second address.
+  const isConnected = (known: SavedField) => known.id === field?.id && online;
+  const addressOf = (known: SavedField) => (isConnected(known) ? known.host : here.get(known.id) ?? known.host);
+  const openKnown = async (known: SavedField) => {
+    const next = { ...known, host: addressOf(known) };
+    await go(await chooseField(next), next);
+  };
+  const stateOf = (known: SavedField) => (
+    isConnected(known) ? t.connect.now : here.has(known.id) ? firstWords.here : ago(new Date(known.usedAt).toISOString())
+  );
 
   return (
     <Screen id="fields">
@@ -102,8 +131,8 @@ export default function Fields() {
               <Row
                 key={known.id} testID={`field.${known.id}`} title={known.name} icon="field"
                 iconColor={fields.length > 1 ? fieldColor(known.color) : undefined}
-                detail={`${known.host}, ${known.id === field?.id && live !== null ? t.connect.now : ago(new Date(known.usedAt).toISOString())}`}
-                onPress={async () => go(await chooseField(known))}
+                detail={`${addressOf(known)}, ${stateOf(known)}`}
+                onPress={() => openKnown(known).catch((failure) => setTrouble(failureOf(failure)))}
                 right={<Button small title={t.remove} label={t.connect.removeLabel(known.name)} onPress={() => forgetField(known)} />}
               />
             ))}
@@ -133,6 +162,24 @@ export default function Fields() {
         {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>
+      {/* Only a press leads into the demo, never a connection that failed, and nobody is offered it while a field is there. */}
+      {!online && (
+        <Section title={demoWords.section} note={demoWords.offerNote}>
+          <Button
+            title={demoWords.offer} testID="fields.demo"
+            onPress={() => {
+              startDemo();
+              enterField(demoSaved);
+            }}
+          />
+        </Section>
+      )}
+      {!online && hasStopwatch && (
+        <Section note={firstWords.stopwatchNote}>
+          <Button title={firstWords.stopwatch} icon="timer" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
+        </Section>
+      )}
+      {/* Last: it comes and goes by itself, and must not move what somebody is about to press. */}
       {around !== null && around.trouble !== null && trouble === null
         ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
         : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}

@@ -2,9 +2,13 @@
 // where each change is saved as it is made; an undo is the same press again.
 
 $(function () {
-  let view = null;      // The last answer.
+  // Somebody who may let computers in, and not manage accounts, has only that part of the page.
+  const everything = $("#accessPage").data("everything");
+  let view = everything ? null : {}; // The last answer.
+  let soughtCode = ""; // The code of one of many that wait.
   let computers = null; // Those that work on the robot, or null for somebody who may not let them in.
   const ends = {};      // Until when, as chosen for each computer that waits.
+  const owners = {};    // Whose own it is, as chosen for each.
   let roles = {};       // The roles and permissions there are.
   let open = null;      // What the panel shows: {person: id} or {device: mac}.
   let saving = false;
@@ -79,6 +83,8 @@ $(function () {
     return line(person.name, details.filter(Boolean).join(" · "), cells, () => show({person: person.id}));
   };
 
+  const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+
   const shortNames = {
     run_matches: "Matches", score: "Scores", devices: "Devices", field_mode: "Field's mode", robot: "Robot",
     robot_code: "Robot code", let_in: "Lets in", settings: "Settings", accounts: "Accounts",
@@ -102,6 +108,10 @@ $(function () {
   const thing = (id) => view.network.things.find((known) => known.id === id);
 
   const draw = function () {
+    if (!everything) {
+      drawComputers();
+      return;
+    }
     $("#notes").empty().append(view.notes.map((note) => make("div", "alert alert-warning py-2").append(
       document.createTextNode(note.text + " "),
       note.link ? make("a", "alert-link", "Change it").attr("href", note.link) : "")));
@@ -149,11 +159,14 @@ $(function () {
   // Computers that work on the robot: those that wait for a yes, and those that got one.
   const drawComputers = function () {
     $("#computersPart").toggleClass("d-none", !computers);
-    if (!computers || $("#joining").find(":focus").is("select")) {
+    if (!computers || $("#joining").find(":focus").is("select, input")) {
       return;
     }
     $("#joiningHow").text(computers.page ? "On a new computer, on the field's network, open " + computers.page +
-      ". It shows what to do." : "");
+      (computers.short ? " (or " + computers.short + ")" : "") + ". It shows what to do. " : "");
+    if (computers.page) {
+      $("#joiningHow").append($("<a>", {href: "/join/sign", target: "_blank", rel: "noopener"}).text("A sign with a code to scan"));
+    }
     const press = (text, kind, act) => make("button", "btn btn-sm " + kind, text).attr("type", "button")
       .prop("disabled", saving).on("click", act);
     $("#joining").empty().append(computers.waiting.map(function (waiting) {
@@ -162,15 +175,33 @@ $(function () {
         "This computer can then put code on the robot and can drive it. " + (field ?
           "It can also switch the field's mode, because it is a driver station. That gives it nothing in Galaxia." :
           "That gives it nothing in Galaxia, and not the field's mode.");
+      const robot = waiting.wants.includes("robot");
+      const owner = owners[waiting.key] || "";
+      const noEnd = computers.noEnd !== false;
+      // Somebody's own laptop is remembered as long as the admin chose, unless something else is chosen here.
+      const chosen = ends[waiting.key] ?? (owner ? "own" : "week");
+      const ending = chosen === "own" && !owner ? "week" : chosen;
+      const own = computers.ownLaptops;
       const until = make("select", "form-select form-select-sm w-auto").attr("aria-label", "Until when").append(
-        [["week", "A week"], ["tonight", "Tonight, until 5:00"], ["", "Until somebody takes it off"]].map((option) =>
-          make("option", "", option[1]).val(option[0]))).val(ends[waiting.key] ?? "week")
+        [owner && ["own", "As their own laptop: " + lower(own.name)], ["week", "A week"], ["tonight", "Tonight, until 5:00"],
+          noEnd && ["", "Until somebody takes it off"]].filter(Boolean).map((option) =>
+          make("option", "", option[1]).val(option[0]))).val(ending)
         .on("change", function () {
           ends[waiting.key] = this.value;
           atTheEnd.toggleClass("d-none", !this.value);
         });
-      const atTheEnd = make("div", "small", "When its time ends, at 5:00 in the morning, it loses the robot, also while " +
-        "somebody drives from it.").toggleClass("d-none", !until.val());
+      const whose = robot && computers.people && computers.people.length ? make("select", "form-select form-select-sm w-auto")
+        .attr("aria-label", "Whose laptop it is").append(make("option", "", "Nobody's own").val(""),
+          computers.people.map((person) => make("option", "", person.name + "'s own laptop").val(person.username)))
+        .val(owner).on("change", function () {
+          owners[waiting.key] = this.value;
+          delete ends[waiting.key];
+          this.blur();
+          drawComputers();
+        }) : "";
+      const atTheEnd = make("div", "small", "A quarter of an hour before its time ends there is a warning here and on that " +
+        "computer, and one press gives it one more hour. While somebody drives from it then, it keeps the robot for a while: " +
+        "an hour at most.").toggleClass("d-none", !ending);
       return make("div", "alert alert-info access-joining").append(
         make("div", "access-joining-words").append(
           make("strong", "", waiting.name + (waiting.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
@@ -179,19 +210,41 @@ $(function () {
             (waiting.sameName ? " More than one computer asks with this name, so go by the code." : "")),
           make("div", "small", waiting.mayLetIn ? gives : waiting.why),
           waiting.mayLetIn && !waiting.station ? atTheEnd : ""),
-        waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(waiting.station ? "" : until,
+        waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(whose, waiting.station ? "" : until,
           press("No", "btn-secondary", () => answerComputer(waiting, {letIn: false})),
           press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,
-            wants: waiting.wants, ends: waiting.station ? "" : ends[waiting.key] ?? "week"}))) : "");
+            wants: waiting.wants, owner: owner,
+            // A driver station has no end from an admin. From anybody else its owner's laptop time counts.
+            ends: waiting.station && (noEnd || !owner) ? "" : ending}))) : "");
     }));
+    // Many may ask, also one computer under many names. The one in front of you is found by its own screen.
+    if (computers.more || soughtCode) {
+      const box = make("input", "form-control form-control-sm w-auto").attr({type: "text", placeholder: "ABCD-EFGH",
+        "aria-label": "The code on the computer's screen", autocomplete: "off"}).val(soughtCode);
+      const seek = (code) => { soughtCode = code; read(); };
+      $("#joining").append(make("div", "alert alert-info access-joining").append(
+        make("div", "access-joining-words").append(
+          make("strong", "", !soughtCode ? computers.more + " more wait" : computers.waiting.length ? "Found by its code" :
+            "None that waits shows this code"),
+          make("div", "small", "Type the code that is on the computer's own screen to find it.")),
+        make("div", "d-flex flex-wrap gap-2").append(box, press("Find it", "btn-secondary", () => seek(box.val().trim())),
+          soughtCode ? press("Show all", "btn-secondary", () => seek("")) : "")));
+    }
     const lists = {on: "on the robot's list", waiting: "not on the robot's list yet", off: "the robot's list is off"};
     $("#computers").empty().append(computers.computers.length ? computers.computers.map(function (computer) {
       const sureOf = "computer " + computer.key;
       const details = [computer.state, computer.here ? computer.robotAddress : "", computer.here ? lists[computer.list] : "",
-        computer.until ? "until " + when(computer.until) : ""].filter(Boolean).join(" · ");
+        computer.owner ? computer.ownerName + "'s own" : "", computer.until ? "until " + when(computer.until) : ""]
+        .filter(Boolean).join(" · ");
       const node = line(computer.name, sure === sureOf ?
         "It loses the robot within seconds, also while it drives or puts code on it." : details, [], null);
-      return node.append(make("div", "d-flex gap-2 ms-auto").append(sure === sureOf ? [
+      if (computer.ending) {
+        node.find(".access-who").append(make("small", "access-ends", (computer.ending.asked ?
+          "Somebody there asks for more time. " : "") + computer.ending.text));
+      }
+      const more = computer.ending ? press("One more hour", "btn-secondary", () => extendComputer(computer))
+        .attr("aria-label", "One more hour for " + computer.name) : "";
+      return node.append(make("div", "d-flex gap-2 ms-auto").append(sure === sureOf ? "" : more, sure === sureOf ? [
         press("Keep it", "btn-secondary", () => confirmFirst("")),
         press("Take it off", "btn-danger", () => answerComputer(computer, {letIn: false, confirm: true})),
       ] : press("Take it off", "btn-secondary", () => confirmFirst(sureOf)).attr("aria-label", "Take " + computer.name + " off")));
@@ -313,7 +366,9 @@ $(function () {
     $("#panelBody").find("button, input, select").prop("disabled", true);
     try {
       const answer = await send();
-      view = answer.people ? answer : await ask("GET", "/api/v1/access?robot=1");
+      if (everything) {
+        view = answer.people ? answer : await ask("GET", "/api/v1/access?robot=1");
+      }
       say("Saved.");
     } catch (error) {
       say(error.message, true);
@@ -336,6 +391,11 @@ $(function () {
 
   const answerComputer = (computer, body) => change(async function () {
     computers = await ask("POST", "/api/v1/computers/" + encodeURIComponent(computer.key), body);
+    return {};
+  });
+
+  const extendComputer = (computer) => change(async function () {
+    computers = await ask("POST", "/api/v1/computers/" + encodeURIComponent(computer.key) + "/extend", {hours: 1});
     return {};
   });
 
@@ -591,13 +651,20 @@ $(function () {
     }
     const number = ++asked;
     try {
-      const answer = await ask("GET", "/api/v1/access?robot=1");
-      if (number !== asked) {
-        return;
+      if (everything) {
+        const answer = await ask("GET", "/api/v1/access?robot=1");
+        if (number !== asked) {
+          return;
+        }
+        view = answer;
       }
-      view = answer;
       // Not for everybody who may see this page, and not there in an older field app.
-      computers = await ask("GET", "/api/v1/computers").catch(() => null);
+      computers = await ask("GET", "/api/v1/computers" + (soughtCode ? "?code=" + encodeURIComponent(soughtCode) : "")).catch(function (error) {
+        if (!everything) {
+          throw error;
+        }
+        return null;
+      });
       if (number !== asked) {
         return;
       }

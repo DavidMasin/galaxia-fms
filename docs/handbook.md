@@ -12,7 +12,7 @@ The words in **bold** are the words on the screen. The pictures were made with a
 | [3. Open the field](#3-open-the-field) | Every evening |
 | [4. Practise driving](#4-practise-driving) | Every evening |
 | [5. Run matches](#5-run-matches) | With several teams, or a tournament |
-| [6. Practice in the other modes](#6-practice-in-the-other-modes) | When you want it |
+| [6. Practice and programming in the other modes](#6-practice-and-programming-in-the-other-modes) | When you want it |
 | [7. Close the field](#7-close-the-field) | Every evening |
 | [When something is wrong](#when-something-is-wrong) | |
 
@@ -20,16 +20,19 @@ The words in **bold** are the words on the screen. The pictures were made with a
 
 Read this before anything else, and show it to everybody who drives.
 
-1. **The space bar on the Driver Station's keyboard** is the stop to rely on. It stops that robot, in every mode.
-2. **A wired E-stop button**, if your field has one, is as good as the space bar in **FMS mode**. Try each one at the start of the
-   evening.
+1. **The space bar on the Driver Station's keyboard** stops that robot whenever the Driver Station itself enables it: in **Normal
+   mode**, and in FMS mode while the driver stations are in control. **In a match in FMS mode do not rely on it.** A Driver Station
+   that is connected to an FMS ignores its own keys for enabling, disabling and the E-stop, WPILib's guide says, and Galaxia is that
+   FMS. Whether it does so with Galaxia has not been tried: try it once in a test match ([Open the field](#3-open-the-field), step 6).
+2. **In a match in FMS mode** rely on **a wired E-stop button**, if your field has one, and on **Abort match**. Try each one at the
+   start of the evening.
 3. **E-STOP** in Galaxia Driver Station stops the robot of that station. In FMS mode it stays stopped until the match is over.
 4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
 
-- **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station's keyboard.
+- **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
 - In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Stop**, **Abort
-  match** and Galaxia's other stops do nothing there. The space bar does.
+  match** and Galaxia's other stops do nothing there. The space bar does: there the Driver Station is not connected to an FMS.
 - Nobody goes onto the field before the robots are disabled.
 
 ## What is what
@@ -42,6 +45,9 @@ Read this before anything else, and show it to everybody who drives.
 | **Galaxia FMS** | The program that runs matches. Other computers, tablets and phones open it at `http://10.0.100.5:8080` |
 | **FMS mode** | Galaxia runs matches, with up to six robots |
 | **Normal mode** | Practice with one robot, driven from its own Driver Station, as at home |
+
+The first time on real equipment, let **Setup**, **First evening** lead you: it has the steps in a safe order, keeps your answers and makes
+one report. See [First evening](first-try.md).
 
 ## 1. Install the two computers
 
@@ -62,7 +68,7 @@ thumb drive. Do this when no match is running.
 ![The setup program on the field computer](images/handbook/install.jpg)
 
 **Then the driver station computer:** disable the robot, close Galaxia Driver Station, run `galaxia-ds-setup.exe` and press
-**Install**. The stop panel is gone while it installs: only the space bar stops the robot then.
+**Install**. Never install during a match. The stop panel is gone while it installs: only the space bar stops the robot then.
 
 The setup program of the field computer opens Windows' firewall for Galaxia. If Windows still asks whether a program may use the
 network, allow it.
@@ -124,16 +130,25 @@ password. For somebody without the app, use **Add an account by hand**.
 
 | Role | For |
 |------|-----|
+| **Mentor** | Runs an evening of your own team, and lets laptops in to the robot |
+| **Programmer** | Works on the robot's code, with the field's sensors and practice |
+| **Driver** | Runs practice and sees the robot's data |
 | **Field operator** | Whoever runs the matches |
 | **Referee** | Fouls and cards |
 | **Scorer** | Points |
 | **Field technician** | The devices, the lights and the field's mode |
 | **Team** | A team that uses the practice queue from the app |
 
+For your own team, press **Invite a whole team at once**: write the names, choose the role, and press **Make the sheet**. Each person
+scans a card of their own.
+
 For helpers of one evening, press **Volunteers who score**, **A team that practises** or **Visitors** above the form first. Their accounts
 then stop by themselves at 5:00 in the morning.
 
 Displays and the practice queue need no login. More is in [Accounts](accounts.md).
+
+**The bell** at the top right of every page lists what needs somebody: a laptop that waits, a low battery, a sensor that is quiet. Press a
+line to open the page that shows it. The bell stops nothing. See [Notices](notices.md).
 
 **Setup**, **Who can reach what** shows every person, computer and phone, and what each can reach. Press a line to change it. A device
 has four quick choices: **As everybody**, **Trusted computer**, **Internet only** and **Keep out**, for tonight, for a week or for good.
@@ -157,7 +172,8 @@ It finds the field by itself. If it does not, open **Field app address** and typ
 4. In FMS mode this line says **Stops go through Galaxia FMS**, with your station.
 5. These two buttons are on the driver station's screen too.
 
-Below that, click the screen you drive on and press **Arrange now**. The Driver Station goes to the bottom, Elastic above it and the
+Below that, choose what to arrange for (**Programming**, **Driver practice** or **Match**, or by what the field is used for), click the
+screen you drive on, and press **Arrange now**. The Driver Station goes to the bottom, Elastic above it and the
 stops beside it. Tick **Arrange when the app starts** to have it done by itself.
 
 ## 3. Open the field
@@ -180,9 +196,10 @@ About a quarter of an hour before the first match:
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
    some minutes.
 5. Look at **Connections** again when a robot is on.
-6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press the
-   space bar. The robot must stop. Do the same with **E-STOP** and with every wired button, each in a new test match. After a space bar
-   stop, the robot has to be restarted.
+6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press
+   **E-STOP** in Galaxia Driver Station. The robot must stop. Do the same with every wired button and with **Abort match**, each in a
+   new test match. Then press the space bar in one more: if the robot does not stop, the Driver Station ignores it in a match, as
+   WPILib's guide says, and nobody may count on it there. After a space bar stop, the robot has to be restarted.
 7. Open the screens and tablets you use. **Displays**, **On a TV or phone (QR codes)** has a code for each: the
    **Audience display** for a TV, **Queueing** for the pits, and the panels for referees and scorers. They must be on the field's Wi-Fi.
 8. **Keep clear of moving parts of the field.** After a stop they wait until somebody asks for them again. The start of a match
@@ -197,11 +214,21 @@ For your own drivers, without a schedule, in **FMS mode**. Everything is on **Pr
 1. Type your **Team** and choose its **Station**. Choose the **Part of the match**: a whole match, driving only, autonomous only, one
    phase, or free driving, which ends by itself after the minutes you choose. Type the **Driver** if you want to compare drivers later.
 2. Connect the Driver Station and the robot. The page says what is missing, and then **Ready**.
-3. Check that nobody is on the field and that somebody sits at the Driver Station's keyboard. Press **Start**.
+3. Check that nobody is on the field and that somebody sits at the Driver Station, beside its E-stop. Press **Start**.
 4. **Stop** ends the run and stops the robot. So does the end of the time. **Start again** is the next run, with the same setup.
 
 **Mark this moment** during a run keeps its time, to find it again in a recording. Under **Runs** is every run with its driver, time,
 score and the robot's lowest battery. **Edit** corrects the driver, adds a note, or deletes the run.
+
+**Drills** are exercises besides the parts of a match: cycles in two minutes, ten cycles as fast as you can, targets called at random, or
+six minutes without a break. Somebody presses for each cycle, or a sensor counts. After each run the page says whether it was the driver's
+best. **Progress** shows the weeks, and **Big clock** is for a screen that the driver sees from the field.
+
+**The coach's phone** can do the same: on **Practice** in the app hold **Start**, and press the big button each time the robot scores. With
+no field, **Stopwatch on this phone** counts too.
+
+**Watch a run again:** on the computer that records the cameras, **Recordings**, **Replay with data** shows the film above the battery and the
+robot's values. See [Cameras](cameras.md).
 
 If the page says **This is only a clock**, the field is in another mode, and only the Driver Station enables and stops the robot. More
 is in [Driver practice](practice.md).
@@ -263,7 +290,9 @@ Open **Match play**.
 - The field operator watches Match play and does nothing else.
 - **A tablet that loses the Wi-Fi** says so at the top. It keeps the points and fouls for up to 30 seconds and sends them when it is back.
   What came too late is listed, to be entered again.
-- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the space bars and the wired buttons.
+- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the wired buttons and **E-STOP** in Galaxia
+  Driver Station, and the space bars too if they worked when you tried them in a match. If a robot still moves, pull the network cable out
+  of its driver station's computer: a robot that hears nothing stops by itself.
 
 ![The head referee's tablet, a scorer's tablet and a line referee's phone](images/handbook/panels.jpg)
 
@@ -294,7 +323,7 @@ Open **Match play**.
 
 The score of a test match is not kept. Its robot logs are.
 
-## 6. Practice in the other modes
+## 6. Practice and programming in the other modes
 
 - **One robot, as at home:** hold **Normal mode** in Galaxia Field. The robot's own Driver Station enables it. **Timer** at the top of
   Galaxia Field shows a match clock with sounds; it does not enable or stop a robot. With Galaxia FMS open, its **Practice** page
@@ -309,9 +338,25 @@ the computer the address it needs with one press. Disable the robot before you p
 
 ### Work on the robot's code
 
-Open **Run**, **Robot** in Galaxia FMS while you try new code. It shows the robot's battery, code version, warnings and any value as a
+**The robot page says "Not connected" in Normal mode?** On the field computer, in Galaxia Field, tab **Field**, press **Reach the robot**. It
+gives that computer an address on the robot's network until the mode changes or Galaxia Field closes.
+
+**Before you drive:** **Run**, **Robot**, **Check the robot**. It says what is wrong and what to do about it. If the robot lags, press **Why
+does my robot lag?** there.
+
+Keep that page open while you try new code. It shows the robot's battery, code version, warnings and any value as a
 graph, and it records every time the robot is enabled. Afterwards two recordings can be laid over each other, to see what a change did.
 The page only reads, so the robot is stopped at its Driver Station as always. More is in [The robot page](robot-data.md).
+
+- **Which code did that?** **Run**, **Code on the robot** lists each start of the robot's program with its recordings. Write what you
+  changed in the line under it. **The whole evening** puts the evening on one page.
+- **Which battery next?** **Run**, **Batteries** says how tired each one is and which to take. After a change press **Put in**, or scan the
+  battery's label with a phone. See [The robot's batteries](batteries.md).
+- **Is it faster now?** On **Run**, **Programming**, **Add a measurement** times the robot with the field's sensors. Measure five times, write what
+  you change, and measure five times again.
+- **A screen for the room:** open **Displays**, **Workshop** on the TV. It shows the robot, its battery and code, the practice clock and the
+  code that a new laptop scans. It stops nothing. See [The workshop screen](workshop-screen.md).
+- **The phone beside the laptop:** in the app, **Programming**, **Side screen** shows the robot and the values you chose.
 
 ### Choose which computers reach the robot
 
@@ -332,12 +377,19 @@ The same list is in **Setup**, **Who can reach what**. More is in [Who can reach
 
 ### A programmer's laptop
 
-- **To put code on the robot from a new laptop:** on the field's network, open `http://10.0.100.5:8770/join` on that laptop and follow
-  the page. Somebody who runs the field says yes to it once. More is in [A new computer to the robot](joining.md).
+- **To put code on the robot from a new laptop** (Windows, Mac or Linux): on the field's network, open `http://join.local` or
+  `http://10.0.100.5:8770/join` on that laptop, follow the page, and read its code out. A mentor or an admin presses **Let it in** under the
+  same code, and can say whose own laptop it is. Galaxia Field has a sign for the wall: **Access** tab, **A sign for the wall**. More is in
+  [A new computer to the robot](joining.md).
+- **It says that it loses the robot soon:** press **One more hour**, in Galaxia Field or on any page of Galaxia.
+- **Done with a laptop:** **Take it off this computer** on its own page, or **Take it off** on the field computer.
 - **To see what the robot does while you try code:** **Run**, **Robot** in Galaxia FMS. More is in
   [The robot page and its recordings](robot-data.md).
 - **To use the field's sensors and lights without a match:** **Run**, **Programming** in Galaxia FMS. More is in
-  [The field for the programmers](programming.md).
+  [The field for the programmers](programming.md). At home, a small program stands in for the field beside the robot simulator; the same
+  guide has it.
+- **On the driver station computer:** in Galaxia Driver Station choose **Programming** and press **Arrange now**. A line at the top shows the
+  robot, its battery, its code and the field's sensors.
 
 None of these stops a robot. That is done at its Driver Station.
 
@@ -387,9 +439,10 @@ what to do first, and have a button where they can do it themselves.
 | Changing to Normal mode stops at **Radio as an access point** | No key is saved for the robot. **Radio** tab, enter or make the 6 GHz key, **Save**, then change again |
 | A mode change fails | The line that failed says why. Press **Put it back to ...** to return to the mode before |
 | Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 5](#choose-which-computers-reach-the-robot)) |
-| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Until it is linked, use the space bar |
+| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Start no match until it is linked. Until then use the space bar; in a match in FMS mode, a wired button or **Abort match** |
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
+| The robot page says **Not connected** in Normal mode | Galaxia Field, tab **Field**, **Reach the robot** |
 | Galaxia FMS was closed by mistake | Open it again from the desktop. Teams, matches and results are still there |
 
 Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log`, in
@@ -399,13 +452,18 @@ Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia
 
 These open on GitHub, so they need internet.
 
+[The first evening on the real field](first-try.md) ·
 [Field modes and the two programs](field-modes.md) ·
 [Driver practice](practice.md) ·
 [Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·
 [A new computer to the robot](joining.md) ·
 [The robot page and its recordings](robot-data.md) ·
+[Which code ran](code-journal.md) ·
+[The robot's batteries](batteries.md) ·
 [The field for the programmers](programming.md) ·
+[Notices](notices.md) ·
+[The workshop screen](workshop-screen.md) ·
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·

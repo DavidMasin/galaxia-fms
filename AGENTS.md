@@ -11,8 +11,11 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `gamedef/`, `rules/`, `scoring/` | The game engine: definition files, expressions, raw score state and computation |
 | `games/` | Example game definitions (`<id>/game.yaml`, `<id>/tests.yaml`), embedded in the binary |
 | `bus/` | The internal event bus |
+| `notices/`, `web/api_notices.go`, `web/notice_sources.go` | What somebody at the field should know now: the bell and the app's notices ([docs/notices.md](docs/notices.md)) |
+| `push/`, `web/phones.go`, `app/local-push/` | The two ways to a locked phone: through Apple, and the app's extension that listens on the field's Wi-Fi. Both are off until set up |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
 | `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
+| `drills/`, `field/practice_drill.go`, `web/practice_drills.go` | The drills of driver practice, their results, and each driver's progress. A drill is one more part of a practice run |
 | `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |
 | `bench/` | The Programming page: devices for robot code without a match, stopwatches, the link to the robot's NetworkTables |
 | `model/` | Stored records (BoltDB) |
@@ -28,14 +31,21 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
 | `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
+| `robotcheck/` | Says in plain lines what is wrong with the robot and what to do, from what `robotdata` knows. It judges only; nothing may move or open because of it |
 | `robotdata/`, `tools/pretend-robot/` | What the robot says of itself, read over NetworkTables and never written: the Robot page's live values, limits and a recording of every enable ([docs/robot-data.md](docs/robot-data.md)). `tools/pretend-robot` is a robot program to try it with |
+| `codejournal/`, `web/journal_robot.go`, `web/tonight.go` | Which code ran on the robot and when, with its recordings and notes, and the page of the evening ([docs/code-journal.md](docs/code-journal.md)) |
+| `web/first_try*.go`, `web/first_try_steps.yaml` | The page First evening: the steps to try the field for real, their answers and one report ([docs/first-try.md](docs/first-try.md)). A new part that needs trying gets a step in the yaml file |
+| `sdk/robot/`, `tools/pretend-field/` | The library for robot code that reads the field's sensors and asks for its lamps, in Java and Python, and a field that is not there to write such code at home ([docs/programming.md](docs/programming.md#robot-code)). The topics are those of `bench/`; `sdk/robot/README.md` says how to try both on WPILib itself |
+| `battery/`, `web/batteries.go` | The robot's batteries: which one is in, how tired each is, which to take next ([docs/batteries.md](docs/batteries.md)). It reads the robot through `robotdata/` and only advises |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/kits/`, `cmd/galaxia-device-setup` | Ready-made field devices: the catalog, their one ESP32 firmware, wiring, cases, and the program that loads and tries them. After a change to `firmware/` or `sdk/arduino/src`, run `firmware/build.py` |
 | `join/`, `cmd/galaxia-join/` | Brings a let-in computer to the robot's network, and nothing else ([docs/joining.md](docs/joining.md)) |
 | `guard/`, `cmd/galaxia-guard/` | Keeps other computers of the field out of the computer it runs on, as the field app's list says ([docs/computers.md](docs/computers.md)) |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
+| `app/android-test/`, `web/android_app.go` | Building the app for Android and walking through it on an emulator; the page that gives it to phones ([docs/app-android.md](docs/app-android.md)) |
 | `static/js/commit_check.js` | Who a commit would not wait for, shared by Match Play and the head referee's panel |
+| `web/workshop_display.go`, `static/js/workshop_tiles.js` | The workshop screen for the TV in the room ([docs/workshop-screen.md](docs/workshop-screen.md)). It has no sign-in, so no person's name and no free text goes on it |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.
@@ -92,6 +102,15 @@ automations, driver stations and people with the app, and lists what does not wo
 pretended computer of its own (network namespaces on one bridge), with sign-in required, a driver station let in by its key,
 a guarded computer, rights that change during a match and pages of other sites. CI runs it. What says who may do what, or
 passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
+
+`sudo go run ./tools/rehearsal -team` plays the evening the field is used for most, in 40 seconds on such a network: normal
+mode, a new laptop that is let in, the robot's program read and recorded, sensors and lamps for robot code, a practice run,
+a power cut. What programmers or drivers use belongs in `tools/rehearsal/team_evening.go`.
+
+`go run ./tools/soak` plays a week of programming evenings on the real program: the robot comes and goes and says odd
+things, the FMS is ended in the middle of a recording as by a power cut, and with `-small-disk` (Linux, as root) the disk
+fills up. It takes about ten minutes and is not part of `go test ./...`. What must survive a restart or a robot's odd
+values belongs in it.
 
 The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.

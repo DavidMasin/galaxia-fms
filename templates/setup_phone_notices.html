@@ -1,0 +1,76 @@
+{{/*
+Notices on phones: what tells a locked iPhone that something at the field needs somebody. Drawn by
+static/js/setup_phone_notices.js.
+*/}}
+{{define "title"}}Notices on phones{{end}}
+{{define "body"}}
+<div class="row justify-content-center">
+  <div class="col-xl-10">
+    <h3 class="mb-1">Notices on phones</h3>
+    <p class="text-secondary">
+      While the app is open it tells everything at once, and needs nothing here. These two ways tell a phone that is locked.
+      Each works without the other, and only for whoever switches it on in the app: More, Notices, Notices on this phone.
+      That screen also says which of them work there: the app has to be built with them. A notice stops no robot.
+    </p>
+    <noscript><div class="alert alert-warning">This page needs JavaScript.</div></noscript>
+    <div class="alert alert-danger d-none" role="alert" id="problem"></div>
+    <div class="alert alert-success d-none" role="status" id="done"></div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <form id="wifiForm" class="card card-body bg-body-tertiary h-100">
+          <h5>Over the field's Wi-Fi</h5>
+          <p>On this Wi-Fi an iPhone listens to this computer itself. It needs no internet, and nothing leaves the field.</p>
+          <div class="mb-3">
+            <label class="form-label" for="wifi">Name of the field's Wi-Fi, one on each line</label>
+            <textarea class="form-control" id="wifi" rows="2" spellcheck="false" autocapitalize="off"></textarea>
+            <div class="form-text">Exactly as the phone shows it, with the same capital letters.</div>
+          </div>
+          <p class="mb-3" id="wifiState"></p>
+          <div class="mt-auto"><button type="submit" class="btn btn-secondary">Save the name</button></div>
+        </form>
+      </div>
+      <div class="col-lg-6">
+        <div class="card card-body bg-body-tertiary h-100">
+          <h5>Through Apple</h5>
+          <p>
+            This computer asks Apple to show one line on the phone, "Something at the field needs you". Apple gets that line and
+            the phone's push token, and not what it is about. It needs internet here, and a key from your Apple account.
+          </p>
+          <p id="appleState"></p>
+          <div class="d-none" id="appleKey">
+            <button type="button" class="btn btn-secondary" id="tryApple">Send the line now</button>
+            <button type="button" class="btn btn-outline-danger" id="removeKey">Remove the key</button>
+          </div>
+          {{if .FieldComputer}}
+          <form id="keyForm" class="mt-3 d-none">
+            <div class="mb-3">
+              <label class="form-label" for="keyFile">Key file from Apple</label>
+              <input type="file" class="form-control" id="keyFile" accept=".p8" required>
+              <div class="form-text">Its name is AuthKey_ and ends with .p8. It stays on this computer, and is in no backup.</div>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label" for="keyId">Key ID</label>
+                <input type="text" class="form-control" id="keyId" maxlength="10" required autocomplete="off">
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="teamId">Team ID</label>
+                <input type="text" class="form-control" id="teamId" maxlength="10" required autocomplete="off">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save the key</button>
+          </form>
+          {{else}}
+          <p class="text-secondary d-none" id="keyElsewhere">
+            The key can only be put in on the field's computer itself, on this page at localhost.
+          </p>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "head"}}{{end}}
+{{define "script"}}<script src="/static/js/setup_phone_notices.js"></script>{{end}}

@@ -2,6 +2,7 @@ package camera
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,9 +43,10 @@ const (
 
 // Kinds of recording.
 const (
-	KindMatch = "match" // Of a match of the FMS. The oldest of these are deleted when the folder is full.
-	KindHand  = "hand"  // Started and stopped by a person.
-	KindClip  = "clip"  // The last seconds, saved afterwards.
+	KindMatch  = "match"  // Of a match or a practice run of the FMS.
+	KindEnable = "enable" // Of a robot that was enabled outside of one, when somebody chose that; see enables.go.
+	KindHand   = "hand"   // Started and stopped by a person.
+	KindClip   = "clip"   // The last seconds, or a part of another recording, saved afterwards.
 )
 
 // Mark is a moment in a recording.
@@ -89,12 +91,34 @@ type Recording struct {
 	// ClockAhead is how many seconds the FMS's clock was ahead of this computer's; nil when nobody knew.
 	ClockAhead *float64 `json:"clock_ahead,omitempty"`
 	RobotLog   bool     `json:"robot_log"` // What the robots did is kept too; see robotlog.go.
-	discard    bool     // Not worth keeping when it ends.
+	// RobotData: the values that the robot told of itself are kept too; see robotvalues.go.
+	RobotData bool         `json:"robot_data"`
+	Robots    []string     `json:"robots,omitempty"` // The FMS's recordings of the robot whose values these are.
+	Run       *RecordedRun `json:"run,omitempty"`
+	Kept      bool         `json:"kept"`            // Somebody marked it: it is never deleted by itself.
+	Asked     bool         `json:"asked,omitempty"` // The FMS knows no more about it.
+	discard   bool         // Not worth keeping when it ends.
+}
+
+// automatic recordings are those that nobody asked for, and that are deleted by themselves unless somebody marked them.
+func (recording *Recording) automatic() bool {
+	return (recording.Kind == KindMatch || recording.Kind == KindEnable) && !recording.Kept
+}
+
+// ended is when it ended, by this computer's clock.
+func (recording *Recording) ended() time.Time {
+	return recording.Started.Add(time.Duration(recording.Seconds * float64(time.Second)))
 }
 
 func (recording *Recording) clone() Recording {
 	result := *recording
+	if recording.Run != nil {
+		run := *recording.Run
+		run.Marks = slices.Clone(run.Marks)
+		result.Run = &run
+	}
 	result.Alliances = append([]RecordedAlliance{}, recording.Alliances...)
+	result.Robots = slices.Clone(recording.Robots)
 	result.Marks = append([]Mark{}, recording.Marks...)
 	slices.SortStableFunc(result.Marks, func(a, b Mark) int { return cmp.Compare(a.At, b.At) })
 	result.Cameras = make([]*RecordedCamera, len(recording.Cameras))
@@ -157,19 +181,26 @@ type session struct {
 type Recorder struct {
 	folder    string
 	keepBytes int64 // Older matches are deleted to stay under this; 0 keeps all.
+	choices   Choices
+	// askValue gets one more of the robot's values from the FMS; nil without one.
+	askValue  func(ctx context.Context, robot, name string) (keptSeries, error)
+	values    sync.Mutex // Held while a file with the robot's values is changed.
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
 	disk    *diskQueue
 	largest int64 // largestVideo, but for tests.
 
-	mutex     sync.Mutex
-	tapes     map[string]*tape
-	sessions  []*session
-	list      []*Recording // All of them, oldest first.
-	usedBytes int64
-	freeBytes uint64
-	problem   string
+	mutex          sync.Mutex
+	tapes          map[string]*tape
+	sessions       []*session
+	list           []*Recording // All of them, oldest first.
+	usedBytes      int64
+	keptBytes      int64 // Of that, what is not deleted by itself.
+	freeBytes      uint64
+	problem        string
+	enablesProblem string
+	valuesProblem  string
 	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
 	clockAhead *float64
 	finishing  sync.WaitGroup
@@ -184,6 +215,7 @@ func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return nil, err
 	}
+	recorder.loadChoices()
 	paths, _ := filepath.Glob(filepath.Join(folder, "*", recordingFile))
 	defer recorder.checkDisk()
 	recorder.mutex.Lock()
@@ -575,6 +607,7 @@ func (recorder *Recorder) checkDisk() {
 		}
 	}
 	free, freeErr := recorder.freeSpace(recorder.folder)
+	now := recorder.now()
 
 	recorder.mutex.Lock()
 	recorder.list = slices.DeleteFunc(recorder.list, func(recording *Recording) bool { return gone[recording] })
@@ -582,17 +615,18 @@ func (recorder *Recorder) checkDisk() {
 	for _, size := range sizes {
 		recorder.usedBytes += size
 	}
-	var old []*Recording
-	for recorder.keepBytes > 0 && recorder.usedBytes > recorder.keepBytes {
-		index := slices.IndexFunc(recorder.list, func(recording *Recording) bool {
-			return recording.Kind == KindMatch && !recording.GoingOn
-		})
-		if index < 0 {
-			break
+	old := recorder.tooOld(now, sizes)
+	recorder.list = slices.DeleteFunc(recorder.list, func(recording *Recording) bool {
+		return slices.Contains(old, recording)
+	})
+	for _, recording := range old {
+		recorder.usedBytes -= sizes[recording]
+	}
+	recorder.keptBytes = 0
+	for _, recording := range recorder.list {
+		if !recording.automatic() {
+			recorder.keptBytes += sizes[recording]
 		}
-		recorder.usedBytes -= sizes[recorder.list[index]]
-		old = append(old, recorder.list[index])
-		recorder.list = slices.Delete(recorder.list, index, index+1)
 	}
 	if freeErr != nil {
 		log.Printf("Could not tell how full the disk is: %v", freeErr)
@@ -631,7 +665,10 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		base := filepath.Join(folder, camera.base)
 		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
 	}
-	for _, path := range append(paths, filepath.Join(folder, robotLogFile), filepath.Join(folder, recordingFile)) {
+	for _, name := range []string{robotLogFile, robotValuesFile, recordingFile} {
+		paths = append(paths, filepath.Join(folder, name))
+	}
+	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -759,7 +796,7 @@ func (recorder *Recorder) Clip(length time.Duration, name string) (Recording, er
 	}
 	// What was marked in a match in that time belongs to the clip too.
 	for _, other := range recorder.sessions {
-		if other.Kind != KindMatch {
+		if other.Kind != KindMatch && other.Kind != KindEnable {
 			continue
 		}
 		clip.Alliances = append(clip.Alliances, other.Alliances...)
@@ -813,6 +850,14 @@ type RecordingList struct {
 	UsedBytes  int64       `json:"used_bytes"`
 	KeepBytes  int64       `json:"keep_bytes"` // 0 when nothing is deleted by itself.
 	FreeBytes  uint64      `json:"free_bytes"`
+	KeptBytes  int64       `json:"kept_bytes"` // What is never deleted by itself.
+	// RoomSeconds is how long can still be recorded, as things were recorded lately, before the disk is too full; nil when
+	// nothing says how much that takes.
+	RoomSeconds *float64 `json:"room_seconds"`
+	Choices     Choices  `json:"choices"`
+	// EnablesProblem is why robots that are enabled are not recorded, though somebody chose that.
+	EnablesProblem string `json:"enables_problem"`
+	ValuesProblem  string `json:"values_problem"` // Why the robot's values do not come beside the films.
 }
 
 // List tells about all recordings.
@@ -822,13 +867,17 @@ func (recorder *Recorder) List() RecordingList {
 	result := RecordingList{
 		Recordings: []Recording{}, Recording: len(recorder.sessions) > 0, ByHand: recorder.byHand() != nil,
 		Problem: recorder.problem, UsedBytes: recorder.usedBytes, KeepBytes: recorder.keepBytes,
-		FreeBytes: recorder.freeBytes,
+		FreeBytes: recorder.freeBytes, KeptBytes: recorder.keptBytes, RoomSeconds: recorder.room(),
+		Choices: recorder.choices, EnablesProblem: recorder.enablesProblem, ValuesProblem: recorder.valuesProblem,
 	}
 	if recorder.disk.stuck() {
 		result.Problem = diskStuck
 	} else if result.Problem == "" && result.FreeBytes < littleFree {
 		result.Problem = fmt.Sprintf("The disk of the recordings is nearly full: %.1f GB free, and recording ends at 5 GB",
 			float64(result.FreeBytes)/(1<<30))
+	} else if result.Problem == "" && result.KeepBytes > 0 && result.KeptBytes >= result.KeepBytes {
+		result.Problem = fmt.Sprintf("What is marked, clips and recordings by hand fill the %.0f GB for recordings, so only the "+
+			"newest match stays. Delete some, or allow more", float64(result.KeepBytes)/(1<<30))
 	}
 	now := recorder.now()
 	for _, recording := range recorder.list {

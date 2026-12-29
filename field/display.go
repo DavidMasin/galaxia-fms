@@ -42,6 +42,7 @@ const (
 	WebpageDisplay
 	UnpickedDisplay
 	TeamEStopDisplay
+	WorkshopDisplay
 )
 
 var DisplayTypeNames = map[DisplayType]string{
@@ -61,6 +62,7 @@ var DisplayTypeNames = map[DisplayType]string{
 	WebpageDisplay:         "Web Page",
 	UnpickedDisplay:        "Unpicked Teams",
 	TeamEStopDisplay:       "Team E-Stop",
+	WorkshopDisplay:        "Workshop",
 }
 
 var displayTypePaths = map[DisplayType]string{
@@ -80,6 +82,7 @@ var displayTypePaths = map[DisplayType]string{
 	WebpageDisplay:         "/displays/webpage",
 	UnpickedDisplay:        "/displays/unpicked",
 	TeamEStopDisplay:       "/displays/team_estop",
+	WorkshopDisplay:        "/displays/workshop",
 }
 
 var displayRegistryMutex sync.Mutex

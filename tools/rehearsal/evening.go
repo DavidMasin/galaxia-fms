@@ -63,12 +63,12 @@ type evening struct {
 // errNoNetwork says that this computer cannot have others inside it.
 var errNoNetwork = errors.New("the evening on a network needs Linux and root")
 
-func buildPrograms(repository, folder string, race bool) error {
+func buildPrograms(repository, folder string, packages []string, race bool) error {
 	arguments := []string{"build", "-o", folder + string(filepath.Separator)}
 	if race {
 		arguments = append(arguments, "-race")
 	}
-	build := exec.Command("go", append(arguments, eveningPrograms...)...)
+	build := exec.Command("go", append(arguments, packages...)...)
 	build.Dir = repository
 	if output, err := build.CombinedOutput(); err != nil {
 		return fmt.Errorf("the programs do not build: %v\n%s", err, output)
@@ -223,6 +223,52 @@ func (e *evening) signIn(username string) (*phone, error) {
 	return &phone{fms: e.fms, who: username, from: e.laptop, token: fmt.Sprint(answer["token"])}, nil
 }
 
+// teamComes invites the team's own people, who make their accounts with their codes, and tries what each may not do.
+func (e *evening) teamComes() error {
+	team := map[string]*phone{}
+	for _, role := range []string{"mentor", "programmer", "driver"} {
+		var invite any
+		if role == "mentor" { // Alone: a sheet goes round.
+			answer, err := e.admin.post("/api/v1/invites", object{"role": role})
+			if err != nil {
+				return fmt.Errorf("the invite of the %s: %w", role, err)
+			}
+			invite = answer
+		} else {
+			answer, err := e.admin.post("/api/v1/invites/team", object{"role": role, "names": []string{role}})
+			if err != nil {
+				return fmt.Errorf("the invite of the %s: %w", role, err)
+			}
+			invite = answer["invites"].([]any)[0]
+		}
+		var err error
+		if _, err = e.nobody.post("/api/v1/auth/join", object{
+			"code": at(invite.(object), "code"), "username": role, "password": "a-long-password",
+			"device": "Rehearsal",
+		}); err != nil {
+			return fmt.Errorf("the account of the %s: %w", role, err)
+		}
+		if team[role], err = e.signIn(role); err != nil {
+			return err
+		}
+	}
+	if _, err := team["mentor"].get("/api/v1/computers"); err != nil {
+		return fmt.Errorf("a mentor may let computers in: %w", err)
+	}
+	for _, try := range []struct{ who, method, path string }{
+		{"mentor", "GET", "/api/v1/accounts"}, {"programmer", "GET", "/api/v1/computers"},
+		{"programmer", "POST", "/api/v1/match/start"}, {"programmer", "POST", "/api/v1/devices/field-stop/approve"},
+		{"driver", "POST", "/api/v1/match/start"}, {"driver", "GET", "/api/v1/computers"},
+	} {
+		if err := refuses(403, "", func() (object, error) {
+			return team[try.who].send(try.method, try.path, nil)
+		})(); err != nil {
+			return fmt.Errorf("the %s, %s: %w", try.who, try.path, err)
+		}
+	}
+	return nil
+}
+
 func (e *evening) switchOn() {
 	e.begin("Every program on a computer of its own")
 	e.must("the field radio answers", func() error {
@@ -283,6 +329,7 @@ func (e *evening) switchOn() {
 			return err
 		})
 	})
+	e.check("a mentor, a programmer and a driver who were invited may do what is theirs", e.teamComes)
 	e.must("the driver station's app starts on its computer and finds the field", func() error {
 		settings := "station: R1\nfield: 10.0.100.5:8770\ndevice_id: ds-red1\n"
 		path := filepath.Join(e.station.folder, "galaxia-ds.yaml")

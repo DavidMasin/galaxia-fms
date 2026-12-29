@@ -117,12 +117,44 @@ anybody before that.
 If something else is wrong, run `check.bat` in `galaxia-cameras` on the computer that has the trouble. It goes through
 everything and says what to do.
 
-## Matches are recorded
+## Matches and practice are recorded
 
-While the FMS runs a match, or the field app's practice timer runs in normal mode, every camera is recorded on the driver
-station PC, up to 50 GB; then the oldest go. What you record by hand, and clips, stay until you delete them. Tell the
-people at the field that they are recorded. How to turn it off, and how long things are kept, is in the
-[cameras guide](../field-devices/camera/README.md).
+Every match and every practice run of the FMS is recorded on the driver station PC, and in normal mode also the field app's
+practice timer. Without a camera a run still gets a recording, with the robot's data only. Tell the people at the field that they are
+recorded.
+
+*Recordings* on the cameras page says how full it is, what goes when, and how much film the disk still takes. **Change** there chooses:
+
+| Choice | At first |
+|--------|----------|
+| Also record every time the robot is enabled, for the programming team | Off |
+| Room for recordings. Above it the oldest go, films of enables before those of runs and matches. With 0 nothing goes, and recording stops when the disk has less than 5 GB free | 50 GB, about 9 hours of film from 3 cameras |
+| Days to keep them | No limit |
+
+A recording marked **Keep** never goes by itself, and neither do clips and what you record by hand.
+
+## Replay: the film and the robot's values on one time line
+
+On the driver station PC, *Replay with data* at a recording opens `http://localhost:8791/recordings/review`.
+
+![Two practice runs beside each other, lined up at the start of the shift](images/replay-two-runs.jpg)
+
+- **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. Space plays; the
+  arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
+- **Values:** the battery, what is pinned on the FMS's Robot page, limits that were passed, and the field's sensors. *Show another value*
+  adds any other that the robot told; × takes one away. This computer remembers the choice.
+- **Moments** at the side: the match's phases, *Mark* pressed during the run, the robot's alerts, a sensor that saw something, the lowest
+  battery. A click goes to 2 seconds before it. `[` and `]` go from one to the next.
+- **beside** puts a second run next to the first one, lined up at the start of the same phase or at the moment the robot was enabled.
+- **A clip:** *Clip starts here*, *Clip ends here*, a name, *Save clip*. From 1 second to 10 minutes; it has an ordinary video for each
+  camera to download, and the graphs of that time.
+
+The robot's values come from the FMS's own recordings of the robot (Run, Robot) some seconds after the end, and are then kept beside
+the film. The robot has to be known there: without that a recording has the film and the match only. Nothing on this page reaches the robot.
+How exact the two fit is in the [cameras guide](../field-devices/camera/README.md#the-film-and-what-the-robots-did-together).
+
+**Who sees it:** the page opens only on the driver station PC, and the films never leave it by themselves. The driver's name
+of a run is kept beside its film: *Clear Practice Data* in the FMS does not delete it here, so delete the recording too.
 
 ## More
 

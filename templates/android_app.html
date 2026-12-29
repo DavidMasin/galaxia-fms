@@ -1,0 +1,90 @@
+{{/*
+The page that gives the Android app to the phones on the field's Wi-Fi: a QR code for a computer's screen, and the steps
+for the phone that opened it.
+*/}}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Android app - {{.EventSettings.Name}} - Galaxia FMS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="shortcut icon" href="/static/img/favicon.ico">
+    <link rel="stylesheet" href="/static/css/lib/bootstrap.min.css"/>
+    <link rel="stylesheet" href="/static/css/tokens.css"/>
+    <link rel="stylesheet" href="/static/css/galaxia.css"/>
+    <link rel="stylesheet" href="/static/css/android_app.css"/>
+  </head>
+  <body class="android-app" data-bs-theme="dark">
+    <main class="container py-3">
+      <h1 class="h3 mb-0">
+        <img src="/static/img/galaxia-mark.svg" alt="" width="32" height="32"> Galaxia for Android
+      </h1>
+      <p class="text-body-secondary">{{.EventSettings.Name}}</p>
+
+      {{if .App}}
+        <section class="card card-body mb-3 on-computer">
+          <h2 class="h5">Scan this with the phone</h2>
+          <p>The phone has to be on the field's Wi-Fi. Its camera opens this page there.</p>
+          <div id="qr" class="android-qr" data-link="{{.Link}}"></div>
+          <p class="mb-0 mt-2"><code>{{.Link}}</code></p>
+        </section>
+
+        <section class="card card-body mb-3">
+          <h2 class="h5">On the phone</h2>
+          <a class="btn btn-primary btn-lg mb-3" href="{{.File}}">Download the app ({{.App.Megabytes}} MB)</a>
+          <p>The app is in no store, so Android asks more than usual:</p>
+          <ol class="mb-0">
+            <li>The browser may say that <b>the file might be harmful</b>. Keep it, and open it when it is there.</li>
+            <li>Android says that the browser <b>may not install unknown apps</b>. Press Settings, allow it for this
+              browser, and go back.</li>
+            <li><b>Google Play Protect</b> may say that it does not know the app, or offer to scan it. A scan needs
+              internet and sends the app to Google. Choose to install without it if you want to go on.</li>
+            <li>Press Install, and then Open.</li>
+            <li>Afterwards, in Settings, take the browser's right to install unknown apps away again.</li>
+          </ol>
+        </section>
+
+        {{if .App.AnyoneCanSign}}
+          <section class="card card-body mb-3 border-warning">
+            <h2 class="h5">This file is for trying</h2>
+            <p class="mb-0">It is signed with a key that everybody has, so somebody else's app could take its place on the
+              phone and read its sign-in. Before the whole team gets the app, build it with a key of the team's own: the guide
+              docs/app-android.md says how.</p>
+          </section>
+        {{end}}
+
+        <section class="card card-body mb-3">
+          <h2 class="h5">Is it the field's app?</h2>
+          <p>Only if you came here by the code on the field computer's own screen, on the field's Wi-Fi. Do not install it
+            from a link in a chat or from another page.</p>
+          <p class="mb-0">Once it is there, Android takes an update only if it is signed with the same key. If it says that the app
+            is <b>not compatible with</b> or <b>conflicts with</b> the one on the phone, ask whoever looks after the field before
+            you remove anything.</p>
+          <details class="mt-2">
+            <summary>Details of the file</summary>
+            <div class="text-body-secondary small">
+              From {{.App.Time.Format "2 January 2006, 15:04"}}. Needs Android 8 or newer.<br>
+              SHA-256: <code class="android-hash">{{.App.Hash}}</code>
+            </div>
+          </details>
+        </section>
+
+        <section class="card card-body mb-3">
+          <h2 class="h5">Then</h2>
+          <p class="mb-0">Ask for your invitation, a second code, and scan it in the app. The app works with this field's
+            computer only while the phone is on the field's Wi-Fi.</p>
+        </section>
+      {{else}}
+        <section class="card card-body mb-3">
+          <h2 class="h5">The app is not on this computer yet</h2>
+          <p>Whoever looks after the field puts it there: copy the file of the app here, under this name, and open this page
+            again. Nothing has to be started again.</p>
+          <p class="mb-0"><code class="android-hash">{{.Place}}</code></p>
+        </section>
+      {{end}}
+      <p class="text-body-secondary small">An iPhone or iPad cannot use this file. It gets the app through TestFlight, by an
+        invitation.</p>
+    </main>
+  </body>
+  <script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>
+  <script src="/static/js/android_app.js"></script>
+</html>

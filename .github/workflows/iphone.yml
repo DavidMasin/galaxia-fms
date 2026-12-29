@@ -6,6 +6,10 @@ on:
   pull_request:
     paths: [app/**, .github/workflows/iphone.yml]
   workflow_dispatch:
+    inputs:
+      parts:
+        description: Only these parts of the test, such as "first_run programming". Empty for all of them.
+        default: ""
 
 permissions:
   contents: read
@@ -84,6 +88,7 @@ jobs:
 
   probe:
     name: Try the tests on a small app
+    if: ${{ !inputs.parts }}
     needs: build
     runs-on: macos-26
     timeout-minutes: 40
@@ -123,9 +128,10 @@ jobs:
           IOS_SIMULATOR_SKILL: ${{ github.workspace }}/skill
           IOS_SIM_BOOT_TIMEOUT: 600
           IOS_SIM_BOOT_SUBPROCESS_TIMEOUT: 300
+          PARTS: ${{ inputs.parts }}
         run: |
           mkdir -p results
-          (code=0; python3 -u app/e2e/run.py $RUN --programs build --device "$DEVICE" --output results || code=$?
+          (code=0; python3 -u app/e2e/run.py $RUN --programs build --device "$DEVICE" --output results ${PARTS:+--parts $PARTS} || code=$?
            echo $code > results/exit) > results/run.log 2>&1 < /dev/null &
           until [ -e results/light.done ] || [ -e results/exit ]; do sleep 5; done
           cat results/run.log

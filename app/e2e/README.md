@@ -18,6 +18,9 @@ about 90 minutes when the native part of the app has to be built anew; "light ha
 | `probe_scenario.py`, `probe/` | A small app, and its scenario, that show whether the tests themselves work |
 | `report.py` | Puts the results of all phones together |
 
+The whole test takes over an hour. To run some of it, start **iPhone app on simulators** by hand on GitHub with their names in
+`parts`, such as `first_run programming`; `run.py` takes the same as `--parts`.
+
 The simulator is driven with [conorluddy/ios-simulator-skill](https://github.com/conorluddy/ios-simulator-skill) (MIT),
 downloaded at a fixed commit and not copied here.
 

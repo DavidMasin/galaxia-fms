@@ -4173,6 +4173,12 @@ not answer, the page has the command that gives the field computer an address on
 off, which has to come before FMS mode. The live stream (`stream/robot.go`) sees with a 2027 robot program too that an FMS is
 attached; it knew only the older name. Tried against pretended robots.
 
+## 2026-12-29: Version 1.3.0
+
+The practice and programming work of the day; notes in `docs/releases/v1.3.0.md`. Tried first on the combined branch: the whole
+build of `release.yml` without publishing, every mix with 1.2.0's programs, and an update from 1.2.0 and back with the same
+database (Linux). The Update button offers it only once David has signed it.
+
 ## 2026-12-29: The programming team's screens in the iPhone app
 
 **More → Programming**: the robot as it says itself, its values with charts, its recordings with a note, marking a moment, who

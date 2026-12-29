@@ -280,7 +280,7 @@ class Phone:
                 raise Problem(f"{identifier} went away while scrolling to it.")
             top, bottom = self.view()
             middle = element.center[1]
-            if element.identifier.startswith(("tab.", "stop.")) or top <= middle <= bottom - 4:
+            if element.identifier.startswith(("tab.", "stop.", "BackButton")) or top <= middle <= bottom - 4:
                 return element
             width = self.navigator.list_elements()[0].frame["width"]
             step = max(-0.7, min(0.7, (middle - (top + bottom) / 2) / (bottom - top))) * (bottom - top)

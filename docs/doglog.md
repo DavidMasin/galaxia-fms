@@ -64,7 +64,8 @@ take Studio's.
 ## What leaves the computer, and who can see it
 
 - **To your bucket at Cloudflare:** the robot's logs, with the marks of a run in them, and the films of the field cameras. The films show whoever is in the
-  picture. Tell the people at the field.
+  picture. Tell the people at the field. Where the program can blur, step 7 names the cameras whose films are blurred before they
+  go. Finding faces misses some: turned away, covered or very small.
 - **To DogLog's Cloud:** no films and no logs, but file names and sizes, the cameras' names, how film and log fit
   together, and for each recording its time, length, match, event and team number. A driver's name and the name that somebody
   gave a recording stay here.

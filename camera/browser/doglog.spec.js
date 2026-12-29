@@ -13,7 +13,7 @@ const account = "0123456789abcdef0123456789abcdef", secret = "ab".repeat(32);
 const titles = { reach: "The storage answers", cors: "Studio's website may use the bucket", open: "The token opens the bucket",
   write: "A small file goes there", key: "Studio has put DogLog's key into the bucket", cloud: "DogLog's Cloud knows the key",
   run: "A test run goes to DogLog" };
-let state, recordings, posted, refuse;
+let state, recordings, blur, posted, refuse;
 
 const checked = faults => {
   let ended = false;
@@ -58,6 +58,7 @@ const server = http.createServer((request, response) => {
   }
   if (address === "/doglog.json") return json(state);
   if (address === "/recordings.json") return json(recordings);
+  if (address === "/blur.json" && blur) return json(blur);
   if (address === "/cameras.json") return json({ cameras: [{ name: "field-pc" }, { name: "noas-laptop" }] });
   const file = places[address] ?? address.replace(/^\/static\//, "camera/static/");
   const full = [file, file.replace("camera/static/", "look/")].map(name => path.join(root, name)).find(name => fs.existsSync(name));
@@ -78,6 +79,7 @@ test.afterAll(() => server.close());
 test.beforeEach(({ page }) => {
   state = empty();
   recordings = { recordings: [] };
+  blur = null;
   posted = [];
   refuse = "";
   nextCheck = {};
@@ -156,6 +158,17 @@ test("what does not arrive, and a pause", async ({ page }) => {
   expect(posted.some(([where]) => where === "/doglog/forget")).toBe(false);
   await page.getByRole("button", { name: "Yes, forget them" }).click();
   await expect(page.getByRole("heading", { name: "Not set up" })).toBeVisible();
+});
+
+test("says which films go blurred, and that faces are missed", async ({ page }) => {
+  blur = { cameras: {} };
+  await page.goto(address);
+  await expect(page.locator("#blurred")).toHaveText("No camera is set to be blurred.");
+  state.settings.camera_names = { "noas-laptop": "Stands" };
+  blur = { cameras: { "noas-laptop": { faces: true, areas: [{}] }, "field-pc": { faces: false, areas: [] } } };
+  await page.reload();
+  await expect(page.locator("#blurred")).toHaveText("Blurred before they go: Stands (faces and chosen areas). "
+    + "Films of other cameras go as they are. Some faces are missed: turned away, covered or very small.");
 });
 
 test("a refusal stays on the page, and what was typed too", async ({ page }) => {

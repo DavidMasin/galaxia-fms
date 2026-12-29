@@ -101,6 +101,20 @@ async function showNames() {
       make("input", { name, value: state.settings.camera_names?.[name] ?? "", placeholder: shownAs(name), maxLength: 30, className: "camera" }))));
 }
 
+// Which films go blurred is chosen on another page, so it is asked again each time. A program without blur has no such list.
+let blurs = true;
+async function showBlur() {
+  if (!blurs) return;
+  const list = await getJSON("/blur.json").catch(() => null);
+  if (!list) { blurs = $("blurred").textContent !== ""; return; }
+  const chosen = Object.entries(list.cameras ?? {}).filter(([, one]) => one.faces || one.areas?.length);
+  const called = name => state.settings.camera_names?.[name] || shownAs(name);
+  const what = ([name, one]) => `${called(name)} (${[one.faces && "faces", one.areas?.length && "chosen areas"].filter(Boolean).join(" and ")})`;
+  $("blurred").textContent = !chosen.length ? "No camera is set to be blurred."
+    : `Blurred before they go: ${chosen.map(what).join(", ")}. Films of other cameras go as they are.`
+      + (chosen.some(([, one]) => one.faces) ? " Some faces are missed: turned away, covered or very small." : "");
+}
+
 async function showWatch() {
   const { settings } = state;
   const recordings = settings.on ? await getJSON("/recordings.json").catch(() => null) : null;
@@ -164,6 +178,7 @@ async function refresh() {
   }
   show();
   await showNames();
+  await showBlur();
   await showWatch();
   hurry = state.check.running;
 }

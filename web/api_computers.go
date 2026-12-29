@@ -7,6 +7,8 @@ package web
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/websocket"
@@ -38,6 +40,16 @@ type apiWaitingComputer struct {
 type apiComputers struct {
 	fieldctl.RobotComputers
 	Waiting []apiWaitingComputer `json:"waiting"`
+	// Whose own a computer can be, and how long the admin has such a one remembered.
+	People     []apiComputerOwner     `json:"people"`
+	OwnLaptops model.OwnLaptopsChoice `json:"ownLaptops"`
+	// Whether the person who asks may let one in without an end, or for longer than a week.
+	NoEnd bool `json:"noEnd"`
+}
+
+type apiComputerOwner struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
 }
 
 func (web *Web) addComputerRoutes(mux *routeMux) {
@@ -116,31 +128,116 @@ func (web *Web) answerComputers(w http.ResponseWriter, r *http.Request, computer
 			}
 			answer.Waiting = append(answer.Waiting, row)
 		}
+		answer.OwnLaptops, answer.NoEnd = web.ownLaptops(), web.mayGiveForever(who)
+		var err error
+		if answer.People, err = web.computerOwners(); err != nil {
+			writeAccountError(w, err)
+			return true
+		}
 		writeJson(w, http.StatusOK, answer)
 		return true
 	})
 }
 
+func (web *Web) ownLaptops() model.OwnLaptopsChoice {
+	setting := web.fieldInfo().OwnLaptops
+	return model.OwnLaptopsChoice{Id: setting, Name: setting.Name()}
+}
+
+// mayGiveForever says whether somebody who may let computers in may do it without an end: only an admin, or whoever sits at
+// the field's own computer while nobody has to sign in.
+func (web *Web) mayGiveForever(who *identity) bool {
+	return who == nil || who.byAddress || who.can(model.PermAccounts)
+}
+
+// computerOwners are the accounts that may have a computer of their own at the robot.
+func (web *Web) computerOwners() ([]apiComputerOwner, error) {
+	users, err := web.arena.Database.GetAllUsers()
+	owners := []apiComputerOwner{}
+	for i := range users {
+		if mayOwnComputer(&users[i]) {
+			owners = append(owners, apiComputerOwner{Username: users[i].Username, Name: users[i].DisplayName()})
+		}
+	}
+	return owners, err
+}
+
+// settleAnswer checks for how long and as whose a computer is let in, and fills in what the field app is told. The arena's
+// lock is held.
+func (web *Web) settleAnswer(who *identity, answer *fieldctl.ComputerAnswer, now time.Time) error {
+	answer.OwnerName, answer.Limited = "", !web.mayGiveForever(who)
+	if !answer.LetIn {
+		answer.Owner = ""
+		return nil
+	}
+	if answer.Owner != "" {
+		user, err := web.arena.Database.GetUserByUsername(answer.Owner)
+		if err != nil {
+			return err
+		}
+		if !mayOwnComputer(user) {
+			return fmt.Errorf("%s has no account that may use the robot and its code", answer.Owner)
+		}
+		answer.Owner, answer.OwnerName = user.Username, user.DisplayName()
+	}
+	if answer.Ends == ownLaptop {
+		if answer.Owner == "" {
+			return errors.New("say whose own laptop it is")
+		}
+		var err error
+		answer.Ends, err = ownLaptopEnd(web.fieldInfo().OwnLaptops, now)
+		answer.Limited = false // The admin chose this for everybody.
+		return err
+	}
+	if !answer.Limited {
+		return nil
+	}
+	ends, err := fieldctl.EndTime(answer.Ends, now)
+	if err != nil {
+		return err
+	}
+	if longest, _ := fieldctl.EndTime("week", now); ends.After(longest) {
+		return errors.New("only an admin lets a computer in for longer than a week")
+	}
+	return nil
+}
+
+// ownLaptop is until when for somebody's own laptop: as long as the admin has those remembered.
+const ownLaptop = "own"
+
 // apiComputerHandler lets a computer in that waits, {"letIn": true, "code": "ABCD-EFGH", "wants": ["robot"], "ends": "tonight"},
-// refuses it, {"letIn": false}, or takes one off that was let in, {"letIn": false, "confirm": true}.
+// refuses it, {"letIn": false}, or takes one off that was let in, {"letIn": false, "confirm": true}. With "owner" it is
+// that person's own, and "ends" can then be "own".
 func (web *Web) apiComputerHandler(w http.ResponseWriter, r *http.Request) {
 	var answer fieldctl.ComputerAnswer
 	if !web.lockedPart(w, func(w http.ResponseWriter) bool {
 		if !web.userMayGive(w, r) || !readApiJson(w, r, &answer) {
 			return false
 		}
-		return !answer.LetIn || web.userMayGive(w, r, answer.Given()...)
+		if answer.LetIn && !web.userMayGive(w, r, answer.Given()...) {
+			return false
+		}
+		if err := web.settleAnswer(web.requestIdentity(r), &answer, time.Now()); err != nil {
+			writeAccountError(w, err)
+			return false
+		}
+		return true
 	}) {
 		return
 	}
+	web.changeComputer(w, r, r.PathValue("key"), "", answer)
+}
+
+// changeComputer passes a change of a computer on to the field app, writes it down, and answers with how all of them are.
+func (web *Web) changeComputer(w http.ResponseWriter, r *http.Request, key, change string, body any) {
 	ctx, cancel := context.WithTimeout(r.Context(), accessChangeLimit)
 	defer cancel()
-	key := r.PathValue("key")
 	var result struct {
 		Computers fieldctl.RobotComputers `json:"computers"`
 		Said      string                  `json:"said"`
 	}
-	err := askFieldApp(ctx, "POST", "/api/robot-computers/"+url.PathEscape(key), answer, &result)
+	err := askFieldApp(ctx, "POST", computerPath(key)+change, body, &result)
+	web.endingComputers.forget()
 	if err != nil {
 		result.Said = key
 	}

@@ -223,6 +223,41 @@ func (e *evening) signIn(username string) (*phone, error) {
 	return &phone{fms: e.fms, who: username, from: e.laptop, token: fmt.Sprint(answer["token"])}, nil
 }
 
+// teamComes invites the team's own people, who make their accounts with their codes, and tries what each may not do.
+func (e *evening) teamComes() error {
+	team := map[string]*phone{}
+	for _, role := range []string{"mentor", "programmer", "driver"} {
+		answer, err := e.admin.post("/api/v1/invites/team", object{"role": role, "names": []string{role}})
+		if err != nil {
+			return fmt.Errorf("the invite of the %s: %w", role, err)
+		}
+		if _, err = e.nobody.post("/api/v1/auth/join", object{
+			"code": at(answer["invites"].([]any)[0].(object), "code"), "username": role, "password": "a-long-password",
+			"device": "Rehearsal",
+		}); err != nil {
+			return fmt.Errorf("the account of the %s: %w", role, err)
+		}
+		if team[role], err = e.signIn(role); err != nil {
+			return err
+		}
+	}
+	if _, err := team["mentor"].get("/api/v1/computers"); err != nil {
+		return fmt.Errorf("a mentor may let computers in: %w", err)
+	}
+	for _, try := range []struct{ who, method, path string }{
+		{"mentor", "GET", "/api/v1/accounts"}, {"programmer", "GET", "/api/v1/computers"},
+		{"programmer", "POST", "/api/v1/match/start"}, {"programmer", "POST", "/api/v1/devices/field-stop/approve"},
+		{"driver", "POST", "/api/v1/match/start"}, {"driver", "GET", "/api/v1/computers"},
+	} {
+		if err := refuses(403, "", func() (object, error) {
+			return team[try.who].send(try.method, try.path, nil)
+		})(); err != nil {
+			return fmt.Errorf("the %s, %s: %w", try.who, try.path, err)
+		}
+	}
+	return nil
+}
+
 func (e *evening) switchOn() {
 	e.begin("Every program on a computer of its own")
 	e.must("the field radio answers", func() error {
@@ -283,6 +318,7 @@ func (e *evening) switchOn() {
 			return err
 		})
 	})
+	e.check("a mentor, a programmer and a driver from one sheet of invites may do what is theirs", e.teamComes)
 	e.must("the driver station's app starts on its computer and finds the field", func() error {
 		settings := "station: R1\nfield: 10.0.100.5:8770\ndevice_id: ds-red1\n"
 		path := filepath.Join(e.station.folder, "galaxia-ds.yaml")

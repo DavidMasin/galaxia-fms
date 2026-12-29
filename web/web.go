@@ -67,6 +67,7 @@ type Web struct {
 	// The first evening on the real field; see first_try.go.
 	firstTry      firstTryStore
 	firstTryLooks firstTryLooks
+	endingComputers  endingComputers
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -169,6 +170,7 @@ func (web *Web) ServeWebInterface(port int) {
 	go web.watchEnds(context.Background())
 	go web.codeJournal.Run(context.Background())
 	go web.watchForNotices(context.Background())
+	go web.watchOwners(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -380,6 +382,8 @@ func (web *Web) newRoutes() *routeMux {
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	web.addAccessRoutes(mux)
+	web.addEndingRoutes(mux)
+	web.addTeamInviteRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addPracticeRoutes(mux)
 	web.addAuthRoutes(mux)

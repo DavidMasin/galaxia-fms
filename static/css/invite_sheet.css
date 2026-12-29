@@ -1,0 +1,21 @@
+/* The sheet of a team's invites. The cards are paper on the screen too: a QR code needs dark on light. */
+
+.invite-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr)); gap: 1rem; }
+.invite-card { display: flex; gap: 1rem; padding: 1rem; background: #fff; color: #000; border: 1px dashed #888;
+  border-radius: var(--gx-radius-s, 0.5rem); break-inside: avoid; }
+.invite-qr { flex: none; width: 9rem; line-height: 0; }
+.invite-words { min-width: 0; overflow-wrap: anywhere; font-size: 0.85rem; }
+.invite-words h4 { color: inherit; margin-bottom: 0.1rem; }
+.invite-words p { margin-bottom: 0.4rem; }
+.invite-words ol { padding-left: 1.2rem; margin-bottom: 0.4rem; }
+.invite-code { font-family: var(--bs-font-monospace); font-weight: 600; }
+@media (max-width: 420px) {
+  .invite-card { flex-direction: column; }
+}
+@media print {
+  nav, #messages, .invite-tools, #endingBar { display: none !important; }
+  body { background: #fff !important; }
+  .invite-cards { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .invite-card { padding: 0.6rem; border-radius: 0; }
+  .invite-qr { width: 7.5rem; }
+}

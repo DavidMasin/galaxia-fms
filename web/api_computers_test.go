@@ -75,10 +75,10 @@ func TestLettingAComputerIn(t *testing.T) {
 	assert.Equal(t, true, waiting["mayLetIn"])
 	yes := fmt.Sprintf(`{"letIn":true,"code":%q,"wants":["robot"],"ends":"tonight"}`, waiting["code"])
 
-	// Nobody else: not by their role, not without a sign-in, not with a program's token, not by an address, and no team
+	// Nobody but admins and mentors: not by their role, not without a sign-in, not with a program's token, not by an address, and no team
 	// account even when it was given.
 	for _, role := range model.Roles {
-		if role != model.RoleAdmin {
+		if role != model.RoleAdmin && role != model.RoleMentor {
 			who := signedIn(personOf(role))
 			do(who, "GET", all, "", 403)
 			do(who, "POST", one, yes, 403)

@@ -28,38 +28,38 @@ var practiceApiRoutes = []appApiRoute{
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/setup", func(web *Web) http.HandlerFunc { return web.practiceSetupHandler }},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/start", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("start", web.arena.StartPractice)
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		// Whoever may stop any robot may end a run too: ending it stops them all.
 		apiRoute{"POST", "/api/v1/practice/stop", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("stop", web.arena.StopPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermStop},
+		append(slices.Clone(model.MayPractise), model.PermStop),
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/next", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("next", web.arena.NextPractice)
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"POST", "/api/v1/practice/mark", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("mark", web.arena.MarkPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermScore},
+		append(slices.Clone(model.MayPractise), model.PermScore),
 	},
 	{
 		apiRoute{"DELETE", "/api/v1/practice/mark", func(web *Web) http.HandlerFunc {
 			return web.practiceCommand("unmark", web.arena.UnmarkPractice)
 		}},
-		[]model.Permission{model.PermRunMatches, model.PermScore},
+		append(slices.Clone(model.MayPractise), model.PermScore),
 	},
 	{
 		apiRoute{"GET", "/api/v1/practice/runs", func(web *Web) http.HandlerFunc { return web.practiceRunsHandler }},
@@ -69,13 +69,13 @@ var practiceApiRoutes = []appApiRoute{
 		apiRoute{"PATCH", "/api/v1/practice/runs/{id}", func(web *Web) http.HandlerFunc {
 			return web.practiceRunChangeHandler
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"DELETE", "/api/v1/practice/runs/{id}", func(web *Web) http.HandlerFunc {
 			return web.practiceRunDeleteHandler
 		}},
-		[]model.Permission{model.PermRunMatches},
+		model.MayPractise,
 	},
 	{
 		apiRoute{"GET", "/api/v1/field-use", func(web *Web) http.HandlerFunc { return web.fieldUseHandler }},
@@ -109,8 +109,9 @@ type practicePage struct {
 
 func (web *Web) practicePageData(r *http.Request) practicePage {
 	return practicePage{
-		web.arena.EventSettings, web.requestMay(r, model.PermRunMatches),
-		web.requestMay(r, model.PermRunMatches, model.PermScore), web.requestMay(r, model.PermRunMatches, model.PermStop),
+		web.arena.EventSettings, web.requestMay(r, model.MayPractise...),
+		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermScore)...),
+		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermStop)...),
 	}
 }
 

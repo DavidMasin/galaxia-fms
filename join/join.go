@@ -82,6 +82,10 @@ type Hello struct {
 	Again bool `json:"again,omitempty"`
 	// The key of the driver station app on this computer, or "": the two are let in as one (fieldctl/joining.go).
 	Station string `json:"station,omitempty"`
+	// The end of its time that its page showed to somebody; see Ending.
+	EndSeen *time.Time `json:"endSeen,omitempty"`
+	// The end past which somebody at the computer asks to stay.
+	More *time.Time `json:"more,omitempty"`
 }
 
 // Answer is what the field says to it.
@@ -102,6 +106,8 @@ type Answer struct {
 	List string `json:"list,omitempty"`
 	// When it ends by itself, or nil.
 	Until *time.Time `json:"until,omitempty"`
+	// Only shortly before that end, and after it while the robot may be driving.
+	Ending *Ending `json:"ending,omitempty"`
 }
 
 const (

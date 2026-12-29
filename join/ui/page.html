@@ -38,6 +38,8 @@ code { font-family: var(--mono); overflow-wrap: anywhere; }
 <img src="/icon.svg" alt="" width="56" height="56">
 <h1 id="title" role="status">Looking for the field&hellip;</h1>
 <p class="muted" id="about"></p>
+<div class="card hidden" id="endingCard" role="alert"><h2 id="endingTitle"></h2><p id="endingText"></p>
+  <button type="button" id="endingMore">Ask for one more hour</button></div>
 
 <div class="card hidden" id="codeCard">
   <h2 id="codeTitle"></h2>
@@ -66,5 +68,6 @@ code { font-family: var(--mono); overflow-wrap: anywhere; }
   field's network. To see this page again or to take it off this computer, open <strong>Galaxia Join</strong> in the Start menu.</p>
 </main>
 <script src="/page.js"></script>
+<script src="/ending.js"></script>
 </body>
 </html>

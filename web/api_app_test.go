@@ -86,9 +86,9 @@ func TestAppPermissions(t *testing.T) {
 		tokens[role] = appToken(t, web, role)
 	}
 	stoppers := []model.Role{
-		model.RoleAdmin, model.RoleOperator, model.RoleTechnician, model.RoleScorer, model.RoleReferee,
+		model.RoleMentor, model.RoleProgrammer, model.RoleDriver, model.RoleAdmin, model.RoleOperator, model.RoleTechnician, model.RoleScorer, model.RoleReferee,
 	}
-	runners := []model.Role{model.RoleAdmin, model.RoleOperator}
+	runners := []model.Role{model.RoleAdmin, model.RoleMentor, model.RoleOperator}
 	for _, test := range []struct {
 		method, path, described, body string
 		allowed                       []model.Role

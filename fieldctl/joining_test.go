@@ -388,8 +388,10 @@ func TestTheTimeOfAComputerEnds(t *testing.T) {
 	assert.Equal(t, EveningEnds, until.Local().Hour())
 	field.keepRobotLines(t.Context())
 	assert.Equal(t, []string{bobMac}, onRobot(hardware))
-	assert.False(t, field.Profile.endComputers(until.Add(-time.Second)))
-	assert.True(t, field.Profile.endComputers(*until))
+	assert.False(t, field.endComputers(t.Context(), until.Add(-time.Second)))
+	bob.hello.Robot = false
+	bob.asks()
+	assert.True(t, field.endComputers(t.Context(), *until), "it does not reach the robot, so nobody drives from it")
 	field.keepRobotLines(t.Context())
 	assert.Empty(t, onRobot(hardware))
 	assert.Equal(t, join.Asking, bob.asks().State, "it asks again, and somebody has to say yes again")

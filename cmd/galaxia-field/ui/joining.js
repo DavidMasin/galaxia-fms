@@ -42,7 +42,7 @@
       ...[["week", "For a week"], ["tonight", "Tonight, until 5:00"], ["", "Until I take it off"]].map(([value, name]) =>
         el("option", { value }, name)));
     choice.value = ends[computer.key] ?? "week";
-    const atTheEnd = el("div", { class: "binding-what" + (choice.value ? "" : " hidden") }, "When its time ends, at 5:00 in the morning, it loses the robot, also while somebody drives from it.");
+    const atTheEnd = el("div", { class: "binding-what" + (choice.value ? "" : " hidden") }, "A quarter of an hour before its time ends there is a warning here and on that computer, and one press gives it one more hour. While somebody drives from it then, it keeps the robot for a while: an hour at most.");
     return el("div", { class: "joining" },
       el("div", {},
         el("div", { class: "check-title" }, computer.name + (computer.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
@@ -58,6 +58,27 @@
           { letIn: true, code: computer.code, wants: computer.wants, ends: computer.station ? "" : ends[computer.key] ?? "week" }) }, "Let it in")));
   }
 
+  async function extend(computer) {
+    try {
+      const result = await api("/api/robot-computers/" + encodeURIComponent(computer.key) + "/extend", { method: "POST", body: { hours: 1 } });
+      view = result.computers;
+      toast(result.said);
+    } catch (error) {
+      toast(error.message, true);
+    }
+    load();
+  }
+
+  // One that ends soon, also on the Field tab, where somebody sees it while a robot is driven.
+  function ending(computer) {
+    return el("div", { class: "joining" },
+      el("div", {},
+        el("div", { class: "check-title" }, computer.name + (computer.ending.over ? ": its time is over" : " loses the robot soon")),
+        computer.ending.asked && el("div", { class: "binding-what" }, "Somebody there asks for more time."),
+        el("div", { class: "binding-what" }, computer.ending.text)),
+      el("div", { class: "net-buttons" }, el("button", { class: "btn primary", onclick: () => extend(computer) }, "One more hour")));
+  }
+
   function takeOff(computer) {
     modal("Take " + computer.name + " off the robot?", el("div", {},
       el("p", {}, "It loses the robot within seconds, also while it drives or puts code on it." +
@@ -71,7 +92,7 @@
 
   function row(computer) {
     const until = computer.until && "Until " + new Date(computer.until).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    const about = [computer.here && computer.robotAddress, computer.here && list[computer.list], until].filter(Boolean).join(" · ");
+    const about = [computer.owner && computer.ownerName + "'s own", computer.here && computer.robotAddress, computer.here && list[computer.list], until].filter(Boolean).join(" · ");
     return el("div", { class: "binding" },
       el("div", {}, el("div", { class: "check-title" }, computer.name), el("div", { class: "binding-what" }, about || "Until you take it off")),
       el("div", { class: "pill" + (computer.robot ? " ok" : computer.here ? " warn" : "") }, computer.state[0].toUpperCase() + computer.state.slice(1)),
@@ -85,10 +106,11 @@
     shown = now;
     $("#tab-joining").classList.toggle("hidden", !view.waiting.length);
     $("#tab-joining").textContent = view.waiting.length;
-    $("#joining-now").classList.toggle("hidden", !view.waiting.length);
-    $("#joining-now").replaceChildren(...view.waiting.map(waiting));
-    $("#joining-waiting").classList.toggle("hidden", !view.waiting.length);
-    $("#joining-waiting").replaceChildren(...view.waiting.map(waiting));
+    const ends = view.computers.filter((computer) => computer.ending);
+    $("#joining-now").classList.toggle("hidden", !view.waiting.length && !ends.length);
+    $("#joining-now").replaceChildren(...view.waiting.map(waiting), ...ends.map(ending));
+    $("#joining-waiting").classList.toggle("hidden", !view.waiting.length && !ends.length);
+    $("#joining-waiting").replaceChildren(...view.waiting.map(waiting), ...ends.map(ending));
     $("#joining-list").replaceChildren(...(view.computers.length ? view.computers.map(row) :
       [el("div", { class: "muted" }, "No computer was let in yet.")]));
     $("#joining-how").replaceChildren(...(view.page ? ["On the new computer, on this network, open ", el("strong", {}, view.page), ". It shows what to do."] :

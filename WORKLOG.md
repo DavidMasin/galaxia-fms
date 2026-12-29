@@ -4525,3 +4525,18 @@ overwritten. A file goes out of the storage before Cloud forgets it, or Studio w
 
 **Checked** against a stand-in for DogLog's server, and with the real client against `tools/pretend-doglog` (pull request 239).
 **Not checked:** the real Cloud and Studio.
+
+## 2026-12-29: Logs and films go into the team's storage
+
+Thread "Put logs and films into storage" of the round "robot logs with video". New package `doglog/storage/`: an S3 bucket
+(Cloudflare R2 first) or a folder behind one interface, and `pretends3/`, a bucket in memory to test against. No page or
+program uses it yet; the queue that does comes with its own pull request.
+
+**Decided:** no new dependency, requests are signed by about 80 lines of our own, tested with Amazon's example and by a
+server that is not ours. Parts of 8 MB, one after another. What is unfinished is written down on the PC before the
+storage is asked for anything, so a power cut leaves no parts that nobody knows of. A file of Galaxia carries a mark in
+the bucket itself, which stays when the PC is installed anew; without the mark nothing is replaced or deleted. A checksum
+that is not made Amazon's way is not trusted: the file is read back then.
+
+**Tried** with a pretended bucket, and by hand with the S3 server versitygw: 200 MB, killed in the middle, went on where it
+was. **Not tried:** Cloudflare R2 itself, and Windows.

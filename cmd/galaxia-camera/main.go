@@ -172,6 +172,8 @@ func receive(ctx context.Context, arguments []string) error {
 			go receiver.Practice.Run(ctx)
 		}
 	}
+	ffmpeg, ffmpegErr := findFFmpeg()
+	go receiver.Recorder.MakePreviews(ctx, ffmpeg, ffmpegErr)
 	recorded := make(chan struct{})
 	go func() {
 		receiver.Recorder.Run(ctx.Done())

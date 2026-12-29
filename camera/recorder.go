@@ -204,6 +204,7 @@ type Recorder struct {
 	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
 	clockAhead *float64
 	finishing  sync.WaitGroup
+	previews   previewWork // The films' small pictures; see preview.go.
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -668,6 +669,7 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 	for _, name := range []string{robotLogFile, robotValuesFile, recordingFile} {
 		paths = append(paths, filepath.Join(folder, name))
 	}
+	paths = append(previewFiles(folder, recording), paths...)
 	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err

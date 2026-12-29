@@ -3,6 +3,8 @@
 
 $(function () {
   let view = null;      // The last answer.
+  let computers = null; // Those that work on the robot, or null for somebody who may not let them in.
+  const ends = {};      // Until when, as chosen for each computer that waits.
   let roles = {};       // The roles and permissions there are.
   let open = null;      // What the panel shows: {person: id} or {device: mac}.
   let saving = false;
@@ -79,7 +81,7 @@ $(function () {
 
   const shortNames = {
     run_matches: "Matches", score: "Scores", devices: "Devices", field_mode: "Field's mode", robot: "Robot",
-    robot_code: "Robot code", settings: "Settings", accounts: "Accounts",
+    robot_code: "Robot code", let_in: "Lets in", settings: "Settings", accounts: "Accounts",
   };
   const shortName = (permission) => shortNames[permission.id] || permission.name;
 
@@ -105,7 +107,9 @@ $(function () {
       note.link ? make("a", "alert-link", "Change it").attr("href", note.link) : "")));
 
     // A computer that asks to be guarded is answered here, after a look at its screen.
-    $("#notes").append((view.network ? view.network.asking : []).map((asking) =>
+    drawComputers();
+    const shown = computers ? computers.waiting.map((waiting) => waiting.key) : [];
+    $("#notes").append((view.network ? view.network.asking : []).filter((asking) => !shown.includes(asking.key)).map((asking) =>
       make("div", "alert alert-info py-2 d-flex flex-wrap align-items-center gap-2").append(
         make("span", "me-auto", asking.name + " (" + asking.address + ") " + (asking.kind === "station" ?
           "asks to change the field from its driver station app. Let it in only if the app there shows the code " +
@@ -140,6 +144,52 @@ $(function () {
     $("#programs").empty().append(view.programs.map((program) => line(program.name,
       program.roleName + " · " + (program.lastUsedAt ? "last used " + when(program.lastUsedAt) : "never used"),
       [], null)));
+  };
+
+  // Computers that work on the robot: those that wait for a yes, and those that got one.
+  const drawComputers = function () {
+    $("#computersPart").toggleClass("d-none", !computers);
+    if (!computers || $("#joining").find(":focus").is("select")) {
+      return;
+    }
+    $("#joiningHow").text(computers.page ? "On a new computer, on the field's network, open " + computers.page +
+      ". It shows what to do." : "");
+    const press = (text, kind, act) => make("button", "btn btn-sm " + kind, text).attr("type", "button")
+      .prop("disabled", saving).on("click", act);
+    $("#joining").empty().append(computers.waiting.map(function (waiting) {
+      const field = waiting.wants.includes("field_mode");
+      const gives = !waiting.wants.includes("robot") ? "It can switch the field's mode. That gives it nothing in Galaxia." :
+        "This computer can then put code on the robot and can drive it. " + (field ?
+          "It can also switch the field's mode, because it is a driver station. That gives it nothing in Galaxia." :
+          "That gives it nothing in Galaxia, and not the field's mode.");
+      const until = make("select", "form-select form-select-sm w-auto").attr("aria-label", "Until when").append(
+        [["", "Until somebody takes it off"], ["tonight", "Tonight, until 5:00"], ["week", "A week"]].map((option) =>
+          make("option", "", option[1]).val(option[0]))).val(ends[waiting.key] || "")
+        .on("change", function () { ends[waiting.key] = this.value; });
+      return make("div", "alert alert-info access-joining").append(
+        make("div", "access-joining-words").append(
+          make("strong", "", waiting.name + (waiting.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
+          make("div", "access-code", waiting.code),
+          make("div", "small", "Let it in only if its own screen shows this code." +
+            (waiting.sameName ? " More than one computer asks with this name, so go by the code." : "")),
+          make("div", "small", waiting.mayLetIn ? gives : waiting.why)),
+        waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(waiting.station ? "" : until,
+          press("No", "btn-secondary", () => answerComputer(waiting, {letIn: false})),
+          press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,
+            wants: waiting.wants, ends: waiting.station ? "" : ends[waiting.key] || ""}))) : "");
+    }));
+    const lists = {on: "on the robot's list", waiting: "not on the robot's list yet", off: "the robot's list is off"};
+    $("#computers").empty().append(computers.computers.length ? computers.computers.map(function (computer) {
+      const sureOf = "computer " + computer.key;
+      const details = [computer.state, computer.here ? computer.robotAddress : "", computer.here ? lists[computer.list] : "",
+        computer.until ? "until " + when(computer.until) : ""].filter(Boolean).join(" · ");
+      const node = line(computer.name, sure === sureOf ?
+        "It loses the robot within seconds, also while it drives or puts code on it." : details, [], null);
+      return node.append(make("div", "d-flex gap-2 ms-auto").append(sure === sureOf ? [
+        press("Keep it", "btn-secondary", () => confirmFirst("")),
+        press("Take it off", "btn-danger", () => answerComputer(computer, {letIn: false, confirm: true})),
+      ] : press("Take it off", "btn-secondary", () => confirmFirst(sureOf)).attr("aria-label", "Take " + computer.name + " off")));
+    }) : make("p", "text-secondary mb-0", "No computer was let in yet."));
   };
 
   const drawDevices = function (reaches) {
@@ -217,6 +267,7 @@ $(function () {
   const confirmFirst = function (what) {
     sure = what;
     drawRobotList();
+    drawComputers();
     drawPanel();
   };
 
@@ -276,6 +327,11 @@ $(function () {
 
   const answerAsking = (key, letIn) => change(() =>
     ask("POST", "/api/v1/access/asking/" + encodeURIComponent(key), {letIn: letIn}));
+
+  const answerComputer = (computer, body) => change(async function () {
+    computers = await ask("POST", "/api/v1/computers/" + encodeURIComponent(computer.key), body);
+    return {};
+  });
 
   const toggle = function (label, on, help, press) {
     const id = "toggle" + toggle.count++;
@@ -534,6 +590,11 @@ $(function () {
         return;
       }
       view = answer;
+      // Not for everybody who may see this page, and not there in an older field app.
+      computers = await ask("GET", "/api/v1/computers").catch(() => null);
+      if (number !== asked) {
+        return;
+      }
       showProblem();
       draw();
       // Not under the hand of whoever is choosing something in it.

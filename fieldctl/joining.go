@@ -125,13 +125,21 @@ type RobotComputers struct {
 // ComputerAnswer is a person's answer to a computer.
 type ComputerAnswer struct {
 	LetIn bool `json:"letIn"`
-	// The code the person saw, and what they were told it gives: another one is not let in.
+	// The code the person saw, and what they were told it gives: another one is not let in. Without Wants it is the robot.
 	Code  string   `json:"code"`
 	Wants []string `json:"wants"`
 	// "tonight", "week", a time, or "" for until it is taken off; see EndTime.
 	Ends string `json:"ends"`
 	// Whoever asks knows that it takes the robot from a computer that may be driving.
 	Confirm bool `json:"confirm"`
+}
+
+// Given is what the person was told the yes gives.
+func (answer ComputerAnswer) Given() []string {
+	if answer.Wants == nil {
+		return []string{WantsRobot}
+	}
+	return answer.Wants
 }
 
 type seenJoin struct {
@@ -566,7 +574,7 @@ func (controller *Controller) AnswerComputer(key string, answer ComputerAnswer) 
 		return waiting.Name + ": refused", controller.refuseComputer(waiting)
 	case !strings.EqualFold(strings.TrimSpace(answer.Code), waiting.Code):
 		return "", errors.New("the code is another one than this computer's: look again at the code on its own screen")
-	case !slices.Equal(answer.Wants, waiting.Wants):
+	case !slices.Equal(answer.Given(), waiting.Wants):
 		return "", errors.New("this computer asks for something else than a moment ago: look again")
 	}
 	until := ""

@@ -72,7 +72,7 @@ type apiAccess struct {
 // The rest is one press away.
 var accessColumns = []model.Permission{
 	model.PermRunMatches, model.PermScore, model.PermDevices, model.PermFieldMode, model.PermRobot, model.PermRobotCode,
-	model.PermSettings, model.PermAccounts,
+	model.PermLetIn, model.PermSettings, model.PermAccounts,
 }
 
 func (web *Web) addAccessRoutes(mux *routeMux) {
@@ -83,6 +83,7 @@ func (web *Web) addAccessRoutes(mux *routeMux) {
 	mux.HandleUnlocked("POST /api/v1/access/robot", web.apiAccessRobotHandler)
 	mux.HandleUnlocked("POST /api/v1/access/asking/{key}", web.apiAccessAskingHandler)
 	mux.HandleUnlocked("POST /api/v1/access/try", web.apiAccessTryHandler)
+	web.addComputerRoutes(mux)
 }
 
 func (web *Web) apiAccessHandler(w http.ResponseWriter, r *http.Request) {

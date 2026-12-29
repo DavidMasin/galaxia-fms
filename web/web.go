@@ -56,6 +56,8 @@ type Web struct {
 	certificate *tls.Certificate
 	// Teams whose names are still to be fetched; see team_info.go.
 	teamInfo teamInfoFetcher
+	// The computers that ask to work on the robot; see api_computers.go.
+	waitingComputers waitingComputers
 }
 
 func NewWeb(arena *field.Arena) *Web {

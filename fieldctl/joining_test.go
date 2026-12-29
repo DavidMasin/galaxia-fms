@@ -144,7 +144,6 @@ func TestAComputerJoinsWithOneYes(t *testing.T) {
 	for label, wrong := range map[string]ComputerAnswer{"no code": {LetIn: true, Wants: waiting.Wants},
 		"another code": {LetIn: true, Code: "AAAA-AAAA", Wants: waiting.Wants},
 		"other wants":  {LetIn: true, Code: waiting.Code, Wants: []string{WantsRobot, WantsFieldMode}},
-		"no wants":     {LetIn: true, Code: waiting.Code},
 		"a bad end":    {LetIn: true, Code: waiting.Code, Wants: waiting.Wants, Ends: "later"}} {
 		_, err = field.AnswerComputer(bob.id(), wrong)
 		assert.Error(t, err, label)
@@ -490,6 +489,8 @@ func TestADriverStationComputerIsLetInOnce(t *testing.T) {
 	assert.Equal(t, []string{WantsRobot, WantsFieldMode}, waiting.Wants)
 	assert.Contains(t, waiting.Text, "drive it, and switch the field's mode")
 
+	_, err = field.AnswerComputer(stationId, ComputerAnswer{LetIn: true, Code: waiting.Code})
+	assert.ErrorContains(t, err, "something else", "without a word about the field's mode, only the robot is given")
 	letIn(t, field, stationId, "tonight")
 	assert.Equal(t, StationIn, says(computer.id()).State)
 	answer := computer.asks()

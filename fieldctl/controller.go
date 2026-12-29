@@ -298,6 +298,9 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
 	go controller.watchRobotComputers(ctx)
+	if controller.Simulated {
+		go controller.simulateLaptop(ctx)
+	}
 	go func() {
 		for {
 			select {

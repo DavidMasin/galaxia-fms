@@ -85,7 +85,7 @@ func playTeamEvening(repository, programs string, out io.Writer) (findings []fin
 		}
 	}
 	// In normal mode nothing leads from the field's network to the robot's: a computer needs an address there.
-	for _, one := range []*computer{e.laptop, e.visitor} {
+	for _, one := range []*computer{e.field, e.laptop, e.visitor} {
 		if err = ip("-n", one.name, "route", "del", "10.99.0.0/16"); err != nil {
 			return nil, err
 		}
@@ -521,8 +521,40 @@ func (e *teamEvening) drive(word int64, how time.Duration) (object, error) {
 	return made, err
 }
 
+// reachRobot gives the field computer an address on the robot's network, which Galaxia needs to read the robot's program.
+func (e *teamEvening) reachRobot() {
+	state, err := e.atField().get("/api/state")
+	if err != nil || state["robotAddress"] == nil { // An older field app leaves that to a person.
+		e.must("somebody gives the field computer an address by hand", func() error {
+			return errors.Join(err, ip("-n", e.field.name, "addr", "add", "10.99.91.250/24", "dev", "eth0"))
+		})
+		return
+	}
+	e.check("before the button is pressed, Galaxia does not reach the robot", func() error {
+		return errors.Join(
+			says(e.atField(), "/api/state", false, 0, "robotAddress", "on")(),
+			says(e.programmer, "/api/v1/robot", false, 0, "connected")(),
+		)
+	})
+	press := object{"on": true}
+	e.check("another computer cannot press it", func() error {
+		visitor := &phone{fms: e.fms, from: e.visitor, at: fmt.Sprintf("%s:%d", fieldAddress, fieldAppPort)}
+		return refuses(403, "", func() (object, error) { return visitor.post("/api/robot-address", press) })()
+	})
+	e.must("Reach the robot is pressed on the field computer, and the robot answers", func() error {
+		if _, err := e.atField().post("/api/robot-address", press); err != nil {
+			return err
+		}
+		return errors.Join(
+			says(e.atField(), "/api/state", true, 15*time.Second, "robotAddress", "on")(),
+			says(e.atField(), "/api/state", true, 15*time.Second, "robotAddress", "answers")(),
+		)
+	})
+}
+
 func (e *teamEvening) robotPage() {
 	e.begin("Working on the robot")
+	e.reachRobot()
 	e.must("Galaxia reads the robot's program, and says which code runs", func() error {
 		return errors.Join(
 			says(e.programmer, "/api/v1/robot", true, 30*time.Second, "connected")(),
@@ -798,6 +830,22 @@ func (e *teamEvening) powerCut() {
 			e.laptop.opens(robotAddress+":5810"),
 		)
 	})
+	if state, err := e.atField().get("/api/state"); err == nil && state["robotAddress"] != nil {
+		e.check("the field app sees by itself whether the computer still reaches the robot", func() error {
+			return within(15*time.Second, func() error {
+				state, err := e.atField().get("/api/state")
+				if on := e.field.opens(robotAddress+":5810") == nil; err == nil && at(state, "robotAddress", "on") != on {
+					err = fmt.Errorf("it says %v, and the computer reaches it: %v", state["robotAddress"], on)
+				}
+				return err
+			})
+		})
+		if at(state, "robotAddress", "on") != true {
+			if _, err = e.atField().post("/api/robot-address", object{"on": true}); err != nil {
+				e.check("and gives the address again by a press", func() error { return err })
+			}
+		}
+	}
 	e.check("Galaxia reads the robot again, and shares the sensors again", func() error {
 		return errors.Join(
 			says(e.programmer, "/api/v1/robot", true, 30*time.Second, "connected")(),

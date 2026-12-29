@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/update"
+	"log"
 	"os"
 	"path/filepath"
 )
@@ -30,7 +31,17 @@ func useDataFolder(folder string, eventDbPath *string) error {
 	} else if !filepath.IsAbs(*eventDbPath) {
 		// A name without a whole path is in the data folder too. The working folder may be the programs' own, as for an
 		// installed Galaxia, where nothing can be written.
-		*eventDbPath = filepath.Join(folder, *eventDbPath)
+		given := *eventDbPath
+		*eventDbPath = filepath.Join(folder, given)
+		if _, missing := os.Stat(*eventDbPath); missing != nil {
+			if beside, err := filepath.Abs(given); err == nil && beside != *eventDbPath {
+				if _, err = os.Stat(beside); err == nil {
+					// An older Galaxia took the name from the working folder. Nothing is moved by itself.
+					log.Printf("There is a %s in %s, which is not used: the database is now %s. To go on with the "+
+						"old one, close Galaxia and move it there.", given, filepath.Dir(beside), *eventDbPath)
+				}
+			}
+		}
 		if err = os.MkdirAll(filepath.Dir(*eventDbPath), 0o755); err != nil {
 			return err
 		}

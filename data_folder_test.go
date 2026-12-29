@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,15 +15,11 @@ import (
 // An installed Galaxia is started from its programs' folder, where nothing may be written. A database named without a
 // folder, as in "-db practice.db", belongs with the rest of the data.
 func TestADatabaseNamedWithoutAFolderIsInTheDataFolder(t *testing.T) {
-	before, err := os.Getwd()
-	require.NoError(t, err)
 	dataDir := model.DataDir
-	t.Cleanup(func() {
-		require.NoError(t, os.Chdir(before))
-		model.DataDir = dataDir
-	})
+	t.Cleanup(func() { model.DataDir = dataDir })
 	programs, data := t.TempDir(), filepath.Join(t.TempDir(), "data")
-	require.NoError(t, os.Chdir(programs))
+	// Left again before the folders are removed: Windows does not remove a folder that a program stands in.
+	t.Chdir(programs)
 
 	for given, want := range map[string]string{
 		defaultEventDbPath:                  filepath.Join(data, "event.db"),
@@ -34,6 +32,20 @@ func TestADatabaseNamedWithoutAFolderIsInTheDataFolder(t *testing.T) {
 		assert.Equal(t, want, path, given)
 		assert.DirExists(t, filepath.Dir(path), given)
 	}
+
+	// A database that an older Galaxia left in the working folder is not taken silently for gone.
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "older.db"), []byte("x"), 0o600))
+	older := "older.db"
+	require.NoError(t, useDataFolder(data, &older))
+	assert.Equal(t, filepath.Join(data, "older.db"), older)
+	assert.Contains(t, said.String(), "There is a older.db in ")
+	said.Reset()
+	fresh := "fresh.db"
+	require.NoError(t, useDataFolder(data, &fresh))
+	assert.Empty(t, said.String())
 
 	// Without a data folder nothing changes: the name is taken from the working folder.
 	path := "practice.db"

@@ -68,7 +68,7 @@ thumb drive. Do this when no match is running.
 ![The setup program on the field computer](images/handbook/install.jpg)
 
 **Then the driver station computer:** disable the robot, close Galaxia Driver Station, run `galaxia-ds-setup.exe` and press
-**Install**. The stop panel is gone while it installs: only the space bar stops the robot then, so no match may run.
+**Install**. Never install during a match. The stop panel is gone while it installs: only the space bar stops the robot then.
 
 The setup program of the field computer opens Windows' firewall for Galaxia. If Windows still asks whether a program may use the
 network, allow it.
@@ -439,7 +439,7 @@ what to do first, and have a button where they can do it themselves.
 | Changing to Normal mode stops at **Radio as an access point** | No key is saved for the robot. **Radio** tab, enter or make the 6 GHz key, **Save**, then change again |
 | A mode change fails | The line that failed says why. Press **Put it back to ...** to return to the mode before |
 | Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 5](#choose-which-computers-reach-the-robot)) |
-| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Start no match until it is linked. Outside a match the space bar stops the robot |
+| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Start no match until it is linked. Until then use the space bar; in a match in FMS mode, a wired button or **Abort match** |
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
 | The robot page says **Not connected** in Normal mode | Galaxia Field, tab **Field**, **Reach the robot** |

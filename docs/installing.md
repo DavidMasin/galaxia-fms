@@ -63,7 +63,8 @@ computer first, as the driver station asks it whether a match is running.
 If the power goes in the middle, the computer has one whole version afterwards: the one before or the new one.
 
 The programs are away for about half a minute. On the driver station, disable the robot first: the stop panel closes too.
-Until it is back, the space bar stops the robot.
+Until it is back, the space bar stops the robot. Do not install during a match: there the Driver Station may ignore the
+space bar.
 
 **Every computer of the field and its version** is listed in the same place in Galaxia Field: Galaxia FMS and each driver
 station that has found the field, also those that are off now (kept for 30 days, or until you press **Forget**). When a

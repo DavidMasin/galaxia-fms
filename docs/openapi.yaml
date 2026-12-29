@@ -4307,14 +4307,15 @@ components:
     RobotRecording:
       type: object
       required: [id, team, started, seconds, goingOn, run, match, byHand, modes, end, title, note, result, starred, code,
-        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs]
+        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs]
       properties:
         id: {type: string}
         team: {type: integer}
         started: {type: string, format: date-time}
         seconds: {type: number}
         goingOn: {type: boolean}
-        run: {type: string, description: The practice run it was made in}
+        run: {type: string, description: "The first practice run that went on in it, or empty"}
+        runs: {type: array, items: {type: string}, description: All practice runs that went on in it}
         match: {type: string}
         byHand: {type: boolean}
         modes:

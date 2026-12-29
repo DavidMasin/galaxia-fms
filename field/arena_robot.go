@@ -5,6 +5,7 @@ package field
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/robotdata"
@@ -50,12 +51,26 @@ func (arena *Arena) findRobotTeam(database *model.Database) {
 	arena.Robot.SetDefaultTeam(only)
 }
 
-// noteFieldForRobot puts what the field's devices see and do on the time line of the robot's recording.
+// noteFieldForRobot puts what the field's devices see and do on the time line of the robot's recording, and tells it
+// which practice run it belongs to.
 func (arena *Arena) noteFieldForRobot() {
-	events := arena.Bus.Subscribe([]string{"device.input", "device.output"}, 256)
+	events := arena.Bus.Subscribe([]string{"device.input", "device.output", "bench.run", "practice"}, 256)
 	numbers := map[string]bool{} // Outputs that are switched by a number; the others by words.
 	for event := range events.C {
 		data, _ := event.Data.(map[string]any)
+		switch event.Type {
+		case "practice.started":
+			arena.Robot.SetPracticeRun(fmt.Sprint(data["run"]))
+			continue
+		case "practice.ended":
+			arena.Robot.SetPracticeRun("")
+			continue
+		case "bench.run": // A stopwatch between two of the field's sensors.
+			if name, _ := data["name"].(string); name != "" {
+				arena.Robot.Field("stopwatch/"+name, data["seconds"])
+			}
+			continue
+		}
 		id, _ := data["id"].(string)
 		channel, _ := data["channel"].(string)
 		if id == "" || channel == "" {

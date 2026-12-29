@@ -156,6 +156,7 @@ type Recorder struct {
 
 	list      []*Recording // Oldest first.
 	session   *session     // The recording that goes on.
+	run       string       // The practice run that goes on in the field.
 	ending    []*session   // Those whose last bytes are still to be written.
 	fullDisk  bool
 	statusKey string

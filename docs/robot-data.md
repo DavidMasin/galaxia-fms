@@ -15,8 +15,12 @@ the space bar is the emergency stop). In a match the field's stops work as alway
 2. Turn the robot on. The page says **Disabled, says the robot** when it is connected.
 3. In **All values** press **Pin** beside the values you work on. They are drawn as graphs.
 
-If it says **Not connected** in normal mode, the field computer has no address on the robot's network. Galaxia never adds
-one by itself. The page says which address is missing, such as 10.TE.AM.5. For a robot that is not at its team's address,
+If it says **Not connected** in normal mode while the robot is on, the field computer probably has no address on the robot's
+network. Galaxia never adds one by itself. Open **It is on, and the field is in normal mode** on the page: it has the command to
+add one, `10.TE.AM.250`, and the one to take it off. **Take it off before you change to FMS mode.** There each team's network is
+behind the access point, and with that address the field computer would look for the team's driver station in the wrong place.
+
+For a robot that is not at its team's address,
 or a simulated one, enter its address in **Settings**, such as `localhost` or `10.0.100.20:5810`. It has
 to be on a local network; names and addresses on the internet are refused.
 
@@ -54,7 +58,8 @@ On the page of a recording:
 - **Download for AdvantageScope** gives a `.wpilog` file. **CSV** gives the values of the graphs as a table.
 - What is shown is in the page's address, so you can send the address to somebody on the field's network.
 
-What the field's own devices saw and did meanwhile is in the recording too, as `/Field/<device>/<channel>`.
+What the field's own devices saw and did meanwhile is in the recording too, as `/Field/<device>/<channel>`, and the field's
+stopwatches as `/Field/stopwatch/<name>`. A recording also knows the practice runs that went on in it.
 
 The recordings are in the folder `robot` beside the field's database. They take at most 5 GB: the oldest **without a star**
 go first. Both can be changed in **Settings**. They are not part of the field's [backup](backup.md): download the ones you

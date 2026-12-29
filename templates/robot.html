@@ -84,7 +84,17 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
       <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#robotSettings">Settings</button>
     </span>
   </div>
-  <div class="alert alert-secondary d-none" id="robotProblem"></div>
+  <div class="alert alert-secondary d-none" id="robotProblem">
+    <span id="robotProblemText"></span>
+    <details id="robotAddressHelp">
+      <summary>It is on, and the field is in normal mode</summary>
+      <p class="mt-2 mb-1">Then the field computer needs an address on the robot's network. On the field computer, open
+        Terminal as an administrator and enter this, with the name of its network adapter if it is not Ethernet:</p>
+      <pre id="robotAddressAdd"></pre>
+      <p class="mb-1"><strong>Take it off again before FMS mode</strong>, or Galaxia loses this team's driver station there:</p>
+      <pre class="mb-0" id="robotAddressRemove"></pre>
+    </details>
+  </div>
   <div class="alert alert-danger d-none" id="robotFailed" role="alert"></div>
   <p class="text-secondary">This page only reads: nothing on it can enable or stop the robot. To stop it, use its Driver
     Station, or in a match the field's stops.</p>

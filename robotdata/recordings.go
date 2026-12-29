@@ -95,7 +95,8 @@ type Recording struct {
 	Started      time.Time    `json:"started"`
 	Seconds      float64      `json:"seconds"`
 	GoingOn      bool         `json:"goingOn"`
-	Run          string       `json:"run"`   // The practice run it was made in.
+	Run          string       `json:"run"`   // The first practice run that went on in it.
+	Runs         []string     `json:"runs"`  // All of them: a robot may stay enabled from one to the next.
 	Match        string       `json:"match"` // The match that was loaded, when it was made in one.
 	ByHand       bool         `json:"byHand"`
 	Modes        []ModeChange `json:"modes"`
@@ -120,6 +121,7 @@ type Recording struct {
 func (recording *Recording) clone() Recording {
 	copied := *recording
 	copied.Modes, copied.Alerts = append([]ModeChange{}, copied.Modes...), append([]AlertAt{}, copied.Alerts...)
+	copied.Runs = append([]string{}, copied.Runs...)
 	copied.Limits, copied.Marks = append([]LimitAt{}, copied.Limits...), append([]Mark{}, copied.Marks...)
 	return copied
 }
@@ -165,11 +167,22 @@ func (session *session) mode(mode string, atUs int64, event bus.Event) {
 	}
 }
 
+// takeRun notes that a practice run went on during the recording.
+func (session *session) takeRun(run string) {
+	recording := session.recording
+	if run == "" || slices.Contains(recording.Runs, run) || len(recording.Runs) >= mostNoted {
+		return
+	}
+	if recording.Run == "" {
+		recording.Run = run
+	}
+	recording.Runs = append(recording.Runs, run)
+	recording.unsaved = true
+}
+
 // takeContext notes the match and the practice run that the field was in, which every event carries.
 func (session *session) takeContext(event bus.Event) {
-	if event.Run != "" {
-		session.recording.Run = event.Run
-	}
+	session.takeRun(event.Run)
 	if event.Match != "" {
 		session.recording.Match = event.Match
 	}
@@ -257,7 +270,7 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	}
 	recording := &Recording{
 		Team: recorder.team(), Started: now.UTC(), GoingOn: true, ByHand: byHand, StartUs: atUs, Code: recorder.codeOrNil(),
-		Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{},
+		Runs: []string{}, Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{},
 	}
 	base := now.Local().Format("20060102-150405")
 	recording.Id = base
@@ -273,6 +286,7 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 		topic := recorder.topics[name]
 		current.add(name, topic.kind, atUs, topic.value)
 	}
+	current.takeRun(recorder.run)
 	if recorder.rank > 0 {
 		current.battery(recorder.battery)
 	}
@@ -610,7 +624,7 @@ func (recorder *Recorder) Recordings(query Query) (list []Recording, used int64)
 			break
 		}
 		if query.Team != 0 && recording.Team != query.Team || query.Starred && !recording.Starred ||
-			query.Run != "" && recording.Run != query.Run || !holdsAll(recording.text(), words) {
+			query.Run != "" && !slices.Contains(recording.Runs, query.Run) || !holdsAll(recording.text(), words) {
 			continue
 		}
 		list = append(list, recorder.shown(recording))
@@ -954,5 +968,16 @@ func (recorder *Recorder) Field(name string, value any) {
 	defer recorder.mutex.Unlock()
 	if recorder.session != nil && recorder.client != nil {
 		recorder.session.add("/Field/"+name, kind, recorder.client.ServerTimeUs(), value)
+	}
+}
+
+// SetPracticeRun says which practice run goes on in the field, or "" when it is over. The recording that goes on, and
+// those that begin before the run is over, belong to it. In normal mode the run is only a clock, and the robot may be
+// enabled long before it starts.
+func (recorder *Recorder) SetPracticeRun(run string) {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+	if recorder.run = run; recorder.session != nil {
+		recorder.session.takeRun(run)
 	}
 }

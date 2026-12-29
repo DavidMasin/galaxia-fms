@@ -95,6 +95,7 @@ type CloudRun struct {
 // CloudFile is a file as Cloud lists it.
 type CloudFile struct {
 	ID      string
+	RunID   string
 	Kind    Kind
 	Path    string
 	Size    int64

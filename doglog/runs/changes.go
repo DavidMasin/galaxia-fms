@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The life of a run. Whatever happens to a recording, the question is the same: what should Cloud say now, what did we tell it
@@ -34,137 +35,221 @@ type Stored struct {
 type Plan struct {
 	Unstore []string // Paths, and only of files that we put there.
 	Changes []Change
+	// Gone are wanted files that somebody took out of Cloud in Studio. They are not sent, unless a person asks for it.
+	Gone []string
 }
 
-// Changes says how to get from what Cloud was told to what it should say.
+// Round is what is known when somebody looks whether Cloud has to be told anything.
+type Round struct {
+	Was   *Record // What Cloud was seen to have after it was sent. Nil when nothing was, or when nobody remembers.
+	Tried *Record // What was about to be sent the last time, written down before, in case nobody saw how it ended. Can be nil.
+	Want  *Record // What should be there. Nil when a person deleted the recording.
+	Have  *Listing
+	// Again: a person asked to send the recording once more, so that what is gone from Cloud goes back. Otherwise what was
+	// there and is not any more was taken away by somebody in Studio, and stays away.
+	Again bool
+}
+
+// Changes says how to get from what Cloud was told to what it should say. Have is what Cloud lists now; when it is nil nobody
+// asked, and Was is taken for it.
 //
-//	was   what was sent last; nil when nothing was, or when nobody knows
-//	want  what should be there; nil when a person deleted the recording
-//	have  what Cloud lists now; nil when nobody asked, and then was is taken for it
-//
-// Doing it twice does no harm. A deletion needs was: only what we know that we put there is taken away. There is no
+// Doing it twice does no harm. A deletion needs Was or Tried: only what we know that we put there is taken away. There is no
 // change for a run as a whole, since Cloud forgets a run with its last file, and one that somebody added a film of their
 // own to keeps that film.
-func Changes(was, want *Record, have *Listing) Plan {
-	var plan Plan
-	if was != nil {
-		for _, file := range was.Files {
-			if want == nil || want.file(file.Path) == nil {
-				plan.Unstore = append(plan.Unstore, file.Path)
-				if file.Kind == Video {
-					plan.Unstore = append(plan.Unstore, file.Path+".jpg")
-				}
-				if have == nil || listedFile(have, file.Path) != nil {
-					plan.Changes = append(plan.Changes, Remove{File: FileRef{Path: file.Path}})
-				}
-			}
-		}
-	}
-	if want == nil {
+func Changes(round Round) Plan {
+	plan := round.taken()
+	if round.Want == nil {
 		return plan
 	}
 	removals := plan.Changes
 	plan.Changes = nil
-	run := RunRef{Key: want.Key}
-	for _, file := range want.Files {
-		told := was.file(file.Path)
-		var known *CloudFile
-		inRun := false
-		if have != nil {
-			if found := listedFile(have, file.Path); found != nil {
-				known, inRun = &found.CloudFile, found.key == want.Key
-			}
-		} else if told != nil {
-			known = &CloudFile{Size: told.Size, Camera: told.Camera, Offset: told.Offset}
-			inRun = was.Key == want.Key
+	target, left := round.target()
+	if left { // Somebody took the whole run away.
+		for _, file := range round.Want.Files {
+			plan.Gone = append(plan.Gone, file.Path)
 		}
+		plan.Changes = removals
+		return plan
+	}
+	inOurs := false // Whether our run has a file, also after this.
+	for _, file := range round.Want.Files {
+		told := round.Was.file(file.Path)
+		known := round.known(file.Path)
 		if known == nil {
+			if told != nil && !round.Again {
+				plan.Gone = append(plan.Gone, file.Path)
+				continue
+			}
 			plan.Changes = append(plan.Changes, Add{
-				Kind: file.Kind, Path: file.Path, Size: file.Size, Run: &run, Camera: file.Camera, Offset: file.Offset,
+				Kind: file.Kind, Path: file.Path, Size: file.Size, Run: &target, Camera: file.Camera, Offset: file.Offset,
 			})
+			inOurs = inOurs || target.Key != ""
 			continue
 		}
 		if known.Size != file.Size || known.Missing {
 			plan.Changes = append(plan.Changes, Add{Kind: file.Kind, Path: file.Path, Size: file.Size})
 		}
-		if !inRun { // Studio found the file in the storage before we told Cloud about it.
-			plan.Changes = append(plan.Changes, Assign{File: FileRef{Path: file.Path}, Run: run})
+		if known.key == round.Want.Key {
+			inOurs = true
+		} else if told == nil || madeByStudio(known.key, file.Path) {
+			// Studio found the file in the storage before we told Cloud about it. Out of any other run it is not taken: there
+			// somebody put it.
+			if target.ID == "" || known.RunID != target.ID {
+				plan.Changes = append(plan.Changes, Assign{File: FileRef{Path: file.Path}, Run: target})
+			}
+			inOurs = inOurs || target.Key != ""
 		}
-		if file.Kind != Video {
-			continue
-		}
-		if told == nil {
-			told = &Stored{}
-		}
-		update := Update{File: FileRef{Path: file.Path}}
-		if ours(known.Camera, told.Camera, file.Camera, "") {
-			update.Camera = file.Camera
-		}
-		if file.Offset != nil && !same(known.Offset, file.Offset) &&
-			(known.Offset == nil || told.Offset != nil && same(known.Offset, told.Offset)) {
-			update.Offset = file.Offset
-		}
-		if update.Camera != "" || update.Offset != nil {
-			plan.Changes = append(plan.Changes, update)
+		if file.Kind == Video {
+			plan.Changes = append(plan.Changes, round.filmChanges(file, known)...)
 		}
 	}
-	plan.Changes = append(plan.Changes, detailChanges(was, want, have, run)...)
+	if inOurs { // Otherwise the key would make a run with nothing in it.
+		plan.Changes = append(plan.Changes, round.detailChanges()...)
+	}
 	// Last, so that the run is never without a file: Cloud would forget it, and with it what people changed.
 	plan.Changes = append(plan.Changes, removals...)
 	return plan
 }
 
-// detailChanges comes after the files were added, as a key that Cloud does not know would make a run with nothing in it.
-func detailChanges(was, want *Record, have *Listing, run RunRef) []Change {
-	if len(want.Files) == 0 {
-		return nil
-	}
-	var told, known Details
-	if was != nil {
-		told = was.Details
-		if have == nil {
-			known = was.Details
+// taken is what we put there and is not wanted any more. Whatever a broken note says, nothing outside of our folder is touched.
+func (round Round) taken() Plan {
+	var plan Plan
+	for _, record := range []*Record{round.Was, round.Tried} {
+		if record == nil {
+			continue
+		}
+		for _, file := range record.Files {
+			if round.Want.file(file.Path) != nil || !IsOurs(file.Path) || slices.Contains(plan.Unstore, file.Path) {
+				continue
+			}
+			plan.Unstore = append(plan.Unstore, file.Path)
+			if file.Kind == Video {
+				plan.Unstore = append(plan.Unstore, file.Path+".jpg")
+			}
+			if round.Have == nil || round.known(file.Path) != nil {
+				plan.Changes = append(plan.Changes, Remove{File: FileRef{Path: file.Path}})
+			}
 		}
 	}
-	if have != nil {
-		for _, one := range have.Runs {
-			if one.Key == want.Key {
+	return plan
+}
+
+// target is the run that new files go into: ours, or the one that somebody moved all of ours into. left says that Cloud has
+// none of the files that it had.
+func (round Round) target() (target RunRef, left bool) {
+	target = RunRef{Key: round.Want.Key}
+	if round.Was == nil || len(round.Was.Files) == 0 || round.Have == nil || round.Again {
+		return target, false
+	}
+	left = true
+	moved := ""
+	for _, file := range round.Was.Files {
+		known := round.known(file.Path)
+		if known == nil {
+			continue
+		}
+		if left = false; known.RunID == "" || known.key == round.Want.Key || madeByStudio(known.key, file.Path) ||
+			moved != "" && moved != known.RunID {
+			return target, false
+		}
+		moved = known.RunID
+	}
+	if moved != "" {
+		target = RunRef{ID: moved}
+	}
+	return target, left
+}
+
+// madeByStudio says whether a run is one that Studio made by itself for a file it found, or none at all.
+func madeByStudio(key, path string) bool {
+	folder := path[:strings.LastIndex(path, "/")+1]
+	return key == "" || key == "video:"+path || strings.HasPrefix(key, strings.TrimSuffix(folder, "/")+"#")
+}
+
+func (round Round) filmChanges(file Stored, known *listed) []Change {
+	var told, tried Stored
+	if found := round.Was.file(file.Path); found != nil {
+		told = *found
+	}
+	if found := round.Tried.file(file.Path); found != nil {
+		tried = *found
+	}
+	update := Update{File: FileRef{Path: file.Path}}
+	if ours(known.Camera, told.Camera, tried.Camera, file.Camera) {
+		update.Camera = file.Camera
+	}
+	if file.Offset != nil && !same(known.Offset, file.Offset) &&
+		(known.Offset == nil || same(known.Offset, told.Offset) || same(known.Offset, tried.Offset)) {
+		update.Offset = file.Offset
+	}
+	if update.Camera == "" && update.Offset == nil {
+		return nil
+	}
+	return []Change{update}
+}
+
+func (round Round) detailChanges() []Change {
+	var told, tried, known Details
+	if round.Was != nil {
+		told = round.Was.Details
+		if round.Have == nil {
+			known = told
+		}
+	}
+	if round.Tried != nil {
+		tried = round.Tried.Details
+	}
+	if round.Have != nil {
+		for _, one := range round.Have.Runs {
+			if one.Key == round.Want.Key {
 				known = one.Details
 			}
 		}
 	}
+	want := round.Want.Details
 	var changed Details
-	if ours(known.Start, told.Start, want.Details.Start, "") {
-		changed.Start = want.Details.Start
+	// Cloud can write the same moment in another way.
+	if moment(known.Start) != moment(want.Start) &&
+		ours(moment(known.Start), moment(told.Start), moment(tried.Start), moment(want.Start)) {
+		changed.Start = want.Start
 	}
-	if ours(known.Duration, told.Duration, want.Details.Duration, 0) {
-		changed.Duration = want.Details.Duration
+	if ours(known.Duration, told.Duration, tried.Duration, want.Duration) {
+		changed.Duration = want.Duration
 	}
-	if ours(known.Event, told.Event, want.Details.Event, "") {
-		changed.Event = want.Details.Event
+	if ours(known.Event, told.Event, tried.Event, want.Event) {
+		changed.Event = want.Event
 	}
-	if ours(known.Match, told.Match, want.Details.Match, "") {
-		changed.Match = want.Details.Match
+	if ours(known.Match, told.Match, tried.Match, want.Match) {
+		changed.Match = want.Match
 	}
-	if ours(known.Team, told.Team, want.Details.Team, 0) {
-		changed.Team = want.Details.Team
+	if ours(known.Team, told.Team, tried.Team, want.Team) {
+		changed.Team = want.Team
 	}
-	changed.Auto = flag(known.Auto, told.Auto, want.Details.Auto)
-	changed.Teleop = flag(known.Teleop, told.Teleop, want.Details.Teleop)
+	changed.Auto = flag(known.Auto, told.Auto, tried.Auto, want.Auto)
+	changed.Teleop = flag(known.Teleop, told.Teleop, tried.Teleop, want.Teleop)
 	if changed == (Details{}) {
 		return nil
 	}
-	return []Change{SetDetails{Run: run, Details: changed}}
+	return []Change{SetDetails{Run: RunRef{Key: round.Want.Key}, Details: changed}}
+}
+
+func moment(text string) string {
+	if at, err := time.Parse(time.RFC3339, text); err == nil {
+		return at.UTC().Truncate(time.Second).Format(time.RFC3339)
+	}
+	return text
 }
 
 // ours says whether a value has to be sent: it is another one than Cloud has, and what Cloud has is nothing or what we told it.
 // A value can not be taken back, only changed.
-func ours[T comparable](known, told, want, nothing T) bool {
-	return want != nothing && want != known && (known == nothing || known == told)
+func ours[T comparable](known, told, tried, want T) bool {
+	var nothing T
+	return want != nothing && want != known && (known == nothing || known == told || known == tried)
 }
 
-func flag(known, told, want *bool) *bool {
-	if want == nil || known != nil && (*known == *want || told == nil || *told != *known) {
+func flag(known, told, tried, want *bool) *bool {
+	is := func(other *bool) bool { return other != nil && *other == *known }
+	if want == nil || known != nil && (is(want) || !is(told) && !is(tried)) {
 		return nil
 	}
 	return want
@@ -188,20 +273,29 @@ func (record *Record) file(path string) *Stored {
 	return nil
 }
 
+// listed is a file as Cloud has it, and the key of its run.
 type listed struct {
 	CloudFile
 	key string
 }
 
-func listedFile(listing *Listing, path string) *listed {
-	for _, run := range listing.Runs {
+// known is what Cloud has at a path, or nil.
+func (round Round) known(path string) *listed {
+	if round.Have == nil {
+		if told := round.Was.file(path); told != nil {
+			return &listed{CloudFile{Size: told.Size, Camera: told.Camera, Offset: told.Offset}, round.Was.Key}
+		}
+		return nil
+	}
+	for _, run := range round.Have.Runs {
 		for _, file := range run.Files {
 			if file.Path == path {
+				file.RunID = run.ID
 				return &listed{file, run.Key}
 			}
 		}
 	}
-	for _, file := range listing.Loose {
+	for _, file := range round.Have.Loose {
 		if file.Path == path {
 			return &listed{file, ""}
 		}

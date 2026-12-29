@@ -7,7 +7,7 @@ import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardedScreen } from '@/components/screen-guard';
 import { StopBar, StopSheet } from '@/components/stop';
-import { useKeyboardHeight } from '@/lib/use-keyboard-height';
+import { useKeyboardHeight, useRoomBelow } from '@/lib/use-keyboard-height';
 import { SessionProvider, useSession } from '@/store/session';
 import { StopProvider } from '@/store/stop';
 import { t } from '@/strings';
@@ -34,6 +34,7 @@ function Root() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
+  const roomBelow = useRoomBelow();
   const segments = useSegments();
   const base = useColorScheme() === 'light' ? DefaultTheme : DarkTheme;
   const { ready, field, live } = useSession();
@@ -69,7 +70,7 @@ function Root() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="auto" />
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: outside ? keyboard : 0 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: outside ? keyboard : inTabs ? 0 : roomBelow }}>
         <Stack
           screenLayout={guardedScreen}
           screenOptions={{

@@ -4285,3 +4285,14 @@ and one line leaves them out.
 **Checked:** the same program in Java and Python on WPILib's own NetworkTables, against the code of the Programming page and
 against the pretend field, with alpha 6 (Java) and the first beta (both). **Not checked:** the WPILib simulator itself, a real
 robot, Windows, a deploy with GradleRIO or RobotPy.
+
+## 2026-12-29: The robot's batteries
+
+**Run > Batteries** says which battery is in the robot, what each one did, how tired it seems, which to take next, and when to
+change it (`battery/`, `web/batteries.go`, `docs/batteries.md`). It works through the recordings of the Robot page, old ones too.
+
+**Decided:** it only advises, and nothing moves by it, as anything on the robot's network can fake a voltage. A higher voltage
+after the robot was off makes one question to people, never a change by itself. How tired a battery is, is a comparison with the best
+battery of the same robot and not an absolute number. `batteries.json` is beside the database and not in the backup file.
+**Not checked:** a real robot or battery. The limits (12.2 and 11.9 V at rest, 9.5 and 8 V under load, 35% and 70% more sag) are chosen
+from how lead-acid batteries behave and have to prove themselves.

@@ -1,0 +1,125 @@
+{{/*
+The batteries of the robot, one battery, and the labels to print. Drawn from /api/v1/batteries by static/js/batteries.js.
+What people entered is put in as text there.
+*/}}
+{{define "title"}}Batteries{{end}}
+{{define "body"}}
+<link href="/static/css/batteries.css" rel="stylesheet">
+<div class="alert alert-danger d-none" id="batteryFailed" role="alert"></div>
+{{if .Labels}}
+<div id="batteryLabels" data-address="{{.FieldAddress}}">
+  <div class="battery-head battery-screen">
+    <h1 class="h3 mb-0 me-auto">Labels for the batteries</h1>
+    <a class="btn btn-secondary" href="/batteries">Back</a>
+    <button type="button" class="btn btn-primary" id="labelsPrint">Print</button>
+  </div>
+  <p class="text-secondary battery-screen">Print, cut and tape one on each battery. A phone on the field's Wi-Fi that looks at
+    the code with its camera opens this battery, and one press there says that it is in the robot. The codes lead to
+    <span id="labelsAddress"></span>. Print them again if the field computer gets another address.</p>
+  <div class="battery-labels" id="labels"></div>
+</div>
+{{else if .One}}
+<div id="batteryOne">
+  <p class="mb-2"><a href="/batteries"><i class="bi bi-arrow-left" aria-hidden="true"></i> Batteries</a></p>
+  <div id="batteryAll" class="d-none">
+    <div class="battery-head">
+      <h1 class="h3 mb-0" id="batteryName"></h1>
+      <span class="battery-state" id="batteryState"></span>
+      <button type="button" class="btn btn-primary ms-auto" id="batteryPut">Put it in the robot</button>
+    </div>
+    <p id="batteryTired"></p>
+    <dl class="battery-facts" id="batteryFacts"></dl>
+    <section class="card card-body mb-3" id="batteryChartBox">
+      <h2 class="h5">Lowest voltage while driving hard</h2>
+      <p class="text-secondary">One dot for each recording: the battery was at or below it for a twentieth of the time. A row
+        of dots that sinks over the weeks is a battery that gets tired.</p>
+      <div class="battery-chart" id="batteryChart"></div>
+    </section>
+    <div class="battery-columns">
+      <section class="card card-body">
+        <h2 class="h5">What it did</h2>
+        <p class="text-secondary" id="batteryNoUses">Nothing yet. Each recording of the robot shows here once this battery was
+          in it.</p>
+        <div id="batteryUses"></div>
+      </section>
+      <section class="card card-body">
+        <h2 class="h5">About it</h2>
+        <form id="batteryForm">
+          <label for="formName" class="form-label">Name or number</label>
+          <input type="text" class="form-control mb-3" id="formName" maxlength="30" required>
+          <label for="formBought" class="form-label">Bought in</label>
+          <input type="month" class="form-control mb-3" id="formBought" placeholder="2025-01">
+          <label for="formNote" class="form-label">Note</label>
+          <textarea class="form-control mb-3" id="formNote" rows="2" maxlength="500"></textarea>
+          <button type="submit" class="btn btn-secondary">Save</button>
+          <span id="formSaved" role="status" class="text-secondary"></span>
+        </form>
+        <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+          <button type="button" class="btn btn-secondary" id="batteryCharged">It is charged</button>
+          <button type="button" class="btn btn-secondary" id="batteryAside"></button>
+          <button type="button" class="btn btn-secondary" id="batteryRetired"></button>
+          <button type="button" class="btn btn-outline-danger d-none" id="batteryDelete">Delete</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{{else}}
+<div id="batteryPage">
+  <div class="battery-head">
+    <h1 class="h3 mb-0 me-auto">Batteries</h1>
+    <a class="btn btn-secondary" href="/batteries/labels" id="toLabels">Print labels</a>
+  </div>
+  <div class="alert alert-warning d-none" id="batteryQuestion" role="status">
+    <p class="mb-2 fw-medium" id="questionWords"></p>
+    <div class="d-flex flex-wrap gap-2" id="questionAnswers"></div>
+  </div>
+  <div class="alert alert-warning d-none" id="batteryAdvice" role="status">
+    <span class="me-3" id="adviceWords"></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="adviceHeard">Leave it in</button>
+  </div>
+  <div class="battery-cards d-none" id="batteryCards">
+    <section class="card card-body">
+      <h2 class="h6 text-secondary">In the robot</h2>
+      <p class="battery-big" id="currentName"></p>
+      <p class="mb-2" id="currentWords"></p>
+      <button type="button" class="btn btn-secondary align-self-start mt-auto" id="currentOut">It is out</button>
+    </section>
+    <section class="card card-body">
+      <h2 class="h6 text-secondary">Take next</h2>
+      <p class="battery-big" id="nextName"></p>
+      <p class="mb-2" id="nextWords"></p>
+      <button type="button" class="btn btn-primary align-self-start mt-auto" id="nextPut">Put it in the robot</button>
+    </section>
+  </div>
+  <section class="card card-body mb-3 d-none" id="batteryListBox">
+    <h2 class="h5">All batteries</h2>
+    <div id="batteryList"></div>
+    <p class="text-secondary small mt-3 mb-0">How tired a battery is, is an estimate from what the robot says: how far its
+      voltage goes down when the robot drives hard, beside the best battery this robot had. Before you throw one away, test it
+      with a battery tester.</p>
+  </section>
+  <section class="card card-body mb-3">
+    <h2 class="h5">Add batteries</h2>
+    <p class="text-secondary" id="batteryFirst">Write a number on each battery and add them here. From then on Galaxia keeps
+      what each one did, notices from the voltage when another one was put in, and asks which.</p>
+    <form class="d-flex flex-wrap gap-2" id="addForm">
+      <input type="text" class="form-control battery-add" id="addNames" maxlength="300" required
+        aria-label="Names or numbers" placeholder="Names or numbers, such as 1, 2, 3, 4">
+      <button type="submit" class="btn btn-secondary">Add</button>
+    </form>
+  </section>
+  <section class="card card-body d-none" id="unassignedBox">
+    <h2 class="h5">Recordings without a battery</h2>
+    <p class="text-secondary">If you remember which battery it was, say so and it counts for it. If not, leave them.</p>
+    <div id="unassigned"></div>
+    <button type="button" class="btn btn-secondary align-self-start mt-2" id="unassignedShow"></button>
+  </section>
+</div>
+{{end}}
+{{end}}
+{{define "script"}}
+<script src="/static/js/robot_shared.js"></script>
+{{if .Labels}}<script src="/static/js/lib/qrcode-generator-2.0.4.js"></script>{{end}}
+<script src="/static/js/batteries.js"></script>
+{{end}}

@@ -3923,6 +3923,171 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries:
+    get:
+      summary: The robot's batteries
+      description: >
+        Which one is in the robot, how tired each is, which to take next, and whether to change it now. It rests on what the
+        robot says and on what people entered, so it is advice only. A team's account sees its own.
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Add a battery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 30}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/current:
+    post:
+      summary: Say which battery is in the robot
+      description: >
+        Give the battery, or an empty one if none is in it, or same if it was not changed; same also puts the advice away.
+        It counts from since, or without it from when the question about it came up, or from now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                battery: {type: string}
+                same: {type: boolean}
+                since: {type: string, format: date-time}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/uses:
+    get:
+      summary: The recordings of which nobody said the battery, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}, description: "At most this many, 100 without it"}
+      responses:
+        "200":
+          description: The recordings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uses]
+                properties:
+                  uses: {type: array, items: {$ref: "#/components/schemas/BatteryUse"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/uses/{recording}:
+    patch:
+      summary: Say which battery a recording was made with
+      parameters:
+        - {name: recording, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [battery]
+              properties:
+                battery: {type: string, description: "Empty if it is not known"}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/batteries/{id}:
+    get:
+      summary: One battery and what it did, newest first
+      description: >
+        A battery's printed label has the address http://field/batteries/ID as a QR code.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The battery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [battery, uses, manage]
+                properties:
+                  battery: {$ref: "#/components/schemas/Battery"}
+                  uses: {type: array, items: {$ref: "#/components/schemas/BatteryUse"}}
+                  manage: {type: boolean}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Change a battery
+      description: What is left out stays.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, maxLength: 30}
+                note: {type: string, maxLength: 500}
+                bought: {type: string, description: "The month, as 2025-01, or empty"}
+                aside: {type: boolean}
+                retired: {type: boolean}
+                charged: {type: boolean, description: "It is full now"}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete a battery
+      description: Its recordings stay, as those of a battery nobody named. Needs the permission to put code on the robot.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Everything as it is now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Batteries"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5324,3 +5489,91 @@ components:
               at: {type: string, format: date-time}
               text: {type: string}
               by: {type: string}
+    Batteries:
+      type: object
+      required: [team, current, question, advice, next, unassigned, batteries, manage]
+      properties:
+        team: {type: integer, description: Whose robot is read; 0 if that is not known}
+        current:
+          type: [object, "null"]
+          description: The battery in the robot, or null if nobody said
+          required: [battery, name, since, by, seconds, uses, low]
+          properties:
+            battery: {type: string}
+            name: {type: string}
+            since: {type: string, format: date-time}
+            by: {type: string}
+            seconds: {type: number, description: That the robot was enabled with it since then}
+            uses: {type: integer}
+            low: {type: [number, "null"], description: The lowest voltage since then}
+        question:
+          type: [object, "null"]
+          required: [at, kind, words, before, now, guess]
+          properties:
+            at: {type: string, format: date-time}
+            kind: {type: string, enum: [which, changed]}
+            words: {type: string}
+            before: {type: [number, "null"], description: The voltage before the robot was off}
+            now: {type: number}
+            guess: {type: string, description: "The battery it probably is, or empty"}
+        advice:
+          type: object
+          required: [level, words, since]
+          properties:
+            level: {type: string, enum: ["", soon, now], description: Empty if the battery can stay}
+            words: {type: string}
+            since: {type: [string, "null"], format: date-time}
+        next:
+          type: [object, "null"]
+          required: [battery, name, words]
+          properties:
+            battery: {type: string}
+            name: {type: string}
+            words: {type: string}
+        unassigned: {type: integer, description: Recordings of which nobody said the battery}
+        batteries: {type: array, items: {$ref: "#/components/schemas/Battery"}}
+        manage: {type: boolean, description: Whoever asks may delete a battery}
+    Battery:
+      type: object
+      required: [id, name, note, bought, team, aside, retired, chargedAt, inRobot, restingSince, lastUsed, uses, seconds,
+        low, load, drop, milliOhm, tired]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        note: {type: string}
+        bought: {type: string, description: "The month, as 2025-01, or empty"}
+        team: {type: integer}
+        aside: {type: boolean, description: Not to be taken for now}
+        retired: {type: boolean}
+        chargedAt: {type: [string, "null"], format: date-time, description: When somebody last said that it is full}
+        inRobot: {type: boolean}
+        restingSince: {type: [string, "null"], format: date-time, description: When it came out of the robot}
+        lastUsed: {type: [string, "null"], format: date-time}
+        uses: {type: integer, description: Recordings made with it}
+        seconds: {type: number, description: That the robot was enabled with it}
+        low: {type: [number, "null"], description: The lowest voltage it ever had}
+        load: {type: [number, "null"], description: Its usual voltage under load}
+        drop: {type: [number, "null"], description: How far its voltage usually goes down under load}
+        milliOhm: {type: [number, "null"], description: Only if the robot publishes its total current}
+        tired:
+          type: object
+          required: [level, words, ratio, from]
+          properties:
+            level: {type: string, enum: [unknown, good, tired, retire]}
+            words: {type: string}
+            ratio: {type: [number, "null"], description: "To the best battery that this robot had; 1 is as good"}
+            from: {type: string, enum: ["", voltage, current], description: What the estimate rests on}
+    BatteryUse:
+      type: object
+      required: [recording, battery, byHand, team, started, seconds, start, low, load, milliOhm]
+      properties:
+        recording: {type: string, description: The id of the recording}
+        battery: {type: string, description: Empty if nobody said}
+        byHand: {type: boolean}
+        team: {type: integer}
+        started: {type: string, format: date-time}
+        seconds: {type: number, description: That the robot was enabled}
+        start: {type: [number, "null"]}
+        low: {type: [number, "null"]}
+        load: {type: [number, "null"], description: It was at or below this for a twentieth of the time}
+        milliOhm: {type: [number, "null"]}

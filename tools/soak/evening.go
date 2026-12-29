@@ -147,7 +147,8 @@ func (s *soak) playEvening(smallDisk bool) error {
 		})
 		time.Sleep(2 * time.Second)
 		_, _ = s.post("/api/v1/robot/marks", object{"text": "just before the power cut"})
-		time.Sleep(time.Second)
+		// The notes of a recording that goes on are written every two seconds; what is newer than that is lost.
+		time.Sleep(3500 * time.Millisecond)
 		s.check("a recording goes on while the robot is enabled", tooMuch(going == "" && !smallDisk, "none"))
 	}
 	fmt.Printf("  %s\n", how)

@@ -380,3 +380,35 @@ func TestTheOldestUsesGo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Less(t, info.Size(), int64(8<<20))
 }
+
+func TestMovingToAnotherComputer(t *testing.T) {
+	h := newHarness(t)
+	h.add("One", "Two")
+	require.NoError(t, h.PutIn("1", "Dana", time.Time{}))
+	h.record(3, 15)
+	data, count, err := h.Export()
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	other := newHarness(t)
+	other.add("Another")
+	require.NoError(t, other.Import(data))
+	assert.Equal(t, h.View(0).Batteries, other.View(0).Batteries)
+	assert.Equal(t, h.View(0).Current, other.View(0).Current)
+	again := New(other.path, other.robot, nil)
+	assert.Equal(t, h.View(0).Batteries, again.View(0).Batteries, "it is on the disk too")
+	other.add("Three")
+	assert.Equal(t, "3", other.View(0).Batteries[2].Id)
+
+	for name, damaged := range map[string]string{
+		"no JSON":            "{",
+		"nothing in a place": `{"batteries":[null]}`,
+		"no name":            `{"batteries":[{"id":"1"}]}`,
+		"an odd id":          `{"batteries":[{"id":"../1","name":"x"}]}`,
+		"an id twice":        `{"batteries":[{"id":"1","name":"x"},{"id":"1","name":"y"}]}`,
+		"an unknown battery": `{"batteries":[],"stints":[{"battery":"4"}]}`,
+	} {
+		assert.ErrorIs(t, other.Import(damaged), errDamaged, name)
+	}
+	assert.Len(t, other.View(0).Batteries, 3)
+}

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/DavidMasin/galaxia-fms/backup"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -131,4 +132,72 @@ func TestABatteryKnowsItsRecordings(t *testing.T) {
 		uses, err := web.arena.Batteries.Uses("1", 0, 10)
 		return err == nil && len(uses) == 1 && uses[0].Load != nil && *uses[0].Load == 9.5 && *uses[0].Start == 12.5
 	}, 15*time.Second, 50*time.Millisecond)
+}
+
+// The batteries move with the field, and going back brings the ones from before.
+func TestBatteriesInTheBackup(t *testing.T) {
+	startPretendFieldApp(t)
+	field := func(names ...string) *Web {
+		web := setupTestWeb(t)
+		ownGames(t, web)
+		addTestUsers(t, web, true)
+		for _, name := range names {
+			_, err := web.arena.Batteries.Add(name)
+			require.NoError(t, err)
+		}
+		return web
+	}
+	namesOf := func(web *Web) []string {
+		names := []string{}
+		for _, one := range web.arena.Batteries.View(0).Batteries {
+			names = append(names, one.Name)
+		}
+		return names
+	}
+	old, next := field("Red", "Blue"), field("Green")
+	signIn := func(web *Web) map[string]string {
+		return bearer(web.appLogin(t, personOf(model.RoleAdmin), "password-of-person"))
+	}
+	headers := signIn(old)
+	headers["Content-Type"] = "application/x-www-form-urlencoded"
+	file := old.request("POST", "/setup/backup/file", "", headers)
+	require.Equal(t, 200, file.Code, file.Body.String())
+
+	admin := signIn(next)
+	report := reportOf(t, next.sendBackup("/setup/backup/check", file.Body.Bytes(), "", nil, admin))
+	assert.Contains(t, report.Parts, backupPart{
+		Id: backup.PartBatteries, Name: "The robot's batteries", File: "2 batteries", Here: "1 battery",
+	})
+	assert.Contains(t, report.Removed, "Batteries that are here and not in the backup: Green")
+	assert.Equal(t, []string{"Green"}, namesOf(next), "it only looked")
+
+	reportOf(t, next.sendBackup("/setup/backup/restore", file.Body.Bytes(), "", []string{backup.PartDevices}, admin))
+	assert.Equal(t, []string{"Green"}, namesOf(next), "that part was left out")
+	reportOf(t, next.sendBackup("/setup/backup/restore", file.Body.Bytes(), "", []string{backup.PartBatteries}, admin))
+	assert.Equal(t, []string{"Red", "Blue"}, namesOf(next))
+
+	copies := next.fieldCopies()
+	require.NotEmpty(t, copies)
+	headers = signIn(next)
+	headers["Content-Type"] = "application/x-www-form-urlencoded"
+	undo := next.request("POST", "/setup/backup/undo", "file="+copies[0].File, headers)
+	require.Equal(t, 200, undo.Code, undo.Body.String())
+	assert.Equal(t, []string{"Green"}, namesOf(next))
+
+	// A damaged part refuses the restore before anything changes.
+	damaged := strings.Replace(file.Body.String(), `\"name\":\"Red\"`, `\"name\":\"\"`, 1)
+	require.NotEqual(t, file.Body.String(), damaged)
+	answer := next.sendBackup("/setup/backup/restore", []byte(damaged), "", backup.Parts, signIn(next))
+	assert.Equal(t, 409, answer.Code, answer.Body.String())
+	assert.Equal(t, []string{"Green"}, namesOf(next))
+
+	// A field without batteries does not take another's away.
+	none := field()
+	headers = signIn(none)
+	headers["Content-Type"] = "application/x-www-form-urlencoded"
+	file = none.request("POST", "/setup/backup/file", "", headers)
+	require.Equal(t, 200, file.Code)
+	admin = signIn(next)
+	reportOf(t, next.sendBackup("/setup/backup/restore", file.Body.Bytes(), "", []string{backup.PartBatteries}, admin))
+	assert.Equal(t, []string{"Green"}, namesOf(next))
 }

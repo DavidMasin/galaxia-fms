@@ -7,9 +7,12 @@ package web
 
 import (
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/backup"
 	"github.com/DavidMasin/galaxia-fms/battery"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -208,4 +211,67 @@ func (web *Web) apiBatteryDeleteHandler(w http.ResponseWriter, r *http.Request, 
 		err = web.arena.Batteries.Delete(id)
 	}
 	web.batteryDone(w, r, who, "battery.delete", id, err)
+}
+
+// collectBatteries puts the batteries into a backup. A field that has none says nothing of them, so that restoring it
+// does not take those of another computer away; only the whole copy, which going back restores, says that there were none.
+func (web *Web) collectBatteries(contents *backup.Contents, whole bool) error {
+	data, count, err := web.arena.Batteries.Export()
+	if err == nil && (count > 0 || whole) {
+		contents.Batteries = &data
+	}
+	return err
+}
+
+func (restore *fieldRestore) hasBatteries() bool {
+	return restore.has(backup.PartBatteries) && restore.contents.Batteries != nil
+}
+
+// checkBatteries refuses batteries that cannot be used, before anything is changed, and says which here go away.
+func (restore *fieldRestore) checkBatteries() error {
+	if !restore.hasBatteries() {
+		return nil
+	}
+	coming, err := battery.Exported(*restore.contents.Batteries)
+	if err != nil {
+		return err
+	}
+	gone := []string{}
+	for _, one := range restore.web.arena.Batteries.View(0).Batteries {
+		if !slices.Contains(coming, one.Name) {
+			gone = append(gone, one.Name)
+		}
+	}
+	if len(gone) > 0 {
+		restore.report.Removed = append(
+			restore.report.Removed, "Batteries that are here and not in the backup: "+strings.Join(gone, ", "),
+		)
+	}
+	return nil
+}
+
+// applyBatteries puts the batteries in place, once the rest of the field is.
+func (restore *fieldRestore) applyBatteries() {
+	if !restore.hasBatteries() {
+		return
+	}
+	if err := restore.web.arena.Batteries.Import(*restore.contents.Batteries); err != nil {
+		restore.report.Left = append(
+			restore.report.Left, "The batteries were not restored: "+err.Error()+". Restore only that part again.",
+		)
+	}
+}
+
+func describeBatteries(contents *backup.Contents) string {
+	if contents.Batteries == nil {
+		return "none"
+	}
+	names, err := battery.Exported(*contents.Batteries)
+	if err != nil {
+		return "damaged"
+	}
+	if len(names) == 1 {
+		return "1 battery"
+	}
+	return strconv.Itoa(len(names)) + " batteries"
 }

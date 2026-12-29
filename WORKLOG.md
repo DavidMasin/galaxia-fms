@@ -4297,7 +4297,7 @@ change it (`battery/`, `web/batteries.go`, `docs/batteries.md`). It works throug
 
 **Decided:** it only advises, and nothing moves by it, as anything on the robot's network can fake a voltage. A higher voltage
 after the robot was off makes one question to people, never a change by itself. How tired a battery is, is a comparison with the best
-battery of the same robot and not an absolute number. `batteries.json` is beside the database and not in the backup file.
+battery of the same robot and not an absolute number. `batteries.json` is beside the database, and it is a part of the field's backup file.
 **Not checked:** a real robot or battery. The limits (12.2 and 11.9 V at rest, 9.5 and 8 V under load, 35% and 70% more sag) are chosen
 from how lead-acid batteries behave and have to prove themselves.
 

@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Choices, Empty, Figure, Notice, Panel, Screen, Txt, useAction } from '@/components/ui';
+import { BigClock } from '@/components/practice-clock';
+import { StopwatchRow } from '@/components/practice-rows';
+import { Button, Choices, Empty, List, Notice, Screen, Txt, useAction } from '@/components/ui';
 import { clockText } from '@/lib/clock';
 import { useClient, useMay } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
+import { t as p } from '@/strings/app-practice';
 import { space } from '@/theme';
 
 interface TimerView {
@@ -31,7 +34,12 @@ export default function PracticeTimer() {
     return () => clearInterval(timer);
   }, []);
   if (data === undefined) {
-    return <Screen id="timer"><Empty text="" loading={loading} error={error} onRetry={reload} /></Screen>;
+    return (
+      <Screen id="timer">
+        <Empty text="" loading={loading} error={error} onRetry={reload} />
+        <List><StopwatchRow /></List>
+      </Screen>
+    );
   }
   const games = data.games ?? [];
   const game = games.find((candidate) => candidate.id === data.state.game) ?? games[0];
@@ -51,10 +59,10 @@ export default function PracticeTimer() {
   return (
     <Screen id="timer" onRefresh={reload}>
       {(actionError ?? error) !== null && <Notice text={actionError ?? error ?? ''} />}
-      <Panel style={{ alignItems: 'center' }}>
-        <Txt variant="heading">{phase?.name ?? t.timer.over}</Txt>
-        <Figure size={72}>{clockText(phase === undefined ? 0 : Math.ceil(phase.duration - left))}</Figure>
-      </Panel>
+      <BigClock
+        heading={phase?.name ?? t.timer.over} text={clockText(phase === undefined ? 0 : Math.ceil(phase.duration - left))}
+        state={p.driverStops} testID="timer.clock"
+      />
       {mayChange && (
         <View style={{ flexDirection: 'row', gap: space.m }}>
           <Button
@@ -68,6 +76,7 @@ export default function PracticeTimer() {
         <Choices label={t.timer.game} choices={games} selected={game?.id} onSelect={(id) => act('game', id)} disabled={data.state.running} />
       )}
       <Txt variant="small" tone="muted">{t.timer.note}</Txt>
+      <List><StopwatchRow /></List>
     </Screen>
   );
 }

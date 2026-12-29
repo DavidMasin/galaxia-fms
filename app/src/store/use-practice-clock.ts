@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PracticeState } from '@/api/types';
-import { haptics } from '@/components/haptics';
-import { isUnderWay, secondsLeft } from '@/lib/practice-runs';
+import type { PracticeStateWithDrills } from '@/api/types-app-practice';
+import { cue, prepareCues } from '@/components/cues';
+import { countsUp, isUnderWay, secondsGone, secondsLeft, startsIn } from '@/lib/practice-runs';
 import { useOnline } from './session';
 
-// The seconds left of the practice, counted on by the phone. The phone shakes at each change and in the last three
-// seconds, so that whoever watches the robot need not watch the clock.
-export function usePracticeClock(practice: PracticeState | undefined): number {
+// The seconds that the practice's clock shows and those until it starts, counted on by the phone. The phone sounds and
+// shakes at each change and in the last three seconds, so that whoever watches the robot need not watch the clock.
+export function usePracticeClock(practice: PracticeStateWithDrills): { shown: number; toStart: number } {
   const { online } = useOnline();
   const [now, setNow] = useState(() => Date.now());
   const heard = useRef({ practice, at: now });
@@ -14,30 +14,37 @@ export function usePracticeClock(practice: PracticeState | undefined): number {
     heard.current = { practice, at: Date.now() };
   }
   const underWay = isUnderWay(practice);
+  useEffect(prepareCues, []);
   useEffect(() => {
     // Without the field the clock stands still: it may have been stopped meanwhile.
     if (!underWay || !online) {
       return undefined;
     }
-    const timer = setInterval(() => setNow(Date.now()), 200);
+    const timer = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(timer);
   }, [underWay, online]);
-  const left = practice === undefined ? 0 : secondsLeft(practice, heard.current.at, now);
+  const left = secondsLeft(practice, heard.current.at, now);
+  const toStart = startsIn(practice, heard.current.at, now);
 
-  const part = `${practice?.state}/${practice?.phase}`;
-  const partBefore = useRef(part);
+  const part = `${practice.state}/${practice.phase}`;
+  const before = useRef({ part, state: practice.state });
   useEffect(() => {
-    if (partBefore.current !== part) {
-      partBefore.current = part;
-      if (underWay || practice?.state === 'over') {
-        haptics.heavy();
-      }
+    if (before.current.part === part) {
+      return;
     }
-  }, [part, underWay, practice?.state]);
+    const was = before.current.state;
+    before.current = { part, state: practice.state };
+    if (practice.state === 'running') {
+      cue(was === 'running' ? 'change' : 'go');
+    } else if (practice.state === 'over') {
+      cue('end');
+    }
+  }, [part, practice.state]);
+  const last = practice.state === 'countdown' ? toStart : practice.state === 'running' ? left : 0;
   useEffect(() => {
-    if (underWay && left > 0 && left <= 3) {
-      haptics.count();
+    if (last > 0 && last <= 3) {
+      cue('tick');
     }
-  }, [underWay, left]);
-  return left;
+  }, [last]);
+  return { shown: countsUp(practice) ? secondsGone(practice, heard.current.at, now) : left, toStart };
 }

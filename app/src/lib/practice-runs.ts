@@ -2,6 +2,7 @@
 
 import { type FieldUse, withoutEvent } from './field-use';
 import type { GameView, PracticeRun, PracticeState } from '@/api/types';
+import type { DrillPart, PracticeStateWithDrills } from '@/api/types-app-practice';
 
 // A Galaxia from before 2026-12-29 has no practice, and then the match is shown as before. So it is while another match
 // is on the field.
@@ -20,6 +21,24 @@ export function secondsLeft(practice: PracticeState, heardAt: number, now: numbe
   }
   const gone = Math.max(0, now - heardAt) / 1000;
   return Math.max(0, Math.ceil((practice.remainingSec ?? 0) - gone));
+}
+
+export function drillOf(practice: PracticeState): DrillPart['drill'] {
+  return (practice as PracticeStateWithDrills).parts.find(({ id }) => id === practice.part)?.drill;
+}
+
+// Where the time is what counts, the clock shows how long it has taken.
+export function countsUp(practice: PracticeState): boolean {
+  return practice.state === 'running' && drillOf(practice)?.goal === 'time';
+}
+
+export function secondsGone(practice: PracticeState, heardAt: number, now: number): number {
+  return Math.floor((practice.elapsedSec ?? 0) + Math.max(0, now - heardAt) / 1000);
+}
+
+// How long until the clock starts, where the field says it.
+export function startsIn(practice: PracticeStateWithDrills, heardAt: number, now: number): number {
+  return practice.state !== 'countdown' ? 0 : Math.max(0, Math.ceil((practice.startsInSec ?? 0) - Math.max(0, now - heardAt) / 1000));
 }
 
 // Seconds between one mark and the next. The way to the first one is no whole cycle.
@@ -62,11 +81,4 @@ export function byDriver(game: Pick<GameView, 'alliances'> | undefined, runs: Pr
       bestCycle: cycles.length === 0 ? null : Math.min(...cycles), averageCycle: average(cycles),
     };
   });
-}
-
-// Whether the run brought its driver more points than every earlier one of the same kind. A first run is no record.
-export function isRecord(game: Pick<GameView, 'alliances'> | undefined, runs: PracticeRun[], run: PracticeRun): boolean {
-  const earlier = runs.filter((other) => other.id < run.id && other.driver === run.driver && other.part === run.part);
-  const points = pointsOf(game, run);
-  return points > 0 && earlier.length > 0 && earlier.every((other) => pointsOf(game, other) < points);
 }

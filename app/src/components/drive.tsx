@@ -1,25 +1,32 @@
 // The driver's practice: who drives, what is driven, one button to start, and again. No schedule and no committing.
 //
 // What the field says about the robots changes its length all the time, so it stands under the buttons, never above.
+// Whoever coaches presses without looking, so a button never takes the place of another one that is pressed often.
 
 import { useKeepAwake } from 'expo-keep-awake';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type Href, router } from 'expo-router';
+import { type ReactNode, useEffect, useState } from 'react';
+import { View } from 'react-native';
 import type { PracticeRun, PracticeState } from '@/api/types';
+import type { PracticeStateWithDrills } from '@/api/types-app-practice';
 import { StationLine } from '@/components/match';
 import { clockText, matchState } from '@/lib/clock';
-import { average, cyclesOf, isRecord, isUnderWay, pointsOf } from '@/lib/practice-runs';
+import { standingOf } from '@/lib/practice-results';
+import { average, cyclesOf, drillOf, isUnderWay } from '@/lib/practice-runs';
 import { leftToRight } from '@/lib/scoring';
 import { sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
+import { useFieldUse } from '@/store/field-use';
 import { useClient, useLive, useMay, useOnline } from '@/store/session';
 import { usePracticeClock } from '@/store/use-practice-clock';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
-import { radius, space, useColors } from '@/theme';
-import { haptics } from './haptics';
-import { Button, Choices, Empty, Field, Figure, HoldButton, List, Notice, Panel, Pill, Row, Screen, Section, Txt, useAction } from './ui';
+import { t as p } from '@/strings/app-practice';
+import { space, useColors } from '@/theme';
+import { BigClock, Pair, PressButton } from './practice-clock';
+import { QuickNote, ResultPanel } from './practice-result';
+import { SoundsRow, StopwatchRow } from './practice-rows';
+import { Button, Choices, Empty, Field, Figure, HoldButton, List, Notice, Row, Screen, Section, Txt, useAction } from './ui';
 
 const somebodyElse = '+';
 const minutes = ['2', '5', '10', '15'];
@@ -27,13 +34,21 @@ const minutes = ['2', '5', '10', '15'];
 export function Drive() {
   const practice = useLive('practice');
   const { everOnline } = useOnline();
+  const use = useFieldUse();
   if (practice === undefined) {
-    return <Screen id="drive"><Empty text={everOnline ? t.drive.older : ''} loading={!everOnline} testID="drive.older" /></Screen>;
+    // A field that has said what it is used for has practice too, and its word is on the way.
+    const older = everOnline && use === '';
+    return (
+      <Screen id="drive">
+        <Empty text={older ? t.drive.older : ''} loading={!older} testID="drive.older" />
+        <Section note={p.offline}><List><StopwatchRow /></List></Section>
+      </Screen>
+    );
   }
-  return <Practice practice={practice} />;
+  return <Practice practice={practice as PracticeStateWithDrills} />;
 }
 
-function Practice({ practice }: { practice: PracticeState }) {
+function Practice({ practice }: { practice: PracticeStateWithDrills }) {
   const client = useClient();
   const { online } = useOnline();
   const mayRun = useMay('run_matches');
@@ -42,7 +57,7 @@ function Practice({ practice }: { practice: PracticeState }) {
   const time = useLive('matchTime');
   const ask = useAsk();
   const { run, busy, error } = useAction();
-  const left = usePracticeClock(practice);
+  const { shown, toStart } = usePracticeClock(practice);
   const underWay = isUnderWay(practice);
   const act = (what: string, body: unknown = {}) => run(what, () => client.post(`/api/v1/practice/${what}`, body));
   const setUp = (change: Partial<Pick<PracticeState, 'teams' | 'part' | 'driver' | 'freeMinutes'>>) => act('setup', change);
@@ -53,33 +68,46 @@ function Practice({ practice }: { practice: PracticeState }) {
   const held = practice.robotsHeld;
   const over = practice.state === 'over';
   const waits = waiting.length > 0;
+  // The field makes the next run ready by itself after a while. What came of the last one stays until that starts, so that
+  // nothing moves under the finger and a note can be finished.
+  const [ran, setRan] = useState(false);
+  useEffect(() => {
+    if (underWay) {
+      setRan(true);
+    }
+  }, [underWay]);
+  const endButton = mayRun && ( // Stopping never asks.
+    <Button
+      title={held ? t.drive.end : t.drive.endClock} busy={busy === 'stop'} disabled={!online} testID="drive.end" style={practice.state === 'running' && { flex: 1 }}
+      onPress={() => act('stop')}
+    />
+  );
+  const ended = !underWay && (over || ran) ? practice.lastRun : null;
 
   return (
     // The clock comes back into view when a run starts, wherever the screen was.
     <Screen id="drive" top={underWay ? 'run' : 'before'}>
       {underWay && <StayAwake />}
-      <Clock practice={practice} left={left} partName={part?.name ?? ''} />
+      <Clock practice={practice} seconds={shown} toStart={toStart} partName={part?.name ?? ''} />
       {practice.state === 'busy' && (
         <Notice tone="warn" title={t.drive.busy} text={practice.onField ?? ''} testID="drive.busy">
           <Button small title={t.practice.toMatch} testID="drive.toMatch" onPress={() => router.push('/match/control')} style={{ alignSelf: 'flex-start' }} />
         </Notice>
       )}
       {practice.state === 'running' && (mayRun || mayScore) && (
-        <Marks marks={practice.marks ?? []} disabled={!online} onMark={() => act('mark')} onUndo={() => (
+        <Marks practice={practice} disabled={!online} onMark={() => act('mark')} end={endButton} onUndo={() => (
           run('undo', () => client.request('/api/v1/practice/mark', { method: 'DELETE' }))
         )} />
       )}
-      {practice.state === 'over' && practice.lastRun && <LastRun run={practice.lastRun} />}
+      {ended && <LastRun run={ended} />}
       {mayRun && (practice.state === 'ready' || practice.state === 'waiting' || over) && (
         <HoldButton
-          title={held ? (over ? t.drive.again : t.drive.start) : over ? t.drive.clockAgain : t.drive.startClock}
+          title={held ? (ended ? t.drive.again : t.drive.start) : ended ? t.drive.clockAgain : t.drive.startClock}
           holdTitle={held ? t.match.startHold : t.drive.startClockHold}
           disabled={!online || waits || practice.state === 'waiting'} busy={busy === 'start'} testID="drive.start" onDone={() => act('start')}
         />
       )}
-      {mayRun && underWay && ( // Stopping never asks.
-        <Button title={held ? t.drive.end : t.drive.endClock} busy={busy === 'stop'} disabled={!online} testID="drive.end" onPress={() => act('stop')} />
-      )}
+      {practice.state === 'countdown' && endButton}
       {mayRun && stationsWithTeams > 0 && (practice.state === 'idle' || (practice.state === 'busy' && matchState(time) === 'pre')) && (
         <Button
           title={t.drive.prepare} kind="primary" busy={busy === 'next'} disabled={!online} testID="drive.prepare"
@@ -89,9 +117,19 @@ function Practice({ practice }: { practice: PracticeState }) {
           }))}
         />
       )}
+      {ended && mayRun && (
+        <QuickNote
+          key={ended.id} note={ended.note ?? ''} disabled={!online} busy={busy === 'note'} testID="drive.note"
+          onSave={(note) => run('note', () => client.request(`/api/v1/practice/runs/${ended.id}`, { method: 'PATCH', body: { note } }))}
+        />
+      )}
       {error !== null && <Notice text={error} testID="drive.error" />}
+      {!online && (
+        <Notice tone="warn" title={p.offlineTitle} text={p.offline} testID="drive.offline">
+          <Button small title={p.open} testID="drive.stopwatch" onPress={() => router.push('/stopwatch' as Href)} style={{ alignSelf: 'flex-start' }} />
+        </Notice>
+      )}
       {!mayRun && <Notice tone="muted" text={t.drive.viewOnly} />}
-      {!held && <Notice tone="warn" text={t.drive.notHeld} testID="drive.notHeld" />}
       {waits && (practice.state === 'waiting' || over) && (
         <Notice tone="warn" title={t.home.notReady} text={waiting.map(sentence).join('\n')} testID="drive.waiting" />
       )}
@@ -103,6 +141,7 @@ function Practice({ practice }: { practice: PracticeState }) {
         <SetUp practice={practice} disabled={!online || busy !== null} setUp={setUp} />
       )}
 
+      {!held && <Notice tone="warn" text={t.drive.notHeld} testID="drive.notHeld" />}
       {stations.length > 0 && (
         <Section title={t.drive.robots}>
           <List>{stations.map((station) => <StationLine key={station} id={station} />)}</List>
@@ -116,6 +155,8 @@ function Practice({ practice }: { practice: PracticeState }) {
           />
         )}
         <Row title={t.titles.match.runs} icon="chart" testID="drive.runs" onPress={() => router.push('/match/runs')} />
+        <SoundsRow />
+        <StopwatchRow />
         <Row
           title={t.titles.match.control} detail={t.drive.controlDetail} icon="match" testID="drive.control"
           onPress={() => router.push('/match/control')}
@@ -130,84 +171,92 @@ function StayAwake() {
   return null;
 }
 
-function Clock({ practice, left, partName }: { practice: PracticeState; left: number; partName: string }) {
+function Clock({ practice, seconds, toStart, partName }: {
+  practice: PracticeStateWithDrills; seconds: number; toStart: number; partName: string;
+}) {
+  const colors = useColors();
   const game = useLive('game');
   const { online } = useOnline();
   const running = practice.state === 'running';
   const frozen = !online && isUnderWay(practice);
   const points = game === undefined ? [] : leftToRight(game).map(({ id }) => practice.score?.[id] ?? 0);
+  const target = running ? practice.drill?.target : null;
   return (
-    <Panel style={{ alignItems: 'center', gap: space.xs }} testID="drive.clock">
-      <Txt variant="heading" style={{ textAlign: 'center' }}>{[practice.driver || t.drive.nobody, partName].filter(Boolean).join(', ')}</Txt>
-      <Figure size={88} testID="drive.time" label={t.match.timeLabel(Math.floor(left / 60), left % 60)}>{clockText(left)}</Figure>
-      <Txt variant="small" tone={frozen ? 'bad' : running && practice.robotsHeld ? 'good' : 'muted'} style={{ fontWeight: '600' }} testID="drive.state">
-        {frozen ? t.drive.frozen : running && practice.phase ? practice.phase : t.drive.states[practice.state]}
-      </Txt>
+    <BigClock
+      heading={[practice.driver || t.drive.nobody, partName].filter(Boolean).join(', ')} testID="drive.clock" timeID="drive.time" stateID="drive.state"
+      text={toStart > 0 ? String(toStart) : clockText(seconds)} label={t.match.timeLabel(Math.floor(seconds / 60), seconds % 60)}
+      state={frozen ? t.drive.frozen : running && practice.phase ? practice.phase : t.drive.states[practice.state]}
+      tone={frozen ? 'bad' : running && practice.robotsHeld ? 'good' : 'muted'} color={frozen ? colors.faint : undefined}
+    >
+      {target && (
+        <View style={{ alignItems: 'center' }} accessibilityLiveRegion="assertive">
+          <Txt variant="small" tone="muted">{p.drive}</Txt>
+          <Figure size={40} color={colors.brandText} testID="drive.target">{target.name}</Figure>
+        </View>
+      )}
+      {!practice.robotsHeld && practice.state !== 'busy' && (
+        <Txt variant="small" tone="warn" style={{ textAlign: 'center' }} testID="drive.driverStops">{p.driverStops}</Txt>
+      )}
       {points.some((score) => score > 0) && <Txt variant="small" testID="drive.score">{t.drive.score(points.join(' : '))}</Txt>}
-    </Panel>
+    </BigClock>
   );
 }
 
-// One big button for whoever watches the robot, to be pressed without looking.
-function Marks({ marks, disabled, onMark, onUndo }: { marks: number[]; disabled: boolean; onMark: () => void; onUndo: () => void }) {
-  const colors = useColors();
+function Marks({ practice, disabled, onMark, onUndo, end }: {
+  practice: PracticeStateWithDrills; disabled: boolean; onMark: () => void; onUndo: () => void; end: ReactNode;
+}) {
+  const marks = practice.marks ?? [];
+  const drill = drillOf(practice);
+  const now = practice.drill;
   const cycles = cyclesOf(marks);
   const last = cycles.at(-1);
+  const hint = drill
+    ? (drill.counts === 'sensor' ? p.sensorCounts : (now?.count ?? 0) === 0 ? sentence(drill.words ?? '')
+      : p.counted(now!.count, now!.last ? now!.last.toFixed(1) : ''))
+    : last === undefined ? t.drive.markHint : t.drive.cycles(last.toFixed(1), average(cycles)!.toFixed(1));
   return (
     <View style={{ gap: space.s }}>
-      <Pressable
-        testID="drive.mark" accessibilityRole="button" accessibilityLabel={`${t.drive.mark}, ${marks.length}`} disabled={disabled}
-        onPress={() => { // Not as the finger comes down: that is also how a scroll begins.
-          haptics.press();
-          onMark();
-        }}
-        style={({ pressed }) => [
-          styles.mark, { backgroundColor: colors.panel, borderColor: disabled ? colors.line : colors.brandFill },
-          pressed && { backgroundColor: colors.brandSoft },
-        ]}
-      >
-        <Figure size={44}>{marks.length}</Figure>
-        <Txt variant="heading" style={{ textAlign: 'center' }}>{t.drive.mark}</Txt>
-        <Txt variant="small" tone="muted" style={{ textAlign: 'center' }} testID="drive.cycles">
-          {last === undefined ? t.drive.markHint : t.drive.cycles(last.toFixed(1), average(cycles)!.toFixed(1))}
-        </Txt>
-      </Pressable>
-      <Button small title={t.drive.unmark} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo} />
+      <PressButton
+        count={now?.count ?? marks.length} title={drill ? p.countOne : t.drive.mark} hint={hint} disabled={disabled} onPress={onMark}
+        testID="drive.mark" hintID="drive.cycles"
+      />
+      <Pair>
+        <Button
+          title={p.undo} label={p.undoLabel} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo} style={{ flex: 1 }}
+        />
+        {end}
+      </Pair>
+      {now?.problem ? <Notice tone="warn" text={sentence(now.problem)} testID="drive.problem" /> : null}
     </View>
   );
 }
 
 function LastRun({ run }: { run: PracticeRun }) {
   const game = useLive('game');
-  const runs = useRequest<{ runs: PracticeRun[] | null }>((c) => c.get('/api/v1/practice/runs?limit=200'), `runs-${run.id}`);
-  const points = pointsOf(game, run);
+  const runs = useRequest<{ runs: PracticeRun[] | null }>((c) => c.get('/api/v1/practice/runs?limit=500'), `runs-${run.id}`);
   const cycle = average(cyclesOf(run.marks));
-  // Nothing here can be pressed: the finger that marked the last cycle may still come down.
   return (
-    <Panel testID="drive.last">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-        <Txt variant="heading" style={{ flex: 1 }}>{run.stopped ? t.drive.stopped : t.drive.done}</Txt>
-        {isRecord(game, runs.data?.runs ?? [], run) && <Pill text={t.drive.record} tone="good" testID="drive.record" />}
-      </View>
-      <Txt>
-        {[
-          points > 0 ? t.drive.points(points) : '', cycle === null ? '' : t.drive.averageCycle(cycle.toFixed(1)),
-          run.minBattery > 0 ? t.drive.battery(run.minBattery.toFixed(1)) : '',
-          run.linkLostSec > 0 ? t.drive.lost(run.linkLostSec.toFixed(1)) : '',
-        ].filter(Boolean).join('\n') || t.logs.nothing}
-      </Txt>
-    </Panel>
+    <ResultPanel
+      testID="drive.last" title={run.stopped ? t.drive.stopped : t.drive.done} run={run} standing={standingOf(game, runs.data?.runs ?? [], run)}
+      lines={[
+        cycle === null ? '' : t.drive.averageCycle(cycle.toFixed(1)), run.minBattery > 0 ? t.drive.battery(run.minBattery.toFixed(1)) : '',
+        run.linkLostSec > 0 ? t.drive.lost(run.linkLostSec.toFixed(1)) : '',
+      ]}
+    />
   );
 }
 
 function SetUp({ practice, disabled, setUp }: {
-  practice: PracticeState; disabled: boolean;
+  practice: PracticeStateWithDrills; disabled: boolean;
   setUp: (change: Partial<Pick<PracticeState, 'driver' | 'part' | 'freeMinutes'>>) => Promise<boolean>;
 }) {
   const [typing, setTyping] = useState(false);
   const [name, setName] = useState('');
   const drivers = [...new Set([practice.driver, ...(practice.drivers ?? [])].filter(Boolean))].slice(0, 8);
   const asking = typing || drivers.length === 0;
+  const drills = practice.parts.filter(({ drill }) => drill);
+  const chosen = drills.find(({ id }) => id === practice.part)?.drill;
+  const choose = (id: string) => setUp({ part: id });
   const save = async () => {
     if (name.trim() !== '' && await setUp({ driver: name.trim() })) {
       setName('');
@@ -236,10 +285,18 @@ function SetUp({ practice, disabled, setUp }: {
           </>
         )}
       </Section>
-      <Section title={t.drive.part}>
+      {drills.length > 0 && (
+        <Section title={p.drills} note={chosen?.words ? sentence(chosen.words) : undefined}>
+          <Choices
+            label={p.drills} testID="drive.drill" selected={practice.part} disabled={disabled} choices={drills.map(({ id, name: of }) => ({ id, name: of }))}
+            onSelect={choose}
+          />
+        </Section>
+      )}
+      <Section title={drills.length > 0 ? p.parts : t.drive.part}>
         <Choices
           label={t.drive.part} testID="drive.part" selected={practice.part} disabled={disabled}
-          choices={practice.parts.map(({ id, name: partName }) => ({ id, name: partName }))} onSelect={(id) => setUp({ part: id })}
+          choices={practice.parts.filter(({ drill }) => !drill).map(({ id, name: partName }) => ({ id, name: partName }))} onSelect={choose}
         />
         {practice.part === 'free' && (
           <Choices
@@ -252,10 +309,3 @@ function SetUp({ practice, disabled, setUp }: {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  mark: {
-    minHeight: 160, borderRadius: radius.l, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-    padding: space.l, gap: space.xs,
-  },
-});

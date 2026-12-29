@@ -332,12 +332,12 @@ The same list is in **Setup**, **Who can reach what**. More is in [Who can reach
 
 ### A programmer's laptop
 
-Newer versions make this easier. If yours does not have one of these yet, the page does not open or the menu does not show it.
-
 - **To put code on the robot from a new laptop:** on the field's network, open `http://10.0.100.5:8770/join` on that laptop and follow
-  the page. Somebody who runs the field says yes to it once.
-- **To see what the robot does while you try code:** **Run**, **Robot** in Galaxia FMS.
-- **To use the field's sensors and lights without a match:** **Run**, **Programming** in Galaxia FMS.
+  the page. Somebody who runs the field says yes to it once. More is in [A new computer to the robot](joining.md).
+- **To see what the robot does while you try code:** **Run**, **Robot** in Galaxia FMS. More is in
+  [The robot page and its recordings](robot-data.md).
+- **To use the field's sensors and lights without a match:** **Run**, **Programming** in Galaxia FMS. More is in
+  [The field for the programmers](programming.md).
 
 None of these stops a robot. That is done at its Driver Station.
 
@@ -403,7 +403,9 @@ These open on GitHub, so they need internet.
 [Driver practice](practice.md) ·
 [Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·
+[A new computer to the robot](joining.md) ·
 [The robot page and its recordings](robot-data.md) ·
+[The field for the programmers](programming.md) ·
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·

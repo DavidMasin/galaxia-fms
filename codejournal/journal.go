@@ -396,6 +396,11 @@ func (journal *Journal) save() error {
 	if len(journal.kept.Starts) == 0 {
 		return nil // Nothing to remember yet, so no file either.
 	}
+	return journal.write()
+}
+
+// write writes the file, also when there is nothing in it. The mutex is held.
+func (journal *Journal) write() error {
 	data, err := json.MarshalIndent(journal.kept, "", " ")
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(journal.path), 0o755)

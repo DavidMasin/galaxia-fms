@@ -19,16 +19,17 @@ import (
 
 // The parts of a backup, each of which can be restored without the others.
 const (
-	PartAccounts  = "accounts"
-	PartDevices   = "devices"
-	PartBehaviour = "behaviour"
-	PartSettings  = "settings"
-	PartGames     = "games"
-	PartFieldApp  = "fieldApp"
+	PartAccounts    = "accounts"
+	PartDevices     = "devices"
+	PartBehaviour   = "behaviour"
+	PartSettings    = "settings"
+	PartGames       = "games"
+	PartFieldApp    = "fieldApp"
+	PartCodeJournal = "codeJournal"
 )
 
 // Parts lists every part.
-var Parts = []string{PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp}
+var Parts = []string{PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp, PartCodeJournal}
 
 // Options says how a backup is restored.
 type Options struct {

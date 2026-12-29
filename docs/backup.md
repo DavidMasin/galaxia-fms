@@ -32,6 +32,7 @@ restore is refused while a match runs, and parts that move are locked after it.
 | Passwords and keys in the settings (access point, switch, OBS, The Blue Alliance, Nexus) | Yes, locked | No |
 | Webhooks: an address can be a secret by itself | Yes, locked | Their names only |
 | Games you added or changed | Yes | Yes |
+| The [journal of the robot's code](code-journal.md), with its notes and the names in it | Yes | Yes |
 | Field app: switch, radio, modes, devices' Wi-Fi | Yes, its passwords and Wi-Fi keys locked | Yes, without those |
 
 Never in the file, whatever it is protected with:

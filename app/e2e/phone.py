@@ -403,6 +403,9 @@ class Phone:
 
     def write(self, value, identifier):
         self.touch(identifier)
+        before = self.by_id(identifier)
+        if before and before.value and before.value != before.label:  # It holds something, which goes first.
+            self.idb("key-sequence", *[BACKSPACE] * (len(before.value) + 2))
         self.step(f"typed into {identifier}")
         self.idb("text", value)
         if self.holds(identifier, value):
@@ -410,7 +413,8 @@ class Phone:
         # A busy simulator loses keys, above all while the keyboard comes up.
         for _ in range(3):
             field = self.by_id(identifier)
-            self.again(f"{identifier} did not get all of its text")
+            held = "a password of another length" if field and field.type == "SecureTextField" else repr(field and field.value)
+            self.again(f"{identifier} did not get all of its text: it held {held}")
             if field and field.type == "SecureTextField":
                 self.close_password_offer()
             self.touch(identifier)

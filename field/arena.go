@@ -6,6 +6,7 @@
 package field
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
@@ -20,6 +21,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
 	"github.com/DavidMasin/galaxia-fms/plc"
+	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"log"
 	"net"
 	"reflect"
@@ -86,6 +88,7 @@ type Arena struct {
 	BlackmagicClient      *partner.BlackmagicClient
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
+	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
 	AllianceStations      map[string]*AllianceStation
 	Displays              map[string]*Display
 	displayRevision       uint64
@@ -259,6 +262,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.newWebhooks()
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
+	arena.newRobot()
 	err = arena.LoadSettings()
 	if err != nil {
 		// Without a game to play there is no arena; do not leave the database locked behind it.
@@ -1112,6 +1116,8 @@ func (arena *Arena) Run() {
 	arena.startJournal()
 	arena.startWebhooks()
 	arena.Obs.Start()
+	go arena.Robot.Run(context.Background())
+	go arena.noteFieldForRobot()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and
@@ -1119,6 +1125,7 @@ func (arena *Arena) Run() {
 		arena.LockAs("a pass of the arena loop")
 		loopStartTime := time.Now()
 		arena.update()
+		arena.letRobotRest()
 		loopDuration := time.Since(loopStartTime)
 		delay := arena.passDelay()
 		arena.Unlock()
@@ -1933,6 +1940,9 @@ func (arena *Arena) checkForUpdatedNexusLineup() {
 func (arena *Arena) runPeriodicTasks() {
 	// Asked before the lock is taken: a disk that is a shared folder may be slow to answer.
 	diskWarning := disk.Warning(model.DataPath("."))
+	if database := arena.sharedDatabase.Load(); database != nil {
+		arena.findRobotTeam(database)
+	}
 	arena.Lock()
 	defer arena.Unlock()
 	arena.setDiskWarning(diskWarning)

@@ -362,6 +362,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addAccessRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addAuthRoutes(mux)
+	web.addRobotRoutes(mux)
 	web.addSetupGuideRoutes(mux)
 	web.addBackupRoutes(mux)
 	return mux

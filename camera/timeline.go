@@ -661,7 +661,7 @@ func (recorder *Recorder) lookAll() {
 			if read == nil {
 				break
 			}
-			found := recorder.readFacts(read)
+			found := recorder.readEveningFacts(read)
 			line.mutex.Lock()
 			line.facts[read.Id], line.changed = found, true
 			read, _ = line.nextToRead(list)
@@ -728,8 +728,8 @@ func (recorder *Recorder) keepFacts(list []Recording) {
 	recorder.disk.add(func() { _ = replaceFile(filepath.Join(recorder.folder, factsFile), data) })
 }
 
-// readFacts looks through the files beside a film. What cannot be read is as good as not there.
-func (recorder *Recorder) readFacts(one *Recording) facts {
+// readEveningFacts looks through the files beside a film. What cannot be read is as good as not there.
+func (recorder *Recorder) readEveningFacts(one *Recording) facts {
 	found := facts{Version: factsVersion, Log: one.RobotLog, Data: one.RobotData, AutoAt: map[string]float64{}}
 	low, risky := math.Inf(1), lowVolts
 	if one.RobotLog {

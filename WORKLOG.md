@@ -4498,3 +4498,17 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Clips to share
+
+Thread "Save video clips to share" of the round "robot logs with video". From the replay page (and the grid, when it is
+there) a part of a recording is saved as one MP4 in a folder that the person chooses: one camera, or several in one picture,
+with a title and up to four of the robot's values under it if wanted ([docs/clips.md](docs/clips.md)).
+
+**Decided:** one camera with nothing drawn on it is copied out of its film as before; everything else is made by ffmpeg at
+the lowest priority, one at a time, never during a recording, its finish or a stream, and what waits survives a restart.
+Words and graphs are drawn in Go (`golang.org/x/image`, and the font Rubik as a TTF), because an ffmpeg without font support
+would fail and none of them writes Hebrew the right way round. No camera name, recording name, driver or note gets into the
+file unless it was typed or ticked for this clip.
+
+**Not tried:** Windows, a real phone, a thumb drive, real cameras.

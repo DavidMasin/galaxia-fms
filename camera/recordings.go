@@ -41,7 +41,13 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "send application/json", http.StatusUnsupportedMediaType)
 			return
 		}
-		recorder.command(w, r, path)
+		if !recorder.takeShare(w, r, path) {
+			recorder.command(w, r, path)
+		}
+		return
+	}
+	if path == "shares.json" {
+		recorder.showShares(w, r)
 		return
 	}
 	if page, ok := reviewPages[path]; ok {
@@ -83,6 +89,8 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		From    float64 `json:"from"`
 		To      float64 `json:"to"`
 		Kept    bool    `json:"kept"`
+		// Cameras are those whose films go into a clip; none named is all.
+		Cameras []string `json:"cameras"`
 		choicesChange
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil &&
@@ -106,7 +114,7 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	case path == "choices":
 		answer, err = recorder.choose(request.choicesChange)
 	case what == "clip":
-		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
+		answer, err = recorder.Cut(id, request.From, request.To, request.Name, request.Cameras...)
 	case what == "keep":
 		err = recorder.Keep(id, request.Kept)
 	case what == "delete":

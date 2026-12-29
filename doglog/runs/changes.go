@@ -54,7 +54,7 @@ func Changes(was, want *Record, have *Listing) Plan {
 				if file.Kind == Video {
 					plan.Unstore = append(plan.Unstore, file.Path+".jpg")
 				}
-				if have == nil || have.file(file.Path) != nil {
+				if have == nil || listedFile(have, file.Path) != nil {
 					plan.Changes = append(plan.Changes, Remove{File: FileRef{Path: file.Path}})
 				}
 			}
@@ -71,7 +71,7 @@ func Changes(was, want *Record, have *Listing) Plan {
 		var known *CloudFile
 		inRun := false
 		if have != nil {
-			if found := have.file(file.Path); found != nil {
+			if found := listedFile(have, file.Path); found != nil {
 				known, inRun = &found.CloudFile, found.key == want.Key
 			}
 		} else if told != nil {
@@ -193,7 +193,7 @@ type listed struct {
 	key string
 }
 
-func (listing *Listing) file(path string) *listed {
+func listedFile(listing *Listing, path string) *listed {
 	for _, run := range listing.Runs {
 		for _, file := range run.Files {
 			if file.Path == path {

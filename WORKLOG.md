@@ -4510,5 +4510,5 @@ and each log has a file name of its own, since Studio finds a log's run by that 
 or note is sent; a camera's name is, and `Options.CameraNames` can replace it. What a person changed in Studio is not
 overwritten. A file goes out of the storage before Cloud forgets it, or Studio would register it again.
 
-**Checked** against a stand-in for DogLog's server, written from how its public source treats changes.
-**Not checked:** the real Cloud and Studio, and the pretend Cloud of `tools/pretend-doglog`, which was not there yet.
+**Checked** against a stand-in for DogLog's server, and with the real client against `tools/pretend-doglog` (pull request 239).
+**Not checked:** the real Cloud and Studio.

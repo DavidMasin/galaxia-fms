@@ -32,19 +32,19 @@ const (
 )
 
 var (
-	//go:embed review.html
-	reviewPage []byte
-	//go:embed review.js
-	reviewScript []byte
+	//go:embed replay.html
+	replayPage []byte
+	//go:embed replay.js
+	replayScript []byte
 )
 
-// reviewPages are the page with film and robots' data on one time line, under /recordings/ as others may not see it.
+// reviewPages are the replay page, with film and robots' data on one time line, under /recordings/ as others may not see it.
 var reviewPages = map[string]struct {
 	kind string
 	data []byte
 }{
-	"review":    {"text/html; charset=utf-8", reviewPage},
-	"review.js": {"text/javascript; charset=utf-8", reviewScript},
+	"review":    {"text/html; charset=utf-8", replayPage},
+	"replay.js": {"text/javascript; charset=utf-8", replayScript},
 }
 
 // robotLog is one robot in one match. What was measured is passed on as the FMS gave it.
@@ -154,7 +154,13 @@ func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]*
 
 // keepRobotLog writes the logs beside a recording's films, and waits until that is done.
 func (recorder *Recorder) keepRobotLog(id string, data []byte) error {
-	path := filepath.Join(recorder.folder, id, robotLogFile)
+	return recorder.keepBeside(id, robotLogFile, data, func(recording *Recording) { recording.RobotLog = true })
+}
+
+// keepBeside writes a file into a recording's folder, waits until that is done, and notes in the recording that it is
+// there.
+func (recorder *Recorder) keepBeside(id, file string, data []byte, note func(*Recording)) error {
+	path := filepath.Join(recorder.folder, id, file)
 	var err error
 	recorder.disk.add(func() { err = replaceFile(path, data) })
 	recorder.disk.flush()
@@ -173,7 +179,7 @@ func (recorder *Recorder) keepRobotLog(id string, data []byte) error {
 		}
 		return err
 	}
-	recording.RobotLog = true
+	note(recording)
 	recorder.save(recording)
 	return nil
 }

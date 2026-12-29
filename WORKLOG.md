@@ -4193,3 +4193,18 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: Replay of practice runs, the film beside the robot's values
+
+Every practice run of the FMS is recorded, with a camera or without one, and says who drove and which part. The page at
+`/recordings/review` puts the films above the battery, any value of the robot, the field's sensors and the marks; two runs stand
+beside each other from the same moment, and a part is saved as a clip. Every enable is recorded too, once somebody turns it on. What
+is marked Keep never goes by itself, and the page says how full the disk is and how much film still fits. Guide: `docs/cameras.md`.
+
+**Decided:** the films and the page stay on the driver station PC, so nothing about who may see pictures changed. The camera program
+asks the FMS for the robot's values after a recording and keeps them beside it, so a replay works without the FMS. A run in
+which nothing was filmed and nothing told leaves nothing. The FMS's camera report has a run's number and no driver's name.
+**Changed after a try:** in normal mode the FMS's own log says of every robot that it never connected, so it is hidden there. A
+sensor tells 0 and 1, which is now shown as on and off. A pause of 5 seconds after each enable lost the next one; it is 2.
+**Checked** with the real programs, two simulated cameras, a pretended robot and a virtual sensor, and without a camera.
+**Not checked:** real cameras, a real robot, Windows, and an evening long enough to fill the disk.

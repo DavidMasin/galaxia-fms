@@ -88,7 +88,7 @@ func TestRobotLogsAreKeptWithTheFilm(t *testing.T) {
 	assert.InDelta(t, 1.5, logs.Robots[0].StartsAt, 0.05)
 	assert.JSONEq(t, `{"time":[0.5]}`, string(logs.Robots[0].Samples))
 	assert.Equal(t, 200, get("/recordings/review", "127.0.0.1").Code)
-	assert.Contains(t, get("/recordings/review.js", "127.0.0.1").Header().Get("Content-Type"), "javascript")
+	assert.Contains(t, get("/recordings/replay.js", "127.0.0.1").Header().Get("Content-Type"), "javascript")
 	assert.Equal(t, 403, get(target, "10.0.100.9").Code)
 	assert.Equal(t, 403, get("/recordings/review", "10.0.100.9").Code)
 

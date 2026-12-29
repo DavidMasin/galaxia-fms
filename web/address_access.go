@@ -17,7 +17,6 @@ import (
 	"github.com/DavidMasin/galaxia-fms/model"
 	"net"
 	"net/http"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -135,7 +134,7 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 		}
 		// Field devices and the cameras' computer ask all the time, and are listed on their own.
 		if r.Header.Get("Authorization") == "" && !strings.HasPrefix(r.URL.Path, "/api/v1/devices") &&
-			!(r.UserAgent() == cameraUserAgent && slices.Contains(cameraPaths, r.URL.Path)) {
+			!asksForCameras(r) {
 			web.access.note(address, who, r.URL.Path, time.Now())
 		}
 		if granted && grant.Access == AddressBlocked {

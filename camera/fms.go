@@ -180,7 +180,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 	if parsed.Port() == "" && parsed.Scheme == "http" {
 		host += ":8080"
 	}
-	return &FmsFollower{
+	follower := &FmsFollower{
 		address: parsed.Scheme + "://" + host, token: token, receiver: receiver, recorder: recorder,
 		records: recordMatches, now: time.Now,
 		// Never through a proxy: the FMS is on the field's network.
@@ -188,7 +188,9 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		patient: &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{}},
 		events:  &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 3 * time.Second}},
 		problem: "The FMS has not answered yet",
-	}, nil
+	}
+	recorder.askValue = follower.askValue
+	return follower, nil
 }
 
 // State is the match as of now.
@@ -265,6 +267,7 @@ func alliancesOf(match *fmsMatch, game *fmsGame) []RecordedAlliance {
 // Run follows the FMS until the context ends.
 func (follower *FmsFollower) Run(ctx context.Context) {
 	go follower.collectRobotLogs(ctx)
+	go follower.collectRobotValues(ctx)
 	for {
 		started := time.Now()
 		wait := askFmsEvery
@@ -348,6 +351,14 @@ func (follower *FmsFollower) ask(ctx context.Context) error {
 	return nil
 }
 
+// fmsRefusal is an answer of the FMS that is not what was asked for.
+type fmsRefusal struct {
+	status int
+	text   string
+}
+
+func (refusal fmsRefusal) Error() string { return refusal.text }
+
 func (follower *FmsFollower) request(ctx context.Context, method, path string, body, answer any) error {
 	return follower.requestWith(ctx, follower.client, method, path, body, answer)
 }
@@ -380,14 +391,15 @@ func (follower *FmsFollower) requestWith(ctx context.Context, client *http.Clien
 	defer response.Body.Close()
 	switch {
 	case response.StatusCode == http.StatusUnauthorized && follower.token == "":
-		return errors.New("The FMS wants a login. Make an API token in it (Setup, Users) and give it with -fms-token")
+		return fmsRefusal{response.StatusCode,
+			"The FMS wants a login. Make an API token in it (Setup, Accounts) and give it with -fms-token"}
 	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
-		return errors.New("The FMS does not let this computer in: check its API token")
+		return fmsRefusal{response.StatusCode, "The FMS does not let this computer in: check its API token"}
 	case path == "/api/v1/cameras" &&
 		(response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusMethodNotAllowed):
 		return nil // An FMS from before it knew cameras. Following the match works all the same.
 	case response.StatusCode >= 300:
-		return fmt.Errorf("The FMS answered %s to %s", response.Status, path)
+		return fmsRefusal{response.StatusCode, fmt.Sprintf("The FMS answered %s to %s", response.Status, path)}
 	}
 	if answer == nil {
 		return nil
@@ -480,9 +492,7 @@ func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {
 		if match.Match != nil {
 			name, id = match.Match.LongName, match.Match.Id
 		}
-		if len(recorder.tapes) == 0 {
-			return
-		}
+		// Also without a camera: the robots' data comes afterwards, and can be looked at without a film.
 		session, err := recorder.startNow(KindMatch, name)
 		if err != nil {
 			return
@@ -751,6 +761,12 @@ type recordingReport struct {
 	Fouls   int       `json:"fouls"`
 	// RobotLog: there is a page on this computer with the film and the robots' data.
 	RobotLog bool `json:"robotLog"`
+	// RobotData: so are the values that the robot told of itself.
+	RobotData bool `json:"robotData"`
+	// Run is the practice run that it is of. Who drove is not told: whoever may look at the cameras would see it.
+	Run    int      `json:"run,omitempty"`
+	Kept   bool     `json:"kept"`
+	Robots []string `json:"robots,omitempty"` // The FMS's own recordings of the robot that fall into it.
 }
 
 func (follower *FmsFollower) report(ctx context.Context) error {
@@ -770,7 +786,11 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 		entry := recordingReport{
 			Id: recording.Id, Kind: recording.Kind, Match: recording.Match, MatchId: recording.MatchId,
 			Started: recording.Started.Add(follower.clockAhead), Seconds: recording.Seconds,
-			GoingOn: recording.GoingOn, Cameras: []string{}, RobotLog: recording.RobotLog,
+			GoingOn: recording.GoingOn, Cameras: []string{}, RobotLog: recording.RobotLog, RobotData: recording.RobotData,
+			Kept: recording.Kept, Robots: recording.Robots,
+		}
+		if recording.Run != nil {
+			entry.Run = recording.Run.Id
 		}
 		for _, camera := range recording.Cameras {
 			if !slices.Contains(entry.Cameras, camera.Name) {

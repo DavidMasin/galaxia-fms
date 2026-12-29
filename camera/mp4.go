@@ -421,9 +421,17 @@ func finishVideo(from, to string) (saved savedVideo, err error) {
 		saved.skipped += float64(samples[0].duration) / scale
 		samples = samples[1:]
 	}
+	written, err := writeVideo(source, moov, samples, to)
+	written.skipped = saved.skipped
+	return written, err
+}
+
+// writeVideo writes pictures of a file, the first of them a whole one, as an ordinary MP4 at to.
+func writeVideo(source *os.File, moov []byte, samples []sample, to string) (saved savedVideo, err error) {
 	if len(samples) == 0 {
 		return saved, errors.New("there are no whole pictures in it")
 	}
+	scale := float64(timescale(boxAt(moov, "trak", "mdia", "mdhd")))
 	var bytes int64
 	for _, picture := range samples {
 		saved.seconds += float64(picture.duration) / scale

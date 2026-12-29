@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"image/jpeg"
 	"io"
 	"log"
@@ -341,6 +342,8 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(page)
+	case r.URL.Path == "/load.json" && ip.IsLoopback():
+		load.ServeHTTP(w, r)
 	case r.URL.Path == "/phone" && ip.IsLoopback():
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(phoneCodePage)

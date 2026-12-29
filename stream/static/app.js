@@ -128,7 +128,9 @@ function drawCameras() {
     tile.dataset.name = camera.name;
     tile.disabled = !state.ready || camera.off;
     if (label.firstChild !== document.activeElement) label.firstChild.checked = camera.off;
-    why.textContent = camera.live ? "" : camera.state === "off" ? "Turned off on the cameras page." : camera.problem || "";
+    why.textContent = camera.live ? "" : camera.state === "off" ? "Turned off on the cameras page." : camera.problem ||
+      (camera.faces ? camera.off ? "Kept off, as its faces are to be blurred, and live nothing does that." :
+        "Viewers see faces: live nothing blurs them." : "");
     why.hidden = !why.textContent;
     tile.setAttribute("aria-pressed", camera.name === state.camera);
     if (camera.live) picture.src = "/camera/" + encodeURIComponent(camera.name) + "?" + Date.now();

@@ -4498,3 +4498,21 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: The livestream goes on undisturbed
+
+Thread "Keep the livestream undisturbed" (`stream-safe`) of the round "Robot logs with video". The computer that streams will also
+make films smaller and upload them.
+
+**Built:** `load/`, the one place that says what may run now: recording never asks, the stream comes next, everything
+else asks. During a stream uploads begin after a minute, slowly, and stop at the first sign of trouble; nothing makes films
+smaller. The livestream program now also passes on how full OBS's buffer is, and notices pictures that were drawn but never
+encoded, which it had missed until now. **Check everything** says whether the computer manages a stream and the
+recordings at once. `tools/load-trial` measures all this with OBS and a line of a chosen speed. Areas to blur are covered in
+the page that OBS shows; a camera with faces to blur is kept off the stream. DogLog 2027's names (`/Telemetry/`) are known.
+
+**Decided:** uploads get at most 2 Mbit/s beside a stream and half of what it leaves; when OBS is open and nobody can say
+whether it streams, that counts as a stream; the blur is in the page and not in a filter of OBS, so it cannot be missing from one
+scene.
+
+**Not tried:** real cameras, YouTube, the school's internet, a graphics card.

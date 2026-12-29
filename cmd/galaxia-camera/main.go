@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/camera"
 	"github.com/DavidMasin/galaxia-fms/guard"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"io"
 	"log"
 	"net"
@@ -177,6 +178,7 @@ func receive(ctx context.Context, arguments []string) error {
 		receiver.Recorder.Run(ctx.Done())
 		close(recorded)
 	}()
+	go load.Watch(ctx, receiver.Recorder.Films)
 	receiver.Viewers, receiver.ViewersFile = mayLook, guard.ViewersPath()
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}

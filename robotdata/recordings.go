@@ -439,6 +439,7 @@ func (recorder *Recorder) loadRecordings() {
 			continue
 		}
 		data, err := os.ReadFile(recorder.path(folder.Name(), aboutFile))
+		unreadable := err != nil && !errors.Is(err, os.ErrNotExist)
 		recording := &Recording{}
 		if err == nil {
 			err = json.Unmarshal(data, recording)
@@ -447,9 +448,14 @@ func (recorder *Recorder) loadRecordings() {
 			// The notes are the last thing written, so after a power cut they may be there and empty. What the robot said is
 			// in the log: the recording is kept with what the log still tells.
 			log.Printf("The recording %s of the robot cannot be read: %v", folder.Name(), err)
+			if unreadable {
+				continue // The disk or another program keeps it from being read now. Its notes may be well.
+			}
 			if recording = recorder.fromLog(folder.Name()); recording == nil {
-				// Nothing of it can be shown or found again, so it would only fill the disk for ever.
-				recorder.remove(folder.Name())
+				info, statErr := os.Stat(recorder.path(folder.Name(), logFile))
+				if len(data) == 0 && (errors.Is(statErr, os.ErrNotExist) || statErr == nil && info.Size() == 0) {
+					recorder.remove(folder.Name()) // It holds nothing.
+				}
 				continue
 			}
 		}
@@ -474,7 +480,8 @@ func (recorder *Recorder) loadRecordings() {
 	recorder.mutex.Unlock()
 }
 
-// fromLog makes the notes of a recording anew when only its log can be read, or nil if that cannot be read either.
+// fromLog makes the notes of a recording anew when only its log can be read, or nil if that cannot be read either. Whose
+// robot it was is not in the log, so it is no team's: a team's account must not see another team's robot by a guess.
 func (recorder *Recorder) fromLog(id string) *Recording {
 	first := int64(-1)
 	err := recorder.read(id, func(logEntry) bool { return true }, func(_ logEntry, atUs int64, _ any) {
@@ -489,12 +496,10 @@ func (recorder *Recorder) fromLog(id string) *Recording {
 	if err != nil {
 		return nil
 	}
-	recorder.mutex.Lock()
-	team := recorder.team()
-	recorder.mutex.Unlock()
 	return &Recording{
-		Team: team, Started: started.UTC(), GoingOn: true, StartUs: first, Incomplete: true,
+		Started: started.UTC(), GoingOn: true, StartUs: first, Incomplete: true,
 		Runs: []string{}, Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{},
+		FieldMarks: []FieldMark{},
 	}
 }
 
@@ -580,13 +585,14 @@ func (recorder *Recorder) keepNotes(session *session) {
 	}
 	recorder.mutex.Lock()
 	about := session.recording.clone()
-	about.Seconds = session.since(recorder.now())
+	seconds := session.since(recorder.now())
 	recorder.mutex.Unlock()
+	about.Seconds, about.Bytes = 0, 0 // They always change, and are found anew after a power cut.
 	data, err := json.Marshal(about)
 	if err != nil || string(data) == session.noted {
 		return
 	}
-	session.notedAt = recorder.now()
+	session.notedAt, about.Seconds = recorder.now(), seconds
 	if err = saveFile(recorder.path(about.Id, aboutFile), about); err != nil {
 		log.Printf("The notes on the recording %s cannot be saved: %v", about.Id, err)
 		return

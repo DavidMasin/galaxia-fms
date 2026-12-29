@@ -4207,3 +4207,6 @@ does not go through the robot's program; not closely during a match. Packets are
 A recording can also hold marks of the field's sensors, for the field's own measurements.
 **Checked** with a pretend robot, well and ill, and a simulated field radio. **Not checked:** a real robot, whose limits may need
 other numbers, and a real VH-109. AdvantageKit's names were read in its source.
+**Three faults of the recordings, found by the fault hunt of the same evening:** an infinite value beyond a limit took the Robot
+page away from everybody; a power cut lost a recording's marks, which are now written every two seconds; and a recording
+whose notes a power cut emptied is kept from its log, for administrators, as the log does not say whose robot it was.

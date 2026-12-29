@@ -888,6 +888,9 @@ func (controller *Controller) RefreshNetwork(ctx context.Context) *NetworkMap {
 
 	controller.updateShare(ctx, networkMap)
 	grants, fieldApp := grantsOf(networkMap)
+	for _, ip := range controller.robotDoors() {
+		grants = append(grants, AddressGrant{Address: ip, Name: "This computer on the robot's network", Access: "blocked"})
+	}
 	encoded, _ := json.Marshal(grants)
 	controller.mutex.Lock()
 	controller.network.current = networkMap

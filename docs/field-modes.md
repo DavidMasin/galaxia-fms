@@ -746,8 +746,8 @@ address off.
   when the computer restarts.
 - An address on the robot's network that somebody typed is shown as well. Closing the app leaves it, a change to an FMS mode takes it
   off for good, and in an FMS mode it is listed on the Field tab with **Take it off**.
-- Whoever is on the robot's network can then reach this computer at that address too, as they can at `10.0.100.5`. A rule that
-  keeps a device out of Galaxia or this app goes by its address on the field network.
+- Nobody comes in at that address: Galaxia and this app refuse what arrives there, since a rule that keeps a device out goes by
+  its address on the field network. Use `10.0.100.5`. Galaxia is told by this app, so it knows some seconds after a start.
 - Only this computer's own window has the button. The code is `fieldctl/robotaddress.go`.
 
 ### Who can reach the robot

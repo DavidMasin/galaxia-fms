@@ -4214,7 +4214,8 @@ is put right too.
 
 **Decided:** 250 to 253, which neither the radios nor Galaxia Join give out. The page reads the adapter and remembers nothing. A change
 to an FMS mode stops at its first step if the address stays, since a match would not work with it. One that somebody typed goes with
-that change too, but no timer takes it off. The address is put on with Galaxia Join's code.
+that change too, but no timer takes it off. Galaxia and the field app refuse whoever comes in at the computer's addresses on the
+robot's network, where a device that is kept out by its field address has another one; the field app sends them with its rules. The address is put on with Galaxia Join's code.
 **Checked** on the simulated field in a browser; on a real Windows by a test on GitHub, with a container in the robot's
 place. While nobody is at the robot's address, Windows sends what is for it to another adapter's gateway, route or not; so the
 field app asks for the robot from its own address there every five seconds, which brings the way back when the robot comes on. **Not checked:** a real robot, radio or

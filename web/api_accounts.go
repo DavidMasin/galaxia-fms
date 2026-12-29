@@ -4,6 +4,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"maps"
@@ -48,7 +49,7 @@ func (web *Web) apiAccountCreateHandler(w http.ResponseWriter, r *http.Request) 
 	if !readApiJson(w, r, &request) {
 		return
 	}
-	endsAt, err := endTime(request.Ends, time.Now())
+	endsAt, err := fieldctl.EndTime(request.Ends, time.Now())
 	if err != nil {
 		writeAccountError(w, err)
 		return
@@ -156,7 +157,7 @@ func (web *Web) apiAccountPatchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if request.Ends != nil {
 		var err error
-		if changed.EndsAt, err = endTime(*request.Ends, time.Now()); err != nil {
+		if changed.EndsAt, err = fieldctl.EndTime(*request.Ends, time.Now()); err != nil {
 			writeAccountError(w, err)
 			return
 		}
@@ -316,7 +317,7 @@ func (web *Web) apiInviteCreateHandler(w http.ResponseWriter, r *http.Request) {
 		MaxUses: request.MaxUses,
 	}
 	var err error
-	if invite.EndsAt, err = endTime(request.Ends, time.Now()); err != nil {
+	if invite.EndsAt, err = fieldctl.EndTime(request.Ends, time.Now()); err != nil {
 		writeAccountError(w, err)
 		return
 	}

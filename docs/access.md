@@ -42,6 +42,8 @@ There is one rule for each side, and the page puts them together:
 
   ![The robot's list, switched on](images/access-robot.png)
 
+- **Computers that work on the robot** are the laptops that were let in to put code on it, and those that ask
+  ([joining.md](joining.md)). It takes the permission **Let computers in to the robot**.
 - Where something cannot be held back with today's equipment, the page says "Not blocked" and why. What it cannot
   enforce is listed [below](#what-it-enforces-and-what-it-cannot).
 - It refuses to keep out the field's own computer, a driver station, a field device, the computer that collects the
@@ -132,7 +134,8 @@ Network and Health tabs take the same as changing the field, since they list eve
 
 From then on that app may switch the field's mode, whatever address or network port the computer has, also after
 restarts and without the field key. It gives nothing in Galaxia, nothing on the way to the robot, and none of the field computer's
-setup. While the robot's own list is on, the computer has to be put on that too before it can drive. A mode change is still refused during a match or while another one runs, and a computer that the Network tab
+setup. For the robot, press **Reach the robot too** in that app: one let-in then covers its address on the robot's network and the
+robot's own list as well ([joining.md](joining.md)). A mode change is still refused during a match or while another one runs, and a computer that the Network tab
 keeps out stays out.
 
 - **Take it off** ends it at once. The driver station app then says that it must be let in again.

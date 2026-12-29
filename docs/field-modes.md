@@ -406,6 +406,9 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
+- **Reach the robot too.** Puts Galaxia Join on this computer, which gives it its address on the robot's network by itself,
+  once it was let in ([joining.md](joining.md)).
+
 Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
 station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
 where it shows after the first try. Or set a field key on the field app's Setup and type the same key here. See
@@ -676,6 +679,7 @@ list and the ones nearby; **Allow** and **Remove** move a device between them, a
 force. The robot itself holds the list, by MAC address, in its firewall, so it also holds after a restart and while
 this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#who-can-reach-the-robot)).
 
+- A computer that was let in to work on the robot ([joining.md](joining.md)) is put on the list by itself, and taken off with it.
 - A device's own panel (click it on the map) has the same choice under **The robot**, for that device alone.
 - It needs the robot on, the field in normal mode, and your team number on the Radio tab. The robot is a SystemCore
   image; the first time, **Set the robot up** puts the program that keeps the list on it, over SSH.
@@ -745,6 +749,7 @@ network, where the FMS computer has it. With no robot, Rad and Rbt stay red and 
 |------|------|
 | 8770 (TCP) | the field app's page and API |
 | 8771 (UDP) | the field app's beacon |
+| 8775 (TCP, this computer only) | the page of Galaxia Join, on a computer that has it |
 | 8780 (TCP, this computer only) | the driver station app's page |
 
 The first time the field app starts, Windows asks whether to let it through the firewall, and the driver station app

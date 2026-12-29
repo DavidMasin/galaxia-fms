@@ -56,6 +56,21 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 		_, _, err := controller.AnswerAsking(r.Context(), r.PathValue("key"), true)
 		writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
 	})
+	mux.HandleFunc("GET /api/robot-computers", func(w http.ResponseWriter, r *http.Request) {
+		computers, _ := controller.RobotComputers()
+		writeJson(w, http.StatusOK, computers)
+	})
+	mux.HandleFunc("POST /api/robot-computers/{key}", func(w http.ResponseWriter, r *http.Request) {
+		var answer fieldctl.ComputerAnswer
+		_ = json.NewDecoder(r.Body).Decode(&answer)
+		said, err := controller.AnswerComputer(r.PathValue("key"), answer)
+		if err != nil {
+			writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		computers, _ := controller.RobotComputers()
+		writeJson(w, http.StatusOK, map[string]any{"computers": computers, "said": said})
+	})
 	mux.HandleFunc("POST /api/computers/test", func(w http.ResponseWriter, r *http.Request) {
 		var request struct{ From, To string }
 		_ = json.NewDecoder(r.Body).Decode(&request)

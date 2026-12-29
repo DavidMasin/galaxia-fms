@@ -66,6 +66,9 @@ type RobotAccessRequest struct {
 	Name     string `json:"name"`
 	Mac      string `json:"mac"`
 	Password string `json:"password"`
+
+	// The app itself takes off a line that it put there; see joining.go.
+	own bool
 }
 
 // RobotAccessView is what the Network tab shows.

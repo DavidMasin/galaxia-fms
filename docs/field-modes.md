@@ -395,7 +395,7 @@ element counted per robot gets a robot question of its own. The device itself is
 - **Screen.** The app draws your screens as Windows arranges them. Click one; **Identify screens** shows each
   screen's number on it. **Arrange now** starts the Driver Station and Elastic if they are not running (the Driver
   Station often starts Elastic itself, so the app waits a moment first), then puts the Driver Station along the
-  bottom at its own size, the stop panel beside it, and Elastic over the rest. It can do this when it starts, and
+  bottom at its own size, the stops along the right edge, and Elastic over the rest. It can do this when it starts, and
   put a window back when it leaves that screen. The app looks for the FIRST Driver Station
   (`C:\Program Files\FIRST Driver Station\FirstDriverStation.exe`) first and the older FRC Driver Station
   (`C:\Program Files (x86)\FRC Driver Station\DriverStation.exe`) after it, and finds either one running;
@@ -404,7 +404,10 @@ element counted per robot gets a robot question of its own. The device itself is
   the field is in FMS mode, the field app approves it and binds its E-stop and A-stop to your station, and does so
   again when you change station. A press then stops your station through the FMS and latches, as the Driver
   Station's own stop does. When the FMS is not running, E-STOP presses the Driver Station's space bar instead, and
-  A-STOP is off. **The Driver Station's own space bar stays the primary E-stop.**
+  A-STOP is off. **Outside a match with the FMS the keyboard's space bar is the primary E-stop**: the Driver Station hears it from
+  any window while the robot is enabled. In a match with the FMS it ignores its keys, as
+  [WPILib says](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html), and the
+  field's stops and this panel are the ones that work.
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
@@ -415,7 +418,7 @@ element counted per robot gets a robot question of its own. The device itself is
 ### Arranged for what the field is used for
 
 **Arrange for** follows what Galaxia says the field is used for (programming, driver practice, an event), or stays on what you
-choose. The Driver Station and the stops are in the same places each time; only what is over them changes.
+choose. The Driver Station and the stops are in the same places each time; only what is beside them changes.
 
 | Arranged for | Over the Driver Station and the stops |
 |---|---|
@@ -423,7 +426,9 @@ choose. The Driver Station and the stops are in the same places each time; only 
 | **Driver practice** | the strip, and Elastic below it |
 | **Programming** | the strip; below it the code editor (three fifths of the width) and Elastic. With a second screen the editor has that one |
 
-For programming, AdvantageScope can stand in place of Elastic, and the editor can be left where it is. The app places an editor that is
+For programming, **Over the Driver Station** says which program stands there in place of Elastic: Tuner X, AdvantageScope, any other
+that is open now (choose it from the list), or nothing. The app remembers it and starts it if it can; one from the Microsoft Store
+other than Tuner X has to be open already. The editor can be left where it is. The app places an editor that is
 open (VS Code with WPILib, VSCodium, Cursor, IntelliJ IDEA) and never starts one. When the field's use changes, windows
 wait for **Arrange now**, since somebody may be typing in one of them. With Galaxia before 1.3.0 it is **Match** until you choose.
 
@@ -433,17 +438,25 @@ screen ends below it. It shows what is known and leaves out the rest:
 - the robot: disabled, enabled and how, E-stopped, or what is missing (its radio, its computer, its code), and its battery;
 - the practice clock and the driver, while a practice run is prepared or goes on;
 - the code that runs: its branch, its commit, and whether it was built with changes that were not committed;
-- how long this computer may still reach the robot, with **Ask for more** in the last day, where the field can be asked;
+- how long this computer may still reach the robot, with **Ask for more** near its end, where the field can be asked;
 - the field's sensors, on or off, or their number.
 
 On a narrow screen it ends with "and 3 more"; what needs a look is left out last. A press on a part opens Galaxia's page about it, and
 **×** takes the strip away until the next **Arrange now**. The strip only shows: it stops nothing, and the robot's state comes over
-the network a moment late, so look at the Driver Station before going near the robot. It needs WebView2.
+the network a moment late (older than two seconds it says "On, may be enabled"), so look at the Driver Station before going near the robot. It needs WebView2.
 
-### What the stops do in normal mode
+### The stops
 
-Galaxia cannot stop a robot in normal mode, and the stop panel says so. E-STOP presses the space bar of the Driver Station on this
-computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open. A-STOP is off.
+They stand along the right edge of the screen, out to its last pixel, so that the mouse only has to be pushed to the right. Windows
+keeps their column free and nothing covers them: the Driver Station takes 1280 pixels (at 100 %), and where that leaves no room beside
+it the stops end above it. A press acts at once, whichever window has the keyboard, and the button then says what became of the
+robot: **"The robot is E-stopped"**, **"The robot is disabled"**, **"STILL ENABLED: press the space bar"**, or that Galaxia does not know. In normal
+mode it knows only while it hears the robot (the [Robot page](robot-data.md)).
+
+**In normal mode** Galaxia cannot stop a robot, and the stop panel says so. E-STOP presses the space bar of the Driver Station on this
+computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open or the robot is not enabled. There is no
+A-STOP then. Whoever stops with the space bar can take the stops away for normal mode (**Show the stops in normal mode too**); they
+come back by themselves in the FMS modes.
 
 ### Who may use the app's page
 

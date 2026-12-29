@@ -4316,8 +4316,14 @@ permission question, its own look in the background, a real robot.
 
 Galaxia Driver Station arranges the screen for what the field is used for. For programming: the editor, Elastic or AdvantageScope, and a
 strip with the robot, its battery, its code, the time this computer has left and the field's sensors; for practice the strip with
-the clock. Joining stands at the top of the page with the code while it waits. The stop panel says what it does in normal mode.
+the clock. Joining stands at the top of the page with the code while it waits. The stop panel says what it does in normal mode. Over the Driver Station goes Elastic, Tuner X, AdvantageScope or any open program.
 Closed: the app took requests from a page of any other local port.
+
+**The stops, after David: "when I try to click it it works (if it works) bad".** Found by reading and arithmetic, not on his laptop:
+the FIRST Driver Station needs 1280 pixels at 100 % and was asked to be narrower, so it lay over E-STOP on a laptop's screen; a press
+brought the Driver Station to the front, over the stops, and gave it the key for whichever of its own buttons was used last; the key
+was down for no time at all; and the button said "Sent" whatever happened. Now the stops have a column along the right edge that Windows
+keeps free, the Driver Station stays behind, the key is held for 100 ms, and the button says what Galaxia sees of the robot.
 
 **Decided:** the Driver Station and the stops never change places. Windows move on a press only. An editor is never started. The strip
 does not read `/api/v1/bench`, since whoever reads that counts as somebody at the bench and keeps lamps on that were switched by hand.

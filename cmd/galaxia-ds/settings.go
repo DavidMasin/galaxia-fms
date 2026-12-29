@@ -31,9 +31,13 @@ type settings struct {
 	// Galaxia last said it. See strip.go.
 	Layout   string `yaml:"layout,omitempty" json:"layout"`
 	FieldUse string `yaml:"field_use,omitempty" json:"fieldUse"`
-	// The dashboard of the programming layout is AdvantageScope and not Elastic, and where it is.
-	ProgrammingScope bool   `yaml:"programming_scope,omitempty" json:"programmingScope"`
-	AdvantageScope   string `yaml:"advantage_scope,omitempty" json:"advantageScope"`
+	// The program over the Driver Station in the programming layout, one of dashboard.go's; empty is Elastic. Where
+	// AdvantageScope is, and the program that was chosen from the open ones.
+	Dashboard      string        `yaml:"dashboard,omitempty" json:"dashboard"`
+	AdvantageScope string        `yaml:"advantage_scope,omitempty" json:"advantageScope"`
+	OtherProgram   dsctl.Program `yaml:"other_program,omitempty" json:"otherProgram"`
+	// No stops in normal mode, where the space bar does all that they do.
+	HideStops bool `yaml:"hide_stops,omitempty" json:"hideStops"`
 	// The code editor stays where it is.
 	LeaveEditor bool `yaml:"leave_editor,omitempty" json:"leaveEditor"`
 	// The stop panel's identity in Galaxia.

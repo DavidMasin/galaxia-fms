@@ -17,7 +17,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 )
@@ -32,7 +31,7 @@ type reachView struct {
 	Join *join.Status `json:"join"`
 	// The code to compare with the field's screen, until this computer is let in and a person here said it is the same.
 	Code string `json:"code"`
-	// Whether this computer can ask for more time: moreCan, moreAsked, moreNo, or "" when it cannot, as with a field or a
+	// Whether this computer can ask for more time: moreCan, moreAsked, or "" when it cannot, as with a field or a
 	// Galaxia Join that does not know this.
 	More string `json:"more,omitempty"`
 	// This computer's time ends within minutes, as the field says it; nil before that, and with a field that does not say.
@@ -52,7 +51,6 @@ type reachEnding struct {
 const (
 	moreCan   = "can"
 	moreAsked = "asked"
-	moreNo    = "no"
 )
 
 type robotReach struct {
@@ -199,7 +197,19 @@ func (a *app) askReachAgain(ctx context.Context) error {
 
 // endSeen passes on that the warning before the end of this computer's time was on its screen.
 func (a *app) endSeen(ctx context.Context) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, a.reach.page+"/api/end-seen", strings.NewReader("{}"))
+	reach := &a.reach
+	reach.mutex.Lock()
+	ending := reach.ending
+	reach.mutex.Unlock()
+	if ending == nil {
+		return nil
+	}
+	// Which end was seen: one that was moved since has a warning of its own.
+	body, err := json.Marshal(map[string]time.Time{"at": ending.At})
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, reach.page+"/api/end-seen", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

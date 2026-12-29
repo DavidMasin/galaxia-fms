@@ -53,10 +53,11 @@ function render() {
   renderLayouts();
   renderMonitors();
   renderPrograms();
+  renderDashboards();
   $("#opt-start").checked = state.settings.arrangeOnStart;
   $("#opt-keep").checked = state.settings.keepArranged;
   $("#opt-editor").checked = !state.settings.leaveEditor;
-  $("#opt-scope").checked = !!state.settings.programmingScope;
+  $("#opt-stops").checked = !state.settings.hideStops;
   const message = $("#message");
   const text = state.message || (state.supported ? "" : "This computer is not Windows: screens are pretend and windows are not moved.");
   message.className = "notice " + (state.message ? "error" : "info") + (text ? "" : " hidden");
@@ -245,8 +246,8 @@ const layouts = [["", "What the field is used for"], ["programming", "Programmin
 const uses = { programming: "programming", practice: "driver practice", event: "a tournament" };
 
 function renderLayouts() {
-  const { layout, fieldUse, programmingScope, leaveEditor } = state.settings;
-  const key = JSON.stringify([layout, fieldUse, state.kind, state.arranged && state.arranged.kind, programmingScope, leaveEditor]);
+  const { layout, fieldUse,  leaveEditor } = state.settings;
+  const key = JSON.stringify([layout, fieldUse, state.kind, state.arranged && state.arranged.kind, state.programs.dashboard.name, leaveEditor]);
   const box = $("#layouts");
   if (box.dataset.key === key) return;
   box.dataset.key = key;
@@ -256,7 +257,7 @@ function renderLayouts() {
   }
   for (const input of box.querySelectorAll("input")) input.checked = input.value === (layout || "");
   for (const node of document.querySelectorAll(".for-programming")) node.classList.toggle("hidden", state.kind !== "programming");
-  const dashboard = programmingScope && state.kind === "programming" ? "AdvantageScope" : "Elastic";
+  const dashboard = state.programs.dashboard.name;
   const text = {
     programming: leaveEditor ? `A slim strip on top shows the robot, its battery and code, and the field's sensors. ${dashboard} is below it.`
       : `A slim strip on top shows the robot, its battery and code, and the field's sensors. Your code editor goes beside ${dashboard}, or on your other screen.`,
@@ -272,7 +273,7 @@ function renderLayouts() {
 function renderMonitors() {
   const monitors = state.monitors || [];
   const box = $("#monitors");
-  const key = JSON.stringify([monitors, state.chosen, state.preview, state.kind, state.settings.programmingScope]);
+  const key = JSON.stringify([monitors, state.chosen, state.preview, state.kind, state.settings.dashboard, state.settings.hideStops]);
   if (box.dataset.key === key || !monitors.length) return;
   box.dataset.key = key;
   const minX = Math.min(...monitors.map((m) => m.bounds.x)), minY = Math.min(...monitors.map((m) => m.bounds.y));
@@ -300,7 +301,7 @@ function renderMonitors() {
           `width:${rect.width * scale - 2}px;height:${rect.height * scale - 2}px`,
       }, label);
       if (state.preview.strip.height) node.append(zone(state.preview.strip, "strip", ""));
-      node.append(zone(state.preview.dashboard, "dash", state.kind === "programming" && state.settings.programmingScope ? "AdvantageScope" : "Elastic"), zone(state.preview.driverStation, "ds", "Driver Station"),
+      node.append(zone(state.preview.dashboard, "dash", state.programs.dashboard.name), zone(state.preview.driverStation, "ds", "Driver Station"),
         zone(state.preview.panel, "stops", "Stops"));
     }
     if (state.preview.editor.width && monitor.id === (state.preview.editorMonitor || state.chosen)) {
@@ -326,13 +327,48 @@ function renderPrograms() {
           program.running ? "Running" : program.path ? "Not running" : "Not found")),
       input);
   };
-  const key = JSON.stringify([programs, state.settings.driverStation, state.settings.elastic, state.settings.advantageScope, state.settings.programmingScope]);
+  const { dashboard, driverStation, elastic, advantageScope, otherProgram } = state.settings;
+  const key = JSON.stringify([programs, state.kind, dashboard, driverStation, elastic, advantageScope, otherProgram]);
   if ($("#programs").dataset.key === key) return;
   $("#programs").dataset.key = key;
+  const chosen = state.kind === "programming" ? dashboard || "elastic" : "elastic";
+  const place = { elastic: "elastic", advantagescope: "advantageScope" }[chosen];
   $("#programs").replaceChildren(card("Driver Station", programs.driverStation, "driverStation"),
-    card("Elastic", programs.elastic, "elastic"),
-    ...(state.settings.programmingScope ? [card("AdvantageScope", programs.advantageScope, "advantageScope")] : []));
+    ...(place ? [card(programs.dashboard.name, programs.dashboard, place)] : []));
 }
+
+// What goes over the Driver Station for the programmers. "Another program" is one that is open now.
+const dashboards = [["elastic", "Elastic"], ["tuner", "Tuner X"], ["advantagescope", "AdvantageScope"], ["other", "Another program"], ["none", "Nothing"]];
+
+function renderDashboards() {
+  const box = $("#dashboards");
+  const chosen = state.settings.dashboard || "elastic";
+  if (box.children.length === 1) {
+    box.append(...dashboards.map(([id, name]) => el("label", {},
+      el("input", { type: "radio", name: "dashboard", value: id, onchange: () => saveSettings({ dashboard: id }) }), name)));
+  }
+  for (const input of box.querySelectorAll("input")) input.checked = input.value === chosen;
+  const select = $("#other-program");
+  const show = state.kind === "programming" && chosen === "other";
+  if (show && select.classList.contains("hidden")) listPrograms();
+  select.classList.toggle("hidden", !show);
+}
+
+async function listPrograms() {
+  const select = $("#other-program");
+  const now = state.settings.otherProgram || {};
+  let open = [];
+  try { open = await api("/api/programs"); } catch (error) { toast(error.message, true); }
+  const name = (program) => `${program.title} (${program.path.split("\\").pop()})`;
+  const option = (program, text) => el("option", { value: JSON.stringify(program) }, text);
+  const others = open.filter((program) => program.path !== now.path);
+  select.replaceChildren(now.path ? option(now, name(now)) : option(null, "Choose an open program"), ...others.map((p) => option(p, name(p))));
+}
+$("#other-program").onfocus = listPrograms;
+$("#other-program").onchange = (event) => {
+  const program = JSON.parse(event.target.value);
+  if (program) saveSettings({ otherProgram: program });
+};
 
 async function saveSettings(change) {
   try {
@@ -357,7 +393,7 @@ $("#identify").onclick = () => api("/api/identify", {}).catch((error) => toast(e
 $("#opt-start").onchange = (event) => saveSettings({ arrangeOnStart: event.target.checked });
 $("#opt-keep").onchange = (event) => saveSettings({ keepArranged: event.target.checked });
 $("#opt-editor").onchange = (event) => saveSettings({ leaveEditor: !event.target.checked });
-$("#opt-scope").onchange = (event) => saveSettings({ programmingScope: event.target.checked });
+$("#opt-stops").onchange = (event) => saveSettings({ hideStops: !event.target.checked });
 // The app tidies what was typed ("10.0.100.5" becomes "10.0.100.5:8770"); the box shows what it will use.
 $("#field-save").onclick = () => saveSettings({ field: $("#field-input").value.trim() })
   .then(() => { $("#field-input").value = state.settings.field || ""; });

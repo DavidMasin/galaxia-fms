@@ -67,7 +67,7 @@
         <button class="mini-stop estop" id="test-estop" title="E-stop">E-STOP<small></small></button>
         <button class="mini-stop astop" id="test-astop" title="A-stop">A-STOP<small></small></button>
       </div>
-      <div class="muted small">The same two buttons sit on the driver station screen. The Driver Station's own space bar is still the primary E-stop.</div>
+      <div class="muted small">The same two buttons sit on the driver station screen. The Driver Station's own space bar stops the robot from any window, except in a match with the FMS.</div>
     </section>
   </div>
 
@@ -82,7 +82,7 @@
     <div class="screen-head">
       <div>
         <h3>Driver station screen</h3>
-        <div class="muted">Click the screen to use. The Driver Station goes along the bottom, with the stops beside it.</div>
+        <div class="muted">Click the screen to use. The Driver Station goes along the bottom, with the stops along the right edge.</div>
       </div>
       <div class="inline">
         <button class="btn ghost" id="identify">Identify screens</button>
@@ -92,9 +92,11 @@
     <fieldset class="layouts" id="layouts"><legend>Arrange for</legend></fieldset>
     <p class="muted" id="layout-text"></p>
     <div class="monitors" id="monitors"></div>
+    <fieldset class="layouts for-programming" id="dashboards"><legend>Over the Driver Station</legend></fieldset>
+    <select class="hidden" id="other-program" aria-label="Another program"></select>
     <div class="options">
       <label class="check for-programming"><input type="checkbox" id="opt-editor"> Place the code editor too, if it is open</label>
-      <label class="check for-programming"><input type="checkbox" id="opt-scope"> AdvantageScope in place of Elastic</label>
+      <label class="check"><input type="checkbox" id="opt-stops"> Show the stops in normal mode too</label>
       <label class="check"><input type="checkbox" id="opt-start"> Arrange when the app starts</label>
       <label class="check"><input type="checkbox" id="opt-keep"> Put windows back if they leave the screen</label>
     </div>

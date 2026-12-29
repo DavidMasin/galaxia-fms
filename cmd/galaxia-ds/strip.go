@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/join"
 	"io"
@@ -30,6 +29,8 @@ import (
 const (
 	// How old an answer of Galaxia may be before the strip no longer goes by it.
 	stripFresh = 4 * time.Second
+	// How long ago the robot may have said that it is disabled or enabled: people go near it on that word.
+	stateFresh = 2 * time.Second
 	// What the field is used for changes seldom.
 	useEvery = 10 * time.Second
 	// From when on the end of this computer's access is something to act on, and to be warned of.
@@ -37,7 +38,7 @@ const (
 	accessClose = time.Hour
 )
 
-// stationStrip is what the strip has read, and its window.
+// stationStrip is what the strip has read.
 type stationStrip struct {
 	mutex    sync.Mutex
 	robot    *galaxiaRobot
@@ -48,12 +49,6 @@ type stationStrip struct {
 	// Galaxia shows the robot to people who sign in only.
 	robotClosed bool
 	useAt       time.Time
-
-	// Held while the window opens or closes: a press on Arrange and the app's own start can fall together.
-	windowMutex sync.Mutex
-	window      *desktop.Window
-	release     func()
-	place       dsctl.Rect
 }
 
 // The parts of Galaxia's answers (docs/openapi.yaml) that the strip shows. Galaxia before 1.3.0 has none of them.
@@ -61,6 +56,7 @@ type galaxiaRobot struct {
 	Team      int      `json:"team"`
 	Connected bool     `json:"connected"`
 	Resting   bool     `json:"resting"`
+	Age       *float64 `json:"age"` // Seconds since the robot last said anything, when Galaxia answered.
 	Enabled   *bool    `json:"enabled"`
 	Mode      string   `json:"mode"`
 	EStop     bool     `json:"eStop"`
@@ -119,11 +115,13 @@ type stripItem struct {
 
 // stripFacts is what the strip is worked out from.
 type stripFacts struct {
-	now         time.Time
-	team        int
-	checks      checkFacts
-	reach       reachView
-	robot       *galaxiaRobot
+	now    time.Time
+	team   int
+	checks checkFacts
+	reach  reachView
+	robot  *galaxiaRobot
+	// How long ago the robot said what robot has.
+	robotAge    time.Duration
 	robotClosed bool
 	practice    *galaxiaPractice
 	practiceAt  time.Time
@@ -154,7 +152,7 @@ func (facts stripFacts) robotItem() stripItem {
 	if facts.team > 0 {
 		item.Label = fmt.Sprintf("Robot %d", facts.team)
 	}
-	if robot := facts.said(); robot != nil && robot.Enabled != nil {
+	if robot := facts.said(); robot != nil && robot.Enabled != nil && facts.robotAge < stateFresh {
 		item.Title = "As the robot said a moment ago. Look at the Driver Station before you go near it."
 		mode := map[string]string{"auto": "autonomous", "teleop": "driving", "test": "test"}[robot.Mode]
 		switch {
@@ -178,7 +176,7 @@ func (facts stripFacts) robotItem() stripItem {
 	linked := throughFms && health != nil && health.RobotLinked
 	mine := facts.team > 0 && probe.team == facts.team
 	switch {
-	case linked || mine && probe.program:
+	case linked || mine && probe.program || facts.said() != nil:
 		// It runs, and nobody here can say more. That it may be enabled is what matters.
 		item.Text, item.Level = "On, may be enabled", "warn"
 		item.Title = "Galaxia does not hear from the robot whether it is enabled. The Driver Station shows it."
@@ -303,8 +301,6 @@ func (facts stripFacts) accessItem() *stripItem {
 		item.Ask = true
 	case moreAsked:
 		item.Text += ", more is asked for"
-	case moreNo:
-		item.Text += ", the field said no to more"
 	default:
 		item.Title += " For longer, ask whoever runs the field."
 	}
@@ -385,7 +381,10 @@ func (a *app) stripState() []stripItem {
 	strip.mutex.Lock()
 	defer strip.mutex.Unlock()
 	if facts.now.Sub(strip.robotAt) < stripFresh {
-		facts.robot = strip.robot
+		facts.robot, facts.robotAge = strip.robot, facts.now.Sub(strip.robotAt)
+		if age := strip.robot.Age; age != nil {
+			facts.robotAge += time.Duration(*age * float64(time.Second))
+		}
 	}
 	if facts.now.Sub(strip.practiceAt) < stripFresh {
 		facts.practice, facts.practiceAt = strip.practice, strip.practiceAt
@@ -397,7 +396,7 @@ func (a *app) stripState() []stripItem {
 	return stripItems(facts)
 }
 
-// runStrip reads from Galaxia what the strip shows, while there is a strip, and what the field is used for.
+// runStrip reads from Galaxia what the strip shows, while there is a strip or a stop to press, and what the field is used for.
 func (a *app) runStrip(ctx context.Context) {
 	for {
 		a.readGalaxia(ctx)
@@ -426,7 +425,7 @@ func (a *app) readGalaxia(ctx context.Context) {
 	if askUse {
 		a.readUse(ctx, fms)
 	}
-	if !a.stripShown() {
+	if !a.stripBar.shown() && !a.stops.shown() {
 		return
 	}
 	var group sync.WaitGroup
@@ -529,80 +528,13 @@ func validLayout(layout string) bool {
 	return slices.Contains([]string{layoutAuto, dsctl.KindMatch, dsctl.KindPractice, dsctl.KindProgramming}, layout)
 }
 
-func (a *app) stripShown() bool {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	return a.strip.window != nil || !dsctl.Supported // Away from Windows its page is opened by hand.
-}
-
-// stripPlace is where the strip is now, or nothing.
-func (a *app) stripPlace() dsctl.Rect {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	return a.strip.place
-}
-
-// openStrip shows the strip where the layout puts it. Without a line of its own in the layout there is none.
-func (a *app) openStrip(place dsctl.Rect) {
-	strip := &a.strip
-	strip.windowMutex.Lock()
-	defer strip.windowMutex.Unlock()
-	if strip.window != nil && strip.place == place && dsctl.FindWindowByTitle(dsctl.StripTitle) != nil {
-		return
-	}
-	strip.closeLocked()
-	if place.Height == 0 || !desktop.NativeAvailable() {
-		// A browser's window has a title bar as high as the strip.
-		return
-	}
-	window, err := desktop.Open(desktop.Options{Title: dsctl.StripTitle,
-		URL:    fmt.Sprintf("http://localhost:%d/strip.html", a.port),
-		Placed: true, X: place.X, Y: place.Y, Width: place.Width, Height: place.Height})
-	if err != nil {
-		log.Printf("Opening the strip: %v", err)
-		return
-	}
-	strip.window, strip.release, strip.place = window, func() {}, place
-	if shown := dsctl.FindWindowByTitle(dsctl.StripTitle); shown != nil && window.Native() {
-		shown.Frameless()
-		if strip.release, err = shown.Dock(place); err != nil {
-			log.Printf("The strip can be covered by other windows: %v", err)
-		}
-	}
-	go func() {
-		<-window.Done() // Closed past this app, such as with Alt+F4: its line goes back all the same.
-		strip.windowMutex.Lock()
-		defer strip.windowMutex.Unlock()
-		if strip.window == window {
-			strip.release()
-			strip.window, strip.release, strip.place = nil, nil, dsctl.Rect{}
-		}
-	}()
-}
-
-func (a *app) closeStrip() {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	a.strip.closeLocked()
-}
-
-// closeLocked gives the strip's line back first: Windows keeps it free for a window that is gone.
-func (strip *stationStrip) closeLocked() {
-	if strip.window == nil {
-		return
-	}
-	strip.release()
-	strip.window.Close()
-	strip.window, strip.release, strip.place = nil, nil, dsctl.Rect{}
-}
-
 func (a *app) stripRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/strip", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, map[string]any{"items": a.stripState()})
 	})
 	mux.HandleFunc("POST /api/strip/hide", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
-		go a.closeStrip() // The answer first: the page that asked goes with it.
+		go a.stripBar.close() // The answer first: the page that asked goes with it.
 	})
 }
 

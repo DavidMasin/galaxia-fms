@@ -99,7 +99,8 @@ $(function () {
         if (sensor.count !== null && !sensor.safety) {
           count = (sensor.type === "counter" ? "Counted " : "Came on ") + sensor.count +
             (sensor.count === 1 ? " time" : " times");
-          if (sensor.lastOnSec !== null) { count += ", last for " + seconds(sensor.lastOnSec); }
+          if (sensor.lastOnSec !== null) { count += ", last for " +
+            (sensor.lastOnSec < 0.1 ? Math.round(sensor.lastOnSec * 1000) + " ms" : seconds(sensor.lastOnSec)); }
         }
         element.find(".count").text(count);
       }, "No sensor yet. Add one on Setup, Field electronics, or make a virtual one to try this page.");
@@ -157,7 +158,12 @@ $(function () {
     if (shows.text !== undefined) { return shows.text === "" ? "Empty" : shows.text; }
     if (output.type === "display") { return String(shows.v); }
     if (shows.seg) { return "In parts"; }
-    if (shows.p) { return shows.p === "off" ? "Off" : [shows.p].concat(shows.c || []).join(" "); }
+    if (shows.p) {
+      const words = (shows.c || []).map(function (colour) {
+        return Object.keys(colours).find(function (name) { return colours[name] === colour; }) || colour;
+      });
+      return shows.p === "off" ? "Off" : (shows.p === "solid" ? words : [shows.p].concat(words)).join(" ");
+    }
     if (output.type === "pwm") { return Math.round(shows.v * 100) + " %"; }
     return shows.v ? "On" : "Off";
   };
@@ -166,7 +172,8 @@ $(function () {
     const set = function (value) { return post(pathOf(output), {value: value}); };
     const row = $("<div class='buttons may-change'>");
     const typed = function (placeholder, label) {
-      const input = $("<input class='form-control form-control-sm'>").attr({placeholder: placeholder, "aria-label": label});
+      const input = $("<input class='form-control form-control-sm'>")
+        .attr({placeholder: placeholder, "aria-label": label});
       const form = $("<form class='d-flex gap-2 w-100'>").append(input,
         $("<button type='submit' class='btn btn-secondary btn-sm'>").text(output.type === "sound" ? "Play" : "Show"));
       return form.on("submit", function (event) {
@@ -248,10 +255,12 @@ $(function () {
   const drawAlerts = function () {
     const alerts = [];
     if (status.stop) {
-      alerts.push(["danger", "A stop of the field: " + status.stop + ". It stops the field's moving parts. It reaches a " +
-        "robot only while Galaxia controls the robots."]);
+      alerts.push(["danger", status.stop[0].toUpperCase() + status.stop.slice(1) + ". The field's moving parts stay " +
+        "still. A robot is stopped by it only while Galaxia controls the robots."]);
     }
-    if (status.inMatch) { alerts.push(["info", "A match is running. The lights belong to the match until it is over."]); }
+    if (status.inMatch) {
+      alerts.push(["info", "A match is running. The lights belong to the match until it is over."]);
+    }
     const key = JSON.stringify(alerts);
     if (drawn.alerts !== key) {
       drawn.alerts = key;

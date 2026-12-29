@@ -32,6 +32,7 @@ Field electronics are plug-and-play:
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
 - [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
+- [docs/programming.md](docs/programming.md) lets the field's sensors and lights work for people who write robot code.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
 

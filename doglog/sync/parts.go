@@ -62,9 +62,10 @@ type Local struct {
 	// sent again to the same place. A film that was made anew only goes when somebody asks for the recording again.
 	Version string
 	Path    string // On this computer; empty when Make makes it.
-	// Make makes the file when it is really needed. When the sending was cut off it is asked again, and best gives the same
-	// file. Done is called when all is sent and the file is not needed any more.
-	Make func(ctx context.Context) (path string, err error)
+	// Make makes the file when it is really needed, and says which version it is. It is asked again right before the file is
+	// sent, and after the sending was cut off, and best gives the same file at once. Done is called when all is sent and the
+	// file is not needed any more.
+	Make func(ctx context.Context) (path, version string, err error)
 	Done func()
 }
 

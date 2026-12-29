@@ -185,4 +185,5 @@ func (sender *DogLog) deleted(id string) {
 	if err := sender.queue.Deleted(id); err != nil {
 		log.Printf("A deleted recording stays in DogLog: %v", err)
 	}
+	sender.parts.forget(id)
 }

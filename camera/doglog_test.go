@@ -61,6 +61,7 @@ func (team *pretendTeam) parts() dogLogParts {
 		version: func(string) string { return team.version },
 		room:    func(context.Context, string, int64) error { return nil },
 		link:    func(id string) string { return "link to " + id },
+		forget:  func(string) {},
 		storage: team, cloud: team,
 	}
 }

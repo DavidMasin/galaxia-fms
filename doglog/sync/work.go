@@ -258,7 +258,7 @@ func (queue *Queue) send(ctx context.Context, id string, files []Local, about De
 				return err
 			}
 			var err error
-			if one.Path, err = file.Make(ctx); errors.Is(err, os.ErrNotExist) {
+			if one.Path, one.Version, err = file.Make(ctx); errors.Is(err, os.ErrNotExist) {
 				gone = err
 				continue
 			} else if err != nil {
@@ -283,6 +283,17 @@ func (queue *Queue) send(ctx context.Context, id string, files []Local, about De
 		}
 	}
 	for _, file := range all {
+		if file.Make != nil { // The others can have taken an hour, and somebody can have chosen another blur in the meantime.
+			var err error
+			if file.Path, file.Version, err = file.Make(ctx); err != nil {
+				return err
+			}
+			info, err := os.Stat(file.Path)
+			if err != nil {
+				return err
+			}
+			file.bytes = info.Size()
+		}
 		// Written down before it begins: whatever is in the storage has to be known here, or nobody would ever remove it.
 		if err := queue.change(id, func(entry *Entry) {
 			entry.State, entry.Problem = StateCopying, ""

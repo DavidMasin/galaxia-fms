@@ -134,10 +134,10 @@ func (world *world) plan(_ context.Context, id string, asked bool) (Plan, error)
 	for _, film := range one.films {
 		local := Local{Name: film, Kind: KindVideo, Path: world.film(id, film), Version: one.version}
 		if one.smaller {
-			local.Path, local.Make = "", func(context.Context) (string, error) {
+			local.Path, local.Make = "", func(context.Context) (string, string, error) {
 				world.made++
 				path := world.film(id, film) + ".small"
-				return path, os.WriteFile(path, []byte("small"), 0o644)
+				return path, one.version, os.WriteFile(path, []byte("small"), 0o644)
 			}
 		}
 		plan.Films = append(plan.Films, local)

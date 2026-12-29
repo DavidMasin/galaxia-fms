@@ -195,6 +195,7 @@ type Recorder struct {
 	askValue  func(ctx context.Context, robot, name string) (keptSeries, error)
 	logFiles  logFiles   // Those that somebody opened; see openlog.go.
 	values    sync.Mutex // Held while a file with the robot's values is changed.
+	autos     autoStore  // Which autonomous ran in each; see autos.go.
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
@@ -685,7 +686,7 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		base := filepath.Join(folder, camera.base)
 		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
 	}
-	for _, name := range []string{robotLogFile, robotValuesFile, recordingFile} {
+	for _, name := range []string{robotLogFile, robotValuesFile, autoFileName, recordingFile} {
 		paths = append(paths, filepath.Join(folder, name))
 	}
 	for _, path := range paths {

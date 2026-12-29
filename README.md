@@ -34,6 +34,7 @@ For a programming team, mostly without a match:
 - [docs/robot-data.md](docs/robot-data.md): the Robot page: a check before driving, live values, graphs, and a recording of every
   time the robot is enabled.
 - [docs/code-journal.md](docs/code-journal.md): which code ran when, and the whole evening on one page.
+- [docs/compare-autonomous.md](docs/compare-autonomous.md): one autonomous over the code versions, with films and values.
 - [docs/batteries.md](docs/batteries.md): which battery is in, how tired each is, which to take next, and labels.
 - [docs/programming.md](docs/programming.md): the field's sensors and lights for robot code, a library for it, measurements, and a
   pretend field for at home.

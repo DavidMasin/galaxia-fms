@@ -39,7 +39,8 @@ const (
 
 // What the cameras' computer reads all the time to follow the match, and where it reports.
 var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match",
-	"/api/v1/match_logs", "/api/v1/time", "/api/v1/practice/runs", "/api/v1/robot"}
+	"/api/v1/match_logs", "/api/v1/time", "/api/v1/practice/runs", "/api/v1/robot",
+	"/api/v1/robot/code/journal"}
 
 var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 

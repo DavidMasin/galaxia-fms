@@ -195,6 +195,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 	recorder.askValue = follower.askValue
 	recorder.logFiles.ask = follower.askLogFile
 	recorder.timeline.fms = follower
+	recorder.autos.askJournal = follower.askCodeJournal
 	return follower, nil
 }
 
@@ -273,6 +274,7 @@ func alliancesOf(match *fmsMatch, game *fmsGame) []RecordedAlliance {
 func (follower *FmsFollower) Run(ctx context.Context) {
 	go follower.collectRobotLogs(ctx)
 	go follower.collectRobotValues(ctx)
+	go follower.collectAutos(ctx)
 	for {
 		started := time.Now()
 		wait := askFmsEvery

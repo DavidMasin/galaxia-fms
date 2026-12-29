@@ -5401,8 +5401,7 @@ components:
         safeToEnter: {type: boolean}
     Computers:
       type: object
-      required: [waiting, computers, page, sum, free, simulated, people, ownLaptops, noEnd]
-      required: [waiting, more, computers, page, sum, short, programs, free, simulated]
+      required: [waiting, computers, page, sum, free, simulated, people, ownLaptops, noEnd, more, short, programs]
       properties:
         more:
           type: integer

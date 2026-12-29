@@ -20,16 +20,22 @@ The words in **bold** are the words on the screen. The pictures were made with a
 
 Read this before anything else, and show it to everybody who drives.
 
-1. **The space bar on the Driver Station's keyboard** is the stop to rely on. It stops that robot, in every mode.
-2. **A wired E-stop button**, if your field has one, is as good as the space bar in **FMS mode**. Try each one at the start of the
-   evening.
-3. **E-STOP** in Galaxia Driver Station stops the robot of that station. In FMS mode it stays stopped until the match is over.
-4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
+**The right stop depends on the mode.** The top of Galaxia Field says which mode is in use.
 
-- **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station's keyboard.
+- **Normal mode**, and **FMS mode, driver stations in control**: the **space bar** on the Driver Station's keyboard. It stops that
+  robot. Galaxia does not hold the robots in these modes: **Stop**, **Abort match**, the wired buttons and Galaxia's other stops do
+  nothing there.
+- **FMS mode, while a match or a run is on**: the **E-stop of the station**, which is the wired button if your field has one, and
+  **E-STOP** in Galaxia Driver Station. **Do not count on the space bar here.** The Driver Station ignores its own keys in a match
+  with the field, the space bar and Enter too
+  ([WPILib says so](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)).
+  - **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
+  - If none of them works, pull the network cable out of that driver station's computer: a robot that hears nothing stops by itself.
+
+Try each of these at the start of the evening, with the robot on blocks.
+
+- **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
-- In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Stop**, **Abort
-  match** and Galaxia's other stops do nothing there. The space bar does.
 - Nobody goes onto the field before the robots are disabled.
 
 ## What is what
@@ -62,7 +68,7 @@ thumb drive. Do this when no match is running.
 ![The setup program on the field computer](images/handbook/install.jpg)
 
 **Then the driver station computer:** disable the robot, close Galaxia Driver Station, run `galaxia-ds-setup.exe` and press
-**Install**. The stop panel is gone while it installs: only the space bar stops the robot then.
+**Install**. The stop panel is gone while it installs: only the space bar stops the robot then, so no match may run.
 
 The setup program of the field computer opens Windows' firewall for Galaxia. If Windows still asks whether a program may use the
 network, allow it.
@@ -180,9 +186,9 @@ About a quarter of an hour before the first match:
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
    some minutes.
 5. Look at **Connections** again when a robot is on.
-6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press the
-   space bar. The robot must stop. Do the same with **E-STOP** and with every wired button, each in a new test match. After a space bar
-   stop, the robot has to be restarted.
+6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press
+   **E-STOP** in Galaxia Driver Station. The robot must stop. Do the same with every wired button and with **Abort match**, each in a new
+   test match. The space bar is no stop to count on in a match, see [Stopping a robot](#stopping-a-robot).
 7. Open the screens and tablets you use. **Displays**, **On a TV or phone (QR codes)** has a code for each: the
    **Audience display** for a TV, **Queueing** for the pits, and the panels for referees and scorers. They must be on the field's Wi-Fi.
 8. **Keep clear of moving parts of the field.** After a stop they wait until somebody asks for them again. The start of a match
@@ -263,7 +269,8 @@ Open **Match play**.
 - The field operator watches Match play and does nothing else.
 - **A tablet that loses the Wi-Fi** says so at the top. It keeps the points and fouls for up to 30 seconds and sends them when it is back.
   What came too late is listed, to be entered again.
-- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the space bars and the wired buttons.
+- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the wired buttons and
+  **E-STOP** at each station. If a robot still moves, pull the network cable out of its driver station's computer.
 
 ![The head referee's tablet, a scorer's tablet and a line referee's phone](images/handbook/panels.jpg)
 
@@ -387,7 +394,7 @@ what to do first, and have a button where they can do it themselves.
 | Changing to Normal mode stops at **Radio as an access point** | No key is saved for the robot. **Radio** tab, enter or make the 6 GHz key, **Save**, then change again |
 | A mode change fails | The line that failed says why. Press **Put it back to ...** to return to the mode before |
 | Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 5](#choose-which-computers-reach-the-robot)) |
-| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Until it is linked, use the space bar |
+| **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Start no match until it is linked. Outside a match the space bar stops the robot |
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
 | Galaxia FMS was closed by mistake | Open it again from the desktop. Teams, matches and results are still there |

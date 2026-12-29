@@ -56,6 +56,7 @@ type app struct {
 	updater *update.Updater
 	version string // The installed version, or "".
 	key     stationKey
+	reach   robotReach
 	// Whether everything is ready to drive, and what the robot answered last; see check.go.
 	ready readiness
 	robot robotProbe
@@ -77,11 +78,13 @@ type arrangement struct {
 }
 
 func newApp(settings *settings, port int) *app {
-	return &app{
+	a := &app{
 		settings: settings, port: port, panel: dsctl.NewStopPanel(settings.DeviceId, settings.Token),
 		client: &http.Client{Timeout: 4 * time.Second}, discovered: map[string]fieldctl.Beacon{},
 		heard: map[string]time.Time{},
 	}
+	a.reach.prepare()
+	return a
 }
 
 func (a *app) run(ctx context.Context) {
@@ -98,6 +101,7 @@ func (a *app) run(ctx context.Context) {
 	}()
 	go a.panel.Run(ctx, a.joinField)
 	go a.runKey(ctx)
+	go a.runReach(ctx)
 	go a.checkLoop(ctx)
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
@@ -655,6 +659,7 @@ type appState struct {
 	Supported bool                   `json:"supported"`
 	Fields    []fieldctl.Beacon      `json:"fields"`
 	Key       keyView                `json:"key"`
+	Reach     reachView              `json:"reach"`
 	Ready     readiness              `json:"ready"`
 }
 
@@ -683,7 +688,8 @@ func (a *app) state() appState {
 	return appState{
 		Settings: a.settings, Monitors: monitors, Chosen: chosen.Id, Preview: dsctl.ComputeLayout(chosen, options),
 		Arranged: a.arranged, Field: a.field, Panel: a.panel.State(), Message: strings.TrimSpace(a.conflict + " " + a.message),
-		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(), Ready: a.ready,
+		Supported: dsctl.Supported, Fields: fields, Key: a.keyState(), Reach: a.reachState(),
+		Ready: a.ready,
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},
 			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
@@ -698,6 +704,7 @@ func (a *app) routes() http.Handler {
 	mux.Handle("GET /", http.FileServer(http.FS(ui)))
 	mux.HandleFunc("GET /base.css", fieldctl.BaseCssHandler)
 	look.Handle(mux, "/")
+	a.reachRoutes(mux)
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, a.state())
 	})

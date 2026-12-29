@@ -49,17 +49,17 @@ function render() {
   const robot = "Team " + s.team + "'s robot";
   let title;
   const steps = [];
-  if (!s.found && !letIn) {
+  if (!s.found && !s.address) {
     title = s.problem && !s.problem.includes("not on the field") ? "The field does not answer" : "Join the field's network";
     steps.push(step("wrong", "On the field's network", s.problem || "Looking for the field."));
-    steps.push(step("later", "Let in"), step("later", "Robot"));
+    steps.push(step(letIn ? "done" : "later", "Let in"), step("later", "Robot"));
   } else {
     steps.push(step("done", "On the field's network", s.found ? s.field : s.problem));
     const waiting = !letIn || s.found && !s.confirmed;
     if (waiting) {
       title = out ? "This computer is not let in" : letIn ? "Compare the code" : "Wait to be let in";
       steps.push(step("wrong", letIn ? "The field let this computer in" : "Let in",
-        s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again below." : "Somebody at the field says yes once."));
+        s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again above." : "Somebody at the field says yes once."));
       steps.push(step("later", robot));
     } else {
       steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + "." : "Until somebody at the field takes it off."));

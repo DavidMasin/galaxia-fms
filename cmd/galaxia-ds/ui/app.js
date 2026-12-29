@@ -49,6 +49,7 @@ function render() {
   renderReady();
   renderField();
   renderStations();
+  renderReach();
   renderMonitors();
   renderPrograms();
   $("#opt-start").checked = state.settings.arrangeOnStart;

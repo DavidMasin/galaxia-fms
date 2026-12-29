@@ -423,6 +423,9 @@ func LoadStationKey() (*StationKey, error) {
 	return &StationKey{key: ed25519.NewKeyFromSeed(seed)}, nil
 }
 
+// Id is how the field names this key.
+func (key *StationKey) Id() string { return guard.KeyId(key.key.Public().(ed25519.PublicKey)) }
+
 // Sign returns the StationHeader of a request to the field app at an address, or "" while that has not given its word:
 // the request then goes as one from an app of before. A hello is signed without the word, too, to get it.
 func (key *StationKey) Sign(address, method, path string, body []byte) string {

@@ -35,6 +35,8 @@ type keyView struct {
 	ByAddress bool `json:"byAddress"`
 	// Why this computer has no key.
 	Problem string `json:"problem"`
+	// The key of the field that the code was made with.
+	field []byte
 }
 
 type stationKey struct {
@@ -116,7 +118,7 @@ func (a *app) sayHello(ctx context.Context) bool {
 	for i := 0; i < 2 && answer.State == ""; i++ {
 		answer = fieldctl.StationAnswer{}
 		err := a.fieldRequestAt(ctx, address, http.MethodPost, fieldctl.StationHelloPath,
-			fieldctl.StationHello{Name: name}, &answer)
+			fieldctl.StationHello{Name: name, Join: a.joinId()}, &answer)
 		if err != nil {
 			var refused *refusal
 			state := ""
@@ -135,7 +137,7 @@ func (a *app) sayHello(ctx context.Context) bool {
 	defer a.key.mutex.Unlock()
 	last := a.key.view
 	in := answer.State == fieldctl.StationIn
-	a.key.view = keyView{State: answer.State, Code: code, ByAddress: answer.ByAddress,
+	a.key.view = keyView{State: answer.State, Code: code, ByAddress: answer.ByAddress, field: answer.Field,
 		Again: !in && (last.Again || last.State == fieldctl.StationIn)}
 	return in
 }

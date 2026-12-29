@@ -244,7 +244,7 @@ func (store *store) Put(
 	}
 	defer unlock()
 	state := store.loadState(path)
-	from, err := os.Open(file)
+	from, err := openShared(file)
 	if err != nil {
 		if state != nil && errors.Is(err, os.ErrNotExist) {
 			err = store.endAfter(ctx, state, err)
@@ -421,6 +421,17 @@ func (store *store) Put(
 	}
 	progress(size, size)
 	return info, store.forgetState(path)
+}
+
+// openShared opens a file to read, and lets others delete it meanwhile. After os.Open Windows would refuse a person's
+// Delete for as long as the upload takes; a file opened through a root is shared for that too.
+func openShared(file string) (*os.File, error) {
+	root, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.Open(filepath.Base(file))
 }
 
 func changedIfShort(err error) error {

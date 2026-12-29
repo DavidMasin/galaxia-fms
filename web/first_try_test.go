@@ -123,8 +123,14 @@ func TestFirstTryStopsComeFirst(t *testing.T) {
 		for _, step := range part.Steps {
 			after[step.Id] = step.After
 			if step.Robot == robotFloor {
-				for _, stop := range []string{"space-bar", "stop-space", "stop-abort", "stop-app", "stop-cable"} {
+				for _, stop := range []string{"space-bar", "stop-abort", "stop-app", "stop-cable"} {
 					assert.Contains(t, all(step.Id), stop, step.Id)
+				}
+			}
+			// In a match with FMS the Driver Station ignores its space bar and Enter, so no step there may count on them.
+			if part.Id == "fms" {
+				for _, text := range slices.Concat(step.Do, step.IfNot) {
+					assert.NotContains(t, text, "**space bar**", step.Id)
 				}
 			}
 			// The Robot page is read with a robot that stays disabled.

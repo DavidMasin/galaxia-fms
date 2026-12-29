@@ -42,6 +42,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `guard/`, `cmd/galaxia-guard/` | Keeps other computers of the field out of the computer it runs on, as the field app's list says ([docs/computers.md](docs/computers.md)) |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |
+| `app/android-test/`, `web/android_app.go` | Building the app for Android and walking through it on an emulator; the page that gives it to phones ([docs/app-android.md](docs/app-android.md)) |
 | `static/js/commit_check.js` | Who a commit would not wait for, shared by Match Play and the head referee's panel |
 | `web/workshop_display.go`, `static/js/workshop_tiles.js` | The workshop screen for the TV in the room ([docs/workshop-screen.md](docs/workshop-screen.md)). It has no sign-in, so no person's name and no free text goes on it |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |

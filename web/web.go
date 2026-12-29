@@ -397,6 +397,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addWorkshopRoutes(mux)
 	web.addFirstTryRoutes(mux)
 	web.addNoticeRoutes(mux)
+	web.addAndroidAppRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

@@ -8,6 +8,7 @@ import { WebView } from 'react-native-webview';
 import { messageOf } from '@/api/client';
 import { Empty, Screen } from '@/components/ui';
 import { fieldLink } from '@modules/field-link';
+import { FieldPage } from '@modules/field-link/page';
 import { useClient, useSession } from '@/store/session';
 import { isWebPage, webPageTitle } from '@/lib/web-pages';
 import { t } from '@/strings';
@@ -46,6 +47,17 @@ export default function WebPage() {
   const header = <Stack.Screen options={{ title: webPageTitle(path) ?? '' }} />;
   if (url === null || error !== null || Platform.OS === 'web') {
     return <Screen id="web">{header}<Empty text={url ?? ''} loading={error === null && url === null} error={error} onRetry={load} /></Screen>;
+  }
+  if (FieldPage !== null) {
+    return (
+      <Screen id="web" scroll={false} padded={false} wide>
+        {header}
+        <FieldPage
+          host={client.host} certificate={client.cert} path={url.slice(client.url.length)} style={{ flex: 1 }}
+          onFailed={() => setError(t.errors.noAnswer)}
+        />
+      </Screen>
+    );
   }
   // Incognito, so that the page's sign-in and what it shows are not kept on the phone.
   return (

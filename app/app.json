@@ -9,6 +9,7 @@
     "scheme": "galaxia",
     "platforms": [
       "ios",
+      "android",
       "web"
     ],
     "icon": "./assets/icons/icon.png",
@@ -34,6 +35,20 @@
         "tinted": "./assets/icons/icon-tinted.png"
       }
     },
+    "android": {
+      "package": "com.frcbom.galaxiafms",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icons/android-front.png",
+        "monochromeImage": "./assets/icons/android-one-colour.png",
+        "backgroundColor": "#0b1013"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
     "web": {
       "bundler": "metro",
       "output": "single"
@@ -43,6 +58,7 @@
       "expo-secure-store",
       "expo-sharing",
       "./plugins/with-no-url-cache",
+      "./plugins/with-android-field",
       [
         "expo-camera",
         {

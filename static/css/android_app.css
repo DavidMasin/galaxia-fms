@@ -1,0 +1,23 @@
+/* The page that gives the Android app to phones. */
+
+.android-app main {
+  max-width: 40rem;
+}
+.android-qr {
+  width: min(18rem, 100%);
+  background: #fff;
+}
+.android-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.android-hash {
+  overflow-wrap: anywhere;
+}
+/* A phone that opened the page has no use for its code. */
+@media (pointer: coarse) and (max-width: 767px) {
+  .android-app .on-computer {
+    display: none;
+  }
+}

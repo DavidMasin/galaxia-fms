@@ -85,6 +85,16 @@ test("a clip of all cameras with the robot's values is saved in the chosen folde
   await expect(page.locator("#time")).toContainText("0:04.0");
   await dialog.getByLabel("Write the title in the picture too").check();
   await dialog.getByRole("button", { name: "Choose another folder" }).click();
+  // The Driver Station's keys press nothing, also not the button that was clicked last.
+  await expect(dialog.getByRole("button", { name: "Home" })).toBeVisible();
+  for (const key of ["Space", "Enter"]) await page.keyboard.press(key);
+  await expect(dialog.getByRole("button", { name: "Home" })).toBeVisible();
+  await dialog.getByLabel("demo-3", { exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByLabel("demo-3", { exact: true })).toBeChecked();
+  await dialog.getByLabel("Title", { exact: true }).press("End");
+  await page.keyboard.press("Space");
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Arm: up? ");
   await dialog.getByRole("button", { name: "Home" }).click();
   await dialog.getByRole("button", { name: "For the mentor" }).click();
   await dialog.getByRole("button", { name: "Save clips here" }).click();

@@ -66,7 +66,17 @@ func (window *Window) Dock(place Rect, edge Edge) (func(), error) {
 	}
 	var once sync.Once
 	remove := func() {
-		once.Do(func() { appBar(abmRemove, &data) })
+		once.Do(func() {
+			// Nothing kept free first: with two bars Windows still held the place of the one that went a second later.
+			switch edge {
+			case EdgeRight:
+				data.Rect.Left = data.Rect.Right
+			default:
+				data.Rect.Bottom = data.Rect.Top
+			}
+			appBar(abmSetPos, &data)
+			appBar(abmRemove, &data)
+		})
 	}
 	data.Edge = uint32(edge)
 	data.Rect = winRect{int32(place.X), int32(place.Y), int32(place.Right()), int32(place.Bottom())}

@@ -431,6 +431,9 @@ func (e *teamEvening) newLaptop() {
 			return err
 		})
 	})
+	if e.has("/api/v1/notices") {
+		e.check("a notice tells the mentor that it waits, and not the programmer, who may not let it in", e.waitingIsTold)
+	}
 	e.key = fmt.Sprint(waiting["key"])
 	letIn := func(who *phone, code string) (object, error) {
 		return who.post("/api/v1/computers/"+url.PathEscape(e.key), object{

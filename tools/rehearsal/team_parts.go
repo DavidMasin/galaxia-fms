@@ -251,24 +251,29 @@ func (e *teamEvening) drill() {
 
 func (e *teamEvening) mayMakeDrills() *phone { return e.driver }
 
-func (e *teamEvening) notices() {
-	has := func(who *phone, key string) (bool, error) {
-		answer, err := who.get("/api/v1/notices")
-		return entry(answer["notices"], func(one any) bool { return at(one, "key") == key }) != nil, err
-	}
-	e.check("the laptop that waited is there for the mentor, and not for the programmer", func() error {
-		mentor, err := has(e.mentor, "computers.waiting")
-		programmer, err2 := has(e.programmer, "computers.waiting")
+func (e *teamEvening) noticed(who *phone, key string) (bool, error) {
+	answer, err := who.get("/api/v1/notices")
+	return entry(answer["notices"], func(one any) bool { return at(one, "key") == key && at(one, "overAt") == nil }) != nil, err
+}
+
+// waitingIsTold is asked while the laptop waits.
+func (e *teamEvening) waitingIsTold() error {
+	return within(15*time.Second, func() error {
+		mentor, err := e.noticed(e.mentor, "computers.waiting")
+		programmer, err2 := e.noticed(e.programmer, "computers.waiting")
 		if err = errors.Join(err, err2); err == nil && (!mentor || programmer) {
 			err = fmt.Errorf("mentor %v, programmer %v", mentor, programmer)
 		}
 		return err
 	})
+}
+
+func (e *teamEvening) notices() {
 	e.check("a low battery is told to the programmers, and not to who may not see the robot", func() error {
 		e.code.charge(11.2)
 		defer e.code.charge(12.6)
 		if err := within(50*time.Second, func() error {
-			there, err := has(e.programmer, "robot.battery")
+			there, err := e.noticed(e.programmer, "robot.battery")
 			if err == nil && !there {
 				err = errors.New("there is none")
 			}
@@ -276,7 +281,7 @@ func (e *teamEvening) notices() {
 		}); err != nil {
 			return err
 		}
-		there, err := has(e.driver, "robot.battery")
+		there, err := e.noticed(e.driver, "robot.battery")
 		if err == nil && there {
 			err = errors.New("the driver gets it, who may not see the robot")
 		}

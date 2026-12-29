@@ -15,7 +15,7 @@ import (
 
 // StopPanel is the driver station app's E-stop and A-stop, joined to Galaxia FMS as a field device over the
 // device WebSocket. The FMS latches a stop as it does a driver station's own. It is never the only stop path: the
-// FRC Driver Station's space bar stays the primary E-stop.
+// Driver Station's space bar stays the primary E-stop outside a match.
 type StopPanel struct {
 	DeviceId string
 	Token    string
@@ -295,9 +295,9 @@ func (panel *StopPanel) Press(kind string) (string, error) {
 		}
 	}
 	if kind == "estop" && Supported {
-		if window := FindWindow(DriverStationNames("")...); window != nil {
-			window.Focus()
-			time.Sleep(60 * time.Millisecond)
+		if FindWindow(DriverStationNames("")...) != nil {
+			// The Driver Station is left behind the other windows: it hears the key there too, and in front it would lie
+			// over the stops, and take the key for whichever of its own buttons was used last.
 			PressSpace()
 			return "driver-station", nil
 		}

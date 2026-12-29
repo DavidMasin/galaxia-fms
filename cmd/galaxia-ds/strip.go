@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/DavidMasin/galaxia-fms/desktop"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/join"
 	"io"
@@ -37,7 +36,7 @@ const (
 	accessClose = time.Hour
 )
 
-// stationStrip is what the strip has read, and its window.
+// stationStrip is what the strip has read.
 type stationStrip struct {
 	mutex    sync.Mutex
 	robot    *galaxiaRobot
@@ -48,12 +47,6 @@ type stationStrip struct {
 	// Galaxia shows the robot to people who sign in only.
 	robotClosed bool
 	useAt       time.Time
-
-	// Held while the window opens or closes: a press on Arrange and the app's own start can fall together.
-	windowMutex sync.Mutex
-	window      *desktop.Window
-	release     func()
-	place       dsctl.Rect
 }
 
 // The parts of Galaxia's answers (docs/openapi.yaml) that the strip shows. Galaxia before 1.3.0 has none of them.
@@ -395,7 +388,7 @@ func (a *app) stripState() []stripItem {
 	return stripItems(facts)
 }
 
-// runStrip reads from Galaxia what the strip shows, while there is a strip, and what the field is used for.
+// runStrip reads from Galaxia what the strip shows, while there is a strip or a stop to press, and what the field is used for.
 func (a *app) runStrip(ctx context.Context) {
 	for {
 		a.readGalaxia(ctx)
@@ -424,7 +417,7 @@ func (a *app) readGalaxia(ctx context.Context) {
 	if askUse {
 		a.readUse(ctx, fms)
 	}
-	if !a.stripShown() {
+	if !a.stripBar.shown() && !a.stops.shown() {
 		return
 	}
 	var group sync.WaitGroup
@@ -527,80 +520,13 @@ func validLayout(layout string) bool {
 	return slices.Contains([]string{layoutAuto, dsctl.KindMatch, dsctl.KindPractice, dsctl.KindProgramming}, layout)
 }
 
-func (a *app) stripShown() bool {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	return a.strip.window != nil || !dsctl.Supported // Away from Windows its page is opened by hand.
-}
-
-// stripPlace is where the strip is now, or nothing.
-func (a *app) stripPlace() dsctl.Rect {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	return a.strip.place
-}
-
-// openStrip shows the strip where the layout puts it. Without a line of its own in the layout there is none.
-func (a *app) openStrip(place dsctl.Rect) {
-	strip := &a.strip
-	strip.windowMutex.Lock()
-	defer strip.windowMutex.Unlock()
-	if strip.window != nil && strip.place == place && dsctl.FindWindowByTitle(dsctl.StripTitle) != nil {
-		return
-	}
-	strip.closeLocked()
-	if place.Height == 0 || !desktop.NativeAvailable() {
-		// A browser's window has a title bar as high as the strip.
-		return
-	}
-	window, err := desktop.Open(desktop.Options{Title: dsctl.StripTitle,
-		URL:    fmt.Sprintf("http://localhost:%d/strip.html", a.port),
-		Placed: true, X: place.X, Y: place.Y, Width: place.Width, Height: place.Height})
-	if err != nil {
-		log.Printf("Opening the strip: %v", err)
-		return
-	}
-	strip.window, strip.release, strip.place = window, func() {}, place
-	if shown := dsctl.FindWindowByTitle(dsctl.StripTitle); shown != nil && window.Native() {
-		shown.Frameless()
-		if strip.release, err = shown.Dock(place); err != nil {
-			log.Printf("The strip can be covered by other windows: %v", err)
-		}
-	}
-	go func() {
-		<-window.Done() // Closed past this app, such as with Alt+F4: its line goes back all the same.
-		strip.windowMutex.Lock()
-		defer strip.windowMutex.Unlock()
-		if strip.window == window {
-			strip.release()
-			strip.window, strip.release, strip.place = nil, nil, dsctl.Rect{}
-		}
-	}()
-}
-
-func (a *app) closeStrip() {
-	a.strip.windowMutex.Lock()
-	defer a.strip.windowMutex.Unlock()
-	a.strip.closeLocked()
-}
-
-// closeLocked gives the strip's line back first: Windows keeps it free for a window that is gone.
-func (strip *stationStrip) closeLocked() {
-	if strip.window == nil {
-		return
-	}
-	strip.release()
-	strip.window.Close()
-	strip.window, strip.release, strip.place = nil, nil, dsctl.Rect{}
-}
-
 func (a *app) stripRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/strip", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, map[string]any{"items": a.stripState()})
 	})
 	mux.HandleFunc("POST /api/strip/hide", func(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
-		go a.closeStrip() // The answer first: the page that asked goes with it.
+		go a.stripBar.close() // The answer first: the page that asked goes with it.
 	})
 }
 

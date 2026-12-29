@@ -26,9 +26,10 @@ type Monitor struct {
 
 // LayoutOptions say how the chosen screen is shared out.
 type LayoutOptions struct {
-	// The stop panel's width; it sits beside the Driver Station, at the bottom right.
-	PanelWidth int `json:"panelWidth"`
-	// The Driver Station's own size, which it keeps; zero uses its usual size.
+	// The width of the stops along the right edge; zero uses the usual one. NoPanel gives their place to the others.
+	PanelWidth int  `json:"panelWidth"`
+	NoPanel    bool `json:"noPanel"`
+	// The Driver Station's window. It keeps its size, and its place if it has docked itself; zero uses its usual size.
 	DriverStation Rect `json:"driverStation"`
 	// What the screen is arranged for; "" is a match. The programming layout puts the code editor on another screen
 	// when Others has one.
@@ -59,12 +60,13 @@ type Layout struct {
 const (
 	defaultDriverStationWidth  = 1100
 	defaultDriverStationHeight = 240
-	defaultPanelWidth          = 340
+	defaultPanelWidth          = 120
 	stripHeight                = 40
 )
 
-// ComputeLayout puts the Driver Station along the bottom left of the screen at its own size, the stop panel to its
-// right along the bottom, and the dashboard over everything above, as the Driver Station's own docking does.
+// ComputeLayout puts the Driver Station along the bottom left of the screen at its own size, the stops along the right edge,
+// and the dashboard over what is left. The Driver Station takes the width it needs whatever it is given (1280 at 100% for
+// the FIRST one), so the stops end above it where both do not fit side by side: they must never lie under it.
 func ComputeLayout(monitor Monitor, options LayoutOptions) Layout {
 	work := monitor.Work
 	if work.Width == 0 || work.Height == 0 {
@@ -74,39 +76,47 @@ func ComputeLayout(monitor Monitor, options LayoutOptions) Layout {
 	if scale <= 0 {
 		scale = 1
 	}
-	dsWidth, dsHeight := options.DriverStation.Width, options.DriverStation.Height
-	if dsWidth <= 0 || dsHeight <= 0 {
-		dsWidth, dsHeight = int(defaultDriverStationWidth*scale), int(defaultDriverStationHeight*scale)
+	ds := options.DriverStation
+	if ds.Width > 0 && ds.Height > 0 && ds.Y >= work.Bottom() && ds.Right() > work.X && ds.X < work.Right() {
+		// Docked: its line is out of the work area already, and it holds its place itself.
+	} else {
+		if ds.Width <= 0 || ds.Height <= 0 {
+			ds.Width, ds.Height = int(defaultDriverStationWidth*scale), int(defaultDriverStationHeight*scale)
+		}
+		ds.Width, ds.Height = min(ds.Width, work.Width), min(ds.Height, work.Height/2)
+		ds.X, ds.Y = work.X, work.Bottom()-ds.Height
 	}
 	panelWidth := options.PanelWidth
 	if panelWidth <= 0 {
 		panelWidth = int(defaultPanelWidth * scale)
 	}
-	// On a narrow screen the Driver Station gives up width to the panel, never more than half; the panel takes the
-	// rest of the row.
-	if dsWidth+panelWidth > work.Width {
-		dsWidth = max(work.Width-panelWidth, work.Width/2)
-	}
-	dsHeight = min(dsHeight, work.Height/2)
-	bottom := work.Bottom() - dsHeight
+	panelWidth = min(panelWidth, work.Width/3)
+	bottom := min(ds.Y, work.Bottom())
 	layout := Layout{
-		DriverStation: Rect{X: work.X, Y: bottom, Width: dsWidth, Height: dsHeight},
-		Panel:         Rect{X: work.X + dsWidth, Y: bottom, Width: work.Width - dsWidth, Height: dsHeight},
-		Dashboard:     Rect{X: work.X, Y: work.Y, Width: work.Width, Height: work.Height - dsHeight},
+		DriverStation: ds,
+		Panel:         Rect{X: work.Right() - panelWidth, Y: work.Y, Width: panelWidth, Height: bottom - work.Y},
+		Dashboard:     Rect{X: work.X, Y: work.Y, Width: work.Width - panelWidth, Height: bottom - work.Y},
+	}
+	if ds.Right() <= layout.Panel.X {
+		layout.Panel.Height = work.Height
+	}
+	if options.NoPanel {
+		layout.Dashboard.Width = work.Width
 	}
 	if options.Kind == KindPractice || options.Kind == KindProgramming {
-		// The Driver Station and the stops stay where they are in a match, which is where hands look for them.
 		height := int(stripHeight * scale)
 		layout.Strip = Rect{X: work.X, Y: work.Y, Width: work.Width, Height: height}
-		layout.Dashboard.Y += height
-		layout.Dashboard.Height -= height
+		for _, below := range []*Rect{&layout.Dashboard, &layout.Panel} {
+			below.Y += height
+			below.Height -= height
+		}
 	}
 	if options.Kind == KindProgramming {
 		if other := editorMonitor(options.Others, monitor.Id); other != nil {
 			layout.Editor, layout.EditorMonitor = other.Work, other.Id
 		} else {
 			layout.Editor = layout.Dashboard
-			layout.Editor.Width = work.Width * 3 / 5
+			layout.Editor.Width = layout.Dashboard.Width * 3 / 5
 			layout.Dashboard.X += layout.Editor.Width
 			layout.Dashboard.Width -= layout.Editor.Width
 		}
@@ -133,4 +143,26 @@ func (monitor Monitor) WithStrip(strip Rect) Monitor {
 		monitor.Work.Height += strip.Height
 	}
 	return monitor
+}
+
+// WithStops does the same with the column of the stops.
+func (monitor Monitor) WithStops(stops Rect) Monitor {
+	if stops.Width > 0 && monitor.Work.Right() == stops.X && monitor.Work.Y <= stops.Y && stops.Y < monitor.Bounds.Bottom() {
+		monitor.Work.Width += stops.Width
+	}
+	return monitor
+}
+
+// Edge is the side of a screen that a window is docked to.
+type Edge uint32
+
+const (
+	EdgeTop   Edge = 1 // As Windows counts them.
+	EdgeRight Edge = 2
+)
+
+// Program is a program with a window, to choose from the open ones.
+type Program struct {
+	Title string `yaml:"title,omitempty" json:"title"`
+	Path  string `yaml:"path,omitempty" json:"path"`
 }

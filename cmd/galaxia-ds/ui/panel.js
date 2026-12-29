@@ -23,7 +23,7 @@ async function press(kind) {
   } catch (error) {
     document.getElementById(kind + "-sub").textContent = "The app is not answering";
   }
-  setTimeout(refresh, 300);
+  refresh();
 }
 for (const kind of ["estop", "astop"]) {
   document.getElementById(kind).addEventListener("pointerdown", () => press(kind));
@@ -48,6 +48,19 @@ async function refresh() {
     document.getElementById("estop").disabled = data.panel.route === "none";
     const field = data.field && data.field.found && data.field.state;
     const mode = field && (field.modes || []).find((m) => m.id === field.mode);
+    // What a press did, as Galaxia sees the robot, stays on its button until it is old.
+    const pressed = data.pressed;
+    for (const kind of ["estop", "astop"]) {
+      const result = pressed && pressed.kind === kind ? pressed : null;
+      const button = document.getElementById(kind);
+      for (const state of ["stopped", "moving", "unknown"]) button.classList.toggle(state, !!result && result.state === state);
+      if (result) {
+        pressedAt[kind] = Date.now() - pressShownMs + 1000;
+        document.getElementById(kind + "-sub").textContent = result.text;
+      }
+    }
+    // Without the FMS there is no autonomous period to stop, and a button that never works is only in the way.
+    document.querySelector(".buttons").classList.toggle("alone", !!mode && !mode.usesFms);
     const recent = (kind) => Date.now() - pressedAt[kind] < pressShownMs;
     if (!recent("astop")) {
       document.getElementById("astop-sub").textContent = data.panel.route === "fms" ? "Stop autonomous"
@@ -74,7 +87,7 @@ async function refresh() {
   }
 }
 refresh();
-setInterval(refresh, 1000);
+setInterval(refresh, 500);
 
 // The station's links, beside the stops: from Galaxia in the FMS modes, from the field radio in normal mode.
 function showHealth(field, stationId) {

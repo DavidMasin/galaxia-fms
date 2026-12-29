@@ -62,7 +62,7 @@ func TestDockReservesALineAndGivesItBack(t *testing.T) {
 	window := openTestWindow(t, "Galaxia strip test")
 	edge := Rect{X: before.Work.X, Y: before.Work.Y, Width: before.Work.Width, Height: 40}
 	window.Frameless()
-	release, err := window.Dock(edge)
+	release, err := window.Dock(edge, EdgeTop)
 	defer release()
 	assert.Equal(t, edge, window.Rect(), "with no title bar or border, and in its place")
 	if err != nil {
@@ -84,4 +84,36 @@ func TestDockReservesALineAndGivesItBack(t *testing.T) {
 	release()
 	assert.True(t, workY(before.Work.Y), "the line is given back")
 	t.Log("A line was kept free and given back")
+}
+
+// The stops take a column at the right edge beside the strip, over every other window.
+func TestDockTheStopsUnderAStrip(t *testing.T) {
+	before := primaryMonitor(t)
+	layout := ComputeLayout(before, LayoutOptions{Kind: KindProgramming})
+	strip, stops := openTestWindow(t, "Galaxia strip test 2"), openTestWindow(t, "Galaxia stops test")
+	strip.Frameless()
+	stops.Frameless()
+	releaseStrip, err := strip.Dock(layout.Strip, EdgeTop)
+	defer releaseStrip()
+	if err != nil {
+		t.Skipf("this session has no shell that keeps places free: %v", err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	releaseStops, err := stops.Dock(layout.Panel, EdgeRight)
+	defer releaseStops()
+	stops.Topmost()
+	assert.Nil(t, err)
+	assert.Equal(t, layout.Panel, stops.Rect())
+	style, _, _ := user32.NewProc("GetWindowLongW").Call(stops.handle, ^uintptr(19)) // GWL_EXSTYLE
+	assert.NotZero(t, style&8, "WS_EX_TOPMOST")
+	time.Sleep(time.Second)
+	if now := primaryMonitor(t); now.Work == before.Work {
+		t.Skip("the shell of this session keeps no place free, as Wine's does")
+	}
+	assert.Equal(t, before, primaryMonitor(t).WithStrip(layout.Strip).WithStops(layout.Panel))
+	releaseStops()
+	releaseStrip()
+	time.Sleep(time.Second)
+	assert.Equal(t, before.Work, primaryMonitor(t).Work)
+	t.Log("Both places were kept free and given back")
 }

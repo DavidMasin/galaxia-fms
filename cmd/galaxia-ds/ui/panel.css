@@ -31,3 +31,26 @@ html, body { height: 100%; overflow: hidden; }
 .health .warn .dot { background: var(--amber); }
 .health .bad { color: var(--red); }
 .health .bad .dot { background: none; border: 2px solid currentColor; }
+/* What the press did, as Galaxia sees the robot. */
+.stop.stopped { outline: 5px solid var(--green); outline-offset: -5px; }
+.stop.moving { outline: 6px solid #fff; outline-offset: -6px; animation: fired .6s infinite; }
+.stop.moving .sub, .stop.unknown .sub { font-size: 13px; font-weight: 800; }
+.buttons.alone { grid-template: 1fr / 1fr; }
+.buttons.alone .astop { display: none; }
+
+/* Along the right edge of the screen: the stops one over the other, each as wide as the window and out to its edge, where a
+   mouse cannot go too far. */
+@media (max-aspect-ratio: 1/1) {
+  .panel { padding: 6px 0 6px 6px; }
+  .panel-head { flex-direction: column; align-items: stretch; padding-right: 6px; }
+  .station { text-align: center; }
+  .route { justify-content: center; }
+  #route-text { white-space: normal; text-align: center; }
+  .buttons { grid-template: 3fr 2fr / 1fr; }
+  .stop { border-radius: var(--radius-l) 0 0 var(--radius-l); }
+  .stop .label { font-size: clamp(16px, 20vw, 44px); }
+  .stop .sub { text-align: center; }
+  .stop.moving .sub { font-size: 12px; }
+  .health { flex-direction: column; align-items: center; padding-right: 6px; text-align: center; }
+  .field { white-space: normal; padding-right: 6px; }
+}

@@ -45,7 +45,9 @@ type app struct {
 	arranged  *arrangement
 	arranging sync.Mutex // One at a time: the app's own start and a press can fall together.
 	lastJoin  string
-	panelView *desktop.Window
+	stops     bar
+	stripBar  bar
+	pressed   *lastPress
 	// The stop panel's problem, and apart from it the warning that this computer has the FMS computer's address:
 	// both can hold at once (that address keeps the panel from reaching Galaxia), so the page shows both.
 	message  string
@@ -84,7 +86,9 @@ func newApp(settings *settings, port int) *app {
 	a := &app{
 		settings: settings, port: port, panel: dsctl.NewStopPanel(settings.DeviceId, settings.Token),
 		client: &http.Client{Timeout: 4 * time.Second}, discovered: map[string]fieldctl.Beacon{},
-		heard: map[string]time.Time{},
+		heard:    map[string]time.Time{},
+		stops:    bar{title: dsctl.PanelTitle, page: "panel.html", edge: dsctl.EdgeRight, browserToo: true},
+		stripBar: bar{title: dsctl.StripTitle, page: "strip.html", edge: dsctl.EdgeTop},
 	}
 	a.reach.prepare()
 	return a
@@ -112,6 +116,7 @@ func (a *app) run(ctx context.Context) {
 	for {
 		a.pollField(ctx)
 		a.keepArranged()
+		a.tendStops()
 		select {
 		case <-ctx.Done():
 			return
@@ -342,6 +347,9 @@ func (a *app) pollField(ctx context.Context) {
 	}
 	a.mutex.Lock()
 	a.field = view
+	if view.State != nil {
+		a.noteStop(view.State.Health)
+	}
 	a.mutex.Unlock()
 	conflict := ""
 	if err == nil {
@@ -505,14 +513,15 @@ func (a *app) chosenMonitor(monitors []dsctl.Monitor) (dsctl.Monitor, error) {
 	return monitors[0], nil
 }
 
-// layoutFor says how to arrange a screen, with the strip's line on it as if it were not taken yet.
+// layoutFor says how to arrange a screen, with the places of the strip and the stops on it as if they were not taken yet.
 func (a *app) layoutFor(monitor dsctl.Monitor, monitors []dsctl.Monitor, settings settings) (dsctl.Monitor,
 	dsctl.LayoutOptions) {
 	options := dsctl.LayoutOptions{PanelWidth: settings.PanelWidth, Kind: settings.layoutKind()}
 	if !settings.LeaveEditor {
 		options.Others = monitors
 	}
-	return monitor.WithStrip(a.stripPlace()), options
+	options.NoPanel = a.stopsHidden()
+	return monitor.WithStrip(a.stripBar.reserved()).WithStops(a.stops.reserved()), options
 }
 
 // arrange starts what is missing and puts the windows on the chosen screen.
@@ -541,29 +550,20 @@ func (a *app) arrange() error {
 		// The Driver Station keeps its own size; the rest is fitted around it. Minimized or maximized, its size is
 		// not its own until it is restored.
 		ds.Restore()
-		size := ds.Rect()
-		options.DriverStation = dsctl.Rect{Width: size.Width, Height: size.Height}
+		options.DriverStation = ds.Rect()
 	}
 	layout := dsctl.ComputeLayout(monitor, options)
-	a.openStrip(layout.Strip)
-	if ds != nil {
-		ds.Place(layout.DriverStation)
+	a.stripBar.open(a.port, layout.Strip)
+	a.openStops(layout.Panel)
+	if ds != nil && layout.DriverStation != options.DriverStation {
+		ds.Place(layout.DriverStation) // One that has docked itself is there already.
 	}
-	if options.Kind == dsctl.KindProgramming && settings.ProgrammingScope {
-		path := nonEmpty(settings.AdvantageScope, dsctl.FindAdvantageScope())
-		scope, err := dsctl.EnsureRunning(path, 20*time.Second, dsctl.AdvantageScopeNames(path)...)
-		if err != nil {
-			problems = append(problems, strings.Replace(err.Error(), dsctl.AdvantageScopeNames(path)[0], "AdvantageScope", 1))
-		} else {
-			scope.Place(layout.Dashboard)
-		}
-	} else if err := a.placeElastic(ds != nil, layout.Dashboard); err != nil {
+	if err := a.placeDashboard(settings.dashboard(options.Kind), ds != nil, layout.Dashboard); err != nil {
 		problems = append(problems, err.Error())
 	}
 	if options.Kind == dsctl.KindProgramming && !settings.LeaveEditor {
 		placeEditor(layout, monitors)
 	}
-	a.openPanel(layout.Panel)
 	a.mutex.Lock()
 	a.arranged = &arrangement{Monitor: monitor, Layout: layout, Kind: options.Kind, At: time.Now()}
 	a.mutex.Unlock()
@@ -594,62 +594,13 @@ func isOn(window, screen dsctl.Rect) bool {
 	return x >= screen.X && x <= screen.Right() && y >= screen.Y && y <= screen.Bottom()
 }
 
-func (a *app) placeElastic(dsRuns bool, place dsctl.Rect) error {
-	// The Driver Station often starts the dashboard itself; give it a moment before starting another.
-	elastic := dsctl.FindWindow(dsctl.ElasticExe)
-	for i := 0; elastic == nil && dsRuns && i < 8; i++ {
-		time.Sleep(500 * time.Millisecond)
-		elastic = dsctl.FindWindow(dsctl.ElasticExe)
-	}
-	if elastic == nil {
-		var err error
-		elastic, err = dsctl.EnsureRunning(nonEmpty(a.settings.Elastic, dsctl.FindElastic()), 20*time.Second,
-			dsctl.ElasticExe)
-		if err != nil {
-			return err
-		}
-	}
-	elastic.Place(place)
-	return nil
-}
-
-// openPanel shows the stop panel where the layout puts it, opening its window if it has none.
-func (a *app) openPanel(place dsctl.Rect) {
-	if window := dsctl.FindWindowByTitle(dsctl.PanelTitle); window != nil {
-		window.Place(place)
-		return
-	}
-	view, err := desktop.Open(desktop.Options{Title: dsctl.PanelTitle,
-		URL:    fmt.Sprintf("http://localhost:%d/panel.html", a.port),
-		Placed: true, X: place.X, Y: place.Y, Width: place.Width, Height: place.Height})
-	if err == nil {
-		a.mutex.Lock()
-		a.panelView = view
-		a.mutex.Unlock()
-		// Browsers place app windows themselves at first, and Place allows for the invisible resize borders; put it
-		// right once it shows.
-		go func() {
-			for i := 0; i < 20; i++ {
-				time.Sleep(300 * time.Millisecond)
-				if window := dsctl.FindWindowByTitle(dsctl.PanelTitle); window != nil {
-					window.Place(place)
-					return
-				}
-			}
-		}()
-	}
-}
-
 // keepArranged puts back a window that moved off its place, or a program that was restarted.
 func (a *app) keepArranged() {
 	a.mutex.Lock()
 	arranged := a.arranged
 	keep := a.settings.KeepArranged
 	dsPath := a.settings.DriverStation
-	dashboards := []string{dsctl.ElasticExe}
-	if arranged != nil && arranged.Kind == dsctl.KindProgramming && a.settings.ProgrammingScope {
-		dashboards = dsctl.AdvantageScopeNames(a.settings.AdvantageScope)
-	}
+	settings := *a.settings
 	a.mutex.Unlock()
 	if arranged == nil || !keep || !dsctl.Supported || time.Since(arranged.At) < 3*time.Second {
 		return
@@ -659,8 +610,7 @@ func (a *app) keepArranged() {
 		place  dsctl.Rect
 	}{
 		{dsctl.FindWindow(dsctl.DriverStationNames(dsPath)...), arranged.Layout.DriverStation},
-		{dsctl.FindWindow(dashboards...), arranged.Layout.Dashboard},
-		{dsctl.FindWindowByTitle(dsctl.PanelTitle), arranged.Layout.Panel},
+		{settings.dashboard(arranged.Kind).find(), arranged.Layout.Dashboard},
 	} {
 		if item.window == nil {
 			continue
@@ -673,15 +623,10 @@ func (a *app) keepArranged() {
 	}
 }
 
-// closePanel closes the stop panel's window, and the strip, when the app closes.
+// closePanel closes the stops and the strip when the app closes.
 func (a *app) closePanel() {
-	a.closeStrip()
-	a.mutex.Lock()
-	view := a.panelView
-	a.mutex.Unlock()
-	if view != nil {
-		view.Close()
-	}
+	a.stripBar.close()
+	a.stops.close()
 }
 
 // identify shows each screen's number on it for a few seconds.
@@ -728,6 +673,7 @@ type appState struct {
 }
 
 type programView struct {
+	Name    string `json:"name,omitempty"`
 	Path    string `json:"path"`
 	Running bool   `json:"running"`
 }
@@ -742,10 +688,9 @@ func (a *app) state() appState {
 	a.mutex.Unlock()
 	screen, options := a.layoutFor(chosen, monitors, settings)
 	if ds != nil {
-		size := ds.Rect()
-		options.DriverStation = dsctl.Rect{Width: size.Width, Height: size.Height}
+		options.DriverStation = ds.Rect()
 	}
-	scopePath := nonEmpty(settings.AdvantageScope, dsctl.FindAdvantageScope())
+	dashboard := settings.dashboard(options.Kind)
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	a.forgetQuietFieldsLocked(time.Now())
@@ -760,10 +705,7 @@ func (a *app) state() appState {
 		Ready: a.ready, Kind: options.Kind,
 		Programs: map[string]programView{
 			"driverStation": {Path: dsPath, Running: ds != nil},
-			"elastic": {Path: nonEmpty(a.settings.Elastic, dsctl.FindElastic()),
-				Running: dsctl.FindWindow(dsctl.ElasticExe) != nil},
-			"advantageScope": {Path: scopePath,
-				Running: dsctl.FindWindow(dsctl.AdvantageScopeNames(scopePath)...) != nil},
+			"dashboard":     {Name: dashboard.name, Path: dashboard.path, Running: dashboard.find() != nil},
 		},
 	}
 }
@@ -813,7 +755,7 @@ func (a *app) routes() http.Handler {
 		station, ready := a.settings.Station, a.ready
 		a.mutex.Unlock()
 		writeJson(w, http.StatusOK, map[string]any{"panel": a.panel.State(), "station": station, "field": field,
-			"ready": ready})
+			"ready": ready, "pressed": a.pressResult(time.Now())})
 	})
 	mux.HandleFunc("POST /api/checks/fix/{fix}", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.fixCheck(r.Context(), r.PathValue("fix")); err != nil {
@@ -838,6 +780,10 @@ func (a *app) routes() http.Handler {
 			writeError(w, http.StatusBadRequest, "the layout is programming, practice or match, or empty to go by the field")
 			return
 		}
+		if !validDashboard(update.Dashboard) {
+			writeError(w, http.StatusBadRequest, "the program is elastic, tuner, advantagescope, other or none")
+			return
+		}
 		a.mutex.Lock()
 		stationChanged := update.Station != a.settings.Station
 		a.settings.Monitor, a.settings.Station = update.Monitor, update.Station
@@ -846,7 +792,8 @@ func (a *app) routes() http.Handler {
 		a.settings.DriverStation, a.settings.Elastic = update.DriverStation, update.Elastic
 		a.settings.PanelWidth = update.PanelWidth
 		a.settings.Layout, a.settings.LeaveEditor = update.Layout, update.LeaveEditor
-		a.settings.ProgrammingScope, a.settings.AdvantageScope = update.ProgrammingScope, update.AdvantageScope
+		a.settings.Dashboard, a.settings.AdvantageScope = update.Dashboard, update.AdvantageScope
+		a.settings.OtherProgram, a.settings.HideStops = update.OtherProgram, update.HideStops
 		a.settings.ArrangeOnStart, a.settings.KeepArranged = update.ArrangeOnStart, update.KeepArranged
 		if stationChanged {
 			// Until the field app has moved the stops, they are bound to the station this was before.
@@ -885,6 +832,9 @@ func (a *app) routes() http.Handler {
 		}
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+	mux.HandleFunc("GET /api/programs", func(w http.ResponseWriter, r *http.Request) {
+		writeJson(w, http.StatusOK, dsctl.OpenPrograms())
+	})
 	mux.HandleFunc("POST /api/arrange", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.arrange(); err != nil {
 			writeJson(w, http.StatusOK, map[string]string{"warning": err.Error()})
@@ -904,7 +854,7 @@ func (a *app) routes() http.Handler {
 			Kind string `json:"kind"`
 		}
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&request)
-		route, err := a.panel.Press(request.Kind)
+		route, err := a.press(request.Kind)
 		if err != nil {
 			writeError(w, http.StatusConflict, err.Error())
 			return

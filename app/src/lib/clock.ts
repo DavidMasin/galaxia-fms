@@ -56,6 +56,12 @@ export function clockText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+// With tenths, for a time that is over.
+export function exactText(seconds: number): string {
+  const tenths = Math.floor(seconds * 10 + 1e-6);
+  return `${clockText(Math.floor(tenths / 10))}.${tenths % 10}`;
+}
+
 export function currentPhase(game: GameView | undefined, time: MatchTime | undefined): Phase | null {
   return matchState(time) === 'running' ? (game?.phases[time!.PhaseIndex] ?? null) : null;
 }

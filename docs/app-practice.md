@@ -13,7 +13,8 @@ The app's **Practice** tab runs driver practice with the field ([practice.md](pr
 
 **Practice runs** shows each driver's progress as a chart. Slide over it to read a run.
 
-A drill that looks for a target shows the target's name under the clock. When the field does not answer, its clock stands still and the
+A drill that looks for a target shows the target's name under the clock. Between two targets there is nothing to press, and a target that was
+reached cannot be taken back. When the field does not answer, its clock stands still and the
 screen offers the stopwatch.
 
 ## The stopwatch, with no field

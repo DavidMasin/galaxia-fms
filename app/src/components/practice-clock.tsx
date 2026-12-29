@@ -28,8 +28,9 @@ export function BigClock({ text, label, heading, state, tone = 'muted', color, c
   );
 }
 
-export function PressButton({ count, title, hint, disabled = false, onPress, testID, hintID }: {
-  count: number; title: string; hint: string; disabled?: boolean; onPress: () => void; testID: string; hintID?: string;
+// Low leaves room for a target over it, so that the button that ends the run stays in view.
+export function PressButton({ count, title, hint, disabled = false, low = false, onPress, testID, hintID }: {
+  count: number; title: string; hint: string; disabled?: boolean; low?: boolean; onPress: () => void; testID: string; hintID?: string;
 }) {
   const colors = useColors();
   const { height } = useWindowDimensions();
@@ -41,7 +42,7 @@ export function PressButton({ count, title, hint, disabled = false, onPress, tes
         onPress();
       }}
       style={({ pressed }) => [
-        styles.press, { minHeight: Math.max(120, Math.min(280, height * (height < 700 ? 0.2 : 0.26))) },
+        styles.press, { minHeight: Math.max(120, Math.min(280, height * (height < 700 ? 0.2 : 0.26)) - (low ? 80 : 0)) },
         { backgroundColor: colors.panel, borderColor: disabled ? colors.line : colors.brandFill },
         pressed && { backgroundColor: colors.brandSoft },
       ]}

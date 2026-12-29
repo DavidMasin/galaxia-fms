@@ -3,7 +3,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import type { PracticeRun } from '@/api/types';
-import { clockText } from '@/lib/clock';
+import { clockText, exactText } from '@/lib/clock';
 import {
   amounts, begin, type Current, driversOf, end, type Exercise, exerciseOf, type Kind, lapsOf, limitOf, nameOf, press, secondsOf, settle, timeName, unpress,
 } from '@/lib/practice-phone';
@@ -86,7 +86,7 @@ const heading = (driver: string, exercise: Exercise) => [driver.trim(), nameOf(e
 
 function Before({ exercise, driver, seconds }: { exercise: Exercise; driver: string; seconds?: number }) {
   const text = seconds === undefined ? clockText(exercise.kind === 'count' ? exercise.amount : 0)
-    : `${clockText(Math.floor(seconds))}.${Math.floor((seconds % 1) * 10)}`;
+    : exactText(seconds);
   return (
     <BigClock
       text={text} heading={heading(driver, exercise)} state={seconds === undefined ? t.ready : t.over} timeID="stopwatch.time" stateID="stopwatch.state"

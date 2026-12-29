@@ -160,6 +160,7 @@ func (web *Web) ServeWebInterface(port int) {
 	}
 	web.renewFieldAppToken()
 	go web.watchEnds(context.Background())
+	go web.watchForNotices(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -378,6 +379,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addSetupGuideRoutes(mux)
 	web.addBackupRoutes(mux)
 	web.addProgrammingRoutes(mux)
+	web.addNoticeRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

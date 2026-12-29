@@ -15,6 +15,12 @@ Base template used by most pages to include common resources and optionally rend
     <nav class="navbar navbar-expand-lg topbar">
       <div class="container">
         <a class="navbar-brand" href="/"><img src="/static/img/galaxia-mark.svg" alt="">Galaxia FMS</a>
+        <div class="notice-bell dropdown order-lg-last d-none" id="noticeBell">
+          <button type="button" class="nav-link" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            aria-expanded="false" aria-label="Notices"><i class="bi bi-bell"></i><span
+            class="notice-count d-none"></span></button>
+          <div class="dropdown-menu dropdown-menu-end"></div>
+        </div>
         <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#mainMenu"
           aria-controls="mainMenu" aria-expanded="false" aria-label="Menu"><i class="bi bi-list"></i></button>
         <div class="collapse navbar-collapse" id="mainMenu">
@@ -260,6 +266,7 @@ Base template used by most pages to include common resources and optionally rend
     <script src="/static/js/nav_identity.js"></script>
     <script src="/static/js/nav_menu.js"></script>
     <script src="/static/js/setup_guide_bar.js"></script>
+    <script src="/static/js/notices.js"></script>
     {{template "script" .}}
   </body>
 </html>

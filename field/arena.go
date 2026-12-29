@@ -18,6 +18,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/games"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
+	"github.com/DavidMasin/galaxia-fms/notices"
 	"github.com/DavidMasin/galaxia-fms/obs"
 	"github.com/DavidMasin/galaxia-fms/partner"
 	"github.com/DavidMasin/galaxia-fms/playoff"
@@ -25,6 +26,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"log"
 	"net"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
@@ -39,6 +41,7 @@ const (
 	arenaLoopPeriodMs        = 10
 	busRingSize              = 5000
 	gamesDir                 = "games"
+	noticesFile              = "notices.json" // Beside the database file.
 	gamesPollPeriodSec       = 2
 	arenaLoopWarningMs       = 5
 	dsPacketPeriodMs         = 500
@@ -90,6 +93,7 @@ type Arena struct {
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
 	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
+	Notices               *notices.Feed       // What somebody at the field should know now.
 	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
 	AllianceStations      map[string]*AllianceStation
 	Displays              map[string]*Display
@@ -271,6 +275,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
 	arena.newRobot()
+	arena.Notices = notices.New(filepath.Join(filepath.Dir(arena.Database.Path), noticesFile))
 	err = arena.LoadSettings()
 	if err != nil {
 		// Without a game to play there is no arena; do not leave the database locked behind it.

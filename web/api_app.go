@@ -124,9 +124,10 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 	deviceEvents := web.arena.Bus.Subscribe([]string{"device.fault", "device.fault_cleared"}, 64)
 	defer deviceEvents.Close()
 	go web.sendDeviceFaults(ws, deviceEvents)
+	done := make(chan struct{})
+	defer close(done)
+	go web.sendNotices(ws, r, done)
 	if letsIn {
-		done := make(chan struct{})
-		defer close(done)
 		go web.sendWaitingComputers(ws, done)
 	}
 

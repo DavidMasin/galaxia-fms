@@ -93,6 +93,10 @@ pretended computer of its own (network namespaces on one bridge), with sign-in r
 a guarded computer, rights that change during a match and pages of other sites. CI runs it. What says who may do what, or
 passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
 
+`sudo go run ./tools/rehearsal -team` plays the evening the field is used for most, in 40 seconds on such a network: normal
+mode, a new laptop that is let in, the robot's program read and recorded, sensors and lamps for robot code, a practice run,
+a power cut. What programmers or drivers use belongs in `tools/rehearsal/team_evening.go`.
+
 The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 

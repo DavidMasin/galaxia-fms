@@ -5,6 +5,7 @@
 //	go run ./tools/rehearsal            (from the repository; takes about two minutes)
 //	go run ./tools/rehearsal -race      (with Go's race detector in the FMS; needs a C compiler)
 //	sudo go run ./tools/rehearsal -network   (another evening, on a network of pretended computers; see evening.go)
+//	sudo go run ./tools/rehearsal -team      (the team's own evening there: programming and practice; see team_evening.go)
 //
 // It uses the driver stations' fixed ports, so it does not run beside another FMS, and it is not for the field's
 // computer: it answers on every network that computer is on.
@@ -23,13 +24,18 @@ func main() {
 	repository := flag.String("repository", ".", "Folder of the galaxia-fms repository")
 	race := flag.Bool("race", false, "Build the FMS with Go's race detector")
 	onNetwork := flag.Bool("network", false, "Play the evening on a network of pretended computers (Linux, as root)")
-	programs := flag.String("programs", "", "With -network, the folder of programs that are built already")
+	ownEvening := flag.Bool("team", false, "Play the team's own evening on such a network: programming and practice")
+	programs := flag.String("programs", "", "With -network or -team, the folder of programs that are built already")
 	flag.Parse()
 	begin := time.Now()
 	play := run
-	if *onNetwork {
+	if *onNetwork || *ownEvening {
+		packages, evening := eveningPrograms, playEvening
+		if *ownEvening {
+			packages, evening = teamEveningPrograms, playTeamEvening
+		}
 		play = func(repository string, race bool, out io.Writer) ([]finding, error) {
-			return runOnNetwork(repository, *programs, race, out)
+			return runOnNetwork(repository, *programs, packages, evening, race, out)
 		}
 	}
 	findings, err := play(*repository, *race, os.Stdout)
@@ -67,7 +73,10 @@ func run(repository string, race bool, out io.Writer) ([]finding, error) {
 }
 
 // runOnNetwork plays the evening on a network, with the programs in a folder, or with ones it builds if there is none.
-func runOnNetwork(repository, programs string, race bool, out io.Writer) ([]finding, error) {
+func runOnNetwork(
+	repository, programs string, packages []string, play func(repository, programs string, out io.Writer) ([]finding, error),
+	race bool, out io.Writer,
+) ([]finding, error) {
 	repository, err := filepath.Abs(repository)
 	if err != nil {
 		return nil, err
@@ -76,16 +85,16 @@ func runOnNetwork(repository, programs string, race bool, out io.Writer) ([]find
 		if programs, err = filepath.Abs(programs); err != nil {
 			return nil, err
 		}
-		return playEvening(repository, programs, out)
+		return play(repository, programs, out)
 	}
 	if programs, err = os.MkdirTemp("", "galaxia-evening-build-"); err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(programs)
-	if err = buildPrograms(repository, programs, race); err != nil {
+	if err = buildPrograms(repository, programs, packages, race); err != nil {
 		return nil, err
 	}
-	return playEvening(repository, programs, out)
+	return play(repository, programs, out)
 }
 
 func failed(findings []finding) []finding {

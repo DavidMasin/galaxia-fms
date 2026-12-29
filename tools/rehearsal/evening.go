@@ -63,12 +63,12 @@ type evening struct {
 // errNoNetwork says that this computer cannot have others inside it.
 var errNoNetwork = errors.New("the evening on a network needs Linux and root")
 
-func buildPrograms(repository, folder string, race bool) error {
+func buildPrograms(repository, folder string, packages []string, race bool) error {
 	arguments := []string{"build", "-o", folder + string(filepath.Separator)}
 	if race {
 		arguments = append(arguments, "-race")
 	}
-	build := exec.Command("go", append(arguments, eveningPrograms...)...)
+	build := exec.Command("go", append(arguments, packages...)...)
 	build.Dir = repository
 	if output, err := build.CombinedOutput(); err != nil {
 		return fmt.Errorf("the programs do not build: %v\n%s", err, output)

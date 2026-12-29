@@ -50,8 +50,9 @@ jobs:
         # The real programs, each on a computer of its own, with sign-ins, let-in driver stations and a guard. It
         # needs root for the same reason, and takes about a minute and a half.
         run: |
-          go build -o "$RUNNER_TEMP/programs/" . ./cmd/galaxia-{field,ds,guard,camera,stream} ./tools/rehearsal
+          go build -o "$RUNNER_TEMP/programs/" . ./cmd/galaxia-{field,ds,guard,camera,stream,join} ./tools/rehearsal
           sudo "$RUNNER_TEMP/programs/rehearsal" -network -programs "$RUNNER_TEMP/programs"
+          sudo "$RUNNER_TEMP/programs/rehearsal" -team -programs "$RUNNER_TEMP/programs"
       - name: Test the browser code
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/*_test.js

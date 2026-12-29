@@ -94,7 +94,7 @@ export const t = {
     now: 'connected',
     removeLabel: (name: string) => `Remove ${name} from this phone`,
     unnamedField: 'Galaxia field',
-    wifi: 'The phone has to be on the field’s Wi-Fi. If iOS asks whether Galaxia may find devices on the local network, allow it.',
+    wifi: 'The phone has to be on the field’s Wi-Fi. If the phone asks whether Galaxia may find devices on the local network, allow it.',
   },
   scan: {
     title: 'Scan the code',

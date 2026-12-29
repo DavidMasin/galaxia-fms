@@ -112,6 +112,8 @@ class Phone:
             bar = self.find("stop.bar", elements)
             fixed = wanted.startswith(("tab.", "stop.", "dialog"))
             floor = bar.top if bar and not fixed else self.height
+            if not fixed:
+                floor = min(floor, self.keyboard_top())
             if found and (fixed or found.middle[1] < floor - 8):
                 return found
             if time.monotonic() > end:
@@ -149,6 +151,15 @@ class Phone:
 
     def keyboard(self):
         return "mInputShown=true" in self.shell("dumpsys input_method")
+
+    def keyboard_top(self):
+        """The bottom of the screen when there is no keyboard."""
+        for frame, seen, visible in re.findall(
+                r"type=ime frame=\[\d+,(\d+)\]\S*(?: visibleFrame=\[\d+,(\d+)\]\S*)? visible=(\w+)",
+                self.shell("dumpsys window")):
+            if visible == "true":
+                return int(seen or frame)
+        return self.height
 
     def back(self):
         self.shell("input keyevent KEYCODE_BACK")

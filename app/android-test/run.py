@@ -100,19 +100,14 @@ def keyboard(phone, simulated):
     if not phone.keyboard():
         raise Problem("There was no keyboard to try this with.")
     phone.shot("Keyboard")
-    top = keyboard_top(phone)
+    top = phone.keyboard_top()
+    if top == phone.height:
+        raise Problem("Android does not say where its keyboard is.")
     for wanted in ("stop.bar", "teams.search"):
         found = phone.find(wanted)
         if not found or found.bottom > top + 2:
             raise Problem(f"The keyboard begins at {top} and covers {wanted}, which ends at {found and found.bottom}.")
     phone.back()
-
-
-def keyboard_top(phone):
-    frame = re.search(r"type=ime frame=\[\d+,(\d+)\]", phone.shell("dumpsys window"))
-    if not frame:
-        raise Problem("Android does not say where its keyboard is.")
-    return int(frame.group(1))
 
 
 def field_page(phone, simulated):

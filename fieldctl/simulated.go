@@ -477,7 +477,11 @@ func (sim *SimulatedHardware) robotLinked() bool {
 func simulatedLink(ssid, key string, linked bool) *RadioLinkState {
 	const salt = "simulatedsalt"
 	sum := sha256.Sum256([]byte(key + salt))
-	return &RadioLinkState{Ssid: ssid, IsLinked: linked, HashedWpaKey: hex.EncodeToString(sum[:]), WpaKeySalt: salt}
+	link := &RadioLinkState{Ssid: ssid, IsLinked: linked, HashedWpaKey: hex.EncodeToString(sum[:]), WpaKeySalt: salt}
+	if linked {
+		link.SignalNoiseRatio, link.RxRateMbps, link.TxRateMbps, link.BandwidthUsedMbps = 38, 516.2, 412.9, 1.8
+	}
+	return link
 }
 
 func (radio *simulatedRadio) ConfigureRobotRadio(ctx context.Context, config RobotRadioSettings) error {

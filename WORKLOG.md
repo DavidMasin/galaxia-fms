@@ -4351,3 +4351,17 @@ file. Programmers start on Programming; drivers on Practice, but on Field while 
 referees on Score at an event. Two fields with the same address no longer push each other out of the list, as most fields have the same one.
 **Checked** in a browser: all screens of the demo at the size of an iPhone SE, no request in it with a real field beside it, and
 joining, losing and coming back with an FMS of 1.3.0. **Not checked:** a real iPhone, and a field's computer that changes its address.
+
+## 2026-12-29: Check the robot before driving
+
+**Run > Robot** has a strip that is always live and a button **Check the robot**: battery, brownouts, CAN, loop time, joysticks, the
+radio link, the delay, the robot's clock and disk, each with what to do. **Why does my robot lag?** draws the connection over
+the evening. Also `GET /api/v1/robot/check` and `/connection`, and the event `robot.check`.
+
+**Decided:** it only reads. What the robot does not publish is "not known", never well, and nothing says "safe". What the robot
+wrote is only quoted, never in Galaxia's own words. The radio's numbers come from the question that Galaxia Field asks it anyway,
+and only a program on the field's computer gets them. The delay is measured with NetworkTables' own time question, since a ping
+does not go through the robot's program; not closely during a match. Packets are counted only in FMS mode.
+A recording can also hold marks of the field's sensors, for the field's own measurements.
+**Checked** with a pretend robot, well and ill, and a simulated field radio. **Not checked:** a real robot, whose limits may need
+other numbers, and a real VH-109. AdvantageKit's names were read in its source.

@@ -66,17 +66,22 @@ func (web *Web) addRobotRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /robot", web.robotPageHandler)
 	mux.HandleFunc("GET /robot/recordings/{id}", web.robotPageHandler)
 	for _, route := range robotRoutes {
-		mux.HandleUnlocked(route.pattern, func(w http.ResponseWriter, r *http.Request) {
-			var who robotRequest
-			if web.lockedPart(w, func(w http.ResponseWriter) bool {
-				var may bool
-				who, may = web.mayReadRobot(w, r)
-				return may && (!route.manage || web.userMay(w, r, model.PermRobotCode))
-			}) {
-				route.handler(web, w, r, who)
-			}
-		})
+		web.handleRobot(mux, route.pattern, route.handler, route.manage)
 	}
+	web.addRobotCheckRoutes(mux)
+}
+
+func (web *Web) handleRobot(mux *routeMux, pattern string, handler robotHandler, manage bool) {
+	mux.HandleUnlocked(pattern, func(w http.ResponseWriter, r *http.Request) {
+		var who robotRequest
+		if web.lockedPart(w, func(w http.ResponseWriter) bool {
+			var may bool
+			who, may = web.mayReadRobot(w, r)
+			return may && (!manage || web.userMay(w, r, model.PermRobotCode))
+		}) {
+			handler(web, w, r, who)
+		}
+	})
 }
 
 // mayReadRobot lets a request through if it may see the robot that is read, and otherwise answers it. A team's account

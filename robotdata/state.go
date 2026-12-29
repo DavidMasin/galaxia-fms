@@ -31,6 +31,7 @@ type controlState struct {
 	mode    string
 	eStop   bool
 	fms     bool // An FMS is attached to the robot.
+	ds      bool // A Driver Station is.
 }
 
 // WPILib's control word up to 2026, a whole number.
@@ -40,6 +41,7 @@ const (
 	oldTest    = 1 << 2
 	oldEStop   = 1 << 3
 	oldFms     = 1 << 4
+	oldDs      = 1 << 5
 )
 
 // WPILib's control word from 2027 on, a struct of eight bytes: the mode's hash, the mode, and these.
@@ -48,11 +50,12 @@ const (
 	newEnabled   = 1 << 58
 	newEStop     = 1 << 59
 	newFms       = 1 << 60
+	newDs        = 1 << 61
 )
 
 func oldControl(word int64) controlState {
 	state := controlState{known: true, enabled: word&oldEnabled != 0, mode: ModeTeleop, eStop: word&oldEStop != 0,
-		fms: word&oldFms != 0}
+		fms: word&oldFms != 0, ds: word&oldDs != 0}
 	if word&oldAuto != 0 {
 		state.mode = ModeAuto
 	} else if word&oldTest != 0 {
@@ -67,6 +70,7 @@ func newControl(data []byte) controlState {
 	}
 	word := binary.LittleEndian.Uint64(data)
 	return controlState{known: true, enabled: word&newEnabled != 0, eStop: word&newEStop != 0, fms: word&newFms != 0,
+		ds:   word&newDs != 0,
 		mode: [...]string{"", ModeAuto, ModeTeleop, ModeTest}[word>>newModeShift&3]}
 }
 

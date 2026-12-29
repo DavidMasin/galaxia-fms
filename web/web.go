@@ -68,11 +68,12 @@ type Web struct {
 	firstTry        firstTryStore
 	firstTryLooks   firstTryLooks
 	endingComputers endingComputers
+	robotMeasuring  robotMeasuring
 }
 
 func NewWeb(arena *field.Arena) *Web {
 	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
-	arena.AskFieldAppTeam = askFieldAppTeam
+	arena.AskFieldAppTeam, arena.AskRobotRadio = askFieldAppTeam, askRobotRadio
 	web.newCodeJournal()
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {

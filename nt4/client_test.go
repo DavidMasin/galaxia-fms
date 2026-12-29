@@ -116,3 +116,20 @@ func TestMessagePackReadsWhatNtcoreSends(t *testing.T) {
 	}
 	assert.Nil(t, DecodeMessagePack([]byte{0xc1}))
 }
+
+func TestRoundTripsAreTakenOnce(t *testing.T) {
+	server := NewTestServer(t)
+	client, err := Dial(context.Background(), server.Address(), "reader")
+	require.NoError(t, err)
+	defer client.Close()
+	client.TakeRoundTrips()
+	require.NoError(t, client.AskTime())
+	var trips []time.Duration
+	require.Eventually(t, func() bool {
+		trips = client.TakeRoundTrips()
+		return len(trips) > 0
+	}, time.Second, time.Millisecond)
+	assert.GreaterOrEqual(t, trips[0], time.Duration(0))
+	assert.Less(t, trips[0], time.Second)
+	assert.Empty(t, client.TakeRoundTrips())
+}

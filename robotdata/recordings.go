@@ -89,6 +89,14 @@ type Mark struct {
 	By   string  `json:"by"`
 }
 
+// FieldMark is something that the field saw happen, and how many milliseconds off its moment may be.
+type FieldMark struct {
+	At      float64 `json:"at"`
+	Text    string  `json:"text"`
+	Source  string  `json:"source"`
+	ExactMs float64 `json:"exactMs"`
+}
+
 // Recording is what is known about one recording.
 type Recording struct {
 	Id           string       `json:"id"`
@@ -110,9 +118,11 @@ type Recording struct {
 	Code         *Code        `json:"code"`
 	BatteryStart *float64     `json:"batteryStart"`
 	BatteryLow   *float64     `json:"batteryLow"`
+	BatteryTopic string       `json:"batteryTopic"` // The value that says the voltage over time, if any did.
 	Alerts       []AlertAt    `json:"alerts"`
 	Limits       []LimitAt    `json:"limits"`
 	Marks        []Mark       `json:"marks"`
+	FieldMarks   []FieldMark  `json:"fieldMarks"`
 	Incomplete   bool         `json:"incomplete"` // Some values are missing, as the disk was too slow.
 	Bytes        int64        `json:"bytes"`
 	StartUs      int64        `json:"startUs"` // The start by the robot's clock, which the log's times are in.
@@ -124,6 +134,7 @@ func (recording *Recording) clone() Recording {
 	copied := *recording
 	copied.Modes, copied.Alerts = append([]ModeChange{}, copied.Modes...), append([]AlertAt{}, copied.Alerts...)
 	copied.Runs = append([]string{}, copied.Runs...)
+	copied.FieldMarks = append([]FieldMark{}, copied.FieldMarks...)
 	copied.Limits, copied.Marks = append([]LimitAt{}, copied.Limits...), append([]Mark{}, copied.Marks...)
 	return copied
 }
@@ -276,7 +287,7 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	}
 	recording := &Recording{
 		Team: recorder.team(), Started: now.UTC(), GoingOn: true, ByHand: byHand, StartUs: atUs, Code: recorder.codeOrNil(),
-		Runs: []string{}, Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{},
+		Runs: []string{}, Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{}, FieldMarks: []FieldMark{},
 	}
 	base := now.Local().Format("20060102-150405")
 	recording.Id = base
@@ -299,6 +310,7 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	if recorder.rank > 0 {
 		current.battery(recorder.battery)
 	}
+	recording.BatteryTopic = recorder.batteryTopic
 	for _, alert := range recorder.alerts.now {
 		current.alert(alert, now)
 	}
@@ -487,6 +499,7 @@ func (recorder *Recorder) write() {
 	}
 	recorder.saveChanged()
 	recorder.makeRoom()
+	recorder.writeConnection(false)
 }
 
 // existingFolder is the recorder's folder or, before anything was kept, the one it will be in.
@@ -957,30 +970,6 @@ func safeCell(value any) string {
 		return "'" + text
 	}
 	return text
-}
-
-// Field adds something that the field saw or did to the recording that goes on, so that the robot's values and the
-// field's have one time line. A recording begins with what each was last.
-func (recorder *Recorder) Field(name string, value any) {
-	kind := ""
-	switch typed := value.(type) {
-	case bool:
-		kind = "boolean"
-	case float64:
-		kind = "double"
-	case string:
-		kind, value = "string", short(typed, longestLine)
-	default:
-		return
-	}
-	recorder.mutex.Lock()
-	defer recorder.mutex.Unlock()
-	if _, seen := recorder.field[name]; seen || len(recorder.field) < mostField {
-		recorder.field[name] = fieldValue{kind, value}
-	}
-	if recorder.session != nil && recorder.client != nil {
-		recorder.session.add("/Field/"+name, kind, recorder.client.ServerTimeUs(), value)
-	}
 }
 
 // SetPracticeRun says which practice run goes on in the field, or "" when it is over. The recording that goes on, and

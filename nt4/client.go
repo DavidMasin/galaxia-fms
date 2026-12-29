@@ -17,7 +17,9 @@ import (
 const (
 	syncInterval = 2 * time.Second
 	readTimeout  = 3 * syncInterval
-	writeTimeout = 2 * time.Second
+	// More than this nobody took; then nobody asks for them.
+	mostRoundTrips = 200
+	writeTimeout   = 2 * time.Second
 )
 
 // Wire codes of the value types. Types without a code of their own (json, msgpack, struct and protobuf types)
@@ -51,6 +53,7 @@ type Client struct {
 	announced   []func(Topic)
 	nextUid     int
 	heardAt     time.Time
+	roundTrips  []time.Duration // Not taken yet.
 	err         error
 	done        chan struct{}
 	closeOnce   sync.Once
@@ -160,6 +163,16 @@ func (client *Client) HeardAt() time.Time {
 	client.lock.Lock()
 	defer client.lock.Unlock()
 	return client.heardAt
+}
+
+// TakeRoundTrips gives how long the server took to answer each question for its time since the last call: to it, through
+// its program, and back.
+func (client *Client) TakeRoundTrips() []time.Duration {
+	client.lock.Lock()
+	defer client.lock.Unlock()
+	taken := client.roundTrips
+	client.roundTrips = nil
+	return taken
 }
 
 // AskTime asks the server for its time out of turn. The answer shows that it is still there; see HeardAt.
@@ -279,6 +292,9 @@ func (client *Client) handleValue(frame any) {
 		now := nowUs()
 		rtt := now - sentUs
 		client.lock.Lock()
+		if len(client.roundTrips) < mostRoundTrips && rtt >= 0 {
+			client.roundTrips = append(client.roundTrips, time.Duration(rtt)*time.Microsecond)
+		}
 		if client.bestRttUs < 0 || rtt <= client.bestRttUs {
 			client.bestRttUs = rtt
 			client.offsetUs = timestampUs + rtt/2 - now

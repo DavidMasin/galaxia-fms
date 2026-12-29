@@ -56,6 +56,12 @@ func main() {
 		robot.Set(fmt.Sprintf("/Robot/Config/Constant%02d", i), "double", "", float64(i)/10)
 	}
 
+	const stats = "/Robot/SystemStats/"
+	robot.Set("/Robot/DriverStation/Joystick0/Name", "string", "", "Pretend gamepad")
+	robot.Set(stats+"CANBus/OffCount", "int", "", int64(0))
+	robot.Set(stats+"Storage/Utilization", "double", "%", 41.0)
+	robot.Set(stats+"CPUTempCelsius", "double", "C", 52.0)
+
 	console := func(text string) {
 		robot.Set("/Robot/Console", "string", "", time.Now().Format("15:04:05 ")+text+"\n")
 	}
@@ -116,7 +122,10 @@ func main() {
 			robot.Set("/Robot/Drive/Pose", "struct:Pose2d", "", pose(x, y, heading))
 			robot.Set("/Robot/Drive/ModuleCurrents", "double[]", "A",
 				[]float64{current / 4, current / 5, current / 6, current / 4.5})
-			robot.Set("/Robot/SystemStats/BatteryVoltage", "double", "V", battery)
+			robot.Set(stats+"BatteryVoltage", "double", "V", battery)
+			robot.Set(stats+"BrownedOut", "boolean", "", battery < 6.75)
+			robot.Set(stats+"CANBus/Utilization", "double", "", 0.4+rand.Float64()*0.05)
+			robot.Set(stats+"EpochTimeMicros", "int", "us", time.Now().UnixMicro())
 			robot.Set("/Robot/LoopMs", "double", "ms", 6+rand.Float64()*5)
 			alerts := []any{}
 			if temp > 48 {

@@ -280,3 +280,9 @@ func TestGuardsMayAlwaysAsk(t *testing.T) {
 	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/computers", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/computers/guard", "127.0.0.1:5000", "localhost:8770", nil))
 }
+
+func TestRobotLinkIsOnlyForThisComputer(t *testing.T) {
+	handler := testServer(t).routes()
+	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/robot-link", "127.0.0.1:5000", "localhost:8770", nil))
+	assert.Equal(t, http.StatusForbidden, request(handler, "GET", "/api/robot-link", "10.0.100.20:5000", "10.0.100.5:8770", nil))
+}

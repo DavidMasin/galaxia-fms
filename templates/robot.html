@@ -88,11 +88,9 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
     <span id="robotProblemText"></span>
     <details id="robotAddressHelp">
       <summary>It is on, and the field is in normal mode</summary>
-      <p class="mt-2 mb-1">Then the field computer needs an address on the robot's network. On the field computer, open
-        Terminal as an administrator and enter this, with the name of its network adapter if it is not Ethernet:</p>
-      <pre id="robotAddressAdd"></pre>
-      <p class="mb-1"><strong>Take it off again before FMS mode</strong>, or Galaxia loses this team's driver station there:</p>
-      <pre class="mb-0" id="robotAddressRemove"></pre>
+      <p class="mt-2 mb-0">Then the field computer needs an address on the robot's network. On the field computer, open Galaxia
+        Field and press <strong>Reach the robot</strong>, on the Field tab under This computer. It takes the address off by
+        itself before FMS mode. If there is no such button, Galaxia Field is an older version: update it on its Setup tab.</p>
     </details>
   </div>
   <div class="alert alert-danger d-none" id="robotFailed" role="alert"></div>
@@ -106,6 +104,39 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
       <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal"
         data-bs-target="#robotHolderBox">Change</button></dd></div>
   </dl>
+  <section class="card card-body mb-3" aria-labelledby="robotCheckTitle">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h2 class="h5 mb-0" id="robotCheckTitle">Before you drive</h2>
+      <span class="robot-check-words me-auto" id="robotCheckWords">Looking</span>
+      <button type="button" class="btn btn-primary" id="robotCheckRun">Check the robot</button>
+    </div>
+    <ul class="robot-strip" id="robotCheckStrip"></ul>
+    <p class="robot-refused mb-0" id="robotCheckFailed" role="alert"></p>
+    <div id="robotCheckAll" class="d-none" role="status">
+      <ul class="robot-lines" id="robotCheckLines"></ul>
+      <details id="robotCheckUnknown">
+        <summary>What nobody tells</summary>
+        <ul class="robot-lines" id="robotCheckUnknownLines"></ul>
+      </details>
+      <p class="text-secondary small mb-2"><span id="robotCheckAt"></span> It says what the robot and the field's radio tell,
+        and only looks. It does not say that the robot is safe to be near: only its Driver Station holds it.</p>
+      <button type="button" class="btn btn-secondary btn-sm" id="robotCheckClose">Close the list</button>
+    </div>
+    <details id="robotLag" class="mt-2">
+      <summary>Why does my robot lag?</summary>
+      <div class="d-flex flex-wrap align-items-center gap-2 my-2">
+        <label for="robotLagLength">The connection in the last</label>
+        <select id="robotLagLength" class="form-select robot-align">
+          <option value="30">half hour</option>
+          <option value="240" selected>4 hours</option>
+          <option value="1440">24 hours</option>
+        </select>
+      </div>
+      <div id="robotLagWords"></div>
+      <p class="robot-refused mb-0" id="robotLagFailed" role="alert"></p>
+      <div id="robotLagGraphs"></div>
+    </details>
+  </section>
   <ul class="robot-warnings" id="robotWarnings"></ul>
 
   <section class="card card-body mb-3">
@@ -245,5 +276,6 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
 <script src="/static/js/robot_recording.js"></script>
 {{else}}
 <script src="/static/js/robot.js"></script>
+<script src="/static/js/robot_check.js"></script>
 {{end}}
 {{end}}

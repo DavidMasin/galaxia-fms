@@ -815,14 +815,16 @@ def sign_in_before_the_field(phone, simulated):
 
 
 def field_found(phone, simulated):
-    """The field is in the list by itself, and pressing it needs no address and no new sign-in."""
+    """A field that announces itself at another address is the one the phone knows, and pressing it needs no new sign-in."""
     enter(phone, simulated)
+    own = ask(simulated, "GET", "/api/v1/field")["id"]
     with simulated.announced():
         phone.touch("tab.more")
         phone.touch("more.fields")
-        phone.wait("field.found", seconds=25)
+        if not phone.sees("on this Wi-Fi now", seconds=25):
+            phone.note("broken", "Fields", "A field the phone knows is not seen at another address.")
         phone.shot("Fields, one found")
-        phone.touch("field.found")
+        phone.touch(f"field.{own}")
         phone.wait("tab.field", seconds=15)
         phone.wait("home.stations")
     phone.touch("tab.more")
@@ -923,6 +925,7 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
 import app_practice_scenarios  # noqa: E402  They use the names above.
 import more_scenarios  # noqa: E402
 import alerts_scenarios  # noqa: E402
+import app_first_scenarios  # noqa: E402
 import practice_scenarios  # noqa: E402
 import programming_scenarios  # noqa: E402
 import app_robot_scenarios  # noqa: E402
@@ -930,4 +933,5 @@ import app_robot_scenarios  # noqa: E402
 SCENARIOS += more_scenarios.SCENARIOS + practice_scenarios.SCENARIOS + programming_scenarios.SCENARIOS + app_robot_scenarios.SCENARIOS
 SCENARIOS += app_practice_scenarios.SCENARIOS
 SCENARIOS += alerts_scenarios.SCENARIOS
+SCENARIOS += app_first_scenarios.SCENARIOS
 SCENARIOS += [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

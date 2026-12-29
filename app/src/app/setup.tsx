@@ -7,7 +7,7 @@ import type { Account } from '@/api/types';
 import { Button, Field, Notice, Screen, Section, Txt, useAction } from '@/components/ui';
 import { normalizeCode } from '@/lib/address';
 import { deviceName, type FoundField, useSession } from '@/store/session';
-import { enterField } from '@/lib/enter-field';
+import { enterField, learnField } from '@/lib/enter-field';
 import { t } from '@/strings';
 
 export default function SetUp() {
@@ -29,8 +29,9 @@ export default function SetUp() {
       username: username.trim(), password, name: name.trim(), code, device: deviceName(), fieldName: fieldName.trim(),
     });
     const named = await addField(field.host, { ...answer.field, cert: field.cert ?? '' } as FoundField);
+    await learnField(named.id, new FieldClient(field.host, answer.token, field.cert ?? ''), answer.account);
     await signedIn(named, answer.token, answer.account);
-    enterField();
+    await enterField({ id: named.id, role: answer.account.role });
   });
   return (
     <Screen id="setup">

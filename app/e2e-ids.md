@@ -65,14 +65,14 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/score/[panel].tsx` | `screen.scorePanel` | `score.commit`, `score.message` |
 | `app/(tabs)/score/index.tsx` | `screen.score` | `panel.<id>`, `referee.head`, `referee.line`, `referee.name` |
 | `app/(tabs)/score/referee.tsx` | `screen.referee` | `called.<id>`, `called.<id>.remove`, `called.<id>.robot`, `card.<station>`, `foul.<id>.<id>`, `referee.commit`, `referee.done`, `referee.mark`, `referee.message`, `referee.reset`, `referee.volunteers` |
-| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.error`, `fields.join`, `fields.looking`, `fields.scan`, `fields.trouble` |
+| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.demo`, `fields.error`, `fields.insideDemo`, `fields.join`, `fields.leaveDemo`, `fields.looking`, `fields.scan`, `fields.trouble` |
 | `app/join.tsx` | `screen.join` | `join.add`, `join.address`, `join.away`, `join.code`, `join.error`, `join.name`, `join.next`, `join.password`, `join.submit`, `join.username` |
 | `app/login.tsx` | `screen.login` | `login.away`, `login.error`, `login.fields`, `login.join`, `login.password`, `login.request`, `login.setup`, `login.submit`, `login.username` |
 | `app/request.tsx` | `screen.request` | `request.error`, `request.name`, `request.password`, `request.sent`, `request.submit`, `request.team`, `request.username` |
 | `app/scan.tsx` | `screen.scan` | `scan.allow` |
 | `app/setup.tsx` | `screen.setup` | `setup.code`, `setup.error`, `setup.fieldName`, `setup.name`, `setup.password`, `setup.submit`, `setup.username` |
 | `components/connection.tsx` |  | `connection.fields`, `connection.lost`, `connection.settings`, `connection.signIn` |
-| `components/trouble.tsx` |  | `trouble.settings` |
+| `components/trouble.tsx` |  | `trouble.scan`, `trouble.settings` |
 | `components/match-list.tsx` |  | `match.<shortName>`, `matches.kind`, `matches.team` |
 | `components/match.tsx` |  | `match.clock`, `match.state`, `match.time` |
 | `components/score-controls.tsx` |  | `<id>.minus`, `<id>.plus`, `<id>.value`, `score.<allianceId>.0.<id>` |
@@ -85,7 +85,8 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/signed-in.tsx` | `screen.signedIn` |  |
 | `app/(tabs)/more/automation/[id].tsx` | `screen.automation` | `automation.end`, `automation.error`, `automation.run`, `automation.state`, `automation.switch` |
 | `components/sessions.tsx` |  | `session.<id>` |
-| `components/field-line.tsx` |  | `field.line` |
+| `components/field-line.tsx` |  | `field.line`; in the demo `demo.leave`, `demo.line` |
+| `components/tab-stack.tsx` |  | `demo.mark`, in the demo only |
 | `components/screen-guard.tsx` |  | `screen.broken`, `screen.broken.again` |
 | `components/alerts.tsx` |  | `alert`, `alert.close` |
 | `components/drive.tsx` | `screen.drive` | `drive.busy`, `drive.chooseRobots`, `drive.clock`, `drive.control`, `drive.cycles`, `drive.driver.<name>`, `drive.driverName`, `drive.driverSave`, `drive.end`, `drive.error`, `drive.drill.<id>`, `drive.driverStops`, `drive.last`, `drive.last.against`, `drive.last.best`, `drive.last.result`, `drive.mark`, `drive.minutes.<minutes>`, `drive.note`, `drive.note.field`, `drive.note.save`, `drive.note.text`, `drive.notHeld`, `drive.offline`, `drive.older`, `drive.part.<id>`, `drive.prepare`, `drive.problem`, `drive.robots`, `drive.runs`, `drive.score`, `drive.start`, `drive.state`, `drive.stopwatch`, `drive.target`, `drive.time`, `drive.toMatch`, `drive.unmark`, `drive.waiting` |

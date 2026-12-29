@@ -4336,3 +4336,18 @@ hour at most otherwise, because "enabled" is only the robot's own word. An own l
 chooses longer. A mentor may let computers in for a week at most, and cannot make accounts. A programmer has no `devices`
 permission, which moves parts of the field. Driver practice got a permission of its own, `practice`.
 **Not checked:** a real laptop, robot or field.
+
+## 2026-12-29: The app's first start
+
+**Look around without a field**, on the first screen, opens the whole app with made-up data and a robot that drives a pretend
+run. The demo takes the place of the client and of the live connection (`app/src/api/demo-client.ts`, `app/src/lib/demo/`) and has
+no network code, so no screen knows of it. It is marked in the title bar and above the stop, and its stop says that it stops
+nothing. A person who joins gets a user name to begin with and lands on the screen of their role. A field the phone knows is seen
+in the list when it is on this Wi-Fi, and is found again at another address by its certificate.
+
+**Decided:** the demo is entered only by a press, never by a failed connect, is not offered while a field answers, and is not
+kept: the next start is as if it had not been. Its data are real answers of a simulated field on 1.3.0 with other names, in one
+file. Programmers start on Programming; drivers on Practice, but on Field while the field is used for an event; scorers and
+referees on Score at an event. Two fields with the same address no longer push each other out of the list, as most fields have the same one.
+**Checked** in a browser: all screens of the demo at the size of an iPhone SE, no request in it with a real field beside it, and
+joining, losing and coming back with an FMS of 1.3.0. **Not checked:** a real iPhone, and a field's computer that changes its address.

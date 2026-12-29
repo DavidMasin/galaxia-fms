@@ -16,6 +16,8 @@ export interface SavedField {
   scanned?: boolean;
   // What the account signed in here could do when the field last said so; the stop is there before it says so again.
   permissions?: string[];
+  // The id of that account's role, for the screen it starts on.
+  role?: string;
   // Which of the colours in the theme marks this field on this phone.
   color?: number;
 }
@@ -38,6 +40,28 @@ async function write(key: string, value: string | null): Promise<void> {
     await SecureStore.deleteItemAsync(key, options);
   } else {
     await SecureStore.setItemAsync(key, value, options);
+  }
+}
+
+// What the screens of the demo field remember stays apart from what the real ones do, and goes with it.
+let apart: Map<string, string> | null = null;
+const demoStart: [string, string][] = [['use.demo', 'practice'], ['programming.demo', 'yes']];
+
+export function keepApart(demo: boolean): void {
+  apart = demo ? new Map(demoStart) : null;
+}
+
+const readOfField = async (key: string) => (apart === null ? read(key) : apart.get(key) ?? null);
+
+async function writeOfField(key: string, value: string | null): Promise<void> {
+  if (apart === null) {
+    // A screen of the demo may write a moment after it was left.
+    return key.endsWith('.demo') ? undefined : write(key, value);
+  }
+  if (value === null) {
+    apart.delete(key);
+  } else {
+    apart.set(key, value);
   }
 }
 
@@ -71,25 +95,25 @@ export async function readFields(): Promise<SavedField[]> {
 export const writeFields = (fields: SavedField[]) => write('fields', JSON.stringify(fields));
 export const readToken = (fieldId: string) => read(tokenKey(fieldId));
 export const writeToken = (fieldId: string, token: string | null) => write(tokenKey(fieldId), token);
-export const readFlag = async (name: string) => (await read(`flag.${name}`)) === 'yes';
-export const setFlag = (name: string) => write(`flag.${name}`, 'yes');
+export const readFlag = async (name: string) => (await readOfField(`flag.${name}`)) === 'yes';
+export const setFlag = (name: string) => writeOfField(`flag.${name}`, 'yes');
 
 const fieldUseKey = (fieldId: string) => `use.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-export const readFieldUse = async (fieldId: string) => readUse(await read(fieldUseKey(fieldId)));
-export const writeFieldUse = (fieldId: string, use: FieldUse) => write(fieldUseKey(fieldId), use || null);
+export const readFieldUse = async (fieldId: string) => readUse(await readOfField(fieldUseKey(fieldId)));
+export const writeFieldUse = (fieldId: string, use: FieldUse) => writeOfField(fieldUseKey(fieldId), use || null);
 
 // Whether this phone tells notices by itself, and the newest one it has told of each field.
 export const readNoticesOn = async () => (await read('notices.on')) === 'yes';
 export const writeNoticesOn = (on: boolean) => write('notices.on', on ? 'yes' : null);
 const toldKey = (fieldId: string) => `notices.told.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-export const readNoticesTold = async (fieldId: string) => Number(await read(toldKey(fieldId))) || 0;
-export const writeNoticesTold = (fieldId: string, id: number) => write(toldKey(fieldId), String(id));
+export const readNoticesTold = async (fieldId: string) => Number(await readOfField(toldKey(fieldId))) || 0;
+export const writeNoticesTold = (fieldId: string, id: number) => writeOfField(toldKey(fieldId), String(id));
 
 const programmingKey = (fieldId: string) => `programming.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-export const readHasProgramming = async (fieldId: string) => (await read(programmingKey(fieldId))) === 'yes';
-export const writeHasProgramming = (fieldId: string, has: boolean) => write(programmingKey(fieldId), has ? 'yes' : null);
+export const readHasProgramming = async (fieldId: string) => (await readOfField(programmingKey(fieldId))) === 'yes';
+export const writeHasProgramming = (fieldId: string, has: boolean) => writeOfField(programmingKey(fieldId), has ? 'yes' : null);
 
 // What the robot's side screen shows on this phone; null when nobody chose yet.
 const sideKey = (fieldId: string) => `side.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-export const readSide = (fieldId: string) => read(sideKey(fieldId));
-export const writeSide = (fieldId: string, chosen: string) => write(sideKey(fieldId), chosen);
+export const readSide = (fieldId: string) => readOfField(sideKey(fieldId));
+export const writeSide = (fieldId: string, chosen: string) => writeOfField(sideKey(fieldId), chosen);

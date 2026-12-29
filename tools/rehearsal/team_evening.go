@@ -500,15 +500,21 @@ func (e *teamEvening) recordings() ([]any, error) {
 
 // drive enables the robot for a while on its driver station and waits for the recording that this makes.
 func (e *teamEvening) drive(word int64, how time.Duration) (object, error) {
-	before, err := e.recordings()
-	if err != nil {
+	var before []any
+	// Enabled again soon, the robot goes on in the recording before.
+	if err := within(10*time.Second, func() (err error) {
+		if before, err = e.recordings(); err == nil && len(before) > 0 && at(before[0], "goingOn") == true {
+			err = errors.New("the last recording goes on")
+		}
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	e.code.becomes(word)
 	time.Sleep(how)
 	e.code.becomes(disabledWord)
 	var made object
-	err = within(20*time.Second, func() error {
+	err := within(20*time.Second, func() error {
 		after, err := e.recordings()
 		if err != nil {
 			return err

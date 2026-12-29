@@ -207,6 +207,38 @@ func TestTheWholeFilmIsDeletedWhenChosen(t *testing.T) {
 	assert.Equal(t, blurReady, filmOf(recorder, recording.Id).Blur.State)
 }
 
+func TestMoreBlurTakesNoneOff(t *testing.T) {
+	recorder, clock := newTestRecorder(t, t.TempDir(), 0)
+	first, err := recorder.chooseBlur("left", blur.Settings{Faces: true})
+	require.NoError(t, err)
+	recording := recordOne(t, recorder, clock)
+	blurredBy(t, recorder, always, pretendBlur)
+	ready := func() bool { return filmOf(recorder, recording.Id).Blur.State == blurReady }
+	require.Eventually(t, ready, 9*time.Second, 10*time.Millisecond)
+
+	_, err = recorder.chooseBlur("left", blur.Settings{})
+	require.NoError(t, err)
+	require.NoError(t, recorder.BlurMore(recording.Id))
+	path, version, err := recorder.ShareFile(recording.Id, filmOf(recorder, recording.Id))
+	require.NoError(t, err)
+	assert.Equal(t, first.Version, version)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "blurred by "+first.Version, string(data))
+
+	more, err := recorder.chooseBlur("left", blur.Settings{Areas: []blur.Area{{X: .1, Y: .1, Width: .2, Height: .2}}})
+	require.NoError(t, err)
+	require.NoError(t, recorder.BlurMore(recording.Id))
+	require.Eventually(t, func() bool { return ready() && filmOf(recorder, recording.Id).Blur.Version == more.Version },
+		9*time.Second, 10*time.Millisecond)
+
+	// Blur as chosen now does take it off.
+	_, err = recorder.chooseBlur("left", blur.Settings{})
+	require.NoError(t, err)
+	require.NoError(t, recorder.BlurAgain(recording.Id))
+	assert.Nil(t, filmOf(recorder, recording.Id).Blur)
+}
+
 func TestBlurStopsForARecordingAndADeletion(t *testing.T) {
 	folder := t.TempDir()
 	recorder, clock := newTestRecorder(t, folder, 0)

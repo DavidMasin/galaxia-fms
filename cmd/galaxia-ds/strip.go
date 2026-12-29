@@ -29,6 +29,8 @@ import (
 const (
 	// How old an answer of Galaxia may be before the strip no longer goes by it.
 	stripFresh = 4 * time.Second
+	// How long ago the robot may have said that it is disabled or enabled: people go near it on that word.
+	stateFresh = 2 * time.Second
 	// What the field is used for changes seldom.
 	useEvery = 10 * time.Second
 	// From when on the end of this computer's access is something to act on, and to be warned of.
@@ -54,6 +56,7 @@ type galaxiaRobot struct {
 	Team      int      `json:"team"`
 	Connected bool     `json:"connected"`
 	Resting   bool     `json:"resting"`
+	Age       *float64 `json:"age"` // Seconds since the robot last said anything, when Galaxia answered.
 	Enabled   *bool    `json:"enabled"`
 	Mode      string   `json:"mode"`
 	EStop     bool     `json:"eStop"`
@@ -112,11 +115,13 @@ type stripItem struct {
 
 // stripFacts is what the strip is worked out from.
 type stripFacts struct {
-	now         time.Time
-	team        int
-	checks      checkFacts
-	reach       reachView
-	robot       *galaxiaRobot
+	now    time.Time
+	team   int
+	checks checkFacts
+	reach  reachView
+	robot  *galaxiaRobot
+	// How long ago the robot said what robot has.
+	robotAge    time.Duration
 	robotClosed bool
 	practice    *galaxiaPractice
 	practiceAt  time.Time
@@ -147,7 +152,7 @@ func (facts stripFacts) robotItem() stripItem {
 	if facts.team > 0 {
 		item.Label = fmt.Sprintf("Robot %d", facts.team)
 	}
-	if robot := facts.said(); robot != nil && robot.Enabled != nil {
+	if robot := facts.said(); robot != nil && robot.Enabled != nil && facts.robotAge < stateFresh {
 		item.Title = "As the robot said a moment ago. Look at the Driver Station before you go near it."
 		mode := map[string]string{"auto": "autonomous", "teleop": "driving", "test": "test"}[robot.Mode]
 		switch {
@@ -171,7 +176,7 @@ func (facts stripFacts) robotItem() stripItem {
 	linked := throughFms && health != nil && health.RobotLinked
 	mine := facts.team > 0 && probe.team == facts.team
 	switch {
-	case linked || mine && probe.program:
+	case linked || mine && probe.program || facts.said() != nil:
 		// It runs, and nobody here can say more. That it may be enabled is what matters.
 		item.Text, item.Level = "On, may be enabled", "warn"
 		item.Title = "Galaxia does not hear from the robot whether it is enabled. The Driver Station shows it."
@@ -376,7 +381,10 @@ func (a *app) stripState() []stripItem {
 	strip.mutex.Lock()
 	defer strip.mutex.Unlock()
 	if facts.now.Sub(strip.robotAt) < stripFresh {
-		facts.robot = strip.robot
+		facts.robot, facts.robotAge = strip.robot, facts.now.Sub(strip.robotAt)
+		if age := strip.robot.Age; age != nil {
+			facts.robotAge += time.Duration(*age * float64(time.Second))
+		}
 	}
 	if facts.now.Sub(strip.practiceAt) < stripFresh {
 		facts.practice, facts.practiceAt = strip.practice, strip.practiceAt

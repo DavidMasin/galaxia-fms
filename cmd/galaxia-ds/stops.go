@@ -103,6 +103,9 @@ func (a *app) lookAtPress(now time.Time) (*pressResult, *lastPress) {
 	a.strip.mutex.Lock()
 	robot, at := a.strip.robot, a.strip.robotAt
 	a.strip.mutex.Unlock()
+	if robot != nil && robot.Age != nil {
+		at = at.Add(-time.Duration(*robot.Age * float64(time.Second))) // When the robot said it, not when it was read.
+	}
 	known := robot != nil && robot.Connected && robot.Enabled != nil && at.After(last.at.Add(pressSettles))
 	switch {
 	case known && robot.EStop:

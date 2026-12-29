@@ -441,7 +441,7 @@ screen ends below it. It shows what is known and leaves out the rest:
 
 On a narrow screen it ends with "and 3 more"; what needs a look is left out last. A press on a part opens Galaxia's page about it, and
 **×** takes the strip away until the next **Arrange now**. The strip only shows: it stops nothing, and the robot's state comes over
-the network a moment late, so look at the Driver Station before going near the robot. It needs WebView2.
+the network a moment late (older than two seconds it says "On, may be enabled"), so look at the Driver Station before going near the robot. It needs WebView2.
 
 ### The stops
 

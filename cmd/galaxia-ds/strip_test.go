@@ -52,6 +52,14 @@ func TestStripRobot(t *testing.T) {
 		{"E-stopped", "normal", said(`{"team":5987,"connected":true,"enabled":false,"eStop":true}`), "E-stopped", "bad"},
 		{"a mode without a name", "normal", said(`{"team":5987,"connected":true,"enabled":true}`), "Enabled", "on"},
 		{"quiet for a moment", "normal", said(`{"team":5987,"connected":true,"enabled":null}`), "On, may be enabled", "warn"},
+		{"disabled a while ago", "normal", func(facts *stripFacts) {
+			said(`{"team":5987,"connected":true,"enabled":false}`)(facts)
+			facts.robotAge = 2 * time.Second
+		}, "On, may be enabled", "warn"},
+		{"a while ago, and this computer does not reach it", "normal", func(facts *stripFacts) {
+			said(`{"team":5987,"connected":true,"enabled":false}`)(facts)
+			facts.robotAge, facts.checks.robot = 2*time.Second, robotProbe{team: 5987}
+		}, "On, may be enabled", "warn"},
 		{"another team's robot", "normal", said(`{"team":1690,"connected":true,"enabled":false}`), "On, may be enabled", "warn"},
 		{"what it said before it was lost", "normal", said(`{"team":5987,"connected":false,"enabled":false}`),
 			"On, may be enabled", "warn"},
@@ -241,6 +249,9 @@ func TestTheStripReadsGalaxiaAndForgetsWhatIsOld(t *testing.T) {
 	assert.Equal(t, "on", itemOf(items, "sensor").Text)
 	assert.NotContains(t, *asked, "/api/v1/bench", "asking there keeps lights on that somebody switched by hand")
 
+	age := 2.0
+	a.strip.robot.Age = &age
+	assert.Equal(t, "On, may be enabled", a.stripState()[0].Text, "the robot has said nothing for two seconds")
 	old := time.Now().Add(-stripFresh - time.Second)
 	a.strip.robotAt, a.strip.practiceAt, a.strip.sensorsAt = old, old, old
 	assert.Len(t, a.stripState(), 1)

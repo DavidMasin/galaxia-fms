@@ -27,6 +27,8 @@ func TestPressResult(t *testing.T) {
 	assert.Equal(t, "stopped", look(&galaxiaRobot{Connected: true, Enabled: &on, EStop: true}, time.Second))
 	assert.Equal(t, "stopped", look(&galaxiaRobot{Connected: true, Enabled: &off}, time.Second))
 	assert.Equal(t, "sent", look(&galaxiaRobot{Connected: true, Enabled: &off}, 100*time.Millisecond), "read before the press")
+	old := 1.9
+	assert.Equal(t, "unknown", look(&galaxiaRobot{Connected: true, Enabled: &off, Age: &old}, 2*time.Second), "said before the press")
 	assert.Equal(t, "unknown", look(nil, 2*time.Second))
 	assert.Equal(t, "unknown", look(&galaxiaRobot{Connected: false, Enabled: &off}, 2*time.Second))
 	assert.Nil(t, a.pressResult(now.Add(time.Minute)))

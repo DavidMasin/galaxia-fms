@@ -10,6 +10,7 @@ import { DemoClient } from '@/api/demo-client';
 import { fieldLink } from '@modules/field-link';
 import type { Account, FieldInfo, LiveMessages } from '@/api/types';
 import { demoSaved } from '@/lib/demo';
+import { resetAppRobotDemo } from '@/lib/demo/app-robot';
 import { may, type Permission } from '@/lib/permissions';
 import { SameField } from '@/lib/same-field';
 import { stopTimeoutMs } from '@/lib/stop';
@@ -155,6 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setField(null);
     setToken(null);
     setSignedOut(false);
+    resetAppRobotDemo();
     setDemo(new DemoClient());
   }, []);
 

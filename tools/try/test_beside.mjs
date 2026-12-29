@@ -34,6 +34,9 @@ async function installed() {
 async function close() {
   for (const name of ["galaxia-fms", "galaxia-field"]) spawnSync("taskkill", ["/F", "/IM", name + ".exe"]);
   await until("it is closed", async () => !(await answers(fms)) && !(await answers(field)));
+  // The windows' own browser goes a moment later, and takes its lock files along.
+  await until("its windows' browser is gone", () => powershell("@(Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | " +
+    "Where-Object CommandLine -like '*\\Galaxia\\galaxia-*').Count") === "0");
   await sleep(1500);
 }
 // Every file of the installed Galaxia, and what Galaxia keeps for this user.

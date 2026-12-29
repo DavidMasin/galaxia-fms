@@ -179,6 +179,12 @@ class PhoneTest(unittest.TestCase):
         self.assertEqual(self.phone.text, "5987")
         self.assertEqual(len(self.phone.retries), 1)
 
+    def test_what_a_field_held_goes_first(self):
+        self.phone.text = "1577"
+        self.phone.write("1690", "a.field")
+        self.assertEqual(self.phone.text, "1690")
+        self.assertEqual(self.phone.retries, [])
+
     def test_the_offer_of_a_password_is_pulled_away(self):
         self.phone.offer, self.phone.kind_of_field = True, "SecureTextField"
         self.phone.write("a-password", "a.field")

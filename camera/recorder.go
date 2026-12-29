@@ -109,7 +109,14 @@ type Recording struct {
 	CutOff   bool   `json:"cut_off,omitempty"` // The program ended in the middle of it.
 	Afterwards
 	discard bool // Not worth keeping when it ends.
+	// The film before it that was cut off, while it is not known whether that shows the same enable, and since when the robot
+	// is enabled in this one.
+	cutOff *Recording
+	since  time.Time
 }
+
+// isPart says whether it goes on where another film ended, or may.
+func (recording *Recording) isPart() bool { return recording.Follows != "" || recording.cutOff != nil }
 
 // automatic recordings are those that nobody asked for, and that are deleted by themselves unless somebody marked them.
 func (recording *Recording) automatic() bool {
@@ -637,6 +644,11 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 	}
 	recording.GoingOn = false
 	recorder.save(recording)
+	for _, next := range recorder.list {
+		if next.cutOff == recording {
+			recorder.join(next)
+		}
+	}
 	recorder.mutex.Unlock()
 	recorder.disk.flush()
 	recorder.mutex.Lock()

@@ -261,7 +261,7 @@ func (enables *EnableFollower) follow(state robotState) {
 	case state.Enabled != nil:
 		mode = "Disabled"
 	}
-	current.discard = !on && current.Follows == "" && enables.enabled < shortestEnable
+	current.discard = !on && !current.isPart() && enables.enabled < shortestEnable
 	if mode == enables.mode {
 		return
 	}
@@ -277,17 +277,10 @@ func (enables *EnableFollower) follow(state robotState) {
 // film goes back. The caller holds the recorder's mutex.
 func (enables *EnableFollower) start(started time.Time, part int, since time.Time) *session {
 	recorder, before := enables.recorder, enables.recorder.lastOne()
-	if part == 0 && before != nil && before.Kind == KindEnable && before.CutOff &&
-		since.Before(before.ended().Add(clocksDiffer)) {
-		part = max(before.Part, 1) + 1 // This program was ended in the middle of the same enable.
-	} else {
+	if part > 0 || before != nil && (before.Kind != KindEnable || !before.CutOff) {
 		before = nil
 	}
-	name := enableName
-	if part > 0 {
-		name = fmt.Sprintf("%s, part %d", enableName, part)
-	}
-	session, err := recorder.startFrom(KindEnable, name, started)
+	session, err := recorder.startFrom(KindEnable, partName(part), started)
 	if err != nil {
 		if !enables.refused {
 			log.Printf("The robot is enabled and not recorded: %v", err)
@@ -297,13 +290,39 @@ func (enables *EnableFollower) start(started time.Time, part int, since time.Tim
 	}
 	session.Part = part
 	if before != nil {
-		session.Follows, before.GoesOnIn = before.Id, session.Id
-		recorder.saveChange(before)
-		recorder.save(session.Recording)
+		// Perhaps this program was ended in the middle of the same enable.
+		session.cutOff, session.since = before, since
+		if before.Seconds > 0 || !before.GoingOn {
+			recorder.join(session.Recording)
+		} // Else its length is not known before it is finished, which can take longer than the FMS takes to answer.
 	}
 	enables.session, enables.enabled, enables.since, enables.mode = session, 0, time.Time{}, ""
 	enables.refused = false
 	return session
+}
+
+func partName(part int) string {
+	if part == 0 {
+		return enableName
+	}
+	return fmt.Sprintf("%s, part %d", enableName, part)
+}
+
+// join makes a film the next part of the one that was cut off before it, if both are of the same enable. The caller holds
+// the mutex.
+func (recorder *Recorder) join(recording *Recording) {
+	before := recording.cutOff
+	recording.cutOff = nil
+	if !recording.since.Before(before.ended().Add(clocksDiffer)) {
+		return
+	}
+	recording.Part = max(before.Part, 1) + 1
+	if recording.Match == enableName { // Else somebody gave it another name.
+		recording.Match = partName(recording.Part)
+	}
+	recording.Follows, before.GoesOnIn = before.Id, recording.Id
+	recorder.saveChange(before)
+	recorder.saveChange(recording)
 }
 
 // lastOne is the newest recording, or nil. The caller holds the mutex.
@@ -392,7 +411,7 @@ func (enables *EnableFollower) count(now time.Time, on bool) {
 // little more than the shortest time can look like less.
 func (enables *EnableFollower) takeLength(state robotState, now time.Time) {
 	for _, one := range []*robotEnable{state.Recording, state.Newest} {
-		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started) {
+		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started.Add(recordBefore-clocksDiffer)) {
 			continue
 		}
 		enables.enabled = max(enables.enabled, min(time.Duration(one.Seconds*float64(time.Second)), now.Sub(enables.session.Started)))
@@ -400,7 +419,7 @@ func (enables *EnableFollower) takeLength(state robotState, now time.Time) {
 }
 
 func (enables *EnableFollower) stop(now time.Time) {
-	enables.session.discard = enables.session.Follows == "" && enables.enabled < shortestEnable
+	enables.session.discard = !enables.session.isPart() && enables.enabled < shortestEnable
 	enables.recorder.stop(enables.session)
 	enables.session, enables.notBefore = nil, now
 }

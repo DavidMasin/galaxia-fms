@@ -102,6 +102,11 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer closeWebsocket(ws)
+	seesRobot := false
+	web.arena.Do(func() { seesRobot = web.seesRobotLive(r) })
+	if seesRobot {
+		go ws.HandleNotifiers(web.arena.RobotNotifier)
+	}
 	go ws.HandleNotifiers(
 		web.arena.GameNotifier,
 		web.arena.AllianceStationDisplayModeNotifier,

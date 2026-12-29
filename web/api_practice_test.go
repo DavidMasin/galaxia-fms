@@ -133,6 +133,12 @@ func TestStoppingAClockIsNoStop(t *testing.T) {
 	ask("/api/v1/practice/start", "")
 	web.arena.Update()
 	require.Equal(t, field.InMatch, web.arena.MatchState)
+	// Nor does Galaxia take the robots over in the middle of it, by either way to that setting.
+	recorder := web.postHttpResponse("/setup/field/driver_station_control", `{"enabled":false}`)
+	assert.Equal(t, 409, recorder.Code)
+	recorder = web.postHttpResponse("/setup/settings", "name=Field&playoffType=SingleEliminationPlayoff&numPlayoffAlliances=8")
+	assert.Contains(t, recorder.Body.String(), settingsLockedMessage)
+	assert.True(t, web.arena.EventSettings.DriverStationsInControl)
 	for _, target := range []string{"R1", "match", "match"} {
 		answer := ask("/api/v1/stop", `{"target":"`+target+`"}`)
 		assert.Equal(t, false, answer["stopped"], target)

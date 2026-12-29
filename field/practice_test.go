@@ -326,6 +326,10 @@ func TestStartAfterARunKeepsEveryCheck(t *testing.T) {
 		"A-stop held":         {func(arena *Arena) { arena.Plc.(*FakePlc).blueAStops[1] = true }, "autonomous stop"},
 		"start gate":          {func(arena *Arena) { arena.EventSettings.StartGateEnabled = true }, "gate"},
 		"closing":             {func(arena *Arena) { arena.closing = true }, "closing for an update"},
+		"pre-match check": {func(arena *Arena) {
+			arena.EventSettings.PreMatchCheckRequired = true
+			arena.AllianceStations["B2"].DsConn.BatteryVoltage = 10
+		}, "pre-match check"},
 		"robot gone": {
 			func(arena *Arena) { arena.AllianceStations["B2"].DsConn.RobotLinked = false }, "254 in B2",
 		},
@@ -362,4 +366,46 @@ func TestTheNextRunIsNotMadeReadyWhileAStopIsPressed(t *testing.T) {
 	for station, state := range arena.AllianceStations {
 		assert.Equal(t, station != "B2", state.Bypass, station)
 	}
+}
+
+// A clock was started without a check of any robot, so Galaxia must not come to hold the robots in the middle of it.
+func TestGalaxiaDoesNotTakeControlDuringAClock(t *testing.T) {
+	arena := practiceArena(t, PracticeDriving)
+	arena.EventSettings.CountdownMode = model.CountdownQuick
+	require.Nil(t, arena.SetDriverStationsInControl(true))
+	require.Nil(t, arena.StartPractice())
+	require.Equal(t, Countdown, arena.MatchState)
+	assert.ErrorContains(t, arena.SetDriverStationsInControl(false), "stop it first")
+	arena.EventSettings.CountdownMode = model.CountdownOff
+	require.Nil(t, arena.StopPractice())
+	startPractice(t, arena)
+	assert.ErrorContains(t, arena.SetDriverStationsInControl(false), "stop it first")
+	assert.False(t, arena.Practice().RobotsHeld)
+	require.Nil(t, arena.StopPractice())
+	require.Nil(t, arena.SetDriverStationsInControl(false))
+}
+
+// The next run is made ready by a clock, and nothing on the field may start to move because of that.
+func TestMakingTheNextRunReadyMovesNothing(t *testing.T) {
+	arena := setupTestArena(t)
+	box := automate(t, arena, `
+automations:
+  - { id: raise, when: { event: match.loaded }, steps: [{ output: box/motor, level: "1", for: 5 }] }
+`)
+	addTeams(t, arena, 254)
+	arena.EventSettings.CountdownMode = model.CountdownOff
+	require.Nil(t, arena.SetUpPractice(PracticeSetup{Teams: map[string]int{"B2": 254}}))
+	passes(arena)
+	require.True(t, lit(box, "motor"), "the automation works while parts may move")
+	connectRobot(arena, "B2")
+	startPractice(t, arena)
+	require.Nil(t, arena.StopPractice())
+	passes(arena)
+	require.NotNil(t, arena.Devices.MotionLock())
+	arena.practice.overAt = time.Now().Add(-time.Minute)
+	passes(arena)
+	passes(arena)
+	require.Equal(t, PreMatch, arena.MatchState)
+	assert.NotNil(t, arena.Devices.MotionLock())
+	assert.False(t, lit(box, "motor"))
 }

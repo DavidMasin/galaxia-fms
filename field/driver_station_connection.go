@@ -875,9 +875,15 @@ func (dsConn *DriverStationConnection) sendGameDataPacketTcp(gameData string) er
 // SetDriverStationsInControl turns driver station control on or off and saves it. On, every driver station is turned
 // away and those connected now are dropped, so each one enables its own robot while the field's network, access
 // point and switch stay as they are for matches. The caller holds the arena's lock.
+//
+// Off is refused while a match runs, too: a run of driver practice may have started as a mere clock, without a check of
+// any robot, and a driver station that then connects would have its robot enabled with nobody pressing anything.
 func (arena *Arena) SetDriverStationsInControl(on bool) error {
 	if arena.MatchState != PreMatch && arena.MatchState != PostMatch && on {
 		return errors.New("a match is running: wait for it to end")
+	}
+	if !on && arena.EventSettings.DriverStationsInControl && (arena.MatchState == Countdown || arena.MatchState == InMatch) {
+		return errors.New("a match or a clock is running: stop it first")
 	}
 	settings := *arena.EventSettings
 	settings.DriverStationsInControl = on

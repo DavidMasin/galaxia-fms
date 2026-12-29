@@ -1,6 +1,6 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { router, useIsFocused } from 'expo-router';
+import { type Href, router, useIsFocused, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
@@ -33,6 +33,8 @@ const go = (signedIn: boolean, field: SavedField) => (signedIn ? enterField(fiel
 export default function Fields() {
   const { fields, addField, chooseField, forgetField, field, demo, startDemo, leaveDemo } = useSession();
   const { online } = useOnline();
+  // A screen of its own that needs no field. The app does not have it yet everywhere this screen is.
+  const hasStopwatch = (useNavigation().getState()?.routeNames as string[] | undefined)?.includes('stopwatch') ?? false;
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -170,6 +172,11 @@ export default function Fields() {
               enterField(demoSaved);
             }}
           />
+        </Section>
+      )}
+      {!online && hasStopwatch && (
+        <Section note={firstWords.stopwatchNote}>
+          <Button title={firstWords.stopwatch} icon="timer" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
         </Section>
       )}
     </Screen>

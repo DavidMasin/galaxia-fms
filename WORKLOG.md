@@ -4206,5 +4206,7 @@ in the list when it is on this Wi-Fi, and is found again at another address by i
 kept: the next start is as if it had not been. Its data are real answers of a simulated field on 1.3.0 with other names, in one
 file. Programmers start on Programming; drivers on Practice, but on Field while the field is used for an event; scorers and
 referees on Score at an event. Two fields with the same address no longer push each other out of the list, as most fields have the same one.
+While the phone does not give out the saved fields, as when it is locked, the app waits and says so; it had taken that for no fields, and
+the next one added would have replaced them all.
 **Checked** in a browser: all screens of the demo at the size of an iPhone SE, no request in it with a real field beside it, and
 joining, losing and coming back with an FMS of 1.3.0. **Not checked:** a real iPhone, and a field's computer that changes its address.

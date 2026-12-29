@@ -22,5 +22,9 @@ export const demoWords = {
 
 export const firstWords = {
   here: 'on this Wi-Fi now',
+  stopwatch: 'Practice stopwatch',
+  stopwatchNote: 'For real practice without Galaxia. It runs on this phone alone.',
+  shutTitle: 'One moment',
+  shut: 'The phone has not given the app its saved fields yet. Unlock the phone. The app keeps trying, and nothing is lost.',
   usernameHint: 'You sign in with it the next time. English letters and numbers, no spaces.',
 };

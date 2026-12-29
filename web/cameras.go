@@ -103,6 +103,7 @@ type cameraReport struct {
 	ClockAhead float64             `json:"clockAhead"` // Seconds that this FMS's clock is ahead of the receiver's.
 	Cameras    []reportedCamera    `json:"cameras"`
 	Recordings []reportedRecording `json:"recordings"`
+	Light      *cameraLight        `json:"light,omitempty"` // Nil from a camera program that has none.
 }
 
 // cameraReceiver is a receiver as the API shows it.
@@ -187,6 +188,7 @@ func (report *cameraReport) check() error {
 			shorten(text)
 		}
 	}
+	report.Light.check()
 	if report.Cameras == nil {
 		report.Cameras = []reportedCamera{}
 	}

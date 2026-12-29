@@ -4498,3 +4498,17 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: A light that says whether the cameras record
+
+Thread "Show that the cameras are recording" (`rec-light`) of the round "robot logs with video". Guide: `docs/recording-light.md`.
+
+`camera/watch.go` looks once a second, from outside the recorder: at the files on the disk, not at what the recorder counted, and
+it asks the FMS itself whether the robot is enabled. The light is on the cameras page (`camera/static/rec_light.js`), on the
+workshop screen, and as one line of JSON for the driver station app. `web/camera_light.go` makes notices of it.
+
+**Decided:** red only while a file grows. DogLog that is not reached never makes the light amber. Notices only while the field is in
+use, or every dark night would tell. The workshop screen has a camera's short name and not its label, as it asks for no sign-in.
+
+**Measured** with six simulated cameras of 720p, 20 seconds of film: 1.00 s of processor time in place of 0.81 s, and 672 of 672
+pictures in every film with and without it. **Not tried:** real cameras, a real disk that fills or hangs, Windows.

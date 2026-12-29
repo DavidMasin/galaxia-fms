@@ -213,6 +213,28 @@ const WorkshopTiles = (function () {
     return tile;
   };
 
+  // Whether the cameras record. It says nothing about the robot, whose own tile does.
+  const cameras = function (light) {
+    const tile = {id: "cameras", title: "Cameras", tone: "", lines: []};
+    if (light.state === "silent") {
+      tile.tone = "look";
+      tile.big = "Not recording";
+      tile.lines.push(marked("The camera program does not answer"));
+      return tile;
+    }
+    const wrong = light.state === "wrong";
+    tile.big = light.records ? "Recording" : wrong ? "Look at them" : light.state === "saving" ? "Saving" :
+      light.state === "off" ? "Recording is off" : "Ready to record";
+    tile.tone = wrong ? "look" : "";
+    tile.lines.push(plain(light.cameras < light.expected ? light.cameras + " of " + light.expected + " cameras" :
+      count(light.cameras, "camera", "cameras")));
+    light.lines.forEach((line) => tile.lines.push(marked(line.words)));
+    if (light.more > 0) {
+      tile.lines.push(quiet("and " + light.more + " more"));
+    }
+    return tile;
+  };
+
   const computers = function (message) {
     const known = message.computers;
     const tile = {id: "computers", title: "New computer? Scan this", tone: "", lines: []};
@@ -254,7 +276,8 @@ const WorkshopTiles = (function () {
     const other = lost ? [] : [
       message.check && check(message.check), message.code && code(message.code, nowMs),
       message.practice && message.practice.last && lastRun(message.practice.last, nowMs),
-      message.devices && devices(message.devices), (message.join || message.computers) && computers(message),
+      message.cameras && cameras(message.cameras), message.devices && devices(message.devices),
+      (message.join || message.computers) && computers(message),
     ];
     return {
       main: main.filter(Boolean), other: other.filter(Boolean),

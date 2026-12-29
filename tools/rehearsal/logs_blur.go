@@ -40,7 +40,11 @@ func (e *logsEvening) blurred() {
 		}
 		compared := 0
 		for _, one := range films {
-			for _, file := range runs[one.DogLog.Run].files {
+			run := runs[one.DogLog.Run]
+			if run == nil {
+				return fmt.Errorf("DogLog has no run of %s", one.Id)
+			}
+			for _, file := range run.files {
 				name := path.Base(file.Path)
 				if file.Kind != "video" || !strings.HasPrefix(name, blurredCamera) {
 					continue

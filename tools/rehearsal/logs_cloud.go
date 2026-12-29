@@ -39,6 +39,8 @@ const (
 	offsetWithin = 0.1
 	// The pause of an upload after a stream, and the robot's log that is waited for, take the longest.
 	registeredWithin = 4 * time.Minute
+	// Each one waits for its films to be blurred and made smaller, one after the other. On four slow cores that is 7 s.
+	registeredEach = 12 * time.Second
 )
 
 // pretendInternet is what is outside of the field.
@@ -256,7 +258,7 @@ func (e *logsEvening) inTheCloud() {
 	}
 	e.begin("Every enable is a run in DogLog, with its log and its films")
 	e.check("everything is sent in the end", func() error {
-		return within(registeredWithin, func() error {
+		return within(registeredWithin+time.Duration(len(e.enables))*registeredEach, func() error {
 			films, err := e.sentFilms()
 			if err != nil {
 				return err

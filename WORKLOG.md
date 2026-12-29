@@ -4381,3 +4381,6 @@ address and whether joining is open, no names.
 **Checked** on a played network with the real programs (Linux), with a router that answers for all and a computer that has the
 address. The services and addresses are tried on GitHub's own Windows, Mac and Linux machines. **Not checked:** a real laptop,
 robot or field router, and `join.local` from a phone.
+**Three faults of the recordings, found by the fault hunt of the same evening:** an infinite value beyond a limit took the Robot
+page away from everybody; a power cut lost a recording's marks, which are now written every two seconds; and a recording
+whose notes a power cut emptied is kept from its log, for administrators, as the log does not say whose robot it was.

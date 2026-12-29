@@ -23,6 +23,7 @@ import (
 const (
 	recordingsFolder = "recordings"
 	aboutFile        = "about.json"
+	notesEvery       = 2 * time.Second // How often the notes of a recording that goes on are written, if they changed.
 	logFile          = "log.wpilog"
 	namePrefix       = "NT:" // What WPILib's own logs put before the names of NetworkTables.
 
@@ -153,6 +154,9 @@ type session struct {
 	done      bool
 	file      *os.File
 	broken    bool // The file could not be written.
+	// The notes as they were last written while it goes on, and when. Only the writer has them.
+	noted   string
+	notedAt time.Time
 }
 
 func (session *session) at(atUs int64) float64 {
@@ -435,13 +439,25 @@ func (recorder *Recorder) loadRecordings() {
 			continue
 		}
 		data, err := os.ReadFile(recorder.path(folder.Name(), aboutFile))
+		unreadable := err != nil && !errors.Is(err, os.ErrNotExist)
 		recording := &Recording{}
 		if err == nil {
 			err = json.Unmarshal(data, recording)
 		}
 		if err != nil {
+			// The notes are the last thing written, so after a power cut they may be there and empty. What the robot said is
+			// in the log: the recording is kept with what the log still tells.
 			log.Printf("The recording %s of the robot cannot be read: %v", folder.Name(), err)
-			continue
+			if unreadable {
+				continue // The disk or another program keeps it from being read now. Its notes may be well.
+			}
+			if recording = recorder.fromLog(folder.Name()); recording == nil {
+				info, statErr := os.Stat(recorder.path(folder.Name(), logFile))
+				if len(data) == 0 && (errors.Is(statErr, os.ErrNotExist) || statErr == nil && info.Size() == 0) {
+					recorder.remove(folder.Name()) // It holds nothing.
+				}
+				continue
+			}
 		}
 		recording.Id = folder.Name()
 		if recording.GoingOn {
@@ -462,6 +478,29 @@ func (recorder *Recorder) loadRecordings() {
 	recorder.mutex.Lock()
 	recorder.list = list
 	recorder.mutex.Unlock()
+}
+
+// fromLog makes the notes of a recording anew when only its log can be read, or nil if that cannot be read either. Whose
+// robot it was is not in the log, so it is no team's: a team's account must not see another team's robot by a guess.
+func (recorder *Recorder) fromLog(id string) *Recording {
+	first := int64(-1)
+	err := recorder.read(id, func(logEntry) bool { return true }, func(_ logEntry, atUs int64, _ any) {
+		if first < 0 || atUs < first {
+			first = atUs
+		}
+	})
+	if err != nil || first < 0 {
+		return nil
+	}
+	started, err := time.ParseInLocation("20060102-150405", id[:15], time.Local)
+	if err != nil {
+		return nil
+	}
+	return &Recording{
+		Started: started.UTC(), GoingOn: true, StartUs: first, Incomplete: true,
+		Runs: []string{}, Modes: []ModeChange{}, Alerts: []AlertAt{}, Limits: []LimitAt{}, Marks: []Mark{},
+		FieldMarks: []FieldMark{},
+	}
 }
 
 // write brings everything that waits to the disk. The mutex is held only to take it: a disk that is slow must not keep
@@ -495,6 +534,8 @@ func (recorder *Recorder) write() {
 		recorder.writePiece(piece.session, piece.data)
 		if piece.done {
 			recorder.finish(piece.session)
+		} else {
+			recorder.keepNotes(piece.session)
 		}
 	}
 	recorder.saveChanged()
@@ -534,6 +575,29 @@ func (recorder *Recorder) writePiece(session *session, data []byte) {
 		session.recording.Incomplete = true
 		recorder.mutex.Unlock()
 	}
+}
+
+// keepNotes writes the notes of a recording that goes on when they changed, now and then: the marks, modes, alerts and
+// the lowest battery of a recording that a power cut ends are those of a moment before, not of its first second.
+func (recorder *Recorder) keepNotes(session *session) {
+	if session.broken || session.file == nil || recorder.now().Sub(session.notedAt) < notesEvery {
+		return
+	}
+	recorder.mutex.Lock()
+	about := session.recording.clone()
+	seconds := session.since(recorder.now())
+	recorder.mutex.Unlock()
+	about.Seconds, about.Bytes = 0, 0 // They always change, and are found anew after a power cut.
+	data, err := json.Marshal(about)
+	if err != nil || string(data) == session.noted {
+		return
+	}
+	session.notedAt, about.Seconds = recorder.now(), seconds
+	if err = saveFile(recorder.path(about.Id, aboutFile), about); err != nil {
+		log.Printf("The notes on the recording %s cannot be saved: %v", about.Id, err)
+		return
+	}
+	session.noted = string(data)
 }
 
 // finish closes a recording that ended, and forgets one that was only a touch of the button.

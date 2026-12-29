@@ -4,9 +4,10 @@ import { router } from 'expo-router';
 import type { AccessDevice } from '@/api/types';
 import { Button, Empty, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { deviceName, inOrder, loadAccess, moment, short } from '@/lib/access';
+import { loadComputers, onlyHere } from '@/lib/programming';
 import { ago, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
-import { useClient } from '@/store/session';
+import { useClient, useMay } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 
@@ -14,7 +15,14 @@ export default function AccessScreen() {
   const client = useClient();
   const ask = useAsk();
   const { run, busy, error: actionError } = useAction();
-  const { data, error, loading, reload } = useRequest(loadAccess, 'access', 5000);
+  const mayLetIn = useMay('let_in');
+  // Both before anything is shown, so that no computer is under the finger and then gone. The list of new computers may
+  // fail alone: then this page is as it was before there was one.
+  const { data: both, error, loading, reload } = useRequest(async (c) => {
+    const [access, computers] = await Promise.all([loadAccess(c), mayLetIn ? loadComputers(c).catch(() => null) : null]);
+    return { access, computers };
+  }, `access-${mayLetIn}`, 5000);
+  const data = both?.access;
   if (data == null) {
     return (
       <Screen id="access" onRefresh={reload}>
@@ -24,7 +32,8 @@ export default function AccessScreen() {
   }
   const { network } = data;
   const devices = inOrder(network?.devices ?? []);
-  const asking = network?.asking ?? [];
+  const asking = onlyHere(network?.asking ?? [], both?.computers ?? null);
+  const fresh = both?.computers?.waiting?.length ?? 0;
   const stations = network?.stations ?? [];
   const answer = (key: string, letIn: boolean) => run(key, async () => {
     await client.post(`/api/v1/access/asking/${encodeURIComponent(key)}`, { letIn });
@@ -47,6 +56,14 @@ export default function AccessScreen() {
       {actionError !== null && <Notice text={actionError} testID="access.error" />}
       {!data.signInRequired && <Notice tone="warn" title={t.access.openTitle} text={t.access.open} testID="access.open" />}
       {(network?.problems ?? []).map((problem) => <Notice key={problem} tone="warn" text={sentence(problem)} />)}
+      {fresh > 0 && (
+        <List>
+          <Row
+            title={t.computers.title} icon="computer" value={`${fresh} ${fresh === 1 ? t.computers.one : t.computers.many}`} valueTone="warn"
+            testID="access.computers" onPress={() => router.push('/more/programming/computers')}
+          />
+        </List>
+      )}
       {asking.length > 0 && (
         <Section title={t.access.waiting}>
           {asking.map((one) => {

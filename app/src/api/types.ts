@@ -218,6 +218,9 @@ export interface LiveMessages {
   audienceDisplayMode: string;
   allianceStationDisplayMode: string;
   eventStatus: { CycleTime: string; EarlyLateMessage: string };
+  // Only to accounts that may let computers in, and that may read the robot.
+  computers: { waiting: number };
+  robot: Omit<RobotNow, 'console' | 'limits'>;
 }
 
 // Version 1 API.
@@ -432,4 +435,98 @@ export interface FieldControl {
   automations: Automation[] | null;
   checks: { id: string; name: string; ok: boolean; problem?: string; onlyWarn: boolean; ignored: boolean }[] | null;
   notices: { seq: number; time: string; text: string; warning: boolean }[] | null;
+}
+
+// The programming team's robot, as the field's computer reads it. Not there before the Galaxia of 2026-12-29.
+export interface RobotCode { project?: string; version?: string; branch?: string; changed?: boolean; built?: string }
+export interface RobotAlert { level: string; text: string; since?: string; at?: number }
+export interface RobotLimit { id: string; name: string; topic: string; kind: string; value: number; now?: number | null; over: boolean }
+export interface RobotValue {
+  name: string; kind?: string; unit?: string; value?: unknown; age?: number;
+  // In a recording there is no value now, but these.
+  min?: number; max?: number; last?: unknown;
+}
+export interface RobotSeries { name: string; unit?: string; times: number[] | null; values: (number | boolean | null)[] | null }
+export interface RobotMark { at: number; text: string; by?: string }
+export interface Recording {
+  id: string;
+  team: number;
+  started: string;
+  seconds: number;
+  goingOn: boolean;
+  // Recorded because somebody asked for it, also while the robot was disabled.
+  byHand?: boolean;
+  modes: { mode: string; at: number }[] | null;
+  end: string;
+  title: string;
+  note: string;
+  result: '' | 'good' | 'bad';
+  starred: boolean;
+  code: RobotCode | null;
+  batteryStart: number | null;
+  batteryLow: number | null;
+  alerts: RobotAlert[] | null;
+  limits: { name: string; at: number; worst: number; seconds: number }[] | null;
+  marks?: RobotMark[] | null;
+}
+export interface RobotNow {
+  team: number;
+  address: string;
+  connected: boolean;
+  problem: string;
+  // Seconds since the robot last said anything, null if it never did.
+  age?: number | null;
+  enabled: boolean | null;
+  mode: string;
+  eStop: boolean;
+  battery: number | null;
+  batteryAge?: number | null;
+  // Left alone while a match runs.
+  resting?: boolean;
+  code: RobotCode | null;
+  alerts: RobotAlert[] | null;
+  console: { time: string; text: string }[] | null;
+  limits: RobotLimit[] | null;
+  recording: Recording | null;
+  holder?: { name: string; note: string; since: string } | null;
+}
+
+// Computers that want to reach the robot, and those that were let in. Not there before the Galaxia of 2026-12-29.
+export interface WaitingComputer {
+  key: string; name: string; address: string; code: string; wants: string[] | null; text: string; since: string;
+  mayLetIn: boolean; why: string;
+  // Another one that waits has the same name.
+  sameName?: boolean; station?: boolean;
+}
+export interface RobotComputer {
+  key: string; name: string; here: boolean; robot: boolean; address: string; robotAddress: string; list: string;
+  until: string | null; station: boolean; state: string;
+}
+export interface RobotComputers { waiting: WaitingComputer[] | null; computers: RobotComputer[] | null; simulated: boolean }
+
+// The field's devices while no match runs. Not there before the Galaxia of 2026-12-29.
+export interface BenchTrigger { device: string; channel: string; off: boolean; text?: string }
+export interface BenchSensor {
+  device: string; channel: string; deviceName: string; name: string; type: string; unit?: string; safety?: boolean;
+  online: boolean; value: unknown; since: string | null; count: number | null; lastOnSec: number | null;
+}
+export interface BenchOutput {
+  device: string; channel: string; deviceName: string; name: string; type: string; online: boolean; shows: unknown;
+  byHand: boolean; until: string | null; robot: boolean; robotAsks: string | number | boolean | null; problem: string;
+  // Whether somebody said that no motor hangs on it. Until then the field keeps it off. Null where no motor can.
+  nothingMoves?: boolean | null;
+}
+export interface Stopwatch {
+  id: string; name: string; startText: string; stopText: string; longestSec: number; since: string | null; count: number;
+  last: number | null; best: number | null; average: number | null; spread: number | null;
+  runs: { at: string; seconds: number }[] | null; note: string;
+}
+export interface Bench {
+  inMatch: boolean;
+  stop: string;
+  robot: { on: boolean; connected: boolean; address: string; problem: string; refused: { time: string; text: string }[] | null };
+  sensors: BenchSensor[] | null;
+  outputs: BenchOutput[] | null;
+  stopwatches: Stopwatch[] | null;
+  triggers: BenchTrigger[] | null;
 }

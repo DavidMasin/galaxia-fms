@@ -77,3 +77,7 @@ export const setFlag = (name: string) => write(`flag.${name}`, 'yes');
 const fieldUseKey = (fieldId: string) => `use.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
 export const readFieldUse = async (fieldId: string) => readUse(await read(fieldUseKey(fieldId)));
 export const writeFieldUse = (fieldId: string, use: FieldUse) => write(fieldUseKey(fieldId), use || null);
+
+const programmingKey = (fieldId: string) => `programming.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+export const readHasProgramming = async (fieldId: string) => (await read(programmingKey(fieldId))) === 'yes';
+export const writeHasProgramming = (fieldId: string, has: boolean) => write(programmingKey(fieldId), has ? 'yes' : null);

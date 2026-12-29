@@ -12,14 +12,33 @@ type BenchSet struct {
 	// RobotOutputs are the outputs ("device/channel") that the robot's program may switch.
 	RobotOutputs []string
 	Stopwatches  []BenchStopwatch
+	// Trying is what the programmers say they are trying now. Results are put together by it.
+	Trying string
 }
 
-// BenchStopwatch measures the time from one thing to another.
+// What a measurement gives.
+const (
+	BenchTime  = ""      // The time from Start to Stop: a stopwatch.
+	BenchCount = "count" // How often Stop happens within WindowSec after Start.
+	BenchSpeed = "speed" // How fast something goes from Start to Stop, which are DistanceM apart.
+	BenchTest  = "test"  // The time from when Lamp goes on to Stop, Times times.
+)
+
+// BenchStopwatch is a measurement. At first there were only stopwatches.
 type BenchStopwatch struct {
-	Id    string       `json:"id"`
-	Name  string       `json:"name"`
-	Start BenchTrigger `json:"start"`
-	Stop  BenchTrigger `json:"stop"`
+	Id        string       `json:"id"`
+	Name      string       `json:"name"`
+	Kind      string       `json:"kind,omitempty"`
+	Start     BenchTrigger `json:"start"` // Not used by a test.
+	Stop      BenchTrigger `json:"stop"`
+	WindowSec float64      `json:"windowSec,omitempty"`
+	DistanceM float64      `json:"distanceM,omitempty"`
+	// Of a test: the output ("device/channel"), what it shows (as robot code says it), how often, and the pause before
+	// each time, which is a third longer or shorter by chance.
+	Lamp     string  `json:"lamp,omitempty"`
+	Show     string  `json:"show,omitempty"`
+	Times    int     `json:"times,omitempty"`
+	PauseSec float64 `json:"pauseSec,omitempty"`
 	// LongestSec ends a run that nothing stopped, without counting it.
 	LongestSec float64 `json:"longestSec"`
 }

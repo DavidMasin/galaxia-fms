@@ -200,7 +200,7 @@ func (m *Manager) Input(transport, deviceID, channelID string, reading Reading) 
 		return err
 	}
 	now := m.now()
-	m.recordInput(dev, channel, value, reading.Conf, reading.Seq, now, true)
+	m.recordInput(dev, channel, value, reading.Conf, reading.Seq, now, inputNews{publish: true, via: transport, ts: reading.Ts})
 	m.process(dev, channel, value, reading.Conf, now)
 	return nil
 }
@@ -233,7 +233,7 @@ func (m *Manager) Heartbeat(transport, deviceID string, heartbeat Heartbeat) err
 		// A heartbeat repeats the state five times a second; only a change is news.
 		previous := dev.inputs[channelID]
 		changed := previous == nil || previous.Value != value
-		m.recordInput(dev, channel, value, nil, nil, now, changed)
+		m.recordInput(dev, channel, value, nil, nil, now, inputNews{publish: changed, via: transport})
 		m.process(dev, channel, value, nil, now)
 	}
 	return nil
@@ -341,9 +341,16 @@ func channelValue(channel *Channel, value any) (any, error) {
 	return number, nil
 }
 
-// recordInput remembers the last value of a channel and, if publish is set, publishes it.
+// inputNews is what the event about an input says of it besides its value.
+type inputNews struct {
+	publish bool
+	via     string // The transport it came by.
+	ts      *int64 // When the device read it, by the device.
+}
+
+// recordInput remembers the last value of a channel and publishes it if it is news.
 func (m *Manager) recordInput(
-	dev *device, channel *Channel, value any, conf *float64, seq *int64, now time.Time, publish bool,
+	dev *device, channel *Channel, value any, conf *float64, seq *int64, now time.Time, news inputNews,
 ) {
 	since := now
 	if last := dev.inputs[channel.ID]; last != nil && last.Value == value {
@@ -352,8 +359,11 @@ func (m *Manager) recordInput(
 	dev.inputs[channel.ID] = &InputValue{Value: value, Conf: conf, Seq: seq, Time: now, Since: since}
 	m.observeCheck(dev, channel, value)
 	dev.record.LastSeen = now.UTC()
-	if publish {
-		data := map[string]any{"id": dev.record.DeviceId, "channel": channel.ID, "value": value}
+	if news.publish {
+		data := map[string]any{"id": dev.record.DeviceId, "channel": channel.ID, "value": value, "via": news.via}
+		if news.ts != nil {
+			data["ts"] = *news.ts
+		}
 		if conf != nil {
 			data["conf"] = *conf
 		}

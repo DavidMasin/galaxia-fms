@@ -395,5 +395,13 @@ func (client *Client) Publish(name string, kind string) (*Publisher, error) {
 
 // Set sends a new value, stamped with the server's time now.
 func (publisher *Publisher) Set(value any) error {
-	return publisher.client.sendValue(publisher.uid, publisher.client.ServerTimeUs(), publisher.kind, value)
+	return publisher.SetAt(value, time.Now())
+}
+
+// SetAt is Set for something that happened a moment ago, by this computer's clock.
+func (publisher *Publisher) SetAt(value any, at time.Time) error {
+	ago := max(time.Since(at), 0)
+	return publisher.client.sendValue(
+		publisher.uid, publisher.client.ServerTimeUs()-ago.Microseconds(), publisher.kind, value,
+	)
 }

@@ -15,6 +15,7 @@ const (
 	maxLongest     = 3600.0
 	maxStopwatches = 30
 	keptRuns       = 200
+	countSettles   = 500 * time.Millisecond
 )
 
 // Run is one time a stopwatch measured.
@@ -26,54 +27,114 @@ type Run struct {
 type watch struct {
 	def     model.BenchStopwatch
 	running bool
-	started time.Time
+	started moment
+	counted int64 // Of a count that goes on.
 	runs    []Run
-	note    string // Why the last run did not count.
+	note    string              // Why the last run did not count.
+	results []model.BenchResult // Oldest first.
+	recent  []time.Time         // When the last results came, to hold back a flood of them.
+	test    *lampTest
 }
 
-// fire gives every stopwatch one moment. The caller holds mu.
-func (b *Bench) fire(id, channel string, on bool, at time.Time) {
+// measuresSame reports whether a changed measurement still gives what it gave before.
+func measuresSame(a, b model.BenchStopwatch) bool {
+	b.Name, b.LongestSec, b.Times, b.PauseSec = a.Name, a.LongestSec, a.Times, a.PauseSec
+	return a == b
+}
+
+// fire gives every measurement one moment, at which something happened n times. The caller holds mu.
+func (b *Bench) fire(id, channel string, on bool, n int64, when moment) {
 	is := func(trigger model.BenchTrigger) bool {
 		return trigger.Device == id && trigger.Channel == channel && trigger.Off != on
 	}
 	for _, watch := range b.watches {
 		starts, stops := is(watch.def.Start), is(watch.def.Stop)
-		if stops && watch.running {
-			watch.running = false
-			if seconds := at.Sub(watch.started).Seconds(); seconds > watch.def.LongestSec {
-				watch.note = tooLong(watch.def)
-			} else if seconds >= 0 {
-				watch.note = ""
-				// In whole microseconds, which is finer than any sensor of the field.
-				run := Run{At: at, Seconds: math.Round(seconds*1e6) / 1e6}
-				if watch.runs = append(watch.runs, run); len(watch.runs) > keptRuns {
-					watch.runs = slices.Delete(watch.runs, 0, len(watch.runs)-keptRuns)
-				}
-				b.shareRun(watch.def.Id, run)
-				b.ran = append(b.ran, map[string]any{
-					"stopwatch": watch.def.Id, "name": watch.def.Name, "seconds": run.Seconds, "at": run.At,
-				})
+		switch watch.def.Kind {
+		case model.BenchCount:
+			if starts && !watch.running {
+				watch.running, watch.started, watch.counted, watch.note = true, when, 0, ""
 			}
-		}
-		if starts {
-			watch.running, watch.started = true, at
+			if after := when.at.Sub(watch.started.at); stops && watch.running && after >= 0 && after <= window(watch.def) {
+				watch.counted += n
+			}
+		case model.BenchTest:
+			if seconds, exact := between(watch.started, when); stops && watch.running && watch.test != nil && seconds >= 0 {
+				b.answered(watch, seconds, exact, seconds > watch.def.LongestSec, when.at)
+			}
+		default:
+			if stops && watch.running {
+				watch.running = false
+				b.stopped(watch, when)
+			}
+			if starts {
+				watch.running, watch.started = true, when
+			}
 		}
 	}
 }
 
-func (b *Bench) trigger(id, channel string, on bool, at time.Time) {
+// stopped ends a time or a speed.
+func (b *Bench) stopped(watch *watch, when moment) {
+	seconds, exact := between(watch.started, when)
+	if seconds < 0 && -seconds <= exact {
+		seconds = 0 // As far as anybody can tell.
+	}
+	switch {
+	case seconds > watch.def.LongestSec:
+		watch.note = tooLong(watch.def)
+	case seconds < 0:
+	case watch.def.Kind == model.BenchSpeed && seconds <= 2*exact:
+		watch.note = "Too fast to tell: put the two further apart. It took " + spell(seconds) + " s, and the field sees " +
+			"such a time to " + spell(exact) + " s."
+	case watch.def.Kind == model.BenchSpeed:
+		watch.note = ""
+		speed := watch.def.DistanceM / seconds
+		b.result(watch, speed, speed*exact/seconds, false, when.at)
+	default:
+		watch.note = ""
+		run := Run{At: when.at, Seconds: seconds}
+		if watch.runs = append(watch.runs, run); len(watch.runs) > keptRuns {
+			watch.runs = slices.Delete(watch.runs, 0, len(watch.runs)-keptRuns)
+		}
+		b.shareRun(watch.def.Id, run)
+		if b.result(watch, seconds, exact, false, when.at) {
+			b.ran = append(b.ran, map[string]any{
+				"stopwatch": watch.def.Id, "name": watch.def.Name, "seconds": run.Seconds, "at": run.At,
+			})
+		}
+	}
+}
+
+func window(def model.BenchStopwatch) time.Duration {
+	return time.Duration(def.WindowSec * float64(time.Second))
+}
+
+func (b *Bench) trigger(id, channel string, when moment) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.fire(id, channel, on, at)
+	b.fire(id, channel, true, 1, when)
 }
 
 func tooLong(def model.BenchStopwatch) string {
 	return fmt.Sprintf("A run took longer than %g seconds and was left out.", def.LongestSec)
 }
 
-func (watch *watch) expire(now time.Time) {
+// expire ends a count whose time is over, and a run that nothing stopped.
+func (b *Bench) expire(watch *watch, now time.Time) {
+	if !watch.running || watch.test != nil {
+		return
+	}
+	passed := now.Sub(watch.started.at)
+	if watch.def.Kind == model.BenchCount {
+		// What happened in time may arrive a little later.
+		if passed > window(watch.def)+countSettles {
+			watch.running = false
+			b.result(watch, float64(watch.counted), 0, false, watch.started.at.Add(window(watch.def)))
+		}
+		return
+	}
 	// A little later than the limit, so that a stop on its way is not taken for a missing one.
-	if watch.running && now.Sub(watch.started).Seconds() > watch.def.LongestSec+1 {
+	if passed.Seconds() > watch.def.LongestSec+1 {
 		watch.running, watch.note = false, tooLong(watch.def)
 	}
 }
@@ -97,7 +158,7 @@ type StopwatchStatus struct {
 func (watch *watch) status() StopwatchStatus {
 	status := StopwatchStatus{BenchStopwatch: watch.def, Count: len(watch.runs), Runs: []Run{}, Note: watch.note}
 	if watch.running {
-		since := watch.started
+		since := watch.started.at
 		status.Since = &since
 	}
 	if len(watch.runs) == 0 {
@@ -134,15 +195,18 @@ func (b *Bench) SaveStopwatch(def model.BenchStopwatch) (string, error) {
 	if math.IsNaN(def.LongestSec) || def.LongestSec < 0.1 || def.LongestSec > maxLongest {
 		return "", fmt.Errorf("the longest run is 0.1 to %g seconds", maxLongest)
 	}
-	for _, trigger := range []*model.BenchTrigger{&def.Start, &def.Stop} {
-		if err := b.checkTrigger(trigger); err != nil {
-			return "", err
-		}
+	if err := b.checkKind(&def); err != nil {
+		return "", err
 	}
 	err := b.change(func(set *model.BenchSet) error {
 		if def.Id != "" {
 			for i := range set.Stopwatches {
 				if set.Stopwatches[i].Id == def.Id {
+					if !measuresSame(set.Stopwatches[i], def) {
+						if err := b.db.DeleteBenchResults(b.devices.Profile(), def.Id); err != nil {
+							return err
+						}
+					}
 					set.Stopwatches[i] = def
 					return nil
 				}
@@ -150,7 +214,7 @@ func (b *Bench) SaveStopwatch(def model.BenchStopwatch) (string, error) {
 			return fmt.Errorf("there is no stopwatch %q", def.Id)
 		}
 		if len(set.Stopwatches) >= maxStopwatches {
-			return fmt.Errorf("there are %d stopwatches already: remove one first", maxStopwatches)
+			return fmt.Errorf("there are %d measurements already: remove one first", maxStopwatches)
 		}
 		def.Id = freeID(def.Name, set.Stopwatches)
 		set.Stopwatches = append(set.Stopwatches, def)
@@ -208,7 +272,7 @@ func (b *Bench) checkTrigger(trigger *model.BenchTrigger) error {
 	case device.TypeCounter:
 		trigger.Off = false
 	default:
-		return fmt.Errorf("%s gives a value, and a stopwatch needs an input that turns on or counts", channel.DisplayName())
+		return fmt.Errorf("%s gives a value, and a measurement needs an input that turns on or counts", channel.DisplayName())
 	}
 	return nil
 }
@@ -240,22 +304,6 @@ func (b *Bench) DeleteStopwatch(id string) error {
 		if len(set.Stopwatches) == before {
 			return fmt.Errorf("there is no stopwatch %q", id)
 		}
-		return nil
+		return b.db.DeleteBenchResults(b.devices.Profile(), id)
 	})
-}
-
-// ClearRuns forgets the runs of a stopwatch, or only its last one, such as a run somebody walked through.
-func (b *Bench) ClearRuns(id string, onlyLast bool) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	watch := b.watches[id]
-	switch {
-	case watch == nil:
-		return fmt.Errorf("there is no stopwatch %q", id)
-	case !onlyLast:
-		watch.runs, watch.running, watch.note = nil, false, ""
-	case len(watch.runs) > 0:
-		watch.runs = watch.runs[:len(watch.runs)-1]
-	}
-	return nil
 }

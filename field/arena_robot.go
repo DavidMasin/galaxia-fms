@@ -6,12 +6,14 @@ package field
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/robotdata"
 	"github.com/DavidMasin/galaxia-fms/websocket"
 	"log"
 	"path/filepath"
+	"time"
 )
 
 // robotFolder is where the recordings of the robot go, beside the database file.
@@ -64,7 +66,7 @@ func (arena *Arena) findRobotTeam(database *model.Database) {
 // noteFieldForRobot puts what the field's devices see and do on the time line of the robot's recording, and tells it
 // which practice run it belongs to.
 func (arena *Arena) noteFieldForRobot() {
-	events := arena.Bus.Subscribe([]string{"device.input", "device.output", "bench.run", "practice"}, 256)
+	events := arena.Bus.Subscribe([]string{"device.input", "device.output", "bench.run", "bench.result", "practice"}, 256)
 	numbers := map[string]bool{} // Outputs that are switched by a number; the others by words.
 	for event := range events.C {
 		data, _ := event.Data.(map[string]any)
@@ -78,7 +80,12 @@ func (arena *Arena) noteFieldForRobot() {
 			continue
 		case "bench.run": // A stopwatch between two of the field's sensors.
 			if name, _ := data["name"].(string); name != "" {
-				arena.Robot.Field("stopwatch/"+name, data["seconds"])
+				arena.fieldForRobot("stopwatch/"+name, data["seconds"], momentIn(data, event.Time))
+			}
+			continue
+		case "bench.result": // Any measurement.
+			if name, _ := data["name"].(string); name != "" && data["missed"] != true {
+				arena.fieldForRobot("measurement/"+name, data["value"], momentIn(data, event.Time))
 			}
 			continue
 		}
@@ -104,6 +111,18 @@ func (arena *Arena) noteFieldForRobot() {
 				value = "off"
 			}
 		}
-		arena.Robot.Field(name, value)
+		at := event.Time
+		if event.Type == "device.input" {
+			at, _ = bench.MomentOf(event)
+		}
+		arena.fieldForRobot(name, value, at)
 	}
+}
+
+// momentIn is when a measurement ended.
+func momentIn(data map[string]any, otherwise time.Time) time.Time {
+	if at, ok := data["at"].(time.Time); ok {
+		return at
+	}
+	return otherwise
 }

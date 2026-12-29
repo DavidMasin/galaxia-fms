@@ -44,6 +44,7 @@ type Database struct {
 	auditEntryTable      *table[AuditEntry]
 	automationSetTable   *table[AutomationSet]
 	awardTable           *table[Award]
+	benchResultTable     *table[BenchResult]
 	benchSetTable        *table[BenchSet]
 	bindingSetTable      *table[BindingSet]
 	deviceTable          *table[Device]
@@ -104,6 +105,9 @@ func OpenDatabase(filename string) (*Database, error) {
 		return nil, err
 	}
 	if database.awardTable, err = newTable[Award](&database); err != nil {
+		return nil, err
+	}
+	if database.benchResultTable, err = newTable[BenchResult](&database); err != nil {
 		return nil, err
 	}
 	if database.benchSetTable, err = newTable[BenchSet](&database); err != nil {

@@ -173,12 +173,17 @@ input[type=range] { flex: 1; padding: 0; border: 0; background: none; accent-col
 .past #ago { color: var(--amber); font-weight: 600; }
 
 #recordings { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 14px; padding: 10px; }
-#recordings .shelf { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-#recordings .room { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+#recordings .shelf { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
+#recordings .room { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; max-height: 45vh; overflow: auto; }
+#recordings .room > p, #recordings .room > .answers, #recordings .room > details { grid-column: 1 / -1; margin: 0; }
+#recordings .room .problem { color: var(--red); font-weight: 600; }
+#recordings .room .answers { display: flex; gap: 8px; }
+#recordings .room details p { margin: 6px 0 0; font-size: 0.85em; }
 dialog label.tick { display: flex; align-items: start; gap: 10px; } dialog label.tick input { width: auto; margin-top: 4px; }
 #recordings .list { overflow: auto; display: grid; align-content: start; gap: 6px; }
 #recordings .list button { text-align: left; display: grid; white-space: normal; background: var(--panel); font-weight: 400; }
 #recordings .list b { overflow-wrap: anywhere; }
+#recordings .list button.short { padding-block: 2px; font-size: .85em; }
 #recordings .list button[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); }
 #recordings small { color: var(--muted); font-size: 13px; }
 .player { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; }

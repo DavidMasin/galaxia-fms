@@ -124,10 +124,10 @@ func receive(ctx context.Context, arguments []string) error {
 	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
 		"FMS's computer)")
 	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
-	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all. "+
+	keepGb := flags.Int64("keep-gb", 100, "delete the oldest recordings above this many GB; 0 keeps all. "+
 		"What is chosen on the cameras page wins")
-	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, and practice by the field "+
-		"app's timer")
+	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, practice by the field "+
+		"app's timer, and every enable of the robot unless that was turned off on the cameras page")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
@@ -161,6 +161,9 @@ func receive(ctx context.Context, arguments []string) error {
 	if receiver.Recorder, err = camera.NewRecorder(*recordings, *keepGb<<30); err != nil {
 		return err
 	}
+	if !*recordMatches {
+		receiver.Recorder.OnlyWhenAsked()
+	}
 	if *fms != "" {
 		receiver.Fms, err = camera.NewFmsFollower(*fms, *fmsToken, receiver, receiver.Recorder, *recordMatches)
 		if err != nil {
@@ -168,6 +171,7 @@ func receive(ctx context.Context, arguments []string) error {
 		}
 		go receiver.Fms.Run(ctx)
 		go camera.NewEnableFollower(receiver.Fms, receiver.Recorder).Run(ctx)
+		go camera.NewMissedEnables(receiver.Fms, receiver.Recorder).Run(ctx)
 		if *recordMatches {
 			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
 			if err != nil {

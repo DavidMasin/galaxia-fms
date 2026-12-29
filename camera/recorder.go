@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -31,12 +32,15 @@ const (
 	maxMarks         = 1000
 	// Below this the disk is too full to record: the computer needs the rest for itself.
 	leastFree = 5 << 30
+	// One without a film is written down this often, so that after a crash it is known how long it went on.
+	saveWithoutFilm = 10 * time.Second
 	// A camera goes on in a new file after this much, so that finishing one always fits in what is left of the disk.
 	largestVideo = 4 << 30
 	// And below this it is time to say so: there is room for some 20 matches.
 	littleFree = 10 << 30
 	// How often the size of the folder and the free space are looked at.
 	checkDiskEvery = 10 * time.Second
+	lookAgain      = 20
 	recordingFile  = "recording.json"
 	unfinished     = ".part"
 	diskFull       = "Not recording: the disk has less than 5 GB free"
@@ -101,10 +105,17 @@ type Recording struct {
 	RobotData bool         `json:"robot_data"`
 	Robots    []string     `json:"robots,omitempty"` // The FMS's recordings of the robot whose values these are.
 	Run       *RecordedRun `json:"run,omitempty"`
-	Kept      bool         `json:"kept"`             // Somebody marked it: it is never deleted by itself.
-	Asked     bool         `json:"asked,omitempty"`  // The FMS knows no more about it.
-	DogLog    *DogLogState `json:"doglog,omitempty"` // Nil for one that was never to go there; see doglog.go. Never changed, only replaced.
-	discard   bool         // Not worth keeping when it ends.
+	Kept      bool         `json:"kept"`            // Somebody marked it: it is never deleted by itself.
+	Asked     bool         `json:"asked,omitempty"` // The FMS knows no more about it.
+	// An enable that lasts longer than one film goes on in the next: Follows and GoesOnIn are their ids, and Part counts
+	// them from 2.
+	Follows  string       `json:"follows,omitempty"`
+	GoesOnIn string       `json:"goes_on_in,omitempty"`
+	Part     int          `json:"part,omitempty"`
+	CutOff   bool         `json:"cut_off,omitempty"` // The program ended in the middle of it.
+	DogLog   *DogLogState `json:"doglog,omitempty"`  // Nil for one that was never to go there; see doglog.go. Never changed, only replaced.
+	Afterwards
+	discard bool // Not worth keeping when it ends.
 }
 
 // automatic recordings are those that nobody asked for, and that are deleted by themselves unless somebody marked them.
@@ -178,6 +189,7 @@ type session struct {
 	folder  string
 	stopAt  time.Time // Zero: when somebody says so.
 	changed bool      // The marks or scores, since they were written to the disk.
+	saved   time.Time // When one without a film was written to the disk the last time.
 }
 
 // Recorder saves the cameras' live video, as it comes, in a folder for each recording:
@@ -213,7 +225,16 @@ type Recorder struct {
 	freeBytes      uint64
 	problem        string
 	enablesProblem string
+	enablesWaits   string
+	enablesAsk     string // See choices.go.
+	touches        touchCount
+	missed         []MissedEnable
 	valuesProblem  string
+	unmeasured     map[*Recording]bool // Written to since checkDisk saw how large they are.
+	finished       map[string]bool     // Since the program started.
+	onFinished     []listener[Recording]
+	onChanged      []listener[Recording]
+	onDeleted      []listener[deletion]
 	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
 	clockAhead  *float64
 	clockWithin time.Duration // How far off that can be, and
@@ -224,13 +245,18 @@ type Recorder struct {
 	finishing sync.WaitGroup
 	library   library
 	dogLog    *DogLog
+
+	checking sync.Mutex // Held while checkDisk works; it guards what follows.
+	sizes    map[*Recording]int64
+	nextLook int // Where in the list the look again at what did not change goes on.
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
 func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	recorder := &Recorder{
 		folder: folder, keepBytes: keepBytes, now: time.Now, freeSpace: freeSpace, tapes: map[string]*tape{},
-		disk: newDiskQueue(), largest: largestVideo,
+		disk: newDiskQueue(), largest: largestVideo, unmeasured: map[*Recording]bool{}, finished: map[string]bool{},
+		sizes: map[*Recording]int64{},
 	}
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return nil, err
@@ -267,6 +293,14 @@ func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 // rescue finishes a recording that the program did not get to the end of.
 func (recorder *Recorder) rescue(recording *Recording) {
 	log.Printf("Finishing the recording %q, which was cut off", recording.Id)
+	recording.CutOff = recording.Kind != KindClip
+	if len(recording.Cameras) == 0 && recording.Seconds == 0 {
+		// With no film to say how long it was, it went on until it was written down the last time; see tick.
+		recording.Seconds = saveWithoutFilm.Seconds()
+		if info, err := os.Stat(filepath.Join(recorder.folder, recording.Id, recordingFile)); err == nil {
+			recording.Seconds = max(recording.Seconds, info.ModTime().Sub(recording.Started).Seconds())
+		}
+	}
 	var files []*writing
 	for _, camera := range recording.Cameras {
 		if camera.File != "" {
@@ -466,8 +500,8 @@ func (recorder *Recorder) fail(problem string) {
 
 var notInFileName = regexp.MustCompile(`[^\p{L}\p{N} _-]+`)
 
-// start begins a recording. The caller holds the mutex.
-func (recorder *Recorder) start(kind, name string) (*session, error) {
+// start begins a recording of something that began at a moment, now or a while ago. The caller holds the mutex.
+func (recorder *Recorder) start(kind, name string, started time.Time) (*session, error) {
 	if recorder.disk.stuck() {
 		return nil, errors.New(diskStuck)
 	}
@@ -483,38 +517,72 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 		name = "Recording"
 	}
 	safe := strings.TrimSpace(notInFileName.ReplaceAllString(name, "-"))
-	id := now.Format("2006-01-02 15-04-05 ") + safe
+	id := started.Format("2006-01-02 15-04-05 ") + safe
 	folder := filepath.Join(recorder.folder, id)
-	if err := os.Mkdir(folder, 0o755); err != nil {
+	err := os.Mkdir(folder, 0o755)
+	for i := 2; errors.Is(err, os.ErrExist) && i < 100; i++ {
+		// Another one of this name in the same second, or in the hour that a clock set back has twice.
+		folder = filepath.Join(recorder.folder, fmt.Sprintf("%s %d", id, i))
+		err = os.Mkdir(folder, 0o755)
+	}
+	id = filepath.Base(folder)
+	if err != nil {
 		if !errors.Is(err, os.ErrExist) {
 			recorder.fail("Could not record: " + plainDisk(err))
 		}
 		return nil, err
 	}
 	session := &session{
-		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true, ClockAhead: recorder.clockAhead,
+		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: started, GoingOn: true, ClockAhead: recorder.clockAhead,
 			ClockWithinMs: recorder.clockWithinMs(),
 			Alliances:     []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
 		files: map[string]*writing{}, folder: folder, stopAt: now.Add(longestRecording),
 	}
 	recorder.problem = ""
 	recorder.sessions = append(recorder.sessions, session)
-	recorder.list = append(recorder.list, session.Recording)
+	at := len(recorder.list)
+	for at > 0 && started.Before(recorder.list[at-1].Started) && recorder.list[at-1].Kind != KindClip {
+		at--
+	}
+	recorder.list = slices.Insert(recorder.list, at, session.Recording)
 	return session, nil
 }
 
 // startNow begins a recording with all the cameras there are.
 func (recorder *Recorder) startNow(kind, name string) (*session, error) {
-	session, err := recorder.start(kind, name)
+	return recorder.startFrom(kind, name, recorder.now())
+}
+
+// startFrom begins one of something that began a while ago, as far as the cameras' last seconds go back.
+func (recorder *Recorder) startFrom(kind, name string, started time.Time) (*session, error) {
+	session, err := recorder.start(kind, name, started)
 	if err != nil {
 		return nil, err
 	}
+	since := started.Add(-recordBefore)
+	// So much at once must not look like a disk that is too slow.
+	for left := recorder.now().Sub(since); left > 2*recordBefore && recorder.taped(since) > mostWaiting/2; left /= 2 {
+		since = since.Add(left / 2)
+	}
 	for _, name := range recorder.cameraNames() {
-		recorder.begin(session, recorder.tapes[name], session.Started.Add(-recordBefore))
+		recorder.begin(session, recorder.tapes[name], since)
 	}
 	recorder.save(session.Recording)
 	log.Printf("Recording %q with %d cameras", session.Match, len(session.Cameras))
 	return session, nil
+}
+
+// taped is how many bytes the cameras have sent since a moment.
+func (recorder *Recorder) taped(since time.Time) (bytes int) {
+	for _, tape := range recorder.tapes {
+		for _, piece := range slices.Backward(tape.pieces) {
+			if piece.at.Before(since) {
+				break
+			}
+			bytes += len(piece.data)
+		}
+	}
+	return bytes
 }
 
 func (recorder *Recorder) cameraNames() []string {
@@ -592,6 +660,9 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 	recorder.save(recording)
 	recorder.mutex.Unlock()
 	recorder.disk.flush()
+	recorder.mutex.Lock()
+	recorder.tellFinished(recording)
+	recorder.mutex.Unlock()
 	recorder.checkDisk()
 	log.Printf("Saved the recording %q", recording.Id)
 }
@@ -603,9 +674,11 @@ func (recorder *Recorder) save(recording *Recording) {
 		recorder.fail("Could not write about the recording: " + err.Error())
 		return
 	}
+	recorder.unmeasured[recording] = true
 	path := filepath.Join(recorder.folder, recording.Id, recordingFile)
 	recorder.disk.add(func() {
-		if err := replaceFile(path, data); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// Through to the disk: a film without this is lost to everybody after a power cut.
+		if err := keepFile(path, data); err != nil && !errors.Is(err, os.ErrNotExist) {
 			recorder.mutex.Lock()
 			recorder.fail("Could not write about the recording: " + plainDisk(err))
 			recorder.mutex.Unlock()
@@ -616,19 +689,48 @@ func (recorder *Recorder) save(recording *Recording) {
 // checkDisk deletes the oldest matches when the folder holds more than it should, and notes how full the disk is. The
 // caller does not hold the mutex, as the disk can take its time.
 func (recorder *Recorder) checkDisk() {
+	recorder.checking.Lock()
+	defer recorder.checking.Unlock()
 	recorder.mutex.Lock()
 	known := slices.Clone(recorder.list)
-	recorder.mutex.Unlock()
-	sizes, gone := map[*Recording]int64{}, map[*Recording]bool{}
+	var look []*Recording
 	for _, recording := range known {
-		entries, err := os.ReadDir(filepath.Join(recorder.folder, recording.Id))
-		gone[recording] = errors.Is(err, os.ErrNotExist) // Somebody deleted it.
-		for _, entry := range entries {
-			if info, err := entry.Info(); err == nil {
-				sizes[recording] += info.Size()
-			}
+		if _, measured := recorder.sizes[recording]; !measured || recording.GoingOn || recorder.unmeasured[recording] {
+			look = append(look, recording)
 		}
 	}
+	clear(recorder.unmeasured)
+	recorder.mutex.Unlock()
+	// Of the others only a few each time: there can be thousands, and the disk has films to write.
+	for range min(lookAgain, len(known)) {
+		recorder.nextLook = (recorder.nextLook + 1) % len(known)
+		look = append(look, known[recorder.nextLook])
+	}
+	there, gone := map[string]bool{}, map[*Recording]bool{}
+	folders, err := os.ReadDir(recorder.folder)
+	for _, folder := range folders {
+		there[folder.Name()] = true
+	}
+	for _, recording := range known {
+		gone[recording] = err == nil && !there[recording.Id] // Somebody deleted it.
+	}
+	for _, recording := range look {
+		size := int64(0)
+		_ = filepath.WalkDir(filepath.Join(recorder.folder, recording.Id), func(_ string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() {
+				if info, err := entry.Info(); err == nil {
+					size += info.Size()
+				}
+			}
+			return nil
+		})
+		recorder.sizes[recording] = size
+	}
+	sizes := map[*Recording]int64{}
+	for _, recording := range known {
+		sizes[recording] = recorder.sizes[recording]
+	}
+	recorder.sizes = sizes // Without those that are not in the list any more.
 	free, freeErr := recorder.freeSpace(recorder.folder)
 	now := recorder.now()
 
@@ -638,6 +740,11 @@ func (recorder *Recorder) checkDisk() {
 	for _, size := range sizes {
 		recorder.usedBytes += size
 	}
+	if freeErr != nil {
+		log.Printf("Could not tell how full the disk is: %v", freeErr)
+		free = leastFree
+	}
+	recorder.freeBytes = free
 	old := recorder.tooOld(now, sizes)
 	recorder.list = slices.DeleteFunc(recorder.list, func(recording *Recording) bool {
 		return slices.Contains(old, recording)
@@ -651,11 +758,6 @@ func (recorder *Recorder) checkDisk() {
 			recorder.keptBytes += sizes[recording]
 		}
 	}
-	if freeErr != nil {
-		log.Printf("Could not tell how full the disk is: %v", freeErr)
-		free = leastFree
-	}
-	recorder.freeBytes = free
 	if free < leastFree {
 		recorder.fail(diskFull)
 	} else if recorder.problem == diskFull {
@@ -672,11 +774,29 @@ func (recorder *Recorder) checkDisk() {
 			continue
 		}
 		log.Printf("Deleted the recording %q to make room", recording.Id)
+		recorder.mutex.Lock()
+		recorder.tellDeleted(recording, false)
+		recorder.mutex.Unlock()
 	}
 }
 
 func (recorder *Recorder) forget(recording *Recording) {
 	recorder.list = slices.DeleteFunc(recorder.list, func(other *Recording) bool { return other == recording })
+}
+
+// besideFilms are the names of the files that this program keeps in a recording's folder beside the films, and deletes
+// with it. What somebody else put there stays.
+var besideFilms = []string{robotLogFile, robotValuesFile, autoFileName}
+
+// keepsBeside adds names to them, for a part of the program with files of its own: from an init function, with patterns as
+// path.Match has them, such as "preview-*.jpg", or "notes/*.json" for files in one folder more.
+func keepsBeside(patterns ...string) {
+	for _, pattern := range patterns {
+		if _, err := path.Match(pattern, ""); err != nil || strings.Count(pattern, "/") > 1 || pattern == "*" {
+			panic("not a name of files beside a film: " + pattern)
+		}
+	}
+	besideFilms = append(besideFilms, patterns...)
 }
 
 // removeFiles deletes the files a recording is made of, and its folder when nothing else is in there.
@@ -688,13 +808,24 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		base := filepath.Join(folder, camera.base)
 		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
 	}
-	for _, name := range []string{robotLogFile, robotValuesFile, autoFileName, recordingFile} {
-		paths = append(paths, filepath.Join(folder, name))
+	var folders []string
+	for _, pattern := range besideFilms {
+		found, _ := fs.Glob(os.DirFS(folder), pattern)
+		for _, name := range found {
+			paths = append(paths, filepath.Join(folder, filepath.FromSlash(name)))
+			if inside, _, ok := strings.Cut(name, "/"); ok && !slices.Contains(folders, inside) {
+				folders = append(folders, inside)
+			}
+		}
 	}
+	paths = append(paths, filepath.Join(folder, recordingFile))
 	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+	}
+	for _, inside := range folders {
+		_ = os.Remove(filepath.Join(folder, inside))
 	}
 	_ = os.Remove(folder)
 	return nil
@@ -738,8 +869,8 @@ func (recorder *Recorder) tick(now time.Time) {
 				recorder.begin(session, tape, now.Add(-1500*time.Millisecond))
 			}
 		}
-		if session.changed {
-			session.changed = false
+		if session.changed || len(session.Cameras) == 0 && now.Sub(session.saved) > saveWithoutFilm {
+			session.changed, session.saved = false, now
 			recorder.save(session.Recording)
 		}
 	}
@@ -808,7 +939,7 @@ func (recorder *Recorder) Clip(length time.Duration, name string) (Recording, er
 	if name == "" {
 		name = "Clip"
 	}
-	clip, err := recorder.start(KindClip, name)
+	clip, err := recorder.start(KindClip, name, recorder.now())
 	if err != nil {
 		return Recording{}, err
 	}
@@ -852,6 +983,7 @@ func (recorder *Recorder) Delete(id string) error {
 		return err
 	}
 	recorder.forget(recording)
+	recorder.tellDeleted(recording, true)
 	return nil
 }
 
@@ -878,9 +1010,18 @@ type RecordingList struct {
 	// nothing says how much that takes.
 	RoomSeconds *float64 `json:"room_seconds"`
 	Choices     Choices  `json:"choices"`
-	// EnablesProblem is why robots that are enabled are not recorded, though somebody chose that.
+	// EnablesProblem is why robots that are enabled are not recorded, though they should be. EnablesWaits is why nothing
+	// can begin now though nothing is broken, as when there is no robot.
 	EnablesProblem string `json:"enables_problem"`
-	ValuesProblem  string `json:"values_problem"` // Why the robot's values do not come beside the films.
+	EnablesWaits   string `json:"enables_waits"`
+	// EnablesAsk is what the page has to tell once: "new_on", "old_off", "unreadable", or nothing. See choices.go.
+	EnablesAsk string `json:"enables_ask"`
+	Touches    int    `json:"touches"` // Enables of today that were too short for a film.
+	// Missed are enables that are on no film, as far as anybody can tell afterwards, and why. The newest first.
+	Missed        []MissedEnable `json:"missed"`
+	Evenings      *Evenings      `json:"evenings"`
+	Total         int            `json:"total"`          // Of the recordings, also of those left out of an answer.
+	ValuesProblem string         `json:"values_problem"` // Why the robot's values do not come beside the films.
 	// DogLog is what goes to DogLog Studio, on a computer whose program can do that.
 	DogLog *DogLogSummary `json:"doglog,omitempty"`
 }
@@ -894,6 +1035,9 @@ func (recorder *Recorder) List() RecordingList {
 		Problem: recorder.problem, UsedBytes: recorder.usedBytes, KeepBytes: recorder.keepBytes,
 		FreeBytes: recorder.freeBytes, KeptBytes: recorder.keptBytes, RoomSeconds: recorder.room(),
 		Choices: recorder.choices, EnablesProblem: recorder.enablesProblem, ValuesProblem: recorder.valuesProblem,
+		EnablesWaits: recorder.enablesWaits, EnablesAsk: recorder.enablesAsk, Touches: recorder.touches.on(recorder.now()),
+		Missed: append([]MissedEnable{}, recorder.missed...), Evenings: recorder.evenings(recorder.now()),
+		Total: len(recorder.list),
 	}
 	if recorder.disk.stuck() {
 		result.Problem = diskStuck

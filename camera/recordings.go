@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -27,7 +28,12 @@ func (writer patientWriter) Write(data []byte) (int, error) {
 // ServeHTTP answers what is under /recordings, for pages on this computer. The receiver has checked that.
 func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/recordings.json" {
-		answerJson(w, http.StatusOK, recorder.List())
+		list := recorder.List()
+		// A page that asks every second does not need thousands of them each time.
+		if newest, err := strconv.Atoi(r.URL.Query().Get("newest")); err == nil && newest >= 0 {
+			list.Recordings = list.Recordings[:min(len(list.Recordings), newest)]
+		}
+		answerJson(w, http.StatusOK, list)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, repair.Path) {

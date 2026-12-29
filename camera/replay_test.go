@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,6 +22,7 @@ type pretendRobot struct {
 	status     int // Not 0: every answer is this refusal.
 	enabled    *bool
 	mode       string
+	more       map[string]any   // Else that it answers about the robot now.
 	recordings []map[string]any // The newest first.
 	flood      string           // A value that changes too often for one answer.
 	asked      []string
@@ -35,7 +37,9 @@ func (robot *pretendRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case robot.status != 0:
 		w.WriteHeader(robot.status)
 	case r.URL.Path == "/api/v1/robot":
-		answerJson(w, 200, map[string]any{"enabled": robot.enabled, "mode": robot.mode, "pins": []string{"/Arm/Angle"}})
+		answer := map[string]any{"enabled": robot.enabled, "mode": robot.mode, "pins": []string{"/Arm/Angle"}}
+		maps.Copy(answer, robot.more)
+		answerJson(w, 200, answer)
 	case isRecording && path == "":
 		answerJson(w, 200, map[string]any{"recordings": robot.recordings})
 	case strings.HasSuffix(path, "/values"):
@@ -271,17 +275,19 @@ func TestEveryEnableIsRecorded(t *testing.T) {
 	camera := plugIn(t, bench.recorder, bench.clock, "pi")
 	camera.send(5)
 	yes, no := true, false
+	_, err := bench.recorder.choose(choicesChange{Enables: &no})
+	require.NoError(t, err)
 	pass := func(enabled *bool, mode string, length time.Duration) {
 		for until := bench.clock.now().Add(length); bench.clock.now().Before(until); {
-			enables.follow(robotState{enabled, mode})
+			enables.follow(robotState{Enabled: enabled, Mode: mode})
 			bench.tick()
 			bench.clock.add(100 * time.Millisecond)
 		}
 	}
 	count := func() int { return len(bench.recorder.List().Recordings) }
 	pass(&yes, "auto", 3*time.Second)
-	assert.Zero(t, count(), "nobody chose it")
-	_, err := bench.recorder.choose(choicesChange{Enables: &yes})
+	assert.Zero(t, count(), "somebody turned it off")
+	_, err = bench.recorder.choose(choicesChange{Enables: &yes})
 	require.NoError(t, err)
 
 	// Autonomous and driving with a short pause are one.
@@ -314,28 +320,47 @@ func TestEveryEnableIsRecorded(t *testing.T) {
 	pass(&no, "", time.Minute)
 	assert.Equal(t, 2, count())
 
-	// Three hours enabled are one film of twenty minutes, and the next enable is filmed again.
-	pass(&yes, "teleop", 3*time.Hour)
-	assert.Equal(t, 3, count())
-	assert.False(t, bench.recorder.Recording())
-	assert.InDelta(t, longestEnable.Seconds(), bench.recorder.List().Recordings[0].Seconds, 1)
-	pass(&no, "", time.Second)
-	pass(&yes, "teleop", 3*time.Second)
-	assert.Equal(t, 4, count())
+	// One and a half hours enabled are five films, each from a little before the end of the one before.
+	pass(&yes, "teleop", 90*time.Minute)
+	pass(&no, "", time.Minute)
+	assert.Equal(t, 7, count())
+	parts := bench.recorder.List().Recordings[:5]
+	assert.Equal(t, "Robot enabled, part 5", parts[0].Match)
+	assert.Equal(t, enableName, parts[4].Match)
+	assert.Empty(t, parts[4].Follows)
+	for i, part := range parts[:4] {
+		assert.Equal(t, parts[i+1].Id, part.Follows)
+		assert.Equal(t, part.Id, parts[i+1].GoesOnIn)
+		assert.False(t, part.Started.After(parts[i+1].ended()))
+		assert.Equal(t, "Driving", part.Marks[0].Text)
+	}
+	assert.Equal(t, 1, bench.recorder.List().Touches)
 
 	// Nobody knows any more: it ends by itself.
+	pass(&yes, "teleop", 3*time.Second)
 	pass(nil, "", recordRobotGone+time.Second)
 	assert.False(t, bench.recorder.Recording())
+	assert.Equal(t, 8, count())
 
-	// A match has its own film, and so has what somebody records by hand.
+	// What somebody records by hand can go on all evening: each enable has its own film beside it.
+	camera.send(5)
+	_, err = bench.recorder.StartByHand("Evening")
+	require.NoError(t, err)
 	pass(&yes, "teleop", 3*time.Second)
-	assert.Equal(t, 5, count())
+	assert.Len(t, bench.recorder.sessions, 2)
+	pass(&no, "", 10*time.Second)
+	require.NoError(t, bench.recorder.StopByHand())
+	assert.Equal(t, 10, count())
+
+	// A match has its own film, and only that.
+	pass(&yes, "teleop", 3*time.Second)
+	assert.Equal(t, 11, count())
 	bench.fms.happen("in_match", "one")
 	bench.follow()
 	pass(&yes, "teleop", 3*time.Second)
 	assert.Len(t, bench.recorder.sessions, 1)
 	assert.Equal(t, KindMatch, bench.recorder.sessions[0].Kind)
-	assert.Equal(t, 6, count())
+	assert.Equal(t, 12, count())
 	bench.recorder.finishing.Wait()
 }
 

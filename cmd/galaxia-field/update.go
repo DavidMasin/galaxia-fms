@@ -69,7 +69,7 @@ func (s *server) newUpdater(installation *update.Installation, version string, p
 			}
 			release()
 		},
-		Quit:   func() { quit(0) },
+		Quit:   func() { s.controller.Close(); quit(0) },
 		Others: s.computers,
 		Forget: s.others.Forget,
 	}

@@ -112,6 +112,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/internet", s.local(s.internetHandler))
 	mux.HandleFunc("GET /api/share", s.local(s.shareGetHandler))
 	mux.HandleFunc("POST /api/share", s.local(s.sharePostHandler))
+	mux.HandleFunc("POST /api/robot-address", s.local(s.robotAddressHandler))
 	mux.HandleFunc("GET /api/robot-access", s.local(s.robotAccessHandler))
 	mux.HandleFunc("POST /api/robot-access", s.local(s.robotAccessHandler))
 	mux.HandleFunc("GET /api/access", s.local(s.accessHandler))
@@ -262,7 +263,7 @@ func (s *server) quitHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	go func() {
 		time.Sleep(200 * time.Millisecond)
-		s.controller.Access.Close()
+		s.controller.Close()
 		quit(0)
 	}()
 }

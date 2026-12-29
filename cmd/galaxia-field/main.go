@@ -138,7 +138,7 @@ func main() {
 			<-window.Done()
 			log.Printf("The window was closed; closing")
 			controller.SaveHealth()
-			controller.Access.Close()
+			controller.Close()
 			quit(0)
 		}()
 	}

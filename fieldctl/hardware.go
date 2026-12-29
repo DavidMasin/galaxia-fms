@@ -80,6 +80,10 @@ type Hardware interface {
 	SetExtraAddress(ctx context.Context, adapter, ip string, on bool) error
 	SetAccessFirewall(ctx context.Context, on bool) error
 	Forwarding() bool
+	// This computer's own address on the robot's network (robotaddress.go).
+	TakeRobotAddress(adapter, ip string) error
+	DropRobotAddress(ctx context.Context, adapter, ip string) error
+	RobotAddressLost(adapter, ip string) bool
 }
 
 // RadioApi is the part of the radio's API a mode change uses.

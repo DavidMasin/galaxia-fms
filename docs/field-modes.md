@@ -144,24 +144,26 @@ off is refused while a match runs or when Galaxia does not say whether one does.
 On the Field tab, **press and hold** the mode's button for a second (or do it from the driver station app). The
 hold is there because a change flashes the radio. The app then runs these steps and shows each one live:
 
-1. **This computer's address.** Set with `netsh`, which needs an administrator: the app asks Windows for that when
+1. **Leave the robot's network** (FMS modes). Takes off the address that [Reach the robot](#reach-the-robot) gave this
+   computer, or that somebody typed. If Windows keeps it, the change stops here, before anything else is touched.
+2. **This computer's address.** Set with `netsh`, which needs an administrator: the app asks Windows for that when
    it starts. Skipped when the address is already right.
-2. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
+3. **Switch VLANs.** With the ProCurve driver the app logs into the switch (Telnet, or SSH) and sends the
    commands below, then `write memory`. With the manual driver it shows the VLAN table and waits for **Done**.
    Ports the field does not use are left alone where somebody put them in a VLAN of their own; see
    [below](#ports-that-are-not-the-fields).
-3. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
+4. **Radio firmware.** The app finds the radio at either mode's address and asks its API what it runs. If it is
    not this mode's firmware, it uploads the firmware file to the radio's `/firmware` endpoint (the
    [frc-radio-api](https://github.com/patfair/frc-radio-api) that runs on Vivid-Hosting radios), then waits for
    the radio to come back on the other side, up to six minutes. **Do not unplug the radio while this runs.**
-4. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
+5. **Radio as an access point** (normal mode). Sends `{"mode":"TEAM_ACCESS_POINT","teamNumber":...}` to the
    radio's `/configuration`, so the robot's radio links to it.
-5. **Start Galaxia FMS** (FMS mode).
-6. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
+6. **Start Galaxia FMS** (FMS mode).
+7. **Galaxia's field network** (FMS modes). Galaxia is set to configure the access point for every match (it routes
    and gives out the teams' addresses) and to leave the switch alone: "Configure the Layer 3 switch" sends Cisco
    commands, which a ProCurve refuses. See [field-network.md](field-network.md#a-layer-2-switch-the-access-point-routes).
-7. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
-8. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
+8. **Who enables robots** (FMS modes): the FMS, or the driver stations themselves.
+9. **Check everything.** The radio answers in the new mode, the FMS answers, and driver station control is right.
 
 ### Ports that are not the field's
 
@@ -670,6 +672,26 @@ delete. The app makes both accounts (hidden from the sign-in screen, passwords m
 **New passwords** replaces them) and gives them the folder. A device let in to read could write only if it were given
 the write account's password. **Stop sharing** takes the share and the firewall rule away and turns the accounts
 off; the folder and its files stay. It needs the field app running as administrator.
+
+### Reach the robot
+
+In normal mode the robot is at `10.TE.AM.2`, and Galaxia's Robot page, its recordings and the Programming page read it from
+this computer. For that this computer needs an address there too. Press **Reach the robot**, on the Field tab under **This
+computer** or at the top of the Network tab. It says whether the robot answers. **Leave the robot's network** takes the
+address off.
+
+- The address is `10.TE.AM.250`, or 251 to 253 when another computer has it. Do not give those to anything by hand.
+- It works in normal mode, with the team number on the Radio tab, and not while a match runs in Galaxia. In FMS mode the team's
+  network is behind the field radio, and with this address the computer would look for the team's driver station in the wrong place.
+- So it goes by itself: as the first step of a change to an FMS mode, when the field turns out to be in one, when the team number
+  changes, and when this app closes. Nothing puts it back by itself.
+- What the page shows is read from the network adapter, so it is right after a crash or a restart too. Windows forgets the address
+  when the computer restarts.
+- An address on the robot's network that somebody typed is shown as well. Closing the app leaves it, a change to an FMS mode takes it
+  off for good, and in an FMS mode it is listed on the Field tab with **Take it off**.
+- Whoever is on the robot's network can then reach this computer at that address too, as they can at `10.0.100.5`. A rule that
+  keeps a device out of Galaxia or this app goes by its address on the field network.
+- Only this computer's own window has the button. The code is `fieldctl/robotaddress.go`.
 
 ### Who can reach the robot
 

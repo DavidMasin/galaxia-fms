@@ -4205,3 +4205,15 @@ page names those that were let in and there. A start is known by the robot's clo
 the break. The journal is a file of its own, at most 5000 starts, outside the backup.
 **Checked** with `tools/pretend-robot` in a browser, also stopped and started again. **Not checked:** a real robot, a real
 deploy, a SystemCore, real laptops.
+## 2026-12-29: Reach the robot in normal mode
+
+**Reach the robot** in Galaxia Field gives the field computer its address on the robot's network, which had to be typed as a
+command before, and takes it off by itself: before a change to an FMS mode, when the field turns out to be in one, when the team
+changes, and when the app closes. A closed app had left the addresses of access by login behind when it closed for an update; that
+is put right too.
+
+**Decided:** 250 to 253, which neither the radios nor Galaxia Join give out. The page reads the adapter and remembers nothing. A change
+to an FMS mode stops at its first step if the address stays, since a match would not work with it. One that somebody typed goes with
+that change too, but no timer takes it off. The address is put on with Galaxia Join's code.
+**Checked** on the simulated field in a browser; on a real Windows by a test on GitHub. **Not checked:** a real robot, radio or
+field computer.

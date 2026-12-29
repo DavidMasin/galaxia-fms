@@ -39,7 +39,10 @@ const (
 	fieldAppOffFor = 20 * time.Second
 	accessEndsIn   = 10 * time.Minute
 	// One more of the same kind is not told sooner than this after the last.
-	groupPause = 30 * time.Second
+	groupPause     = 30 * time.Second
+	longGroupPause = 15 * time.Minute
+	// After this long without one more, the pause is short again.
+	groupCalmFor = 5 * time.Minute
 )
 
 var (
@@ -52,6 +55,9 @@ var (
 type noticeGroup struct {
 	told map[string]bool
 	at   time.Time
+	// One that is new again and again, as a computer that keeps changing its key, is told more and more seldom.
+	pause  time.Duration
+	moreAt time.Time
 }
 
 // noticeSources remembers what was so at the looks before. Only watchForNotices uses it.
@@ -144,8 +150,14 @@ func (sources *noticeSources) group(notice notices.Notice, members []string, now
 		sources.groups[notice.Key] = group
 	}
 	more := slices.ContainsFunc(members, func(member string) bool { return !group.told[member] })
-	if more && now.Sub(group.at) >= groupPause {
-		notice.Again, group.at = true, now
+	if more {
+		if now.Sub(group.moreAt) >= groupCalmFor {
+			group.pause = 0
+		}
+		group.moreAt = now
+	}
+	if more && now.Sub(group.at) >= group.pause {
+		notice.Again, group.at, group.pause = true, now, min(max(2*group.pause, groupPause), longGroupPause)
 		for _, member := range members {
 			group.told[member] = true
 		}
@@ -175,9 +187,9 @@ func (sources *noticeSources) fieldApp(off bool, now time.Time) {
 }
 
 func (sources *noticeSources) computers(computers fieldctl.RobotComputers, now time.Time) {
-	var keys, names []string
+	var keys []string
 	for _, waiting := range computers.Waiting {
-		keys, names = append(keys, waiting.Key), append(names, waiting.Name)
+		keys = append(keys, waiting.Key)
 	}
 	title := "A computer asks to be let in"
 	if len(keys) > 1 {
@@ -185,7 +197,8 @@ func (sources *noticeSources) computers(computers fieldctl.RobotComputers, now t
 	}
 	sources.group(notices.Notice{
 		Key: "computers.waiting", Kind: notices.Computer, Level: notices.Warning, Title: title,
-		Text: someNames(names) + ". Compare the code with the one on its own screen before you say yes.",
+		// Without its name, which it gives itself and which could look like a code or like somebody known.
+		Text: "Compare the code with the one on the computer's own screen before you say yes.",
 		Page: "/setup/access",
 	}, keys, now)
 

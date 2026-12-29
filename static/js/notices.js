@@ -55,7 +55,9 @@ $(function () {
   const seen = function () { return Math.max(current.seen, seenHere, remembered("noticesSeen")); };
   const unseen = function () {
     const before = seen();
-    return current.notices.filter(function (notice) { return notice.id > before && notice.level !== "info"; });
+    return current.notices.filter(function (notice) {
+      return notice.id > before && notice.overAt === null && notice.level !== "info";
+    });
   };
 
   const drawList = function (newerThan) {

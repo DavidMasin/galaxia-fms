@@ -32,6 +32,8 @@ static/logs
 /robot/
 /batteries.json*
 /notices.json*
+/phones.json*
+*.p8
 static/img/avatars
 
 # Galaxia FMS

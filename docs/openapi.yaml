@@ -4100,7 +4100,7 @@ paths:
       summary: What somebody at the field should know now
       description: >
         The notices of the evening that whoever asks may see, newest first. A notice is told once and stays until it is over.
-        It changes nothing at the field and does not say that a robot is stopped. Nothing of it is sent outside the field.
+        It changes nothing at the field and does not say that a robot is stopped.
       responses:
         "200":
           description: The notices
@@ -4139,7 +4139,8 @@ paths:
       summary: The notices as they come
       description: >
         A websocket. The message `notices` has the newest 50 in the shape of `GET /api/v1/notices`, at once and after each
-        change. The phone gets the same message on `/api/v1/app/live`.
+        change. The app gets the same message on `/api/v1/app/live`. The part of the app that listens on a locked phone answers
+        `{"type": "told", "data": {"id": 1767024000000}}` once it has shown one, so that Apple is not asked too.
       responses:
         "101": {description: The websocket is open}
         "401": {$ref: "#/components/responses/Error"}
@@ -4554,6 +4555,149 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/phone:
+    get:
+      summary: How this field can tell the phone that asks while its app is closed
+      description: Only for the app, with the token of its own sign-in, as the other requests under this path.
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Give the field the phone's push token
+      description: It is kept with the app's sign-in and ends with it. A field without a key for Apple does not keep it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: {type: string, description: The token in hexadecimal digits}
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Tell this phone nothing more while its app is closed
+      responses:
+        "200":
+          description: What this field can do for the phone
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNotices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/phone/key:
+    post:
+      summary: Get a token that can only listen to `/api/v1/notices/ws`
+      description: The one that this phone had before stops working. It ends with the app's sign-in.
+      responses:
+        "200":
+          description: The token, which is not shown again
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: {type: string}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices:
+    get:
+      summary: How notices on phones are set up
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/wifi:
+    post:
+      summary: Set the names of the field's Wi-Fi networks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wifi]
+              properties:
+                wifi: {type: array, items: {type: string}}
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/key:
+    post:
+      summary: Put in the key for Apple's push service
+      description: Only from the field's own computer. No request gives the key out again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, keyId, teamId]
+              properties:
+                key: {type: string, description: The text of the .p8 file}
+                keyId: {type: string}
+                teamId: {type: string}
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Forget the key, and what Apple knows the phones by
+      responses:
+        "200":
+          description: What is set up now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PhoneNoticesSetup"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/setup/phone_notices/try:
+    post:
+      summary: Have Apple show the line on every phone that asked for it
+      responses:
+        "200":
+          description: How many of the phones Apple took it for
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent, phones]
+                properties:
+                  sent: {type: integer}
+                  phones: {type: integer}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -6476,3 +6620,22 @@ components:
                     value: {type: number}
                     text: {type: string}
                     best: {type: boolean, description: The best until then}
+    PhoneNotices:
+      type: object
+      required: [apple, wifi, listens]
+      properties:
+        apple: {type: boolean, description: Whether the field tells phones through Apple}
+        wifi: {type: array, items: {type: string}, description: The Wi-Fi networks on which the phone can listen itself}
+        listens: {type: boolean, description: Whether this phone has a token for that}
+    PhoneNoticesSetup:
+      type: object
+      required: [wifi, hasKey, keyId, teamId, sentAt, problem, applePhones, listeningPhones]
+      properties:
+        wifi: {type: array, items: {type: string}}
+        hasKey: {type: boolean}
+        keyId: {type: string}
+        teamId: {type: string}
+        sentAt: {type: [string, "null"], format: date-time, description: When Apple last took a message}
+        problem: {type: string, description: What went wrong with the last message, or empty}
+        applePhones: {type: integer}
+        listeningPhones: {type: integer}

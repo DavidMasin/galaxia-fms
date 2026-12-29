@@ -42,6 +42,16 @@ func (web *Web) addNoticeRoutes(mux *routeMux) {
 	// Without the arena's lock around it only so that looking at the list is no line in the activity log.
 	mux.HandleUnlocked("POST /api/v1/notices/seen", web.apiNoticesSeenHandler)
 	mux.HandleFunc("GET /api/v1/notices/ws", web.noticesWebsocketHandler)
+	mux.HandleFunc("GET /api/v1/notices/phone", web.apiPhoneHandler)
+	mux.HandleFunc("POST /api/v1/notices/phone", web.apiPhoneSetHandler)
+	mux.HandleFunc("DELETE /api/v1/notices/phone", web.apiPhoneRemoveHandler)
+	mux.HandleFunc("POST /api/v1/notices/phone/key", web.apiPhoneKeyHandler)
+	mux.HandleFunc("GET /setup/phone_notices", web.phoneNoticesPageHandler)
+	mux.HandleFunc("GET /api/v1/setup/phone_notices", web.apiPhoneSetupHandler)
+	mux.HandleFunc("POST /api/v1/setup/phone_notices/wifi", web.apiPhoneWifiHandler)
+	mux.HandleFunc("POST /api/v1/setup/phone_notices/key", web.apiPhoneAppleKeyHandler)
+	mux.HandleFunc("DELETE /api/v1/setup/phone_notices/key", web.apiPhoneAppleKeyRemoveHandler)
+	mux.HandleUnlocked("POST /api/v1/setup/phone_notices/try", web.apiPhoneTryHandler)
 }
 
 // noticesFor has the notices that a request's sender may see. The arena's lock is held.
@@ -62,6 +72,7 @@ func (web *Web) noticesFor(r *http.Request, most int) apiNotices {
 	return answer
 }
 
+// maySeeNotice says whether a notice is for somebody. Without a request, who is a phone that is not asking just now.
 func (web *Web) maySeeNotice(r *http.Request, who *identity, notice *notices.Notice) bool {
 	if who != nil && who.user != nil && slices.Contains(notice.Users, who.user.Username) {
 		return true
@@ -73,10 +84,10 @@ func (web *Web) maySeeNotice(r *http.Request, who *identity, notice *notices.Not
 	if notice.Team != 0 && who != nil && who.Role == model.RoleTeam && who.team() != notice.Team {
 		return false
 	}
-	if len(notice.For) == 0 {
-		return len(notice.Users) == 0
+	if r == nil {
+		return who != nil && who.can(notice.For...)
 	}
-	return web.identityMay(r, who, notice.For...)
+	return len(notice.For) > 0 && web.identityMay(r, who, notice.For...)
 }
 
 // noticeReader is the name under which it is remembered what somebody has seen, or "" for whoever is not signed in.
@@ -119,12 +130,17 @@ func (web *Web) noticesWebsocketHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer closeWebsocket(ws)
+	phone := web.phoneOf(r)
 	done := make(chan struct{})
 	defer close(done)
 	go ws.HandleNotifiers() // Only what shows both ends that the other is there.
 	go web.sendNotices(ws, r, done)
 	for {
-		if _, _, err := ws.Read(); err != nil {
+		messageType, data, err := ws.Read()
+		if messageType == "told" {
+			web.phones.told(phone, data)
+		}
+		if err != nil {
 			if err != io.EOF {
 				log.Println(err)
 			}
@@ -134,11 +150,24 @@ func (web *Web) noticesWebsocketHandler(w http.ResponseWriter, r *http.Request) 
 }
 
 // sendNotices sends somebody the newest notices they may see, at once and whenever that changes, until done closes.
+//
+// A sign-in that ended while the connection was open closes it: the phone's listening part must not go on as nobody.
 func (web *Web) sendNotices(ws *websocket.Websocket, r *http.Request, done <-chan struct{}) {
 	changes, stop := web.arena.Notices.Watch()
 	defer stop()
 	for {
-		web.withArena(ws, func() { _ = ws.Write("notices", web.noticesFor(r, liveNotices)) })
+		ended := false
+		web.withArena(ws, func() {
+			if _, withToken := bearerToken(r); withToken && web.requestIdentity(r) == nil {
+				ended = true
+				return
+			}
+			_ = ws.Write("notices", web.noticesFor(r, liveNotices))
+		})
+		if ended {
+			closeWebsocket(ws)
+			return
+		}
 		select {
 		case <-done:
 			return

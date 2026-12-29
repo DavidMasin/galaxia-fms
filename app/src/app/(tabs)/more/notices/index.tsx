@@ -52,7 +52,7 @@ export default function Notices() {
       <Stack.Screen options={{ title: words.title }} />
       <List>
         <Row
-          title={words.phone.title} value={phone === 'on' ? words.phone.on : words.phone.off} icon="bell" testID="notices.phone"
+          title={words.phone.title} value={phone === 'none' ? '' : phone === 'on' ? words.phone.on : words.phone.off} icon="bell" testID="notices.phone"
           onPress={() => router.push('/more/notices/phone' as Href)}
         />
       </List>

@@ -95,7 +95,7 @@ func readAppRequest(w http.ResponseWriter, r *http.Request, target any) bool {
 // tells: what the app wants done, it asks for in a request, which has an answer.
 func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 	// While the arena's lock is still held.
-	letsIn := web.mayGive(r, web.requestIdentity(r))
+	letsIn, phone := web.mayGive(r, web.requestIdentity(r)), web.phoneOf(r)
 	practice := web.practiceNotifier(r)
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
@@ -141,6 +141,7 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if messageType == "ping" {
+			web.phones.open(phone)
 			// The app measures with it whether the field still hears it.
 			if ws.Write("pong", nil) != nil {
 				return

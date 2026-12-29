@@ -4453,3 +4453,16 @@ Android 8 are left out. Google's code scanner stays, without the parts that tell
 the app is signed with the one of every React Native project, which is for trying only.
 drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:**
 drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.
+The app does not look by itself while it is closed: iOS lets it hours apart, and an app that iOS starts on a locked phone finds
+none of its fields and could forget them (found in the review, and taken out).
+**Checked** in browsers from 320 to 1280 px with a simulated field and a pretend robot. **Not checked:** a real iPhone, a real robot.
+
+**Being told on a locked phone (David: "Do both options").** Both ways are built, and both are off. Over the field's Wi-Fi an
+extension of the app listens to the field's computer, with a token that opens the notices and nothing else. Through Apple the field
+sends a phone's push token and one fixed line, and only what the phone did not hear by itself. **Setup → Notices on phones** takes
+the Wi-Fi's name and the key; the key only on the field's computer itself. Neither is in a build of the app before `extra.push` in
+`app/app.json` says so, as Apple refuses a build with something that it has not allowed.
+**Decided:** the key stays in a file beside the database and in no backup. What a robot, a person or a computer is called goes
+neither to Apple nor to the lock screen; a computer that asks to be let in is no longer named in its notice, as it names itself.
+**Checked** against a pretend Apple, the page in a browser, the extension's Xcode project, and its rule for what is new on Linux.
+**Not checked:** Apple itself, an iPhone, and a whole build of the app with the extension in it.

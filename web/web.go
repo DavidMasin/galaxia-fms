@@ -69,6 +69,8 @@ type Web struct {
 	firstTryLooks   firstTryLooks
 	endingComputers endingComputers
 	robotMeasuring  robotMeasuring
+	// Which phones have been told of what; see phones.go.
+	phones phoneState
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -172,6 +174,7 @@ func (web *Web) ServeWebInterface(port int) {
 	go web.codeJournal.Run(context.Background())
 	go web.watchForNotices(context.Background())
 	go web.watchOwners(context.Background())
+	go web.tellPhones(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 

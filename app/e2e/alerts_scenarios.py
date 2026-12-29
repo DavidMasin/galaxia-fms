@@ -4,7 +4,7 @@ import galaxia_scenario as galaxia  # It takes this file in at its end, so its n
 
 
 def notices(phone, simulated):
-    """Somebody opens the list from More, which makes its notices seen, and reads what the phone can do by itself."""
+    """Somebody opens the list from More, which makes its notices seen, and reads when this phone tells."""
     galaxia.enter(phone, simulated)
     token = galaxia.token(simulated, galaxia.OWNER)
     status, field = simulated.api("GET", "/api/v1/notices", token=token)
@@ -22,9 +22,9 @@ def notices(phone, simulated):
             phone.note("broken", "Notices", "The list was opened, and the field still counts its notices as new.")
     else:
         phone.wait("notices.none")
-    # The switch itself is not pressed: iOS then asks a question that lies over every other part of the test.
+    # This build has no way to a locked phone, and so no switch: docs/notices.md.
     phone.touch("notices.phone")
-    phone.wait("noticesPhone.switch")
+    phone.wait("noticesPhone.closed")
     phone.shot("Notices on this phone")
 
 

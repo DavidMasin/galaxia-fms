@@ -12,6 +12,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `games/` | Example game definitions (`<id>/game.yaml`, `<id>/tests.yaml`), embedded in the binary |
 | `bus/` | The internal event bus |
 | `notices/`, `web/api_notices.go`, `web/notice_sources.go` | What somebody at the field should know now: the bell and the app's notices ([docs/notices.md](docs/notices.md)) |
+| `push/`, `web/phones.go`, `app/local-push/` | The two ways to a locked phone: through Apple, and the app's extension that listens on the field's Wi-Fi. Both are off until set up |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
 | `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
 | `drills/`, `field/practice_drill.go`, `web/practice_drills.go` | The drills of driver practice, their results, and each driver's progress. A drill is one more part of a practice run |

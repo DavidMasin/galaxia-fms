@@ -286,12 +286,25 @@ func TestEntries(t *testing.T) {
 func TestOnlySoManyStarts(t *testing.T) {
 	robot, journal := newPlayed(t)
 	for i := range mostStarts {
-		journal.kept.Starts = append(journal.kept.Starts, &Start{Id: fmt.Sprint(i), Team: 5987})
+		journal.kept.Starts = append(journal.kept.Starts, &Start{Id: fmt.Sprint(i), Team: 5987,
+			Connected: robot.now.Add(time.Duration(i-mostStarts) * time.Hour)})
 	}
 	journal.kept.Starts[0].Note = "tuned the arm"
 	robot.connected, robot.started = true, robot.now
 	robot.run(journal, 10)
 	starts, running := journal.Starts()
+	assert.Len(t, starts, mostStarts)
+	assert.Equal(t, []string{"0", "2"}, []string{starts[0].Id, starts[1].Id})
+	assert.Equal(t, starts[mostStarts-1].Id, running)
+
+	// Now it crashes all the time: those take each other's place and no older one's.
+	for range 20 {
+		robot.connected = false
+		robot.run(journal, 4)
+		robot.connected, robot.started = true, robot.now
+		robot.run(journal, 8)
+	}
+	starts, running = journal.Starts()
 	assert.Len(t, starts, mostStarts)
 	assert.Equal(t, []string{"0", "2"}, []string{starts[0].Id, starts[1].Id})
 	assert.Equal(t, starts[mostStarts-1].Id, running)

@@ -29,6 +29,8 @@ const (
 	saveEvery   = time.Minute
 	saveChanged = 10 * time.Second
 	askLimit    = 5 * time.Second
+	// A program that ran for less than this did nothing that anybody looks for.
+	briefly = time.Minute
 
 	// The file is about 2 MB then. A program that starts over and over makes eight entries a minute, as each connection has
 	// to settle first.
@@ -305,12 +307,34 @@ func (journal *Journal) add(status robotdata.Status, build Build, oldest time.Ti
 	}
 	journal.kept.Starts = append(journal.kept.Starts, start)
 	if len(journal.kept.Starts) > mostStarts {
-		// The oldest goes, but what somebody wrote a note to goes last. The new one always stays.
-		oldest := slices.IndexFunc(journal.kept.Starts, func(one *Start) bool { return one.Note == "" && one != start })
-		journal.kept.Starts = slices.Delete(journal.kept.Starts, max(oldest, 0), max(oldest, 0)+1)
+		i := journal.leastWanted()
+		journal.kept.Starts = slices.Delete(journal.kept.Starts, i, i+1)
 	}
 	journal.save()
 	return start
+}
+
+// leastWanted is the start that makes room for the newest, which always stays. A program that crashes over and over must
+// not push out the evenings before, so the oldest of those that ran for only a moment goes first, then the oldest, and
+// what somebody wrote a note to goes last. The mutex is held.
+func (journal *Journal) leastWanted() int {
+	next := map[int]time.Time{} // When the start after it was, by team.
+	oldest, brief := -1, -1
+	for i, start := range slices.Backward(journal.kept.Starts) {
+		after, found := next[start.Team]
+		next[start.Team] = start.Connected
+		if start.Note != "" || i == len(journal.kept.Starts)-1 {
+			continue
+		}
+		oldest = i
+		if found && after.Sub(start.Connected) < briefly {
+			brief = i
+		}
+	}
+	if brief >= 0 {
+		return brief
+	}
+	return max(oldest, 0)
 }
 
 func (journal *Journal) askComputers(ctx context.Context, id string) {

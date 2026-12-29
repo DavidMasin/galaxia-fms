@@ -103,7 +103,7 @@ func (body *counted) Read(data []byte) (int, error) {
 
 func (e *logsEvening) connect() {
 	e.begin("DogLog and the team's storage")
-	if e.missing("/doglog.json") {
+	if state, err := e.atCameras().get("/doglog.json"); err != nil || state["can"] != true {
 		e.notYet("DogLog")
 		return
 	}
@@ -155,6 +155,10 @@ func (e *logsEvening) connect() {
 			return nil
 		})
 	})
+	if list, err := page.get("/recordings.json"); err == nil && list["doglog"] == nil {
+		e.notYet("what sends the recordings")
+		return
+	}
 	e.must("sending is turned on", func() error { return done(page.post("/doglog/switch", object{"on": true})) })
 	e.cloud = internet
 }

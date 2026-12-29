@@ -302,7 +302,7 @@ func TestAClipIsBlurredToo(t *testing.T) {
 	_, err = recorder.chooseBlur("left", blur.Settings{}) // Off again, but this film was made under it.
 	require.NoError(t, err)
 	clock.add(time.Minute)
-	clip, err := recorder.Cut(recording.Id, 0, 2, "")
+	clip, err := recorder.Cut(recording.Id, 3, 5, "")
 	require.NoError(t, err)
 	recorder.finishing.Wait()
 	film := filmOf(recorder, clip.Id)

@@ -9,11 +9,14 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -403,6 +406,48 @@ func TestLightWhenAnEnableIsNotRecorded(t *testing.T) {
 	require.NoError(t, err)
 	bench.receiver.Fms.match = &fmsMatch{}
 	assert.Equal(t, "Ready for matches, enables are not recorded", bench.pass(1).Text)
+}
+
+// An FMS that answers, but does not let this program in, is not one that is closed: other things help.
+func TestLightWhenTheFmsWantsAToken(t *testing.T) {
+	for _, test := range []struct {
+		status          int
+		token, hasMatch bool
+		text, do        string
+	}{
+		{401, false, false, "Nothing starts by itself, the FMS wants a token", "Team role"},
+		{403, true, true, "Enables are not recorded, the FMS token is wrong or has the wrong role", "Team role"},
+		{404, true, true, "Enables are not recorded, the FMS is too old", "Update"},
+		{500, false, false, "Nothing starts by itself, the FMS answers with an error", "again"},
+		{0, false, false, "Nothing starts by itself, the FMS does not answer", "Open Galaxia FMS"},
+	} {
+		bench := newWatchBench(t, "left")
+		yes := true
+		_, err := bench.recorder.choose(choicesChange{Enables: &yes})
+		require.NoError(t, err)
+		answer := error(fmsRefusal{test.status, "Refused"})
+		if test.status == 0 {
+			answer = &url.Error{Op: "Get", URL: "http://fms", Err: io.EOF}
+		}
+		fms := &FmsFollower{records: true, recorder: bench.recorder, now: bench.clock.now}
+		bench.receiver.Fms = fms
+		if test.token {
+			fms.token = "a token"
+		}
+		if test.hasMatch {
+			fms.match = &fmsMatch{}
+			bench.recorder.enablesProblem = enableProblem(answer)
+			bench.receiver.Watch.robotRefused = refusedWith(answer)
+		} else {
+			require.True(t, fms.lost(answer))
+		}
+		light := bench.pass(15)
+		assert.Equal(t, []string{"fms"}, codes(light))
+		assert.Equal(t, test.text, light.Text)
+		assert.Contains(t, light.Problems[0].Do, test.do)
+		assert.Contains(t, light.Problems[0].Do, "press Record")
+		assert.Equal(t, test.status == 0, strings.Contains(light.Title, "does not answer"))
+	}
 }
 
 // DogLog that cannot be reached is told, and does not make a good recording look bad.

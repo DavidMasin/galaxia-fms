@@ -27,7 +27,7 @@ It speaks of the cameras only. **It never says whether a robot is enabled or saf
 | A black picture, or one with a single colour | 5 seconds during a film, else up to 13 |
 | A picture that is far too dark: nine tenths of it under 42 of 255 | 10 seconds more |
 | A camera that sends nothing | 6 to 7 seconds, and its film is missed after 4; a minute after the program's start |
-| The FMS does not answer, so nothing starts by itself | 10 seconds |
+| The FMS does not answer, or wants an API token that the camera program does not have, so nothing starts by itself | 10 seconds |
 | DogLog not reached for an hour while recordings wait | Told, and the light stays as it is: the films are safe |
 
 A frozen picture is known by being the same to the last byte. A camera that freezes and still changes a little is not noticed.

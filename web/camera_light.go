@@ -113,7 +113,7 @@ func (films *filmNotices) look(sources *noticeSources, cameras camerasView, enab
 				tells = append(tells, one.Text+" "+one.Do)
 				continue
 			}
-			// "fms" cannot come here, as it says that the FMS does not answer.
+			// Of "fms" only that this program may not ask about the robot can come here: else no report comes at all.
 			wrong, titles = append(wrong, key), append(titles, one.Short)
 			texts = append(texts, strings.TrimSpace(one.Text+" "+one.Do))
 		}
@@ -125,8 +125,9 @@ func (films *filmNotices) look(sources *noticeSources, cameras camerasView, enab
 	if !sources.lasting("cameras.trouble", len(wrong) > 0 && inUse, now, filmTroubleFor) {
 		wrong = nil
 	}
-	sources.group(about("cameras.silent", notices.Problem, "The camera program has stopped, and nothing is recorded",
-		"Start Galaxia Cameras again on "+someNames(silentNames)+"."), silent, now)
+	sources.group(about("cameras.silent", notices.Problem, "The camera program is not heard from, and may record nothing",
+		"Open the cameras page on "+someNames(silentNames)+": its light says what is missing, such as an API token since "+
+			"there are accounts. If the page does not open, start Galaxia Cameras again there."), silent, now)
 	title, text := "", ""
 	if len(titles) == 1 {
 		title, text = titles[0], texts[0]

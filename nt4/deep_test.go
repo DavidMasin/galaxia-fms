@@ -3,6 +3,8 @@ package nt4
 import (
 	"bytes"
 	"github.com/stretchr/testify/assert"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -62,5 +64,27 @@ func TestTheTestServerTellsWhatWasSetBefore(t *testing.T) {
 		assert.Equal(t, true, value.Value)
 	case <-time.After(5 * time.Second):
 		t.Fatal("the value that was set before is not told")
+	}
+}
+
+// Windows sets the clock of a computer anew when it finds the time, by hours on one whose battery is flat. From then on
+// the robot's times must again be told in this computer's time: the Robot page calls old what seems to be an hour old.
+func TestTheClockOfThisComputerIsSetAnew(t *testing.T) {
+	robot := NewServer()
+	served := httptest.NewServer(robot)
+	defer served.Close()
+	client, err := Dial(t.Context(), strings.TrimPrefix(served.URL, "http://"), "reader")
+	assert.NoError(t, err)
+	defer client.Close()
+	behind := func() time.Duration {
+		return time.UnixMicro(nowUs()).Sub(client.LocalTime(robot.timeUs())).Abs()
+	}
+	assert.Less(t, behind(), 200*time.Millisecond)
+
+	t.Cleanup(func() { clockShiftUs.Store(0) })
+	for _, jump := range []time.Duration{time.Hour, -3 * time.Hour} {
+		clockShiftUs.Add(jump.Microseconds())
+		assert.Eventually(t, func() bool { return behind() < 200*time.Millisecond }, 3*syncInterval, 20*time.Millisecond,
+			"after a jump of %v the robot's times stay off", jump)
 	}
 }

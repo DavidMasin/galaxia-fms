@@ -362,6 +362,20 @@ async function recordingPart() {
     sure("no name in the bucket needs letters beyond the plain ones", names.every(name => /^[\w.\/-]+$/.test(name)), names.filter(name => !/^[\w.\/-]+$/.test(name)));
     sure("no upload is left half done", !unfinished?.length, unfinished);
   });
+  await stage("Deleting a film that somebody watches", async () => {
+    const one = (await recordings()).find(one => one.kind === "enable"), folder = path.join(films, "recordings", one.id);
+    // As a player that is paused: it has asked for the film and reads no further. Windows keeps an open file.
+    const watching = await Promise.all(one.cameras.map(camera => new Promise((done, failed) => {
+      http.get(CAMERAS + camera.file, response => { response.once("readable", () => { response.read(1); done(response); }); }).on("error", failed);
+    })));
+    const answer = await ask(`${CAMERAS}/recordings/${encodeURIComponent(one.id)}/delete`, {}).catch(error => error.message);
+    await sleep(2000);
+    report("Deleting it while it is watched", { answer, left: fs.existsSync(folder) ? fs.readdirSync(folder) : [] });
+    for (const response of watching) response.destroy();
+    await until("it is gone", () => !fs.existsSync(folder), 30).catch(() => {});
+    sure("a film that was watched while it was deleted leaves nothing behind", !fs.existsSync(folder) && !(await recordings()).some(other => other.id === one.id),
+      fs.existsSync(folder) ? fs.readdirSync(folder) : "");
+  });
   await stage("The computer stands still in the middle of a recording", async () => {
     if (!windows) return missing("Holding programs still is only made for Windows");
     report("How this computer can sleep", powershell("powercfg /a").text.replace(/\s+/g, " ").slice(0, 400));

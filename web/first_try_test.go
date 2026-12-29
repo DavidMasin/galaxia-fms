@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"github.com/DavidMasin/galaxia-fms/secrets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -263,6 +265,81 @@ func TestFirstTryReport(t *testing.T) {
 	assert.Contains(t, report, "Problem (bad): No radio Plug it in.")
 	assert.Contains(t, report, "The field saw then: The field is in Normal mode.")
 	assert.NotContains(t, report, "hunter2")
+}
+
+// The report says that it has no passwords and no keys. Here every one of them is a word to look for.
+func TestFirstTryReportHasNoSecrets(t *testing.T) {
+	web, app := setupFirstTry(t)
+	previous := secrets.Base
+	secrets.Base = t.TempDir()
+	t.Cleanup(func() { secrets.Base = previous })
+
+	require.Nil(t, web.arena.Database.CreateTeam(&model.Team{Id: 5987, WpaKey: "S3cretTeam"}))
+	settings, err := web.arena.Database.GetEventSettings()
+	require.Nil(t, err)
+	assert.GreaterOrEqual(t, fillSecrets(reflect.ValueOf(settings).Elem()), 7)
+	settings.AdminPassword = "" // It is no login here, so that the report can be read.
+	require.Nil(t, web.arena.Database.UpdateEventSettings(settings))
+	web.arena.EventSettings = settings
+
+	for _, fault := range append([]string{""}, fieldctl.SimulatedFaults...) {
+		profile := fieldctl.DefaultProfile()
+		profile.SetPath(filepath.Join(t.TempDir(), "galaxia-field.yaml"))
+		profile.Key, profile.Fms.Token, profile.Radio.Password = "S3cretField", "S3cretToken", "S3cretRadio"
+		profile.RobotRadio = fieldctl.RobotRadioSettings{TeamNumber: 5987, WpaKey6: "S3cretSix", WpaKey24: "S3cretTwo"}
+		profile.Switch.Password, profile.Switch.Enable = "S3cretSwitch", "S3cretEnable"
+		profile.Switch.Community = "S3cretRead"
+		profile.RobotLogin = fieldctl.RobotLogin{Password: "S3cretLogin", HostKey: "S3cretHost"}
+		profile.Share.ReadPassword, profile.Share.WritePassword = "S3cretShare", "S3cretWrite"
+		for id, mode := range profile.Modes {
+			mode.Radio.Firmware = "firmware/" + id + ".bin"
+			if mode.Radio.TeamAccessPoint != nil {
+				mode.Radio.TeamAccessPoint.WpaKey6 = "S3cretPoint"
+			}
+		}
+		hardware := fieldctl.NewSimulatedHardware(profile, "normal")
+		hardware.Speed = 200
+		require.Nil(t, hardware.SetFault(fault))
+		controller := fieldctl.NewController(profile, hardware, true)
+		controller.Refresh(t.Context())
+		if controller.Start("fms") == nil {
+			if fault != "" {
+				controller.Cancel() // What a change that was cut short says is in the report too.
+			}
+			require.Eventually(t, func() bool {
+				change := controller.State().Change
+				return change != nil && change.State != "running"
+			}, 30*time.Second, 20*time.Millisecond, fault)
+		}
+		app.state = controller.State()
+		web.firstTryLooks.last = firstTryLook{}
+		report := web.getHttpResponse("/first-try/report")
+		require.Equal(t, 200, report.Code)
+		assert.Contains(t, report.Body.String(), "THIS IS A SIMULATED FIELD")
+		assert.NotContains(t, strings.ToLower(report.Body.String()), "s3cret", fault)
+		if fault == "" {
+			assert.Contains(t, report.Body.String(), "Last change of the mode: to fms, done")
+		}
+	}
+}
+
+// fillSecrets gives each text field of a record that is named after a secret a word to look for, and counts them.
+func fillSecrets(record reflect.Value) int {
+	filled := 0
+	for i := range record.NumField() {
+		name := record.Type().Field(i).Name
+		if record.Field(i).Kind() != reflect.String {
+			continue
+		}
+		for _, word := range []string{"Password", "Secret", "Key", "Token"} {
+			if strings.Contains(name, word) {
+				record.Field(i).SetString("S3cret" + name)
+				filled++
+				break
+			}
+		}
+	}
+	return filled
 }
 
 func TestFirstTryNeedsAnAccount(t *testing.T) {

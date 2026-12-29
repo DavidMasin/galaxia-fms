@@ -99,9 +99,9 @@ func TestReadingTheLivestreamProgram(t *testing.T) {
 		_, _ = io.WriteString(w, answer)
 	}))
 	defer server.Close()
-	obs := false
+	obs, fails := false, error(nil)
 	watcher := newWatcher(server.URL)
-	watcher.obsRuns = func() (bool, error) { return obs, nil }
+	watcher.obsRuns = func() (bool, error) { return obs, fails }
 	look := func(text string) State {
 		answer, watcher.rules, watcher.lookedAt = text, rules{}, time.Time{}
 		return watcher.look(context.Background(), false, false)
@@ -119,6 +119,8 @@ func TestReadingTheLivestreamProgram(t *testing.T) {
 	}
 	obs = true
 	assert.True(t, look("").Streaming, "OBS runs, and its program does not answer")
+	obs, fails = false, errors.New("no list of programs")
+	assert.True(t, look("").Streaming, "nobody can say whether OBS runs")
 }
 
 func TestUploadKeepsTheRate(t *testing.T) {

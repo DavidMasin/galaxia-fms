@@ -42,7 +42,7 @@ jobs:
       - name: Check out the programs to try
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || 'claude/project-thread-bdmf6o' }}
           path: tried
       - name: Install Go
         uses: actions/setup-go@v7
@@ -55,6 +55,13 @@ jobs:
           Push-Location tried
           go build -o "$programs\" . ./cmd/galaxia-camera ./cmd/galaxia-ds
           if ($LASTEXITCODE) { exit 1 }
+          # Sending to DogLog is tried where the version has the stand-ins for its Cloud and bucket.
+          if ((Test-Path tools/pretend-doglog/pretend) -and (Test-Path doglog/storage/pretends3)) {
+            New-Item -ItemType Directory -Force tools/viewer-try | Out-Null
+            Copy-Item -Recurse -Force ../tools/viewer-try/cloud tools/viewer-try/
+            go build -tags doglog -o "$programs\" ./tools/viewer-try/cloud
+            if ($LASTEXITCODE) { exit 1 }
+          }
           Pop-Location
           go build -o "$programs\" ./tools/viewer-try/helper
           if ($LASTEXITCODE) { exit 1 }

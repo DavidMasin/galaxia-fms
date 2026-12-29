@@ -19,7 +19,7 @@ const [programs, fmsFiles, results] = folders.map(folder => path.resolve(folder)
 fs.mkdirSync(results, { recursive: true });
 const ENABLES = Number(process.env.ENABLES || 12);
 const exe = windows ? ".exe" : "";
-const CAMERAS = "http://localhost:8791", FMS = "http://localhost:8080", ROBOT = "http://127.0.0.1:5899", APP = "http://localhost:8780";
+const CAMERAS = "http://localhost:8791", FMS = "http://localhost:8080", ROBOT = "http://127.0.0.1:5899", APP = "http://localhost:8780", CLOUD = "http://127.0.0.1:8789";
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 // ---- What was found
@@ -36,7 +36,7 @@ const missing = (what, detail) => note("missing", what, detail);
 
 // One stage's fault must not hide what the later ones would find.
 async function stage(name, work) {
-  if (process.env.ONLY && !/^The programs|^A short/.test(name) && !new RegExp(process.env.ONLY, "i").test(name)) return;
+  if (process.env.ONLY && !/^The programs|^A short|^DogLog is/.test(name) && !new RegExp(process.env.ONLY, "i").test(name)) return;
   const start = Date.now();
   console.log(`\n==== ${name}`);
   try { await work(); } catch (error) {
@@ -62,8 +62,8 @@ function end(child) {
   else try { process.kill(-child.pid, "SIGKILL"); } catch { }
 }
 function run(program, ...args) {
-  const { status, stdout, stderr } = spawnSync(program, args, { encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 });
-  return { ok: status === 0, text: `${stdout || ""}${stderr || ""}`.trim() };
+  const { status, stdout, stderr, error } = spawnSync(program, args, { encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 });
+  return { ok: status === 0, text: `${error || ""}${stdout || ""}${stderr || ""}`.trim() };
 }
 // What PowerShell prints is in the console's letters unless it is told otherwise.
 const powershell = script => run("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
@@ -98,12 +98,13 @@ function look(name) {
 const base = path.join(process.env.RUNNER_TEMP || "/tmp", "viewer try", "דוד é");
 const home = path.join(base, "AppData", "Local");
 const programFolder = path.join(base, "Galaxia programs");
-let films = path.join(base, "films");
+let films = path.join(base, "films"), LOG; // The log's name has a space and other letters too.
 
 function prepare() {
   fs.rmSync(base, { recursive: true, force: true });
   for (const folder of [home, programFolder]) fs.mkdirSync(folder, { recursive: true });
-  fs.cpSync(programs, programFolder, { recursive: true });
+  // Not cpSync, which loses such letters on Windows.
+  for (const file of fs.readdirSync(programs)) fs.copyFileSync(path.join(programs, file), path.join(programFolder, file));
   if (windows) {
     const disk = path.join(process.env.RUNNER_TEMP, "films.vhdx"), script = path.join(process.env.RUNNER_TEMP, "disk.txt");
     fs.writeFileSync(script, [`create vdisk file="${disk}" maximum=20480 type=expandable`, `select vdisk file="${disk}"`, "attach vdisk",
@@ -114,9 +115,11 @@ function prepare() {
     console.log(powershell("Set-DisplayResolution -Width 1920 -Height 1080 -Force").text);
   }
   fs.mkdirSync(path.join(films, "recordings"), { recursive: true });
+  LOG = path.join(films, "רובוט log é.wpilog");
 }
 
-const environment = { ...process.env, ...(windows ? { LOCALAPPDATA: home } : { XDG_CONFIG_HOME: home }) };
+const environment = { ...process.env, ...(windows ? { LOCALAPPDATA: home } : { XDG_CONFIG_HOME: home }),
+  GALAXIA_DOGLOG_API: "http://127.0.0.1:8797" }; // Never the real one.
 const program = name => path.join(programFolder, name + exe);
 
 async function startField() {
@@ -179,7 +182,8 @@ const others = /^(?!http:\/\/localhost:8791\/)|\/follow\//;
 function listen(page) {
   const complaints = [];
   page.on("pageerror", error => complaints.push(`error: ${error.message}`));
-  page.on("console", message => { if (message.type() === "error" && !others.test(message.location().url || CAMERAS + "/")) complaints.push(`console: ${message.text()} ${message.location().url}`); });
+  // A page asks for parts that this version may not have, so 404 is no fault by itself.
+  page.on("console", message => { if (/ 404 /.test(message.text())) return; if (message.type() === "error" && !others.test(message.location().url || CAMERAS + "/")) complaints.push(`console: ${message.text()} ${message.location().url}`); });
   page.on("response", response => { if (response.status() >= 500 && !others.test(response.url())) complaints.push(`${response.status()} ${response.url()}`); });
   return complaints;
 }
@@ -291,6 +295,19 @@ async function playTogether(name, page) {
 
 async function recordingPart() {
   await stage("The programs start", async () => { await startField(); await startCameras(3); });
+  let sends = false;
+  await stage("DogLog is connected", async () => {
+    // Only a version that can use a Cloud other than DogLog's own has the program that stands for it.
+    if (!fs.existsSync(program("cloud"))) return missing("sending to DogLog is not there yet");
+    start("cloud", program("cloud"), []);
+    await until("the pretended Cloud is there", () => ask(CLOUD));
+    await ask(`${CAMERAS}/doglog/storage`, { endpoint: "http://127.0.0.1:8798", bucket: "films", root: "",
+      access_key_id: "viewer-try-key", secret_access_key: "viewer-try-secret" });
+    await ask(`${CAMERAS}/doglog/check`, {});
+    const { check } = await until("the check has ended", async () => { const state = await ask(`${CAMERAS}/doglog.json`); return !state.check.running && state.check.at && state; }, 60);
+    sends = sure("DogLog's setup page finds everything well", check.ok, check.steps.filter(step => step.state !== "ok"));
+    if (sends) await ask(`${CAMERAS}/doglog/switch`, { on: true });
+  });
   await stage(`${ENABLES} enables`, async () => {
     await ask(`${CAMERAS}/recordings/choices`, { enables: true });
     await sleep(3000);
@@ -320,6 +337,17 @@ async function recordingPart() {
     sure("they are in the folder with a space and other letters, on the other drive", fs.readdirSync(path.join(films, "recordings")).length > list.length - 1, films);
     fs.writeFileSync(path.join(results, "enables.json"), JSON.stringify({ truth, list }, null, 1));
   });
+  if (sends) await stage("Sending to DogLog", async () => {
+    const waiting = async () => (await recordings()).filter(one => one.kind === "enable" && one.doglog?.state !== "registered");
+    await until("everything is sent", async () => !(await waiting()).length, 180).catch(() => {});
+    const left = await waiting(), list = (await recordings()).filter(one => one.kind === "enable"), { objects, unfinished } = await ask(CLOUD);
+    const names = Object.keys(objects), sent = ending => names.filter(name => name.endsWith(ending)).length;
+    sure("every recording is registered in the pretended Cloud", list.length > 0 && !left.length, left.map(one => [one.id, one.doglog]));
+    sure("a log for each and a film for each camera lie in the pretended bucket", sent(".wpilog") >= list.length && sent(".mp4") >= 3 * list.length,
+      `${sent(".wpilog")} logs and ${sent(".mp4")} films of ${list.length} recordings`);
+    sure("no name in the bucket needs letters beyond the plain ones", names.every(name => /^[\w.\/-]+$/.test(name)), names.filter(name => !/^[\w.\/-]+$/.test(name)));
+    sure("no upload is left half done", !unfinished?.length, unfinished);
+  });
   await stage("The computer stands still in the middle of a recording", async () => {
     if (!windows) return missing("Holding programs still is only made for Windows");
     report("How this computer can sleep", powershell("powercfg /a").text.replace(/\s+/g, " ").slice(0, 400));
@@ -346,18 +374,23 @@ async function recordingPart() {
 const PAGES = [
   ["review", `/recordings/review?id=${encodeURIComponent(SIX)}`], ["library", "/recordings/library"],
   ["grid", `/recordings/grid?id=${encodeURIComponent(SIX)}`], ["live", "/recordings/grid?live=1"], ["open", "/recordings/open"],
-  ["compare", "/recordings/compare"], ["doglog", "/recordings/doglog"], ["cameras", "/"],
+  ["compare", "/recordings/compare"], ["doglog", "/doglog"], ["cameras", "/"],
 ];
 
 async function viewerPart() {
   makeSixFilms();
   const there = {};
   await stage("The programs start", async () => { await startField(); await startCameras(2); });
-  await stage("A short recording, so that there are two", async () => {
-    await ask(`${CAMERAS}/recordings/start`, { name: "Arm test" });
-    await sleep(5000);
-    await ask(`${CAMERAS}/recordings/stop`, {});
+  await stage("A short recording with its log", async () => {
+    await ask(`${CAMERAS}/recordings/choices`, { enables: true });
+    await sleep(3000);
+    await ask(`${ROBOT}/auto`); await sleep(2000);
+    await ask(`${ROBOT}/teleop`); await sleep(3000);
+    await ask(`${ROBOT}/off`);
     await until("it is finished", async () => { const list = await recordings(); return list.length > 1 && !list.some(one => one.going_on); });
+    const kept = await until("the FMS has its log", async () => { const { recordings: list } = await ask(`${FMS}/api/v1/robot/recordings`); return list?.length && list; });
+    const answer = await fetch(`${FMS}/api/v1/robot/recordings/${kept[0].id}/log.wpilog`);
+    fs.writeFileSync(LOG, Buffer.from(await answer.arrayBuffer()));
     sure("a recording from before, in a folder with other letters, is in the list", (await recordings()).some(one => one.id === SIX));
   });
   for (const [name, address] of PAGES) {
@@ -368,13 +401,16 @@ async function viewerPart() {
   await stage("Every page", async () => {
     for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       if (windows) powershell(`Set-DisplayResolution -Width ${width} -Height ${height} -Force`);
-      const window = await viewer("/", width, height - 40), complaints = listen(window.page);
+      const window = await viewer("/", width, height - 40), complaints = listen(window.page), unknown = new Set();
+      window.page.on("response", response => { if (response.status() === 404 && !others.test(response.url())) unknown.add(decodeURIComponent(new URL(response.url()).pathname)); });
       for (const [name, address] of PAGES.filter(([name]) => there[name])) {
         complaints.length = 0;
+        unknown.clear();
         await window.page.goto(CAMERAS + address);
         await sleep(3500);
         const wide = await window.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         look(`${name}-${width}`);
+        if (unknown.size) report(`${name} asks for what is not there`, [...unknown].join(", "));
         sure(`${name} at ${width}x${height} has no error`, !complaints.length, complaints.join("; "));
         sure(`${name} at ${width}x${height} fits the window's width`, wide <= 0, wide > 0 ? `${wide} pixels too wide` : "");
       }
@@ -413,11 +449,8 @@ async function viewerPart() {
   await stage("What is open to the network", openPorts);
 }
 
-// What the dialog is tried with: a file whose name has a space and other letters.
 async function fileDialog(isThere) {
-  const file = path.join(films, "רובוט log é.wpilog");
-  // The shortest log there is: WPILOG, version 1.0, no more text.
-  fs.writeFileSync(file, Buffer.concat([Buffer.from("WPILOG"), Buffer.from([0, 1]), Buffer.alloc(4)]));
+  const file = LOG;
   let address = "/recordings/open", server;
   if (!isThere) {
     // Without the page the dialog itself is tried, on a page as plain as can be.
@@ -425,15 +458,17 @@ async function fileDialog(isThere) {
     await new Promise(done => server.listen(8799, "127.0.0.1", done));
     missing("the page for a log file is not there yet, so a plain page asks for the file");
   }
-  if (!windows) { server?.close(); return missing("Windows' dialog is only on Windows"); }
+  if (!windows && server) { server.close(); return missing("Windows' dialog is only on Windows"); }
   const window = await viewer(address);
   try {
     if (server) await window.page.goto("http://127.0.0.1:8799/");
     await window.page.evaluate(() => { window.picked = []; addEventListener("change", event => { for (const file of event.target.files || []) window.picked.push([file.name, file.size]); }, true); });
     const input = window.page.locator("input[type=file]").first();
     await input.waitFor({ state: "attached", timeout: 10000 });
+    await sleep(1500); // Its script comes after the page.
+    if (!windows) { await input.setInputFiles(file); return await opened(window.page); }
     // A press as by a person's hand, as the engine opens the dialog for nothing else.
-    const label = window.page.locator("label:has(input[type=file]), button").filter({ hasText: /file|choose|open/i }).first();
+    const label = window.page.locator("label:has(input[type=file]), button").filter({ hasText: /file|choose|open/i, visible: true }).first();
     await (await input.isVisible() ? input : label).click();
     await sleep(2000);
     look("file-dialog");
@@ -461,9 +496,21 @@ async function fileDialog(isThere) {
       }'; [Dialog]::Choose('${file.replaceAll("'", "''")}')`);
     const picked = await until("the page has the file", () => window.page.evaluate(() => window.picked?.length && window.picked), 15).catch(() => null);
     sure("a log file is chosen in Windows' own dialog", picked?.[0][0] === path.basename(file), picked || typed.text.slice(0, 400));
-    await sleep(3000);
+    if (isThere) await opened(window.page); else await sleep(1000);
     look("file-chosen");
   } finally { await window.close(); server?.close(); }
+}
+
+// After a log file was chosen its enable has to be there, with a film of the cameras that plays.
+async function opened(page) {
+  const film = await until("a film", async () => {
+    for (const frame of page.frames()) {
+      const ready = await frame.evaluate(() => [...document.querySelectorAll("video")].filter(video => video.readyState >= 2).length).catch(() => 0);
+      if (ready) return ready;
+    }
+  }, 20).catch(() => 0);
+  report("What the page says of the log file", (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 600));
+  sure("the log file's enable opens with its films", film === 2, `${film} films`);
 }
 
 // The ports that Windows asks its firewall question for: those of Galaxia's programs that are not on this computer only.

@@ -181,12 +181,19 @@ func (s *server) hear(handler http.Handler) http.Handler {
 	})
 }
 
-// addressRules keeps out the computers the network map keeps out of this app.
+// addressRules keeps out the computers the network map keeps out of this app, and whoever comes in from the robot's network,
+// where a computer has another address than the one it is kept out by.
 func (s *server) addressRules(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		if !isLocal(r) && s.controller.FieldAppAccess(host) == "blocked" {
 			writeError(w, http.StatusForbidden, "the field has not let this computer into the field app")
+			return
+		}
+		if at, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && !at.IP.IsLoopback() &&
+			s.controller.IsRobotDoor(at.IP.String()) {
+			writeError(w, http.StatusForbidden, "the field app is not open from the robot's network; use this computer's "+
+				"address on the field's network")
 			return
 		}
 		handler.ServeHTTP(w, r)

@@ -133,7 +133,7 @@ func (controller *Controller) robotNetworkAddresses() (given, byHand []string) {
 			}
 			configured = configured || mode.Address.configured(text)
 			// A field may have another network than 10.0.100.x, and its own addresses there are not the robot's.
-			if own := net.ParseIP(mode.Address.Ip).To4(); own != nil && [3]byte(own[:3]) == [3]byte(ip[:3]) {
+			if sameNetwork24(mode.Address.Ip, text) {
 				fieldNetwork = true
 			}
 		}
@@ -147,6 +147,47 @@ func (controller *Controller) robotNetworkAddresses() (given, byHand []string) {
 		}
 	}
 	return given, byHand
+}
+
+// robotDoors is this computer's addresses on the robot's network, those it may take included. Nothing has to come in
+// there: Galaxia goes out to the robot. A computer that is kept out by its address on the field's network has another one
+// there, so nobody is let in to Galaxia or this app through them.
+func (controller *Controller) robotDoors() []string {
+	profile := controller.Profile
+	team := profile.RobotRadio.TeamNumber
+	if team <= 0 {
+		return nil
+	}
+	given, byHand := controller.robotNetworkAddresses()
+	doors := append(given, byHand...)
+	for host := firstOwnRobotHost; host <= lastOwnRobotHost; host++ {
+		doors = append(doors, robotAddress(team, host))
+	}
+	if settings := controller.Access.settings(); settings.On && settings.Robot {
+		doors = append(doors, robotAddress(team, settings.ownHost()))
+	}
+	// A field whose own network is the team's is reached there.
+	doors = slices.DeleteFunc(doors, func(door string) bool {
+		for _, mode := range profile.Modes {
+			if mode != nil && mode.Address.Ip != "" && sameNetwork24(mode.Address.Ip, door) {
+				return true
+			}
+		}
+		return false
+	})
+	slices.Sort(doors)
+	return slices.Compact(doors)
+}
+
+func sameNetwork24(one, other string) bool {
+	a, b := net.ParseIP(one).To4(), net.ParseIP(other).To4()
+	return a != nil && b != nil && [3]byte(a[:3]) == [3]byte(b[:3])
+}
+
+// IsRobotDoor says whether an address this app was reached at is one of those.
+func (controller *Controller) IsRobotDoor(ip string) bool {
+	team := controller.Profile.RobotRadio.TeamNumber
+	return team > 0 && sameNetwork24(ip, robotAddress(team, 0)) && slices.Contains(controller.robotDoors(), ip)
 }
 
 // RobotAddress is how this computer stands on the robot's network now.

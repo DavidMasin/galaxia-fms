@@ -243,3 +243,24 @@ type refusingHardware struct{ *SimulatedHardware }
 func (refusingHardware) TakeRobotAddress(adapter, ip string) error {
 	return errors.New("Windows wants an administrator for this")
 }
+
+// Nobody comes in to Galaxia or this app at this computer's addresses on the robot's network.
+func TestTheRobotsNetworkIsNoWayIn(t *testing.T) {
+	controller, hardware := robotAddressField(t, "normal")
+	own := []string{"10.59.87.250", "10.59.87.251", "10.59.87.252", "10.59.87.253"}
+	assert.Equal(t, own, controller.robotDoors())
+	require.NoError(t, hardware.SetExtraAddress(t.Context(), "", "10.59.87.77", true))
+	controller.Profile.Access.On, controller.Profile.Access.Robot = true, true
+	assert.Equal(t, append(slices.Clone(own), "10.59.87.77", "10.59.87.9"), controller.robotDoors())
+	assert.True(t, controller.IsRobotDoor("10.59.87.77"))
+	assert.False(t, controller.IsRobotDoor("10.0.100.5"))
+	assert.False(t, controller.IsRobotDoor("10.59.87.78"))
+
+	// A field whose own network is that one keeps its door open.
+	for _, mode := range controller.Profile.Modes {
+		mode.Address.Ip = "10.59.87.250"
+	}
+	assert.Empty(t, controller.robotDoors())
+	controller.Profile.RobotRadio.TeamNumber = 0
+	assert.False(t, controller.IsRobotDoor("10.0.0.250"))
+}

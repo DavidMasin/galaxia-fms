@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/stretchr/testify/assert"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,4 +281,18 @@ func TestGuardsMayAlwaysAsk(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, request(handler, "POST", "/api/computers/test", outside, "10.0.100.5:8770", nil))
 	assert.Equal(t, http.StatusOK, request(handler, "GET", "/api/computers", "127.0.0.1:5000", "localhost:8770", nil))
 	assert.Equal(t, http.StatusBadRequest, request(handler, "POST", "/api/computers/guard", "127.0.0.1:5000", "localhost:8770", nil))
+}
+
+// A computer that is kept out by its address on the field's network has another one on the robot's.
+func TestNoWayInFromTheRobotsNetwork(t *testing.T) {
+	s := testServer(t)
+	s.profile.RobotRadio.TeamNumber = 5987
+	for at, code := range map[string]int{"10.0.100.5": http.StatusOK, "10.59.87.250": http.StatusForbidden} {
+		r := httptest.NewRequest("GET", "/api/state", nil)
+		r.RemoteAddr, r.Host = "10.59.87.40:5000", at+":8770"
+		w := httptest.NewRecorder()
+		s.routes().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey,
+			&net.TCPAddr{IP: net.ParseIP(at), Port: 8770})))
+		assert.Equal(t, code, w.Code, at)
+	}
 }

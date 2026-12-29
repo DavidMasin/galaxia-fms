@@ -24,8 +24,8 @@ const (
 	// Longer than anything that studiolink waits for, as this server gives an answer 10 seconds otherwise.
 	studioAnswers = 100 * time.Second
 	// Two pages that follow Studio cost no more than one.
-	cursorIsFresh = 700 * time.Millisecond
-	largestLog    = 512 << 20
+	cursorIsFresh    = 700 * time.Millisecond
+	largestStudioLog = 512 << 20
 	// The log of a run in DogLog begins this long before the recording, where the films begin, or with the robot's first
 	// recording in it if that is earlier. See docs/doglog.md.
 	runBegins = -3.0
@@ -305,9 +305,9 @@ func (follower *FmsFollower) askLog(ctx context.Context, robot string, to io.Wri
 	if response.StatusCode != http.StatusOK {
 		return errors.New("The FMS does not have the log of this recording any more, or does not give it")
 	}
-	count, err := io.Copy(to, io.LimitReader(response.Body, largestLog+1))
+	count, err := io.Copy(to, io.LimitReader(response.Body, largestStudioLog+1))
 	switch {
-	case count > largestLog:
+	case count > largestStudioLog:
 		return errors.New("The log is too large to hand to DogLog Studio from here")
 	case err != nil:
 		return errors.New("The log did not come whole from the FMS. Try again")

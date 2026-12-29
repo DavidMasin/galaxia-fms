@@ -48,8 +48,9 @@ const (
 // enabled is one time the robot was enabled, as the driver knows it.
 type enabled struct {
 	begin, end time.Time
-	what       string // What else went on, for whoever reads that something is missing.
-	broken     bool   // The driver station PC was off for a part of it.
+	flash      time.Time // When it showed the value that is looked for in log and film.
+	what       string    // What else went on, for whoever reads that something is missing.
+	broken     bool      // The driver station PC was off for a part of it.
 }
 
 type logsEvening struct {
@@ -58,6 +59,7 @@ type logsEvening struct {
 	token   string // The camera program's.
 	live    atomic.Bool
 	enables []enabled
+	before  int              // How many of them were before DogLog was set up.
 	cloud   *pretendInternet // Nil while the programs have no DogLog.
 }
 
@@ -182,6 +184,7 @@ func (e *logsEvening) camerasLive() error {
 func (e *logsEvening) camerasOn() {
 	e.begin("The driver station PC, with three cameras")
 	e.must("Galaxia reads the robot", says(e.programmer, "/api/v1/robot", true, 30*time.Second, "connected"))
+	e.code.now().Set(flashValue, "boolean", "", false)
 	e.must("a pretended stream program answers there", func() error {
 		return e.station.listen(streamPort, func(listener net.Listener) {
 			_ = http.Serve(listener, http.HandlerFunc(e.pretendStream))
@@ -189,6 +192,9 @@ func (e *logsEvening) camerasOn() {
 	})
 	e.must("the camera program starts with a token of its own, and its cameras are live", func() (err error) {
 		if e.token, err = e.makeToken("Cameras", model.RoleProgrammer); err != nil {
+			return err
+		}
+		if err = os.Setenv("GALAXIA_DOGLOG_API", fmt.Sprintf("http://127.0.0.1:%d", cloudPort)); err != nil {
 			return err
 		}
 		return errors.Join(e.startCameras(), e.camerasLive())
@@ -224,6 +230,7 @@ func (e *logsEvening) enable(what string, meanwhile func() error) error {
 	one := enabled{begin: time.Now(), what: what}
 	e.code.becomes(autoWord)
 	time.Sleep(time.Second)
+	one.flash = time.Now()
 	e.code.now().Set(flashValue, "boolean", "", true)
 	time.Sleep(200 * time.Millisecond)
 	e.code.now().Set(flashValue, "boolean", "", false)
@@ -255,7 +262,6 @@ func (e *logsEvening) someEnables(count int, what string) func() error {
 func (e *logsEvening) allEnables() {
 	part := max(1, e.count/5)
 	e.begin(fmt.Sprintf("The robot is enabled %d times", 5*part+1))
-	e.code.now().Set(flashValue, "boolean", "", false)
 	e.must("with everything well", e.someEnables(part, "all well"))
 	e.check("while the driver station PC loses its power and comes back", func() error {
 		return e.enable("the camera program was killed and started again", func() error {

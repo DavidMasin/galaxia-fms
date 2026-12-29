@@ -4118,3 +4118,15 @@ the computer again. Both are in `docs/installing.md`. **Not checked:** opening i
 
 The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
 `release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.
+
+## 2026-12-29: A new computer reaches the robot with one yes
+
+A programmer's laptop used to need a hand-made address on the robot's network and a line on the robot's list. Now it gets
+`galaxia-join` from the field app's `/join` page or from the driver station app, shows a code, and somebody lets it in: at the field
+computer, on Who can reach what, or over the API. The guide is `docs/joining.md`.
+
+**Decided:** letting in is a permission of its own, for admins only by default and never for a team or by address; for a week unless
+another end is chosen, and for a driver station without an end; normal mode only; the robot's list is never switched on or off by it; the
+laptop keeps its address for 30 minutes when the field app is closed.
+**Checked** with the real programs on a played network (`cmd/galaxia-join/network_linux_test.go`), and in a browser against the simulated
+field. **Not checked:** a real laptop, the real radios and robot, antivirus programs, Windows' warning for the unsigned file.

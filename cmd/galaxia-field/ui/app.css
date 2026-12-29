@@ -372,6 +372,7 @@ body:has(#page-network.active) main { max-width: 1760px; }
 .net-robot-line { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--t-small); overflow-wrap: anywhere; }
 .net-robot-line input { width: 100%; margin-bottom: 4px; }
 
+@media (max-width: 520px) { #joining-list .binding { grid-template-columns: minmax(0, 1fr) auto; } #joining-list .binding > :first-child { grid-column: 1 / -1; } #joining-list .pill { justify-self: start; } }
 /* Computers that ask to be let in (joining.js): one card each, with the code to compare. */
 .joining-now { display: grid; gap: var(--s3); margin: 0 0 var(--s4); }
 .joining { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) 20px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-l); }

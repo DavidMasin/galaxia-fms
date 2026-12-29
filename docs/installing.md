@@ -94,6 +94,9 @@ Close the programs, then use Windows' **Installed apps**. Settings and data stay
 A guard that was put on this computer stays on, with an update too, as it runs from a folder of its own. Take it off first, with
 **Galaxia Guard** in the Start menu. To put a newer one on, open it there after an update and answer **Yes**.
 
+Galaxia Join, which brings this computer to the robot ([joining.md](joining.md)), stays too, for the same reason. Take it off with
+**Galaxia Join** in the Start menu.
+
 ## When something is wrong
 
 - `switch.log` in the programs folder tells what happened in each change of version.

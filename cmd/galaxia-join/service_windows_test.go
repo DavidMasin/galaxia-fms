@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/stretchr/testify/assert"
@@ -36,6 +37,14 @@ func do(t *testing.T, name string, arguments ...string) string {
 func powershell(t *testing.T, script string) string {
 	t.Helper()
 	return do(t, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)
+}
+
+// endByForce ends the service's process as a crash would.
+func endByForce(t *testing.T) {
+	t.Helper()
+	id := powershell(t, "(Get-CimInstance Win32_Service -Filter \"Name='"+serviceName+"'\").ProcessId")
+	require.NotContains(t, []string{"", "0"}, id, "the service runs")
+	do(t, "taskkill", "/F", "/PID", id)
 }
 
 func addressesOf(t *testing.T, adapter *net.Interface) []string {
@@ -72,7 +81,14 @@ func TestDhcpStays(t *testing.T) {
 	t.Log(state())
 	address := netip.MustParsePrefix("10.59.87.220/24")
 	addresses := join.NewAddresses()
-	require.NoError(t, addresses.Add(*adapter, address))
+	err = addresses.Add(*adapter, address)
+	if errors.Is(err, join.ErrTaken) {
+		// The network of a cloud machine answers for every address. TestTheServiceOnThisComputer tries the check for real.
+		t.Log("This network says that every address is taken; Windows does not ask it for this test")
+		do(t, "netsh", "interface", "ipv4", "set", "interface", strconv.Itoa(index), "dadtransmits=0", "store=active")
+		err = addresses.Add(*adapter, address)
+	}
+	require.NoError(t, err)
 	defer addresses.Remove(*adapter, address)
 	check := func(when string) {
 		now := state()
@@ -218,13 +234,13 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	eventually("it gives the address back", func() bool { return slices.Equal(before, addressesOf(t, adapter)) })
 	eventually("it starts again", func() bool { return exec.Command("sc.exe", "start", serviceName).Run() == nil })
 	eventually("it goes on", func() bool { return stands().Address+"/24" == given })
-	do(t, "taskkill", "/F", "/FI", "USERNAME eq SYSTEM", "/IM", "galaxia-join.exe")
+	endByForce(t)
 	eventually("it is started again", func() bool { return stands().Address+"/24" == given })
 
 	// Taking it off, also right after it was ended by force, without the field.
 	_ = app.Process.Kill()
 	do(t, "sc.exe", "failure", serviceName, "reset=", "0", "actions=", "")
-	do(t, "taskkill", "/F", "/FI", "USERNAME eq SYSTEM", "/IM", "galaxia-join.exe")
+	endByForce(t)
 	assert.Contains(t, addressesOf(t, adapter), given, "it had no time to give it back")
 	program("remove")
 	assert.Equal(t, before, addressesOf(t, adapter))

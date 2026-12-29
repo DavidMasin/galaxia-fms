@@ -4193,3 +4193,14 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: The robot's batteries
+
+**Run > Batteries** says which battery is in the robot, what each one did, how tired it seems, which to take next, and when to
+change it (`battery/`, `web/batteries.go`, `docs/batteries.md`). It works through the recordings of the Robot page, old ones too.
+
+**Decided:** it only advises, and nothing moves by it, as anything on the robot's network can fake a voltage. A higher voltage
+after the robot was off makes one question to people, never a change by itself. How tired a battery is, is a comparison with the best
+battery of the same robot and not an absolute number. `batteries.json` is beside the database and not in the backup file.
+**Not checked:** a real robot or battery. The limits (12.2 and 11.9 V at rest, 9.5 and 8 V under load, 35% and 70% more sag) are chosen
+from how lead-acid batteries behave and have to prove themselves.

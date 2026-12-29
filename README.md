@@ -36,6 +36,7 @@ Field electronics are plug-and-play:
   [examples/](examples/).
 - [docs/robot-data.md](docs/robot-data.md): the Robot page for a programming team: live values, graphs, and a recording of
   every time the robot is enabled.
+- [docs/batteries.md](docs/batteries.md): the robot's batteries: which one is in, how tired each is, which to take next, labels
 - [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
 - [docs/programming.md](docs/programming.md) lets the field's sensors and lights work for people who write robot code.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and

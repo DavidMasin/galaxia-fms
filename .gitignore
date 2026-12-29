@@ -30,6 +30,7 @@ _testmain.go
 static/logs
 /journal
 /robot/
+/batteries.json*
 static/img/avatars
 
 # Galaxia FMS

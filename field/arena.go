@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/battery"
 	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
@@ -90,6 +91,7 @@ type Arena struct {
 	CompanionClient       *partner.CompanionClient
 	Obs                   *obs.Director
 	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
+	Batteries             *battery.Keeper     // Which battery is in the robot, and how tired each is; see arena_batteries.go.
 	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
 	AllianceStations      map[string]*AllianceStation
 	Displays              map[string]*Display
@@ -271,6 +273,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
 	arena.newRobot()
+	arena.newBatteries()
 	err = arena.LoadSettings()
 	if err != nil {
 		// Without a game to play there is no arena; do not leave the database locked behind it.
@@ -1142,6 +1145,7 @@ func (arena *Arena) Run() {
 	arena.Bench.Start(context.Background())
 	arena.Obs.Start()
 	go arena.Robot.Run(context.Background())
+	go arena.Batteries.Run(context.Background())
 	go arena.noteFieldForRobot()
 
 	for {

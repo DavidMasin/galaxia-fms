@@ -96,7 +96,7 @@ func (b *Bench) settle() {
 		} else if name != "" {
 			options.Bus.Publish("bench.result", map[string]any{
 				"measurement": result.Measurement, "name": name, "value": result.Value, "exact": result.Exact,
-				"missed": result.Missed, "at": result.At, "trying": result.Trying, "recording": result.Recording,
+				"missed": result.Missed, "at": result.At,
 			})
 		}
 	}
@@ -230,15 +230,23 @@ func (b *Bench) ClearRuns(id string, onlyLast bool) error {
 	return b.LeaveOut(id, last, true)
 }
 
+// Result is a result with the group it belongs to.
+type Result struct {
+	model.BenchResult
+	Group string `json:"group"` // The key of the group.
+}
+
 // Results returns a measurement and everything it gave, newest first.
-func (b *Bench) Results(id string) (MeasurementStatus, []model.BenchResult, error) {
+func (b *Bench) Results(id string) (MeasurementStatus, []Result, error) {
 	status := b.Status()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, one := range status.Measurements {
 		if watch := b.watches[id]; one.Id == id && watch != nil {
-			results := append([]model.BenchResult{}, watch.results...)
-			slices.Reverse(results)
+			results := make([]Result, 0, len(watch.results))
+			for _, result := range slices.Backward(watch.results) {
+				results = append(results, Result{result, groupKey(result)})
+			}
 			return one, results, nil
 		}
 	}

@@ -3842,6 +3842,154 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/history:
+    get:
+      summary: The last seconds of some sensors
+      description: >
+        In the shape of /api/v1/robot/history, so that both can be drawn on one time line.
+      parameters:
+        - {name: name, in: query, explode: true, schema: {type: array, items: {type: string}}, description: "Sensors as device/channel, at most 12"}
+        - {name: seconds, in: query, schema: {type: integer}, description: "At most 60, 30 without it"}
+      responses:
+        "200":
+          description: What each sensor was. It holds from its time until the next one; null while it was not connected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, series]
+                properties:
+                  now: {type: string, format: date-time}
+                  series: {type: array, items: {$ref: "#/components/schemas/RobotSeries"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/trying:
+    post:
+      summary: Say what is tried now
+      description: >
+        A few words, such as "kP 0.2". The results from now on are put together under them. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, maxLength: 80}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: A measurement with everything it gave
+      description: >
+        For who may see the robot, or change things on the Programming page.
+      responses:
+        "200":
+          description: The measurement and its results
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BenchResults"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results.csv:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: The results of a measurement as a table
+      description: >
+        For who may see the robot, or change things on the Programming page.
+      responses:
+        "200":
+          description: One line for each result, newest first
+          content:
+            text/csv: {}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: Delete all results of a measurement
+      description: >
+        Needs the devices or robot_code permission.
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/results/{result}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: result, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Leave a result out, or count it again
+      description: >
+        Such as a run that somebody walked through. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [leftOut]
+              properties:
+                leftOut: {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/measurements/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Start a test, or end it
+      description: >
+        A lamp goes on after a pause and a sensor answers, so many times. It switches only what may be switched here, and starts nothing on a robot. It ends by itself when nobody reads /api/v1/bench or the measurement for 20 seconds, at a stop of the field and when a match comes. Needs the devices or robot_code permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ["on"]
+              properties:
+                "on": {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -4851,16 +4999,29 @@ components:
         "off": {type: boolean, description: When it turns off, not on}
     BenchStopwatch:
       type: object
-      required: [name, start, stop]
+      description: A measurement. At first there were only stopwatches, which measure a time
+      required: [name, stop]
       properties:
         id: {type: string}
         name: {type: string}
         start: {$ref: "#/components/schemas/BenchTrigger"}
         stop: {$ref: "#/components/schemas/BenchTrigger"}
         longestSec: {type: number, description: A longer run does not count. 0 stands for 60}
+        kind:
+          type: string
+          enum: ["", time, count, speed, test]
+          description: >
+            time (or nothing) is from start to stop; count is how often stop happens within windowSec after start; speed is
+            from start to stop, distanceM apart; test is from when a lamp goes on to stop, times times
+        windowSec: {type: number}
+        distanceM: {type: number}
+        lamp: {type: string, description: "The output of a test, as device/channel"}
+        show: {type: string, description: "What it shows, in the words of robot code. Nothing stands for on, or green"}
+        times: {type: integer, description: 1 to 100}
+        pauseSec: {type: number, description: "Before each time, a third longer or shorter by chance"}
     Bench:
       type: object
-      required: [now, profile, inMatch, stop, robot, sensors, outputs, stopwatches, triggers]
+      required: [now, profile, inMatch, stop, robot, sensors, outputs, stopwatches, measurements, trying, triggers]
       properties:
         now: {type: string, format: date-time}
         profile: {type: string}
@@ -4868,7 +5029,7 @@ components:
         stop: {type: string, description: Why the field is stopped, or nothing}
         robot:
           type: object
-          required: ["on", connected, address, problem, refused]
+          required: ["on", connected, address, problem, refused, missing]
           properties:
             "on": {type: boolean}
             connected: {type: boolean}
@@ -4883,6 +5044,15 @@ components:
                 properties:
                   time: {type: string, format: date-time}
                   text: {type: string}
+            missing:
+              type: array
+              description: What robot code says it uses and the field does not have
+              items:
+                type: object
+                required: [name, words]
+                properties:
+                  name: {type: string}
+                  words: {type: string}
         sensors:
           type: array
           items:
@@ -4925,8 +5095,14 @@ components:
                 type: [boolean, "null"]
                 description: False keeps it off here until somebody is sure. null for what cannot drive a motor
               topic: {type: string, description: Where robot code asks for it}
+        trying: {type: string, description: What the programmers say they try now}
+        measurements:
+          type: array
+          description: Every kind of them with what is kept. Empty for who may not see the robot
+          items: {$ref: "#/components/schemas/BenchMeasurement"}
         stopwatches:
           type: array
+          description: Only those that measure a time, with their runs since Galaxia started
           items:
             allOf:
               - {$ref: "#/components/schemas/BenchStopwatch"}
@@ -4961,6 +5137,87 @@ components:
                 required: [text]
                 properties:
                   text: {type: string}
+    BenchMeasurement:
+      allOf:
+        - {$ref: "#/components/schemas/BenchStopwatch"}
+        - type: object
+          required: [id, kind, unit, startText, stopText, since, counted, last, lastExact, higherIsBetter, note, test, verdict, groups]
+          properties:
+            unit: {type: string, enum: [s, times, m/s]}
+            startText: {type: string}
+            stopText: {type: string}
+            since: {type: [string, "null"], format: date-time, description: When the one that is going on began}
+            counted: {type: [integer, "null"], description: "So far, of a count that is going on"}
+            last: {type: [number, "null"]}
+            lastExact: {type: [number, "null"], description: How far off it may be}
+            higherIsBetter: {type: boolean}
+            note: {type: string, description: Why the last one did not count}
+            test:
+              type: [object, "null"]
+              description: A test that is going on
+              required: [left, done, missed, lampOn]
+              properties:
+                left: {type: integer}
+                done: {type: integer}
+                missed: {type: integer}
+                lampOn: {type: boolean}
+            verdict:
+              type: object
+              required: [state, words]
+              properties:
+                state: {type: string, enum: [better, worse, same, few, none]}
+                words: {type: string}
+            groups:
+              type: array
+              description: The results by the code on the robot and by what was tried, newest first
+              items:
+                type: object
+                required: [key, code, trying, words, from, to, count, missed, best, average, spread]
+                properties:
+                  key: {type: string}
+                  code: {$ref: "#/components/schemas/BenchCode"}
+                  trying: {type: string}
+                  words: {type: string}
+                  from: {type: string, format: date-time}
+                  to: {type: string, format: date-time}
+                  count: {type: integer}
+                  missed: {type: integer}
+                  best: {type: [number, "null"]}
+                  average: {type: [number, "null"]}
+                  spread: {type: [number, "null"], description: The standard deviation}
+    BenchCode:
+      type: object
+      description: The program on the robot, as it says itself
+      required: [version, branch, changed, built, started]
+      properties:
+        version: {type: string}
+        branch: {type: string}
+        changed: {type: boolean, description: With changes that were not committed}
+        built: {type: string}
+        started: {type: [string, "null"], format: date-time, description: "When it was first seen, for one that says no version"}
+    BenchResults:
+      type: object
+      required: [measurement, results, mayChange]
+      properties:
+        measurement: {$ref: "#/components/schemas/BenchMeasurement"}
+        mayChange: {type: boolean}
+        results:
+          type: array
+          description: Newest first
+          items:
+            type: object
+            required: [id, at, value, exact, missed, leftOut, code, trying, recording, group]
+            properties:
+              id: {type: integer}
+              at: {type: string, format: date-time}
+              value: {type: number}
+              exact: {type: number, description: How far off it may be}
+              missed: {type: boolean}
+              leftOut: {type: boolean}
+              code: {$ref: "#/components/schemas/BenchCode"}
+              trying: {type: string}
+              recording: {type: string, description: "The robot's recording it is in, or nothing"}
+              group: {type: string, description: The key of the group it belongs to}
     Robot:
       type: object
       required: [team, teamFrom, address, connected, age, problem, resting, enabled, mode, eStop, battery, batteryAge, code, alerts,

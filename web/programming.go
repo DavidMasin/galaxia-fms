@@ -5,6 +5,7 @@ package web
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/bench"
@@ -14,6 +15,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -36,10 +39,24 @@ var benchApiRoutes = []apiRoute{
 	{"POST", "/api/v1/bench/stopwatches", benchChange((*Web).apiBenchStopwatchHandler)},
 	{"DELETE", "/api/v1/bench/stopwatches/{id}", deviceRoute((*Web).apiBenchStopwatchDeleteHandler, benchPermissions...)},
 	{"POST", "/api/v1/bench/stopwatches/{id}/clear", benchChange((*Web).apiBenchStopwatchClearHandler)},
+	{"GET", "/api/v1/bench/history", func(web *Web) http.HandlerFunc { return web.readerOnly(web.apiBenchHistoryHandler) }},
+	{"POST", "/api/v1/bench/trying", benchChange((*Web).apiBenchTryingHandler)},
+	{"GET", "/api/v1/bench/measurements/{id}", func(web *Web) http.HandlerFunc {
+		return web.resultsOnly(web.apiBenchResultsHandler)
+	}},
+	{"GET", "/api/v1/bench/measurements/{id}/results.csv", func(web *Web) http.HandlerFunc {
+		return web.resultsOnly(web.apiBenchCsvHandler)
+	}},
+	{"DELETE", "/api/v1/bench/measurements/{id}/results", deviceRoute(
+		(*Web).apiBenchForgetHandler, benchPermissions...,
+	)},
+	{"POST", "/api/v1/bench/measurements/{id}/results/{result}", benchChange((*Web).apiBenchLeaveOutHandler)},
+	{"POST", "/api/v1/bench/measurements/{id}/test", benchChange((*Web).apiBenchTestHandler)},
 }
 
 func (web *Web) addProgrammingRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /programming", web.programmingGetHandler)
+	mux.HandleFunc("GET /programming/measurements/{id}", web.programmingResultsHandler)
 	mux.HandleFunc("GET /programming/websocket", web.programmingWebsocketHandler)
 	for _, route := range benchApiRoutes {
 		mux.HandleFunc(route.method+" "+route.path, route.handler(web))
@@ -53,9 +70,48 @@ func benchChange(handler func(*Web, http.ResponseWriter, *http.Request)) func(*W
 	}
 }
 
+// seesResults reports whether a request may know what the programmers measured and tried: who changes things here, and who
+// may see the robot that it is about. Others who may watch the field see its sensors and lights.
+func (web *Web) seesResults(r *http.Request) bool {
+	if web.requestMay(r, benchPermissions...) {
+		return true
+	}
+	if !web.requestMay(r, model.PermRobot) {
+		return false
+	}
+	who := web.robotReader(r)
+	return who.team == 0 || who.team == web.arena.Robot.Team()
+}
+
+func (web *Web) resultsOnly(handler http.HandlerFunc) http.HandlerFunc {
+	return web.readerOnly(func(w http.ResponseWriter, r *http.Request) {
+		if !web.seesResults(r) {
+			writeJsonError(w, http.StatusForbidden, "the results are for those who may see the robot")
+			return
+		}
+		handler(w, r)
+	})
+}
+
+// benchStatus is how everything stands, without the results for who may not see them.
+func (web *Web) benchStatus(results bool) bench.Status {
+	status := web.arena.Bench.Status()
+	if !results {
+		status.Measurements, status.Trying = []bench.MeasurementStatus{}, ""
+		status.Robot.Missing = []bench.Missing{}
+	}
+	return status
+}
+
 func (web *Web) programmingGetHandler(w http.ResponseWriter, r *http.Request) {
 	if web.userCanRead(w, r) {
 		web.renderDevicesPage(w, "templates/programming.html")
+	}
+}
+
+func (web *Web) programmingResultsHandler(w http.ResponseWriter, r *http.Request) {
+	if web.userCanRead(w, r) {
+		web.renderDevicesPage(w, "templates/programming_results.html")
 	}
 }
 
@@ -72,13 +128,13 @@ func (web *Web) programmingWebsocketHandler(w http.ResponseWriter, r *http.Reque
 	}
 	defer closeWebsocket(ws)
 	if ws.Write("may", map[string]bool{
-		"change": may, "devices": web.requestMay(r, model.PermDevices),
+		"change": may, "devices": web.requestMay(r, model.PermDevices), "results": web.seesResults(r),
 	}) != nil {
 		return
 	}
 	done := make(chan struct{})
 	defer close(done)
-	go web.sendBench(ws, may, done)
+	go web.sendBench(ws, may, web.seesResults(r), done)
 	for {
 		if _, _, err = ws.Read(); err != nil {
 			if err != io.EOF {
@@ -89,7 +145,7 @@ func (web *Web) programmingWebsocketHandler(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (web *Web) sendBench(ws *websocket.Websocket, may bool, done <-chan struct{}) {
+func (web *Web) sendBench(ws *websocket.Websocket, may, results bool, done <-chan struct{}) {
 	ticker := time.NewTicker(programmingPeriod)
 	defer ticker.Stop()
 	var last []byte
@@ -97,7 +153,7 @@ func (web *Web) sendBench(ws *websocket.Websocket, may bool, done <-chan struct{
 		if may {
 			web.arena.Bench.Watched()
 		}
-		encoded, err := json.Marshal(web.arena.Bench.Status())
+		encoded, err := json.Marshal(web.benchStatus(results))
 		if err != nil {
 			log.Printf("Programming page: %v", err)
 		} else if !bytes.Equal(encoded, last) {
@@ -119,14 +175,14 @@ func (web *Web) apiBenchHandler(w http.ResponseWriter, r *http.Request) {
 	if web.requestMay(r, benchPermissions...) {
 		web.arena.Bench.Watched()
 	}
-	web.writeBench(w)
+	web.writeBench(w, r)
 }
 
-func (web *Web) writeBench(w http.ResponseWriter) {
+func (web *Web) writeBench(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, struct {
 		Now time.Time `json:"now"`
 		bench.Status
-	}{time.Now(), web.arena.Bench.Status()})
+	}{time.Now(), web.benchStatus(web.seesResults(r))})
 }
 
 // writeBenchDone answers a change: how everything stands now, or why nothing changed.
@@ -136,7 +192,7 @@ func (web *Web) writeBenchDone(w http.ResponseWriter, r *http.Request, action, d
 		writeJsonError(w, http.StatusConflict, err.Error())
 		return
 	}
-	web.writeBench(w)
+	web.writeBench(w, r)
 }
 
 func (web *Web) apiBenchRobotHandler(w http.ResponseWriter, r *http.Request) {
@@ -246,4 +302,117 @@ func (web *Web) apiBenchStopwatchClearHandler(w http.ResponseWriter, r *http.Req
 		id := r.PathValue("id")
 		web.writeBenchDone(w, r, "bench.stopwatch_clear", id, web.arena.Bench.ClearRuns(id, request.Last))
 	}
+}
+
+// apiBenchHistoryHandler gives the last seconds of sensors, in the shape that the robot's values have.
+func (web *Web) apiBenchHistoryHandler(w http.ResponseWriter, r *http.Request) {
+	names := r.URL.Query()["name"]
+	if len(names) > 12 {
+		writeJsonError(w, http.StatusBadRequest, "at most 12 sensors at once")
+		return
+	}
+	now, series := web.arena.Bench.History(names, time.Duration(queryNumber(r, "seconds", 30, 60))*time.Second)
+	writeJson(w, http.StatusOK, map[string]any{"now": now, "series": series})
+}
+
+func (web *Web) apiBenchTryingHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Text string `json:"text"`
+	}
+	if readApiRequest(w, r, &request) {
+		web.writeBenchDone(w, r, "bench.trying", request.Text, web.arena.Bench.SetTrying(request.Text))
+	}
+}
+
+// apiBenchResultsHandler gives a measurement with all its results. Who keeps it open keeps a test going.
+func (web *Web) apiBenchResultsHandler(w http.ResponseWriter, r *http.Request) {
+	may := web.requestMay(r, benchPermissions...)
+	if may {
+		web.arena.Bench.Watched()
+	}
+	web.writeBenchResults(w, r.PathValue("id"), may)
+}
+
+func (web *Web) writeBenchResults(w http.ResponseWriter, id string, may bool) {
+	measurement, results, err := web.arena.Bench.Results(id)
+	if err != nil {
+		writeJsonError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"measurement": measurement, "results": results, "mayChange": may})
+}
+
+func (web *Web) apiBenchCsvHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	measurement, results, err := web.arena.Bench.Results(id)
+	if err != nil {
+		writeJsonError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", id+".csv"))
+	writer := csv.NewWriter(w)
+	_ = writer.Write([]string{
+		"at", "value (" + measurement.Unit + ")", "exact", "missed", "left out", "trying", "version", "branch",
+		"not committed", "recording",
+	})
+	for _, result := range results {
+		_ = writer.Write([]string{
+			result.At.Local().Format("2006-01-02 15:04:05.000"), strconv.FormatFloat(result.Value, 'f', -1, 64),
+			strconv.FormatFloat(result.Exact, 'f', 4, 64), strconv.FormatBool(result.Missed),
+			strconv.FormatBool(result.LeftOut), plainCell(result.Trying), plainCell(result.Code.Version),
+			plainCell(result.Code.Branch), strconv.FormatBool(result.Code.Changed), result.Recording,
+		})
+	}
+	writer.Flush() // Whoever went away needs no answer.
+}
+
+// plainCell keeps a spreadsheet from taking a text of the robot's program for a formula.
+func plainCell(text string) string {
+	if text != "" && strings.ContainsRune("=+-@\t\r", rune(text[0])) {
+		return "'" + text
+	}
+	return text
+}
+
+func (web *Web) apiBenchForgetHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	web.writeBenchDone(w, r, "bench.forget", id, web.arena.Bench.ForgetResults(id))
+}
+
+func (web *Web) apiBenchLeaveOutHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		LeftOut *bool `json:"leftOut"`
+	}
+	if !readApiRequest(w, r, &request) {
+		return
+	}
+	result, err := strconv.Atoi(r.PathValue("result"))
+	if err != nil || request.LeftOut == nil {
+		writeJsonError(w, http.StatusBadRequest, `say {"leftOut": true} or {"leftOut": false} about a result`)
+		return
+	}
+	id := r.PathValue("id")
+	err = web.arena.Bench.LeaveOut(id, result, *request.LeftOut)
+	web.writeBenchDone(w, r, "bench.leave_out", fmt.Sprintf("%s, %d: %t", id, result, *request.LeftOut), err)
+}
+
+// apiBenchTestHandler starts or ends a test: a lamp goes on, and a sensor answers.
+func (web *Web) apiBenchTestHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		On *bool `json:"on"`
+	}
+	if !readApiRequest(w, r, &request) {
+		return
+	}
+	if request.On == nil {
+		writeJsonError(w, http.StatusBadRequest, `say {"on": true} or {"on": false}`)
+		return
+	}
+	id := r.PathValue("id")
+	change := web.arena.Bench.StopTest
+	if *request.On {
+		change = web.arena.Bench.StartTest
+	}
+	web.writeBenchDone(w, r, "bench.test", fmt.Sprintf("%s: %t", id, *request.On), change(id))
 }

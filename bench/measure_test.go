@@ -158,7 +158,7 @@ func TestResultsAreKeptByProgram(t *testing.T) {
 
 	// One that somebody walked through is left out, and can come back.
 	run(9)
-	newest := func() model.BenchResult { _, list, _ := f.b.Results(id); return list[0] }
+	newest := func() Result { _, list, _ := f.b.Results(id); return list[0] }
 	require.NoError(t, f.b.ClearRuns(id, true))
 	assert.True(t, newest().LeftOut)
 	assert.Equal(t, 5, f.measured(id).Groups[0].Count)

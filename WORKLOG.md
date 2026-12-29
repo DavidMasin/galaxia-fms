@@ -4916,3 +4916,20 @@ a recording first in the queue. When the blur of a camera changes, its small pic
 connections. A player now gets a film in parts of 1 MB, which also makes jumping in six films a third quicker.
 
 **Not tried:** Windows, David's cameras, and Chrome with a graphics card.
+
+## 2026-12-29: The recordings viewer tried on Windows
+
+Thread "Try the recordings viewer on Windows". The cameras' recordings and their viewer are written on Linux and used on
+Windows, so `.github/workflows/viewer-windows.yml` now tries them on GitHub's Windows computer: a pretended robot is enabled
+again and again, and every page opens in a WebView2 window like the driver station app's, with Hebrew letters in the folders'
+names. It runs when the viewer's own files change in a pull request, and by hand with the name of any branch.
+
+**Found and given to the owners:** six films on one page held all six connections a browser has to one address, so anything
+else on the page waited up to 46 seconds. Answering a player in pieces of 1 MB cures it. And
+a film that a page had open could not be deleted on Windows; opened through `os.Root` it can.
+
+**Decided:** what depends on the computer's speed is written down and never fails a run. A page that a version does not have
+is named as missing, so the same runs fit main and later branches.
+
+**Not tried:** a graphics card, real cameras, a real robot, DogLog Studio, a computer that sleeps, and the firewall's question,
+which Windows Server does not ask.

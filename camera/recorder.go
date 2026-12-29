@@ -119,7 +119,14 @@ type Recording struct {
 	DogLog   *DogLogState `json:"doglog,omitempty"`  // Nil for one that was never to go there; see doglog.go. Never changed, only replaced.
 	Afterwards
 	discard bool // Not worth keeping when it ends.
+	// The film before it that was cut off, while it is not known whether that shows the same enable, and since when the robot
+	// is enabled in this one.
+	cutOff *Recording
+	since  time.Time
 }
+
+// isPart says whether it goes on where another film ended, or may.
+func (recording *Recording) isPart() bool { return recording.Follows != "" || recording.cutOff != nil }
 
 // automatic recordings are those that nobody asked for, and that are deleted by themselves unless somebody marked them.
 func (recording *Recording) automatic() bool {
@@ -680,6 +687,11 @@ func (recorder *Recorder) finish(recording *Recording, files []*writing) {
 	recording.GoingOn = false
 	recorder.save(recording)
 	recorder.lookForBlur()
+	for _, next := range recorder.list {
+		if next.cutOff == recording {
+			recorder.join(next)
+		}
+	}
 	recorder.mutex.Unlock()
 	recorder.disk.flush()
 	recorder.mutex.Lock()

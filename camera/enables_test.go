@@ -218,6 +218,65 @@ func TestTheProgramIsEndedInAnEnable(t *testing.T) {
 	assert.Empty(t, list.Missed)
 }
 
+// The FMS answers the new program before the cut-off film is finished, as on a computer that has just started.
+func TestTheCutOffFilmIsFinishedLate(t *testing.T) {
+	for name, again := range map[string]bool{"the same enable": false, "a new enable": true} {
+		t.Run(name, func(t *testing.T) {
+			bench := newEnableBench(t)
+			bench.askRobot()
+			bench.robot(true)
+			bench.askRobot()
+			bench.camera.send(20)
+			bench.recorder.disk.flush()
+			folder := t.TempDir()
+			next, err := NewRecorder(folder, 0)
+			require.NoError(t, err)
+			t.Cleanup(next.Close)
+			next.now = bench.clock.now
+			require.NoError(t, os.CopyFS(folder, os.DirFS(bench.folder)))
+			finish := make(chan struct{})
+			next.disk.add(func() { <-finish })
+			id := bench.newest().Id
+			data, err := os.ReadFile(filepath.Join(folder, id, recordingFile))
+			require.NoError(t, err)
+			cut := &Recording{}
+			require.NoError(t, json.Unmarshal(data, cut))
+			next.mutex.Lock()
+			next.list = append(next.list, cut)
+			next.rescue(cut)
+			next.mutex.Unlock()
+
+			if again {
+				bench.clock.add(5 * time.Second)
+				bench.robot(false)
+				bench.clock.add(time.Second)
+				bench.robot(true)
+			}
+			bench.follower.recorder, bench.recorder = next, next
+			bench.enables = NewEnableFollower(bench.follower, next)
+			bench.askRobot()
+			assert.Equal(t, enableName, next.List().Recordings[0].Match, "not known yet")
+			close(finish)
+			next.finishing.Wait()
+			bench.askRobot()
+			list := next.List()
+			require.Len(t, list.Recordings, 2)
+			first, second := list.Recordings[1], list.Recordings[0]
+			assert.True(t, first.CutOff)
+			if again {
+				assert.Equal(t, enableName, second.Match)
+				assert.Empty(t, second.Follows)
+				assert.Empty(t, first.GoesOnIn)
+				return
+			}
+			assert.Equal(t, "Robot enabled, part 2", second.Match)
+			assert.Equal(t, 2, second.Part)
+			assert.Equal(t, first.Id, second.Follows)
+			assert.Equal(t, second.Id, first.GoesOnIn)
+		})
+	}
+}
+
 func TestWhyThereIsNoFilm(t *testing.T) {
 	bench := newEnableBench(t)
 	// Before the program ran.

@@ -13,6 +13,7 @@ import (
 	"image/jpeg"
 	"io"
 	"log"
+	"maps"
 	"math"
 	"net/http"
 	"os"
@@ -45,24 +46,22 @@ const (
 	previewTime    = time.Minute
 	// Between two recordings that nobody waits for.
 	previewPause = time.Second
+	// How often to look whether a film that waited for its blur has it.
+	previewBlurEvery = time.Minute
 	// How often to look for new work, and whether it may be done now.
-	previewEvery = 2 * time.Second
-	streamState  = "http://127.0.0.1:8792/state.json"
+	previewEvery  = 2 * time.Second
+	previewStream = "http://127.0.0.1:8792/state.json"
 	// More changes of the time between pictures than this are not listed.
 	mostPictureRuns = 20000
 )
 
 var (
 	errPreviewLater = errors.New("something more important began")
+	errPreviewBlur  = errors.New("a film waits for its blur")
 
 	//go:embed preview.js
 	previewScript []byte
 )
-
-// previewBlur gives the filter for ffmpeg that blurs what somebody chose to blur in a camera's picture, and a version that
-// changes with every change of that choice. Pictures with another version are neither shown nor kept.
-// It is replaced when there is something to blur.
-var previewBlur = func(camera string) (filter, version string) { return "", "" }
 
 // previewSheet is what preview.json says about one film's sheet.
 type previewSheet struct {
@@ -70,8 +69,6 @@ type previewSheet struct {
 	Height  int       `json:"height"`
 	Columns int       `json:"columns"`
 	Times   []float64 `json:"times"` // Which second of the film each one shows.
-	Camera  string    `json:"camera"`
-	Blur    string    `json:"blur,omitempty"` // The version of the camera's blur that is in them.
 }
 
 type previewIndex struct {
@@ -79,6 +76,7 @@ type previewIndex struct {
 	Camera  string                   `json:"camera"` // Of the picture for the list, and its second since the recording's start.
 	At      float64                  `json:"at"`
 	Films   map[string]*previewSheet `json:"films"` // By file name without its ending.
+	Blur    map[string]string        `json:"blur"`  // Which blur each film had, see filmsToPreview.
 }
 
 // previewWork is which recordings still need their small pictures.
@@ -89,6 +87,7 @@ type previewWork struct {
 	asked   []string // Somebody looks at these now; the last one first.
 	done    map[string]bool
 	failed  map[string]string
+	later   map[string]time.Time // Films of these wait for their blur; not to be looked at before.
 }
 
 // MakePreviews makes the small pictures of all recordings, the newest first, until the context ends. ffmpegErr is why
@@ -96,7 +95,7 @@ type previewWork struct {
 func (recorder *Recorder) MakePreviews(ctx context.Context, ffmpeg string, ffmpegErr error) {
 	work := &recorder.previews
 	work.mutex.Lock()
-	work.done, work.failed = map[string]bool{}, map[string]string{}
+	work.done, work.failed, work.later = map[string]bool{}, map[string]string{}, map[string]time.Time{}
 	work.running = ffmpegErr == nil
 	if ffmpegErr != nil {
 		work.why = ffmpegErr.Error()
@@ -112,6 +111,9 @@ func (recorder *Recorder) MakePreviews(ctx context.Context, ffmpeg string, ffmpe
 			err := recorder.makePreview(ctx, ffmpeg, recording)
 			switch {
 			case errors.Is(err, errPreviewLater) || ctx.Err() != nil:
+			case errors.Is(err, errPreviewBlur):
+				work.wait(recording.Id)
+				wait = 0
 			case err != nil:
 				if recorder.isThere(recording.Id) {
 					log.Printf("No small pictures of %q: %v", recording.Id, err)
@@ -147,6 +149,14 @@ func (work *previewWork) ask(id string) (state, why string) {
 	return "waiting", ""
 }
 
+// wait puts a recording off until its films may be blurred.
+func (work *previewWork) wait(id string) {
+	work.mutex.Lock()
+	defer work.mutex.Unlock()
+	work.asked = slices.DeleteFunc(work.asked, func(other string) bool { return other == id })
+	work.later[id] = time.Now().Add(previewBlurEvery)
+}
+
 func (work *previewWork) finish(id, problem string) {
 	work.mutex.Lock()
 	defer work.mutex.Unlock()
@@ -163,7 +173,7 @@ func (recorder *Recorder) nextPreview() (next *Recording, asked bool) {
 		work.mutex.Lock()
 		recorder.mutex.Lock()
 		wanted := func(recording *Recording) bool {
-			return !recording.GoingOn && !work.done[recording.Id] &&
+			return !recording.GoingOn && !work.done[recording.Id] && !time.Now().Before(work.later[recording.Id]) &&
 				slices.ContainsFunc(recording.Cameras, func(camera *RecordedCamera) bool { return camera.File != "" })
 		}
 		for len(work.asked) > 0 && next == nil {
@@ -183,10 +193,18 @@ func (recorder *Recorder) nextPreview() (next *Recording, asked bool) {
 		}
 		recorder.mutex.Unlock()
 		work.mutex.Unlock()
-		if next == nil || recorder.readPreview(next.Id) == nil {
+		if next == nil {
+			return nil, false
+		}
+		index := recorder.readPreview(next.Id)
+		if index == nil {
 			return next, asked
 		}
-		work.finish(next.Id, "") // From an earlier run of the program.
+		if index.waits() {
+			work.wait(next.Id)
+		} else {
+			work.finish(next.Id, "") // From an earlier run of the program.
+		}
 		next, asked = nil, false
 	}
 }
@@ -197,7 +215,81 @@ func (recorder *Recorder) isThere(id string) bool {
 	return recorder.find(id) != nil
 }
 
-// readPreview gives nil when the small pictures are not all there, or were made by another version of this.
+const previewWaits = "waits" // In place of the version of a blur that is not there yet.
+
+func (index *previewIndex) waits() bool {
+	for _, version := range index.Blur {
+		if version == previewWaits {
+			return true
+		}
+	}
+	return false
+}
+
+// filmsToPreview gives a recording as the pages see it, and for each film by its file's name which blur it has: "" when
+// nothing is to be blurred in it, the version of the blur, or previewWaits. Of a film that waits no picture is made or shown,
+// and asking here does not make anybody blur it: that would take hours for all the films from before.
+// It is a variable for the tests.
+var filmsToPreview = func(recorder *Recorder, id string) (*Recording, map[string]string) {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+	found := recorder.find(id)
+	if found == nil {
+		return nil, nil
+	}
+	recording, blurs := found.clone(), map[string]string{}
+	// By their names, so that this also works in a program without blurring.
+	teller, tells := any(recorder).(interface{ tellBlur(*Recording) })
+	_, shares := any(recorder).(filmSharer)
+	if tells {
+		teller.tellBlur(&recording)
+	}
+	for _, film := range recording.Cameras {
+		if film.File == "" {
+			continue
+		}
+		var told struct {
+			Blur *struct{ State, Version string }
+		}
+		data, err := json.Marshal(film)
+		if err == nil {
+			err = json.Unmarshal(data, &told)
+		}
+		switch {
+		case err != nil || shares != tells:
+			blurs[film.base] = previewWaits // Rather no picture than one that shows too much.
+		case told.Blur == nil:
+			blurs[film.base] = ""
+		case told.Blur.State == "ready":
+			blurs[film.base] = "blur " + told.Blur.Version
+		default:
+			blurs[film.base] = previewWaits
+		}
+	}
+	return &recording, blurs
+}
+
+// filmSharer gives the file of a film that may be shown to others: the blurred one, where there is something to blur.
+type filmSharer interface {
+	ShareFile(id string, film *RecordedCamera) (path, version string, err error)
+}
+
+// blurredFilm gives the file that has the blur that filmsToPreview told of.
+var blurredFilm = func(recorder *Recorder, id string, film *RecordedCamera, blur string) (string, error) {
+	if blur == "" {
+		return filepath.Join(recorder.folder, id, film.base+".mp4"), nil
+	}
+	if sharer, ok := any(recorder).(filmSharer); ok {
+		path, version, err := sharer.ShareFile(id, film)
+		if err == nil && "blur "+version == blur {
+			return path, nil
+		}
+	}
+	return "", errPreviewBlur
+}
+
+// readPreview gives nil when the small pictures are not all there, were made by another version of this, or before a film
+// was blurred as it is now.
 func (recorder *Recorder) readPreview(id string) *previewIndex {
 	folder := filepath.Join(recorder.folder, id)
 	data, err := os.ReadFile(filepath.Join(folder, previewFile))
@@ -205,12 +297,12 @@ func (recorder *Recorder) readPreview(id string) *previewIndex {
 	if err != nil || json.Unmarshal(data, index) != nil || index.Version != previewVersion {
 		return nil
 	}
+	if _, blurs := filmsToPreview(recorder, id); !maps.Equal(blurs, index.Blur) {
+		return nil
+	}
 	files := []string{previewPicture}
 	for base, sheet := range index.Films {
 		if sheet == nil {
-			return nil
-		}
-		if _, version := previewBlur(sheet.Camera); version != sheet.Blur {
 			return nil
 		}
 		files = append(files, previewSheetFile(base))
@@ -247,7 +339,7 @@ func (recorder *Recorder) recordingNow() bool {
 }
 
 func (recorder *Recorder) mayPreview(ctx context.Context) bool {
-	return !recorder.recordingNow() && !recorder.disk.stuck() && !streamsNow(ctx, streamState)
+	return !recorder.recordingNow() && !recorder.disk.stuck() && !streamsNow(ctx, previewStream)
 }
 
 // streamsNow asks the stream program on this computer. OBS that is open where nobody can say what it does counts as
@@ -273,16 +365,19 @@ func streamsNow(ctx context.Context, address string) bool {
 
 // makePreview makes the small pictures of one recording. A film that cannot be read is left out.
 func (recorder *Recorder) makePreview(ctx context.Context, ffmpeg string, recording *Recording) error {
-	folder := filepath.Join(recorder.folder, recording.Id)
-	index := previewIndex{Version: previewVersion, Films: map[string]*previewSheet{}}
+	_, blurs := filmsToPreview(recorder, recording.Id)
+	index := previewIndex{Version: previewVersion, Films: map[string]*previewSheet{}, Blur: blurs}
 	var best *filmPreview
 	var problem error
 	for _, camera := range recording.Cameras {
-		if camera.File == "" {
+		if camera.File == "" || blurs[camera.base] == previewWaits {
 			continue
 		}
-		blur, version := previewBlur(camera.Name)
-		film, err := recorder.previewFilm(ctx, ffmpeg, filepath.Join(folder, camera.base+".mp4"), blur)
+		path, err := blurredFilm(recorder, recording.Id, camera, blurs[camera.base])
+		if err != nil {
+			return err
+		}
+		film, err := recorder.previewFilm(ctx, ffmpeg, path)
 		if errors.Is(err, errPreviewLater) || ctx.Err() != nil {
 			return errPreviewLater
 		}
@@ -293,11 +388,13 @@ func (recorder *Recorder) makePreview(ctx context.Context, ffmpeg string, record
 		if err := recorder.keepPreview(recording.Id, previewSheetFile(camera.base), film.sheet, 70); err != nil {
 			return err
 		}
-		film.about.Camera, film.about.Blur = camera.Name, version
 		index.Films[camera.base] = &film.about
 		if best == nil || film.moves > best.moves {
 			best, index.Camera, index.At = film, camera.Name, camera.StartsAt+film.at
 		}
+	}
+	if best == nil && problem == nil {
+		return errPreviewBlur
 	}
 	if best == nil {
 		return problem
@@ -373,7 +470,7 @@ func previewSamples(samples []sample, scale float64) (chosen []sample, times []f
 
 // previewFilm makes one film's small pictures. ffmpeg gets a film of only the pictures that are needed, so it neither reads
 // nor decodes the others, and the film itself is open for a moment only: Windows deletes no file that is open.
-func (recorder *Recorder) previewFilm(ctx context.Context, ffmpeg, path, blur string) (*filmPreview, error) {
+func (recorder *Recorder) previewFilm(ctx context.Context, ffmpeg, path string) (*filmPreview, error) {
 	short := filepath.Join(recorder.folder, "preview.part")
 	defer os.Remove(short)
 	times, err := shortenFilm(path, short)
@@ -400,7 +497,7 @@ func (recorder *Recorder) previewFilm(ctx context.Context, ffmpeg, path, blur st
 			}
 		}
 	}()
-	film, err := decodePreviews(ctx, ffmpeg, short, blur, times)
+	film, err := decodePreviews(ctx, ffmpeg, short, times)
 	close(stopWatching)
 	<-watched
 	if interrupted {
@@ -428,11 +525,8 @@ func shortenFilm(path, short string) (times []float64, err error) {
 	return times, err
 }
 
-func decodePreviews(ctx context.Context, ffmpeg, path, blur string, times []float64) (*filmPreview, error) {
+func decodePreviews(ctx context.Context, ffmpeg, path string, times []float64) (*filmPreview, error) {
 	filter := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease:force_divisible_by=4:flags=area", previewWide, previewWide)
-	if blur != "" {
-		filter = blur + "," + filter
-	}
 	command := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1",
 		"-i", path, "-map", "0:v:0", "-vf", filter, "-c:v", "ppm", "-threads", "1", "-f", "image2pipe", "pipe:1")
 	var said tail

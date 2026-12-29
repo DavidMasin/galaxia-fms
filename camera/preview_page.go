@@ -47,15 +47,11 @@ func (recorder *Recorder) servePreview(w http.ResponseWriter, r *http.Request, i
 	case file != "thumb.jpg" && file != "strip" && file != "strip.jpg":
 		return false
 	}
-	recorder.mutex.Lock()
-	found := recorder.find(id)
-	if found == nil {
-		recorder.mutex.Unlock()
+	recording, blurs := filmsToPreview(recorder, id)
+	if recording == nil {
 		http.NotFound(w, r)
 		return true
 	}
-	recording := found.clone()
-	recorder.mutex.Unlock()
 	switch file {
 	case "thumb.jpg":
 		recorder.sendPreview(w, r, id, previewPicture)
@@ -69,7 +65,7 @@ func (recorder *Recorder) servePreview(w http.ResponseWriter, r *http.Request, i
 		}
 		http.NotFound(w, r)
 	default:
-		recorder.showStrip(w, &recording, r.URL.Query().Get("camera"))
+		recorder.showStrip(w, recording, blurs, r.URL.Query().Get("camera"))
 	}
 	return true
 }
@@ -90,7 +86,7 @@ func (recorder *Recorder) sendPreview(w http.ResponseWriter, r *http.Request, id
 	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, path)
 }
 
-func (recorder *Recorder) showStrip(w http.ResponseWriter, recording *Recording, camera string) {
+func (recorder *Recorder) showStrip(w http.ResponseWriter, recording *Recording, blurs map[string]string, camera string) {
 	answer := struct {
 		State string        `json:"state"`
 		Why   string        `json:"why"`
@@ -114,8 +110,18 @@ func (recorder *Recorder) showStrip(w http.ResponseWriter, recording *Recording,
 			film.Picture = fmt.Sprintf("/recordings/%s/strip.jpg?film=%s", url.PathEscape(recording.Id),
 				url.QueryEscape(one.base))
 		}
-		film.filmTable = readFilmTable(filepath.Join(recorder.folder, recording.Id, one.base+".mp4"))
+		// Of the file that is played: the blurred one can begin at other pictures.
+		path, err := blurredFilm(recorder, recording.Id, one, blurs[one.base])
+		if err != nil {
+			path = filepath.Join(recorder.folder, recording.Id, one.base+".mp4")
+		}
+		film.filmTable = readFilmTable(path)
 		answer.Films = append(answer.Films, film)
+	}
+	for _, blur := range blurs {
+		if blur == previewWaits && answer.Why == "" {
+			answer.Why = "Films that are not blurred yet have no small pictures."
+		}
 	}
 	answerJson(w, http.StatusOK, answer)
 }

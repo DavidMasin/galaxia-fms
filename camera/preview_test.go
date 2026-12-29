@@ -37,7 +37,7 @@ func recordSome(t *testing.T, recorder *Recorder, clock *testClock, name string,
 	return recorder.List().Recordings[0]
 }
 
-func askRecorder(recorder *Recorder, target string) *httptest.ResponseRecorder {
+func askPreview(recorder *Recorder, target string) *httptest.ResponseRecorder {
 	answer := httptest.NewRecorder()
 	recorder.ServeHTTP(answer, httptest.NewRequest("GET", target, nil))
 	return answer
@@ -72,19 +72,19 @@ func TestAFinishedFilmGetsSmallPictures(t *testing.T) {
 	recording := recordSome(t, recorder, clock, "Drive", 50)
 	id := url.PathEscape(recording.Id)
 	// Until something makes them, everything else is there.
-	require.Equal(t, 404, askRecorder(recorder, "/recordings/"+id+"/thumb.jpg").Code)
+	require.Equal(t, 404, askPreview(recorder, "/recordings/"+id+"/thumb.jpg").Code)
 	stop := makePreviews(t, recorder, ffmpeg)
-	require.Eventually(t, func() bool { return askRecorder(recorder, "/recordings/"+id+"/thumb.jpg").Code == 200 },
+	require.Eventually(t, func() bool { return askPreview(recorder, "/recordings/"+id+"/thumb.jpg").Code == 200 },
 		20*time.Second, 50*time.Millisecond)
 
-	thumb, _, err := image.Decode(askRecorder(recorder, "/recordings/"+id+"/thumb.jpg").Body)
+	thumb, _, err := image.Decode(askPreview(recorder, "/recordings/"+id+"/thumb.jpg").Body)
 	require.NoError(t, err)
 	assert.Equal(t, previewWide, thumb.Bounds().Dx())
 	var strip struct {
 		State string
 		Films []previewFilm
 	}
-	answer := askRecorder(recorder, "/recordings/"+id+"/strip?camera=pi")
+	answer := askPreview(recorder, "/recordings/"+id+"/strip?camera=pi")
 	require.NoError(t, json.Unmarshal(answer.Body.Bytes(), &strip))
 	require.Equal(t, "ready", strip.State)
 	require.Len(t, strip.Films, 1)
@@ -96,29 +96,36 @@ func TestAFinishedFilmGetsSmallPictures(t *testing.T) {
 		seconds += run[0] * run[1]
 	}
 	assert.InDelta(t, film.Seconds, seconds, 1e-6)
-	sheet, _, err := image.Decode(askRecorder(recorder, film.Picture).Body)
+	sheet, _, err := image.Decode(askPreview(recorder, film.Picture).Body)
 	require.NoError(t, err)
 	assert.Equal(t, film.Width*film.Columns, sheet.Bounds().Dx())
 	assert.Equal(t, film.Height, sheet.Bounds().Dy())
 	assert.Empty(t, readStrip(t, recorder, id, "?camera=other").Films)
-	assert.Equal(t, 404, askRecorder(recorder, "/recordings/"+id+"/strip.jpg?film=..%2Frecording").Code)
-	assert.Equal(t, 404, askRecorder(recorder, "/recordings/no%20such/strip").Code)
+	assert.Equal(t, 404, askPreview(recorder, "/recordings/"+id+"/strip.jpg?film=..%2Frecording").Code)
+	assert.Equal(t, 404, askPreview(recorder, "/recordings/no%20such/strip").Code)
 
 	// When one is missing, all are made again.
 	require.NoError(t, os.Remove(filepath.Join(folder, recording.Id, "preview-pi.jpg")))
-	assert.Equal(t, 404, askRecorder(recorder, film.Picture).Code)
-	require.Eventually(t, func() bool { return askRecorder(recorder, film.Picture).Code == 200 }, 20*time.Second, 50*time.Millisecond)
+	assert.Equal(t, 404, askPreview(recorder, film.Picture).Code)
+	require.Eventually(t, func() bool { return askPreview(recorder, film.Picture).Code == 200 }, 20*time.Second, 50*time.Millisecond)
 
-	// With other blur than was chosen since, none is shown.
+	// When a film is to be blurred, its pictures are gone until it is.
 	stop()
-	before := previewBlur
-	defer func() { previewBlur = before }()
-	previewBlur = func(string) (string, string) { return "boxblur=20", "2" }
-	assert.Equal(t, 404, askRecorder(recorder, "/recordings/"+id+"/thumb.jpg").Code)
-	stop = makePreviews(t, recorder, ffmpeg)
-	require.Eventually(t, func() bool { return askRecorder(recorder, "/recordings/"+id+"/thumb.jpg").Code == 200 },
-		20*time.Second, 50*time.Millisecond)
-	stop()
+	before, beforeFilm, blur := filmsToPreview, blurredFilm, previewWaits
+	defer func() { filmsToPreview, blurredFilm = before, beforeFilm }()
+	filmsToPreview = func(recorder *Recorder, id string) (*Recording, map[string]string) {
+		recording, _ := before(recorder, id)
+		return recording, map[string]string{"pi": blur}
+	}
+	blurredFilm = func(recorder *Recorder, id string, film *RecordedCamera, _ string) (string, error) {
+		return beforeFilm(recorder, id, film, "")
+	}
+	assert.Equal(t, 404, askPreview(recorder, "/recordings/"+id+"/thumb.jpg").Code)
+	assert.ErrorIs(t, recorder.makePreview(t.Context(), ffmpeg, &recording), errPreviewBlur)
+	blur = "blur 2"
+	assert.Equal(t, 404, askPreview(recorder, film.Picture).Code)
+	require.NoError(t, recorder.makePreview(t.Context(), ffmpeg, &recording))
+	assert.Equal(t, 200, askPreview(recorder, film.Picture).Code)
 
 	recorder.checkDisk()
 	assert.Greater(t, recorder.List().UsedBytes, recording.Cameras[0].Bytes+int64(1000), "they count")
@@ -135,7 +142,7 @@ func readStrip(t *testing.T, recorder *Recorder, id, query string) (strip struct
 	State, Why string
 	Films      []previewFilm
 }) {
-	require.NoError(t, json.Unmarshal(askRecorder(recorder, "/recordings/"+id+"/strip"+query).Body.Bytes(), &strip))
+	require.NoError(t, json.Unmarshal(askPreview(recorder, "/recordings/"+id+"/strip"+query).Body.Bytes(), &strip))
 	return strip
 }
 
@@ -182,7 +189,7 @@ func TestSmallPicturesWaitForWhatMattersMore(t *testing.T) {
 	assert.Equal(t, second.Id, next.Id, "the newest first")
 	assert.False(t, asked)
 	recorder.previews.running, recorder.previews.done, recorder.previews.failed = true, map[string]bool{}, map[string]string{}
-	assert.Equal(t, 404, askRecorder(recorder, "/recordings/"+url.PathEscape(first.Id)+"/thumb.jpg").Code)
+	assert.Equal(t, 404, askPreview(recorder, "/recordings/"+url.PathEscape(first.Id)+"/thumb.jpg").Code)
 	next, asked = recorder.nextPreview()
 	assert.Equal(t, first.Id, next.Id, "what somebody looks at comes before that")
 	assert.True(t, asked)

@@ -77,6 +77,8 @@ app opens there.
   A driver station that wants the robot too is let in there as well, and **Who can reach what** leads there.
 - A chart holds each value until the robot says another one, and ends where the robot was last heard.
 - An output that was switched on goes off by itself soon after the screen is closed. Parts that move are not there.
+  A relay, a plain output or a servo output could drive a motor, so it has no switch until somebody who may set up devices says that nothing
+  on it moves.
 - While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
 
 ## A driver's practice

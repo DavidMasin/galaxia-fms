@@ -107,6 +107,7 @@ export default function BenchScreen() {
             <Output
               key={open} output={outputs![opened]} disabled={busy !== null || data.inMatch} refused={refused('output')}
               onSet={(value) => act('output', pathOf(outputs![opened]), { value })} onRobot={(yes) => act('output', `${pathOf(outputs![opened])}/robot`, { may: yes })}
+              onNothingMoves={mayDevices ? (sure) => act('output', `${pathOf(outputs![opened])}/nothing_moves`, { sure }) : null}
             />
           )}
           {rows(outputs!.slice(opened + 1))}
@@ -147,11 +148,34 @@ function StopwatchPanel({ one, may, busy, refused, onClear, onForgetLast, onDele
   );
 }
 
-function Output({ output, disabled, refused, onSet, onRobot }: {
+// onNothingMoves is null for an account that may not say what is wired to a device.
+function Output({ output, disabled, refused, onSet, onRobot, onNothingMoves }: {
   output: BenchOutput; disabled: boolean; refused: React.ReactNode; onSet: (value: OutputValue | null) => void; onRobot: (may: boolean) => void;
+  onNothingMoves: ((sure: boolean) => void) | null;
 }) {
   const [words, setWords] = useState('');
+  const ask = useAsk();
   const choices = outputChoices(output.type);
+  if (output.nothingMoves === false) {
+    return (
+      <Panel testID="bench.output.open">
+        <Txt variant="heading">{output.name || output.channel}</Txt>
+        {refused}
+        <Txt variant="small">{t.bench.maybeMotor}</Txt>
+        {onNothingMoves === null ? <Txt variant="small" tone="muted">{t.bench.maybeMotorOther}</Txt> : (
+          <List>
+            <Row
+              title={t.bench.isLamp} icon="circle" chevron={false} testID="bench.isLamp"
+              onPress={() => ask({
+                title: t.bench.isLampAsk(output.name || output.channel), text: t.bench.isLampText, confirm: t.bench.isLampYes,
+                onConfirm: () => onNothingMoves(true),
+              })}
+            />
+          </List>
+        )}
+      </Panel>
+    );
+  }
   return (
     <Panel testID="bench.output.open">
       <Txt variant="heading">{output.name || output.channel}</Txt>
@@ -174,6 +198,9 @@ function Output({ output, disabled, refused, onSet, onRobot }: {
         label={t.bench.mayRobot} disabled={disabled} selected={output.robot ? 'yes' : 'no'} testID="bench.mayRobot"
         choices={[{ id: 'no', name: t.no }, { id: 'yes', name: t.yes }]} onSelect={(id) => onRobot(id === 'yes')}
       />
+      {output.nothingMoves === true && onNothingMoves !== null && (
+        <Button small title={t.bench.notLamp} disabled={disabled} testID="bench.notLamp" onPress={() => onNothingMoves(false)} />
+      )}
     </Panel>
   );
 }

@@ -513,6 +513,8 @@ export interface BenchSensor {
 export interface BenchOutput {
   device: string; channel: string; deviceName: string; name: string; type: string; online: boolean; shows: unknown;
   byHand: boolean; until: string | null; robot: boolean; robotAsks: string | number | boolean | null; problem: string;
+  // Whether somebody said that no motor hangs on it. Until then the field keeps it off. Null where no motor can.
+  nothingMoves?: boolean | null;
 }
 export interface Stopwatch {
   id: string; name: string; startText: string; stopText: string; longestSec: number; since: string | null; count: number;

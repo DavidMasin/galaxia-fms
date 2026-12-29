@@ -458,6 +458,18 @@ func (recorder *Recorder) shows(started time.Time, seconds float64) bool {
 	return false
 }
 
+// remembers says whether a camera's last seconds go back to before a moment. Without any camera there is nothing to
+// remember, and the entry with what the robot told is all there can be; unless they are only not here yet. The caller holds
+// the mutex.
+func (recorder *Recorder) remembers(ended time.Time, notHereYet bool) bool {
+	for _, tape := range recorder.tapes {
+		if len(tape.pieces) > 0 && tape.pieces[0].at.Before(ended) {
+			return true
+		}
+	}
+	return len(recorder.tapes) == 0 && !notHereYet
+}
+
 // catchUp makes the film of an enable that is over from what the cameras sent last, or notes that there is none. The
 // caller holds the recorder's mutex.
 func (enables *EnableFollower) catchUp(one robotEnable, started time.Time) {
@@ -469,7 +481,8 @@ func (enables *EnableFollower) catchUp(one robotEnable, started time.Time) {
 		why = enables.refusedWhy
 	case started.Before(enables.unwantedUntil):
 		why = whyNoMatches
-	case now.Sub(started) < keepTape:
+	case now.Sub(started) < keepTape && recorder.remembers(started.Add(time.Duration(one.Seconds*float64(time.Second))),
+		started.Before(enables.began)):
 		session, err := recorder.startFrom(KindEnable, enableName, started)
 		if err == nil {
 			for _, mode := range one.Modes {

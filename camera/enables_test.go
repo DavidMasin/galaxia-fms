@@ -196,8 +196,8 @@ func TestTheProgramIsEndedInAnEnable(t *testing.T) {
 	next, err := NewRecorder(folder, 0)
 	require.NoError(t, err)
 	t.Cleanup(next.Close)
-	next.now = bench.clock.now
 	next.finishing.Wait()
+	next.now = bench.clock.now
 	told := make(chan Recording, 5)
 	next.OnFinished(func(recording Recording) { told <- recording })
 	first := <-told
@@ -229,6 +229,21 @@ func TestWhyThereIsNoFilm(t *testing.T) {
 	bench.askRobot()
 	require.Len(t, bench.recorder.List().Missed, 1)
 	assert.Equal(t, whyNotRunning, bench.recorder.List().Missed[0].Why)
+
+	// And a moment before it ran, when the cameras were not there yet either.
+	soon := newEnableBench(t)
+	delete(soon.recorder.tapes, "pi")
+	soon.robot(true)
+	soon.clock.add(2 * time.Second)
+	soon.robot(false)
+	soon.clock.add(4 * time.Second)
+	soon.saved()
+	soon.camera = plugIn(t, soon.recorder, soon.clock, "pi")
+	soon.camera.send(10)
+	soon.askRobot()
+	require.Len(t, soon.recorder.List().Missed, 1)
+	assert.Equal(t, whyNotRunning, soon.recorder.List().Missed[0].Why)
+	assert.Empty(t, soon.recorder.List().Recordings)
 
 	// The disk is full.
 	bench.recorder.freeSpace = func(string) (uint64, error) { return 1 << 30, nil }

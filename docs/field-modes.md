@@ -449,9 +449,12 @@ the network a moment late (older than two seconds it says "On, may be enabled"),
 
 They stand along the right edge of the screen, out to its last pixel, so that the mouse only has to be pushed to the right. Windows
 keeps their column free and nothing covers them: the Driver Station takes 1280 pixels (at 100 %), and where that leaves no room beside
-it the stops end above it. A press acts at once, whichever window has the keyboard, and the button then says what became of the
+it the stops end above it. While the field is in an FMS mode and Galaxia has not linked
+them yet, they say "May stop nothing in a match: use the field's E-stop". A press acts at once, whichever window has the keyboard, and the button then says what became of the
 robot: **"The robot is E-stopped"**, **"The robot is disabled"**, **"STILL ENABLED: press the space bar"**, or that Galaxia does not know. In normal
 mode it knows only while it hears the robot (the [Robot page](robot-data.md)).
+
+The key that E-STOP presses goes to every window that listens, so a space may appear where you were typing.
 
 **In normal mode** Galaxia cannot stop a robot, and the stop panel says so. E-STOP presses the space bar of the Driver Station on this
 computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open or the robot is not enabled. There is no

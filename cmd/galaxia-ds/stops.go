@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"strings"
 	"time"
 )
 
@@ -100,6 +101,10 @@ func (a *app) lookAtPress(now time.Time) (*pressResult, *lastPress) {
 		}
 		return result, pressed
 	}
+	instead := "press the space bar"
+	if a.fieldHoldsRobots() {
+		instead = "use the field's E-stop" // The Driver Station ignores its keys in a match with the FMS.
+	}
 	a.strip.mutex.Lock()
 	robot, at := a.strip.robot, a.strip.robotAt
 	a.strip.mutex.Unlock()
@@ -114,9 +119,9 @@ func (a *app) lookAtPress(now time.Time) (*pressResult, *lastPress) {
 		result.State, result.Text = "stopped", "The robot is disabled"
 	case waited <= pressAnswer:
 	case known:
-		result.State, result.Text = "moving", "STILL ENABLED: press the space bar"
+		result.State, result.Text = "moving", "STILL ENABLED: "+instead
 	default:
-		result.State, result.Text = "unknown", "Not stopped? Press the space bar"
+		result.State, result.Text = "unknown", "Not stopped? "+strings.ToUpper(instead[:1])+instead[1:]
 	}
 	return result, pressed
 }
@@ -130,20 +135,29 @@ func (a *app) openStops(place dsctl.Rect) {
 	a.stops.open(a.port, place)
 }
 
+// fieldMode is the mode the field is in, or nil when that is not known. The caller holds the mutex.
+func (a *app) fieldMode() *fieldctl.ModeView {
+	if !a.field.Found {
+		return nil
+	}
+	return checkFacts{field: a.field}.mode()
+}
+
+// fieldHoldsRobots says whether Galaxia enables the robots and not the driver stations.
+func (a *app) fieldHoldsRobots() bool {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	mode := a.fieldMode()
+	return mode != nil && mode.UsesFms && !mode.DriverStationsInControl
+}
+
 // stopsHidden says whether the field is known to be in a mode without the FMS, and the stops are not wanted there. When
 // nothing is known they show.
 func (a *app) stopsHidden() bool {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	if !a.settings.HideStops || !a.field.Found || a.field.State == nil {
-		return false
-	}
-	for _, mode := range a.field.State.Modes {
-		if mode.Id == a.field.State.Mode {
-			return !mode.UsesFms
-		}
-	}
-	return false
+	mode := a.fieldMode()
+	return a.settings.HideStops && mode != nil && !mode.UsesFms
 }
 
 // tendStops shows and hides the stops as the field changes its mode.

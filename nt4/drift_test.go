@@ -1,10 +1,9 @@
 package nt4
 
 import (
+	"github.com/stretchr/testify/assert"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/assert"
 )
 
 func TestAComparisonOfTheClocksGetsOld(t *testing.T) {

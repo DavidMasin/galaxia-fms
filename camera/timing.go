@@ -5,14 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog/timing"
 	"log"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/DavidMasin/galaxia-fms/doglog/timing"
 )
 
 // Where a film lies beside what the robot logged. A recording's films have their start by this computer's clock, the

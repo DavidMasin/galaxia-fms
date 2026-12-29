@@ -18,6 +18,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog/timing"
+	"github.com/DavidMasin/galaxia-fms/nt4"
+	"github.com/DavidMasin/galaxia-fms/tools/lineup/lamp"
 	"io"
 	"log"
 	"math"
@@ -31,10 +34,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/DavidMasin/galaxia-fms/doglog/timing"
-	"github.com/DavidMasin/galaxia-fms/nt4"
-	"github.com/DavidMasin/galaxia-fms/tools/lineup/lamp"
 )
 
 const (

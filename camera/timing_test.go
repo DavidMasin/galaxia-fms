@@ -3,6 +3,8 @@ package camera
 import (
 	"context"
 	"encoding/json"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -10,9 +12,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func film(t *testing.T, recorder *Recorder, camera *testCamera, count int) *Recording {

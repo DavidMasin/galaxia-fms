@@ -1,12 +1,10 @@
 package robotdata
 
 import (
+	"github.com/DavidMasin/galaxia-fms/nt4"
+	"github.com/stretchr/testify/assert"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/assert"
-
-	"github.com/DavidMasin/galaxia-fms/nt4"
 )
 
 type clockLink struct {

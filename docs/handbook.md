@@ -20,16 +20,19 @@ The words in **bold** are the words on the screen. The pictures were made with a
 
 Read this before anything else, and show it to everybody who drives.
 
-1. **The space bar on the Driver Station's keyboard** is the stop to rely on. It stops that robot, in every mode.
-2. **A wired E-stop button**, if your field has one, is as good as the space bar in **FMS mode**. Try each one at the start of the
-   evening.
+1. **The space bar on the Driver Station's keyboard** stops that robot whenever the Driver Station itself enables it: in **Normal
+   mode**, and in FMS mode while the driver stations are in control. **In a match in FMS mode do not rely on it.** A Driver Station
+   that is connected to an FMS ignores its own keys for enabling, disabling and the E-stop, WPILib's guide says, and Galaxia is that
+   FMS. Whether it does so with Galaxia has not been tried: try it once in a test match ([Open the field](#3-open-the-field), step 6).
+2. **In a match in FMS mode** rely on **a wired E-stop button**, if your field has one, and on **Abort match**. Try each one at the
+   start of the evening.
 3. **E-STOP** in Galaxia Driver Station stops the robot of that station. In FMS mode it stays stopped until the match is over.
 4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
 
 - **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station's keyboard.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
 - In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Stop**, **Abort
-  match** and Galaxia's other stops do nothing there. The space bar does.
+  match** and Galaxia's other stops do nothing there. The space bar does: there the Driver Station is not connected to an FMS.
 - Nobody goes onto the field before the robots are disabled.
 
 ## What is what
@@ -180,9 +183,10 @@ About a quarter of an hour before the first match:
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
    some minutes.
 5. Look at **Connections** again when a robot is on.
-6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press the
-   space bar. The robot must stop. Do the same with **E-STOP** and with every wired button, each in a new test match. After a space bar
-   stop, the robot has to be restarted.
+6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press
+   **E-STOP** in Galaxia Driver Station. The robot must stop. Do the same with every wired button and with **Abort match**, each in a
+   new test match. Then press the space bar in one more: if the robot does not stop, the Driver Station ignores it in a match, as
+   WPILib's guide says, and nobody may count on it there. After a space bar stop, the robot has to be restarted.
 7. Open the screens and tablets you use. **Displays**, **On a TV or phone (QR codes)** has a code for each: the
    **Audience display** for a TV, **Queueing** for the pits, and the panels for referees and scorers. They must be on the field's Wi-Fi.
 8. **Keep clear of moving parts of the field.** After a stop they wait until somebody asks for them again. The start of a match
@@ -263,7 +267,8 @@ Open **Match play**.
 - The field operator watches Match play and does nothing else.
 - **A tablet that loses the Wi-Fi** says so at the top. It keeps the points and fouls for up to 30 seconds and sends them when it is back.
   What came too late is listed, to be entered again.
-- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the space bars and the wired buttons.
+- **A red bar on Match play** after **Abort match** means that the stop has not arrived. Use the wired buttons and **E-STOP** in Galaxia Driver Station, and
+  the space bars too if they worked when you tried them in a match.
 
 ![The head referee's tablet, a scorer's tablet and a line referee's phone](images/handbook/panels.jpg)
 

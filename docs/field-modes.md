@@ -402,7 +402,10 @@ element counted per robot gets a robot question of its own. The device itself is
   the field is in FMS mode, the field app approves it and binds its E-stop and A-stop to your station, and does so
   again when you change station. A press then stops your station through the FMS and latches, as the Driver
   Station's own stop does. When the FMS is not running, E-STOP presses the Driver Station's space bar instead, and
-  A-STOP is off. **The Driver Station's own space bar stays the primary E-stop.**
+  A-STOP is off. **Outside a match with the FMS, the Driver Station's own space bar stays the primary E-stop.** In a match in FMS
+  mode the Driver Station may ignore it, as WPILib's guide says of a Driver Station connected to an FMS: there
+  the stop panel, a wired button and Abort match are the stops, and the space bar is to be tried once in a test
+  match.
 - **Field.** The field app is found on the network by itself (a UDP beacon on port 8771). If it is not, type its
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 

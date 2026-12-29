@@ -1,0 +1,238 @@
+{{/*
+The robot as it says it is, and the recordings of what it did. Drawn from /api/v1/robot by static/js/robot.js, and one
+recording by static/js/robot_recording.js. Whatever comes from the robot or from people is put in as text there.
+*/}}
+{{define "title"}}Robot{{end}}
+{{define "body"}}
+<link href="/static/css/robot.css" rel="stylesheet">
+{{if .Recording}}
+<div id="recordingPage">
+  <p class="mb-2"><a href="/robot"><i class="bi bi-arrow-left" aria-hidden="true"></i> Robot</a></p>
+  <div class="alert alert-danger d-none" id="recordingFailed" role="alert"></div>
+  <div id="recordingAll" class="d-none">
+    <div class="robot-title">
+      <input type="text" class="form-control robot-name" id="recordingTitle" maxlength="120" aria-label="Name"
+        placeholder="Name this recording">
+      <div class="btn-group" role="group" aria-label="How it went">
+        <button type="button" class="btn btn-secondary" id="recordingGood" aria-pressed="false"><i
+          class="bi bi-hand-thumbs-up" aria-hidden="true"></i> Worked</button>
+        <button type="button" class="btn btn-secondary" id="recordingBad" aria-pressed="false"><i
+          class="bi bi-hand-thumbs-down" aria-hidden="true"></i> Did not</button>
+      </div>
+      <button type="button" class="btn btn-secondary" id="recordingStar" aria-pressed="false"></button>
+    </div>
+    <p id="recordingFacts" class="robot-facts"></p>
+    <textarea class="form-control mb-2" id="recordingNote" rows="2" maxlength="5000" aria-label="Notes"
+      placeholder="Notes: what was tried, what to try next"></textarea>
+    <p class="small text-secondary" id="recordingSaved" role="status">&nbsp;</p>
+
+    <section class="card card-body mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h2 class="h5 mb-0 me-auto">Values over time</h2>
+        <label for="recordingWith" class="text-secondary">Compare with</label>
+        <select id="recordingWith" class="form-select robot-with"></select>
+        <select id="recordingAlign" class="form-select robot-align d-none" aria-label="Lay them over each other from">
+          <option value="start">from the start</option>
+          <option value="auto">from autonomous</option>
+          <option value="teleop">from driving</option>
+        </select>
+        <button type="button" class="btn btn-secondary d-none" id="recordingWhole">Show all of it</button>
+      </div>
+      <div id="recordingLegend" class="robot-legend"></div>
+      <div id="recordingCharts"></div>
+      <p class="text-secondary small mb-0">Drag over a graph to look closer. Choose more values in the list below.</p>
+    </section>
+    <div class="robot-columns">
+      <section class="card card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <h2 class="h5 mb-0 me-auto">All values</h2>
+          <input type="search" class="form-control robot-search" id="recordingSearch" placeholder="Find a value"
+            aria-label="Find a value">
+        </div>
+        <div class="robot-scroll">
+          <table class="table robot-values">
+            <thead><tr><th>Value</th><th class="num">Lowest</th><th class="num">Highest</th><th class="num">At the
+              end</th><th></th></tr></thead>
+            <tbody id="recordingValues"></tbody>
+          </table>
+        </div>
+        <p class="text-secondary small mb-0" id="recordingValuesMore"></p>
+      </section>
+      <section class="card card-body">
+        <h2 class="h5">What happened</h2>
+        <ul class="robot-events" id="recordingEvents"></ul>
+        <h2 class="h5 mt-3">Take it with you</h2>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-secondary" id="recordingLog">Download for AdvantageScope</a>
+          <a class="btn btn-secondary" id="recordingCsv">Download these graphs as CSV</a>
+        </div>
+        <div class="mt-3" id="recordingDeleteBox">
+          <button type="button" class="btn btn-outline-danger" id="recordingDelete">Delete</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{{else}}
+<div id="robotPage">
+  <div class="robot-head">
+    <h1 class="h3 mb-0" id="robotName">Robot</h1>
+    <span class="robot-state" id="robotState" role="status">Looking for the robot</span>
+    <span class="ms-auto d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-secondary" id="robotRecord"></button>
+      <button type="button" class="btn btn-secondary" id="robotMark">Mark this moment</button>
+      <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#robotSettings">Settings</button>
+    </span>
+  </div>
+  <div class="alert alert-secondary d-none" id="robotProblem"></div>
+  <div class="alert alert-danger d-none" id="robotFailed" role="alert"></div>
+  <p class="text-secondary">This page only reads: nothing on it can enable or stop the robot. To stop it, use its Driver
+    Station, or in a match the field's stops.</p>
+  <dl class="robot-glance">
+    <div><dt>Battery</dt><dd class="num" id="robotBattery">&ndash;</dd></div>
+    <div><dt>Code</dt><dd id="robotCode">&ndash;</dd></div>
+    <div><dt>Recording</dt><dd id="robotRecording">&ndash;</dd></div>
+    <div><dt>Who has it</dt><dd><span id="robotHolder">Nobody said</span>
+      <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal"
+        data-bs-target="#robotHolderBox">Change</button></dd></div>
+  </dl>
+  <ul class="robot-warnings" id="robotWarnings"></ul>
+
+  <section class="card card-body mb-3">
+    <h2 class="h5">Pinned values</h2>
+    <div class="robot-charts" id="robotCharts"></div>
+    <p class="text-secondary mb-0" id="robotNoPins">Pin a value in the list below to see it as a graph here. Pinned
+      values are also read more often, 50 times a second.</p>
+  </section>
+
+  <section class="card card-body mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h2 class="h5 mb-0 me-auto">Recordings</h2>
+      <label class="form-check mb-0"><input type="checkbox" class="form-check-input" id="recordingsStarred"> Only with a
+        star</label>
+      <input type="search" class="form-control robot-search" id="recordingsSearch" placeholder="Find a recording"
+        aria-label="Find a recording">
+      <button type="button" class="btn btn-secondary" id="recordingsCompare" disabled>Compare two</button>
+    </div>
+    <p class="text-secondary" id="recordingsNone">Each time the robot is enabled, what it does is recorded here by
+      itself.</p>
+    <div id="recordings"></div>
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+      <button type="button" class="btn btn-secondary d-none" id="recordingsMore">Show older ones</button>
+      <span class="text-secondary small" id="recordingsUsed"></span>
+    </div>
+  </section>
+
+  <div class="robot-columns">
+    <section class="card card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h2 class="h5 mb-0 me-auto">All values</h2>
+        <input type="search" class="form-control robot-search" id="valuesSearch" placeholder="Find a value"
+          aria-label="Find a value">
+      </div>
+      <div class="robot-scroll">
+        <table class="table robot-values">
+          <thead><tr><th>Value</th><th class="num">Now</th><th></th></tr></thead>
+          <tbody id="values"></tbody>
+        </table>
+      </div>
+      <p class="text-secondary small mb-0" id="valuesMore"></p>
+    </section>
+    <section class="card card-body">
+      <h2 class="h5">What the program prints</h2>
+      <div class="robot-console" id="robotConsole" tabindex="0"></div>
+    </section>
+  </div>
+</div>
+
+<div class="modal" id="robotSettings" tabindex="-1" aria-labelledby="robotSettingsTitle">
+  <div class="modal-dialog modal-lg"><form class="modal-content" id="settingsForm">
+    <div class="modal-header">
+      <h2 class="modal-title h5" id="robotSettingsTitle">Settings of the robot page</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body">
+      <fieldset id="settingsRobot">
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label for="settingsTeam" class="form-label">Team</label>
+            <input type="number" min="0" max="25599" class="form-control" id="settingsTeam" list="settingsTeams">
+            <datalist id="settingsTeams">{{range .Teams}}<option value="{{.Id}}">{{end}}</datalist>
+          </div>
+          <div class="col-sm-6">
+            <label for="settingsAddress" class="form-label">Address, only if it is not the team's</label>
+            <input type="text" class="form-control" id="settingsAddress" placeholder="10.TE.AM.2"
+              autocapitalize="off" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-check"><input type="checkbox" class="form-check-input" id="settingsRecord"> Record each
+              time the robot is enabled</label>
+          </div>
+          <div class="col-sm-6">
+            <label for="settingsMost" class="form-label">Room for recordings, in GB</label>
+            <input type="number" min="0.1" step="any" class="form-control" id="settingsMost">
+            <div class="form-text">When it is full, the oldest without a star are deleted.</div>
+          </div>
+        </div>
+      </fieldset>
+      <p class="text-secondary d-none" id="settingsWatch">Your account can set limits. Choosing the robot needs an account
+        that may put code on it.</p>
+      <h3 class="h6">Limits</h3>
+      <p class="text-secondary">A value beyond its limit shows at the top of this page, and in the recording.</p>
+      <div id="limits"></div>
+      <button type="button" class="btn btn-secondary btn-sm" id="limitAdd">Add a limit</button>
+      <datalist id="valueNames"></datalist>
+      <p class="robot-refused mt-3 mb-0" id="settingsFailed" role="alert"></p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+  </form></div>
+</div>
+
+<div class="modal" id="robotHolderBox" tabindex="-1" aria-labelledby="robotHolderTitle">
+  <div class="modal-dialog"><form class="modal-content" id="holderForm">
+    <div class="modal-header">
+      <h2 class="modal-title h5" id="robotHolderTitle">Who has the robot?</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body">
+      <p class="text-secondary">So that two people do not put code on it at once. It is only a note: it stops nobody, and
+        goes after three hours.</p>
+      <label for="holderName" class="form-label">Name</label>
+      <input type="text" class="form-control mb-3" id="holderName" maxlength="40">
+      <label for="holderNote" class="form-label">Doing what</label>
+      <input type="text" class="form-control" id="holderNote" maxlength="120">
+      <p class="robot-refused mt-3 mb-0" id="holderFailed" role="alert"></p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="holderNobody">Nobody has it</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+  </form></div>
+</div>
+
+<div class="modal" id="robotMarkBox" tabindex="-1" aria-labelledby="robotMarkTitle">
+  <div class="modal-dialog"><form class="modal-content" id="markForm">
+    <div class="modal-header">
+      <h2 class="modal-title h5" id="robotMarkTitle">What did you see?</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body">
+      <input type="text" class="form-control" id="markText" maxlength="300" aria-label="What did you see?">
+      <p class="robot-refused mt-3 mb-0" id="markFailed" role="alert"></p>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-primary">Mark</button></div>
+  </form></div>
+</div>
+{{end}}
+{{end}}
+{{define "script"}}
+<script src="/static/js/robot_shared.js"></script>
+{{if .Recording}}
+<script src="/static/js/robot_recording.js"></script>
+{{else}}
+<script src="/static/js/robot.js"></script>
+{{end}}
+{{end}}

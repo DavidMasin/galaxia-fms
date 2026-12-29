@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxia Join</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.5 var(--font); }
+main { max-width: 36rem; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: 26px; font-weight: 600; line-height: 1.25; margin: 16px 0 4px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 15px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-top: 20px; }
+.card h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+.code { font: 600 44px/1.2 var(--mono); letter-spacing: 2px; margin: 4px 0 12px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: 28px 1fr; gap: 4px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; padding-top: 0; } li:last-child { padding-bottom: 0; }
+li strong { font-weight: 500; }
+li span:last-child { grid-column: 2; }
+.mark { font-weight: 600; }
+.done .mark { color: var(--green); } .wrong .mark { color: var(--amber); } .later .mark { color: var(--faint); }
+button { min-height: 48px; padding: 10px 20px; font: inherit; font-weight: 500; color: #fff; cursor: pointer;
+  background: var(--brand-fill); border: 1px solid var(--brand-fill); border-radius: 10px; }
+button:hover { background: var(--brand-fill-hover); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+code { font-family: var(--mono); overflow-wrap: anywhere; }
+.problem { color: var(--red); }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+<img src="/icon.svg" alt="" width="56" height="56">
+<h1 id="title" role="status">Looking for the field&hellip;</h1>
+<p class="muted" id="about"></p>
+
+<div class="card hidden" id="codeCard">
+  <h2 id="codeTitle"></h2>
+  <div class="code" id="code"></div>
+  <p id="codeText"></p>
+  <button type="button" id="confirm">Yes, the same code</button>
+  <p class="problem small" id="confirmProblem" role="alert"></p>
+</div>
+
+<div class="card hidden" id="outCard">
+  <h2>Ask again?</h2>
+  <p id="outText"></p>
+  <button type="button" id="ask">Ask to be let in again</button>
+</div>
+
+<div class="card"><ul id="steps"></ul></div>
+
+<div class="card hidden" id="robotCard">
+  <h2>For your tools</h2>
+  <p>Team number <code id="team"></code>, robot at <code id="robot"></code>. Set the team number in your robot project, in Elastic and
+    in AdvantageScope, and they find the robot by themselves.</p>
+  <p class="muted small" id="until"></p>
+</div>
+
+<p class="muted small" style="margin-top:24px">You can close this page. Galaxia Join works in the background, and only on the
+  field's network. To see this page again or to take it off this computer, open <strong>Galaxia Join</strong> in the Start menu.</p>
+</main>
+<script src="/page.js"></script>
+</body>
+</html>

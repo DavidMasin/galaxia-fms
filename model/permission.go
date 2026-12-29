@@ -24,6 +24,7 @@ const (
 	PermNetwork    Permission = "network"     // Reach the field's computers and devices over the network.
 	PermRobot      Permission = "robot"       // Reach the robot over the network; a team account only its own.
 	PermRobotCode  Permission = "robot_code"  // Log in to the robot's computer and put code on it.
+	PermLetIn      Permission = "let_in"      // Let a computer in to the robot; never a team account.
 	PermInternet   Permission = "internet"    // Use the internet through the field.
 	PermShare      Permission = "share"       // Use the field's shared folder.
 	PermSettings   Permission = "settings"    // Everything on Setup that is not named here.
@@ -54,6 +55,7 @@ var Permissions = []PermissionInfo{
 	{PermNetwork, "Reach the field's computers"},
 	{PermRobot, "Reach the robot"},
 	{PermRobotCode, "Put code on the robot"},
+	{PermLetIn, "Let computers in to the robot"},
 	{PermInternet, "Use the internet"},
 	{PermShare, "Use the shared folder"},
 	{PermSettings, "Change the field's settings"},

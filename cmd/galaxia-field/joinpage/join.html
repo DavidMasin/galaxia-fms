@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work on the robot from this computer</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/join/tokens.css">
+<style>
+/* Light as the light theme of tokens.css, but by the device's own setting: the page works without JavaScript. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --brand-text: #14677f; --brand-fill-hover: #14677f; --bg: #f3f6f7; --panel: #ffffff; --panel-2: #f3f6f7;
+    --line: #d5dee2; --line-2: #738690; --text: #0b1013; --muted: #4b5d66; --green: #14764a; --amber: #8a5a00;
+    --red: #bb2323; color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.5 var(--font); }
+main { max-width: 38rem; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 28px; font-weight: 600; line-height: 1.2; margin: 16px 0 4px; }
+h2 { font-size: 19px; font-weight: 600; margin: 0 0 4px; }
+p { margin: 0 0 12px; } p:last-child { margin-bottom: 0; }
+.muted { color: var(--muted); } .small { font-size: 15px; }
+ol.steps { list-style: none; counter-reset: step; margin: 24px 0 0; padding: 0; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 28px 56px; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: -4px; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--panel); border: 1px solid var(--line-2); font-weight: 600; text-align: center; line-height: 36px; }
+a.main { display: inline-block; min-height: 48px; margin: 8px 0; padding: 11px 22px; font-weight: 500; color: #fff; text-decoration: none;
+  background: var(--brand-fill); border-radius: 10px; }
+a.main:hover { background: var(--brand-fill-hover); }
+a { color: var(--brand-text); }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+section, details { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-top: 16px; }
+summary { cursor: pointer; font-weight: 500; } details[open] summary { margin-bottom: 12px; }
+details ol { margin: 0; padding-left: 22px; } details li { margin-bottom: 6px; }
+code { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+<img src="/icon.svg" alt="" width="56" height="56">
+<h1>Work on the robot from this computer</h1>
+<p class="muted">{{.Field}}{{if .Team}}, team {{.Team}}{{end}}. You do this once. After that the computer finds the robot by
+  itself whenever it is on this network.</p>
+
+{{if .Phone}}
+<section><p>This is for the computer you write robot code on. Open this page there, on the same Wi-Fi:</p>
+  <p><code>http://{{.Host}}/join</code></p></section>
+{{end}}
+
+{{if .Ready}}
+<ol class="steps">
+  <li><h2>Get Galaxia Join</h2>
+    <p>For Windows 10 and 11, {{.Size}} MB.</p>
+    <a class="main" href="{{.Program}}" download>Download Galaxia Join</a></li>
+  <li><h2>Open it</h2>
+    <p>Windows shows a blue box, <strong>Windows protected your PC</strong>, with <strong>Unknown publisher</strong>. That is expected:
+      this program is not signed with a paid certificate. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. Do that only
+      for the file from this page; your browser may ask whether to keep it first.</p>
+    <p>Then choose <strong>Yes</strong> when Windows asks whether it may make changes.</p></li>
+  <li><h2>Read your code to whoever runs the field</h2>
+    <p>A page opens and shows a code. They see the same one, and press <strong>Let it in</strong>.</p></li>
+  <li><h2>Press &ldquo;Yes, the same code&rdquo;</h2>
+    <p>That is all. The page says when you can put code on the robot.</p></li>
+</ol>
+{{else}}
+<section><p>The field computer does not have the program for new computers. Set Galaxia Field up there with its setup
+  program, or connect by hand as below.</p></section>
+{{end}}
+
+<details{{if not (or .Windows .Phone)}} open{{end}}>
+  <summary>On a Mac or Linux, or by hand</summary>
+  <ol>
+    <li>Ask whoever runs the field for a free address on the robot's network. Galaxia Field shows one on its Access tab.</li>
+    <li>Give your Wi-Fi or cable that address beside the one it has, with the mask <code>255.255.255.0</code> and no router.
+      On a Mac: System Settings, Network, the three dots, Duplicate Service, then set it by hand.
+      On Linux: <code>sudo ip address add ADDRESS/24 dev ADAPTER</code>.</li>
+    <li>If the robot's list is on, they have to put this computer on it too.</li>
+    <li>Take the address off again when you leave the field.</li>
+  </ol>
+</details>
+
+{{if .Ready}}
+<details>
+  <summary>What it does, and how to check the file</summary>
+  <p>It gives this computer an address on the robot's network{{if .Robot}}, where the robot is <code>{{.Robot}}</code>{{end}}, while
+    the computer is here and the field is in normal mode. It does nothing on any other network. It can be taken off in the Start
+    menu, Galaxia Join.</p>
+  <p>To be sure that nobody changed the file on the way, open PowerShell where you saved it and type
+    <code>Get-FileHash galaxia-join.exe</code>. Compare it with the one on the field computer's own screen, on the Access tab. It
+    should be:</p>
+  <p><code>{{.Sum}}</code></p>
+</details>
+{{end}}
+</main>
+</body>
+</html>

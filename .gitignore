@@ -75,3 +75,5 @@ field-app.token
 *galaxia-signing-key*.json
 /galaxia-guard
 /galaxia-guard.exe
+/galaxia-join
+/galaxia-join.exe

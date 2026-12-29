@@ -3111,6 +3111,9 @@ paths:
         {type, data}: game, matchLoad, matchTime, arenaStatus, realtimeScore, scorePosted, scoringStatus,
         audienceDisplayMode, allianceStationDisplayMode, eventStatus, practiceQueue, practice and deviceFaults, each at once
         and again when it changes. It answers a message of type ping with pong, and takes no commands.
+        audienceDisplayMode, allianceStationDisplayMode, eventStatus, practiceQueue and deviceFaults, each at once
+        and again when it changes. Whoever may let computers in to the robot also gets computers, as {waiting: 1}, how many ask
+        for it now. It answers a message of type ping with pong, and takes no commands.
       responses:
         "101": {description: The websocket is open}
         "401": {$ref: "#/components/responses/Error"}
@@ -3243,6 +3246,48 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
+  /api/v1/computers:
+    get:
+      summary: Computers that ask to work on the robot, and those that were let in
+      description: >
+        Needs a sign-in with the let_in, robot and robot_code permissions to change anything, and let_in to read. Passed on to
+        the field app on the same computer.
+      responses:
+        "200": {$ref: "#/components/responses/Computers"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/computers/{key}:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Let a computer in to the robot, refuse it, or take it off
+      description: >
+        With letIn, the code and what it asks for have to be sent back as they were shown to the person, who compared the code
+        with the one on that computer's own screen. Nobody gives more than they may do themselves. Taking one off that was let
+        in needs confirm, since it may be driving.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [letIn]
+              properties:
+                letIn: {type: boolean}
+                code: {type: string, description: The code as it was shown}
+                wants: {type: array, items: {type: string}, description: "What it asks for as it was shown; without it, robot"}
+                ends:
+                  type: string
+                  description: Until when, as "tonight", "week" or a time; empty for until it is taken off. A driver station has no end.
+                confirm: {type: boolean}
+      responses:
+        "200": {$ref: "#/components/responses/Computers"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -3299,6 +3344,11 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Access"}
+    Computers:
+      description: The computers as they are now
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Computers"}
     Error:
       description: An error
       content:
@@ -4189,3 +4239,49 @@ components:
         match: {type: string}
         volunteers: {type: boolean, description: Volunteers may enter}
         safeToEnter: {type: boolean}
+    Computers:
+      type: object
+      required: [waiting, computers, page, sum, free, simulated]
+      properties:
+        waiting:
+          type: array
+          description: Those that ask, the longest waiting first
+          items:
+            type: object
+            required: [key, name, address, code, wants, text, since, sameName, station, mayLetIn, why]
+            properties:
+              key: {type: string}
+              name: {type: string, description: What the computer calls itself; anybody can choose any name}
+              address: {type: string}
+              code: {type: string, description: To compare with the one on that computer's own screen}
+              wants:
+                type: array
+                items: {type: string}
+                description: "robot: put code on the robot and drive it. field_mode: switch the field's mode, for a driver station."
+              text: {type: string, description: What the yes gives, in words}
+              since: {type: string, format: date-time}
+              sameName: {type: boolean, description: Another one asks under the same name}
+              station: {type: boolean, description: "It has the driver station app, so its time does not end"}
+              mayLetIn: {type: boolean, description: Whether whoever asks may let this one in}
+              why: {type: string, description: Why not, or empty}
+        computers:
+          type: array
+          description: Those that were let in
+          items:
+            type: object
+            required: [key, name, here, robot, address, robotAddress, list, until, station, state]
+            properties:
+              key: {type: string}
+              name: {type: string}
+              here: {type: boolean}
+              robot: {type: boolean, description: It said a moment ago that the robot answers it}
+              address: {type: string}
+              robotAddress: {type: string, description: Its address on the robot's network}
+              list: {type: string, description: "on, off (the robot's list holds nobody back), waiting (not on it yet), or empty"}
+              until: {type: [string, "null"], format: date-time}
+              station: {type: boolean}
+              state: {type: string, description: How it stands, in words}
+        page: {type: string, description: "The page a new computer opens; empty when the field app does not have the program"}
+        sum: {type: string, description: The SHA-256 of that program}
+        free: {type: string, description: "A free address on the robot's network, for a computer set up by hand"}
+        simulated: {type: boolean}

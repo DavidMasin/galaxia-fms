@@ -189,6 +189,8 @@ type Controller struct {
 	guards computerGuards
 	// The driver station apps with a key; see driverstations.go.
 	stations driverStations
+	// The computers that come to work on the robot; see joining.go.
+	joins joins
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -295,6 +297,10 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.health.KeepSaved(ctx)
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
+	go controller.watchRobotComputers(ctx)
+	if controller.Simulated {
+		go controller.simulateLaptop(ctx)
+	}
 	go func() {
 		for {
 			select {

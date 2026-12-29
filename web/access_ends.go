@@ -5,49 +5,13 @@ package web
 
 import (
 	"context"
-	"fmt"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"log"
-	"strings"
 	"time"
 )
 
-const (
-	// The hour at which an evening is over: late enough that no match is still being played.
-	eveningEnds = 5
-	// How soon after its end an account loses what it has open. What it asks for anew is refused at once.
-	endsCheckPeriod = 10 * time.Second
-	// The longest time something may be given for; for longer, it is simply given.
-	maxEndAhead = 366 * 24 * time.Hour
-)
-
-// endTime reads when something ends: "" for never, "tonight" for the end of this evening, "week" for that a week
-// later, or a time such as 2027-01-31T18:00:00Z. The words go by this computer's clock, as the end itself does, and not
-// by that of the phone that asks.
-func endTime(words string, now time.Time) (time.Time, error) {
-	evening := time.Date(now.Year(), now.Month(), now.Day(), eveningEnds, 0, 0, 0, now.Location())
-	if !evening.After(now) {
-		evening = evening.AddDate(0, 0, 1)
-	}
-	switch words = strings.TrimSpace(words); words {
-	case "":
-		return time.Time{}, nil
-	case "tonight":
-		return evening, nil
-	case "week":
-		return evening.AddDate(0, 0, 7), nil
-	}
-	at, err := time.Parse(time.RFC3339, words)
-	switch {
-	case err != nil:
-		return time.Time{}, fmt.Errorf(`%q is no end: use "tonight", "week" or a time such as 2027-01-31T18:00:00Z`, words)
-	case !at.After(now):
-		return time.Time{}, fmt.Errorf("that time is over already")
-	case at.Sub(now) > maxEndAhead:
-		return time.Time{}, fmt.Errorf("that is more than a year from now")
-	}
-	return at, nil
-}
+// How soon after its end an account loses what it has open. What it asks for anew is refused at once.
+const endsCheckPeriod = 10 * time.Second
 
 // describeEnd says for the activity log when something ends.
 func describeEnd(at time.Time) string {

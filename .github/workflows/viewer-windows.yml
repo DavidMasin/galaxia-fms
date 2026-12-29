@@ -4,11 +4,11 @@ name: Recordings viewer on Windows
 # in the window that people see them in, with other letters in the folders' names, and Windows' own file dialog. See
 # tools/viewer-try/README.md. What depends on this computer's speed is reported and never fails.
 on:
-  push: # Only while this is being written.
-    branches: [claude/project-thread-6x7ky2]
   pull_request:
-    paths: [camera/**, "!camera/browser/**", desktop/**, logfile/**, studiolink/**, cmd/galaxia-camera/**, cmd/galaxia-ds/**,
-      tools/viewer-try/**, .github/workflows/viewer-windows.yml]
+    # Only the viewer's own files: most changes under camera/ are something else, and these computers are shared.
+    paths: [camera/library*, camera/grid*, camera/replay*, camera/timeline*, camera/openlog*, camera/compare*,
+      camera/recordings.go, camera/static/player.js, desktop/**, logfile/**, cmd/galaxia-ds/recordings*, tools/viewer-try/**,
+      .github/workflows/viewer-windows.yml]
   workflow_dispatch:
     inputs:
       ref:
@@ -42,7 +42,7 @@ jobs:
       - name: Check out the programs to try
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref || 'claude/project-thread-bdmf6o' }}
+          ref: ${{ inputs.ref }}
           path: tried
       - name: Install Go
         uses: actions/setup-go@v7
@@ -72,7 +72,6 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\ffmpeg\*\bin\ff*e*.exe" $programs
       - name: Try them
         env:
-          ONLY_REPORT: "1"
           ENABLES: ${{ inputs.enables || '12' }}
         run: |
           npm install --no-save --no-package-lock --prefix tools/viewer-try playwright-core@1.56

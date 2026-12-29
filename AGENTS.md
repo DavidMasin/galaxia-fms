@@ -46,6 +46,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `app/android-test/`, `web/android_app.go` | Building the app for Android and walking through it on an emulator; the page that gives it to phones ([docs/app-android.md](docs/app-android.md)) |
 | `static/js/commit_check.js` | Who a commit would not wait for, shared by Match Play and the head referee's panel |
 | `web/workshop_display.go`, `static/js/workshop_tiles.js` | The workshop screen for the TV in the room ([docs/workshop-screen.md](docs/workshop-screen.md)). It has no sign-in, so no person's name and no free text goes on it |
+| `tools/viewer-try/` | Tries the cameras' recordings and their viewer in the real window on GitHub's Windows computer ([README](tools/viewer-try/README.md)). A new page of the viewer goes into `PAGES` in `try.mjs` |
 | `docs/` | Plan, architecture, game definition reference, milestone reports |
 
 BoltDB data is stored in `event.db` beside the binary. Pre-generated schedules are in `schedules/`.

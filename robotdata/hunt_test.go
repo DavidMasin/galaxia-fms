@@ -6,6 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -126,4 +128,88 @@ func TestOddValuesKeepTheConnection(t *testing.T) {
 			recorder.mutex.Unlock()
 		})
 	}
+}
+
+// cutPower gives the recorder's folder as a power cut would leave it: a copy of the files of this moment.
+func cutPower(t *testing.T, recorder *Recorder) string {
+	recorder.files.Lock()
+	defer recorder.files.Unlock()
+	folder := t.TempDir()
+	require.NoError(t, os.CopyFS(folder, os.DirFS(recorder.folder)))
+	return folder
+}
+
+// A power cut ends a recording. What was marked and noted in it up to a moment before is still there.
+func TestAPowerCutKeepsTheMarksOfTheRecording(t *testing.T) {
+	t.Parallel()
+	robot := newPretend(t)
+	robot.enable("")
+	robot.Set("/Robot/SystemStats/BatteryVoltage", "double", "V", 12.6)
+	recorder, _ := startRecorder(t, t.TempDir(), robot)
+	eventually(t, func() bool { return recorder.Status().Enabled != nil }, "connected")
+	robot.enable(ModeAuto)
+	eventually(t, func() bool { return recorder.Status().Recording != nil }, "a recording starts")
+	time.Sleep(time.Second) // The first second is on the disk.
+	robot.enable(ModeTeleop)
+	robot.Set("/Robot/SystemStats/BatteryVoltage", "double", "V", 9.5)
+	_, _, err := recorder.AddMark("the arm hit the frame", "Dana", 0)
+	require.NoError(t, err)
+	time.Sleep(notesEvery + 2*writeEvery)
+
+	after := New(cutPower(t, recorder), nil)
+	after.loadRecordings()
+	list, _ := after.Recordings(Query{Limit: 50})
+	require.Len(t, list, 1)
+	assert.Equal(t, EndInterrupted, list[0].End)
+	assert.False(t, list[0].GoingOn)
+	require.Len(t, list[0].Marks, 1)
+	assert.Equal(t, "the arm hit the frame", list[0].Marks[0].Text)
+	assert.Len(t, list[0].Modes, 2)
+	require.NotNil(t, list[0].BatteryLow)
+	assert.Equal(t, 9.5, *list[0].BatteryLow)
+}
+
+// The notes of a recording are the last file written, and a power cut can leave them empty. The recording is then kept
+// with what its log tells, and not left on the disk where nobody finds or deletes it.
+func TestARecordingWhoseNotesWereLostIsKept(t *testing.T) {
+	t.Parallel()
+	robot := newPretend(t)
+	robot.enable("")
+	recorder, _ := startRecorder(t, t.TempDir(), robot)
+	eventually(t, func() bool { return recorder.Status().Enabled != nil }, "connected")
+	robot.enable(ModeTeleop)
+	eventually(t, func() bool { return recorder.Status().Recording != nil }, "a recording starts")
+	id := recorder.Status().Recording.Id
+	for i := range 20 {
+		robot.Set("/Robot/Arm/Angle", "double", "deg", float64(i))
+		time.Sleep(100 * time.Millisecond)
+	}
+	folder := cutPower(t, recorder)
+	require.NoError(t, os.Truncate(filepath.Join(folder, recordingsFolder, id, aboutFile), 0))
+	// Of another one nothing is left at all.
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, recordingsFolder, "20200101-100000"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, recordingsFolder, "20200101-100000", aboutFile), nil, 0o644))
+
+	after := New(folder, nil)
+	after.loadRecordings()
+	list, _ := after.Recordings(Query{Limit: 50})
+	require.Len(t, list, 1)
+	assert.Equal(t, id, list[0].Id)
+	assert.Equal(t, EndInterrupted, list[0].End)
+	assert.True(t, list[0].Incomplete)
+	assert.Greater(t, list[0].Seconds, 1.0)
+	assert.Equal(t, 5987, list[0].Team)
+	assert.WithinDuration(t, time.Now(), list[0].Started, time.Minute)
+	assert.Positive(t, list[0].Bytes)
+	series, err := after.SeriesOf(id, []string{"/Robot/Arm/Angle"}, 100, 0, 0)
+	require.NoError(t, err)
+	require.Len(t, series, 1)
+	assert.NotEmpty(t, series[0].Values)
+	assert.NoDirExists(t, filepath.Join(folder, recordingsFolder, "20200101-100000"))
+	// It is in the list for good: the notes are written anew.
+	after.saveChanged()
+	again := New(folder, nil)
+	again.loadRecordings()
+	list, _ = again.Recordings(Query{Limit: 50})
+	require.Len(t, list, 1)
 }

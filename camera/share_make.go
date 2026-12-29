@@ -120,18 +120,18 @@ func (recorder *Recorder) filmsToShare(ctx context.Context, job *shareJob, id st
 	if give == nil && ok {
 		give = func(id string, film *RecordedCamera) (string, string, error) {
 			path, _, err := blurs.ShareFile(id, film)
-			if err != nil {
-				return "", shareSentence(err), nil
-			}
-			return path, "", nil
+			return shareBlurred(path, err)
 		}
 	}
 	for _, film := range films {
 		files[film] = filepath.Join(recorder.folder, id, film.base+".mp4")
 		for give != nil {
 			path, waits, err := give(id, film)
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, errors.New("the recording was deleted before the clip was made")
+			}
 			if err != nil {
-				return nil, fmt.Errorf("what has to be blurred could not be blurred, so no clip was made: %w", err)
+				return nil, fmt.Errorf("no clip was made, because the film of %s has to be blurred: %w", film.Name, err)
 			}
 			if waits == "" {
 				files[film] = path
@@ -146,6 +146,16 @@ func (recorder *Recorder) filmsToShare(ctx context.Context, job *shareJob, id st
 		}
 	}
 	return files, nil
+}
+
+// shareBlurred tells the only answer of ShareFile that is worth waiting for from those that stay as they are: a film that
+// could not be blurred, and one that was deleted. It goes by the words of ErrBlurWaits, as a program without blurring does
+// not have it. With other words a clip would end with a problem, and never show what has to be blurred.
+func shareBlurred(path string, err error) (string, string, error) {
+	if err != nil && err.Error() == "waiting for blur" {
+		return "", "That is done by itself.", nil
+	}
+	return path, "", err
 }
 
 func shareNumber(value float64) string { return strconv.FormatFloat(max(value, 0), 'f', 3, 64) }

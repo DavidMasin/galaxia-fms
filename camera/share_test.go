@@ -365,6 +365,36 @@ func TestAClipWaitsForWhatIsMoreImportant(t *testing.T) {
 	assert.Equal(t, "ended", bench.job(number).State)
 }
 
+func TestAClipWaitsOnlyForBlurThatComes(t *testing.T) {
+	bench := newShareBench(t)
+	lock := &bench.recorder.share.mutex
+	answer := errors.New("waiting for blur")
+	bench.recorder.FilmToShare = func(id string, film *RecordedCamera) (string, string, error) {
+		lock.Lock()
+		defer lock.Unlock()
+		return shareBlurred("", answer)
+	}
+	bench.start()
+	for _, one := range []struct {
+		err  error
+		says string
+	}{
+		{errors.New("it could not be blurred, so it stays on this computer: the disk is full"), "the disk is full"},
+		{os.ErrNotExist, "The recording was deleted before the clip was made."},
+	} {
+		lock.Lock()
+		answer = errors.New("waiting for blur")
+		lock.Unlock()
+		number := bench.wish(`{"from":9,"to":11,"cameras":["c"]}`)
+		require.Eventually(t, func() bool { return strings.Contains(bench.job(number).Why, "until the film is blurred") },
+			5*time.Second, 10*time.Millisecond)
+		lock.Lock()
+		answer = one.err
+		lock.Unlock()
+		assert.Contains(t, bench.becomes(number, "problem").Problem, one.says)
+	}
+}
+
 func TestAClipIsMadeFromWhatMayBeShown(t *testing.T) {
 	bench := newShareBench(t)
 	blurred := filepath.Join(bench.folder, bench.source.Id, "a.mp4") // Stands for the blurred film of the other camera.
@@ -400,7 +430,7 @@ func TestAClipIsMadeFromWhatMayBeShown(t *testing.T) {
 	lock.Unlock()
 	number := bench.wish(wish)
 	require.Eventually(t, func() bool { return bench.job(number).State == "problem" }, 10*time.Second, 10*time.Millisecond)
-	assert.Contains(t, bench.job(number).Problem, "so no clip was made")
+	assert.Contains(t, bench.job(number).Problem, "the settings could not be read")
 	entries, _ := os.ReadDir(bench.out)
 	assert.Len(t, entries, 2)
 }

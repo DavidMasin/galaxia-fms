@@ -9,6 +9,12 @@ const before = (now: number, minutes: number) => new Date(now - minutes * 60000)
 let inRobot = '3';
 let note = '';
 
+// For when somebody leaves the demo: the next one starts from the beginning.
+export function resetAppRobotDemo(): void {
+  inRobot = '3';
+  note = '';
+}
+
 function entries(now: number): CodeEntry[] {
   return [
     { id: 'demo-2', at: before(now, 25), kind: 'new', words: 'other code than before', project: 'demo-robot', version: 'd3m0b02', branch: 'arm', changed: true, note, starts: [before(now, 25)], recordings: [], secondsDriven: 140 },

@@ -2,11 +2,11 @@
 
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import type { CodeEntry, CodeJournal, CodeNow } from '@/api/types-app-robot';
+import type { CodeEntry, CodeNow } from '@/api/types-app-robot';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { moment, short } from '@/lib/access';
-import { ifThere, lasted } from '@/lib/programming';
-import { codeName, lastStart, loadCode } from '@/lib/robot-tools';
+import { lasted } from '@/lib/programming';
+import { codeName, lastStart, loadCode, loadJournal } from '@/lib/robot-tools';
 import { ago, count, sentence } from '@/lib/words';
 import { useClient } from '@/store/session';
 import { useRequest } from '@/store/use-request';
@@ -17,8 +17,8 @@ export default function Code() {
   const [day, setDay] = useState<'today' | 'before'>('today');
   const [open, setOpen] = useState('');
   const now = useRequest<CodeNow | null>(loadCode, 'robot-code', 3000);
-  const journal = useRequest<CodeJournal | null>(
-    (client) => ifThere(() => client.get(`/api/v1/robot/code/journal?${day === 'today' ? 'day=today' : 'limit=50'}`)), `code-journal-${day}`, 5000,
+  const journal = useRequest<CodeEntry[] | null>(
+    (client) => loadJournal(client, day === 'today' ? 'day=today' : 'limit=50'), `code-journal-${day}`, 5000,
   );
   const reload = async () => {
     await Promise.all([now.reload(), journal.reload()]);
@@ -34,7 +34,7 @@ export default function Code() {
   }
   const running = now.error === null && now.data.connected ? now.data.running : null;
   const shown = running ?? now.data.last ?? now.data.running;
-  const entries = journal.data?.entries ?? [];
+  const entries = journal.data ?? [];
   return (
     <Screen id="code" onRefresh={reload}>
       {title}
@@ -44,7 +44,7 @@ export default function Code() {
         {shown && (
           <>
             {shown.branch ? <Txt variant="small">{short(shown.branch, 80)}</Txt> : null}
-            <Txt variant="small" tone="muted">{r.code.since(ago(lastStart(shown)))}</Txt>
+            {lastStart(shown) ? <Txt variant="small" tone="muted">{r.code.since(ago(lastStart(shown)))}</Txt> : null}
           </>
         )}
         {running === null && <Txt variant="small" tone="warn">{r.code.notNow}</Txt>}
@@ -74,7 +74,7 @@ function Entry({ entry, open, onOpen, reload }: { entry: CodeEntry; open: boolea
   return (
     <List testID={`code.entry.${entry.id}`}>
       <Row
-        title={short(codeName(entry), 40) || r.code.noName} icon="computer" chevron={false} value={moment(entry.at)} testID={`code.open.${entry.id}`} onPress={onOpen}
+        title={short(codeName(entry), 40) || r.code.noName} icon="computer" chevron={false} value={entry.at ? moment(entry.at) : ''} testID={`code.open.${entry.id}`} onPress={onOpen}
         detail={[
           sentence(short(entry.words, 200)), entry.note ? `“${short(entry.note, 200)}”` : '',
           [
@@ -85,8 +85,8 @@ function Entry({ entry, open, onOpen, reload }: { entry: CodeEntry; open: boolea
       />
       {open && (
         <Panel style={{ borderWidth: 0 }}>
-          {entry.branch ? <Txt variant="small">{short(entry.branch, 80)}</Txt> : null}
-          {entry.computer ? <Txt variant="small" tone="muted">{r.code.builtOn(short(entry.computer))}</Txt> : null}
+          {entry.branch || entry.message ? <Txt variant="small">{[short(entry.branch ?? '', 80), short(entry.message ?? '', 120)].filter(Boolean).join(': ')}</Txt> : null}
+          {entry.builtOn || entry.builtBy ? <Txt variant="small" tone="muted">{r.code.built(short(entry.builtBy ?? ''), short(entry.builtOn ?? ''))}</Txt> : null}
           {(entry.computers?.length ?? 0) > 0 && <Txt variant="small" tone="muted">{r.code.letIn(entry.computers!.map((name) => short(name)).join(', '))}</Txt>}
           {entry.batteryLow != null && entry.batteryLow > 0 && <Txt variant="small" tone="muted">{sentence(r.code.lowest(entry.batteryLow.toFixed(1)))}</Txt>}
           <Field label={r.code.note} value={note ?? entry.note ?? ''} onChangeText={setNote} multiline maxLength={500} testID="code.note" />

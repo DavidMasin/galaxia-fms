@@ -3,6 +3,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import type { Recording, RobotMark, RobotSeries } from '@/api/types';
+import type { FieldMark } from '@/api/types-app-robot';
 import { RobotValues } from '@/components/robot-values';
 import { Button, Choices, Empty, Field, List, Notice, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { moment, short } from '@/lib/access';
@@ -32,9 +33,8 @@ export default function RecordingScreen() {
     await reload();
   });
   // A Galaxia newer than 1.3.0 also marks what the field's sensors saw.
-  const marks = data.marks ?? [];
-  const byField = marks.filter((mark: RobotMark & { field?: boolean }) => mark.field);
-  const byPeople = marks.filter((mark) => !byField.includes(mark));
+  const byPeople = data.marks ?? [];
+  const byField = ((data as Recording & { fieldMarks?: FieldMark[] | null }).fieldMarks ?? []).map(({ at, text, source }) => ({ at, text, by: source }));
   const typed = (title !== null && title !== data.title) || (note !== null && note !== data.note);
   return (
     <Screen id="recording" onRefresh={reload}>

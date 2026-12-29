@@ -3,16 +3,44 @@
 // What the field does not have is null, and then there is no row and no word about it.
 
 import type { FieldClient } from '@/api/client';
-import type { Batteries, Battery, CodeEntry, CodeNow, RobotCheck } from '@/api/types-app-robot';
+import type { Batteries, Battery, CheckLine, CodeEntry, CodeJournal, CodeNow, RobotCheck } from '@/api/types-app-robot';
 import type { Tone } from '@/components/ui';
 import { ifThere } from '@/lib/programming';
 import { ago, count } from '@/lib/words';
 import { r } from '@/strings/app-robot';
 
-export const loadCheck = (client: FieldClient, measure = false) => ifThere(() => client.get<RobotCheck>(`/api/v1/robot/check${measure ? '?measure=1' : ''}`, measure ? 15000 : undefined));
-export const loadBatteries = (client: FieldClient) => ifThere(() => client.get<Batteries>('/api/v1/batteries'));
+// These routes are newer than the app may be, so whatever words are missing are taken as empty: a hole must not break a screen.
+const wholeList = <T extends object>(list: (T | null)[] | null | undefined): T[] => (Array.isArray(list) ? list.filter((one): one is T => one !== null && typeof one === 'object') : []);
+const words = (text: unknown) => (typeof text === 'string' ? text : '');
+const wholeLine = (line: Partial<CheckLine>, index: number): CheckLine => ({ ...line, id: words(line.id) || `line${index}`, state: words(line.state), words: words(line.words), fix: words(line.fix), quote: words(line.quote) });
+const wholeEntry = (entry: Partial<CodeEntry>): CodeEntry => ({ ...entry, id: words(entry.id) || words(entry.at), at: words(entry.at), words: words(entry.words), recordings: wholeList(entry.recordings) });
 
-export const loadCode = (client: FieldClient) => ifThere(() => client.get<CodeNow>('/api/v1/robot/code'));
+export function wholeCheck(answer: Partial<RobotCheck> | null | undefined): RobotCheck {
+  return { state: words(answer?.state), words: words(answer?.words), lines: wholeList(answer?.lines).map(wholeLine), notKnown: wholeList(answer?.notKnown).map(wholeLine) };
+}
+
+export function wholeCode(answer: Partial<CodeNow> | null | undefined): CodeNow {
+  return { connected: answer?.connected === true, running: answer?.running ? wholeEntry(answer.running) : null, last: answer?.last ? wholeEntry(answer.last) : null };
+}
+
+export function wholeBatteries(answer: Partial<Batteries> | null | undefined): Batteries {
+  const { current, question, next, advice } = answer ?? {};
+  return {
+    batteries: wholeList(answer?.batteries).filter(({ id }) => words(id) !== '').map((battery) => ({ ...battery, name: words(battery.name) || battery.id })),
+    current: current ? { ...current, name: words(current.name) || words(current.battery) } : null,
+    question: question ? { ...question, words: words(question.words) } : null,
+    next: next ? { ...next, name: words(next.name) || words(next.battery), words: words(next.words) } : null,
+    advice: advice ? { level: words(advice.level), words: words(advice.words) } : null,
+  };
+}
+
+export const loadCheck = (client: FieldClient, measure = false) => ifThere(async () => wholeCheck(await client.get(`/api/v1/robot/check${measure ? '?measure=1' : ''}`, measure ? 15000 : undefined)));
+export const loadBatteries = (client: FieldClient) => ifThere(async () => wholeBatteries(await client.get('/api/v1/batteries')));
+
+export const loadCode = (client: FieldClient) => ifThere(async () => wholeCode(await client.get('/api/v1/robot/code')));
+export const loadJournal = (client: FieldClient, query: string) => ifThere(async () => (
+  wholeList((await client.get<Partial<CodeJournal> | null>(`/api/v1/robot/code/journal?${query}`))?.entries).map(wholeEntry)
+));
 
 export interface Tools { check: RobotCheck | null; code: CodeNow | null; batteries: Batteries | null }
 

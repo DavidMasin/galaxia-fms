@@ -57,14 +57,17 @@ function Shown({ side, chosen, error }: { side: Side; chosen: string[]; error: s
   const alerts = fresh ? (robot.alerts ?? []) : [];
   return (
     <>
-      <Panel style={styles.head} testID="live.state">
-        <Figure size={40} color={toneColor(colors, state.tone)}>{state.text}</Figure>
-        <Txt variant="tiny" tone="muted">
-          {`${robot.team > 0 ? t.programming.team(robot.team) : t.programming.robot}. ${fresh ? t.programming.saysRobot : sentence(robot.resting ? t.programming.resting : robot.problem || t.programming.oldText)}`}
-        </Txt>
-        {status?.DriverStationsInControl && <Txt variant="small">{t.programming.stopAtDriverStation}</Txt>}
-      </Panel>
       <View style={styles.wrap} testID="live.values">
+        <Panel style={styles.head} testID="live.state">
+          {/* The mode goes on a line of its own where it has no room, as it must never be cut. */}
+          <View style={styles.words}>
+            {state.text.split(', ').map((word, index) => <Figure key={index} size={index === 0 ? 40 : 28} color={toneColor(colors, state.tone)}>{word}</Figure>)}
+          </View>
+          <Txt variant="tiny" tone="muted">
+            {`${robot.team > 0 ? t.programming.team(robot.team) : t.programming.robot}. ${fresh ? t.programming.saysRobot : sentence(robot.resting ? t.programming.resting : robot.problem || t.programming.oldText)}`}
+          </Txt>
+          {status?.DriverStationsInControl && <Txt variant="small">{t.programming.stopAtDriverStation}</Txt>}
+        </Panel>
         <Big id="live.battery" title={t.programming.battery} text={battery === null ? null : battery.toFixed(1)} unit="V" />
         {tilesOf(side, chosen, now).map(({ item, ...tile }) => <Big key={item} id={`live.value.${item}`} {...tile} />)}
       </View>
@@ -125,6 +128,7 @@ function MarkNow() {
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  head: { paddingVertical: space.m, gap: 0 },
-  tile: { flexGrow: 1, flexBasis: 280, flexDirection: 'row', alignItems: 'center', paddingVertical: space.s, minHeight: 64 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.m },
+  head: { flexGrow: 1, flexBasis: 240, paddingVertical: space.m, gap: 0 },
+  tile: { flexGrow: 1, flexBasis: 240, flexDirection: 'row', alignItems: 'center', paddingVertical: space.s, minHeight: 64 },
 });

@@ -60,7 +60,7 @@ export const r = {
     dirty: '+ changes',
     since: (when: string) => `since ${when}`,
     started: (times: number) => (times === 1 ? 'started once' : `started ${times} times`),
-    builtOn: (computer: string) => `Built on ${computer}, says the code itself.`,
+    built: (who: string, computer: string) => `Built${who ? ` by ${who}` : ''}${computer ? ` on ${computer}` : ''}, says the code itself.`,
     letIn: (names: string) => `Let in then: ${names}`,
     driven: (long: string) => `driven for ${long}`,
     lowest: (volts: string) => `lowest battery ${volts} V`,
@@ -100,7 +100,8 @@ export const r = {
     title: 'Measurements',
     last: 'Last',
     trying: (words: string) => `Trying now: ${words}`,
-    group: (count: number, average: string, best: string, spread: string) => `${count} times: average ${average}, best ${best}, spread ${spread}`,
+    group: (count: number, average: string, best: string, spread: string, missed: number) =>
+      `${count === 1 ? 'Once' : `${count} times`}: average ${average}, best ${best}, spread ${spread}${missed > 0 ? `, missed ${missed}` : ''}`,
     noCode: 'Code not known',
     more: 'New ones and tests are set up on the FMS’s Programming page.',
   },

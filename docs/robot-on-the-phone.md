@@ -10,7 +10,7 @@ stations are in control, which is most evenings, only the robot's own Driver Sta
 | Check the robot | What to look at before driving, and what to do about it | a Galaxia with `GET /api/v1/robot/check` |
 | Code on the robot | What runs now, what ran before, and a note at each | `GET /api/v1/robot/code` |
 | Batteries | Which one is in: press it, or scan its label. Then say yes | `GET /api/v1/batteries` |
-| Measurements (in Devices without a match) | Results in groups by the code, and whether the newest is better | `measurements` in `GET /api/v1/bench` |
+| Measurements (in Devices without a match) | Results in groups by the code, and whether the newest is better; a stopwatch has them on its own card | `measurements` in `GET /api/v1/bench` |
 
 - A row is there only when the field's Galaxia has it.
 - Whatever the robot or a sensor said more than two seconds ago is **Not known**, and no robot state is green.

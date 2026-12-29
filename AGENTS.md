@@ -14,6 +14,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
 | `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
 | `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |
+| `bench/` | The Programming page: devices for robot code without a match, stopwatches, the link to the robot's NetworkTables |
 | `model/` | Stored records (BoltDB) |
 | `tournament/`, `playoff/` | Schedules, rankings, brackets |
 | `partner/`, `network/`, `plc/` | The Blue Alliance, Nexus, access point and switch, PLC |

@@ -97,6 +97,7 @@ type motion struct {
 	unread   bool
 	borrowed map[ChannelRef]*Command
 	held     map[ChannelRef]handHold
+	kept     map[ChannelRef]*Command // What a person or the robot's program keeps an output at between matches.
 }
 
 type handHold struct {
@@ -128,6 +129,7 @@ func newMotion() motion {
 	return motion{
 		parts: make(map[ChannelRef]MovingPart), state: make(map[ChannelRef]*partState),
 		borrowed: make(map[ChannelRef]*Command), held: make(map[ChannelRef]handHold),
+		kept: make(map[ChannelRef]*Command),
 	}
 }
 
@@ -329,6 +331,11 @@ func (m *Manager) SetOutputsOff(off bool) {
 		for channel := range m.devices[id].outputs {
 			channels[channel] = true
 		}
+		for ref := range m.motion.kept {
+			if ref.Device == id {
+				channels[ref.Channel] = true
+			}
+		}
 		for _, channel := range sortedKeys(channels) {
 			ref := ChannelRef{Device: id, Channel: channel}
 			if m.guarded(ref) && !off && asked(m.wantedOutput(ref)) {
@@ -522,6 +529,11 @@ func (m *Manager) applyAll() {
 		for channel := range m.devices[id].outputs {
 			channels[channel] = true
 		}
+		for ref := range m.motion.kept {
+			if ref.Device == id {
+				channels[ref.Channel] = true
+			}
+		}
 		for ref := range m.motion.borrowed {
 			if ref.Device == id {
 				channels[ref.Channel] = true
@@ -616,6 +628,9 @@ func (m *Manager) wantedOutput(ref ChannelRef) *Command {
 	}
 	if borrowed := m.motion.borrowed[ref]; borrowed != nil {
 		return borrowed
+	}
+	if kept := m.keptOutput(ref); kept != nil {
+		return kept
 	}
 	if dev := m.devices[ref.Device]; dev != nil {
 		return dev.base[ref.Channel]
@@ -973,6 +988,11 @@ func (m *Manager) clearOutputs(deviceID string) {
 	for ref := range m.motion.held {
 		if ref.Device == deviceID {
 			delete(m.motion.held, ref)
+		}
+	}
+	for ref := range m.motion.kept {
+		if ref.Device == deviceID {
+			delete(m.motion.kept, ref)
 		}
 	}
 	clear(dev.base)

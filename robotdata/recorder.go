@@ -676,6 +676,13 @@ func (recorder *Recorder) takeLimited(limit *limitState, value any, now time.Tim
 	limit.now = value
 	over := limit.broken(value)
 	number, _ := value.(float64)
+	if math.IsInf(number, 0) {
+		// Robot code that divides by zero says infinity. It is beyond the limit, but no number that can be kept or shown:
+		// the worst stays the last real one, or the limit itself.
+		if number = limit.worst; !limit.over {
+			number = limit.Value
+		}
+	}
 	if over && (!limit.over || limit.worse(number, limit.worst)) {
 		limit.worst = number
 	}

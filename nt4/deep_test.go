@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"github.com/stretchr/testify/assert"
 	"testing"
+	"time"
 )
 
 // A value of lists within lists, a byte for each, must be refused and not followed to the end: Go ends the whole program
@@ -36,4 +37,30 @@ func FuzzDecodeValue(f *testing.F) {
 			}
 		}
 	})
+}
+
+// A robot tells a client that subscribes what each topic was last set to. The test server does too, or a test whose
+// write comes a moment before the subscription waits for a value that never comes.
+func TestTheTestServerTellsWhatWasSetBefore(t *testing.T) {
+	server := NewTestServer(t)
+	writer, err := Dial(t.Context(), server.Address(), "writer")
+	assert.NoError(t, err)
+	defer writer.Close()
+	publisher, err := writer.Publish("/Ask/lamp", "boolean")
+	assert.NoError(t, err)
+	assert.NoError(t, publisher.Set(true))
+	assert.Eventually(t, func() bool { return server.Value("/Ask/lamp") == true }, 5*time.Second, 5*time.Millisecond)
+
+	reader, err := Dial(t.Context(), server.Address(), "reader")
+	assert.NoError(t, err)
+	defer reader.Close()
+	got := make(chan Value, 4)
+	assert.NoError(t, reader.Subscribe([]string{"/Ask/"}, true, func(value Value) { got <- value }))
+	select {
+	case value := <-got:
+		assert.Equal(t, "/Ask/lamp", value.Topic)
+		assert.Equal(t, true, value.Value)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the value that was set before is not told")
+	}
 }

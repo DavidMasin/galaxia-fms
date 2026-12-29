@@ -312,3 +312,48 @@ func TestMatchAmongManyFilms(t *testing.T) {
 	}
 	assert.Zero(t, wrong)
 }
+
+// Odd files must cost no more than ordinary ones, and give what can be had of them.
+func TestLogsThatAreOdd(t *testing.T) {
+	log := newLog("")
+	for i := 200; i > 0; i-- { // Time that runs backwards.
+		log.set("/x", "double", float64(i), float64(i))
+		log.set("DS:enabled", "boolean", float64(i), i%2 == 0)
+	}
+	found := look(t, log, "")
+	_ = Match(found, filmed([][2]float64{{100, 1}, {200, 1}}))
+	for _, enable := range found.Enables {
+		assert.LessOrEqual(t, enable.StartUs, enable.EndUs)
+	}
+	_, err := found.Read(bytes.NewReader(log.Bytes()), found.FirstUs, found.LastUs)
+	assert.NoError(t, err)
+
+	log = newLog("")
+	enables := [][2]float64{}
+	for i := range 5000 {
+		length := 2 + float64(i*i*7919%10007)/500
+		enables = append(enables, [2]float64{float64(i * 40), length})
+		log.set("DS:enabled", "boolean", float64(i*40+1), true)
+		log.set("DS:enabled", "boolean", float64(i*40+1)+length, false)
+	}
+	begun := time.Now()
+	places := Match(look(t, log, ""), filmed(enables[2000:3000]))
+	require.Len(t, places, 5000)
+	assert.Equal(t, Yes, places[2500].Sure)
+	assert.Equal(t, "500", places[2500].Film)
+	assert.Equal(t, NoFilm, places[100].Sure)
+	assert.Less(t, time.Since(begun), 20*time.Second)
+
+	again := newLog("")
+	for i := range 5 {
+		again.enable(float64(100*i), float64(9+i))
+	}
+	twice := append(filmed([][2]float64{{100, 9}, {200, 10}, {300, 11}, {400, 12}, {500, 13}}),
+		filmed([][2]float64{{9100, 9}, {9200, 10}, {9300, 11}, {9400, 12}, {9500, 13}})...)
+	assert.Equal(t, NoFilm, Match(look(t, again, ""), twice)[0].Sure, "two evenings fit equally well")
+
+	log = newLog("")
+	log.set("/x", "double", 1, 1.0)
+	log.Write([]byte{0x7f, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 0, 0, 0, 0}) // It says it has 4 GB.
+	assert.True(t, look(t, log, "").Damaged)
+}

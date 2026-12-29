@@ -27,12 +27,12 @@ restore is refused while a match runs, and parts that move are locked after it.
 | Accounts, their roles, and who may open which pages | Yes | Yes, but they need a new password |
 | Accounts' passwords and the admin password | Yes, locked | No |
 | Devices, with their names and places on the map | Yes | Yes, but each is let in again |
-| Field profiles, bindings, lights, automations, moving parts | Yes | Yes |
+| Field profiles, bindings, lights, automations, moving parts, practice drills | Yes | Yes |
 | Settings, the field's name and what its setup guide remembers | Yes | Yes |
 | Passwords and keys in the settings (access point, switch, OBS, The Blue Alliance, Nexus) | Yes, locked | No |
 | Webhooks: an address can be a secret by itself | Yes, locked | Their names only |
 | Games you added or changed | Yes | Yes |
-| Field app: switch, radio, modes, devices' Wi-Fi | Yes, its passwords and Wi-Fi keys locked | Yes, without those |
+| Field app: switch, radio, modes, devices' Wi-Fi, laptops that may reach the robot | Yes, its passwords and Wi-Fi keys locked | Yes, without those |
 
 Never in the file, whatever it is protected with:
 
@@ -44,8 +44,11 @@ Never in the file, whatever it is protected with:
   that collects the pictures is replaced, press *Let it in* once for each camera computer on its cameras page.
 - **What belongs to the computer**: its network adapter, serial ports, the paths to programs, the shared folder, and whether
   the sign-in page and robot access are on. A device's tests do not count on the new computer either.
-- **The event.** Teams, matches and results are in Setup → Settings → Save database.
-- **Files.** Radio firmware, match logs, recordings and the programs.
+- **The event and what was measured.** Teams, matches, results, practice runs with each driver's progress, and measurements are in
+  Setup → Settings → Save database.
+- **Files.** Radio firmware, match logs, recordings and the programs, and beside the database the robot's batteries
+  (`batteries.json`), the journal of the robot's code (`robot-code`), the notices (`notices.json`) and the answers of the first evening
+  (`first-try.json`). Copy these with Galaxia closed.
 
 Commands that somebody added for the switch or the SCC are written in the open. Do not put a password in them.
 

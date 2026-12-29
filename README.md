@@ -27,19 +27,26 @@ game manual alone, as on a kickoff day; what that took is in
 pictures. In the FMS it is under **Handbook**, also without internet.
 
 A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
-without robots. See [docs/new-field.md](docs/new-field.md).
-  For the first try on real equipment there is [First evening](docs/first-try.md), with an answer for each step and a report.
+without robots. See [docs/new-field.md](docs/new-field.md). For the first try on real equipment there is
+[First evening](docs/first-try.md), with an answer for each step and a report.
+
+For a programming team, mostly without a match:
+- [docs/robot-data.md](docs/robot-data.md): the Robot page: a check before driving, live values, graphs, and a recording of every
+  time the robot is enabled.
+- [docs/code-journal.md](docs/code-journal.md): which code ran when, and the whole evening on one page.
+- [docs/batteries.md](docs/batteries.md): which battery is in, how tired each is, which to take next, and labels.
+- [docs/programming.md](docs/programming.md): the field's sensors and lights for robot code, a library for it, measurements, and a
+  pretend field for at home.
+- [docs/joining.md](docs/joining.md): a new Windows, Mac or Linux laptop reaches the robot after one yes.
+- [docs/workshop-screen.md](docs/workshop-screen.md): a screen for the TV in the room.
+- [docs/notices.md](docs/notices.md): the bell, one list of what needs somebody, on every page and in the app.
 
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
-- [docs/robot-data.md](docs/robot-data.md): the Robot page for a programming team: live values, graphs, and a recording of
-  every time the robot is enabled.
-- [docs/batteries.md](docs/batteries.md): the robot's batteries: which one is in, how tired each is, which to take next, labels
 - [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
-- [docs/programming.md](docs/programming.md) lets the field's sensors and lights work for people who write robot code.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
 

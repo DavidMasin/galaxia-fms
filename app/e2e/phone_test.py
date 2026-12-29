@@ -42,6 +42,7 @@ class Simulator(Phone):
         self.who_fails, self.offer, self.stuck_page, self.failing_idb = phones.SIMULATOR, False, False, 0
         self.kind_of_field = "TextField"
         self.hidden_keyboard = False
+        self.slow_keys, self.on_the_way = False, ""
         self.navigator = types.SimpleNamespace(_tree_cache=None, list_elements=self.on_screen)
 
     def on_screen(self):
@@ -57,6 +58,7 @@ class Simulator(Phone):
 
     def read_screen(self, deep):
         self.gliding = max(0, self.gliding - 1)
+        self.text, self.on_the_way = self.text + self.on_the_way[:1], self.on_the_way[1:]
         if self.failed_looks:
             self.failed_looks -= 1
             return {}, self.who_fails
@@ -85,6 +87,9 @@ class Simulator(Phone):
                         and abs(each.center[1] - rest[1]) < 22), None)
             self.pressed.append(hit)
         elif what == "text":
+            if self.slow_keys:
+                self.on_the_way += rest[0]
+                return
             kept = rest[0][:1] if self.offer else rest[0][1:] if self.lost_keys else rest[0]
             self.lost_keys = max(0, self.lost_keys - 1)
             self.text += kept
@@ -178,6 +183,12 @@ class PhoneTest(unittest.TestCase):
         self.phone.write("5987", "a.field")
         self.assertEqual(self.phone.text, "5987")
         self.assertEqual(len(self.phone.retries), 1)
+
+    def test_letters_that_come_slowly_are_waited_for(self):
+        self.phone.slow_keys = True
+        self.phone.write("Practice field", "a.field")
+        self.assertEqual(self.phone.text, "Practice field")
+        self.assertEqual(self.phone.retries, [])
 
     def test_what_a_field_held_goes_first(self):
         self.phone.text = "1577"

@@ -436,13 +436,17 @@ class Phone:
 
     def holds(self, identifier, value):
         """Whether this field shows the value. Of a password only the length can be seen."""
-        for _ in range(4):
+        shown, still, began = None, 0, time.monotonic()
+        while still < 4 and time.monotonic() - began < 30:  # A new simulator may still be bringing the letters.
             time.sleep(0.5)
             self.elements()
             field = self.by_id(identifier)
-            shown = (field and field.value) or ""
+            before, shown = shown, (field and field.value) or ""
             if shown == value or field and field.type == "SecureTextField" and len(shown) == len(value):
+                if time.monotonic() - began > 5:
+                    print(f"  {identifier} showed all of its text after {time.monotonic() - began:.0f} s", flush=True)
                 return True
+            still = still + 1 if shown == before else 1
         return False
 
     def idb(self, *arguments):

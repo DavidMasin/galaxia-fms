@@ -11,8 +11,7 @@ import (
 func (arena *Arena) newBench() {
 	arena.Bench = bench.New(bench.Options{
 		Devices: arena.Devices, Database: arena.Database, Bus: arena.Bus,
-		// Replace with arena.Robot when both are in.
-		Robot: &bench.OnlyTeam{Teams: arena.teamNumbers},
+		Robot: benchRobot{arena},
 	})
 }
 
@@ -38,4 +37,21 @@ func (arena *Arena) teamNumbers() []int {
 		numbers[i] = team.Id
 	}
 	return numbers
+}
+
+// benchRobot is the robot that the Robot page works on (package robotdata), so both pages mean the same one.
+type benchRobot struct{ arena *Arena }
+
+func (robot benchRobot) Team() int {
+	if robot.arena.Robot == nil {
+		return 0
+	}
+	return robot.arena.Robot.Team()
+}
+
+func (robot benchRobot) Address() string {
+	if robot.arena.Robot == nil {
+		return ""
+	}
+	return robot.arena.Robot.Address()
 }

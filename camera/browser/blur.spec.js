@@ -78,3 +78,27 @@ test("an area is drawn, moved, saved, and in the film", async ({ page }) => {
   expect(await edges(film.split("?")[0] + "?whole=1")).toBeGreaterThan(80);
   expect(errors).toEqual([]);
 });
+
+test("another computer is not shown a camera whose areas cannot be covered", async ({ page }) => {
+  const area = { x: .1, y: .1, width: .3, height: .3 };
+  expect((await post("/blur/cameras/demo-1", { areas: [area] })).status).toBe(200);
+  expect((await post("/blur/cameras/demo-2", { areas: [] })).status).toBe(200);
+  await page.route("**/static/blur_cover.js", route => route.abort());
+  // The test can only be on this computer, so the page is made to take its name for another's.
+  await page.route("**/static/page.js", async route => {
+    const answer = await route.fetch(), was = await answer.text(), body = was.replace('["localhost", "127.0.0.1"]', "[]");
+    expect(body).not.toBe(was);
+    await route.fulfill({ response: answer, body });
+  });
+  await page.goto(stack.address);
+  const tile = name => page.locator("#cameras .tile").filter({ has: page.locator(".name", { hasText: new RegExp(`^${name}$`) }) });
+  await expect(tile("demo-2").locator("video")).toBeVisible();
+  await expect(tile("demo-1")).toContainText("this page cannot do that");
+  await expect(tile("demo-1").locator("video")).toBeHidden();
+});
+
+test("the page says that a camera which is gone still has blur", async ({ page }) => {
+  await post("/blur/cameras/was-here", { faces: true });
+  await page.goto(stack.address + "/blur");
+  await expect(page.locator("#gone")).toContainText("was-here, not here now");
+});

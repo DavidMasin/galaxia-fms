@@ -4658,3 +4658,16 @@ Cloud, as Studio could list a file that is left by itself.
 
 **Not tried:** Cloudflare, DogLog's Cloud and Studio with an account. This program alone cannot send: the storage and the API
 come with other pull requests of the round, through `DoglogParts`.
+
+## 2026-12-29: Room in the cloud for DogLog's films
+
+Part "cloud-room" of the round that puts each log with its video into DogLog. New package `doglog/room` and its part of the DogLog
+page (`camera/static/doglog_room.js`); guide in `docs/doglog-room.md`. Nothing calls it yet: `doglog/sync` and the DogLog page do, in
+pull requests of their own.
+
+**Decided:** all recordings with a robot go, clips do not; copies of 720p and at most 1.5 Mbit/s; 9 GB; the oldest films that nobody marked
+Keep leave first and their logs stay; an old recording never pushes out a newer one; when it would not be enough, nothing leaves. A copy that
+has not exactly the film's picture times is not used. Copies are made
+only from the file that `Room.Share` gives, which is the blurred one where a camera has blur.
+
+**Not tried:** real cameras, Windows, a real bucket. The lowest priority on Windows was only built, not run.

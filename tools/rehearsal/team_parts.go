@@ -218,7 +218,7 @@ func (e *teamEvening) drill() {
 	var part string
 	e.must("a drill is made with no device: three cycles as fast as you can", func() error {
 		if _, err := e.mayMakeDrills().post("/api/v1/practice/drills", object{
-			"name": "Three cycles", "kind": "fastest", "cycles": 3, "minutes": 1, "counts": "press",
+			"name": "Three cycles", "kind": "fastest", "goal": 3, "seconds": 60,
 		}); err != nil {
 			return err
 		}

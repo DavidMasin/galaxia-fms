@@ -19,7 +19,7 @@ const (
 	mostLimits   = 50
 	mostNameLen  = 300
 
-	defaultMostBytes = 5 << 30
+	defaultMostBytes = 5_000_000_000
 	smallestShare    = 100 << 20
 )
 
@@ -146,6 +146,14 @@ func splitAddress(address string) (host, port string, err error) {
 	number, portErr := strconv.Atoi(port)
 	if host == "" || strings.ContainsAny(host, "/@?# []") || portErr != nil || number < 1 || number > 65535 {
 		return "", "", fmt.Errorf("%q is not an address such as 10.59.87.2 or localhost:5810", address)
+	}
+	// The field's computer may have the internet, so whoever may choose the robot must not send it anywhere: only to
+	// itself, the field, the robot, and the private addresses that a robot has on a cable or at home. A name could lead
+	// elsewhere each time.
+	ip := net.ParseIP(host)
+	if host != "localhost" && (ip == nil || !ip.IsLoopback() && !ip.IsPrivate()) {
+		return "", "", fmt.Errorf(
+			"%q is not on the field's or the robot's network. Enter an address such as 10.59.87.2, or localhost", host)
 	}
 	return host, port, nil
 }

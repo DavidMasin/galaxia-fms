@@ -4118,3 +4118,18 @@ the computer again. Both are in `docs/installing.md`. **Not checked:** opening i
 
 The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
 `release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.
+
+## 2026-12-29: A page for the people who program the robot
+
+**Run > Robot** shows what the robot says of itself (battery, code version, warnings, any value as a graph) and records every
+time it is enabled. Two recordings can be laid over each other, and each opens in AdvantageScope. The API `/api/v1/robot`
+serves the page and the iPhone app. The guide is `docs/robot-data.md`.
+
+**Decided:** Galaxia only reads the robot; the reader's connection has no way to publish, and a test fails if anything is
+written. It gives the field computer no address on the robot's network and says instead which one is missing. A scheduled
+match leaves the robots alone. Recording is on by itself, with at most 5 GB, and the oldest without a star go first. Notes,
+marks, pins and limits need the permission to reach the robot; choosing the robot and deleting need the one to put code on it.
+
+**Not checked:** a real robot. It was tried with `tools/pretend-robot`, which speaks NetworkTables 4 as WPILib does. The
+downloaded log was read with WPILib's own log reader, not yet in AdvantageScope itself. The names of the topics come from the
+sources of WPILib, AdvantageKit and DogLog.

@@ -29,6 +29,7 @@ _testmain.go
 .DS_Store
 static/logs
 /journal
+/robot/
 static/img/avatars
 
 # Galaxia FMS

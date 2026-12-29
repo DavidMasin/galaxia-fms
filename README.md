@@ -31,6 +31,8 @@ Field electronics are plug-and-play:
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
+- [docs/robot-data.md](docs/robot-data.md): the Robot page for a programming team: live values, graphs, and a recording of
+  every time the robot is enabled.
 - [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.

@@ -427,7 +427,10 @@ func TestSettings(t *testing.T) {
 	for _, change := range []func(settings *Settings){
 		func(settings *Settings) { settings.Team = -1 },
 		func(settings *Settings) { settings.Address = "http://10.0.0.1/x" },
-		func(settings *Settings) { settings.Address = "host:99999" },
+		func(settings *Settings) { settings.Address = "localhost:99999" },
+		func(settings *Settings) { settings.Address = "robot.example.com" },
+		func(settings *Settings) { settings.Address = "8.8.8.8:5810" },
+		func(settings *Settings) { settings.Address = "169.254.169.254:80" },
 		func(settings *Settings) { settings.MostBytes = 5 },
 		func(settings *Settings) { settings.Pins = make([]string, mostPins+1) },
 		func(settings *Settings) { settings.Limits = []Limit{{Topic: "x", Kind: "near"}} },

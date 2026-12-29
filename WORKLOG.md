@@ -4193,3 +4193,14 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: iPhone simulator tests that fail only for the app's faults
+
+The last four runs were red on one or two phones each, for reasons of the test's own: a swipe that moved nothing, a tap on a row
+under the title bar, iOS's sheet for a strong password, and a simulator that answered nobody for over a minute. `app/e2e/phone.py`
+now handles each, and tells a failure of the simulator (`ToolProblem`) from one of the app (`Problem`). Only for the first does a
+part begin again, once, and the report counts it. `report.html` shows each fault with its picture and what was done before it.
+
+**Decided:** a pull request runs the parts that its change needs, followed through the imports, on one iPhone 17; what is around
+every screen still runs every part. All parts on all four devices run when somebody starts them by hand, and only that is called
+green. A tap is never repeated. A new part is one file, `*_scenarios.py`.

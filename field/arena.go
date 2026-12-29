@@ -6,9 +6,11 @@
 package field
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/automation"
+	"github.com/DavidMasin/galaxia-fms/bench"
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/disk"
@@ -93,6 +95,7 @@ type Arena struct {
 	ScoringPanelRegistry
 	ArenaNotifiers
 	arenaAutomation
+	Bench *bench.Bench // The devices at work for programmers; see arena_bench.go.
 	arenaLighting
 	arenaWebhooks
 	arenaJournal
@@ -259,6 +262,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	}
 	arena.newLighting()
 	arena.newAutomation()
+	arena.newBench()
 	arena.newWebhooks()
 	arena.Obs = obs.NewDirector(arena.Bus)
 	arena.newJournal()
@@ -434,6 +438,7 @@ func (arena *Arena) LoadSettings() error {
 	// like a game that cannot be used, after everything else is set up.
 	storeErr := errors.Join(
 		arena.applyDeviceSettings(), arena.applyLightingDatabase(), arena.applyAutomationDatabase(),
+		arena.Bench.SetDatabase(arena.Database),
 	)
 
 	// Reconstruct the playoff tournament in memory.
@@ -998,6 +1003,7 @@ func (arena *Arena) update() {
 
 	// Every stop also stops what moves on the field, in the same cycle and whatever else is going on.
 	arena.updateMotionStop()
+	arena.updateBench()
 
 	// Log after PLC input so each sample includes the latest physical DS Ethernet state.
 	arena.logTeamSnapshots()
@@ -1128,6 +1134,7 @@ func (arena *Arena) Run() {
 	}
 	arena.startJournal()
 	arena.startWebhooks()
+	arena.Bench.Start(context.Background())
 	arena.Obs.Start()
 
 	for {

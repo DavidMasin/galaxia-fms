@@ -413,6 +413,11 @@ Field actions (added):
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
 
+## Without a match
+
+**Run → Programming** shows every sensor live, times the robot with them, and shares them with the robot's code:
+[programming.md](programming.md).
+
 ## Field electronics
 
 **Setup → Field electronics** (`/setup/electronics`) is where a device is added and looked after, on a computer or a

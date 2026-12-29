@@ -322,7 +322,7 @@ func applyDevices(
 		stored := model.Device{
 			DeviceId: saved.Id, Name: saved.Name, State: saved.State, Required: saved.Required, Notes: saved.Notes,
 			Place: saved.Place, MapX: saved.MapX, MapY: saved.MapY, CounterTotals: saved.CounterTotals,
-			Checks: saved.Checks, CreatedAt: saved.CreatedAt, TokenHash: secrets.Devices[saved.Id],
+			Checks: saved.Checks, NothingMoves: saved.NothingMoves, CreatedAt: saved.CreatedAt, TokenHash: secrets.Devices[saved.Id],
 		}
 		if len(saved.Manifest) > 0 {
 			var manifest bytes.Buffer
@@ -389,7 +389,7 @@ func applyBehaviour(db *model.Database, behaviour *Behaviour, outcome *Outcome) 
 	}
 	if err = errors.Join(
 		db.TruncateFieldProfiles(), db.TruncateBindingSets(), db.TruncateAutomationSets(),
-		db.TruncateLightingFixtures(), db.TruncateLightingScenes(),
+		db.TruncateLightingFixtures(), db.TruncateLightingScenes(), db.TruncateBenchSets(),
 	); err != nil {
 		return err
 	}
@@ -438,6 +438,17 @@ func applyBehaviour(db *model.Database, behaviour *Behaviour, outcome *Outcome) 
 			continue
 		}
 		if err = db.SaveAutomationSet(set.Game, id, set.Yaml); err != nil {
+			return err
+		}
+	}
+	for _, bench := range behaviour.Benches {
+		id, err := profileId(bench.Profile)
+		if err != nil {
+			return err
+		}
+		if err = db.SaveBenchSet(&model.BenchSet{
+			ProfileId: id, RobotLink: bench.RobotLink, RobotOutputs: bench.RobotOutputs, Stopwatches: bench.Stopwatches,
+		}); err != nil {
 			return err
 		}
 	}

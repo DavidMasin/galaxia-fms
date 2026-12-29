@@ -110,7 +110,11 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	case what == "keep":
 		err = recorder.Keep(id, request.Kept)
 	case what == "delete":
-		err = recorder.Delete(id)
+		if err = recorder.Delete(id); err == nil {
+			recorder.dogLog.deleted(id)
+		}
+	case what == "doglog":
+		err = recorder.dogLog.send(id)
 	default:
 		err = os.ErrNotExist
 	}

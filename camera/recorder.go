@@ -95,8 +95,9 @@ type Recording struct {
 	RobotData bool         `json:"robot_data"`
 	Robots    []string     `json:"robots,omitempty"` // The FMS's recordings of the robot whose values these are.
 	Run       *RecordedRun `json:"run,omitempty"`
-	Kept      bool         `json:"kept"`            // Somebody marked it: it is never deleted by itself.
-	Asked     bool         `json:"asked,omitempty"` // The FMS knows no more about it.
+	Kept      bool         `json:"kept"`             // Somebody marked it: it is never deleted by itself.
+	Asked     bool         `json:"asked,omitempty"`  // The FMS knows no more about it.
+	DogLog    *DogLogState `json:"doglog,omitempty"` // Nil for one that was never to go there; see doglog.go. Never changed, only replaced.
 	discard   bool         // Not worth keeping when it ends.
 }
 
@@ -204,6 +205,7 @@ type Recorder struct {
 	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
 	clockAhead *float64
 	finishing  sync.WaitGroup
+	dogLog     *DogLog
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -858,6 +860,8 @@ type RecordingList struct {
 	// EnablesProblem is why robots that are enabled are not recorded, though somebody chose that.
 	EnablesProblem string `json:"enables_problem"`
 	ValuesProblem  string `json:"values_problem"` // Why the robot's values do not come beside the films.
+	// DogLog is what goes to DogLog Studio, on a computer whose program can do that.
+	DogLog *DogLogSummary `json:"doglog,omitempty"`
 }
 
 // List tells about all recordings.
@@ -888,5 +892,6 @@ func (recorder *Recorder) List() RecordingList {
 		result.Recordings = append(result.Recordings, copied)
 	}
 	slices.Reverse(result.Recordings)
+	recorder.dogLog.tell(&result)
 	return result
 }

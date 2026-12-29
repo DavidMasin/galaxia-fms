@@ -120,3 +120,12 @@ test("a link leads to an old recording too", async ({ page }) => {
   await page.goto("/#recording=film%20430");
   await expect(page.locator("#recordings h2")).toHaveText("Robot enabled 430");
 });
+
+test("the space bar and Enter, which the Driver Station hears, press nothing here", async ({ page }) => {
+  await open(page);
+  await page.locator("#record").click();
+  await expect.poll(() => posted.length).toBe(1);
+  for (const key of ["Space", "Enter"]) await page.locator("#record").press(key);
+  await page.waitForTimeout(300);
+  expect(posted).toHaveLength(1);
+});

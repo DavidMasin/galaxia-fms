@@ -324,6 +324,17 @@ after a restart. **Remove** cuts a computer off at once, also while it drives. A
 
 The same list is in **Setup**, **Who can reach what**. More is in [Who can reach the robot](field-modes.md#who-can-reach-the-robot).
 
+### A programmer's laptop
+
+Newer versions make this easier. If yours does not have one of these yet, the page does not open or the menu does not show it.
+
+- **To put code on the robot from a new laptop:** on the field's network, open `http://10.0.100.5:8770/join` on that laptop and follow
+  the page. Somebody who runs the field says yes to it once.
+- **To see what the robot does while you try code:** **Run**, **Robot** in Galaxia FMS.
+- **To use the field's sensors and lights without a match:** **Run**, **Programming** in Galaxia FMS.
+
+None of these stops a robot. That is done at its Driver Station.
+
 ### Let somebody drive from home
 
 Somebody at home can drive the robot with their own Driver Station, over a private connection. It works in Normal mode, for a robot with a

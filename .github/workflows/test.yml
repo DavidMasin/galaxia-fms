@@ -112,8 +112,8 @@ jobs:
           - {system: Linux, machine: ubuntu-latest}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 15
-    # Until it has once passed on both, so that a machine that is new to it stops nobody's work.
-    continue-on-error: true
+    # Until it has once passed on the Mac.
+    continue-on-error: ${{ matrix.system == 'Mac' }}
     steps:
       - name: Check out code
         uses: actions/checkout@v7

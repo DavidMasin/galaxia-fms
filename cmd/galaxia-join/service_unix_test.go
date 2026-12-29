@@ -44,7 +44,8 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 		do("ifconfig", adapter, "peer", "feth73")
 		do("ifconfig", "feth73", "up")
 		do("ifconfig", adapter, "inet", "10.0.100.30/24", "up")
-		do("ifconfig", adapter, "inet", "10.0.100.5/24", "alias")
+		// A second address of one network has a mask of its own there; with the network's the Mac has no way to it.
+		do("ifconfig", adapter, "inet", "10.0.100.5/32", "alias")
 	} else {
 		do("ip", "link", "add", adapter, "type", "veth", "peer", "name", "gjpeer")
 		t.Cleanup(func() { _ = exec.Command("ip", "link", "del", adapter).Run() })
@@ -78,6 +79,10 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	profile.RobotRadio.TeamNumber = 5987
 	require.NoError(t, profile.Save())
 	app := exec.Command(fieldProgram, "-simulate", "-no-window", "-profile", profile.Path())
+	said, err := os.Create(filepath.Join(folder, "field.txt"))
+	require.NoError(t, err)
+	defer said.Close()
+	app.Stdout, app.Stderr = said, said
 	require.NoError(t, app.Start())
 	t.Cleanup(func() { _ = app.Process.Kill(); _ = app.Wait() })
 
@@ -112,6 +117,13 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 				t.Logf("%s", output)
 			} else {
 				output, _ := os.ReadFile("/Library/Logs/galaxia-join.log")
+				t.Logf("%s", output)
+			}
+			output, _ := os.ReadFile(said.Name())
+			t.Logf("The field app: %s", output)
+			t.Logf("From here: %v", ask("http://10.0.100.5:8770/api/join", nil, nil))
+			if runtime.GOOS == "darwin" {
+				output, _ = exec.Command("route", "-n", "get", "10.0.100.5").CombinedOutput()
 				t.Logf("%s", output)
 			}
 			t.Fatalf("%+v", stands())

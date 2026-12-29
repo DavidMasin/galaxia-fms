@@ -118,3 +118,16 @@ func TestThePageHasWhatItAsksFor(t *testing.T) {
 		assert.Contains(t, page, `id="`+id+`"`)
 	}
 }
+
+type leavesOff struct{ Addresses }
+
+func (leavesOff) LeftOff() bool { return true }
+
+func TestWhatCouldNotBePutBackIsSaid(t *testing.T) {
+	assert.Empty(t, (&Computer{addresses: NewAddresses()}).leftOver())
+	left := (&Computer{addresses: leavesOff{NewAddresses()}}).leftOver()
+	if assert.Len(t, left, 1) {
+		assert.Equal(t, CheckWarn, left[0].State)
+		assert.Contains(t, left[0].Fix, "Restart this computer")
+	}
+}

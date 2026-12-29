@@ -5,6 +5,7 @@ import { loadAccess } from '@/lib/access';
 import { useProgrammingTab } from '@/lib/extra-tab';
 import { withoutEvent } from '@/lib/field-use';
 import type { Permission } from '@/lib/permissions';
+import { loadFilms } from '@/lib/recordings';
 import { useNotices } from '@/lib/use-notices';
 import { webPages } from '@/lib/web-pages';
 import { useFieldUse } from '@/store/field-use';
@@ -12,6 +13,7 @@ import { useClient, useMay, useSession } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 import { alertWords } from '@/strings/alerts';
+import { f } from '@/strings/recordings';
 
 // The FMS's own pages for what is set up once and seldom changed. They open signed in, in the app.
 
@@ -31,6 +33,7 @@ export default function MoreScreen() {
   const access = useRequest(async (c) => (mayAccounts && !open ? loadAccess(c) : null), `access-${mayAccounts}-${open}`);
   const asking = access.data?.network?.asking?.length ?? 0;
   const programming = useProgrammingTab();
+  const films = useRequest(loadFilms, 'films-there');
   const [backup, setBackup] = useState<string | null>(null);
   const may = (permission: Permission) => permissions?.includes('*') || permissions?.includes(permission);
   const pages = webPages.filter((page) => may(page.needs));
@@ -67,6 +70,7 @@ export default function MoreScreen() {
           )}
           {/* Last, as it comes a moment later: it must not push another row under the finger. */}
           {programming && <Row title={t.titles.more.programming} icon="robot" testID="more.programming" onPress={() => router.push('/more/programming')} />}
+          {films.data != null && <Row title={f.title} detail={f.detail} icon="film" testID="more.films" onPress={() => router.push('/more/recordings' as Href)} />}
         </List>
       </Section>
       {mayAccounts && !open && (

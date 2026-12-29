@@ -67,6 +67,7 @@ screens on any computer in seconds.
 | `build_app.sh`, `rebundle.sh` | Build the app, or put today's JavaScript into one built before |
 | `branches.txt`, `branches.sh` | Other branches to take in before a test, while work is still apart |
 | `alerts_scenarios.py` | The field's notices and when the phone tells, or no row without them |
+| `recordings_scenarios.py` | The cameras' films, how they stand with DogLog, and marking a moment, or no row without a camera computer |
 | `practice_scenarios.py` | A driver's practice, or without one on the field that the tabs are as before |
 | `more_scenarios.py` | The rest of the scenario: a practice match, correcting a result, adding a device, logs, permissions |
 | `programming_scenarios.py` | The programming team's screens, each only where the field has its routes |

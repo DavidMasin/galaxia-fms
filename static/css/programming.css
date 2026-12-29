@@ -2,6 +2,7 @@
 .programming .btn, .programming .form-control, .programming .form-select { min-height: 44px; }
 .programming a.btn { display: inline-flex; align-items: center; }
 .bench-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0.75rem; }
+.bench-grid .empty { grid-column: 1 / -1; }
 .bench-item { border: 1px solid var(--gx-line); border-radius: var(--gx-radius); padding: 0.75rem;
   background: var(--gx-panel-2); min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .bench-item.on { border-color: var(--gx-green); box-shadow: inset 4px 0 0 var(--gx-green); }

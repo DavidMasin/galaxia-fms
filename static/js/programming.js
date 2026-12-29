@@ -16,6 +16,7 @@ $(function () {
     return value === null ? "–" : value.toFixed(digits === undefined ? 2 : digits) + " s";
   };
   const line = function (text) { return $("<div class='small-line'>").text(text); };
+  const link = function (href, text) { return $("<a>").attr("href", href).text(text); };
   const button = function (text, action) {
     return $("<button type='button' class='btn btn-secondary btn-sm'>").text(text).on("click", action);
   };
@@ -68,7 +69,7 @@ $(function () {
       update(element, item);
     });
     box.children(".empty").remove();
-    if (items.length === 0) { box.append($("<div class='empty text-secondary'>").text(empty)); }
+    if (items.length === 0) { box.append($("<div class='empty text-secondary'>").append(empty)); }
   };
 
   const channelKey = function (item) { return item.device + "/" + item.channel; };
@@ -104,7 +105,8 @@ $(function () {
             (sensor.lastOnSec < 0.1 ? Math.round(sensor.lastOnSec * 1000) + " ms" : seconds(sensor.lastOnSec)); }
         }
         element.find(".count").text(count);
-      }, "No sensor yet. Add one on Setup, Field electronics, or make a virtual one to try this page.");
+      }, ["No sensor yet. ", link("/setup/electronics", "Add one"), ", or ",
+        link("/setup/devices/virtual", "make a virtual one"), " to try this page."]);
   };
 
   const drawStopwatches = function () {
@@ -248,7 +250,7 @@ $(function () {
       element.find(".asks").toggleClass("text-warning", output.problem !== "").text(
         output.robotAsks === null || output.robotAsks === undefined ? "" :
           "Robot code asks for " + JSON.stringify(output.robotAsks) + (output.problem ? ": " + output.problem : ""));
-    }, "No lamp, light or sound yet. Add one on Setup, Field electronics.");
+    }, ["No lamp, light or sound yet. ", link("/setup/electronics", "Add one"), "."]);
   };
 
   const drawRobot = function () {

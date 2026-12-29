@@ -4,6 +4,7 @@ nothing and stops nothing.
 */}}
 {{define "title"}}Programming{{end}}
 {{define "body"}}
+<link href="/static/css/robot.css" rel="stylesheet">
 <link href="/static/css/programming.css" rel="stylesheet">
 <div class="programming" id="programming">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -24,6 +25,7 @@ nothing and stops nothing.
     </div>
     <p class="mb-0 mt-2" id="robotText"></p>
     <div id="robotRefused" class="mt-2"></div>
+    <div id="robotMissing" class="mt-2"></div>
     <details class="mt-2">
       <summary>How robot code uses it</summary>
       <p class="mt-2 mb-1">Every sensor is a value on the robot's NetworkTables, so AdvantageScope and the robot's log have
@@ -32,6 +34,21 @@ nothing and stops nothing.
       <p class="mb-0 text-secondary">A library for Java, Kotlin and Python is in the folder sdk/robot of
         Galaxia.</p>
     </details>
+  </section>
+
+  <section class="card card-body mb-3 results-only">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="mb-0 me-auto">Measurements</h5>
+      <button type="button" class="btn btn-secondary may-change" id="addMeasurement">Add a measurement</button>
+    </div>
+    <form class="bench-trying mb-3 may-change" id="tryingForm">
+      <label class="form-label mb-0" for="trying">What do you try now?</label>
+      <input class="form-control" id="trying" maxlength="80" placeholder="kP 0.2" autocomplete="off">
+      <button type="submit" class="btn btn-secondary" id="tryingSave">Save</button>
+      <div class="form-text mt-0">Results are put together by these words and by the code that the robot says it runs. Change
+        them when you change a number without putting new code on the robot.</div>
+    </form>
+    <div id="measurements" class="bench-grid bench-wide"></div>
   </section>
 
   <section class="card card-body mb-3">
@@ -44,10 +61,23 @@ nothing and stops nothing.
 
   <section class="card card-body mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <h5 class="mb-0 me-auto">Stopwatches</h5>
-      <button type="button" class="btn btn-secondary may-change" id="addStopwatch">Add a stopwatch</button>
+      <h5 class="mb-0 me-auto">Side by side</h5>
+      <button type="button" class="btn btn-secondary" id="scopePause" disabled>Hold still</button>
     </div>
-    <div id="stopwatches" class="bench-grid"></div>
+    <p class="text-secondary mb-2">A sensor above what the robot says, for the last 20 seconds.</p>
+    <div class="bench-scope-choose mb-2">
+      <div>
+        <label class="form-label" for="scopeSensor">Sensor</label>
+        <select class="form-select" id="scopeSensor"><option value="">Choose</option></select>
+      </div>
+      <div class="results-only">
+        <label class="form-label" for="scopeValue">Value of the robot</label>
+        <input class="form-control" id="scopeValue" list="scopeValues" placeholder="Type a part of its name" autocomplete="off">
+        <datalist id="scopeValues"></datalist>
+      </div>
+    </div>
+    <div id="scopeProblem" class="text-warning"></div>
+    <div id="scope"></div>
   </section>
 
   <section class="card card-body mb-3">
@@ -58,27 +88,62 @@ nothing and stops nothing.
   </section>
 </div>
 
-<div class="modal" id="stopwatchModal" tabindex="-1" aria-labelledby="stopwatchTitle" aria-hidden="true">
+<div class="modal" id="measureModal" tabindex="-1" aria-labelledby="measureTitle" aria-hidden="true">
   <div class="modal-dialog">
-    <form class="modal-content" id="stopwatchForm">
+    <form class="modal-content" id="measureForm">
       <div class="modal-header">
-        <h5 class="modal-title" id="stopwatchTitle"></h5>
+        <h5 class="modal-title" id="measureTitle"></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div id="stopwatchError" class="alert alert-danger py-2 d-none"></div>
-        <label class="form-label" for="stopwatchName">Name</label>
-        <input class="form-control mb-3" id="stopwatchName" maxlength="60" required placeholder="Start to goal">
-        <label class="form-label" for="stopwatchStart">Starts when</label>
-        <select class="form-select mb-3" id="stopwatchStart" required></select>
-        <label class="form-label" for="stopwatchStop">Stops when</label>
-        <select class="form-select mb-3" id="stopwatchStop" required></select>
-        <div class="form-text mb-3">Choose the same twice to time laps.</div>
-        <label class="form-label" for="stopwatchLongest">Leave out runs longer than (seconds)</label>
-        <input class="form-control" id="stopwatchLongest" type="number" min="0.1" max="3600" step="any" required>
+        <div id="measureError" class="alert alert-danger py-2 d-none" role="alert"></div>
+        <label class="form-label" for="measureKind">What to measure</label>
+        <select class="form-select mb-3" id="measureKind">
+          <option value="time">Time from one moment to another</option>
+          <option value="count">How often something happens in a time</option>
+          <option value="speed">Speed between two sensors</option>
+          <option value="test">Lamp test: a lamp goes on, a sensor answers, again and again</option>
+        </select>
+        <label class="form-label" for="measureName">Name</label>
+        <input class="form-control mb-3" id="measureName" maxlength="60" required placeholder="Start to goal">
+        <div data-kinds="test">
+          <label class="form-label" for="measureLamp">Lamp, light or sound</label>
+          <select class="form-select mb-1" id="measureLamp"></select>
+          <div class="form-text mb-3">Only what may be switched below. It starts nothing on the robot: the driver reacts to it.</div>
+          <label class="form-label" for="measureShow">What it shows</label>
+          <input class="form-control mb-3" id="measureShow" placeholder="green">
+        </div>
+        <div data-kinds="time count speed">
+          <label class="form-label" for="measureStart">Starts when</label>
+          <select class="form-select mb-3" id="measureStart"></select>
+        </div>
+        <label class="form-label" for="measureStop" id="measureStopLabel"></label>
+        <select class="form-select mb-3" id="measureStop" required></select>
+        <div class="form-text mb-3" data-kinds="time">Choose the same twice to time laps.</div>
+        <div data-kinds="count">
+          <label class="form-label" for="measureWindow">Count for (seconds)</label>
+          <input class="form-control mb-3" id="measureWindow" type="number" min="0.5" max="3600" step="any">
+        </div>
+        <div data-kinds="speed">
+          <label class="form-label" for="measureDistance">How far apart they are (metres)</label>
+          <input class="form-control mb-3" id="measureDistance" type="number" min="0.01" max="100" step="any">
+        </div>
+        <div data-kinds="test">
+          <label class="form-label" for="measureTimes">How many times</label>
+          <input class="form-control mb-3" id="measureTimes" type="number" min="1" max="100" step="1">
+          <label class="form-label" for="measurePause">Pause before each (seconds)</label>
+          <input class="form-control mb-1" id="measurePause" type="number" min="0.5" max="60" step="any">
+          <div class="form-text mb-3">Up to a third longer or shorter, so that nobody starts early.</div>
+        </div>
+        <div data-kinds="time speed test">
+          <label class="form-label" for="measureLongest" id="measureLongestLabel"></label>
+          <input class="form-control" id="measureLongest" type="number" min="0.1" max="3600" step="any">
+        </div>
+        <div class="form-text mt-3 d-none" id="measureChanges">Changing what it measures deletes the results it has. Its name,
+          its longest time and how a test is done can change without that.</div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-danger me-auto" id="stopwatchDelete">Remove it</button>
+        <button type="button" class="btn btn-outline-danger me-auto" id="measureDelete">Remove it and its results</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="submit" class="btn btn-primary">Save</button>
       </div>
@@ -88,5 +153,8 @@ nothing and stops nothing.
 {{end}}
 {{define "script"}}
 <script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/robot_shared.js"></script>
+<script src="/static/js/programming_shared.js"></script>
 <script src="/static/js/programming.js"></script>
+<script src="/static/js/programming_scope.js"></script>
 {{end}}

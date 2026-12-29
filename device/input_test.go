@@ -51,7 +51,7 @@ inputs:
 	assert.Equal(t, 0.9, *info.Inputs["count"].Conf)
 	inputs := h.eventsOf("device.input")
 	if assert.Equal(t, 4, len(inputs)) {
-		assert.Equal(t, map[string]any{"id": "beam", "channel": "count", "value": 3.0, "conf": 0.9}, inputs[3])
+		assert.Equal(t, map[string]any{"id": "beam", "channel": "count", "value": 3.0, "conf": 0.9, "via": "virtual"}, inputs[3])
 	}
 
 	// A negative total is not a total.

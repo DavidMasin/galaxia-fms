@@ -102,7 +102,7 @@ func (m *Manager) UpdatePlc(source PlcSource) {
 		if previous := dev.inputs[channel.ID]; previous != nil && previous.Value == any(value) {
 			continue
 		}
-		m.recordInput(dev, channel, value, nil, nil, now, true)
+		m.recordInput(dev, channel, value, nil, nil, now, inputNews{publish: true, via: PlcDeviceID})
 		m.process(dev, channel, value, nil, now)
 	}
 	coils := source.GetCoils()

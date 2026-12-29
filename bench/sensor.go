@@ -4,6 +4,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/bus"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/model"
+	"strings"
 	"time"
 )
 
@@ -18,10 +19,19 @@ type sensor struct {
 	raw   float64 // A counter's own total, to work out what is new.
 	// lastOn is how long it was last on, for a digital input.
 	lastOn time.Duration
+	points []point // The last minute, for the scope.
 }
 
 // handle takes in one event of the bus.
 func (b *Bench) handle(event bus.Event) {
+	if event.Type == "motion.stopped" || event.Type == "outputs.off" {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		for _, watch := range b.watches {
+			b.endTest(watch, "The test ended: somebody stopped the field.")
+		}
+		return
+	}
 	data, ok := event.Data.(map[string]any)
 	if !ok {
 		return
@@ -30,36 +40,29 @@ func (b *Bench) handle(event bus.Event) {
 	switch event.Type {
 	case "device.input":
 		channel, _ := data["channel"].(string)
-		b.input(device.ChannelRef{Device: id, Channel: channel}, data["value"], event.Time)
+		b.input(device.ChannelRef{Device: id, Channel: channel}, data["value"], momentOf(event))
 	case "device.offline", "device.online", "device.manifest":
 		b.presence(id)
 	case "robot.enabled":
 		mode, _ := data["mode"].(string)
-		at := eventTime(data, event.Time)
-		b.trigger(RobotDevice, "enabled", true, at)
+		b.trigger(RobotDevice, "enabled", momentOf(event))
 		if mode == "auto" || mode == "teleop" {
-			b.trigger(RobotDevice, mode, true, at)
+			b.trigger(RobotDevice, mode, momentOf(event))
 		}
 	case "robot.disabled":
-		b.trigger(RobotDevice, "disabled", true, eventTime(data, event.Time))
-	}
-}
-
-// eventTime is when something happened on the robot, if the event says so, and not when it was heard of.
-func eventTime(data map[string]any, heard time.Time) time.Time {
-	switch at := data["at"].(type) {
-	case time.Time:
-		return at
-	case string:
-		if parsed, err := time.Parse(time.RFC3339Nano, at); err == nil {
-			return parsed
+		b.trigger(RobotDevice, "disabled", momentOf(event))
+	case "robot.connected", "robot.code_started":
+		b.mu.Lock()
+		if event.Type == "robot.code_started" || b.started.IsZero() {
+			b.started = event.Time
 		}
+		b.mu.Unlock()
 	}
-	return heard
 }
 
 // input takes in one reading.
-func (b *Bench) input(ref device.ChannelRef, value any, at time.Time) {
+func (b *Bench) input(ref device.ChannelRef, value any, when moment) {
+	at := when.at
 	info, ok := b.devices.Device(ref.Device)
 	if !ok || info.Manifest == nil {
 		return
@@ -84,6 +87,7 @@ func (b *Bench) input(ref device.ChannelRef, value any, at time.Time) {
 		}
 		seen.value, seen.known, seen.since = value, true, at
 	}
+	seen.keep(channel, value, at)
 	switch channel.Type {
 	case device.TypeDigital:
 		// An input rests at off, so the very first reading is news if it is on. The first one after its device was away
@@ -92,7 +96,8 @@ func (b *Bench) input(ref device.ChannelRef, value any, at time.Time) {
 			if on {
 				seen.total++
 			}
-			b.fire(ref.Device, ref.Channel, on, at)
+			b.note(describe(info, channel, on, value), ref.String(), when)
+			b.fire(ref.Device, ref.Channel, on, 1, when)
 		}
 	case device.TypeCounter:
 		total, _ := value.(float64)
@@ -103,11 +108,14 @@ func (b *Bench) input(ref device.ChannelRef, value any, at time.Time) {
 		seen.raw = total
 		if was && added > 0 {
 			seen.total += int64(added)
-			b.fire(ref.Device, ref.Channel, true, at)
+			b.note(describe(info, channel, true, added), ref.String(), when)
+			b.fire(ref.Device, ref.Channel, true, int64(added), when)
 		}
+	case device.TypeText:
+		b.note(describe(info, channel, true, value), ref.String(), when)
 	}
 	if changed {
-		b.shareSensor(ref, channel, seen)
+		b.shareSensor(ref, channel, seen, at)
 	}
 }
 
@@ -122,10 +130,15 @@ func (b *Bench) presence(id string) {
 		for ref, seen := range b.sensors {
 			if ref.Device == id && !b.isCounter(info, ref.Channel) {
 				seen.known = false
+				seen.gap(b.now())
 			}
 		}
 		for _, watch := range b.watches {
-			if watch.running && (watch.def.Start.Device == id || watch.def.Stop.Device == id) {
+			lamp, _, _ := strings.Cut(watch.def.Lamp, "/")
+			switch gone := watch.def.Start.Device == id || watch.def.Stop.Device == id || lamp == id; {
+			case gone && watch.test != nil:
+				b.endTest(watch, "The test ended: its sensor or its lamp lost its connection.")
+			case gone && watch.running:
 				watch.running, watch.note = false, "A sensor of it lost its connection."
 			}
 		}

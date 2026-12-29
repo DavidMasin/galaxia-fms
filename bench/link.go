@@ -30,6 +30,9 @@ const (
 	topicRoot = "/Galaxia/"
 	askRoot   = topicRoot + "Ask/"
 	markRoot  = topicRoot + "Mark/"
+	usesRoot  = topicRoot + "Uses/"
+
+	usesLimit = 200
 )
 
 var errQueueFull = errors.New("the robot did not take the field's values fast enough")
@@ -38,6 +41,7 @@ type update struct {
 	topic string
 	kind  string
 	value any
+	at    time.Time // When it happened, or zero for now.
 }
 
 // link is the state of the connection. Bench.mu guards it.
@@ -48,11 +52,12 @@ type link struct {
 	overrun   bool
 	queue     []update
 	marks     map[string]bool
-	signal    chan struct{} // Something to send, or the setup changed.
+	uses      map[string]string // What the program says it reads and asks for, by "device/channel".
+	signal    chan struct{}     // Something to send, or the setup changed.
 }
 
 func (l *link) init() {
-	l.signal, l.marks = make(chan struct{}, 1), map[string]bool{}
+	l.signal, l.marks, l.uses = make(chan struct{}, 1), map[string]bool{}, map[string]string{}
 }
 
 func (l *link) wake() {
@@ -64,27 +69,31 @@ func (l *link) wake() {
 
 // send queues a value for the robot, if it is connected. The caller holds mu.
 func (l *link) send(topic, kind string, value any) {
+	l.sendAt(topic, kind, value, time.Time{})
+}
+
+func (l *link) sendAt(topic, kind string, value any, at time.Time) {
 	if !l.connected {
 		return
 	}
 	if len(l.queue) >= queueLimit {
 		l.overrun = true
 	} else {
-		l.queue = append(l.queue, update{topic: topicRoot + topic, kind: kind, value: value})
+		l.queue = append(l.queue, update{topic: topicRoot + topic, kind: kind, value: value, at: at})
 	}
 	l.wake()
 }
 
-func (b *Bench) shareSensor(ref device.ChannelRef, channel *device.Channel, seen *sensor) {
+func (b *Bench) shareSensor(ref device.ChannelRef, channel *device.Channel, seen *sensor, at time.Time) {
 	kind, value := "double", seen.value
 	switch channel.Type {
 	case device.TypeDigital:
 		kind, value = "boolean", seen.value != 0.0
-		b.link.send("Count/"+ref.String(), "int", seen.total)
+		b.link.sendAt("Count/"+ref.String(), "int", seen.total, at)
 	case device.TypeText:
 		kind = "string"
 	}
-	b.link.send("Field/"+ref.String(), kind, value)
+	b.link.sendAt("Field/"+ref.String(), kind, value, at)
 }
 
 func (b *Bench) sharePresence(id string, online bool) {
@@ -117,15 +126,18 @@ func (b *Bench) shareAll() {
 				continue
 			}
 			if seen := b.sensors[ref]; seen != nil && seen.known {
-				b.shareSensor(ref, channel, seen)
+				b.shareSensor(ref, channel, seen, time.Time{})
 			} else if value, ok := info.Inputs[channel.ID]; ok && info.Online {
-				b.shareSensor(ref, channel, &sensor{value: value.Value})
+				b.shareSensor(ref, channel, &sensor{value: value.Value}, time.Time{})
 			}
 		}
 	}
 	for id, watch := range b.watches {
 		if len(watch.runs) > 0 {
 			b.shareRun(id, watch.runs[len(watch.runs)-1])
+		}
+		if len(watch.results) > 0 {
+			b.link.send("Measure/"+id, "double", watch.results[len(watch.results)-1].Value)
 		}
 	}
 }
@@ -193,10 +205,13 @@ func (b *Bench) follow(ctx context.Context, address string) error {
 	b.link.connected, b.link.address, b.link.problem = true, address, ""
 	b.link.overrun, b.link.queue = false, nil
 	clear(b.link.marks)
+	clear(b.link.uses)
 	b.mu.Unlock()
 	defer b.unlink()
 	b.shareAll()
-	if err = client.Subscribe([]string{askRoot, markRoot}, true, b.fromRobot); err != nil {
+	if err = client.Subscribe([]string{askRoot, markRoot, usesRoot}, true, func(value nt4.Value) {
+		b.fromRobot(value, client.LocalTime(value.TimestampUs))
+	}); err != nil {
 		return err
 	}
 
@@ -211,7 +226,10 @@ func (b *Bench) follow(ctx context.Context, address string) error {
 			}
 			publishers[key] = publisher
 		}
-		return publishers[key].Set(value.value)
+		if value.at.IsZero() {
+			return publishers[key].Set(value.value)
+		}
+		return publishers[key].SetAt(value.value, value.at)
 	}
 	beat := time.NewTicker(heartbeatTime)
 	defer beat.Stop()
@@ -259,8 +277,18 @@ func (b *Bench) unlink() {
 	}
 }
 
-// fromRobot takes in one value of the robot's program. It runs on the connection's reading goroutine.
-func (b *Bench) fromRobot(value nt4.Value) {
+// fromRobot takes in one value of the robot's program, and when it was set by this computer's clock. It runs on the
+// connection's reading goroutine.
+func (b *Bench) fromRobot(value nt4.Value, set time.Time) {
+	if name, ok := strings.CutPrefix(value.Topic, usesRoot); ok {
+		what, _ := value.Value.(string)
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if _, known := b.link.uses[name]; known || len(b.link.uses) < usesLimit {
+			b.link.uses[name] = what
+		}
+		return
+	}
 	if name, ok := strings.CutPrefix(value.Topic, markRoot); ok {
 		on, isFlag := value.Value.(bool)
 		b.mu.Lock()
@@ -271,9 +299,17 @@ func (b *Bench) fromRobot(value nt4.Value) {
 		}
 		// The first value only says how it stands, unless it is on: a program that starts sets a mark by turning it on.
 		was, known := b.link.marks[name]
+		if !known && len(b.link.marks) >= usesLimit {
+			return // More names than any person gives.
+		}
 		b.link.marks[name] = on
 		if was != on && (known || on) {
-			b.fire(MarkDevice, name, on, b.now())
+			when := robotMoment(b.now(), set, value.TimestampUs)
+			if on && validMark(name) {
+				b.note("Robot code: "+name, "mark/"+name, when)
+			}
+			b.fire(MarkDevice, name, on, 1, when)
+			b.wakeSettle()
 		}
 		return
 	}

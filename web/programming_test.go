@@ -32,6 +32,9 @@ func TestBenchApi(t *testing.T) {
 			if parts[2] = "{id}"; parts[1] == "outputs" {
 				parts[2], parts[3] = "{device}", "{channel}"
 			}
+			if len(parts) > 4 && parts[3] == "results" {
+				parts[4] = "{result}"
+			}
 		}
 		description.check(t, method, "/api/v1/bench"+strings.Join(parts, "/"), recorder)
 		return recorder
@@ -68,6 +71,34 @@ func TestBenchApi(t *testing.T) {
 	call(200, "DELETE", "/stopwatches/laps", "")
 	call(409, "DELETE", "/stopwatches/laps", "")
 
+	call(200, "POST", "/trying", `{"text":"kP 0.2"}`)
+	call(409, "POST", "/trying", `{"text":"`+strings.Repeat("x", 81)+`"}`)
+	call(200, "POST", "/stopwatches", `{"name":"React","kind":"test","lamp":"goal/lamp","times":2,"pauseSec":0.5,`+
+		`"stop":{"device":"goal","channel":"beam"}}`)
+	call(409, "POST", "/stopwatches", `{"name":"Gate","kind":"test","lamp":"goal/gate","times":2,"pauseSec":0.5,`+
+		`"stop":{"device":"goal","channel":"beam"}}`)
+	call(400, "POST", "/measurements/react/test", `{}`)
+	assert.Contains(t, call(200, "POST", "/measurements/react/test", `{"on":true}`).Body.String(), `"left":2`)
+	call(409, "POST", "/measurements/react/test", `{"on":true}`)
+	call(200, "POST", "/measurements/react/test", `{"on":false}`)
+	call(409, "POST", "/measurements/none/test", `{"on":true}`)
+	require.Nil(t, web.arena.Database.CreateBenchResult(&model.BenchResult{
+		Profile: web.arena.Devices.Profile(), Measurement: "react", At: time.Now(), Value: 0.5, Trying: "=1+1",
+	}))
+	require.Nil(t, web.arena.Bench.SetDatabase(web.arena.Database))
+	assert.Contains(t, call(200, "GET", "/measurements/react", "").Body.String(), `"value":0.5`)
+	call(404, "GET", "/measurements/none", "")
+	table := web.getHttpResponse("/api/v1/bench/measurements/react/results.csv")
+	assert.Contains(t, table.Body.String(), ",0.5,0.0000,false,false,'=1+1,")
+	call(200, "POST", "/measurements/react/results/1", `{"leftOut":true}`)
+	call(400, "POST", "/measurements/react/results/x", `{"leftOut":true}`)
+	call(409, "POST", "/measurements/react/results/9", `{"leftOut":true}`)
+	call(200, "DELETE", "/measurements/react/results", "")
+	history := web.request("GET", "/api/v1/bench/history?name=goal/beam", "", nil)
+	assert.Equal(t, 200, history.Code)
+	description.check(t, "GET", "/api/v1/bench/history", history)
+	assert.Equal(t, 200, web.getHttpResponse("/programming/measurements/react").Code)
+
 	recorder := web.request("POST", "/api/v1/bench/zero", "", map[string]string{"Content-Type": "text/plain"})
 	assert.Equal(t, 415, recorder.Code)
 	description.check(t, "POST", "/api/v1/bench/zero", recorder)
@@ -98,6 +129,10 @@ func TestWhoMayUseTheBench(t *testing.T) {
 		{"POST", "/stopwatches", fields{"name": "x"}},
 		{"POST", "/stopwatches/x/clear", fields{}},
 		{"DELETE", "/stopwatches/x", nil},
+		{"POST", "/trying", fields{"text": "x"}},
+		{"POST", "/measurements/x/test", fields{"on": true}},
+		{"POST", "/measurements/x/results/1", fields{"leftOut": true}},
+		{"DELETE", "/measurements/x/results", nil},
 	}
 	code, _ := web.callApi(t, "GET", "/api/v1/bench", "", nil)
 	assert.Equal(t, 401, code)
@@ -109,6 +144,10 @@ func TestWhoMayUseTheBench(t *testing.T) {
 		}
 		code, _ = web.callApi(t, "GET", "/api/v1/bench", token, nil)
 		assert.Equal(t, 200, code, role)
+		// What the programmers try is for who may see the robot.
+		code, _ = web.callApi(t, "GET", "/api/v1/bench/measurements/none", token, nil)
+		sees := may || role.Can(model.PermRobot) && role != model.RoleTeam
+		assert.Equal(t, map[bool]int{true: 404, false: 403}[sees], code, role)
 		for _, change := range changes {
 			code, _ = web.callApi(t, change.method, "/api/v1/bench"+change.path, token, change.body)
 			assert.Equal(t, may, code != 403, "%s %s: %d", role, change.path, code)
@@ -134,7 +173,7 @@ func TestProgrammingPageFollows(t *testing.T) {
 	require.Nil(t, err)
 	defer dialled.Close()
 	conn := websocket.NewTestWebsocket(dialled)
-	assert.Equal(t, map[string]any{"change": true, "devices": true}, readWebsocketType(t, conn, "may"))
+	assert.Equal(t, map[string]any{"change": true, "devices": true, "results": true}, readWebsocketType(t, conn, "may"))
 	readWebsocketType(t, conn, "bench")
 	require.Nil(t, goal.SetInput("beam", 1))
 	require.Eventually(t, func() bool {

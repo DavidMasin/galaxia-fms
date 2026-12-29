@@ -44,6 +44,8 @@ type fixedRobot string
 func (r fixedRobot) Address() string { return string(r) }
 func (r fixedRobot) Team() int       { return 1 }
 
+func exactly(at time.Time) moment { return moment{at: at} }
+
 func ref(channel string) device.ChannelRef { return device.ChannelRef{Device: "box", Channel: channel} }
 
 // newFixture is a bench with one virtual device and a robot that it may connect to.
@@ -327,8 +329,8 @@ func TestStopwatch(t *testing.T) {
 	at := f.clock()
 	pulse := func(channel string, after float64) {
 		moment := at.Add(time.Duration(after * float64(time.Second)))
-		f.b.input(ref(channel), 1.0, moment)
-		f.b.input(ref(channel), 0.0, moment.Add(time.Millisecond))
+		f.b.input(ref(channel), 1.0, exactly(moment))
+		f.b.input(ref(channel), 0.0, exactly(moment.Add(time.Millisecond)))
 	}
 	pulse("goal", 0) // Nothing started yet.
 	pulse("beam", 1)
@@ -390,7 +392,7 @@ func TestStopwatchByTheRobot(t *testing.T) {
 	f.b.handle(bus.Event{Type: "robot.enabled", Time: at.Add(time.Second), Data: map[string]any{
 		"mode": "auto", "at": at.Format(time.RFC3339Nano),
 	}})
-	f.b.input(ref("goal"), 1.0, at.Add(2*time.Second))
+	f.b.input(ref("goal"), 1.0, exactly(at.Add(2*time.Second)))
 	assert.InDelta(t, 2, *f.b.Status().Stopwatches[0].Last, 0.001)
 
 	_, err = f.b.SaveStopwatch(model.BenchStopwatch{

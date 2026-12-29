@@ -388,6 +388,9 @@ type Publisher struct {
 	client *Client
 	uid    int64
 	kind   int64
+
+	mu   sync.Mutex
+	last int64 // The time of the last value, in microseconds of the server.
 }
 
 // Publish announces that this client will send values of a topic. kind is the NetworkTables type name, such as
@@ -411,5 +414,15 @@ func (client *Client) Publish(name string, kind string) (*Publisher, error) {
 
 // Set sends a new value, stamped with the server's time now.
 func (publisher *Publisher) Set(value any) error {
-	return publisher.client.sendValue(publisher.uid, publisher.client.ServerTimeUs(), publisher.kind, value)
+	return publisher.SetAt(value, time.Now())
+}
+
+// SetAt is Set for something that happened a moment ago, by this computer's clock. It never goes back behind the value
+// sent before: NetworkTables would throw the new one away.
+func (publisher *Publisher) SetAt(value any, at time.Time) error {
+	ago := max(time.Since(at), 0)
+	publisher.mu.Lock()
+	defer publisher.mu.Unlock()
+	publisher.last = max(publisher.client.ServerTimeUs()-ago.Microseconds(), publisher.last+1)
+	return publisher.client.sendValue(publisher.uid, publisher.last, publisher.kind, value)
 }

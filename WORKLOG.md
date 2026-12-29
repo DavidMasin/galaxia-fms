@@ -4384,3 +4384,16 @@ robot or field router, and `join.local` from a phone.
 **Three faults of the recordings, found by the fault hunt of the same evening:** an infinite value beyond a limit took the Robot
 page away from everybody; a power cut lost a recording's marks, which are now written every two seconds; and a recording
 whose notes a power cut emptied is kept from its log, for administrators, as the log does not say whose robot it was.
+
+## 2026-12-29: Measuring the robot without code
+
+**Run → Programming** measures times, counts and speeds with the field's sensors, keeps each result with the code on the robot
+and a few words of the programmer, and says whether the newest is faster than the one before or too close to tell. A lamp test
+repeats itself. What the sensors see is in the robot's recording at the moment it happened, with how far off that may be. A
+sensor can be drawn above any value of the robot (`bench/`, `docs/programming.md`).
+
+**Decided:** a comparison needs 5 results on each side, and says "faster" only when chance seldom does it. The lamp test uses the
+rule for switching by hand as it is: no moving part, and it ends at every stop and match. Results are not in the backup.
+**Checked** with the real program, a browser, virtual devices and the pretended robot, also over a restart; and
+against WPILib 2026's own NetworkTables server, which reads every sensor as before, with the time it happened.
+**Not checked:** a real board, a real robot, Windows. How late a sensor is, is an estimate and not measured.

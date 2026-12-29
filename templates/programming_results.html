@@ -1,0 +1,59 @@
+{{/*
+The results of one measurement of the Programming page, by the code that was on the robot. It moves nothing and stops
+nothing.
+*/}}
+{{define "title"}}Results{{end}}
+{{define "body"}}
+<link href="/static/css/programming.css" rel="stylesheet">
+<div class="programming" id="results">
+  <p class="mb-2 no-print"><a href="/programming">Back to Programming</a></p>
+  <div id="problem" class="alert alert-danger py-2 d-none" role="alert"></div>
+  <div id="messages"></div>
+  <div id="content" class="d-none">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <h3 class="mb-0 me-auto" id="name"></h3>
+      <button type="button" class="btn btn-secondary may-change d-none no-print" id="test"></button>
+      <a class="btn btn-secondary no-print" id="table">Download as a table</a>
+    </div>
+    <p class="text-secondary" id="what"></p>
+    <div id="now" class="fs-4 mb-2" role="status"></div>
+    <div class="text-warning mb-2" id="note"></div>
+    <div class="bench-verdict mb-3" id="verdict"></div>
+
+    <section class="card card-body mb-3">
+      <h5>By code and by what was tried</h5>
+      <div id="plot" class="mb-3"></div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Code, as the robot says it, and what was tried</th><th class="num">Results</th><th class="num">No answer</th>
+            <th class="num">Average</th><th class="num">Best</th><th class="num">Spread</th></tr></thead>
+          <tbody id="groups"></tbody>
+        </table>
+      </div>
+      <p class="form-text mb-0">The newest is compared with the one before it as soon as both have 5 results. It is called faster or
+        slower only when chance alone would give such a difference in less than one of twenty comparisons. A battery, a
+        driver or a floor that changed meanwhile counts too, and nobody but you knows of it.</p>
+    </section>
+
+    <section class="card card-body mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h5 class="mb-0 me-auto">Every result</h5>
+        <button type="button" class="btn btn-outline-danger may-change no-print" id="forget">Delete all results</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>When</th><th class="num" id="unit"></th><th>What</th><th>Recording</th>
+            <th class="may-change no-print"></th></tr></thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
+      <p class="form-text mb-0">Behind ± is how far off the field may be. The newest 500 are kept.</p>
+    </section>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/programming_shared.js"></script>
+<script src="/static/js/programming_results.js"></script>
+{{end}}

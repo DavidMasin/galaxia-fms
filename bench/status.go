@@ -15,8 +15,11 @@ type Status struct {
 	Robot       RobotStatus       `json:"robot"`
 	Sensors     []SensorStatus    `json:"sensors"`
 	Outputs     []OutputStatus    `json:"outputs"`
-	Stopwatches []StopwatchStatus `json:"stopwatches"`
-	Triggers    []Trigger         `json:"triggers"`
+	Stopwatches []StopwatchStatus `json:"stopwatches"` // Only the times, as Galaxia 1.3.0 had them.
+	// Measurements has every kind of them, with the results that are kept.
+	Measurements []MeasurementStatus `json:"measurements"`
+	Trying       string              `json:"trying"`
+	Triggers     []Trigger           `json:"triggers"`
 }
 
 // RobotStatus is how the link to the robot's program stands.
@@ -26,6 +29,7 @@ type RobotStatus struct {
 	Address   string    `json:"address"`
 	Problem   string    `json:"problem"`
 	Refused   []Problem `json:"refused"` // What the program asked for and did not get, newest first.
+	Missing   []Missing `json:"missing"` // What the program says it uses and the field does not have.
 }
 
 // SensorStatus is one input.
@@ -83,9 +87,10 @@ func (b *Bench) Status() Status {
 	defer b.mu.Unlock()
 	status := Status{
 		Profile: b.profile, InMatch: b.inMatch, Stop: b.stop, Sensors: []SensorStatus{}, Outputs: []OutputStatus{},
-		Stopwatches: []StopwatchStatus{}, Triggers: []Trigger{},
+		Stopwatches: []StopwatchStatus{}, Triggers: []Trigger{}, Measurements: []MeasurementStatus{}, Trying: b.set.Trying,
 		Robot: RobotStatus{
 			On: b.set.RobotLink, Connected: b.link.connected, Address: b.link.address, Refused: slices.Clone(b.problems),
+			Missing: b.missing(infos),
 		},
 	}
 	slices.Reverse(status.Robot.Refused)
@@ -124,9 +129,17 @@ func (b *Bench) Status() Status {
 		)
 	}
 	for _, def := range b.set.Stopwatches {
-		watch := b.watches[def.Id].status()
+		watch := b.watches[def.Id].measurement()
 		watch.StartText, watch.StopText = status.text(def.Start), status.text(def.Stop)
-		status.Stopwatches = append(status.Stopwatches, watch)
+		if def.Kind == model.BenchTest {
+			watch.StartText = status.lampText(def.Lamp)
+		}
+		status.Measurements = append(status.Measurements, watch)
+		if def.Kind == model.BenchTime {
+			old := b.watches[def.Id].status()
+			old.StartText, old.StopText = watch.StartText, watch.StopText
+			status.Stopwatches = append(status.Stopwatches, old)
+		}
 	}
 	return status
 }
@@ -186,11 +199,25 @@ func (b *Bench) outputStatus(info device.Info, channel *device.Channel, ref devi
 	return status
 }
 
-func (status *Status) addTriggers(info device.Info, channel *device.Channel) {
+func triggerName(info device.Info, channel *device.Channel) string {
 	name := channel.DisplayName()
 	if len(info.Manifest.Channels) > 1 || name == channel.ID {
 		name = info.Name + ", " + name
 	}
+	return name
+}
+
+func (status *Status) lampText(lamp string) string {
+	for _, output := range status.Outputs {
+		if output.Device+"/"+output.Channel == lamp {
+			return output.DeviceName + ", " + output.Name + " goes on"
+		}
+	}
+	return lamp + " goes on"
+}
+
+func (status *Status) addTriggers(info device.Info, channel *device.Channel) {
+	name := triggerName(info, channel)
 	switch channel.Type {
 	case device.TypeDigital:
 		status.Triggers = append(status.Triggers,

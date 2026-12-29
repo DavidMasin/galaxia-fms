@@ -25,3 +25,25 @@
 .programming pre { background: var(--gx-bg); border: 1px solid var(--gx-line); border-radius: var(--gx-radius-s);
   padding: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .programming:not(.may-change-it) .may-change { display: none !important; }
+.programming:not(.sees-results) .results-only { display: none; }
+.bench-wide { grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); }
+.bench-groups { font-size: var(--gx-t-small); }
+.bench-groups td:first-child { overflow-wrap: anywhere; }
+.programming .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bench-verdict { border-left: 4px solid var(--gx-line-2); padding-left: 0.6rem; overflow-wrap: anywhere; }
+.bench-verdict[data-state=better] { border-color: var(--gx-green); }
+.bench-verdict[data-state=worse] { border-color: var(--gx-red); }
+.bench-trying { display: grid; grid-template-columns: auto minmax(0, 20rem) auto 1fr; gap: 0.5rem 0.75rem;
+  align-items: center; }
+.bench-trying .form-text { grid-column: 1 / -1; }
+.bench-scope-choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0.75rem; }
+.bench-plot { display: block; width: 100%; }
+.bench-plot text { fill: var(--gx-muted); font-size: 12px; font-family: var(--gx-font); }
+.bench-plot .base { stroke: var(--gx-line); }
+.bench-plot .average { stroke: var(--gx-text); stroke-width: 2; }
+.bench-plot circle { fill: var(--gx-faint); fill-opacity: 0.55; }
+.bench-plot circle.newest { fill: var(--gx-brand); }
+.programming .left-out { opacity: 0.55; }
+@media (max-width: 600px) { .bench-trying { grid-template-columns: minmax(0, 1fr) auto; }
+  .bench-trying label { grid-column: 1 / -1; } }
+@media print { .no-print { display: none !important; } }

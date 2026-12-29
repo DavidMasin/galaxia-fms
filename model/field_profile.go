@@ -90,6 +90,9 @@ func (database *Database) RenameFieldProfile(id int, newName string) error {
 			}
 		}
 	}
+	if err = database.renameBenchResults(oldName, newName); err != nil {
+		return err
+	}
 	settings, err := database.GetEventSettings()
 	if err != nil {
 		return err
@@ -135,6 +138,9 @@ func (database *Database) DeleteFieldProfile(id int) error {
 		return err
 	}
 	if err = database.DeleteBenchSet(profile.Id); err != nil {
+		return err
+	}
+	if err = database.DeleteBenchResults(profile.Name, ""); err != nil {
 		return err
 	}
 	return database.fieldProfileTable.delete(id)

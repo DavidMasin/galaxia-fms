@@ -1,11 +1,12 @@
 # Practice schedule and queue
 
-Galaxia has two ways to fill the field with practice matches. Both make ordinary practice matches, so Match Play,
+For your own drivers use **Practice**, which needs neither ([Driver practice](practice.md)). For several teams, Galaxia has two ways to
+fill the field with practice matches. Both make ordinary practice matches, so Match Play,
 the queueing display, match logs and reports treat them the same.
 
 ## A fixed practice schedule
 
-**Setup > Match schedule > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
+**Tournament > Match schedule > Practice** generates a schedule from the team list, as upstream Cheesy Arena does.
 Use it when you know who is coming and want everyone to get the same number of matches.
 
 ## The self-serve queue
@@ -17,7 +18,7 @@ For an open practice field, where teams turn up when they are ready:
    the line once. The page then says at the top which place they have, or which match and station, and shows the line
    and
    the practice matches still to play. **Leave the line** takes the team out again, on the phone it joined with.
-2. The operator opens **Run > Practice queue**. It lists who is waiting, lets the operator add a team by hand, move
+2. The operator opens **Tournament > Practice queue**. It lists who is waiting, lets the operator add a team by hand, move
    teams up or down, or take them out, and has one button: **Make the next match from the front of the line**.
 3. That button takes the first teams in line (as many as the game has stations, or fewer if chosen) and makes the
    next practice match, alternating between the alliances: the first team to the first station of the first alliance,
@@ -29,7 +30,7 @@ For an open practice field, where teams turn up when they are ready:
 
 ### Loading the next match by itself
 
-**Load the next match by itself** on **Run > Practice queue** (off until somebody turns it on) saves that button. When a
+**Load the next match by itself** on **Tournament > Practice queue** (off until somebody turns it on) saves that button. When a
 match is committed or discarded and no practice match is left to play, the front of the line comes on the field with as
 many teams as chosen, or fewer if fewer wait. On an empty field a match is loaded when the team that completes it joins.
 A test match with teams in it is never replaced, and matches of the practice schedule come first. With **Send them to

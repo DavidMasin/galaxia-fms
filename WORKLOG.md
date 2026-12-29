@@ -4118,3 +4118,15 @@ the computer again. Both are in `docs/installing.md`. **Not checked:** opening i
 
 The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
 `release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.
+
+## 2026-12-29: Driver practice without a schedule
+
+**Practice** runs a whole match, one part of it or free driving for one team or more, keeps a list of the runs, and starts the next one
+with one press (`field/practice.go`, [docs/practice.md](docs/practice.md)). A run is a test match, so the stops and the checks before a
+start are the same. The first page and the menu go by what the field is used for; what belongs to a tournament is under **Tournament**.
+Galaxia Field has a practice card, Galaxia Driver Station a link.
+
+**Decided:** free driving ends after at most 15 minutes, since a robot must not stay enabled after everybody left. Nothing is loaded
+when Galaxia starts, because that sets up the access point. Other computers start a run on Galaxia's page and not in Galaxia Field,
+where changing the mode is allowed to people who may not run matches.
+**Not checked:** the real field, a robot, Windows.

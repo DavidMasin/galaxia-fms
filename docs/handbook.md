@@ -1,6 +1,6 @@
 # Handbook for a field evening
 
-From two empty computers to the last match of the evening. You do parts 1 and 2 once. For every evening after that, start at
+From two empty computers to the last run of the evening. You do parts 1 and 2 once. For every evening after that, start at
 part 3.
 
 The words in **bold** are the words on the screen. The pictures were made with a simulated field and pretend robots.
@@ -10,9 +10,10 @@ The words in **bold** are the words on the screen. The pictures were made with a
 | [1. Install the two computers](#1-install-the-two-computers) | Once |
 | [2. Set up the field](#2-set-up-the-field) | Once |
 | [3. Open the field](#3-open-the-field) | Every evening |
-| [4. Run matches](#4-run-matches) | Every evening |
-| [5. Practice without matches](#5-practice-without-matches) | When you want it |
-| [6. Close the field](#6-close-the-field) | Every evening |
+| [4. Practise driving](#4-practise-driving) | Every evening |
+| [5. Run matches](#5-run-matches) | With several teams, or a tournament |
+| [6. Practice in the other modes](#6-practice-in-the-other-modes) | When you want it |
+| [7. Close the field](#7-close-the-field) | Every evening |
 | [When something is wrong](#when-something-is-wrong) | |
 
 ## Stopping a robot
@@ -23,12 +24,12 @@ Read this before anything else, and show it to everybody who drives.
 2. **A wired E-stop button**, if your field has one, is as good as the space bar in **FMS mode**. Try each one at the start of the
    evening.
 3. **E-STOP** in Galaxia Driver Station stops the robot of that station. In FMS mode it stays stopped until the match is over.
-4. **Abort match** on Match play stops every robot in the match at once.
+4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
 
 - **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station's keyboard.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
-- In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Abort
-  match** and Galaxia's stops do nothing there. The space bar does.
+- In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Stop**, **Abort
+  match** and Galaxia's other stops do nothing there. The space bar does.
 - Nobody goes onto the field before the robots are disabled.
 
 ## What is what
@@ -187,7 +188,28 @@ About a quarter of an hour before the first match:
 8. **Keep clear of moving parts of the field.** After a stop they wait until somebody asks for them again. The start of a match
    counts as asking.
 
-## 4. Run matches
+## 4. Practise driving
+
+For your own drivers, without a schedule, in **FMS mode**. Everything is on **Practice**, the first word in the menu.
+
+![The Practice page during a run](images/handbook/practice.jpg)
+
+1. Type your **Team** and choose its **Station**. Choose the **Part of the match**: a whole match, driving only, autonomous only, one
+   phase, or free driving, which ends by itself after the minutes you choose. Type the **Driver** if you want to compare drivers later.
+2. Connect the Driver Station and the robot. The page says what is missing, and then **Ready**.
+3. Check that nobody is on the field and that somebody sits at the Driver Station's keyboard. Press **Start**.
+4. **Stop** ends the run and stops the robot. So does the end of the time. **Start again** is the next run, with the same setup.
+
+**Mark this moment** during a run keeps its time, to find it again in a recording. Under **Runs** is every run with its driver, time,
+score and the robot's lowest battery. **Edit** corrects the driver, adds a note, or deletes the run.
+
+If the page says **This is only a clock**, the field is in another mode, and only the Driver Station enables and stops the robot. More
+is in [Driver practice](practice.md).
+
+At the bottom of the first page, choose what this field is used for: **Programming**, **Driver practice** or **Event**. That is what
+opens first. The rest stays in the menu, with everything of a tournament under **Tournament**.
+
+## 5. Run matches
 
 ### Once: the teams
 
@@ -272,10 +294,11 @@ Open **Match play**.
 
 The score of a test match is not kept. Its robot logs are.
 
-## 5. Practice without matches
+## 6. Practice in the other modes
 
 - **One robot, as at home:** hold **Normal mode** in Galaxia Field. The robot's own Driver Station enables it. **Timer** at the top of
-  Galaxia Field shows a match clock with sounds; it does not enable or stop a robot.
+  Galaxia Field shows a match clock with sounds; it does not enable or stop a robot. With Galaxia FMS open, its **Practice** page
+  is that clock too, and keeps the list of runs.
 - **Several robots, each enabled by its own driver:** hold **FMS mode, driver stations in control**. Load a match with the teams first,
   because that gives each robot its network.
 
@@ -313,7 +336,7 @@ SystemCore that has internet. Setting it up is once, beside the robot and at hom
 - The connection is off until somebody beside the robot switches it on. It goes off by itself after two hours.
 - The list above does not cover it: whoever is in your Tailscale account gets in while it is on.
 
-## 6. Close the field
+## 7. Close the field
 
 1. Commit or discard the last match. The robots are disabled and switched off.
 2. **Give the teams their logs**, if they want them: **Run**, **Match logs**, choose the team, **Download**. The file opens in any
@@ -360,6 +383,7 @@ Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia
 These open on GitHub, so they need internet.
 
 [Field modes and the two programs](field-modes.md) ·
+[Driver practice](practice.md) ·
 [Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·
 [Devices](devices.md) ·

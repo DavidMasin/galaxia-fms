@@ -20,6 +20,9 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+**Practice** is the page for a driver of your own: a whole match, one part of it or free driving, without a schedule
+([docs/practice.md](docs/practice.md)).
+
 **[The handbook](docs/handbook.md)** goes from installing to an evening of matches and closing up, in simple words with
 pictures. In the FMS it is under **Handbook**, also without internet.
 

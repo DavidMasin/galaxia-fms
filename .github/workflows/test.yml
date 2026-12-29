@@ -93,6 +93,8 @@ jobs:
           packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./cmd/galaxia-sign ./desktop ./dsctl ./fieldctl ./secrets ./update"
           go vet -composites=false -hostport=false -structtag=false $packages
           go test $packages
+          # Says whether this machine has a desktop on which the strip can keep its line free.
+          go test -v -run Dock ./dsctl
       - name: Start the camera program, end it by force, put a newer one on
         shell: pwsh
         run: |

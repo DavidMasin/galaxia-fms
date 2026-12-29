@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"log"
 	"net"
 	"net/url"
@@ -44,6 +45,8 @@ type checkFacts struct {
 	driverStation programView
 	panel         dsctl.PanelState
 	robot         robotProbe
+	// How Galaxia Join stands on this computer.
+	reach reachView
 }
 
 // robotProbe is what the robot's own address answers.
@@ -72,6 +75,7 @@ const (
 	fixAutoAddress   = "automatic-address"
 	fixRobotAddress  = "robot-address"
 	fixPutBack       = "fixed-address"
+	fixReach         = "reach"
 )
 
 func teamNetwork(team int) string { return fmt.Sprintf("10.%d.%d.", team/100, team%100) }
@@ -184,10 +188,11 @@ func checkReadiness(facts checkFacts) readiness {
 		return blocked || check.State != fieldctl.CheckOk
 	}
 	blocked := false
-	if facts.settings.StationUnchosen {
+	if mode := facts.mode(); facts.settings.StationUnchosen && mode != nil && mode.UsesFms {
+		// What a station's port and team should be cannot be said before the station. Without Galaxia there are no stations:
+		// a programmer's laptop in normal mode is not asked for one.
 		add(facts.checkStation(), false)
-		// What a station's port and team should be cannot be said before the station.
-		blocked = facts.mode() != nil && facts.mode().UsesFms
+		blocked = true
 	}
 	if !facts.fieldHere {
 		blocked = add(facts.checkCable(), false) || blocked
@@ -227,9 +232,6 @@ func (facts checkFacts) checkStation() *fieldctl.Check {
 	check := &fieldctl.Check{Id: "station", Title: "Station", State: fieldctl.CheckWarn,
 		Detail: "Choose the station this computer plays at, below. Until then its stop buttons act for " +
 			stationName(facts.settings.Station) + "."}
-	if mode := facts.mode(); mode == nil || !mode.UsesFms {
-		return check
-	}
 	for _, cable := range facts.cables() {
 		for _, address := range cable.Addresses {
 			team := teamOf(address, facts.fieldNetwork())
@@ -377,6 +379,22 @@ func (facts checkFacts) checkAddress() *fieldctl.Check {
 			func(cable dsctl.Adapter) bool { return cable.Name == saved.Adapter }) {
 			check.Detail += " Its fixed address was taken off for FMS mode."
 			check.Fix, check.FixLabel = fixPutBack, "Put "+strings.Join(saved.Addresses, " and ")+" back"
+		} else if joined := facts.reach.Join; joined != nil {
+			// Galaxia Join gives the address. A second one by hand would only get in its way.
+			switch {
+			case joined.State == join.In && joined.Confirmed:
+				check.Detail = nonEmpty(nonEmpty(joined.Why, joined.Problem),
+					"This computer is getting its address on the robot's network.")
+			case joined.Found:
+				check.Detail = "This computer waits to be let in, once: see Reach the robot too."
+			default:
+				check.Detail = nonEmpty(joined.Problem, "Galaxia Join is looking for the field.")
+			}
+		} else if facts.reach.Offered {
+			check.Detail = fmt.Sprintf("It has no address on the robot's network yet (%sx).", teamNetwork(team))
+			check.Steps = []string{"Press the button. Windows asks for a yes.",
+				"Read the code that shows here to whoever runs the field. They let this computer in, once."}
+			check.Fix, check.FixLabel = fixReach, "Reach the robot too"
 		} else if len(cables) == 1 {
 			check.Fix, check.FixLabel = fixRobotAddress, "Add an address for the robot"
 		} else {
@@ -572,7 +590,7 @@ func (a *app) checkFacts(ctx context.Context) checkFacts {
 	path := nonEmpty(facts.settings.DriverStation, dsctl.FindDriverStation())
 	facts.driverStation = programView{Path: path,
 		Running: dsctl.FindWindow(dsctl.DriverStationNames(path)...) != nil}
-	facts.panel = a.panel.State()
+	facts.panel, facts.reach = a.panel.State(), a.reachState()
 	if host, _, err := net.SplitHostPort(facts.field.Address); err == nil && facts.field.Found {
 		ip := net.ParseIP(host)
 		facts.fieldHere = host == "localhost" || ip != nil && ip.IsLoopback() || hasLocalAddress(host)
@@ -659,6 +677,8 @@ func (a *app) fixCheck(ctx context.Context, fix string) error {
 		return err
 	}
 	switch fix {
+	case fixReach:
+		return a.putReachOn()
 	case fixAutoAddress:
 		cable, err := facts.fieldCable(func(cable dsctl.Adapter) bool { return cable.Fixed && facts.onTheField(cable) })
 		if err != nil {

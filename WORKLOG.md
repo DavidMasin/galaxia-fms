@@ -4309,3 +4309,17 @@ unlocked phone only, so a locked iPhone finds nothing; making it readable would 
 No push token is asked for. The two ways to be told on a locked phone are in docs/notices.md, and wait for David.
 **Checked** in browsers from 320 to 1280 px with a simulated field and a pretend robot. **Not checked:** a real iPhone, the phone's
 permission question, its own look in the background, a real robot.
+
+## 2026-12-29: The driver station app on a programming evening
+
+Galaxia Driver Station arranges the screen for what the field is used for. For programming: the editor, Elastic or AdvantageScope, and a
+strip with the robot, its battery, its code, the time this computer has left and the field's sensors; for practice the strip with
+the clock. Joining stands at the top of the page with the code while it waits. The stop panel says what it does in normal mode.
+Closed: the app took requests from a page of any other local port.
+
+**Decided:** the Driver Station and the stops never change places. Windows move on a press only. An editor is never started. The strip
+does not read `/api/v1/bench`, since whoever reads that counts as somebody at the bench and keeps lamps on that were switched by hand.
+The strip has no colour that says "safe", and no stop.
+**Checked** with a simulated field, a pretended robot and a pretended Galaxia Join, its pages in a browser, and its windows under Wine.
+**Not checked:** Windows keeping the strip's line free with a maximized editor on a real computer, WPILib's own VS Code and AdvantageScope
+(their program names are from memory), a real robot, field or laptop.

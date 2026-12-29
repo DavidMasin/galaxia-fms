@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -31,7 +32,28 @@ type reachView struct {
 	Join *join.Status `json:"join"`
 	// The code to compare with the field's screen, until this computer is let in and a person here said it is the same.
 	Code string `json:"code"`
+	// Whether this computer can ask for more time: moreCan, moreAsked, moreNo, or "" when it cannot, as with a field or a
+	// Galaxia Join that does not know this.
+	More string `json:"more,omitempty"`
+	// This computer's time ends within minutes, as the field says it; nil before that, and with a field that does not say.
+	Ending *reachEnding `json:"ending,omitempty"`
 }
+
+type reachEnding struct {
+	At time.Time `json:"at"`
+	// When it ends whatever the robot does, and whether it goes on only because the robot may be driving.
+	Latest time.Time `json:"latest"`
+	Over   bool      `json:"over"`
+	// The warning was on this computer's screen.
+	Seen bool   `json:"seen"`
+	Text string `json:"text"`
+}
+
+const (
+	moreCan   = "can"
+	moreAsked = "asked"
+	moreNo    = "no"
+)
 
 type robotReach struct {
 	program string
@@ -40,6 +62,8 @@ type robotReach struct {
 	client *http.Client
 	mutex  sync.Mutex
 	joined *join.Status
+	more   string
+	ending *reachEnding
 	// The code the field shows for this computer and the key of the field it was made with, as last seen while it asked.
 	code  string
 	field []byte
@@ -70,7 +94,11 @@ func (a *app) runReach(ctx context.Context) {
 
 func (a *app) lookAtReach(ctx context.Context) {
 	reach := &a.reach
-	var status *join.Status
+	var status *struct {
+		join.Status
+		More   string       `json:"more"`
+		Ending *reachEnding `json:"ending"`
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, reach.page+"/api/status", nil)
 	if err == nil {
 		var response *http.Response
@@ -85,7 +113,10 @@ func (a *app) lookAtReach(ctx context.Context) {
 	key := a.keyState()
 	reach.mutex.Lock()
 	defer reach.mutex.Unlock()
-	reach.joined = status
+	reach.joined, reach.more, reach.ending = nil, "", nil
+	if status != nil {
+		reach.joined, reach.more, reach.ending = &status.Status, status.More, status.Ending
+	}
 	switch {
 	case status == nil || !status.Found || status.Replaced || status.Confirmed && status.State == join.In:
 		reach.code, reach.field = "", nil
@@ -103,7 +134,8 @@ func (a *app) reachState() reachView {
 	reach := &a.reach
 	reach.mutex.Lock()
 	defer reach.mutex.Unlock()
-	return reachView{Offered: reach.program != "", Join: reach.joined, Code: reach.code}
+	return reachView{Offered: reach.program != "", Join: reach.joined, Code: reach.code, More: reach.more,
+		Ending: reach.ending}
 }
 
 // joinId is this computer's key in Galaxia Join, with which the field finds that both are one computer.
@@ -156,12 +188,22 @@ func (a *app) confirmReach(ctx context.Context, code string) error {
 	return a.askJoin(request)
 }
 
-// askReachAgain asks the field once more, after it said no.
+// askReachAgain asks the field once more, after it said no, or for more time.
 func (a *app) askReachAgain(ctx context.Context) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, a.reach.page+"/api/ask", nil)
 	if err != nil {
 		return err
 	}
+	return a.askJoin(request)
+}
+
+// endSeen passes on that the warning before the end of this computer's time was on its screen.
+func (a *app) endSeen(ctx context.Context) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, a.reach.page+"/api/end-seen", strings.NewReader("{}"))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
 	return a.askJoin(request)
 }
 
@@ -197,6 +239,9 @@ func (a *app) reachRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, a.confirmReach(r.Context(), request.Code))
+	})
+	mux.HandleFunc("POST /api/reach/end-seen", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, a.endSeen(r.Context()))
 	})
 	mux.HandleFunc("POST /api/reach/ask", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, a.askReachAgain(r.Context()))

@@ -74,6 +74,14 @@
 .zone.dash { background: var(--brand-soft); }
 .zone.ds { background: var(--brand-fill); }
 .zone.stops { background: var(--bg); border: 2px solid var(--stop); }
+.zone.strip { background: var(--brand); }
+.zone.editor { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); }
+.layouts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); border: 0; margin: 0 0 var(--s2); padding: 0; }
+.layouts legend { padding: 0; margin-bottom: 6px; font-weight: var(--w-strong); }
+.layouts label { display: flex; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; }
+.layouts input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand); }
+.pages { display: flex; flex-wrap: wrap; gap: var(--s2); }
+#layout-text { margin: 0 0 var(--s4); max-width: 78ch; }
 .options { display: flex; gap: var(--s3) var(--s5); flex-wrap: wrap; margin-bottom: var(--s4); }
 .check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .programs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--s4) var(--s5); border-top: 1px solid var(--line); padding-top: var(--s4); }
@@ -82,7 +90,10 @@
 /* Letting this computer in at the field (renderLetIn). */
 .let-in { margin: var(--s3) 0; }
 .let-in p { margin: 0 0 var(--s1, 4px); }
-.reach-card { margin-top: var(--s4); }
+.reach-card { margin: var(--s4) 0; }
+/* While this computer is being let in: on top, with the code large enough to read out across the field. */
+.reach-card.first { margin: 0 0 var(--s4); border: 2px solid var(--brand); }
+.reach-card.first .code { display: block; margin-top: var(--s2); font-size: 30px; line-height: 1.2; }
 .reach-card p { margin: 0 0 var(--s3); }
 .reach-card .btn + p { margin-top: var(--s3); }
 .reach-card p:last-child { margin-bottom: 0; }

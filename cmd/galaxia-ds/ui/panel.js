@@ -29,6 +29,11 @@ for (const kind of ["estop", "astop"]) {
   document.getElementById(kind).addEventListener("pointerdown", () => press(kind));
 }
 
+// The space bar reaches a robot only through the Driver Station of this computer.
+function dsClosed(data) {
+  return ((data.ready && data.ready.checks) || []).some((check) => check.id === "driver-station" && check.state === "fail");
+}
+
 async function refresh() {
   try {
     const data = await (await fetch("/api/panel")).json();
@@ -46,17 +51,22 @@ async function refresh() {
     const recent = (kind) => Date.now() - pressedAt[kind] < pressShownMs;
     if (!recent("astop")) {
       document.getElementById("astop-sub").textContent = data.panel.route === "fms" ? "Stop autonomous"
+        : mode && !mode.usesFms ? "Not in normal mode"
         : mode && mode.driverStationsInControl ? "Not while the driver stations are in control"
         : data.panel.fmsUrl ? "Waiting for the link to Galaxia" : "Needs FMS mode";
     }
     if (!recent("estop")) {
       document.getElementById("estop-sub").textContent = data.panel.route === "none" ? "No stop is linked"
-        : "Stop the robot";
+        : data.panel.route === "fms" ? "Stop the robot"
+        : dsClosed(data) ? "Stops nothing: the Driver Station is not open"
+        : "Only the robot this computer drives";
     }
     // The first thing that keeps this computer from driving, in the place of the field's name until it is right.
     const checks = (data.ready && data.ready.checks) || [];
     const next = checks.find((check) => check.id === data.ready.next);
-    document.getElementById("field").textContent = (next ? `Next: ${next.title}. ${next.detail}`
+    const outside = mode && !mode.usesFms; // What Galaxia cannot do comes before what this computer still needs.
+    document.getElementById("field").textContent = (outside ? `${mode.title}: Galaxia cannot stop a robot here.${next ? ` Next: ${next.title}` : ""}`
+      : next ? `Next: ${next.title}. ${next.detail}`
       : mode ? `${field.fieldName} · ${mode.title}` : "Field app not found");
     showHealth(field, data.station);
   } catch (error) {

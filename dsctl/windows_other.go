@@ -27,6 +27,10 @@ func (window *Window) Place(target Rect) {}
 func (window *Window) Restore()          {}
 func (window *Window) Focus()            {}
 
+// Frameless and Dock do nothing where there are no windows.
+func (window *Window) Frameless()                     {}
+func (window *Window) Dock(edge Rect) (func(), error) { return func() {}, nil }
+
 func PressSpace() {}
 
 // Supported says whether this computer can arrange windows.

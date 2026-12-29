@@ -409,7 +409,48 @@ element counted per robot gets a robot question of its own. The device itself is
   address, such as `10.0.100.5:8770`. The current mode shows at the top, and a held button switches it.
 
 - **Reach the robot too.** Puts Galaxia Join on this computer, which gives it its address on the robot's network by itself,
-  once it was let in ([joining.md](joining.md)).
+  once it was let in ([joining.md](joining.md)). While it waits, this stands at the top of the page with the code to compare in large
+  letters. Where the app finds that this computer has no address for the robot, the same button is offered there.
+
+### Arranged for what the field is used for
+
+**Arrange for** follows what Galaxia says the field is used for (programming, driver practice, an event), or stays on what you
+choose. The Driver Station and the stops are in the same places each time; only what is over them changes.
+
+| Arranged for | Over the Driver Station and the stops |
+|---|---|
+| **Match** | Elastic, and nothing else |
+| **Driver practice** | the strip, and Elastic below it |
+| **Programming** | the strip; below it the code editor (three fifths of the width) and Elastic. With a second screen the editor has that one |
+
+For programming, AdvantageScope can stand in place of Elastic, and the editor can be left where it is. The app places an editor that is
+open (VS Code with WPILib, VSCodium, Cursor, IntelliJ IDEA) and never starts one. When the field's use changes, windows
+wait for **Arrange now**, since somebody may be typing in one of them. With Galaxia before 1.3.0 it is **Match** until you choose.
+
+**The strip** is one line along the top of the driver station's screen. Windows keeps that line free, so a window that fills the
+screen ends below it. It shows what is known and leaves out the rest:
+
+- the robot: disabled, enabled and how, E-stopped, or what is missing (its radio, its computer, its code), and its battery;
+- the practice clock and the driver, while a practice run is prepared or goes on;
+- the code that runs: its branch, its commit, and whether it was built with changes that were not committed;
+- how long this computer may still reach the robot, with **Ask for more** in the last day, where the field can be asked;
+- the field's sensors, on or off, or their number.
+
+On a narrow screen it ends with "and 3 more"; what needs a look is left out last. A press on a part opens Galaxia's page about it, and
+**×** takes the strip away until the next **Arrange now**. The strip only shows: it stops nothing, and the robot's state comes over
+the network a moment late, so look at the Driver Station before going near the robot. It needs WebView2.
+
+### What the stops do in normal mode
+
+Galaxia cannot stop a robot in normal mode, and the stop panel says so. E-STOP presses the space bar of the Driver Station on this
+computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open. A-STOP is off.
+
+### Who may use the app's page
+
+The app's page at `http://localhost:8780` answers to its own windows and to a browser on this computer. A page from anywhere else,
+also from another program on this computer, can neither read it nor press anything on it, and cannot show it inside itself.
+
+### Letting this computer change the field
 
 Any computer on the field network may watch the field. To change it from this app, sign in to Galaxia on the driver
 station computer with an account that may change the field's mode, or allow the computer on the field app's Access tab,
@@ -421,8 +462,8 @@ where it shows after the first try. Or set a field key on the field app's Setup 
 The top of the page goes through everything between this computer and the robot, in the order it has to work: the
 network cable, this computer's address, the field app, the FIRST Driver Station, the robot's radio, the robot's
 computer, the robot code, and where the E-stop button goes. The first that is not right says what to do; the ones
-behind it wait. The stop panel shows the same next step under its buttons. On a first start the app asks for the
-station; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
+behind it wait. The stop panel shows the same next step under its buttons (in normal mode after what Galaxia cannot do). The app asks for the
+station the first time the field is in an FMS mode, since normal mode has none; until one is chosen, its stops act for Red 1. In an FMS mode with a team at the port it is plugged into, a
 button offers that station.
 
 Some have a button. Those that change this computer's network ask first, then Windows asks to allow it:

@@ -1,6 +1,6 @@
 
 Main bf9ffc5e (Galaxia 1.2.0) with these pull requests, all still open and not merged:
-- 208: Practise driving without a schedule, and show first what the field is used for, c8bb1f6c (newer commits left out)
+- 208: Practise driving without a schedule, and show first what the field is used for, 15a8c983
 - 211: Bring a new computer to the robot with one yes, 8d92ff98
 - 209: Let the field's devices work for the programmers, 61f15686
 - 210: Add a Robot page for the programming team, 10627bdc

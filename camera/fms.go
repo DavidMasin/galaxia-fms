@@ -194,6 +194,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 	}
 	recorder.askValue = follower.askValue
 	recorder.logFiles.ask = follower.askLogFile
+	recorder.timeline.fms = follower
 	return follower, nil
 }
 

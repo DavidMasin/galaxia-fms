@@ -139,8 +139,8 @@ On the driver station PC, *Replay with data* at a recording opens `http://localh
 
 ![Two practice runs beside each other, lined up at the start of the shift](images/replay-two-runs.jpg)
 
-- **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. K plays; the
-  arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
+- **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. K plays and
+  pauses; the arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
 - **Values:** the battery, what is pinned on the FMS's Robot page, limits that were passed, and the field's sensors. *Show another value*
   adds any other that the robot told; × takes one away. This computer remembers the choice.
 - **Moments** at the side: the match's phases, *Mark* pressed during the run, the robot's alerts, a sensor that saw something, the lowest

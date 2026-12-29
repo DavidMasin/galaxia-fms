@@ -4582,3 +4582,15 @@ in a log is not shown. On the replay page K plays now and the space bar does not
 
 **Checked** with made logs, simulated films, a real browser on Linux, and a 1 GB file (11 seconds, 160 MB of memory).
 **Not checked:** a log of a real robot, the program's window on Windows, a real USB drive.
+
+## 2026-12-29: Moving between an evening's recordings
+
+Thread "Move between an evening's recordings" of the round on robot logs with video. The replay page has the evening above the
+films (`camera/timeline.go`, `camera/timeline.js`, `docs/evening-strip.md`); the grid takes the same strip with one call.
+
+**Decided:** one film is one block. Breaks are drawn shorter than true, or forty short recordings would be slivers. Play on is on
+from the start, waits three seconds and stops at the end of the evening. The place is kept by the camera program and not by the
+browser, so it holds in the app's window and in any browser. K plays on the replay page in place of the space bar, which the
+Driver Station hears from any window.
+
+**Not tried:** a real robot, a real FMS, real cameras, Windows, the app's window.

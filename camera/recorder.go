@@ -192,8 +192,9 @@ type Recorder struct {
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
-	disk    *diskQueue
-	largest int64 // largestVideo, but for tests.
+	disk     *diskQueue
+	timeline timeline // Going from one recording to the next, see timeline.go.
+	largest  int64    // largestVideo, but for tests.
 
 	mutex          sync.Mutex
 	tapes          map[string]*tape

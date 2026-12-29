@@ -52,7 +52,7 @@ type server struct {
 	updater    *update.Updater
 	others     update.Others // The driver station apps that ask this one.
 	fmsVersion atomic.Pointer[string]
-	join       joinProgram
+	join       joinPrograms
 }
 
 func (s *server) fms() *fieldctl.Fms {

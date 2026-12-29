@@ -43,6 +43,11 @@ cp "$work/ds/galaxia-guard$ext" "$work/field/"
 # The field app gives it to new computers, and the driver station app puts it on its own.
 build "$work/ds/galaxia-join" ./cmd/galaxia-join "$window"
 cp "$work/ds/galaxia-join$ext" "$work/field/"
+# And for the programmers' Macs and Linux laptops, which get it from the field app too.
+for kind in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64; do
+  GOOS="${kind%-*}" GOARCH="${kind#*-}" CGO_ENABLED=0 go build -trimpath -ldflags "$flags -s -w" \
+    -o "$work/field/galaxia-join-$kind" ./cmd/galaxia-join
+done
 cp -r LICENSE NOTICE.md README.md font schedules static switch_config.txt templates "$work/field/"
 echo "$version" > "$work/field/VERSION"
 mkdir -p "$work/field/docs"

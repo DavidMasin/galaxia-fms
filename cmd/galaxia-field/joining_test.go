@@ -40,8 +40,9 @@ func TestJoiningThroughTheFieldApp(t *testing.T) {
 	folder := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(folder, "galaxia-join.exe"), []byte("a program"), 0o600))
 	s := testServer(t)
-	s.join = loadJoinProgram(folder)
-	s.controller.SetJoinProgram(s.join.sum)
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "galaxia-join-darwin-arm64"), []byte("for a Mac"), 0o600))
+	s.join = loadJoinPrograms(folder)
+	s.controller.SetJoinPrograms(s.join.list())
 	s.profile.RobotRadio.TeamNumber = 5987
 	handler := s.routes()
 	_, key, _ := ed25519.GenerateKey(nil)
@@ -51,12 +52,32 @@ func TestJoiningThroughTheFieldApp(t *testing.T) {
 	// The page and the program are open to everybody on the network, and name nobody.
 	code, page := send(handler, nil, "GET", join.PagePath, "", laptopAt, fieldAddress)
 	assert.Equal(t, http.StatusOK, code)
-	assert.Contains(t, page, s.join.sum)
+	// A false page would have the false file's sum, so the sum is on the field computer's own screen only.
+	assert.NotContains(t, page, s.join.file("galaxia-join.exe").Sum)
+	assert.Contains(t, page, "the field computer's own screen")
+	assert.Contains(t, page, "$(uname -s)-$(uname -m)")
 	assert.Contains(t, page, "Run anyway")
 	assert.NotContains(t, page, "onerror")
 	code, program := send(handler, nil, "GET", join.ProgramPath, "", laptopAt, fieldAddress)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Equal(t, "a program", program)
+
+	for path, want := range map[string]string{"Darwin-arm64": "for a Mac", "Linux-x86_64": "", "..%2fgalaxia-join.exe": "",
+		"SunOS-sparc": ""} {
+		code, got := send(handler, nil, "GET", join.GetPath+path, "", laptopAt, fieldAddress)
+		if want == "" {
+			assert.Equal(t, http.StatusNotFound, code, path)
+		} else {
+			assert.Equal(t, want, got, path)
+		}
+	}
+	code, sign := send(handler, nil, "GET", "/join/sign", "", laptopAt, fieldAddress)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Contains(t, sign, `data-page="http://10.0.100.5:8770/join"`)
+	assert.NotContains(t, sign, "onerror")
+	code, start := send(handler, nil, "GET", "/api/join", "", laptopAt, fieldAddress)
+	assert.Equal(t, http.StatusOK, code)
+	assert.NotContains(t, start, "onerror")
 
 	// Who is here, and the yes, are only for this computer.
 	id := guard.KeyId(key.Public().(ed25519.PublicKey))
@@ -69,7 +90,7 @@ func TestJoiningThroughTheFieldApp(t *testing.T) {
 	var view fieldctl.RobotComputers
 	require.NoError(t, json.Unmarshal([]byte(body), &view))
 	require.Len(t, view.Waiting, 1)
-	assert.Equal(t, s.join.sum, view.Sum)
+	assert.Equal(t, s.join.file("galaxia-join.exe").Sum, view.Sum)
 	assert.NotEmpty(t, view.Free)
 
 	answer := func(body any) (int, string) {
@@ -96,7 +117,7 @@ func TestJoiningThroughTheFieldApp(t *testing.T) {
 	assert.Equal(t, join.Out, asksToJoin(t, handler, key, name).State)
 
 	// Without the program beside the app the page says so.
-	s.join = joinProgram{}
+	s.join = nil
 	_, page = send(handler, nil, "GET", join.PagePath, "", laptopAt, fieldAddress)
 	assert.Contains(t, page, "does not have the program")
 	code, _ = send(handler, nil, "GET", join.ProgramPath, "", laptopAt, fieldAddress)

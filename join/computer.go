@@ -19,7 +19,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -32,15 +31,6 @@ const (
 	// How long the address stays when the field app has stopped answering while the computer is still on its network.
 	// The field app may be closed or updated while people work with the robot.
 	quietLimit = 30 * time.Minute
-)
-
-// ErrTaken says that another computer has an address already.
-var ErrTaken = errors.New("another computer has it already")
-
-// What a programmer needs of the robot.
-const (
-	deployPort    = 22
-	dashboardPort = 5810
 )
 
 // Addresses gives an adapter of this computer another address and takes it off again. An address given is gone after a
@@ -57,6 +47,8 @@ type Addresses interface {
 type Status struct {
 	At   time.Time `json:"at"`
 	Name string    `json:"name"`
+	// The kind of system, as Go calls it: windows, darwin or linux.
+	System string `json:"system"`
 	// Whether the field answers, and otherwise why it may not.
 	Found   bool   `json:"found"`
 	Problem string `json:"problem"`
@@ -84,6 +76,11 @@ type Status struct {
 	// The robot takes code, and its program answers dashboards.
 	Deploy    bool `json:"deploy"`
 	Dashboard bool `json:"dashboard"`
+	// What was tried on the way to the robot, once this computer has an address there.
+	Checks []Check `json:"checks"`
+	// While it waits: since when, and who can say yes, in words.
+	Since *time.Time `json:"since"`
+	Asked string     `json:"asked"`
 }
 
 // given is an address this program put on an adapter, kept so that it can be taken off after a restart of the program.
@@ -109,6 +106,9 @@ type Computer struct {
 	Every time.Duration
 	// Opens a connection to the robot; the tests replace it.
 	Dial func(ctx context.Context, address string) error
+	// Asks a computer whether it is there, and which address this one would send from to it; the tests replace both.
+	Ping      func(ctx context.Context, address string) bool
+	sendsFrom func(address string) string
 
 	addresses Addresses
 	// This computer's adapters and their addresses; the tests have their own.
@@ -125,11 +125,13 @@ type Computer struct {
 	taken    []string
 	answered time.Time
 
-	hurry chan struct{}
-	mutex sync.Mutex
+	hurry   chan struct{}
+	leaving chan chan error
+	mutex   sync.Mutex
 	// What a person confirmed and the next step takes.
 	confirmed []byte
 	again     bool
+	left      bool
 	status    Status
 }
 
@@ -142,8 +144,8 @@ func New(folder, field string, addresses Addresses) (*Computer, error) {
 	// The field is on this very network: never through a proxy, and nowhere it might send us on to.
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	computer := &Computer{Every: defaultEvery, Dial: dialRobot, addresses: addresses, folder: folder, client: client,
-		hurry: make(chan struct{}, 1), adapters: net.Interfaces, prefixes: prefixes}
+	computer := &Computer{Every: defaultEvery, Dial: dialRobot, Ping: ping, sendsFrom: sendsFrom, addresses: addresses, folder: folder, client: client,
+		hurry: make(chan struct{}, 1), leaving: make(chan chan error), adapters: net.Interfaces, prefixes: prefixes}
 	data, err := os.ReadFile(computer.path())
 	if err == nil {
 		err = json.Unmarshal(data, &computer.kept)
@@ -259,13 +261,19 @@ func (computer *Computer) Run(ctx context.Context) {
 			return
 		}
 		wait := computer.Every
-		if status.State == Asking {
+		if status.State == Asking || status.Network == Open && status.Address == "" {
+			// Somebody waits, or the next address has to be tried.
 			wait = min(wait, askingEvery)
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-computer.hurry:
+		case done := <-computer.leaving:
+			err := computer.leave(ctx)
+			if done <- err; err == nil {
+				return
+			}
 		case <-time.After(wait):
 		}
 	}
@@ -274,7 +282,7 @@ func (computer *Computer) Run(ctx context.Context) {
 // step asks the field once, does what follows, and tries the robot.
 func (computer *Computer) step(ctx context.Context) Status {
 	computer.takeConfirmation()
-	status := Status{At: time.Now(), Station: computer.kept.Station,
+	status := Status{At: time.Now(), System: runtime.GOOS, Station: computer.kept.Station,
 		Id: guard.KeyId(computer.key.Public().(ed25519.PublicKey))}
 	status.Name, _ = os.Hostname()
 	last := computer.Status()
@@ -329,6 +337,7 @@ func (computer *Computer) step(ctx context.Context) Status {
 	case err == nil && status.Confirmed:
 		computer.answered = time.Now()
 		status.Network, status.Why, status.List, status.Until = answer.Network, answer.Why, answer.List, answer.Until
+		status.Asked, status.Since = answer.Asked, answer.Since
 	case err == nil && status.Replaced:
 		// Another computer has the field computer's address, as may be at home: nothing of the field's stays.
 		computer.giveBack("another field answers")
@@ -336,7 +345,7 @@ func (computer *Computer) step(ctx context.Context) Status {
 	case err == nil:
 		// Whoever has the field's address now could have answered, so nothing it says is done yet.
 		computer.giveBack("nobody here has confirmed the field's code")
-		status.Why = answer.Why
+		status.Why, status.Asked, status.Since = answer.Why, answer.Asked, answer.Since
 		return computer.note(status)
 	default:
 		// The field app may only be starting again, so whoever is at work with the robot goes on for a while.
@@ -370,7 +379,8 @@ func (computer *Computer) step(ctx context.Context) Status {
 		}
 	}
 	if status.Address != "" {
-		status.Deploy, status.Dashboard = computer.tryRobot(ctx, status.Team)
+		saw := computer.tryRobot(ctx, status.Team)
+		status.Deploy, status.Dashboard, status.Checks = saw.deploy, saw.dashboard, checks(status, saw)
 	}
 	return computer.note(status)
 }
@@ -501,30 +511,6 @@ func (computer *Computer) giveBack(why string) {
 		log.Printf("Could not keep the state: %v", err)
 	}
 }
-
-func dialRobot(ctx context.Context, address string) error {
-	connection, err := (&net.Dialer{Timeout: robotTimeout}).DialContext(ctx, "tcp4", address)
-	if err == nil {
-		connection.Close()
-	}
-	return err
-}
-
-func (computer *Computer) tryRobot(ctx context.Context, team int) (deploy, dashboard bool) {
-	try := func(port int, result *bool, done *sync.WaitGroup) {
-		defer done.Done()
-		*result = computer.Dial(ctx, net.JoinHostPort(RobotAddress(team), strconv.Itoa(port))) == nil
-	}
-	var done sync.WaitGroup
-	done.Add(2)
-	go try(deployPort, &deploy, &done)
-	go try(dashboardPort, &dashboard, &done)
-	done.Wait()
-	return deploy, dashboard
-}
-
-// RobotAddress is where a team's robot is.
-func RobotAddress(team int) string { return fmt.Sprintf("10.%d.%d.2", team/100, team%100) }
 
 // ask sends a hello, and returns the answer and the key it was signed with.
 func (computer *Computer) ask(ctx context.Context, hello Hello) (Answer, ed25519.PublicKey, error) {

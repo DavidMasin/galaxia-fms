@@ -56,7 +56,7 @@ jobs:
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/*_test.js
       - name: Check that the programs' own pages load
-        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
+        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js cmd/galaxia-field/joinpage/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
 
   race:
     name: Race detector
@@ -100,6 +100,32 @@ jobs:
           go build -o "$folder\ffmpeg.exe" ./cmd/galaxia-camera/testdata/standin
           Copy-Item "$folder\ffmpeg.exe" "$folder\galaxia-stream.exe"
           ./field-devices/camera/test_start.ps1 $folder
+
+  join-unix:
+    name: Galaxia Join on a real ${{ matrix.system }}
+    # It gives the machine addresses and puts a service on it, on a machine that is thrown away.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: Mac, machine: macos-latest}
+          - {system: Linux, machine: ubuntu-latest}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 15
+    # Until it has once passed on both, so that a machine that is new to it stops nobody's work.
+    continue-on-error: true
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Bring this computer to a robot
+        run: |
+          go vet ./join ./cmd/galaxia-join
+          go build ./cmd/galaxia-field ./cmd/galaxia-join # Before root does, so that the cache stays readable.
+          sudo env "PATH=$PATH" "HOME=$HOME" GALAXIA_JOIN_TEST=1 go test -v ./join ./cmd/galaxia-join
 
   guard-windows:
     name: The guard and Galaxia Join on Windows

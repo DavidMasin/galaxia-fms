@@ -191,6 +191,8 @@ type Controller struct {
 	stations driverStations
 	// The computers that come to work on the robot; see joining.go.
 	joins joins
+	// The name and the door of the page they start at; see joinname.go.
+	shortName shortName
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -212,6 +214,7 @@ func NewController(profile *Profile, hardware Hardware, simulated bool) *Control
 	controller.health = NewHealth(profile.healthPath(), time.Now())
 	controller.Access = newAccess(controller)
 	controller.guards.probe = guard.Probe
+	controller.shortName.port, controller.shortName.secure = 80, 443
 	if simulated {
 		// The simulated field's addresses may be somebody's real ones.
 		controller.guards.probe = func(context.Context, []string) []guard.Answer { return nil }
@@ -298,6 +301,7 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
 	go controller.watchRobotComputers(ctx)
+	go controller.runShortName(ctx)
 	if controller.Simulated {
 		go controller.simulateLaptop(ctx)
 	}

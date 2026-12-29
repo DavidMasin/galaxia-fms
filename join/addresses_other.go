@@ -1,34 +1,18 @@
-//go:build !windows
+//go:build !windows && !linux && !darwin
 
 package join
 
 import (
-	"fmt"
+	"errors"
 	"net"
 	"net/netip"
-	"os/exec"
-	"strings"
 )
 
-// LinuxAddresses is for trying the program on a played network. It does not look for another computer with the address.
-type LinuxAddresses struct{}
+type noAddresses struct{}
 
 // NewAddresses is this system's.
-func NewAddresses() Addresses { return LinuxAddresses{} }
+func NewAddresses() Addresses { return noAddresses{} }
 
-func ip(arguments ...string) error {
-	if output, err := exec.Command("ip", arguments...).CombinedOutput(); err != nil {
-		return fmt.Errorf("ip: %s (%w)", strings.TrimSpace(string(output)), err)
-	}
-	return nil
-}
-
-func (LinuxAddresses) Add(adapter net.Interface, address netip.Prefix) error {
-	return ip("address", "add", address.String(), "dev", adapter.Name)
-}
-
-func (LinuxAddresses) Lost(net.Interface, netip.Prefix) bool { return false }
-
-func (LinuxAddresses) Remove(adapter net.Interface, address netip.Prefix) error {
-	return ip("address", "del", address.String(), "dev", adapter.Name)
-}
+func (noAddresses) Add(net.Interface, netip.Prefix) error    { return errors.ErrUnsupported }
+func (noAddresses) Lost(net.Interface, netip.Prefix) bool    { return false }
+func (noAddresses) Remove(net.Interface, netip.Prefix) error { return nil }

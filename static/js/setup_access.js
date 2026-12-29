@@ -3,6 +3,7 @@
 
 $(function () {
   let view = null;      // The last answer.
+  let soughtCode = ""; // The code of one of many that wait.
   let computers = null; // Those that work on the robot, or null for somebody who may not let them in.
   const ends = {};      // Until when, as chosen for each computer that waits.
   let roles = {};       // The roles and permissions there are.
@@ -149,11 +150,14 @@ $(function () {
   // Computers that work on the robot: those that wait for a yes, and those that got one.
   const drawComputers = function () {
     $("#computersPart").toggleClass("d-none", !computers);
-    if (!computers || $("#joining").find(":focus").is("select")) {
+    if (!computers || $("#joining").find(":focus").is("select, input")) {
       return;
     }
     $("#joiningHow").text(computers.page ? "On a new computer, on the field's network, open " + computers.page +
-      ". It shows what to do." : "");
+      (computers.short ? " (or " + computers.short + ")" : "") + ". It shows what to do. " : "");
+    if (computers.page) {
+      $("#joiningHow").append($("<a>", {href: "/join/sign", target: "_blank", rel: "noopener"}).text("A sign with a code to scan"));
+    }
     const press = (text, kind, act) => make("button", "btn btn-sm " + kind, text).attr("type", "button")
       .prop("disabled", saving).on("click", act);
     $("#joining").empty().append(computers.waiting.map(function (waiting) {
@@ -184,6 +188,19 @@ $(function () {
           press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,
             wants: waiting.wants, ends: waiting.station ? "" : ends[waiting.key] ?? "week"}))) : "");
     }));
+    // Many may ask, also one computer under many names. The one in front of you is found by its own screen.
+    if (computers.more || soughtCode) {
+      const box = make("input", "form-control form-control-sm w-auto").attr({type: "text", placeholder: "ABCD-EFGH",
+        "aria-label": "The code on the computer's screen", autocomplete: "off"}).val(soughtCode);
+      const seek = (code) => { soughtCode = code; read(); };
+      $("#joining").append(make("div", "alert alert-info access-joining").append(
+        make("div", "access-joining-words").append(
+          make("strong", "", !soughtCode ? computers.more + " more wait" : computers.waiting.length ? "Found by its code" :
+            "None that waits shows this code"),
+          make("div", "small", "Type the code that is on the computer's own screen to find it.")),
+        make("div", "d-flex flex-wrap gap-2").append(box, press("Find it", "btn-secondary", () => seek(box.val().trim())),
+          soughtCode ? press("Show all", "btn-secondary", () => seek("")) : "")));
+    }
     const lists = {on: "on the robot's list", waiting: "not on the robot's list yet", off: "the robot's list is off"};
     $("#computers").empty().append(computers.computers.length ? computers.computers.map(function (computer) {
       const sureOf = "computer " + computer.key;
@@ -597,7 +614,7 @@ $(function () {
       }
       view = answer;
       // Not for everybody who may see this page, and not there in an older field app.
-      computers = await ask("GET", "/api/v1/computers").catch(() => null);
+      computers = await ask("GET", "/api/v1/computers" + (soughtCode ? "?code=" + encodeURIComponent(soughtCode) : "")).catch(() => null);
       if (number !== asked) {
         return;
       }

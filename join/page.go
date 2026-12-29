@@ -1,12 +1,14 @@
 package join
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/look"
 	"net"
 	"net/http"
 	"slices"
+	"time"
 )
 
 //go:embed ui
@@ -18,8 +20,8 @@ func UiFile(name string) []byte {
 	return data
 }
 
-// Page is the program's page, for people at this computer. It shows how things stand, and takes two answers: that the code
-// is the one the field shows, and that this computer asks once more.
+// Page is the program's page, for people at this computer. It shows how things stand, and takes three answers: that the
+// code is the one the field shows, that this computer asks once more, and that the program goes.
 func (computer *Computer) Page() http.Handler {
 	mux := http.NewServeMux()
 	file := func(name, kind string) http.HandlerFunc {
@@ -49,6 +51,15 @@ func (computer *Computer) Page() http.Handler {
 	})
 	mux.HandleFunc("POST /api/ask", func(w http.ResponseWriter, r *http.Request) {
 		computer.AskAgain()
+		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		if err := computer.Leave(ctx); err != nil {
+			writeJson(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

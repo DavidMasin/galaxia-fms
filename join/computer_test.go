@@ -104,6 +104,8 @@ func onThis(t *testing.T, folder, address string, network *pretendNetwork) *Comp
 	computer.adapters = func() ([]net.Interface, error) { return network.own, nil }
 	computer.prefixes = func(adapter net.Interface) []netip.Prefix { return slices.Clone(network.have[adapter.Name]) }
 	computer.Dial = func(context.Context, string) error { return nil }
+	computer.Ping = func(context.Context, string) bool { return false }
+	computer.sendsFrom = func(string) string { return givenIp }
 	return computer
 }
 

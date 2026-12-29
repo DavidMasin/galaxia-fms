@@ -139,6 +139,8 @@ func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip s
 
 func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
 
+func (sim *SimulatedHardware) OpenJoinFirewall(ctx context.Context) error { return nil }
+
 func (sim *SimulatedHardware) Forwarding() bool { return false }
 
 func (sim *SimulatedHardware) SetAddress(ctx context.Context, adapter string, address AddressMode) error {

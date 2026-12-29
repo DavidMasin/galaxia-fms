@@ -48,17 +48,29 @@ type serverSubscription struct {
 	period     time.Duration
 }
 
-// NewServer makes a server whose clock starts now, as a robot program's does.
+// NewServer makes a server whose clock starts now, as a robot program's did up to 2026.
 func NewServer() *Server {
-	return &Server{started: time.Now(), byName: map[string]*serverTopic{}, clients: map[*serverClient]bool{}}
+	return NewServerAt(0)
+}
+
+// NewServerAt makes a server whose clock stands at this time already. On a SystemCore it is the time since the robot was
+// turned on, and it goes on when the program starts again.
+func NewServerAt(clock time.Duration) *Server {
+	return &Server{started: time.Now().Add(-clock), byName: map[string]*serverTopic{}, clients: map[*serverClient]bool{}}
 }
 
 func (server *Server) timeUs() int64 {
 	return time.Since(server.started).Microseconds() + 1
 }
 
-// Set publishes a value; the first time, also the topic. kind is the NetworkTables type.
-func (server *Server) Set(name, kind, unit string, value any) {
+// TimeUs is the server's clock now, in microseconds.
+func (server *Server) TimeUs() int64 {
+	return server.timeUs()
+}
+
+// Set publishes a value; the first time, also the topic. kind is the NetworkTables type. It gives the time that the value
+// has now, by the server's clock in microseconds.
+func (server *Server) Set(name, kind, unit string, value any) (atUs int64) {
 	server.lock.Lock()
 	defer server.lock.Unlock()
 	topic := server.byName[name]
@@ -69,6 +81,7 @@ func (server *Server) Set(name, kind, unit string, value any) {
 	}
 	topic.value, topic.atUs = value, server.timeUs()
 	topic.revision++
+	return topic.atUs
 }
 
 // Writes lists what clients tried to publish or to set.

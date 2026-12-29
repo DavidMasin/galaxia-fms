@@ -95,6 +95,10 @@ the bad moments have in common. That is a hint of where to look and no proof. It
 
 CAN errors, loop overruns and missing joysticks are also read from what the program prints, if it publishes its `Console`.
 
+**DogLog** of 2027 publishes none of these by itself: it writes most of them into the robot's own file only. Log the ones you
+want in the check, such as `DogLog.log("SystemStats/BatteryVoltage", volts)`. A SystemCore's voltage is read without that.
+The check also says when a program publishes no values of its own at all.
+
 ## Recordings
 
 A recording starts when the robot is enabled and ends three seconds after it is disabled, so autonomous and driving after
@@ -122,8 +126,9 @@ want to keep elsewhere.
 
 ## Good to know
 
-- Values that a program does not publish cannot be shown. **DogLog** stops publishing while the robot is connected to a field
-  unless its options have `withNtPublish(true)`. **AdvantageKit** needs an `NT4Publisher`.
+- Values that a program does not publish cannot be shown. **DogLog** publishes them under `/Telemetry/`, also with a field
+  attached; [Logging with DogLog](programming.md#logging-with-doglog) has the lines. Up to 2026 it used `/Robot/`, and stopped with a
+  field unless its options had `withNtPublish(true)`. **AdvantageKit** needs an `NT4Publisher`.
 - In a qualification or playoff match the robots are left alone, so nothing is read or recorded. Practice and test matches
   are recorded.
 - One robot is read at a time.
@@ -142,13 +147,15 @@ A team's account sees only its own team's robot and recordings. The activity log
 ## For programs
 
 `/api/v1/robot` and the routes under it ([openapi.yaml](openapi.yaml)) give everything the page shows. The events
-`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved` go to
-[webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as proof
-that a robot cannot move, and never let one move a part of the field.
+`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved`
+go to [webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as
+proof that a robot cannot move, and never let one move a part of the field.
 
 ## Try it without a robot
 
     go run ./tools/pretend-robot
 
 Then enter `localhost` as the address in **Settings**. It is a program that is enabled for 20 seconds, disabled for 8, and so
-on, with an arm that is tuned a little better each time.
+on, with an arm that is tuned a little better each time. It speaks as a program with DogLog 2027 does. `-fms` attaches a
+field, `-logs FOLDER` also writes the file that the robot itself would keep, and `-year 2026` makes it speak as older
+programs did.

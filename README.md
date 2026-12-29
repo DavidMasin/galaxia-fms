@@ -35,6 +35,9 @@ For a programming team, mostly without a match:
   time the robot is enabled.
 - [docs/code-journal.md](docs/code-journal.md): which code ran when, and the whole evening on one page.
 - [docs/compare-autonomous.md](docs/compare-autonomous.md): one autonomous over the code versions, with films and values.
+- [docs/doglog.md](docs/doglog.md): each recording in DogLog Studio, its log with its films.
+- [docs/all-cameras.md](docs/all-cameras.md), [docs/log-files.md](docs/log-files.md): all cameras at once on one clock, and a robot's
+  log file beside the films of its time.
 - [docs/batteries.md](docs/batteries.md): which battery is in, how tired each is, which to take next, and labels.
 - [docs/programming.md](docs/programming.md): the field's sensors and lights for robot code, a library for it, measurements, and a
   pretend field for at home.
@@ -51,8 +54,13 @@ Field electronics are plug-and-play:
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
 
-Cameras around the field show the field live on one page, record each match and can be streamed;
-[docs/cameras.md](docs/cameras.md) says which program is for what and how to start.
+Cameras around the field show the field live on one page, record every match and every time the robot is enabled, and can be streamed;
+[docs/cameras.md](docs/cameras.md) says which program is for what and how to start. Around the films:
+- [docs/recording-light.md](docs/recording-light.md): is it recording?
+- [docs/evening-strip.md](docs/evening-strip.md), [docs/log-marks.md](docs/log-marks.md): going through an evening, and marking a moment.
+- [docs/clips.md](docs/clips.md): one film to send to somebody.
+- [docs/blur.md](docs/blur.md): what is blurred before a film leaves the computer.
+- [docs/doglog-room.md](docs/doglog-room.md): what goes to the cloud, how large, and its limit.
 
 A match starts with a countdown ("Drivers, behind the lines", 3, 2, 1, GO) that the audience display, the alliance
 station displays, field devices and lighting all count down to the same moment; robots are enabled at the end of

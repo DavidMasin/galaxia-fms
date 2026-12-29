@@ -10,9 +10,11 @@ import (
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/websocket"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -39,6 +41,11 @@ type apiComputers struct {
 }
 
 func (web *Web) addComputerRoutes(mux *routeMux) {
+	// The page for a new computer is the field app's, on the same computer. People know Galaxia's own address.
+	mux.HandleFunc("GET /join", func(w http.ResponseWriter, r *http.Request) {
+		host := (&url.URL{Host: r.Host}).Hostname()
+		http.Redirect(w, r, "http://"+net.JoinHostPort(host, strconv.Itoa(fieldctl.FieldAppPort))+"/join", http.StatusFound)
+	})
 	mux.HandleUnlocked("GET /api/v1/computers", web.apiComputersHandler)
 	mux.HandleUnlocked("POST /api/v1/computers/{key}", web.apiComputerHandler)
 }

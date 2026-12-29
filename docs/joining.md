@@ -6,6 +6,7 @@ For a programmer's laptop that comes to the field: from arriving to putting code
 ## The laptop, once
 
 1. Join the field's Wi-Fi, or plug a cable into the switch. Open **`http://10.0.100.5:8770/join`** and press **Download Galaxia Join**.
+   While Galaxia runs, `http://10.0.100.5:8080/join` leads there too.
 2. Open the file. It is not signed, so Windows may say "Windows protected your PC": **More info**, then **Run anyway**. Then **Yes**
    when Windows asks. A page opens with a code.
 3. Read the code to whoever runs the field. They press **Let it in** ([below](#letting-it-in)).
@@ -70,8 +71,8 @@ to stop that.
 | The field does not answer | Start Galaxia Field on the field computer |
 | Compare the code | Press **Yes, the same code** there, if it was |
 | This is not the field that let this computer in | The field computer was replaced, or another one answers in its place. If it was replaced: Galaxia Join in the Start menu, No, then Yes |
-| It does not answer | Switch the robot on, and look at its radio |
-| The field is putting this computer on the robot's list | Wait a minute. It waits while a match runs or the robot is off |
+| The robot cannot be reached now | Switch the robot on, and look at its radio. If it is on, wait a minute: the field may still be putting this computer on the robot's list, which it does outside a match |
+| The robot takes no code now | The robot's program answers, but not its port for code. Restart the robot |
 
 The page cannot be downloaded: `galaxia-join.exe` has to lie beside `galaxia-field.exe`. The setup program puts it there.
 

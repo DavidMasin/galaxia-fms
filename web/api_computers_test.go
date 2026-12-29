@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -166,4 +167,15 @@ func TestHowManyComputersWait(t *testing.T) {
 	assert.Equal(t, 0, waiting.now(t.Context()), "the field app is asked once for everybody who looks")
 	waiting.at = time.Now().Add(-computersCheckPeriod)
 	assert.Equal(t, 1, waiting.now(t.Context()))
+}
+
+func TestAStrangerFindsThePageForNewComputers(t *testing.T) {
+	web := setupTestWeb(t)
+	addTestUsers(t, web, false)
+	request := httptest.NewRequest("GET", "/join", nil)
+	request.Host = "10.0.100.5:8080"
+	recorder := httptest.NewRecorder()
+	web.newHandler().ServeHTTP(recorder, request)
+	assert.Equal(t, http.StatusFound, recorder.Code)
+	assert.Equal(t, "http://10.0.100.5:8770/join", recorder.Header().Get("Location"))
 }

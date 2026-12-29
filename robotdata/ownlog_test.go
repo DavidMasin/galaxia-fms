@@ -114,10 +114,11 @@ func TestOwnLogIsFetchedOnceTheRobotIsDisabled(t *testing.T) {
 	_, used := recorder.Recordings(Query{Limit: 1})
 	assert.Greater(t, used, own.Bytes)
 
+	// The recording is ready a moment before the whole round is over, which takes away what was wrong before it.
+	eventually(t, func() bool { return recorder.OwnLogStatus().Problem == "" }, "forgets the problem")
 	status := recorder.OwnLogStatus()
 	assert.Equal(t, "systemcore", status.SignedInAs)
 	assert.Len(t, status.Files, 1)
-	assert.Empty(t, status.Problem)
 
 	// Another controller at the same address gets no login until somebody asks for it.
 	server.Close()
@@ -159,10 +160,10 @@ func TestOwnLogTransferBreaksOffWhenTheRobotIsEnabled(t *testing.T) {
 	}
 	t.Logf("The last bytes went out %v after the robot was enabled", at.Sub(enabled))
 	assert.Less(t, at.Sub(enabled), 400*time.Millisecond)
-	recording, err := recorder.Recording(started.Id)
-	require.NoError(t, err)
-	assert.Equal(t, OwnWaiting, recording.OwnLog.State)
-	assert.Equal(t, "the robot is enabled", recorder.OwnLogStatus().Problem)
+	eventually(t, func() bool {
+		recording, err := recorder.Recording(started.Id)
+		return err == nil && recording.OwnLog.State == OwnWaiting && recorder.OwnLogStatus().Problem == "the robot is enabled"
+	}, "waits and says why")
 }
 
 func TestOwnLogRests(t *testing.T) {

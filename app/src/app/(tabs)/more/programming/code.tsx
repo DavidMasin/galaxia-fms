@@ -85,8 +85,8 @@ function Entry({ entry, open, onOpen, reload }: { entry: CodeEntry; open: boolea
       />
       {open && (
         <Panel style={{ borderWidth: 0 }}>
-          {entry.branch ? <Txt variant="small">{short(entry.branch, 80)}</Txt> : null}
-          {entry.computer ? <Txt variant="small" tone="muted">{r.code.builtOn(short(entry.computer))}</Txt> : null}
+          {entry.branch || entry.message ? <Txt variant="small">{[short(entry.branch ?? '', 80), short(entry.message ?? '', 120)].filter(Boolean).join(': ')}</Txt> : null}
+          {entry.builtOn || entry.builtBy ? <Txt variant="small" tone="muted">{r.code.built(short(entry.builtBy ?? ''), short(entry.builtOn ?? ''))}</Txt> : null}
           {(entry.computers?.length ?? 0) > 0 && <Txt variant="small" tone="muted">{r.code.letIn(entry.computers!.map((name) => short(name)).join(', '))}</Txt>}
           {entry.batteryLow != null && entry.batteryLow > 0 && <Txt variant="small" tone="muted">{sentence(r.code.lowest(entry.batteryLow.toFixed(1)))}</Txt>}
           <Field label={r.code.note} value={note ?? entry.note ?? ''} onChangeText={setNote} multiline maxLength={500} testID="code.note" />

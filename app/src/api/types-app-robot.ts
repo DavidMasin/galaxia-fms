@@ -42,8 +42,9 @@ export interface BenchMeasurements { trying?: string; measurements?: Measurement
 // GET /api/v1/robot/code and /api/v1/robot/code/journal
 export interface CodeEntry {
   id: string; at: string; kind?: string; words: string; project?: string; version?: string; branch?: string; changed?: boolean; built?: string;
-  // Where it was built, as the code itself says; and the computers that were let in and there. Neither says who put it on.
-  computer?: string; computers?: string[] | null; starts?: string[] | null; note?: string; by?: string;
+  // Where and by whom it was built, as the code itself says; and the computers that were let in and there. Neither says
+  // who put it on.
+  message?: string; builtOn?: string; builtBy?: string; computers?: string[] | null; starts?: string[] | null; note?: string; by?: string;
   recordings?: { id: string; started: string; seconds: number; title?: string; result?: string; driver?: string }[] | null;
   secondsDriven?: number; batteryLow?: number | null;
 }

@@ -60,7 +60,7 @@ export const r = {
     dirty: '+ changes',
     since: (when: string) => `since ${when}`,
     started: (times: number) => (times === 1 ? 'started once' : `started ${times} times`),
-    builtOn: (computer: string) => `Built on ${computer}, says the code itself.`,
+    built: (who: string, computer: string) => `Built${who ? ` by ${who}` : ''}${computer ? ` on ${computer}` : ''}, says the code itself.`,
     letIn: (names: string) => `Let in then: ${names}`,
     driven: (long: string) => `driven for ${long}`,
     lowest: (volts: string) => `lowest battery ${volts} V`,

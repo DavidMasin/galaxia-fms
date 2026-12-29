@@ -1,20 +1,23 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { loadAccess } from '@/lib/access';
 import { useProgrammingTab } from '@/lib/extra-tab';
 import { withoutEvent } from '@/lib/field-use';
 import type { Permission } from '@/lib/permissions';
+import { useNotices } from '@/lib/use-notices';
 import { webPages } from '@/lib/web-pages';
 import { useFieldUse } from '@/store/field-use';
 import { useClient, useMay, useSession } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
+import { alertWords } from '@/strings/alerts';
 
 // The FMS's own pages for what is set up once and seldom changed. They open signed in, in the app.
 
 export default function MoreScreen() {
   const { field, account, open, permissions } = useSession();
+  const notices = useNotices();
   const aside = withoutEvent(useFieldUse());
   const mayDevices = useMay('devices');
   const mayAccounts = useMay('accounts');
@@ -41,6 +44,13 @@ export default function MoreScreen() {
           />
         )}
         <Row title={t.more.fields} detail={`${field?.name ?? ''}, ${field?.host ?? ''}`} icon="field" testID="more.fields" onPress={() => router.push('/fields')} />
+        {/* Not with an older Galaxia, which keeps none. */}
+        {notices.field !== undefined && (
+          <Row
+            title={alertWords.title} value={notices.count > 0 ? alertWords.isNew(notices.count) : ''} valueTone="warn" icon="bell"
+            testID="more.notices" onPress={() => router.push('/more/notices' as Href)}
+          />
+        )}
       </List>
       <Section title={t.more.field}>
         <List>

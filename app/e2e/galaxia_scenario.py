@@ -922,10 +922,12 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
 
 import app_practice_scenarios  # noqa: E402  They use the names above.
 import more_scenarios  # noqa: E402
+import alerts_scenarios  # noqa: E402
 import practice_scenarios  # noqa: E402
 import programming_scenarios  # noqa: E402
 import app_robot_scenarios  # noqa: E402
 
 SCENARIOS += more_scenarios.SCENARIOS + practice_scenarios.SCENARIOS + programming_scenarios.SCENARIOS + app_robot_scenarios.SCENARIOS
 SCENARIOS += app_practice_scenarios.SCENARIOS
+SCENARIOS += alerts_scenarios.SCENARIOS
 SCENARIOS += [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

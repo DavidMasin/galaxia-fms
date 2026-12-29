@@ -1005,3 +1005,114 @@ input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.btn-chec
     padding-right: 3px;
   }
 }
+
+/* The bell with the notices of the evening, and the one that has just come. None of it may look like a stop. */
+.notice-bell {
+  margin-left: auto;
+}
+.notice-bell > .nav-link {
+  position: relative;
+  justify-content: center;
+  min-width: 44px;
+  color: var(--gx-muted);
+  font-size: 1.2rem;
+}
+.notice-count {
+  position: absolute;
+  top: 10px;
+  right: 2px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: var(--gx-amber);
+  color: var(--gx-ink);
+  font-size: 0.75rem;
+  font-weight: var(--gx-w-title);
+  line-height: 18px;
+}
+.topbar .notice-bell .dropdown-menu {
+  position: absolute;
+  right: 0;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--gx-line);
+  background-color: var(--gx-panel);
+  box-shadow: var(--gx-shadow);
+}
+@media (max-width: 991.98px) {
+  .notice-bell {
+    position: static;
+  }
+  .topbar .notice-bell .dropdown-menu {
+    top: 100%;
+    right: 16px;
+  }
+}
+.notice {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--gx-radius-s);
+  color: var(--gx-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.notice[role="button"] {
+  cursor: pointer;
+}
+a.notice:hover, a.notice:focus-visible {
+  background-color: var(--gx-panel-2);
+  color: var(--gx-text);
+}
+.notice .bi {
+  color: var(--gx-muted);
+}
+.notice-warning .bi, .notice-problem .bi {
+  color: var(--gx-amber);
+}
+.notice-over .notice-title, .notice-over .bi {
+  color: var(--gx-muted);
+}
+.notice > div {
+  min-width: 0;
+}
+.notice-title {
+  font-weight: var(--gx-w-strong);
+}
+.notice-new .notice-title::after {
+  content: "New";
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--gx-radius-s);
+  background-color: var(--gx-brand-soft);
+  color: var(--gx-brand-text);
+  font-size: 0.75rem;
+}
+.notice-text, .notice-when {
+  color: var(--gx-muted);
+  font-size: 0.8125rem;
+}
+/* In a corner at the bottom, where it moves nothing, and out of the way of the page's buttons as soon as it is closed. */
+.notice-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1040;
+  display: flex;
+  align-items: flex-start;
+  width: min(380px, calc(100vw - 32px));
+  padding: 4px;
+  border: 1px solid var(--gx-line-2);
+  border-radius: var(--gx-radius);
+  background-color: var(--gx-panel);
+  box-shadow: var(--gx-shadow);
+}
+.notice-toast .notice {
+  flex: 1;
+  min-width: 0;
+}
+.notice-toast .btn-close {
+  padding: 14px;
+}

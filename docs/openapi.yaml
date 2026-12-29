@@ -4088,6 +4088,55 @@ paths:
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+  /api/v1/notices:
+    get:
+      summary: What somebody at the field should know now
+      description: >
+        The notices of the evening that whoever asks may see, newest first. A notice is told once and stays until it is over.
+        It changes nothing at the field and does not say that a robot is stopped. Nothing of it is sent outside the field.
+      responses:
+        "200":
+          description: The notices
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Notices"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/seen:
+    post:
+      summary: Remember that an account has looked at the notices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: integer, description: The newest notice that was looked at}
+      responses:
+        "200":
+          description: The newest one this account has looked at now; 0 without an account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seen]
+                properties:
+                  seen: {type: integer}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/notices/ws:
+    get:
+      summary: The notices as they come
+      description: >
+        A websocket. The message `notices` has the newest 50 in the shape of `GET /api/v1/notices`, at once and after each
+        change. The phone gets the same message on `/api/v1/app/live`.
+      responses:
+        "101": {description: The websocket is open}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5577,3 +5626,24 @@ components:
         low: {type: [number, "null"]}
         load: {type: [number, "null"], description: It was at or below this for a twentieth of the time}
         milliOhm: {type: [number, "null"]}
+    Notices:
+      type: object
+      required: [now, seen, notices]
+      properties:
+        now: {type: string, format: date-time}
+        seen: {type: integer, description: "The newest one this account has looked at, on any screen; 0 without an account"}
+        notices: {type: array, items: {$ref: "#/components/schemas/Notice"}}
+    Notice:
+      type: object
+      required: [id, key, kind, level, title, text, page, at, overAt, count]
+      properties:
+        id: {type: integer, description: Grows with each one that is told}
+        key: {type: string, description: "What it is about, such as robot.battery"}
+        kind: {type: string, description: "computer, robot, battery, code, device, access, disk or field_app; more may come"}
+        level: {type: string, enum: [info, warning, problem]}
+        title: {type: string}
+        text: {type: string}
+        page: {type: string, description: "The FMS's page to look at, or empty"}
+        at: {type: string, format: date-time}
+        overAt: {type: [string, "null"], format: date-time, description: Null while it is still so}
+        count: {type: integer, description: How often it came back within a short time}

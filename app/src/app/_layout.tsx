@@ -7,6 +7,7 @@ import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { guardedScreen } from '@/components/screen-guard';
 import { StopBar, StopSheet } from '@/components/stop';
+import '@/lib/notices-phone'; // The phone may start the app only to look for notices.
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { SessionProvider, useSession } from '@/store/session';
 import { StopProvider } from '@/store/stop';

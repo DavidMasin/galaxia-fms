@@ -1,5 +1,7 @@
 // The shapes of what the field's computer sends. Those of the FMS's own messages keep the names Go gives them.
 
+import type { FieldNotices } from './types-alerts';
+
 export interface Alliance { id: string; name: string; short: string; color: string }
 export interface Phase { id: string; name: string; duration: number; robots: string; start: number }
 export interface GameOption { id: string; name: string }
@@ -221,6 +223,7 @@ export interface LiveMessages {
   // Only to accounts that may let computers in, and that may read the robot.
   computers: { waiting: number };
   robot: Omit<RobotNow, 'console' | 'limits'>;
+  notices: FieldNotices;
 }
 
 // Version 1 API.

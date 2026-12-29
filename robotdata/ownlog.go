@@ -306,6 +306,9 @@ func (recorder *Recorder) waitingForOwn() []Recording {
 	return list
 }
 
+var errOwnLoginWaits = errors.New("your own login is not sent by itself to a robot that was never looked at: " +
+	"press \"Save this and look at the robot\" in the settings")
+
 // dialRobot signs in to the robot that is connected now. trust accepts its key even if another was accepted before.
 func (recorder *Recorder) dialRobot(ctx context.Context, trust bool) (*robotlog.Robot, error) {
 	recorder.mutex.Lock()
@@ -325,6 +328,11 @@ func (recorder *Recorder) dialRobot(ctx context.Context, trust bool) (*robotlog.
 	}
 	logins := robotlog.UsualLogins()
 	if settings.User != "" {
+		if !trust && len(keys) == 0 {
+			// The logins that robots come with are printed in WPILib's manual. One of the team's own goes to nobody before a
+			// person said that this is the robot.
+			return nil, errOwnLoginWaits
+		}
 		logins = []robotlog.Login{{User: settings.User, Password: recorder.password()}}
 	}
 	seen := ""
@@ -702,6 +710,8 @@ func (recorder *Recorder) ChangeOwnLogs(change OwnLogChange) error {
 			err = nil
 		}
 	case change.Password != nil:
+		// A key may have been accepted by itself, with a login that robots come with. That is not enough for this one.
+		settings.Keys = map[string][]string{}
 		err = secrets.Write(path, []byte(*change.Password))
 	}
 	if err != nil {

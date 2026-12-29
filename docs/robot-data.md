@@ -139,8 +139,9 @@ recording gets **Download the robot's own log**.
 - **It goes slowly**, at most half a megabyte a second and 300 MB at a time, one file after the other. A log that was not to be had
   within three days is given up.
 - **The login.** Without one of yours it tries those that every robot comes with: `systemcore` with the password `systemcore`, and
-  `lvuser` without a password on a roboRIO. If you changed it, enter yours. The password is kept on the FMS's computer in the
-  user's private Galaxia folder, and is in no page, log or backup.
+  `lvuser` without a password on a roboRIO. If you changed it, enter yours. It is sent only after somebody pressed
+  **Save this and look at the robot** while the robot was there. The password is kept on the FMS's computer in the user's
+  private Galaxia folder, and is in no page, log or backup.
 - **Another computer at the robot's address** gets no login: Galaxia remembers the robot's key from the first time. After you
   put a new image on the robot, press **Save this and look at the robot** once.
 - Only files that end in `.wpilog` are read, not `.wpilogxz`. Logs written by AdvantageKit were not tried.

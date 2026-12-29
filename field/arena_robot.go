@@ -36,6 +36,7 @@ func (arena *Arena) robotMessage() robotdata.Status {
 // its robot does is no business of the field. Test and practice matches are not such.
 func (arena *Arena) letRobotRest() {
 	scheduled := arena.CurrentMatch.Type == model.Qualification || arena.CurrentMatch.Type == model.Playoff
+	arena.Robot.SetScheduled(scheduled)
 	arena.Robot.SetResting(scheduled && (arena.MatchState == Countdown || arena.MatchState == InMatch))
 }
 

@@ -4498,3 +4498,15 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: The robot's own logs
+
+Part `robot-log` of the round "robot logs with video". The FMS can fetch the `.wpilog` that DogLog or WPILib writes on the robot
+and cut out each recording (`robotlog/`, `robotdata/ownlog.go`), so that a run in DogLog has everything the program logged.
+
+**Decided:** off until somebody turns it on; the logins that robots come with are tried, and a robot's key is remembered so that
+another computer at its address gets none. Studio's own upload from the robot is not used: it sends whole files, one for each
+start of the program, and puts the storage's credentials on the robot.
+**Checked** against the file server of the SystemCore image (OS 2027.0.0-beta17) in an emulator, with a real DogLog file of 2025, and
+the whole program with a pretend robot, its pages in a browser at two widths. **Not checked:** a real robot and its radio, a USB
+stick, a roboRIO, a file that a 2027 program wrote.

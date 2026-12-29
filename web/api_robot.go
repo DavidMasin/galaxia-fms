@@ -69,6 +69,7 @@ func (web *Web) addRobotRoutes(mux *routeMux) {
 		web.handleRobot(mux, route.pattern, route.handler, route.manage)
 	}
 	web.addRobotCheckRoutes(mux)
+	web.addRobotOwnLogRoutes(mux)
 }
 
 func (web *Web) handleRobot(mux *routeMux, pattern string, handler robotHandler, manage bool) {

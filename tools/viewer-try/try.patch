@@ -1,0 +1,101 @@
+diff --git a/camera/recorder_test.go b/camera/recorder_test.go
+index 292a8cbc..e9931f93 100644
+--- a/camera/recorder_test.go
++++ b/camera/recorder_test.go
+@@ -630,6 +630,40 @@ func (fms *pretendFms) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ // The live stream program has no token of its own. The server's time limits are for short answers, not for this one.
++// whileWritten does something at the first part of an answer, when the file it comes from is open.
++type whileWritten struct {
++	*httptest.ResponseRecorder
++	once sync.Once
++	do   func()
++}
++
++func (writer *whileWritten) Write(data []byte) (int, error) {
++	writer.once.Do(writer.do)
++	return writer.ResponseRecorder.Write(data)
++}
++
++// Windows is where this could fail: it deletes no file that is open in the ordinary way.
++func TestAFilmIsDeletedWhileAPageReadsIt(t *testing.T) {
++	folder := t.TempDir()
++	recorder, clock := newTestRecorder(t, folder, 0)
++	camera := plugIn(t, recorder, clock, "pi")
++	camera.send(20)
++	recording, err := recorder.StartByHand("Driver practice")
++	require.NoError(t, err)
++	camera.send(20)
++	require.NoError(t, recorder.StopByHand())
++	recorder.finishing.Wait()
++	film := recorder.List().Recordings[0].Cameras[0].File
++	r := httptest.NewRequest("GET", film, nil)
++	var deleted error
++	answer := &whileWritten{ResponseRecorder: httptest.NewRecorder(), do: func() { deleted = recorder.Delete(recording.Id) }}
++	recorder.ServeHTTP(answer, r)
++	require.NoError(t, deleted)
++	assert.Equal(t, 200, answer.Code)
++	assert.NotZero(t, answer.Body.Len(), "who watches it sees it to its end")
++	assert.NoDirExists(t, filepath.Join(folder, recording.Id))
++}
++
+ func TestEventsArePassedOnWithTheToken(t *testing.T) {
+ 	more := make(chan string)
+ 	fms := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+diff --git a/camera/recordings.go b/camera/recordings.go
+index edaf662e..d15cbf23 100644
+--- a/camera/recordings.go
++++ b/camera/recordings.go
+@@ -9,7 +9,6 @@ import (
+ 	"net"
+ 	"net/http"
+ 	"os"
+-	"path/filepath"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+@@ -120,7 +119,14 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 	w.Header().Set("Content-Type", kind)
+ 	inPieces(r)
+-	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
++	// Windows deletes no file that somebody has open, as a page does that shows the film. One opened through a root may be.
++	root, err := os.OpenRoot(recorder.folder)
++	if err != nil {
++		http.NotFound(w, r)
++		return
++	}
++	defer root.Close()
++	http.ServeFileFS(patientWriter{w, http.NewResponseController(w)}, r, root.FS(), id+"/"+file)
+ }
+ 
+ // videoPiece is some 2 seconds of film. With 2 MB something still had to wait now and then, with 8 MB for 10 seconds.
+diff --git a/doglog/storage/upload.go b/doglog/storage/upload.go
+index 2199465b..817c9fe8 100644
+--- a/doglog/storage/upload.go
++++ b/doglog/storage/upload.go
+@@ -244,7 +244,7 @@ func (store *store) Put(
+ 	}
+ 	defer unlock()
+ 	state := store.loadState(path)
+-	from, err := os.Open(file)
++	from, err := openShared(file)
+ 	if err != nil {
+ 		if state != nil && errors.Is(err, os.ErrNotExist) {
+ 			err = store.endAfter(ctx, state, err)
+@@ -816,3 +816,14 @@ func Check(ctx context.Context, store Store, folder string) error {
+ 	_, err = store.Key(ctx)
+ 	return err
+ }
++
++// openShared opens a file to read, and lets others delete it meanwhile. After os.Open Windows would refuse a person's
++// Delete for as long as the upload takes.
++func openShared(file string) (*os.File, error) {
++	root, err := os.OpenRoot(filepath.Dir(file))
++	if err != nil {
++		return nil, err
++	}
++	defer root.Close()
++	return root.Open(filepath.Base(file))
++}

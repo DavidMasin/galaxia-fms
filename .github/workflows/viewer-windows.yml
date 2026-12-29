@@ -1,6 +1,8 @@
 name: Recordings viewer on Windows
 
 # Whether the films of the cameras and their viewer work on Windows as they do on the Linux computers they are written on:
+  push: # Only for one try of a patch.
+    branches: [claude/project-thread-6x7ky2]
 # in the window that people see them in, with other letters in the folders' names, and Windows' own file dialog. See
 # tools/viewer-try/README.md. What depends on this computer's speed is reported and never fails.
 on:
@@ -32,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [recording, viewer]
+        part: [recording]
     defaults:
       run:
         shell: pwsh
@@ -42,7 +44,7 @@ jobs:
       - name: Check out the programs to try
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: claude/project-thread-bdmf6o
           path: tried
       - name: Install Go
         uses: actions/setup-go@v7
@@ -53,6 +55,10 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
           $programs = "$env:RUNNER_TEMP\programs"
           Push-Location tried
+          git config core.autocrlf
+          git apply --ignore-whitespace ../tools/viewer-try/try.patch
+          if ($LASTEXITCODE) { exit 1 }
+          go test ./camera -run 'TestAFilmIsDeleted' -v; $global:LASTEXITCODE = 0
           go build -o "$programs\" . ./cmd/galaxia-camera ./cmd/galaxia-ds
           if ($LASTEXITCODE) { exit 1 }
           # Sending to DogLog is tried where the version has the stand-ins for its Cloud and bucket.
@@ -72,7 +78,9 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\ffmpeg\*\bin\ff*e*.exe" $programs
       - name: Try them
         env:
-          ENABLES: ${{ inputs.enables || '12' }}
+          ENABLES: '3'
+          ONLY: 'enables|Deleting|Sending'
+          ONLY_REPORT: '1'
         run: |
           npm install --no-save --no-package-lock --prefix tools/viewer-try playwright-core@1.56
           node tools/viewer-try/try.mjs ${{ matrix.part }} "$env:RUNNER_TEMP\programs" tried "$env:RUNNER_TEMP\results"

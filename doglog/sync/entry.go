@@ -72,6 +72,8 @@ type Entry struct {
 	// Out is what is to be taken out of the storage and Cloud.
 	Out    string `json:"out"`
 	OutWhy string `json:"out_why"` // For people.
+	// Deleting: a person is deleting it on this computer. When it is gone then, that was them, even if nobody could say so.
+	Deleting bool `json:"deleting,omitempty"`
 	// NoFilms: they were taken out, or there was no room for them, and nobody has asked for them since.
 	NoFilms bool      `json:"no_films"`
 	Started time.Time `json:"started"`

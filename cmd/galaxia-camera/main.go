@@ -171,6 +171,11 @@ func receive(ctx context.Context, arguments []string) error {
 		if err != nil {
 			return err
 		}
+	}
+	if err := camera.StartDogLog(ctx, receiver.Recorder, receiver.Fms); err != nil {
+		log.Printf("No recording goes to DogLog: %v", err) // The recordings go on all the same.
+	}
+	if receiver.Fms != nil {
 		go receiver.Fms.Run(ctx)
 		go camera.NewEnableFollower(receiver.Fms, receiver.Recorder).Run(ctx)
 		go camera.NewMissedEnables(receiver.Fms, receiver.Recorder).Run(ctx)
@@ -181,9 +186,6 @@ func receive(ctx context.Context, arguments []string) error {
 			}
 			go receiver.Practice.Run(ctx)
 		}
-	}
-	if err := camera.StartDogLog(ctx, receiver.Recorder, receiver.Fms); err != nil {
-		log.Printf("No recording goes to DogLog: %v", err) // The recordings go on all the same.
 	}
 	blurred := make(chan struct{})
 	go func() {

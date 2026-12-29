@@ -38,7 +38,7 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, repair.Path) {
-		recorder.Repair.ServeHTTP(w, r)
+		recorder.Repair.Load().ServeHTTP(w, r)
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/recordings/")
@@ -120,8 +120,8 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
 }
 
-// filmPiece is some 2 seconds of film. With 2 MB something still had to wait now and then, with 8 MB for 10 seconds.
-const filmPiece = 1 << 20
+// videoPiece is some 2 seconds of film. With 2 MB something still had to wait now and then, with 8 MB for 10 seconds.
+const videoPiece = 1 << 20
 
 // inPieces makes a page's player get a film piece by piece. It asks for all that is left, takes a part, and leaves the
 // rest waiting in the connection until it is played. A browser has six connections to one address, so with six films
@@ -132,7 +132,7 @@ func inPieces(r *http.Request) {
 	from, isBytes := strings.CutPrefix(from, "bytes=")
 	if start, err := strconv.ParseInt(from, 10, 63); open && isBytes && err == nil && start >= 0 &&
 		r.Header.Get("Sec-Fetch-Dest") == "video" {
-		r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+filmPiece-1))
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+videoPiece-1))
 	}
 }
 
@@ -184,8 +184,11 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 	case what == "blur":
 		err = recorder.BlurAgain(id)
 	case what == "delete":
+		recorder.dogLog.deleting(id, true) // Before, as this program can end in the middle of it.
 		if err = recorder.Delete(id); err == nil {
 			recorder.dogLog.deleted(id)
+		} else {
+			recorder.dogLog.deleting(id, false)
 		}
 	case what == "doglog":
 		err = recorder.dogLog.send(id)

@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -206,7 +207,7 @@ type session struct {
 type Recorder struct {
 	folder string
 	// Repair keeps the recordings, the team's storage and DogLog in step; nil while DogLog is not connected.
-	Repair    *repair.Service
+	Repair    atomic.Pointer[repair.Service]
 	keepBytes int64 // Older matches are deleted to stay under this; 0 keeps all.
 	choices   Choices
 	// askValue gets one more of the robot's values from the FMS; nil without one.

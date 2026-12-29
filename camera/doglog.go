@@ -56,6 +56,7 @@ func StartDogLog(ctx context.Context, recorder *Recorder, follower *FmsFollower)
 	if err != nil {
 		return err
 	}
+	sender.parts.connect(ctx, sender)
 	go sender.queue.Run(ctx)
 	return nil
 }
@@ -177,6 +178,16 @@ func (sender *DogLog) send(id string) error {
 	return err
 }
 
+// deleting is before a person's Delete is done, and after it did not work.
+func (sender *DogLog) deleting(id string, begins bool) {
+	if sender == nil {
+		return
+	}
+	if err := sender.queue.Deleting(id, begins); err != nil {
+		log.Printf("DogLog: %v", err)
+	}
+}
+
 // deleted is for a recording that a person has deleted on this computer.
 func (sender *DogLog) deleted(id string) {
 	if sender == nil {
@@ -185,4 +196,5 @@ func (sender *DogLog) deleted(id string) {
 	if err := sender.queue.Deleted(id); err != nil {
 		log.Printf("A deleted recording stays in DogLog: %v", err)
 	}
+	sender.parts.forget(id)
 }

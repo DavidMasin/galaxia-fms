@@ -134,10 +134,10 @@ func (world *world) plan(_ context.Context, id string, asked bool) (Plan, error)
 	for _, film := range one.films {
 		local := Local{Name: film, Kind: KindVideo, Path: world.film(id, film), Version: one.version}
 		if one.smaller {
-			local.Path, local.Make = "", func(context.Context) (string, error) {
+			local.Path, local.Make = "", func(context.Context) (string, string, error) {
 				world.made++
 				path := world.film(id, film) + ".small"
-				return path, os.WriteFile(path, []byte("small"), 0o644)
+				return path, one.version, os.WriteFile(path, []byte("small"), 0o644)
 			}
 		}
 		plan.Films = append(plan.Films, local)
@@ -744,6 +744,52 @@ func TestDeletedHere(t *testing.T) {
 	world.later(laterMost)
 	assert.NotContains(t, world.storage, "galaxia/half/pi")
 	assert.Len(t, world.queue.Entries(), 1)
+}
+
+// The budget asks for the oldest recordings, and a person can have deleted just those.
+func TestNothingTakesBackAPersonsDelete(t *testing.T) {
+	world := newWorld(t)
+	world.record("old", "pi")
+	world.settle()
+	require.NoError(t, world.queue.Deleted("old"))
+	world.recordings = nil
+	require.NoError(t, world.queue.TakeOut("old", "To make room"))
+	world.queue.gone("old") // It was missed before the Delete was told.
+	world.settle()
+	assert.Empty(t, world.storage)
+	assert.Empty(t, world.files)
+	assert.Empty(t, world.queue.Entries())
+
+	// The program ends after the recording was deleted and before anybody could say so.
+	world.record("cut off", "pi")
+	world.record("not yet", "pi")
+	world.settle()
+	require.NoError(t, world.queue.Deleting("cut off", true))
+	require.NoError(t, world.queue.Deleting("not yet", true))
+	require.NoError(t, world.queue.Deleting("never sent", true))
+	world.recordings = world.recordings[1:]
+	world.start()
+	world.settle()
+	assert.Equal(t, []string{"galaxia/not yet/field", "galaxia/not yet/pi"}, world.paths())
+	world.recordings = nil // The other one was not deleted then, but later to make room.
+	world.settle()
+	assert.Len(t, world.files, 2)
+}
+
+func TestAFilmThatIsGoneDoesNotHoldBackTheOthers(t *testing.T) {
+	world := newWorld(t)
+	world.record("one", "a", "b", "c")
+	world.fail = func(what string) error {
+		if what == "put" && len(world.puts) == 2 {
+			world.fail = nil
+			return fmt.Errorf("film b: %w", os.ErrNotExist)
+		}
+		return nil
+	}
+	world.settle()
+	assert.Equal(t, []string{"galaxia/one/a", "galaxia/one/c", "galaxia/one/field"}, world.paths())
+	assert.Equal(t, StateRegistered, world.shown["one"].State)
+	assert.Contains(t, world.shown["one"].Problem, "A film is not on this computer any more")
 }
 
 func TestAnotherStorage(t *testing.T) {

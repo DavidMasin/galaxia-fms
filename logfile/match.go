@@ -164,14 +164,18 @@ func (found *Log) vote(pairs []pair) (off float64, sure Sure) {
 	case bestCount == 0:
 		return 0, NoFilm
 	// By chance some lengths agree when there are many films, but not many at the same time.
-	case near(off) && (bestCount >= 2 || math.Abs(off) <= clockAlone), bestCount >= 4:
+	case near(off) && (bestCount >= 2 || math.Abs(off) <= clockAlone):
 		return off, Yes
-	case near(off), bestCount == 3:
+	case near(off):
 		return off, Likely
-	case candidates == 1:
-		return off, Guess
+	case candidates > 1: // Two times fit as well as each other.
+		return 0, NoFilm
+	case bestCount >= 4:
+		return off, Yes
+	case bestCount == 3:
+		return off, Likely
 	}
-	return 0, NoFilm
+	return off, Guess
 }
 
 // Refine makes a place better with what the robot itself said while the film was made.

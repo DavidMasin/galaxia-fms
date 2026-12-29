@@ -4508,7 +4508,8 @@ program uses it yet; the queue that does comes with its own pull request.
 **Decided:** no new dependency, requests are signed by about 80 lines of our own, tested with Amazon's example and by a
 server that is not ours. Parts of 8 MB, one after another. What is unfinished is written down on the PC before the
 storage is asked for anything, so a power cut leaves no parts that nobody knows of. A file of Galaxia carries a mark in
-the bucket itself, which stays when the PC is installed anew; without the mark nothing is replaced or deleted. A checksum
+the bucket itself, which stays when the PC is installed anew; without the mark nothing is replaced or deleted, but for the
+picture that Studio makes of a film, which goes with our film. A checksum
 that is not made Amazon's way is not trusted: the file is read back then.
 
 **Tried** with a pretended bucket, and by hand with the S3 server versitygw: 200 MB, killed in the middle, went on where it

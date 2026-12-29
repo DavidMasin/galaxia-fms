@@ -766,3 +766,47 @@ func TestOverHTTP2(t *testing.T) {
 	assert.True(t, bytes.Equal(data, bucket.Get("team/"+film).Data))
 	assert.Positive(t, second.Load())
 }
+
+func TestPictureGoesWithItsFilm(t *testing.T) {
+	eachKind(t, func(t *testing.T, config Config, foreign func(path, text string)) {
+		store := open(t, config)
+		file, _ := writeFile(t, 3*int(partSize))
+		there := func() string {
+			all, err := store.List(background, "")
+			require.Nil(t, err)
+			paths := []string{}
+			for _, info := range all {
+				paths = append(paths, info.Path)
+			}
+			return strings.Join(paths, " ")
+		}
+		for _, path := range []string{"g/a.mp4", "g/log.wpilog"} {
+			_, err := store.Put(background, path, file, nil)
+			require.Nil(t, err)
+		}
+		for _, path := range []string{"g/a.mp4.jpg", "g/a.jpg", "g/a.mp4.jpg.jpg", "g/log.wpilog.jpg", "g/theirs.mp4",
+			"g/theirs.mp4.jpg", "g/gone.mp4.jpg"} {
+			foreign(path, "theirs")
+		}
+		const others = "g/a.jpg g/a.mp4.jpg.jpg g/gone.mp4.jpg"
+		// The same film again, and films that are not ours or not there, touch no picture.
+		_, err := store.Put(background, "g/a.mp4", file, nil)
+		assert.Nil(t, err)
+		assert.ErrorIs(t, store.Remove(background, "g/theirs.mp4"), ErrNotOurs)
+		assert.ErrorIs(t, store.Remove(background, "g/a.mp4.jpg"), ErrNotOurs)
+		assert.Nil(t, store.Remove(background, "g/gone.mp4"))
+		assert.Contains(t, there(), "g/a.mp4.jpg ")
+		assert.Nil(t, store.Remove(background, "g/log.wpilog"))
+		assert.Contains(t, there(), "g/log.wpilog.jpg")
+
+		// Another film in its place, and then none.
+		require.Nil(t, os.WriteFile(file, []byte("smaller"), 0o644))
+		_, err = store.Put(background, "g/a.mp4", file, nil)
+		assert.Nil(t, err)
+		assert.Equal(t, strings.Replace(others, " g/a.mp4.jpg.jpg", " g/a.mp4 g/a.mp4.jpg.jpg", 1)+
+			" g/log.wpilog.jpg g/theirs.mp4 g/theirs.mp4.jpg", there())
+		foreign("g/a.mp4.jpg", "theirs")
+		assert.Nil(t, store.Remove(background, "g/a.mp4"))
+		assert.Equal(t, others+" g/log.wpilog.jpg g/theirs.mp4 g/theirs.mp4.jpg", there())
+	})
+}

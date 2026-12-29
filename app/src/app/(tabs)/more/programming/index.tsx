@@ -7,7 +7,7 @@ import { checkMark, codeName, loadTools } from '@/lib/robot-tools';
 import { loadBench } from '@/lib/bench';
 import { loadComputers, loadRobot } from '@/lib/programming';
 import { count, sentence } from '@/lib/words';
-import { useLive, useMay } from '@/store/session';
+import { useLive, useMay, useOnline } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
 import { r } from '@/strings/app-robot';
@@ -16,6 +16,7 @@ export default function Programming() {
   const mayRobot = useMay('robot');
   const mayLetIn = useMay('let_in');
   const live = useLive('computers');
+  const { online } = useOnline();
   const robot = useRequest(async (c) => (mayRobot ? loadRobot(c) : null), `robot-now-${mayRobot}`, 1000);
   // Again when the field says that another one waits.
   const computers = useRequest(async (c) => (mayLetIn ? loadComputers(c) : null), `computers-${mayLetIn}-${live?.waiting}`);
@@ -29,7 +30,8 @@ export default function Programming() {
   const letsIn = mayLetIn && computers.data !== null;
   const known = robot.data != null;
   const { check, code, batteries } = tools.data ?? { check: null, code: null, batteries: null };
-  const judged = check === null || check.state === '' ? null : checkMark(check.state);
+  // Of a field that does not answer, nothing is in order any more.
+  const judged = check === null || !online || check.state === '' ? null : checkMark(check.state);
   const ways = (
     <List>
       {letsIn && (

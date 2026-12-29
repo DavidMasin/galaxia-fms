@@ -1,7 +1,7 @@
 import type { Recording } from '@/api/types';
 import { differences, hasMode, moved, shiftOf } from '@/lib/compare';
 import { seenRobot } from '@/lib/programming';
-import { checkMark, codeName, inHand, lastStart, loadTools, scannedBattery } from '@/lib/robot-tools';
+import { checkMark, codeName, inHand, lastStart, loadTools, scannedBattery, wholeBatteries, wholeCheck, wholeCode } from '@/lib/robot-tools';
 import { batteryName, bigText, readChosen, robotNames, type Side, tilesOf } from '@/lib/side-screen';
 
 const robot = {
@@ -53,7 +53,7 @@ describe('what a newer Galaxia has', () => {
   test('is null where there is no such route, each by itself', async () => {
     expect(await loadTools(client({}))).toEqual({ check: null, code: null, batteries: null });
     const code = { connected: false, running: null };
-    expect(await loadTools(client({ '/api/v1/robot/code': code }))).toEqual({ check: null, code, batteries: null });
+    expect(await loadTools(client({ '/api/v1/robot/code': code }))).toEqual({ check: null, code: { ...code, last: null }, batteries: null });
     // One that fails is there, and its screen says why.
     expect((await loadTools(client({ '/api/v1/batteries': new Error('no answer') }))).batteries).not.toBeNull();
   });
@@ -73,6 +73,15 @@ describe('what a newer Galaxia has', () => {
   });
   test('puts the battery in the robot first and the ones put aside last', () => {
     expect(inHand(batteries).map(({ id }) => id)).toEqual(['7', '2', '10', 'a b']);
+  });
+  test('takes an answer with holes without breaking', () => {
+    const holes = { state: 'ok', lines: [null, {}] } as unknown as Parameters<typeof wholeCheck>[0];
+    expect(wholeCheck(holes).lines).toEqual([{ id: 'line0', state: '', words: '', fix: '', quote: '' }]);
+    expect(wholeCheck(undefined)).toEqual({ state: '', words: '', lines: [], notKnown: [] });
+    expect(wholeCode({})).toEqual({ connected: false, running: null, last: null });
+    expect(wholeCode({ connected: true, running: {} as never }).running).toMatchObject({ id: '', at: '', words: '', recordings: [] });
+    const { current, batteries: all } = wholeBatteries({ current: { battery: '4' } as never, batteries: [{ id: '4' }, {}, null] as never });
+    expect([current?.name, all]).toEqual(['4', [{ id: '4', name: '4' }]]);
   });
   test('names a program', () => {
     expect(codeName({ version: 'a41b205', changed: true })).toBe('a41b205 + changes');

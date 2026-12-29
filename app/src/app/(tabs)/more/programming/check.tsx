@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import type { RobotCheck } from '@/api/types-app-robot';
 import { Button, Empty, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
+import { short } from '@/lib/access';
 import { checkMark, loadCheck } from '@/lib/robot-tools';
 import { sentence } from '@/lib/words';
 import { useClient } from '@/store/session';
@@ -55,7 +56,7 @@ export default function CheckRobot() {
             return (
               <Row
                 key={line.id} title={line.name || line.id} icon={mark.icon} iconTone={mark.tone}
-                detail={[line.state === 'ok' ? '' : mark.word, line.words, line.fix ?? ''].filter(Boolean).map(sentence).join(' ')} testID={`robotCheck.${line.id}`}
+                detail={[line.state === 'ok' ? '' : mark.word, line.words, line.quote ? `“${short(line.quote, 200)}”` : '', line.fix ?? ''].filter(Boolean).map(sentence).join(' ')} testID={`robotCheck.${line.id}`}
               />
             );
           })}
@@ -64,7 +65,7 @@ export default function CheckRobot() {
       {error === null && unknown.length > 0 && (
         <Section title={r.check.notKnown} note={r.check.notKnownNote}>
           <List>
-            {unknown.map((line) => <Row key={line.id} title={line.name || line.id} detail={[line.words, line.fix ?? ''].filter(Boolean).map(sentence).join(' ')} icon="circle" testID={`robotCheck.${line.id}`} />)}
+            {unknown.map((line) => <Row key={line.id} title={line.name || line.id} detail={[line.words, line.quote ? `“${short(line.quote, 200)}”` : '', line.fix ?? ''].filter(Boolean).map(sentence).join(' ')} icon="circle" testID={`robotCheck.${line.id}`} />)}
           </List>
         </Section>
       )}

@@ -38,6 +38,7 @@ export default function BenchScreen() {
   }
   const may = mayDevices || mayCode;
   const { sensors, outputs, stopwatches, robot } = data;
+  const { trying, measurements } = data as Bench & BenchMeasurements;
   const act = (what: string, path: string, body: unknown = {}, method = 'POST') => run(what, async () => {
     setWhere(what);
     await client.request(path, { method, body });
@@ -85,9 +86,10 @@ export default function BenchScreen() {
         </Section>
       )}
       <Section title={t.bench.stopwatches} note={t.bench.stopwatchNote}>
+        {trying ? <Txt variant="small">{r.measure.trying(trying)}</Txt> : null}
         {(stopwatches ?? []).map((one) => (
           <StopwatchPanel
-            key={one.id} one={one} may={may} busy={busy === one.id} refused={refused(one.id)}
+            key={one.id} one={one} measurement={measurements?.find((other) => other.id === one.id)} may={may} busy={busy === one.id} refused={refused(one.id)}
             onClear={() => ask({
               title: t.bench.clearAsk(one.name), confirm: t.bench.clear, danger: true,
               onConfirm: () => act(one.id, `/api/v1/bench/stopwatches/${encodeURIComponent(one.id)}/clear`, {}),
@@ -132,28 +134,20 @@ export default function BenchScreen() {
 }
 
 // What a Galaxia newer than 1.3.0 measures, in groups by the code and by what was tried. They are set up on the FMS's page.
+// With the FMS that has measurements, every stopwatch is one of them too. It stands once, with its comparison in it.
 function Measurements({ data }: { data: Bench & BenchMeasurements }) {
-  const all = data.measurements ?? [];
-  if (all.length === 0) {
+  const watches = new Set((data.stopwatches ?? []).map((one) => one.id));
+  const others = (data.measurements ?? []).filter((one) => !watches.has(one.id));
+  if (others.length === 0) {
     return null;
   }
-  const say = (one: Measurement, value: number | null) => (value === null ? '–' : `${Math.round(value * 100) / 100} ${one.unit}`);
   return (
     <Section title={r.measure.title} note={r.measure.more}>
-      {data.trying ? <Txt variant="small">{r.measure.trying(data.trying)}</Txt> : null}
-      {all.map((one) => (
+      {others.map((one) => (
         <Panel key={one.id} testID={`bench.measurement.${one.id}`}>
           <Txt variant="heading">{one.name}</Txt>
-          <Txt variant="title">{one.since ? t.bench.going : say(one, one.last)}</Txt>
-          {one.verdict?.words ? (
-            <Txt variant="small" tone={one.verdict.state === 'better' ? 'good' : one.verdict.state === 'worse' ? 'warn' : 'muted'} style={{ fontWeight: '600' }}>{sentence(one.verdict.words)}</Txt>
-          ) : null}
-          {(one.groups ?? []).slice(0, 3).map((group) => (
-            <View key={group.key}>
-              <Txt variant="small">{[codeName(group.code) || r.measure.noCode, group.trying].filter(Boolean).join(', ')}</Txt>
-              <Txt variant="small" tone="muted">{r.measure.group(group.count, say(one, group.average), say(one, group.best), say(one, group.spread))}</Txt>
-            </View>
-          ))}
+          <Txt variant="title">{one.since ? t.bench.going : measured(one, one.last)}</Txt>
+          <Compared one={one} />
           {one.note ? <Txt variant="small" tone="warn">{sentence(one.note)}</Txt> : null}
         </Panel>
       ))}
@@ -161,8 +155,28 @@ function Measurements({ data }: { data: Bench & BenchMeasurements }) {
   );
 }
 
-function StopwatchPanel({ one, may, busy, refused, onClear, onForgetLast, onDelete }: {
-  one: Stopwatch; may: boolean; busy: boolean; refused: React.ReactNode; onClear: () => void; onForgetLast: () => void; onDelete: () => void;
+const measured = (one: Measurement, value: number | null | undefined) => (value == null ? '–' : `${Math.round(value * 100) / 100} ${one.unit ?? ''}`.trim());
+
+function Compared({ one }: { one: Measurement }) {
+  return (
+    <>
+      {one.verdict?.words ? (
+        <Txt variant="small" tone={one.verdict.state === 'better' ? 'good' : one.verdict.state === 'worse' ? 'warn' : 'muted'} style={{ fontWeight: '600' }}>{sentence(one.verdict.words)}</Txt>
+      ) : null}
+      {(one.groups ?? []).slice(0, 3).map((group) => (
+        <View key={group.key}>
+          <Txt variant="small">{[codeName(group.code) || r.measure.noCode, group.trying].filter(Boolean).join(', ')}</Txt>
+          <Txt variant="small" tone="muted">
+            {r.measure.group(group.count, measured(one, group.average), measured(one, group.best), measured(one, group.spread), group.missed ?? 0)}
+          </Txt>
+        </View>
+      ))}
+    </>
+  );
+}
+
+function StopwatchPanel({ one, measurement, may, busy, refused, onClear, onForgetLast, onDelete }: {
+  one: Stopwatch; measurement?: Measurement; may: boolean; busy: boolean; refused: React.ReactNode; onClear: () => void; onForgetLast: () => void; onDelete: () => void;
 }) {
   return (
     <Panel testID={`bench.stopwatch.${one.id}`}>
@@ -170,6 +184,7 @@ function StopwatchPanel({ one, may, busy, refused, onClear, onForgetLast, onDele
       <Txt variant="small" tone="muted">{t.bench.fromTo(one.startText, one.stopText)}</Txt>
       <Txt variant="title" testID={`bench.stopwatch.${one.id}.last`}>{one.since !== null ? t.bench.going : seconds(one.last)}</Txt>
       {one.count > 0 && <Txt variant="small">{t.bench.results(one.count, seconds(one.best), seconds(one.average), seconds(one.spread))}</Txt>}
+      {measurement !== undefined && one.count > 0 && <Compared one={measurement} />}
       {one.note !== '' && <Txt variant="small" tone="warn">{sentence(one.note)}</Txt>}
       {refused}
       {may && (

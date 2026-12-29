@@ -100,7 +100,8 @@ export const r = {
     title: 'Measurements',
     last: 'Last',
     trying: (words: string) => `Trying now: ${words}`,
-    group: (count: number, average: string, best: string, spread: string) => `${count} times: average ${average}, best ${best}, spread ${spread}`,
+    group: (count: number, average: string, best: string, spread: string, missed: number) =>
+      `${count === 1 ? 'Once' : `${count} times`}: average ${average}, best ${best}, spread ${spread}${missed > 0 ? `, missed ${missed}` : ''}`,
     noCode: 'Code not known',
     more: 'New ones and tests are set up on the FMS’s Programming page.',
   },

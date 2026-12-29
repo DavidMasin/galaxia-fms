@@ -61,12 +61,14 @@ const names = {
 
 export type IconName = keyof typeof names;
 
+// Icons grow with the text beside them, but not so far that they push it away.
+export const useIconScale = () => Math.min(1.8, Math.max(1, useWindowDimensions().fontScale));
+
 export function Icon({ name, size = 22, color, style }: {
   name: IconName; size?: number; color: string; style?: StyleProp<ViewStyle>;
 }) {
   const [ios, web] = names[name];
-  // Icons grow with the text beside them, but not so far that they push it away.
-  const scale = Math.min(1.8, Math.max(1, useWindowDimensions().fontScale));
+  const scale = useIconScale();
   const symbol = { ios, android: web, web } as SymbolViewProps['name'];
   return (
     <SymbolView

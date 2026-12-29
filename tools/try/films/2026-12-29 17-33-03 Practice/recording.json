@@ -1,0 +1,74 @@
+{
+  "id": "2026-12-29 17-33-03 Practice",
+  "kind": "match",
+  "match": "Practice",
+  "started": "2026-12-29T17:33:03.163036888Z",
+  "seconds": 34.548613648,
+  "going_on": false,
+  "alliances": [
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#d32f2f",
+      "teams": [
+        5987
+      ],
+      "score": 0
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#1565c0",
+      "teams": [],
+      "score": 0
+    }
+  ],
+  "cameras": [
+    {
+      "name": "demo-1",
+      "file": "/recordings/2026-12-29%2017-33-03%20Practice/demo-1.mp4",
+      "bytes": 300998,
+      "starts_at": -2.3948339603333335,
+      "seconds": 36.866666666667136
+    }
+  ],
+  "marks": [
+    {
+      "at": 5.73,
+      "kind": "score",
+      "text": "Autonomous winner: Blue"
+    },
+    {
+      "at": 5.73,
+      "kind": "phase",
+      "text": "Transition"
+    },
+    {
+      "at": 30.07,
+      "kind": "end",
+      "text": "End"
+    }
+  ],
+  "clock_ahead": -1.7767e-05,
+  "robot_log": true,
+  "robot_data": true,
+  "robots": [
+    "20261229-173258",
+    "20261229-173326"
+  ],
+  "run": {
+    "id": 9001,
+    "driver": "Noa",
+    "part": "Five cycles, station to goal",
+    "note": "",
+    "starts_at": 5.728,
+    "marks": [
+      5.38,
+      10,
+      15.11,
+      19.53,
+      24.34
+    ]
+  },
+  "kept": false
+}

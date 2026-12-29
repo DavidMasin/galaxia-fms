@@ -285,11 +285,14 @@ func (queue *Queue) send(ctx context.Context, id string, files []Local, about De
 	for _, file := range all {
 		if file.Make != nil { // The others can have taken an hour, and somebody can have chosen another blur in the meantime.
 			var err error
-			if file.Path, file.Version, err = file.Make(ctx); err != nil {
-				return err
+			var info os.FileInfo
+			if file.Path, file.Version, err = file.Make(ctx); err == nil {
+				info, err = os.Stat(file.Path)
 			}
-			info, err := os.Stat(file.Path)
-			if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				gone = err
+				continue
+			} else if err != nil {
 				return err
 			}
 			file.bytes = info.Size()
@@ -307,7 +310,10 @@ func (queue *Queue) send(ctx context.Context, id string, files []Local, about De
 		}); err != nil {
 			return err
 		}
-		if err := queue.parts.Storage.Put(ctx, file.target, file.Path); err != nil {
+		if err := queue.parts.Storage.Put(ctx, file.target, file.Path); errors.Is(err, os.ErrNotExist) {
+			gone = err
+			continue
+		} else if err != nil {
 			return err
 		}
 		if err := queue.changeFile(id, file.Name, func(file *SentFile) { file.Stored = true }); err != nil {

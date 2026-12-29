@@ -64,6 +64,7 @@ type Queue struct {
 	problem string
 
 	// Only for the worker.
+	looked bool // Since the program started.
 	tidied time.Time
 }
 
@@ -193,6 +194,16 @@ func (queue *Queue) Again(id string) {
 // unless somebody asks. The logs stay in DogLog. why is for people.
 func (queue *Queue) TakeOut(id, why string) error { return queue.takeOut(id, why, OutFilms) }
 
+// Deleting is said before a person's wish to delete a recording is done here, and taken back when that did not work.
+// Should the program end in between, the wish is not lost.
+func (queue *Queue) Deleting(id string, begins bool) error {
+	err := queue.change(id, func(entry *Entry) { entry.Deleting = begins })
+	if errors.Is(err, ErrNoRecording) {
+		return nil // Nothing of it was ever to be sent.
+	}
+	return err
+}
+
 // Deleted is for a recording that a person has deleted here: it goes everywhere.
 func (queue *Queue) Deleted(id string) error { return queue.takeOut(id, "It was deleted", OutForget) }
 
@@ -205,6 +216,11 @@ func (queue *Queue) takeOut(id, why, what string) error {
 			return nil
 		}
 		return ErrNoRecording
+	}
+	rank := []string{"", OutFilms, OutAll, OutForget}
+	if slices.Index(rank, entry.Out) > slices.Index(rank, what) {
+		queue.mutex.Unlock()
+		return nil // More than that is on its way out already. Above all, nothing takes back a person's Delete.
 	}
 	entry = entry.clone()
 	entry.Out, entry.OutWhy = what, why
@@ -336,6 +352,14 @@ func (queue *Queue) look(settings Settings) {
 	for _, recording := range recordings {
 		known[recording.Id] = true
 		entry := queue.entries[recording.Id]
+		if entry != nil && entry.Deleting && !queue.looked { // The program ended before it was deleted.
+			entry = entry.clone()
+			entry.Deleting = false
+			if err := queue.put(entry); err != nil {
+				queue.problem = err.Error()
+				break
+			}
+		}
 		switch {
 		case entry == nil || entry.Team != settings.Team:
 			if !recording.Ended.After(settings.Since) {
@@ -358,10 +382,11 @@ func (queue *Queue) look(settings Settings) {
 	}
 	missing := []string{}
 	for id, entry := range queue.entries {
-		if !known[id] && entry.Out == "" && entry.Due != nil {
+		if !known[id] && entry.Out == "" && (entry.Due != nil || entry.Deleting) {
 			missing = append(missing, id)
 		}
 	}
+	queue.looked = true
 	queue.mutex.Unlock()
 	for id, state := range shown {
 		queue.parts.Show(id, state)
@@ -379,6 +404,10 @@ func (queue *Queue) gone(id string) {
 	if entry == nil {
 		return
 	}
+	if entry.Deleting {
+		_ = queue.Deleted(id)
+		return
+	}
 	registered := entry.Told != nil
 	if !registered && len(entry.Files) > 0 {
 		// Files that no run has are of no use to anybody.
@@ -388,12 +417,19 @@ func (queue *Queue) gone(id string) {
 	if !registered {
 		queue.mutex.Lock()
 		defer queue.mutex.Unlock()
+		if now := queue.entries[id]; now == nil || now.Out != "" {
+			return // A person's Delete has just been told.
+		}
 		if err := queue.store.forget(id); err == nil {
 			delete(queue.entries, id)
 		}
 		return
 	}
-	_ = queue.change(id, func(entry *Entry) { entry.Due, entry.State = nil, StateRegistered })
+	_ = queue.change(id, func(entry *Entry) {
+		if entry.Out == "" {
+			entry.Due, entry.State = nil, StateRegistered
+		}
+	})
 }
 
 // next is the recording to work on now, or empty.

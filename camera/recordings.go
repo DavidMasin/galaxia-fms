@@ -3,6 +3,7 @@ package camera
 import (
 	"encoding/json"
 	"errors"
+	"github.com/DavidMasin/galaxia-fms/doglog/repair"
 	"io"
 	"net"
 	"net/http"
@@ -27,6 +28,10 @@ func (writer patientWriter) Write(data []byte) (int, error) {
 func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/recordings.json" {
 		answerJson(w, http.StatusOK, recorder.List())
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, repair.Path) {
+		recorder.Repair.ServeHTTP(w, r)
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/recordings/")

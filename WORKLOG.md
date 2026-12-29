@@ -4553,3 +4553,19 @@ to a run at `https://doglog.studio/runs/`. DogLog does not describe the link to 
 Only the newest 200 recordings are known to the FMS, so older ones have no links.
 
 **Not tried:** a real run in DogLog Studio, and the queue that fills in the states, which is another pull request.
+
+## 2026-12-29: Keeping recordings, storage and DogLog in step
+
+Thread "Repair and catch up DogLog records" of the round "logs with video". `doglog/repair` compares the recordings on the
+driver station PC, the files in the team's storage and DogLog's list, mends what is out of step after showing it, and sends
+recordings from before DogLog was connected, the newest first. `galaxia-camera doglog check`, `repair` and `push` and the
+part "In step?" of the DogLog page ask the camera program that runs, so that only one program sends.
+
+**Decided:** it deletes no file anywhere. A recording that is only in the cloud stays there, as this PC may have been
+set up anew. What a person did in Studio (another offset or run, a record taken off) is shown and stays, unless somebody
+chooses that very finding. When DogLog and the storage have no file in common, it is taken for the wrong storage and
+nothing is mended or sent. Catching up stops when the room for the cloud is full.
+
+**Not tried:** the real DogLog and a real bucket. How DogLog treats a change was read in its public code (cloud/convex/runs.ts
+at 5ab1aaa): a request counts whole or not at all, and a run goes with its last file. Until the parts of the other threads
+are joined to it, the program says that DogLog is not connected.

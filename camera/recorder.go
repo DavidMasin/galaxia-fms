@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog/repair"
 	"io/fs"
 	"log"
 	"net/url"
@@ -179,7 +180,9 @@ type session struct {
 //	2026-12-26 18-30-05 Practice 3/recording.json    the match, its teams and scores, and moments in it
 //	2026-12-26 18-30-05 Practice 3/robots.json       what the robots did, from the FMS's match logs
 type Recorder struct {
-	folder    string
+	folder string
+	// Repair keeps the recordings, the team's storage and DogLog in step; nil while DogLog is not connected.
+	Repair    *repair.Service
 	keepBytes int64 // Older matches are deleted to stay under this; 0 keeps all.
 	choices   Choices
 	// askValue gets one more of the robot's values from the FMS; nil without one.

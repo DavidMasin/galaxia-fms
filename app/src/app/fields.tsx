@@ -162,9 +162,6 @@ export default function Fields() {
         {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>
-      {around !== null && around.trouble !== null && trouble === null
-        ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
-        : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
       {/* Only a press leads into the demo, never a connection that failed, and nobody is offered it while a field is there. */}
       {!online && (
         <Section title={demoWords.section} note={demoWords.offerNote}>
@@ -182,6 +179,10 @@ export default function Fields() {
           <Button title={firstWords.stopwatch} icon="timer" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
         </Section>
       )}
+      {/* Last: it comes and goes by itself, and must not move what somebody is about to press. */}
+      {around !== null && around.trouble !== null && trouble === null
+        ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
+        : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
     </Screen>
   );
 }

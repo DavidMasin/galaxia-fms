@@ -4480,3 +4480,20 @@ part begin again, once, and the report counts it. `report.html` shows each fault
 **Decided:** a pull request runs the parts that its change needs, followed through the imports, on one iPhone 17; what is around
 every screen still runs every part. All parts on all four devices run when somebody starts them by hand, and only that is called
 green. A tap is never repeated. A new part is one file, `*_scenarios.py`.
+
+## 2026-12-29: A hunt for faults in release 1.3.0
+
+Thread "Hunt faults in release 1.3.0" of the round of 25. Main was looked at, not the evening's branches, for what would
+spoil the first evening on the real field. Every fix has a test that fails without it. The whole list, with what was looked
+at and found sound, is in the project files: `round-25/hunt/found.md`.
+
+**In this pull request:** a NetworkTables value nested without end no longer ends the FMS (`nt4/msgpack.go`); the client
+follows the computer's clock when Windows sets it anew (`nt4/client.go`); an installed galaxia-fms keeps a database named
+without a folder in the data folder (`data_folder.go`); the test server tells a late subscriber the last values, which two
+bench tests needed; the handbook no longer says that the space bar stops a robot in every mode; and `tools/soak`, a week of
+programming evenings on the real program with power cuts, a robot that comes and goes and a disk that fills up.
+
+**Sent to the Robot page's owner as patches** (pull request 229): a robot that says infinity no longer takes the Robot page
+away, and a recording that a power cut ends keeps its marks and is not lost from the list.
+
+**Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.

@@ -107,6 +107,11 @@ passes between two programs, belongs in it: `tools/rehearsal/evening.go`.
 mode, a new laptop that is let in, the robot's program read and recorded, sensors and lamps for robot code, a practice run,
 a power cut. What programmers or drivers use belongs in `tools/rehearsal/team_evening.go`.
 
+`go run ./tools/soak` plays a week of programming evenings on the real program: the robot comes and goes and says odd
+things, the FMS is ended in the middle of a recording as by a power cut, and with `-small-disk` (Linux, as root) the disk
+fills up. It takes about ten minutes and is not part of `go test ./...`. What must survive a restart or a robot's odd
+values belongs in it.
+
 The camera and stream pages are also tested in a real browser with simulated cameras: `camera/browser/`, run with `npm ci`,
 `npx playwright install chromium` once, and `npm test` in that folder. It needs Node.js, Go and ffmpeg.
 

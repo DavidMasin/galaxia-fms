@@ -20,7 +20,8 @@ type TestServer struct {
 	topics  map[string]map[string]any // What each topic was published with.
 	clients map[*fakeConn]bool
 	values  map[string]any
-	latest  map[string][]any // The last frame of each topic, for who subscribes later.
+	// The time, kind and value of each topic as it was last set: a client that subscribes later is told, as by a robot.
+	last map[string][3]any
 	// What the last client asked for when it connected.
 	path        string
 	subprotocol string
@@ -37,8 +38,7 @@ const testServerTimeUs = 5_000_000_000
 
 func NewTestServer(t testing.TB) *TestServer {
 	server := &TestServer{ids: map[string]int64{}, topics: map[string]map[string]any{},
-		clients: map[*fakeConn]bool{}, values: map[string]any{},
-		latest: map[string][]any{}}
+		clients: map[*fakeConn]bool{}, values: map[string]any{}, last: map[string][3]any{}}
 	upgrader := websocket.Upgrader{Subprotocols: []string{"v4.1.networktables.first.wpi.edu"}}
 	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
@@ -84,7 +84,8 @@ func NewTestServer(t testing.TB) *TestServer {
 			}
 			server.lock.Lock()
 			name := client.published[fields[0].(int64)]
-			server.values[name], server.latest[name] = fields[3], fields
+			server.values[name] = fields[3]
+			server.last[name] = [3]any{fields[1], fields[2], fields[3]}
 			server.lock.Unlock()
 			server.deliver(name, fields[1].(int64), fields[2].(int64), fields[3])
 		}
@@ -128,12 +129,18 @@ func (server *TestServer) control(client *fakeConn, m message) {
 		for _, name := range m.Params["topics"].([]any) {
 			client.wants = append(client.wants, name.(string))
 		}
+		asked := []string{}
+		for _, name := range m.Params["topics"].([]any) {
+			asked = append(asked, name.(string))
+		}
 		for name, id := range server.ids {
-			if client.wantsTopic(name) {
-				client.announce(name, id, server.topics[name])
-				if last := server.latest[name]; last != nil {
-					client.sendValue(id, last[1].(int64), last[2].(int64), last[3])
-				}
+			if !client.wantsTopic(name) {
+				continue
+			}
+			client.announce(name, id, server.topics[name])
+			// Only what this subscription asks for, so that nothing is told twice.
+			if last, ok := server.last[name]; ok && (&fakeConn{wants: asked}).wantsTopic(name) {
+				client.sendValue(id, last[0].(int64), last[1].(int64), last[2])
 			}
 		}
 	}

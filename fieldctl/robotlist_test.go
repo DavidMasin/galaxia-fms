@@ -38,8 +38,10 @@ func TestRobotListInTheOverview(t *testing.T) {
 	// The page does not wait for the robot, which is asked meanwhile.
 	overview := controller.AccessOverview(ctx)
 	assert.Equal(t, "notAsked", overview.Robot.State, "only a page that shows it asks the robot")
+	controller.robotMutex.Lock() // The robot answers only once the page has been looked at.
 	controller.LookAtRobot()
 	overview = controller.AccessOverview(ctx)
+	controller.robotMutex.Unlock()
 	assert.Equal(t, "asking", overview.Robot.State)
 	assert.Equal(t, "Not known", reach(overview, laptopMac).Text)
 	assert.Zero(t, choices(overview))

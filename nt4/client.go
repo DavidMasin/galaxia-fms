@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -20,6 +21,10 @@ const (
 	// More than this nobody took; then nobody asks for them.
 	mostRoundTrips = 200
 	writeTimeout   = 2 * time.Second
+
+	mostMessageBytes = 32 << 20
+	// The clocks of two computers drift apart by far less than this between two comparisons.
+	clockJumpUs = 500_000
 )
 
 // Wire codes of the value types. Types without a code of their own (json, msgpack, struct and protobuf types)
@@ -95,6 +100,8 @@ func Dial(ctx context.Context, address string, name string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A robot's largest values are pictures and logs of a few megabytes. Nothing larger is held in memory for it.
+	conn.SetReadLimit(mostMessageBytes)
 	client := &Client{conn: conn, topics: map[int64]topic{}, synced: make(chan struct{}), done: make(chan struct{}),
 		bestRttUs: -1}
 	go client.read()
@@ -140,8 +147,11 @@ func (client *Client) fail(err error) {
 	})
 }
 
+// clockShiftUs is how far the tests have moved this computer's clock.
+var clockShiftUs atomic.Int64
+
 func nowUs() int64 {
-	return time.Now().UnixMicro()
+	return time.Now().UnixMicro() + clockShiftUs.Load()
 }
 
 // ServerTimeUs is the server's clock now, in microseconds.
@@ -291,13 +301,22 @@ func (client *Client) handleValue(frame any) {
 		sentUs, _ := fields[3].(int64)
 		now := nowUs()
 		rtt := now - sentUs
+		if rtt < 0 || rtt > readTimeout.Microseconds() {
+			// This computer's clock was set between the question and the answer: the next answer tells.
+			return
+		}
+		offset := timestampUs + rtt/2 - now
 		client.lock.Lock()
 		if len(client.roundTrips) < mostRoundTrips && rtt >= 0 {
 			client.roundTrips = append(client.roundTrips, time.Duration(rtt)*time.Microsecond)
 		}
-		if client.bestRttUs < 0 || rtt <= client.bestRttUs {
+		// The answer that came back fastest compares the clocks best. But when this computer's clock is set anew, as
+		// Windows does once it has found the time, every older comparison is wrong by that much, and no faster answer
+		// would ever put it right.
+		jumped := client.bestRttUs >= 0 && max(offset-client.offsetUs, client.offsetUs-offset) > clockJumpUs+rtt
+		if client.bestRttUs < 0 || rtt <= client.bestRttUs || jumped {
 			client.bestRttUs = rtt
-			client.offsetUs = timestampUs + rtt/2 - now
+			client.offsetUs = offset
 		}
 		client.lock.Unlock()
 		client.syncedOnce.Do(func() { close(client.synced) })

@@ -1,0 +1,21 @@
+
+Main bc611b2 (1.3.0) with these pull requests, none of them merged:
+#217 at c7edf1ec: Reach the robot in normal mode with a button
+#218 at ecbdbcba: Add a workshop screen for the TV in the room
+#219 at 4a842049: Add the First evening page for the first try on the real field
+#220 at 7f897358: Show the robot live beside the laptop in the iPhone app
+#221 at f47b2374: Coach driver practice from the phone, also without a field
+#222 at 7800723e: Keep a journal of the code on the robot
+#223 at a9e576d1: Give robot code a library for the field, and a pretend field
+#224 at ba97b41e: Track the robot's batteries
+#225 at bd5b891a: Tell what somebody at the field should know, on every page and on the phone
+#226 at db281f83: Shape the driver station app for programming evenings
+#227 at f7ec3be4: Ready roles, remembered laptops, and access that warns before it ends
+#228 at dcc4894a: App: a demo field, an easier first connect, and a first screen by role
+#229 at ee3f81f5: Check the robot before driving
+#230 at 05662e38: Any laptop joins: Mac and Linux, a short name, a check, and leaving
+#231 at f073cbbc: Measure the robot with the field's sensors, without code
+#232 at 22450e3b: Replay practice runs: the film beside the robot's values
+#233 at 9cd68922: Drills for driver practice, and each driver's progress
+#234 at 79032e89: Fix faults found in release 1.3.0
+Android work at d48d3e19 and tests of the app at 3772f278, without a pull request

@@ -69,81 +69,111 @@ try {
   const press = (name, exact = false) => page.getByRole("button", { name, exact }).first().click();
   const says = (text, seconds) => until(`the page says "${text}"`, () => page.getByText(text).first().isVisible(), seconds);
 
-  console.log("---- 1. a laptop joins");
+  console.log("---- 1. Reach the robot, and a laptop joins");
   await page.goto(field);
   await page.getByText("Welcome to Galaxia Field").waitFor();
   await page.locator("#modal").getByRole("button", { name: "Close" }).click();
   await says("Simulated laptop asks to work on the robot");
-  await look("laptop-asks");
+  await press("Reach the robot");
+  await page.getByRole("button", { name: "Leave the robot's network" }).first().waitFor();
+  check("it has an address there", /10\.59\.87\./.test(await page.locator("body").innerText()));
+  await look("reach-the-robot");
+  await press("Leave the robot's network");
+  await page.getByRole("button", { name: "Reach the robot" }).first().waitFor();
   await press("Let it in", true);
   await until("nobody waits any more", async () => (await api("computers")).waiting.length === 0);
   await page.getByRole("button", { name: "Access" }).click();
   await until("the laptop reaches the robot", async () => /reaches the robot/i.test(await page.locator("#joining-list").innerText()), 40);
   await look("laptop-let-in");
-  await page.goto(fms + "/setup/access");
-  await says("Simulated laptop");
-  await look("who-can-reach-what");
 
-  console.log("---- 2. the Robot page");
+  console.log("---- 2. Check the robot");
   await page.goto(fms + "/robot");
-  await says(/Enabled: driving/, 45);
-  await sleep(6000);
-  await look("robot");
-  await until("two recordings are there", async () => (await api("robot/recordings")).recordings.filter((one) => !one.goingOn).length >= 2, 80);
-  await page.reload();
-  const boxes = page.locator("#recordings input[type=checkbox]");
-  await until("they are listed", async () => await boxes.count() >= 2);
-  await boxes.nth(0).check();
-  await boxes.nth(1).check();
-  await press("Compare two");
-  await says("Values over time");
-  await sleep(2500);
-  await look("compare-two");
+  await press("Check the robot");
+  await says("Why does my robot lag?");
+  await until("the check has lines", async () => (await api("robot/check")).lines.length > 10);
+  await sleep(1500);
+  await look("check-the-robot");
 
-  console.log("---- 3. the Programming page");
-  await page.goto(fms + "/programming");
-  await says("Beam in the goal");
-  await says("Line to goal");
-  const strip = page.locator(".bench-item", { hasText: "/Galaxia/Ask/goal/strip" });
-  await strip.locator("[aria-label=blue]").click();
-  await until("the light strip is blue", async () => (await strip.locator(".value").innerText()) === "blue");
-  await until("the stopwatch has runs", async () => (await api("bench")).stopwatches[0].count >= 2);
-  await look("programming");
+  console.log("---- 3. Code on the robot");
+  await until("the pretend programmer put new code on", async () => {
+    await page.goto(fms + "/robot/code");
+    return /New code/.test(await page.locator("body").innerText());
+  }, 90);
+  await look("code-on-the-robot");
+  await page.getByText("The whole evening").first().click();
+  await sleep(1500);
+  await look("the-evening");
 
-  console.log("---- 4. a practice run");
-  await page.goto(fms + "/practice");
+  console.log("---- 4. Batteries");
+  await page.goto(fms + "/batteries");
+  await says("Seven");
+  await page.getByText("Put in", { exact: true }).first().click();
+  await until("another battery is in the robot", async () => !/In the robot\s+Seven/i.test(await page.locator("body").innerText()));
+  await look("batteries");
+  await page.goto(fms + "/batteries/labels");
+  await sleep(1000);
+  await look("battery-labels");
+
+  console.log("---- 5. a drill");
+  await page.goto(fms + "/practice/drills");
+  await says("Ten cycles, fast");
+  await look("drills");
+  await page.getByRole("button", { name: "Choose" }).nth(1).click();
+  await page.waitForURL(/\/practice$/);
   await page.locator("#practiceTeam").fill("5987");
   await page.locator("#practiceTeam").press("Tab");
   await sleep(700);
-  await page.locator("#practicePart").focus();
-  await page.locator("#practicePart").selectOption({ label: await page.locator("#practicePart option", { hasText: "Autonomous only" }).innerText() });
-  await sleep(700);
   await page.locator("#practiceDriver").fill("Noa");
   await page.locator("#practiceDriver").press("Tab");
-  await until("the clock can be started", async () => {
-    const go = page.locator("#practiceGo");
-    return await go.isEnabled() && /Start the clock/.test(await go.innerText());
-  });
-  await look("practice-ready");
-  check("autonomous only is set", (await api("practice")).part === "auto");
+  await until("the clock can be started", () => page.locator("#practiceGo").isEnabled());
   await page.locator("#practiceGo").click();
   await until("the run is on", async () => (await api("practice")).state === "running", 20);
-  await sleep(3000);
-  await press("Mark this moment");
-  await look("practice-runs");
-  await until("the run ended by itself", async () => (await api("practice")).state === "over", 40);
-  await until("it is in the list", async () => /Noa/.test(await page.locator("#practiceRuns").innerText()));
-  await look("practice-over");
-
-  console.log("---- 5. the first page in each use");
-  for (const [use, name, text] of [["practice", "Driver practice", "What to practise"], ["event", "Event", "Next matches"], ["programming", "Programming", "Live values and recordings"]]) {
-    await page.goto(fms);
-    if ((await api("field-use")).use !== use) await page.locator("label[for=use-" + use + "]").click();
-    await until("the field is used for " + name, async () => (await api("field-use")).use === use);
-    await says(text);
-    await sleep(1000);
-    await look("first-page-" + use);
+  await sleep(1000);
+  for (let cycle = 0; cycle < 10; cycle++) {
+    await press("Count a cycle");
+    if (cycle === 5) await look("drill-runs");
+    await sleep(1100);
   }
+  await until("the drill ended by itself", async () => (await api("practice")).state === "over", 40);
+  await until("it is in the list", async () => /Noa/.test(await page.locator("#practiceRuns").innerText()));
+  await look("drill-over");
+  await page.goto(fms + "/practice/progress");
+  await page.getByRole("combobox").first().waitFor();
+  check("Noa is there", /Noa/.test(await page.locator("body").textContent()));
+  await sleep(1000);
+  await look("progress");
+
+  console.log("---- 6. Replay");
+  await page.goto("http://localhost:8791/recordings/review?run=9002&with=9001&at=14");
+  await says("Driver: Noa");
+  await until("both films are ready", () => page.evaluate(() => {
+    const films = [...document.querySelectorAll("video")];
+    return films.length >= 2 && films.every((film) => film.readyState >= 2);
+  }));
+  await sleep(1500);
+  await look("replay");
+
+  console.log("---- 7. the Workshop screen");
+  await page.goto(fms + "/displays/workshop");
+  await until("it shows the robot", async () => /Robot 5987/.test(await page.locator("body").innerText()));
+  await sleep(2000);
+  await look("workshop");
+
+  console.log("---- 8. First evening");
+  await page.goto(fms + "/first-try");
+  await says("First evening on the real field");
+  await look("first-evening");
+
+  console.log("---- 9. joining from a Mac");
+  await page.goto(field + "/join");
+  await says("Work on the robot from this computer");
+  await look("join");
+
+  console.log("---- 10. a sensor without code, and the handbook");
+  await page.goto(fms + "/programming");
+  await says("Line to goal");
+  await until("the stopwatch has runs", async () => (await api("bench")).stopwatches[0].count >= 2);
+  await look("programming");
   await page.goto(fms + "/handbook");
   await says("Practise driving");
   await browser.close();
@@ -152,7 +182,7 @@ try {
   console.log("---- stop");
   if (windows) powershell("Get-Process | Where-Object MainWindowTitle -like '*start-trying.exe*' | ForEach-Object { [void]$_.CloseMainWindow() }");
   else process.kill(starter, "SIGTERM");
-  await until("everything is closed", async () => !(await answers(fms)) && !(await answers(field)) && !(await answers("http://localhost:5810")), 20);
+  await until("everything is closed", async () => !(await answers(fms)) && !(await answers(field)) && !(await answers("http://localhost:5810")) && !(await answers("http://localhost:8791")), 20);
   console.log(`All ${checks} checks hold.`);
   process.exit(0);
 } catch (error) {

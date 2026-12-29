@@ -1,8 +1,9 @@
 NOT MERGED. To try only.
 ========================
 
-The work of 29 December 2026 for the programming team, driver practice and new computers, all put together. None of it is
-in main or in a release. It has not met the real field, a real robot or a real iPhone.
+The work of the evening of 29 December 2026: 18 pull requests for the programming team, driver practice and easier joining,
+all put together on top of Galaxia 1.3.0. None of it is in main or in a release. It has not met the real field, a real robot
+or a real phone.
 
 1. Close Galaxia on this PC, if it is open. It stays installed as it is.
 2. Unpack this whole zip into a new folder.

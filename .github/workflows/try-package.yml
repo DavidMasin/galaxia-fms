@@ -1,9 +1,9 @@
-# Builds the package to try from this branch, and goes through it on Windows beside an installed Galaxia 1.2.0. Only on
+# Builds the package to try from this branch, and goes through it on Windows beside an installed Galaxia 1.3.0. Only on
 # this branch, which is never merged.
 name: Package to try
 on:
   push:
-    branches: [claude/project-thread-hks6qs]
+    branches: [claude/project-thread-s9jw9w]
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
           retention-days: 3
 
   windows:
-    name: Try it on Windows beside Galaxia 1.2.0
+    name: Try it on Windows beside Galaxia 1.3.0
     needs: build
     runs-on: windows-latest
     timeout-minutes: 20
@@ -45,7 +45,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           npm install --no-save --no-package-lock --prefix tools/try playwright-core@1.56
-          gh release download v1.2.0 -p galaxia-field-setup.exe -D older
+          gh release download v1.3.0 -p galaxia-field-setup.exe -D older
           mv package/galaxia-try-NOT-MERGED "$RUNNER_TEMP/Galaxia to try"
           node tools/try/test_beside.mjs older/galaxia-field-setup.exe "$RUNNER_TEMP/Galaxia to try"
       - uses: actions/upload-artifact@v7

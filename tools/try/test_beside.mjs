@@ -1,5 +1,5 @@
-// Tries the package beside an installed Galaxia 1.2.0 with a simulated field, as on David's own computer, and goes back.
-//   node tools/try/test_beside.mjs <galaxia-field-setup.exe of 1.2.0> <unpacked package>
+// Tries the package beside an installed Galaxia 1.3.0 with a simulated field, as on David's own computer, and goes back.
+//   node tools/try/test_beside.mjs <galaxia-field-setup.exe of 1.3.0> <unpacked package>
 // It installs for real, so it is only for a Windows computer that is thrown away afterwards.
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -51,7 +51,7 @@ function files() {
 
 try {
   const result = spawnSync(setup, ["-quiet", "-at-sign-in=false", "-open=false"], { encoding: "utf8", timeout: 120000 });
-  check("1.2.0 installs", result.status === 0, result.stdout + result.stderr);
+  check("1.3.0 installs", result.status === 0, result.stdout + result.stderr);
   await installed();
   await fetch(fms + "/setup/teams", { method: "POST", body: new URLSearchParams({ teamNumbers: "254" }) });
   check("a team is in it", (await teams()).includes("/254/"));
@@ -65,20 +65,20 @@ try {
   await close();
 
   const before = files();
-  const tried = spawnSync(process.execPath, ["tools/try/test_home.mjs", folder], { stdio: "inherit", timeout: 420000 });
+  const tried = spawnSync(process.execPath, ["tools/try/test_home.mjs", folder], { stdio: "inherit", timeout: 600000 });
   check("the guide holds, step by step", tried.status === 0);
   const after = files();
   const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((file) => before[file] !== after[file]);
   check(`none of the ${Object.keys(before).length} files of the installed Galaxia changed`, changed.length === 0, changed.join("\n"));
   check("no service was put on", powershell("(Get-Service | Where-Object Name -like '*galaxia*').Name") === "");
 
-  console.log("---- back to 1.2.0");
+  console.log("---- back to 1.3.0");
   await sleep(2000);
   fs.rmSync(folder, { recursive: true, maxRetries: 5, retryDelay: 1000 });
   check("the package's folder can be deleted", !fs.existsSync(folder));
   await installed();
   check("with its team, and not the package's", (await teams()).includes("/254/") && !(await teams()).includes("/5987/"));
-  check("it is 1.2.0", (await (await fetch(field + "/api/state")).json()).version === "1.2.0");
+  check("it is 1.3.0", (await (await fetch(field + "/api/state")).json()).version === "1.3.0");
   await close();
   console.log("Everything holds.");
   process.exit(0);

@@ -54,6 +54,7 @@ type Mark struct {
 	At   float64 `json:"at"` // Seconds since the recording's start.
 	Kind string  `json:"kind"`
 	Text string  `json:"text"`
+	markPress
 }
 
 // RecordedAlliance is one side of a recorded match.

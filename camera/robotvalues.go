@@ -47,6 +47,7 @@ type RecordedRun struct {
 	Id       int       `json:"id"`
 	Driver   string    `json:"driver"`
 	Part     string    `json:"part"`
+	PartId   string    `json:"part_id,omitempty"` // Which part, as Part can be a drill's name that somebody typed.
 	Note     string    `json:"note"`
 	StartsAt float64   `json:"starts_at"` // Seconds since the recording's start.
 	Marks    []float64 `json:"marks"`     // Presses of "mark", in seconds since the run's start.
@@ -74,6 +75,7 @@ type keptRobot struct {
 	About    json.RawMessage `json:"about"`     // As the FMS tells it: modes, marks, alerts, code.
 	Names    []valueName     `json:"names"`
 	Series   []keptSeries    `json:"series"`
+	Battery  string          `json:"battery,omitempty"` // The number on its label.
 }
 
 type robotValues struct {
@@ -178,6 +180,7 @@ func (follower *FmsFollower) askRobotValues(ctx context.Context, empty map[strin
 	values := robotValues{ClockUnknown: recording.ClockAhead == nil, Recordings: []keptRobot{}}
 	pins := follower.askPins(ctx)
 	points := max(mostValuePoints/len(found), leastValuePoints)
+	batteries := follower.askBatteries(ctx, started.Add(-longestEnable))
 	for _, robot := range found {
 		kept, err := follower.askRobotRecording(ctx, robot, pins, points)
 		if err != nil {
@@ -185,6 +188,7 @@ func (follower *FmsFollower) askRobotValues(ctx context.Context, empty map[strin
 			return err
 		}
 		kept.StartsAt = math.Round(robot.Started.Sub(started).Seconds()*1000) / 1000
+		kept.Battery = batteries.of(robot)
 		values.Recordings = append(values.Recordings, kept)
 	}
 	delete(empty, recording.Id)
@@ -223,6 +227,7 @@ func (follower *FmsFollower) askRun(ctx context.Context, id string, started, end
 			Id        int       `json:"id"`
 			StartedAt time.Time `json:"startedAt"`
 			Driver    string    `json:"driver"`
+			Part      string    `json:"part"`
 			PartName  string    `json:"partName"`
 			Note      string    `json:"note"`
 			Marks     []float64 `json:"marks"`
@@ -241,7 +246,7 @@ func (follower *FmsFollower) askRun(ctx context.Context, id string, started, end
 		defer recorder.mutex.Unlock()
 		if recording := recorder.find(id); recording != nil {
 			recording.Run = &RecordedRun{
-				Id: run.Id, Driver: cutText(run.Driver), Part: cutText(run.PartName), Note: cutText(run.Note),
+				Id: run.Id, Driver: cutText(run.Driver), Part: cutText(run.PartName), PartId: run.Part, Note: cutText(run.Note),
 				StartsAt: math.Round(run.StartedAt.Sub(started).Seconds()*1000) / 1000,
 				Marks:    append([]float64{}, run.Marks[:min(len(run.Marks), maxMarks)]...),
 			}

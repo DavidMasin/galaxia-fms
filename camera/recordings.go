@@ -30,6 +30,10 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/recordings/")
+	if path == "mark" && r.Method != http.MethodPost {
+		answerJson(w, http.StatusOK, map[string]bool{"recording": recorder.marksNow()})
+		return
+	}
 	if r.Method == http.MethodPost {
 		// Others may be let in to look, and only that.
 		if host, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(host).IsLoopback() {
@@ -84,6 +88,7 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		To      float64 `json:"to"`
 		Kept    bool    `json:"kept"`
 		choicesChange
+		markRequest
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil &&
 		!errors.Is(err, io.EOF) {
@@ -105,6 +110,10 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		answer, err = recorder.Clip(time.Duration(request.Seconds*float64(time.Second)), request.Name)
 	case path == "choices":
 		answer, err = recorder.choose(request.choicesChange)
+	case path == "mark":
+		answer, err = recorder.MarkNow(request.markRequest)
+	case what == "marks":
+		err = recorder.EditMark(id, request.markRequest)
 	case what == "clip":
 		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
 	case what == "keep":

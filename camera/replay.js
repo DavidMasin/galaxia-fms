@@ -213,7 +213,8 @@ class Side {
   }
 }
 
-const same = (a, b) => a.id === b.id && a.robot_log === b.robot_log && a.robot_data === b.robot_data;
+const same = (a, b) => a.id === b.id && a.robot_log === b.robot_log && a.robot_data === b.robot_data &&
+  JSON.stringify(a.marks) === JSON.stringify(b.marks);
 
 async function refresh() {
   try {
@@ -959,6 +960,10 @@ document.addEventListener("keydown", event => {
   else return;
   event.preventDefault();
 });
+
+const marker = document.querySelector("mark-button");
+marker.where = () => first && { id: first.recording.id, at };
+marker.addEventListener("marked", refresh);
 
 await refresh();
 setInterval(refresh, 3000);

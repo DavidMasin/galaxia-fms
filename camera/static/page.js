@@ -950,7 +950,7 @@ function fullScreen() {
 $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
   ["1 to 9", "One camera large; the same key again shows all"], ["0 or Esc", "All cameras"],
   ["Wheel, drag", "Zoom into the large camera and move around"], ["Space", "Pause and look back, or play"],
-  ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["F", "Full screen"],
+  ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["X", "Mark this moment in what is being recorded"], ["F", "Full screen"],
 ].flatMap(([key, what]) => [make("dt", {}, key), make("dd", {}, what)]))], { yes: "Close", only: true });
 
 for (const button of $("views").children) button.onclick = () => show(button.dataset.view);

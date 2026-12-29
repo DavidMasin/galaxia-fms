@@ -4498,3 +4498,13 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Marks and code facts in the robot's log
+
+Thread "Put marks and code into logs" of the round "robot logs with video". `doglog/annotate` copies a log and adds entries under
+`/GalaxiaField/`: marks, mode, practised part, commit and branch, battery, where a camera did not film. Marks are in a group of WPILib
+alerts too, as Studio draws those on its time line without a graph. `camera/marks.go` marks a moment with one press (key X) and adds
+notes afterwards. Guide: `docs/log-marks.md`.
+
+**Decided:** no name of a person goes in, and typed text only when `withTexts` is given; no entry is earlier than the log's first
+value, which is where Studio counts from. Nothing sends such a log yet: that is the part `sync` of the same round.

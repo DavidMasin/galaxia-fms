@@ -134,3 +134,26 @@ test("a recording without robot data says why, and a run that is not there says 
   await page.goto("/recordings/review?run=7");
   await expect(page.locator("#message")).toHaveText("There is no such recording on this computer. Choose another one.");
 });
+
+test("a moment is marked with a note, and the page's keys leave the note alone", async ({ page }) => {
+  files["/recordings/mark"] = { recording: false };
+  await page.goto("/recordings/review?run=1&at=10");
+  const mark = page.locator("mark-button");
+  await expect(mark).toBeVisible();
+  await mark.getByLabel("Note for the mark").pressSequentially("it x [shook");
+  await expect(page.locator("#time")).toHaveText("0:10.0 of 0:30");
+  expect(posted).toEqual([]);
+  list[1] = run(1, { marks: [{ at: 10, kind: "marked", text: "it x [shook", note: "it x [shook" }] });
+  await mark.getByRole("button", { name: "Add a mark here" }).click();
+  await expect(page.locator(".moments button.marked").first()).toHaveText("0:10it x [shook");
+  expect(posted).toEqual([["/recordings/run 1/marks", { at: 10, text: "it x [shook" }]]);
+  await expect(mark.getByRole("button")).not.toBeFocused();
+  await page.locator("body").press("x");
+  await expect.poll(() => posted.length).toBe(2);
+});
+
+test("an older camera program has no marks to offer", async ({ page }) => {
+  await page.goto("/recordings/review?run=1");
+  await expect(page.locator("#films")).toHaveText("No camera filmed this. The data is below.");
+  await expect(page.locator("mark-button")).toBeHidden();
+});

@@ -1,22 +1,22 @@
 import { type Href, Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { useProgrammingTab } from '@/lib/extra-tab';
-import { type FieldUse, firstPage } from '@/lib/field-use';
+import { firstPage } from '@/lib/field-use';
 import { useSession } from '@/store/session';
-import { readFieldUse } from '@/store/storage';
+import { readFieldUse, readHasProgramming } from '@/store/storage';
 
 export default function Start() {
   const { field, live } = useSession();
-  const programming = useProgrammingTab();
-  const [use, setUse] = useState<FieldUse | null>(null);
+  const [first, setFirst] = useState<ReturnType<typeof firstPage> | null>(null);
   const id = field?.id;
   useEffect(() => {
     if (id !== undefined) {
-      readFieldUse(id).then(setUse, () => setUse(''));
+      // As the phone remembers it: asking the field would keep the app closed until it answers.
+      Promise.all([readFieldUse(id), readHasProgramming(id)])
+        .then(([use, programming]) => setFirst(firstPage(use, programming)), () => setFirst('/field'));
     }
   }, [id]);
   if (live === null) {
     return <Redirect href={field === null ? '/fields' : '/login'} />;
   }
-  return use === null ? null : <Redirect href={firstPage(use, programming) as Href} />;
+  return first === null ? null : <Redirect href={first as Href} />;
 }

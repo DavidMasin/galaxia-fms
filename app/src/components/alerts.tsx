@@ -19,6 +19,8 @@ export function Alerts() {
   const status = useLive('arenaStatus');
   const faults = useLive('deviceFaults');
   const queue = useLive('practiceQueue');
+  const computers = useLive('computers');
+  const robot = useLive('robot');
   const [alerts, setAlerts] = useState<(Alert & { at: number })[]>([]);
   const before = useRef<Snapshot>({});
   const team = account?.team ?? 0;
@@ -28,18 +30,18 @@ export function Alerts() {
       before.current = {};
       return;
     }
-    const now = { status, faults, queue };
+    const now = { status, faults, queue, computers, robot };
     const added = newAlerts(before.current, now, team);
     before.current = now;
     if (added.length > 0) {
       haptics.bad();
     }
     setAlerts((shown) => {
-      const kept = shown.filter((alert) => !isOver(alert, status) && !added.some((one) => one.key === alert.key));
+      const kept = shown.filter((alert) => !isOver(alert, status, computers) && !added.some((one) => one.key === alert.key));
       return added.length === 0 && kept.length === shown.length
         ? shown : [...added.map((alert) => ({ ...alert, at: Date.now() })), ...kept].slice(0, 2);
     });
-  }, [online, status, faults, queue, team]);
+  }, [online, status, faults, queue, computers, robot, team]);
   useEffect(() => {
     if (alerts.length === 0) {
       return undefined;

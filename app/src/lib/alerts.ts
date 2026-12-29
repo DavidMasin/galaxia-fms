@@ -1,11 +1,14 @@
 // What somebody who is looking at another screen of the app has to hear about: a robot that lost its link during a
-// match, a field device that failed, and a team whose turn comes.
+// match, a field device that failed, a team whose turn comes, a computer that waits to be let in, and robot code that failed.
 
-import type { ArenaStatus, DeviceFault, QueueState } from '@/api/types';
+import type { ArenaStatus, DeviceFault, LiveMessages, QueueState } from '@/api/types';
+import { short } from '@/lib/access';
 import { t } from '@/strings';
 
-export interface Snapshot { status?: ArenaStatus; faults?: DeviceFault[]; queue?: QueueState }
-export interface Alert { key: string; text: string; bad: boolean; page: '/field' | '/event/queue' }
+export interface Snapshot {
+  status?: ArenaStatus; faults?: DeviceFault[]; queue?: QueueState; computers?: LiveMessages['computers']; robot?: LiveMessages['robot'];
+}
+export interface Alert { key: string; text: string; bad: boolean; page: '/field' | '/event/queue' | '/more/programming' | '/more/programming/computers' }
 
 const running = 2;
 const faultKey = (fault: DeviceFault) => `fault.${fault.device}.${fault.binding}.${fault.time}`;
@@ -40,11 +43,25 @@ export function newAlerts(before: Snapshot, now: Snapshot, team: number): Alert[
       alerts.push({ key: 'queue', text: t.alerts.next(team), bad: false, page: '/event/queue' });
     }
   }
+  // The field sends this only to those who may let one in. It only opens the screen that shows the code.
+  if (before.computers && now.computers && now.computers.waiting > before.computers.waiting) {
+    alerts.push({ key: 'computers', text: t.computers.alert, bad: false, page: '/more/programming/computers' });
+  }
+  if (before.robot && now.robot) {
+    const known = new Set((before.robot.alerts ?? []).map((alert) => alert.text));
+    const failed = (now.robot.alerts ?? []).find((alert) => alert.level === 'error' && !known.has(alert.text));
+    if (failed !== undefined) {
+      alerts.push({ key: 'robot', text: `${t.programming.failed}: ${short(failed.text, 100)}`, bad: true, page: '/more/programming' });
+    }
+  }
   return alerts;
 }
 
-// Whether a robot is linked again, after which its alert says something that is no longer so.
-export function isOver(alert: Alert, status: ArenaStatus | undefined): boolean {
+// Whether an alert says something that is no longer so: the robot is linked again, or nobody waits any more.
+export function isOver(alert: Alert, status: ArenaStatus | undefined, computers?: LiveMessages['computers']): boolean {
+  if (alert.key === 'computers') {
+    return computers?.waiting === 0;
+  }
   const station = alert.key.startsWith('link.') ? status?.AllianceStations[alert.key.slice('link.'.length)] : undefined;
   return station !== undefined && (station.DsConn?.RobotLinked === true || status?.MatchState !== running);
 }

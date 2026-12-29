@@ -1,7 +1,7 @@
 import type { DeviceChannel } from '@/api/types';
 import { t } from '@/strings';
 
-export function readingText(channel: DeviceChannel): string {
+export function readingText(channel: Pick<DeviceChannel, 'type' | 'value' | 'unit'>): string {
   const { value, unit } = channel;
   if (value === null || value === undefined) {
     return '';

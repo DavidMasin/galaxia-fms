@@ -26,6 +26,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `look/` | The colours, sizes and font that the field, driver station, camera and stream programs' pages share |
 | `desktop/`, `tools/winres/` | The apps' own windows on Windows (WebView2), and the icons and names in the .exe files |
 | `cmd/galaxia-ds/`, `dsctl/` | The driver station app: screen layout, Driver Station and Elastic windows, the stop panel |
+| `camera/library.*`, `camera/static/viewer_bar.js`, `cmd/galaxia-ds/recordings.go` | The recordings in the driver station app: the list, the top bar that the recordings' pages share, and the app's window for them |
 | `cmd/galaxia-relay/` | A small relay for the field computer: lets the robot reach Tailscale, and only that, through its Wi-Fi |
 | `update/`, `cmd/galaxia-setup/`, `cmd/galaxia-sign/`, `tools/installer/` | Installing on Windows, the Update button, the way back, and signing releases ([docs/installing.md](docs/installing.md)) |
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |

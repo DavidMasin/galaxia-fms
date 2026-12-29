@@ -1,0 +1,59 @@
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); }
+h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 13px; }
+button, .button { cursor: pointer; font-weight: 500; white-space: nowrap; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
+.button { display: inline-block; padding: 8px 18px; border-radius: var(--radius); background: var(--brand-fill); color: #fff; text-decoration: none; }
+.button:hover { background: var(--brand-fill-hover); }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+a { color: var(--brand-text); }
+
+#tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px; }
+#search { flex: 1 1 260px; max-width: 420px; }
+#kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+#kept { margin-left: auto; }
+#go-on { order: -1; flex-basis: auto; }
+#notice { flex: none; padding: 9px 20px; background: var(--panel); color: var(--amber); }
+main { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 24px; }
+main:focus { outline: none; }
+
+/* One evening: its name stays on top while its recordings go by. */
+section > header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 12px 0 8px; background: var(--bg); }
+h2 { font-size: var(--t-lead); font-weight: var(--w-title); }
+header span, #foot, .empty { color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 14px; }
+section { padding-bottom: 14px; }
+
+.card { position: relative; border-radius: var(--radius); background: var(--panel); overflow: hidden; content-visibility: auto; contain-intrinsic-size: 240px 212px; }
+.card:hover { background: var(--panel-2); }
+.card > a { display: block; height: 100%; color: inherit; text-decoration: none; border-radius: var(--radius); }
+.card > a:focus-visible { outline-offset: -3px; }
+.card.last { box-shadow: inset 0 0 0 2px var(--brand); }
+.card.chosen { box-shadow: inset 0 0 0 3px var(--brand-text); }
+.film { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; padding: 34px 12px 26px; background: var(--ink); color: var(--faint); font-size: 13px; text-align: center; }
+.film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.length { position: absolute; right: 6px; bottom: 6px; padding: 1px 7px; border-radius: var(--radius-s); background: rgba(11, 16, 19, .85); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+.now .length { background: var(--red); color: var(--ink); font-weight: 600; }
+.words { padding: 8px 12px 11px; display: grid; gap: 2px; }
+.words b { font-weight: var(--w-title); display: flex; gap: 9px; font-variant-numeric: tabular-nums; }
+.words b span + span { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words small { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words .warn { color: var(--amber); white-space: normal; }
+
+/* On the picture, each in its corner. Seen when they say something, or when somebody is there. */
+.card button { position: absolute; top: 6px; padding: 3px 9px; font-size: 13px; background: rgba(11, 16, 19, .85); border-color: transparent; color: #fff; opacity: 0; }
+.card:hover button, .card:focus-within button, .card button[aria-pressed=true], .comparing .card button { opacity: 1; }
+.card button:hover { border-color: #fff; }
+.card .keep { left: 6px; } .card .keep[aria-pressed=true] { color: var(--amber); }
+.card .doglog { top: auto; right: 8px; bottom: 8px; border-color: var(--line-2); }
+.card .beside { right: 6px; } .card .beside[aria-pressed=true] { background: var(--brand-fill); }
+@media (hover: none) { .card button { opacity: 1; } }
+
+#foot { padding-top: 10px; font-size: 14px; }
+.empty { padding: 40px 0; max-width: 60ch; display: grid; gap: 10px; justify-items: start; }
+#compare { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 20px; background: var(--brand-soft); border-top: 1px solid var(--brand); }
+#compare span { flex: 1 1 200px; }

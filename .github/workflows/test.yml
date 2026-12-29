@@ -94,7 +94,7 @@ jobs:
           packages="./autostart ./camera ./cmd/galaxia-camera ./cmd/galaxia-ds ./cmd/galaxia-field ./cmd/galaxia-setup ./cmd/galaxia-sign ./desktop ./doglog/storage ./dsctl ./fieldctl ./secrets ./update"
           go vet -composites=false -hostport=false -structtag=false $packages
           # Says what of the windows, keys and clicks this machine's desktop could try.
-          go test -count=1 -v -run "Dock|SpaceBar|FirstClick" ./dsctl ./cmd/galaxia-ds
+          go test -count=1 -v -run "Dock|SpaceBar|FirstClick|RecordingsWindow" ./dsctl ./cmd/galaxia-ds
           go test $packages
       - name: Start the camera program, end it by force, put a newer one on
         shell: pwsh

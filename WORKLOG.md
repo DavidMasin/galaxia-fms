@@ -4615,3 +4615,18 @@ One of the threads for David's "I want each log to be with a video". This part i
 
 **Not tried:** a real SystemCore. The folders, the names and the deleting of files there were read in WPILib's source; the light
 strip was not wired; what DogLog's extras cost on the robot is not known.
+
+## 2026-12-29: Recordings in the driver station app
+
+Thread "Add recordings to Galaxia DS", a part of "Robot logs with video". Galaxia Driver Station has a button **Recordings** that
+opens a window with every film on that computer, by evening, with pictures, search, filters and two to compare
+(`cmd/galaxia-ds/recordings.go`, `camera/library.*`). `camera/static/viewer_bar.js` is the top bar that all pages for recordings share.
+
+**Decided:** a window of its own, between the strip, the stops and the Driver Station, so that nothing of the stops moves. The list
+is made from the JSON of `/recordings.json`, so what others add to a recording is in it by itself. What the robot said is read
+once per recording and kept in `library.json` beside the films. The pictures are those of the thread "Make films quick
+to browse". The strip shows what the camera program says of its recording (`/rec-light.json`) and has a button that marks the
+moment on the film (`/recordings/mark`); both stay away while that program does not know them. No page uses the space bar or Enter:
+the Driver Station hears them from every window.
+
+**Not tried:** the driver station computer itself, real films, and the window beside a real Driver Station.

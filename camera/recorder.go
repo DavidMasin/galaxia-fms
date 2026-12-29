@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -476,8 +477,8 @@ func (recorder *Recorder) fail(problem string) {
 
 var notInFileName = regexp.MustCompile(`[^\p{L}\p{N} _-]+`)
 
-// start begins a recording. The caller holds the mutex.
-func (recorder *Recorder) start(kind, name string) (*session, error) {
+// start begins a recording of something that began at a moment, now or a while ago. The caller holds the mutex.
+func (recorder *Recorder) start(kind, name string, started time.Time) (*session, error) {
 	if recorder.disk.stuck() {
 		return nil, errors.New(diskStuck)
 	}
@@ -493,7 +494,7 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 		name = "Recording"
 	}
 	safe := strings.TrimSpace(notInFileName.ReplaceAllString(name, "-"))
-	id := now.Format("2006-01-02 15-04-05 ") + safe
+	id := started.Format("2006-01-02 15-04-05 ") + safe
 	folder := filepath.Join(recorder.folder, id)
 	err := os.Mkdir(folder, 0o755)
 	for i := 2; errors.Is(err, os.ErrExist) && i < 100; i++ {
@@ -509,13 +510,17 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 		return nil, err
 	}
 	session := &session{
-		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true, ClockAhead: recorder.clockAhead,
+		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: started, GoingOn: true, ClockAhead: recorder.clockAhead,
 			Alliances: []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
 		files: map[string]*writing{}, folder: folder, stopAt: now.Add(longestRecording),
 	}
 	recorder.problem = ""
 	recorder.sessions = append(recorder.sessions, session)
-	recorder.list = append(recorder.list, session.Recording)
+	at := len(recorder.list)
+	for at > 0 && started.Before(recorder.list[at-1].Started) && recorder.list[at-1].Kind != KindClip {
+		at--
+	}
+	recorder.list = slices.Insert(recorder.list, at, session.Recording)
 	return session, nil
 }
 
@@ -526,11 +531,10 @@ func (recorder *Recorder) startNow(kind, name string) (*session, error) {
 
 // startFrom begins one of something that began a while ago, as far as the cameras' last seconds go back.
 func (recorder *Recorder) startFrom(kind, name string, started time.Time) (*session, error) {
-	session, err := recorder.start(kind, name)
+	session, err := recorder.start(kind, name, started)
 	if err != nil {
 		return nil, err
 	}
-	session.Started = started
 	since := started.Add(-recordBefore)
 	// So much at once must not look like a disk that is too slow.
 	for left := recorder.now().Sub(since); left > 2*recordBefore && recorder.taped(since) > mostWaiting/2; left /= 2 {
@@ -688,12 +692,14 @@ func (recorder *Recorder) checkDisk() {
 	}
 	for _, recording := range look {
 		size := int64(0)
-		entries, _ := os.ReadDir(filepath.Join(recorder.folder, recording.Id))
-		for _, entry := range entries {
-			if info, err := entry.Info(); err == nil {
-				size += info.Size()
+		_ = filepath.WalkDir(filepath.Join(recorder.folder, recording.Id), func(_ string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() {
+				if info, err := entry.Info(); err == nil {
+					size += info.Size()
+				}
 			}
-		}
+			return nil
+		})
 		recorder.sizes[recording] = size
 	}
 	sizes := map[*Recording]int64{}
@@ -754,6 +760,21 @@ func (recorder *Recorder) forget(recording *Recording) {
 	recorder.list = slices.DeleteFunc(recorder.list, func(other *Recording) bool { return other == recording })
 }
 
+// besideFilms are the names of the files that this program keeps in a recording's folder beside the films, and deletes
+// with it. What somebody else put there stays.
+var besideFilms = []string{robotLogFile, robotValuesFile}
+
+// keepsBeside adds names to them, for a part of the program with files of its own: from an init function, with patterns as
+// path.Match has them, such as "preview-*.jpg", or "notes/*.json" for files in one folder more.
+func keepsBeside(patterns ...string) {
+	for _, pattern := range patterns {
+		if _, err := path.Match(pattern, ""); err != nil || strings.Count(pattern, "/") > 1 || pattern == "*" {
+			panic("not a name of files beside a film: " + pattern)
+		}
+	}
+	besideFilms = append(besideFilms, patterns...)
+}
+
 // removeFiles deletes the files a recording is made of, and its folder when nothing else is in there.
 func (recorder *Recorder) removeFiles(recording *Recording) error {
 	folder := filepath.Join(recorder.folder, recording.Id)
@@ -763,13 +784,24 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		base := filepath.Join(folder, camera.base)
 		paths = append(paths, base+".mp4", base+".mp4.new", base+unfinished)
 	}
-	for _, name := range []string{robotLogFile, robotValuesFile, recordingFile} {
-		paths = append(paths, filepath.Join(folder, name))
+	var folders []string
+	for _, pattern := range besideFilms {
+		found, _ := fs.Glob(os.DirFS(folder), pattern)
+		for _, name := range found {
+			paths = append(paths, filepath.Join(folder, filepath.FromSlash(name)))
+			if inside, _, ok := strings.Cut(name, "/"); ok && !slices.Contains(folders, inside) {
+				folders = append(folders, inside)
+			}
+		}
 	}
+	paths = append(paths, filepath.Join(folder, recordingFile))
 	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+	}
+	for _, inside := range folders {
+		_ = os.Remove(filepath.Join(folder, inside))
 	}
 	_ = os.Remove(folder)
 	return nil
@@ -883,7 +915,7 @@ func (recorder *Recorder) Clip(length time.Duration, name string) (Recording, er
 	if name == "" {
 		name = "Clip"
 	}
-	clip, err := recorder.start(KindClip, name)
+	clip, err := recorder.start(KindClip, name, recorder.now())
 	if err != nil {
 		return Recording{}, err
 	}

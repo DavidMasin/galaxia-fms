@@ -872,22 +872,24 @@ let recordBusy = false;
 function openLinked() {
   const id = new URLSearchParams(location.hash.slice(1)).get("recording");
   if (!id) return;
-  history.replaceState(null, "", location.pathname);
   show("recordings");
-  if (!recordings.openById(id)) notice("That recording is not on this computer any more.");
+  const found = recordings.openById(id);
+  if (!found && recordings.askForAll()) return; // It may be an older one. The next answer has them all.
+  history.replaceState(null, "", location.pathname);
+  if (!found) notice("That recording is not on this computer any more.");
 }
 addEventListener("hashchange", () => { if (!$("record").hidden) openLinked(); });
 
 repeat(async () => {
   let list = null;
-  try { list = await getJSON("/recordings.json"); } catch { }
+  try { list = await getJSON("/recordings.json" + recordings.query()); } catch { }
   $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
   if (!list) { if (view === "recordings") show("both"); return 10000; }
   recordings.tell(list);
   openLinked();
   // A match is recorded by itself. The button is for a recording by hand.
   const going = list.by_hand ?? list.recordings.some(recording => recording.going_on);
-  const match = !!list.recording && !going;
+  const match = !!list.recording && !going && list.recordings.some(({ going_on, kind }) => going_on && kind === "match");
   $("record").classList.toggle("on", going || match);
   $("record").disabled = match || recordBusy;
   $("record").textContent = match ? "Recording" : going ? "Stop recording" : "Record";
@@ -934,7 +936,7 @@ document.addEventListener("keydown", event => {
   else if (view === "recordings") return;
   else if (digit) enlarge(digit === big ? null : digit);
   else if (event.key === "0" || event.key === "Escape") enlarge(null);
-  else if (event.key === " " && !event.target.matches("button, a, input")) playOrPause();
+  else if (event.key.toLowerCase() === "k" && !event.target.matches("input")) playOrPause();
   else if (event.key === "l") goLive();
   else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const step = event.key === "ArrowLeft" ? -1000 : 1000;
@@ -949,7 +951,7 @@ function fullScreen() {
 
 $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
   ["1 to 9", "One camera large; the same key again shows all"], ["0 or Esc", "All cameras"],
-  ["Wheel, drag", "Zoom into the large camera and move around"], ["Space", "Pause and look back, or play"],
+  ["Wheel, drag", "Zoom into the large camera and move around"], ["K", "Pause and look back, or play"],
   ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["F", "Full screen"],
 ].flatMap(([key, what]) => [make("dt", {}, key), make("dd", {}, what)]))], { yes: "Close", only: true });
 

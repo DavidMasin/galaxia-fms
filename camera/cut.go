@@ -162,7 +162,7 @@ func (recorder *Recorder) Cut(id string, from, to float64, name string) (Recordi
 	if name == "" {
 		name = "Clip of " + source.Match
 	}
-	cutting, err := recorder.start(KindClip, name)
+	cutting, err := recorder.start(KindClip, name, recorder.now())
 	if err != nil {
 		return Recording{}, err
 	}

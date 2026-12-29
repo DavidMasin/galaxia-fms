@@ -224,8 +224,9 @@ camera at all there is a recording too, with what the robot told; it is deleted 
 three minutes takes about 90 MB a camera. A start that is called off leaves nothing.
 
 - **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
-  recorded. `-record-matches=false` turns it off.
-- Above 50 GB the oldest are deleted, those of enables before runs and matches; `-keep-gb 200` changes that, and `0` keeps all. *Change* on the page's *Recordings* does
+  recorded. `-record-matches=false` turns it off, and then enables are recorded only when somebody turned that on with *Change*.
+- Above 100 GB the oldest are deleted, those of enables before runs and matches; `-keep-gb 200` changes that, and `0` keeps all. With
+  less than 10 GB free on the disk, films of enables that are over 12 hours old go too, unless it is `0`. *Change* on the page's *Recordings* does
   the same, wins over the option, and can also set a number of days. Its choices are in `recordings\settings.json`; when that file cannot
   be read nothing is deleted. What is marked **Keep**, what somebody recorded by hand, and clips are never deleted by themselves, and
   neither is the newest recording. An evening of 4 hours with 3 cameras that never stop is about 22 GB. With less than 5 GB free on the disk nothing is recorded,
@@ -240,16 +241,28 @@ In normal mode, where the FMS runs no matches, the field app's **practice timer*
 starts a recording, with a mark for each phase, and it ends 5 seconds after the last phase, at Reset, or after a pause
 of a minute. Without the timer, record by hand.
 
-**Every enable**, for the programming team, is off until somebody turns it on with *Change*. The program then asks the FMS's Robot page
-about twice a second whether the robot is enabled, and records from 3 seconds before until 5 seconds after it. An enable shorter than a
-second leaves nothing, and one of over 20 minutes is recorded for 20. During a match or a run only that is recorded.
+**Every enable** of the robot is recorded too, unless somebody turned that off with *Change*. The program asks the FMS's Robot page
+about twice a second whether the robot is enabled, and records from 3 seconds before until 5 seconds after it.
+
+- The FMS keeps a recording of the robot for each enable, with exact times. So the film begins at the right moment also when the FMS did
+  not answer for a while: up to a minute of what the cameras sent is in memory. An enable that came and went in that time gets its film
+  afterwards. If it is too long ago, the page says that it has no film, and why.
+- **One film can hold several of the FMS's recordings**: those end 3 seconds after the robot is disabled, and a film after 5. The film lists
+  them (`robots`).
+- One that lasts longer than 20 minutes goes on in a new film, which begins 3 seconds before the end of the one before. `goes_on_in` and
+  `follows` in `recording.json` lead from one to the other. The FMS splits its own recordings after 20 minutes too, but not at the same moment.
+- An enable shorter than a second leaves no film, and the FMS keeps nothing of it either. The page counts those it saw.
+- While the FMS does not answer, a film goes on for 3 minutes at most. While it answers and does not hear the robot, for 10 seconds.
+- During a match or a run only that is recorded. During a recording by hand each enable has its own film as well.
+- When the camera program is ended in the middle, the film until then is saved at the next start, and the enable goes on in a new one.
+- Settings from a version where this was off unless somebody turned it on stay off, as nobody can tell whether that was wanted. The page asks once.
 
 ### The film and what the robots did, together
 
 `http://localhost:8791/recordings/review` on the driver station PC shows a match's films above what the FMS logged of every
 robot, on one time line: enabled, disabled, stopped or not connected, battery, trip time and lost packets. **Click on
 a graph and all films go to that moment**; drag to go through it. The robot with the most trouble is chosen at first; a click on another
-team shows that one. At the side are the moments to look at, such as the lowest battery. Space plays, the arrows go a second, with
+team shows that one. At the side are the moments to look at, such as the lowest battery. K plays, the arrows go a second, with
 Shift a tenth. In the FMS, **Run, Cameras** has the button **With robot data** for it on that PC. What else the page does is in
 [Replay](../../docs/cameras.md#replay-the-film-and-the-robots-values-on-one-time-line).
 
@@ -287,7 +300,7 @@ For programs on the driver station PC, at `http://localhost:8791`:
 | Address | What |
 |---------|------|
 | `GET /fms.json` | the match on the field: state, time left, teams, score, robots |
-| `GET /recordings.json` | all recordings, the newest first, each with its videos and marks |
+| `GET /recordings.json` | all recordings, the newest first, each with its videos and marks; `?newest=200` only so many, and `total` says how many there are. Also `evenings` (how many fit), `missed` (enables without a film, and why) and `touches` (those under a second today) |
 | `GET /recordings/<id>/robots.json` | what the robots did in it, when `robot_log` is true in the list |
 | `POST /recordings/start` `{"name": "Drive practice"}`, `POST /recordings/stop` | record by hand, 3 hours at most |
 | `POST /recordings/clip` `{"seconds": 30}` | save the last seconds of every camera, 60 at most |

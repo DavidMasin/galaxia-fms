@@ -947,7 +947,7 @@ $("which").onchange = $("with").onchange = () => {
 };
 document.addEventListener("keydown", event => {
   if (!first || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("select, input")) return;
-  if (event.key === " " && !event.target.matches("button, a")) toggle();
+  if (event.key.toLowerCase() === "k") toggle();
   else if (event.key === "ArrowLeft") seek(at - (event.shiftKey ? 0.1 : 1));
   else if (event.key === "ArrowRight") seek(at + (event.shiftKey ? 0.1 : 1));
   else if (event.key === ",") { pause(); seek(at - PICTURE); }

@@ -400,3 +400,36 @@ func TestAskForTheNewestOnly(t *testing.T) {
 	assert.Equal(t, 3, list.Total)
 	assert.Equal(t, "2026-12-25 18-30-00 Same 3", list.Recordings[0].Id)
 }
+
+func TestFilesOfOthersBesideAFilm(t *testing.T) {
+	before := besideFilms
+	defer func() { besideFilms = before }()
+	keepsBeside("preview-*.jpg", "notes/*.json")
+	assert.Panics(t, func() { keepsBeside("*") })
+	bench := newReplayBench(t)
+	record := func() string {
+		bench.recorder.mutex.Lock()
+		session, err := bench.recorder.startNow(KindHand, "Notes")
+		require.NoError(t, err)
+		bench.recorder.stop(session)
+		bench.recorder.mutex.Unlock()
+		bench.recorder.finishing.Wait()
+		folder := filepath.Join(bench.folder, session.Id)
+		require.NoError(t, os.Mkdir(filepath.Join(folder, "notes"), 0o755))
+		for _, name := range []string{"preview-pi.jpg", "notes/a.json"} {
+			require.NoError(t, os.WriteFile(filepath.Join(folder, name), make([]byte, 5000), 0o644))
+		}
+		return session.Id
+	}
+	id := record()
+	bench.recorder.checkDisk()
+	assert.Greater(t, bench.recorder.List().UsedBytes, int64(10_000))
+	require.NoError(t, bench.recorder.Delete(id))
+	assert.NoDirExists(t, filepath.Join(bench.folder, id))
+	id = record()
+	own := filepath.Join(bench.folder, id, "my notes.txt")
+	require.NoError(t, os.WriteFile(own, nil, 0o644))
+	require.NoError(t, bench.recorder.Delete(id))
+	assert.FileExists(t, own)
+	assert.NoFileExists(t, filepath.Join(bench.folder, id, "preview-pi.jpg"))
+}

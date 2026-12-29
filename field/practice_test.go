@@ -76,6 +76,22 @@ func TestPracticeWaitsForItsRobotOnly(t *testing.T) {
 	assert.Equal(t, "ready", arena.Practice().State)
 }
 
+func TestPracticeKeepsWhatIsChosenBeforeTheTeam(t *testing.T) {
+	arena := setupTestArena(t)
+	addTeams(t, arena, 254)
+	part, driver := PracticeDriving, "Noa"
+	require.Nil(t, arena.SetUpPractice(PracticeSetup{Part: &part}))
+	require.Nil(t, arena.SetUpPractice(PracticeSetup{Driver: &driver}))
+	practice := arena.Practice()
+	assert.Equal(t, "idle", practice.State, "nothing goes on the field without a team")
+	assert.Equal(t, part, practice.Part)
+	require.Nil(t, arena.SetUpPractice(PracticeSetup{Teams: map[string]int{"R1": 254}}))
+	practice = arena.Practice()
+	assert.Equal(t, "waiting", practice.State)
+	assert.Equal(t, [2]string{part, driver}, [2]string{practice.Part, practice.Driver})
+	assert.ErrorContains(t, arena.SetUpPractice(PracticeSetup{Teams: map[string]int{}}), "type the number of the team")
+}
+
 func TestPracticeOfOnePart(t *testing.T) {
 	arena := practiceArena(t, PracticeDriving)
 	first := phaseIndex(arena, gamedef.RobotsTeleop)

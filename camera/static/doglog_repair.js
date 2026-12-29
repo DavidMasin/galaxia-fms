@@ -61,7 +61,7 @@ function draw() {
   problem.textContent = state.problem || "";
   check.disabled = !connected || !!busy;
   checked.textContent = busy === "checking" ? "Comparing…" : busy ? "Mending…" : state.checked_at ? `Compared ${day(state.checked_at)}` : "";
-  part(findings, [report?.problem, report?.findings, repaired, busy], () => connected && report ? drawFindings(report, repaired, busy) : []);
+  part(findings, [report?.problem, report?.note, report?.findings, repaired, busy], () => connected && report ? drawFindings(report, repaired, busy) : []);
   part(rows, [report?.rows, report?.foreign], () => connected && report ? drawRows(report) : []);
   part(push, [connected, state.push], () => connected ? drawPush(state.push) : []);
 }
@@ -87,6 +87,13 @@ function drawFindings(report, repaired, busy) {
     mend.disabled = !!busy || !wanted().length;
   };
   mend.onclick = () => ask("repair", { ids: wanted() });
+  if (report.note) {
+    parts.push(make("p", {}, report.note, " ", make("button", { onclick: () => {
+      for (const one of report.findings) chosen.set(one.id, true);
+      for (const tick of list.querySelectorAll("input")) tick.checked = true;
+      count();
+    } }, "Choose all")));
+  }
   const list = make("ul", { style: "list-style: none; padding: 0; display: grid; gap: 10px" }, ...report.findings.map(one => {
     const words = [make("b", {}, one.path || one.recording), make("br"), one.says];
     if (!one.fix) return make("li", {}, ...words);

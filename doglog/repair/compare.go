@@ -21,7 +21,7 @@ const (
 	stateBusy    = "being sent"
 	stateStays   = "only here"
 	stateNotHere = "only in the cloud"
-	stateTaken   = "taken off DogLog"
+	stateTaken   = "not in DogLog any more"
 )
 
 // Finding is one thing that is out of step.
@@ -60,6 +60,7 @@ type Report struct {
 	Rows     []Row     `json:"rows"` // The newest first; those that are only in the cloud last.
 	Findings []Finding `json:"findings"`
 	Problem  string    `json:"problem,omitempty"`
+	Note     string    `json:"note,omitempty"` // Something to know before choosing what to mend.
 	// Foreign files are in the storage or in DogLog's list, but not Galaxia's. Nothing here touches them.
 	Foreign int `json:"foreign"`
 	// ForeignLogs names some of them that are logs, such as those that Studio took from the robot by itself.
@@ -127,6 +128,12 @@ func compare(recordings []Recording, listing Listing, objects []Object) Report {
 			"this is the right storage and folder. If it is, send one recording from its own page; until one of the files is "+
 			"there, nothing is mended and no older recordings are sent.",
 			len(all.known))
+	}
+	for _, recording := range recordings {
+		if len(all.known) == 0 && slices.ContainsFunc(recording.Files, func(file WantedFile) bool { return file.Registered }) {
+			all.report.Note = "DogLog lists none of Galaxia's files, and it did before. That is so with a new DogLog team. To " +
+				"list everything again, choose all."
+		}
 	}
 	recordings = slices.Clone(recordings)
 	slices.SortStableFunc(recordings, func(a, b Recording) int { return b.Started.Compare(a.Started) })
@@ -196,7 +203,7 @@ func (all *comparison) recording(recording Recording) {
 			says := "It is in the storage, and DogLog does not list it."
 			if file.Registered {
 				taken = true
-				says = "It is in the storage, and somebody took it off DogLog's list."
+				says = "It is in the storage, and DogLog does not list it any more. Somebody may have taken it off."
 			}
 			all.find("add", Finding{Recording: recording.ID, Path: file.Path, Says: says, Fix: "Add it to DogLog's list.",
 				Optional: file.Registered,
@@ -224,8 +231,8 @@ func (all *comparison) recording(recording Recording) {
 		row.State = stateTaken
 		if row.missing > 0 || row.InStorage < row.Wanted {
 			row.lacks = true
-			all.find("send", Finding{Recording: recording.ID, Says: "Somebody took files of it off DogLog's list, and they " +
-				"are not in the storage any more.", Fix: "Send them again.", Optional: true, send: true})
+			all.find("send", Finding{Recording: recording.ID, Says: "DogLog does not list files of it any more, and " +
+				"they are not in the storage either. Somebody may have removed them.", Fix: "Send them again.", Optional: true, send: true})
 		}
 	case lacks && row.InStorage == 0 && row.InDogLog == 0:
 		row.State, row.unsent, row.lacks = stateUnsent, true, true

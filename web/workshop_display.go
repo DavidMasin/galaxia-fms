@@ -41,6 +41,8 @@ const (
 	// What was learned from them is not shown for longer than this without a new answer.
 	workshopAskedLasts = 15 * time.Second
 	workshopMostLines  = 5
+	// How long a sentence from another part of Galaxia may be.
+	workshopMostLetters = 120
 	// How long a run is still shown on a field that is not there for practice.
 	workshopRunLasts = 5 * time.Minute
 )
@@ -521,7 +523,7 @@ func (screens *workshopScreens) askBattery(ctx context.Context) *workshopBattery
 		battery.Name = cutText(answer.Current.Name, 20)
 	}
 	if answer.Advice.Level != "" {
-		battery.Advice = answer.Advice.Words
+		battery.Advice = cutText(answer.Advice.Words, workshopMostLetters)
 	}
 	return battery
 }
@@ -552,7 +554,7 @@ func (screens *workshopScreens) askCheck(ctx context.Context) *workshopCheck {
 				if slices.Contains(workshopCheckLines, line.Id) {
 					words = strings.TrimPrefix(line.Name+": "+line.Words, ": ")
 				}
-				check.Lines = append(check.Lines, workshopLine{line.State, words})
+				check.Lines = append(check.Lines, workshopLine{line.State, cutText(words, workshopMostLetters)})
 			}
 		}
 	}

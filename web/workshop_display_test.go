@@ -214,10 +214,10 @@ func TestWorkshopAsksOtherParts(t *testing.T) {
 			{"id": "battery", "name": "Battery", "state": "bad", "words": "11.1 V at rest."}], "notKnown": [{"id": "disk"}]}`,
 	}
 	mux := newRouteMux(web.lockedHandler)
-	for path, answer := range answers {
+	for path := range answers {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			if web.userMay(w, r, model.PermRobot) {
-				_, _ = w.Write([]byte(answer))
+				_, _ = w.Write([]byte(answers[path]))
 			}
 		})
 	}
@@ -238,6 +238,8 @@ func TestWorkshopAsksOtherParts(t *testing.T) {
 	assert.Equal(t, &workshopCheck{
 		Lines: []workshopLine{{"bad", "Battery: 11.1 V at rest."}, {"warn", "Computer"}}, Total: 3, Wrong: 2, NotKnown: 1,
 	}, screens.askCheck(t.Context()))
+	answers["/api/v1/batteries"] = `{"advice": {"level": "soon", "words": "` + strings.Repeat("a", 500) + `"}}`
+	assert.Equal(t, strings.Repeat("a", workshopMostLetters)+"…", screens.askBattery(t.Context()).Advice)
 	var nothing struct{}
 	assert.False(t, screens.askOwn(t.Context(), "/api/v1/admins", &nothing), "it may only watch and see the robot")
 	assert.False(t, screens.askOwn(t.Context(), "/api/v1/not_there", &nothing))

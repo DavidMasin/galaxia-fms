@@ -123,7 +123,8 @@ type Device struct {
 	MapX          *float64                     `json:"mapX,omitempty"`
 	MapY          *float64                     `json:"mapY,omitempty"`
 	CounterTotals map[string]float64           `json:"counterTotals,omitempty"`
-	Checks        map[string]model.DeviceCheck `json:"checks,omitempty"` // Only in the copy that stays.
+	Checks        map[string]model.DeviceCheck `json:"checks,omitempty"`       // Only in the copy that stays.
+	NothingMoves  []string                     `json:"nothingMoves,omitempty"` // Like Checks: what is wired again is asked again.
 	CreatedAt     time.Time                    `json:"createdAt"`
 }
 
@@ -134,6 +135,15 @@ type Behaviour struct {
 	Bindings      []Set      `json:"bindings"`
 	Automations   []Set      `json:"automations"`
 	Lighting      []Lighting `json:"lighting"`
+	Benches       []Bench    `json:"benches,omitempty"`
+}
+
+// Bench is the setup of the Programming page in one field profile.
+type Bench struct {
+	Profile      string                 `json:"profile"`
+	RobotLink    bool                   `json:"robotLink"`
+	RobotOutputs []string               `json:"robotOutputs"`
+	Stopwatches  []model.BenchStopwatch `json:"stopwatches"`
 }
 
 // Set is the YAML of one page for one game in one field profile. Game is empty for what belongs to every game.

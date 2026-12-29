@@ -452,6 +452,11 @@ func (web *Web) addTeamsForMatch(teams ...int) error {
 	if !web.arena.CurrentMatch.ShouldAllowSubstitution() {
 		return errors.New("Can't substitute teams for qualification matches.")
 	}
+	return web.addMissingTeams(teams...)
+}
+
+// addMissingTeams adds the teams that are not in the team list to it, with only their numbers.
+func (web *Web) addMissingTeams(teams ...int) error {
 	added := []int{}
 	for _, team := range teams {
 		if team == 0 || slices.Contains(added, team) {

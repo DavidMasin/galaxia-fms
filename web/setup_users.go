@@ -5,6 +5,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/secrets"
 	"net/http"
@@ -375,7 +376,7 @@ func (web *Web) inviteCreatePostHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	invite.MaxUses, _ = strconv.Atoi(r.PostFormValue("max_uses"))
 	hours, _ := strconv.Atoi(r.PostFormValue("hours"))
-	if invite.EndsAt, err = endTime(r.PostFormValue("ends"), time.Now()); err != nil {
+	if invite.EndsAt, err = fieldctl.EndTime(r.PostFormValue("ends"), time.Now()); err != nil {
 		web.usersError(w, r, err)
 		return
 	}

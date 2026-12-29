@@ -29,6 +29,7 @@ _testmain.go
 .DS_Store
 static/logs
 /journal
+/robot/
 static/img/avatars
 
 # Galaxia FMS
@@ -75,3 +76,5 @@ field-app.token
 *galaxia-signing-key*.json
 /galaxia-guard
 /galaxia-guard.exe
+/galaxia-join
+/galaxia-join.exe

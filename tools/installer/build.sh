@@ -40,6 +40,9 @@ build "$work/field/galaxia-relay" ./cmd/galaxia-relay
 build "$work/ds/galaxia-ds" ./cmd/galaxia-ds "$window"
 build "$work/ds/galaxia-guard" ./cmd/galaxia-guard # With its console, for its commands.
 cp "$work/ds/galaxia-guard$ext" "$work/field/"
+# The field app gives it to new computers, and the driver station app puts it on its own.
+build "$work/ds/galaxia-join" ./cmd/galaxia-join "$window"
+cp "$work/ds/galaxia-join$ext" "$work/field/"
 cp -r LICENSE NOTICE.md README.md font schedules static switch_config.txt templates "$work/field/"
 echo "$version" > "$work/field/VERSION"
 mkdir -p "$work/field/docs"

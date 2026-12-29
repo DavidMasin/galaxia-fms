@@ -5,8 +5,10 @@ package stream
 
 import (
 	"context"
+	"encoding/binary"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -26,10 +28,14 @@ const (
 	// values stay on NetworkTables as if they were still true.
 	logPrefix = "/Robot/"
 	logSilent = 3 * time.Second
-	// WPILib's word about the match; the bit says that an FMS is attached.
-	controlWord = "/FMSInfo/FMSControlWord"
-	fmsAttached = 0x10
+	// WPILib's word about the match; the bit says that an FMS is attached. From 2027 it is a struct of eight bytes, which
+	// had another name in the first versions.
+	controlWord    = "/FMSInfo/FMSControlWord"
+	fmsAttached    = 0x10
+	newFmsAttached = 1 << 60
 )
+
+var newControlWords = []string{"/DriverStation/ControlWord", "/FMSInfo/ControlWord"}
 
 // Values that DogLog writes fifty times a second and that never stand still on a real robot.
 var logPulse = []string{"/Robot/SystemStats/BatteryVoltage", "/Robot/SystemStats/3v3Rail/Voltage",
@@ -122,7 +128,7 @@ func (robot *robot) follow(ctx context.Context, address string) {
 		return
 	}
 	defer client.Close()
-	err = client.SubscribeEvery(append([]string{controlWord}, logPulse...), time.Second, robot.received)
+	err = client.SubscribeEvery(slices.Concat([]string{controlWord}, newControlWords, logPulse), time.Second, robot.received)
 	if err != nil || client.Browse("", robot.announced) != nil || robot.subscribe(client) != nil {
 		return
 	}
@@ -171,6 +177,9 @@ func (robot *robot) received(value nt4.Value) {
 	}
 	if word, ok := number(value.Value); ok && value.Topic == controlWord {
 		robot.inMatch = int64(word)&fmsAttached != 0
+	}
+	if word, ok := value.Value.([]byte); ok && len(word) == 8 && slices.Contains(newControlWords, value.Topic) {
+		robot.inMatch = binary.LittleEndian.Uint64(word)&newFmsAttached != 0
 	}
 }
 

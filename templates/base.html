@@ -19,18 +19,21 @@ Base template used by most pages to include common resources and optionally rend
           aria-controls="mainMenu" aria-expanded="false" aria-label="Menu"><i class="bi bi-list"></i></button>
         <div class="collapse navbar-collapse" id="mainMenu">
           <ul class="navbar-nav me-auto">
+            <li class="nav-item"><a class="nav-link" href="/practice">Practice</a></li>
+            {{if eq fieldUse "event"}}
             <li class="nav-item"><a class="nav-link" href="/match_play">Match play</a></li>
+            {{end}}
             <li class="nav-item dropdown">
               <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Run</a>
               <div class="dropdown-menu">
                 <div class="menu-groups">
                   <div class="menu-group">
                     <a class="dropdown-item" href="/field_control">Field control</a>
-                    <a class="dropdown-item" href="/practice/queue">Practice queue</a>
+                    <a class="dropdown-item" href="/programming">Programming</a>
                     <a class="dropdown-item" href="/match_review">Match review</a>
                     <a class="dropdown-item" href="/match_logs">Match logs</a>
                     <a class="dropdown-item" href="/cameras">Cameras</a>
-                    <a class="dropdown-item" href="/alliance_selection">Alliance selection</a>
+                    <a class="dropdown-item" href="/robot">Robot</a>
                   </div>
                 </div>
               </div>
@@ -111,12 +114,23 @@ Base template used by most pages to include common resources and optionally rend
               </div>
             </li>
             <li class="nav-item dropdown">
-              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Reports</a>
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Tournament</a>
               <div class="dropdown-menu">
                 <div class="menu-groups">
                   <div class="menu-group">
-                    <div class="dropdown-header">PDF: event</div>
-                    <a class="dropdown-item" target="_blank" href="/reports/pdf/teams">Team list</a>
+                    <div class="dropdown-header">Matches</div>
+                    {{if ne fieldUse "event"}}
+                    <a class="dropdown-item" href="/match_play">Match play</a>
+                    {{end}}
+                    <a class="dropdown-item" href="/setup/schedule">Match schedule</a>
+                    <a class="dropdown-item" href="/practice/queue">Practice queue</a>
+                    <a class="dropdown-item" href="/alliance_selection">Alliance selection</a>
+                    <a class="dropdown-item" href="/setup/breaks">Scheduled breaks</a>
+                    <a class="dropdown-item" href="/setup/judging">Judge schedule</a>
+                    <a class="dropdown-item" href="/setup/awards">Awards</a>
+                  </div>
+                  <div class="menu-group">
+                    <div class="dropdown-header">PDF</div>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/practice">Practice schedule</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/qualification">Qualification schedule</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/schedule/playoff">Playoff schedule</a>
@@ -127,8 +141,16 @@ Base template used by most pages to include common resources and optionally rend
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/backups">Backup teams</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/coupons">Playoff alliance coupons</a>
                   </div>
+                </div>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false">Reports</a>
+              <div class="dropdown-menu">
+                <div class="menu-groups">
                   <div class="menu-group">
-                    <div class="dropdown-header">PDF: field</div>
+                    <div class="dropdown-header">PDF</div>
+                    <a class="dropdown-item" target="_blank" href="/reports/pdf/teams">Team list</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/teams?showHasConnected=true">Team connection status</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/practice">Practice cycle report</a>
                     <a class="dropdown-item" target="_blank" href="/reports/pdf/cycle/qualification">Qualification cycle report</a>
@@ -158,10 +180,6 @@ Base template used by most pages to include common resources and optionally rend
                     <div class="dropdown-header">Event</div>
                     <a class="dropdown-item" href="/setup/settings">Settings</a>
                     <a class="dropdown-item" href="/setup/teams">Team list</a>
-                    <a class="dropdown-item" href="/setup/schedule">Match schedule</a>
-                    <a class="dropdown-item" href="/setup/judging">Judge schedule</a>
-                    <a class="dropdown-item" href="/setup/breaks">Scheduled breaks</a>
-                    <a class="dropdown-item" href="/setup/awards">Awards</a>
                     <a class="dropdown-item" href="/setup/games">Games</a>
                   </div>
                   <div class="menu-group">

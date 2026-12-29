@@ -558,7 +558,7 @@ func (m *Manager) replace(oldID, newID string, channels map[string]string, used 
 	record.Name, record.Place, record.Notes = oldDevice.name(), oldDevice.record.Place, oldDevice.record.Notes
 	record.Required, oldDevice.record.Required = oldDevice.record.Required, false
 	record.MapX, record.MapY = clonePointer(oldDevice.record.MapX), clonePointer(oldDevice.record.MapY)
-	record.Checks = nil // It is another board and other wires.
+	record.Checks, record.NothingMoves = nil, nil // It is another board and other wires.
 	if record.State == model.DevicePending {
 		if newDevice.online() {
 			newDevice.approvedAt = m.now()

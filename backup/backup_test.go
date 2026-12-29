@@ -54,7 +54,7 @@ func makeField(t *testing.T) *model.Database {
 		{DeviceId: "goal", Name: "Red goal", State: model.DeviceApproved, TokenHash: device.HashToken("hush"), Place: "red",
 			Manifest: `{"id":"goal","name":"Goal","channels":[{"id":"count","dir":"in","type":"counter"}]}`,
 			MapX:     &x, MapY: &x, Required: true, Notes: "By the <gate>", CounterTotals: map[string]float64{"count": 7},
-			Checks: map[string]model.DeviceCheck{"count": {Ok: true}}},
+			Checks: map[string]model.DeviceCheck{"count": {Ok: true}}, NothingMoves: []string{"lamp"}},
 		{DeviceId: "bad", State: model.DeviceBlocked, TokenHash: device.HashToken("x")},
 		{DeviceId: "new", State: model.DevicePending, TokenHash: device.HashToken("y")},
 	} {
@@ -72,6 +72,8 @@ func makeField(t *testing.T) *model.Database {
 	))
 	require.Nil(t, db.SaveLightingScenes(&model.LightingScenes{GameId: "ball-count", ProfileId: gym.Id,
 		Cells: map[string]map[string]model.LightingLook{"idle": {"strip": {P: "solid", C: []string{"#00ff00"}}}}}))
+
+	require.Nil(t, db.SaveBenchSet(&model.BenchSet{ProfileId: gym.Id, RobotLink: true, RobotOutputs: []string{"goal/lamp"}}))
 
 	settings, err := db.GetEventSettings()
 	require.Nil(t, err)
@@ -144,6 +146,7 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Equal(t, map[string]float64{"count": 7}, goal.CounterTotals)
 	assert.Equal(t, 0.25, *goal.MapX)
 	assert.Empty(t, goal.Checks, "what is wired again is tried again")
+	assert.Empty(t, goal.NothingMoves, "and asked about again")
 	assert.JSONEq(t, `{"id":"goal","name":"Goal","channels":[{"id":"count","dir":"in","type":"counter"}]}`, goal.Manifest)
 
 	gym, _ := db.GetFieldProfileByName("school gym")
@@ -153,6 +156,8 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Nil(t, set, "bindings that do not read are left out")
 	automations, _ := db.GetAutomationSet("", gym.Id)
 	assert.Equal(t, "paused: true\n", automations.Yaml)
+	bench, _ := db.GetBenchSet(gym.Id)
+	assert.Equal(t, []string{"goal/lamp"}, bench.RobotOutputs)
 	fixtures, _ := db.GetLightingFixtures(gym.Id)
 	require.Len(t, fixtures, 1)
 	assert.Equal(t, 0.5, fixtures[0].Brightness)

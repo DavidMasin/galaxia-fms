@@ -124,6 +124,12 @@ func (arena *Arena) updateDevices() {
 		var err error
 		switch action.Action {
 		case device.ActionStartMatch:
+			if arena.PracticeLoaded() && arena.MatchState == PostMatch {
+				// Made ready first, so that the press below counts for the run it starts.
+				if err = arena.NextPractice(); err != nil {
+					break
+				}
+			}
 			// A start button on the field is a press of the start gate as well (a phone never gets here).
 			if arena.EventSettings.StartGateEnabled && arena.MatchState == PreMatch {
 				arena.PressStartGate()

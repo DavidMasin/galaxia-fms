@@ -25,6 +25,18 @@
 .mode-blocker { display: flex; gap: var(--s2); color: var(--amber); font-size: var(--t-small); margin-top: var(--s3); }
 .mode-blocker .icon { width: 16px; height: 16px; margin-top: 1px; }
 
+/* Driver practice. */
+.practice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: 18px 20px; margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 1px solid var(--line); }
+.practice-what { flex: 1 1 240px; }
+.practice-what h3 { margin: 0; }
+.practice-state { font-size: var(--t-lead); font-weight: var(--w-title); }
+.practice-clock { font-size: var(--t-big); font-weight: var(--w-title); font-variant-numeric: tabular-nums; }
+.practice-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.practice-go { min-width: 170px; min-height: 52px; }
+.practice-actions .btn.ghost { min-height: 52px; }
+.practice-go.stop:not(:disabled) { background: var(--stop); border-color: var(--stop); color: #fff; }
+.practice-note { flex-basis: 100%; color: var(--amber); }
+
 /* What is wrong and what to do about it. */
 .problems { padding: 18px 20px; margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 2px solid var(--amber); }
 .problems.has-bad { border-color: var(--red); }
@@ -371,3 +383,14 @@ body:has(#page-network.active) main { max-width: 1760px; }
 /* Who can reach the robot: a device to a line. */
 .net-robot-line { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--t-small); overflow-wrap: anywhere; }
 .net-robot-line input { width: 100%; margin-bottom: 4px; }
+
+@media (max-width: 520px) { #joining-list .binding { grid-template-columns: minmax(0, 1fr) auto; } #joining-list .binding > :first-child { grid-column: 1 / -1; } #joining-list .pill { justify-self: start; } }
+/* Computers that ask to be let in (joining.js): one card each, with the code to compare. */
+.joining-now { display: grid; gap: var(--s3); margin: 0 0 var(--s4); }
+.joining { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) 20px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-l); }
+.joining > :first-child { flex: 1 1 340px; min-width: 0; overflow-wrap: anywhere; }
+.joining-code { font: var(--w-title) 32px/1.3 var(--mono); letter-spacing: 1px; }
+.joining .net-buttons { flex-wrap: wrap; align-items: center; }
+.joining-more { margin-top: var(--s3); color: var(--muted); }
+.joining-more summary { cursor: pointer; }
+.joining-more code { overflow-wrap: anywhere; }

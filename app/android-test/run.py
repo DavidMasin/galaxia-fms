@@ -34,6 +34,10 @@ def token(simulated):
     return answer["token"]
 
 
+def sent_a_token(simulated):
+    return any("gapp_" in header for _, headers in list(simulated.fms.requests) for header in headers)
+
+
 def first_run(phone, simulated):
     """A new phone on a field that nobody owns yet: finds out whose certificate is there, and makes the first account."""
     phone.shell(f"pm clear {APP}")
@@ -189,6 +193,7 @@ def another_certificate(phone, simulated):
         finally:
             simulated.give_address_to(None)
             stranger.shutdown()
+        until(lambda: sent_a_token(simulated), "The app did not come back to its own field at its address.", 40 * phone.slow)
         phone.wait("stop.bar", seconds=40)
 
 
@@ -259,7 +264,7 @@ def nothing_left(phone, simulated):
         raise Problem(f"A sign-in is in {', '.join(found)}")
     if re.search(r"gapp_\w", phone.adb("logcat", "-d")):
         raise Problem("The token is in the log.")
-    if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):
+    if not sent_a_token(simulated):
         raise Problem("No request with a token was seen, so this proves nothing.")
 
 
@@ -279,6 +284,9 @@ def main():
     failed = []
     try:
         simulated.start()
+        # The FMS tells the network where it is itself. An app that lost its field finds it there and goes on, past the link
+        # that the test has at the field's address: nothing would then be seen of what the app sends.
+        phone.keep_from(field.FMS_PORT)
         phone.adb("logcat", "-c")
         for part in PARTS:
             if options.parts and part.__name__ not in options.parts:

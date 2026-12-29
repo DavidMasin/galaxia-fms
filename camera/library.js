@@ -59,6 +59,7 @@ const seen = new IntersectionObserver(entries => {
   for (const { target, isIntersecting } of entries) if (isIntersecting) { seen.unobserve(target); loadPicture(target); }
 }, { root: $("main"), rootMargin: "200px" });
 
+let pictures = 0;
 async function loadPicture(place) {
   const answer = await fetch(place.dataset.picture).catch(() => null);
   if (!place.isConnected) return;
@@ -67,9 +68,13 @@ async function loadPicture(place) {
     image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
     place.querySelector("span:not(.length)")?.remove();
     place.prepend(image);
+    pictures++;
+    document.body.classList.remove("plain");
   } else {
     // Not made yet, or by a camera program that makes none: soon again, and then seldom.
     place.asked = (place.asked || 0) + 1;
+    // With no picture at all the room for them would only be empty.
+    document.body.classList.toggle("plain", !pictures);
     setTimeout(() => { if (place.isConnected) seen.observe(place); }, place.asked < 5 ? 5000 : 60000);
   }
 }
@@ -264,11 +269,13 @@ $("alerts").onclick = () => change({ alerts: !filter.alerts });
 
 bar.keys = [["Arrows", "Go from one to the next"], ["O", "Open it"], ["C", "Compare it"], ["S", "Keep it"], ["/", "Search"], ["Esc", "Leave the search"]];
 
+let near = "";                 // The card that was pressed last: the arrows go on from there.
+
 function step(key) {
   const list = [...document.querySelectorAll(".card")];
   const now = list.indexOf(document.activeElement.closest?.(".card"));
   if (!list.length) return;
-  let next = now < 0 ? Math.max(list.findIndex(card => card.dataset.id === last), 0) : now + { ArrowRight: 1, ArrowLeft: -1 }[key];
+  let next = now < 0 ? Math.max(list.findIndex(card => card.dataset.id === (near || last)), 0) : now + { ArrowRight: 1, ArrowLeft: -1 }[key];
   if (now >= 0 && (key === "ArrowUp" || key === "ArrowDown")) {
     // The nearest one in the next row, which can be another evening's.
     const at = list[now].getBoundingClientRect(), down = key === "ArrowDown" ? 1 : -1;
@@ -303,6 +310,8 @@ document.addEventListener("keydown", event => {
   else return;
   event.preventDefault();
 });
+
+$("main").addEventListener("click", event => { near = event.target.closest(".card")?.dataset.id || near; });
 
 // Asking
 

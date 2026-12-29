@@ -218,7 +218,7 @@ export class Recordings {
     keep.hidden = recording.kind === "clip" || recording.kind === "hand"; // These stay anyway.
     const remove = make("button", { className: "quiet", onclick: () => ask(`Delete ${recording.match || "this recording"}?`,
       [make("p", {}, "Its films are deleted from this computer. This cannot be undone." +
-        (this.last_told?.doglog?.connected ? " It is also taken out of DogLog and the team's storage." : ""))],
+        (this.last_told?.doglog?.connected ? " Its films and their pictures are also taken out of DogLog and the team's storage." : ""))],
       { yes: "Delete", danger: true, check: () => send(`/recordings/${encodeURIComponent(recording.id)}/delete`) }) }, "Delete");
     this.stage.replaceChildren(
       make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), replay, keep, remove), films,

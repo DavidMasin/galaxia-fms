@@ -6215,6 +6215,12 @@ components:
             bytes: {type: integer}
             problem: {type: string, description: Why there is none}
             sure: {type: boolean, description: "The log has the robot enabled at the recording's start; otherwise only the clocks agree"}
+        timing:
+          type: [object, "null"]
+          description: How the robot's clock lies on the FMS's, null in recordings from before it was measured
+          properties:
+            startedAt: {type: string, format: date-time, description: "When the robot's clock showed startUs"}
+            withinMs: {type: number, description: How far that can be off}
     RobotSettings:
       type: object
       properties:

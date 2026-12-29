@@ -271,7 +271,7 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 	})
 
 	arguments := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, way.arguments...)
-	arguments = append(arguments, outputArguments(sender.Rate, listener.Addr().String())...)
+	arguments = append(arguments, outputArguments(way.filter, sender.Rate, listener.Addr().String())...)
 	command := exec.CommandContext(ctx, sender.FFmpeg, arguments...)
 	var problem tail
 	command.Stderr = &problem
@@ -353,11 +353,11 @@ func (sender *Sender) capture(ctx context.Context, way input, queues []chan []by
 
 // outputArguments asks ffmpeg for a picture a second as JPEG, and the live video as H.264, which takes a small part of
 // the network that as many JPEGs would.
-func outputArguments(rate float64, videoAddress string) []string {
+func outputArguments(filter string, rate float64, videoAddress string) []string {
 	perSecond := strconv.FormatFloat(rate, 'f', -1, 64)
 	return []string{
-		"-map", "0:v:0", "-vf", "fps=1", "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-flush_packets", "1", "pipe:1",
-		"-map", "0:v:0", "-vf", "fps=" + perSecond + ",scale='min(1280,iw)':-2,format=yuv420p",
+		"-map", "0:v:0", "-vf", filter + "fps=1", "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-flush_packets", "1", "pipe:1",
+		"-map", "0:v:0", "-vf", filter + "fps=" + perSecond + ",scale='min(1280,iw)':-2,format=yuv420p",
 		"-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "baseline",
 		// A whole picture every second, where a new watcher can begin.
 		"-force_key_frames", "expr:gte(t,n_forced)",

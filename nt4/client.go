@@ -25,6 +25,8 @@ const (
 	mostMessageBytes = 32 << 20
 	// The clocks of two computers drift apart by far less than this between two comparisons.
 	clockJumpUs = 500_000
+	// Two computers' clocks drift apart by up to one part in this many: 6 ms in a minute, 0.36 s in an hour.
+	clocksDrift = 10_000
 )
 
 // Wire codes of the value types. Types without a code of their own (json, msgpack, struct and protobuf types)
@@ -51,6 +53,7 @@ type Client struct {
 	lock        sync.Mutex
 	offsetUs    int64 // Server time minus this computer's time.
 	bestRttUs   int64
+	comparedAt  time.Time // When the answer came that offsetUs is from.
 	synced      chan struct{}
 	syncedOnce  sync.Once
 	topics      map[int64]topic
@@ -166,6 +169,18 @@ func (client *Client) LocalTime(timestampUs int64) time.Time {
 	client.lock.Lock()
 	defer client.lock.Unlock()
 	return time.UnixMicro(timestampUs - client.offsetUs)
+}
+
+// ClockWithin is how far off LocalTime can be: half of what the best answer took, and what the clocks can have drifted
+// apart since. Between two parts of an answer's way the client cannot tell.
+func (client *Client) ClockWithin() time.Duration {
+	client.lock.Lock()
+	defer client.lock.Unlock()
+	return client.clockWithin()
+}
+
+func (client *Client) clockWithin() time.Duration {
+	return time.Duration(client.bestRttUs/2)*time.Microsecond + time.Since(client.comparedAt)/clocksDrift
 }
 
 // HeardAt is when the server last said anything.
@@ -314,8 +329,9 @@ func (client *Client) handleValue(frame any) {
 		// Windows does once it has found the time, every older comparison is wrong by that much, and no faster answer
 		// would ever put it right.
 		jumped := client.bestRttUs >= 0 && max(offset-client.offsetUs, client.offsetUs-offset) > clockJumpUs+rtt
-		if client.bestRttUs < 0 || rtt <= client.bestRttUs || jumped {
-			client.bestRttUs = rtt
+		// No two clocks are equally fast. After an hour the best answer is off by more than a slower one of now.
+		if client.bestRttUs < 0 || time.Duration(rtt/2)*time.Microsecond <= client.clockWithin() || jumped {
+			client.bestRttUs, client.comparedAt = rtt, time.Now()
 			client.offsetUs = offset
 		}
 		client.lock.Unlock()

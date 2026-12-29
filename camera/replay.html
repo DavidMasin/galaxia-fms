@@ -47,6 +47,8 @@
   #line { flex: none; padding: 4px 16px 12px; }
   #controls, #clip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
   #clip { padding: 8px 0 0; color: var(--muted); } #clip input { width: 190px; } #clip button { color: var(--text); }
+  #timing { color: var(--muted); padding-top: 8px; } #timing summary { cursor: pointer; } #timing button, #timing select { color: var(--text); }
+  #timing p { max-width: 90ch; } #timing div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 8px; font-variant-numeric: tabular-nums; }
   #time { min-width: 116px; }
   #key { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; }
   #key i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; }
@@ -118,6 +120,7 @@
     <input id="name" placeholder="What the clip shows" aria-label="Name of the clip" maxlength="60">
     <button id="save" disabled>Save clip</button>
   </div>
+  <details id="timing" hidden></details>
 </section>
 <p id="clip-message" role="status" hidden></p>
 <script src="/static/bar.js" defer></script>

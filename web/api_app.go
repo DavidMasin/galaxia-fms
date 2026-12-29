@@ -96,6 +96,7 @@ func readAppRequest(w http.ResponseWriter, r *http.Request, target any) bool {
 func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 	// While the arena's lock is still held.
 	letsIn := web.mayGive(r, web.requestIdentity(r))
+	practice := web.practiceNotifier(r)
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		log.Printf("The app's websocket could not be opened: %v", err)
@@ -119,7 +120,7 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 		web.arena.RealtimeScoreNotifier,
 		web.arena.ScorePostedNotifier,
 		web.arena.ScoringStatusNotifier,
-		web.arena.PracticeNotifier,
+		practice,
 	)
 	deviceEvents := web.arena.Bus.Subscribe([]string{"device.fault", "device.fault_cleared"}, 64)
 	defer deviceEvents.Close()

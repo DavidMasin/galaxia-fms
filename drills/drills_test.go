@@ -202,3 +202,14 @@ func TestProgress(t *testing.T) {
 	assert.Empty(t, progress.Exercises[1].Trend)
 	assert.Empty(t, ProgressOf(runs, nil, "nobody", time.UTC).Exercises)
 }
+
+func TestAChatteringSensorIsOneCycle(t *testing.T) {
+	play := NewPlay(model.Drill{Kind: "cycles", Seconds: 60, Counter: model.DrillInput{Device: "goal", Channel: "beam"}})
+	counted := 0
+	for i := range 100 {
+		if play.Seen("goal", "beam", false, 1+float64(i)*0.01) {
+			counted++
+		}
+	}
+	assert.Equal(t, 4, counted, "one for each three tenths of a second")
+}

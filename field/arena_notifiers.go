@@ -30,6 +30,7 @@ type ArenaNotifiers struct {
 	MatchTimeNotifier                  *websocket.Notifier
 	PlaySoundNotifier                  *websocket.Notifier
 	PracticeNotifier                   *websocket.Notifier
+	PracticeNamelessNotifier           *websocket.Notifier // The same for who is not signed in.
 	PracticeQueueNotifier              *websocket.Notifier
 	RealtimeScoreNotifier              *websocket.Notifier
 	ReloadDisplaysNotifier             *websocket.Notifier
@@ -159,6 +160,9 @@ func (arena *Arena) configureNotifiers() {
 	arena.MatchTimeNotifier = websocket.NewNotifier("matchTime", arena.generateMatchTimeMessage)
 	arena.PlaySoundNotifier = websocket.NewNotifier("playSound", nil)
 	arena.PracticeNotifier = websocket.NewNotifier("practice", arena.generatePracticeMessage)
+	arena.PracticeNamelessNotifier = websocket.NewNotifier("practice", func() any {
+		return arena.practiceMessage().Nameless()
+	})
 	arena.PracticeQueueNotifier = websocket.NewNotifier("practiceQueue", arena.generatePracticeQueueMessage)
 	arena.RealtimeScoreNotifier = websocket.NewNotifier("realtimeScore", arena.generateRealtimeScoreMessage)
 	arena.ReloadDisplaysNotifier = websocket.NewNotifier("reload", nil)
@@ -174,7 +178,7 @@ func (arena *Arena) configureNotifiers() {
 		arena.AudienceDisplayModeNotifier, arena.CountdownNotifier, arena.EventStatusNotifier, arena.GameNotifier,
 		arena.LowerThirdNotifier,
 		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeNotifier, arena.PracticeQueueNotifier,
-		arena.RealtimeScoreNotifier,
+		arena.PracticeNamelessNotifier, arena.RealtimeScoreNotifier,
 		arena.ScorePostedNotifier, arena.ScoringStatusNotifier,
 	} {
 		notifier.SetProducerLocker(arena)

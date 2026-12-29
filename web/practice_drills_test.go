@@ -2,10 +2,12 @@ package web
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -111,6 +113,53 @@ func TestPracticeProgressAndTable(t *testing.T) {
 	recorder = appRequest(t, web, description, "GET", table+"?driver=noa", table, "", "")
 	assert.Equal(t, 3, strings.Count(recorder.Body.String(), "\n"))
 	assert.Equal(t, 400, appRequest(t, web, description, "GET", table+"?team=x", table, "", "").Code)
+}
+
+// Open reading, which a field with accounts has unless somebody turns it off, lets everybody on its network watch. Who
+// drives, and how well, is not among it.
+func TestDriversAreForPeopleWhoSignIn(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	const practice = "/api/v1/practice"
+	for _, path := range []string{"/progress", "/runs.csv"} {
+		require.Equal(t, 200, appRequest(t, web, description, "GET", practice+path, practice+path, "", "").Code,
+			"without accounts everything is open")
+	}
+	addTestUsers(t, web, false)
+	info := web.fieldInfo()
+	info.OpenReading = true
+	require.Nil(t, web.arena.Database.UpdateFieldInfo(info))
+	require.Nil(t, web.arena.Database.CreatePracticeRun(&model.PracticeRun{
+		StartedAt: time.Now(), Driver: "Noa", Note: "Noa was tired", Part: "driving", Teams: map[string]int{"R1": 254},
+		Score: map[string]float64{}, Marks: []float64{},
+	}))
+	web.arena.EventSettings.PracticeDriver = "Noa"
+	token := appToken(t, web, model.RoleReadOnly)
+	get := func(path, token string, status int) string {
+		recorder := appRequest(t, web, description, "GET", path, path, "", token)
+		require.Equal(t, status, recorder.Code, path)
+		return recorder.Body.String()
+	}
+	for _, path := range []string{practice, practice + "/runs"} {
+		assert.NotContains(t, get(path, "", 200), "Noa", path)
+		assert.Contains(t, get(path, token, 200), "Noa", path)
+	}
+	for _, path := range []string{practice + "/progress", practice + "/runs.csv"} {
+		assert.NotContains(t, get(path, "", 401), "Noa", path)
+		assert.Contains(t, get(path, token, 200), "Noa", path)
+	}
+	assert.NotEqual(t, 200, web.getHttpResponse("/practice/progress").Code)
+	assert.Equal(t, 200, web.getHttpResponse("/practice/clock").Code)
+
+	// The live messages go by the same rule, on the pages and in the app.
+	request := httptest.NewRequest("GET", "/practice/websocket", nil)
+	assert.Same(t, web.arena.PracticeNamelessNotifier, web.practiceNotifier(request))
+	request.Header.Set("Authorization", "Bearer "+token)
+	assert.Same(t, web.arena.PracticeNotifier, web.practiceNotifier(request))
+	message, err := json.Marshal(web.arena.Practice().Nameless())
+	require.Nil(t, err)
+	assert.NotContains(t, string(message), "Noa")
+	assert.Contains(t, string(message), `"drivers":[]`)
 }
 
 // A drill in normal mode is a clock that started without a check of any robot. Were the field to take the robots over in

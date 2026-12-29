@@ -3019,6 +3019,7 @@ paths:
   /api/v1/practice/runs:
     get:
       summary: The practice runs there have been, the latest first
+      description: Without a sign-in, on a field with accounts, driver and note are empty.
       parameters:
         - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}
         - {name: limit, in: query, schema: {type: integer, default: 100, maximum: 1000}}
@@ -3917,6 +3918,7 @@ paths:
   /api/v1/practice/progress:
     get:
       summary: How a driver does over time
+      description: Needs a sign-in once the field has accounts, also when everybody may watch.
       parameters:
         - name: driver
           in: query
@@ -3933,6 +3935,7 @@ paths:
   /api/v1/practice/runs.csv:
     get:
       summary: The practice runs as a table for a spreadsheet, the latest first
+      description: Needs a sign-in once the field has accounts, also when everybody may watch.
       parameters:
         - {name: driver, in: query, schema: {type: string}, description: Only runs of this driver}
         - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}

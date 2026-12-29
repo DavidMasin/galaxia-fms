@@ -79,12 +79,14 @@ clock, the link says the lowest battery of that recording and whether the connec
 It keeps the last 5000 runs (a few megabytes) and deletes the oldest: when, driver, team, part, time, marks, score, the lowest battery and how long the robot was not
 connected. **Clear Practice Data** in Settings deletes them all, and a backup has them in it.
 
-Whoever may watch in Galaxia can read the list with the drivers' names. While Galaxia has no accounts that is everybody on the field's
-network. Leave **Driver** empty if you do not want that.
+Once Galaxia has accounts, drivers' names, notes and **Progress** are for people who are signed in. Somebody who only watches sees the
+runs without them. While Galaxia has no accounts everybody on the field's network can read them: leave **Driver** empty if you do
+not want that.
 
 | To | Permission |
 |---|---|
 | See practice and the runs | View |
+| See drivers' names, notes and progress | View, signed in |
 | Set up, start, correct or delete, make and change drills | Run matches |
 | Stop | Run matches or stop robots |
 | Mark a moment | Run matches or score |

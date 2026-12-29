@@ -41,12 +41,14 @@ var drillApiRoutes = []appApiRoute{
 	},
 	{
 		apiRoute{"GET", "/api/v1/practice/progress", func(web *Web) http.HandlerFunc {
-			return web.practiceProgressHandler
+			return web.notForNobody(web.practiceProgressHandler)
 		}},
 		[]model.Permission{model.PermView},
 	},
 	{
-		apiRoute{"GET", "/api/v1/practice/runs.csv", func(web *Web) http.HandlerFunc { return web.practiceCsvHandler }},
+		apiRoute{"GET", "/api/v1/practice/runs.csv", func(web *Web) http.HandlerFunc {
+			return web.notForNobody(web.practiceCsvHandler)
+		}},
 		[]model.Permission{model.PermView},
 	},
 }
@@ -55,7 +57,20 @@ func (web *Web) addDrillRoutes(mux *routeMux) {
 	web.addPermittedRoutes(mux, drillApiRoutes)
 	mux.HandleFunc("GET /practice/clock", web.practicePageHandler)
 	mux.HandleFunc("GET /practice/drills", web.practiceSidePage("templates/practice_drills.html"))
-	mux.HandleFunc("GET /practice/progress", web.practiceSidePage("templates/practice_progress.html"))
+	mux.HandleFunc(
+		"GET /practice/progress", web.notForNobody(web.practiceSidePage("templates/practice_progress.html")),
+	)
+}
+
+// notForNobody turns away who has not signed in, where people do, also when everybody may watch.
+func (web *Web) notForNobody(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !web.seesDrivers(r) {
+			web.refuse(w, r, nil, model.PermView)
+			return
+		}
+		handler(w, r)
+	}
 }
 
 func (web *Web) practiceSidePage(template string) http.HandlerFunc {

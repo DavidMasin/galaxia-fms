@@ -13,6 +13,8 @@ const (
 	shortestDark = 0.5
 	longestDark  = 2.0
 	maxMarks     = 500
+	// However short the pause of a drill is: a sensor that chatters is not many cycles.
+	leastQuiet = 0.3
 )
 
 // Play is one drill being driven. Every time is in seconds since the start of the run.
@@ -91,7 +93,7 @@ func (play *Play) Seen(device, channel string, off bool, at float64) bool {
 func (play *Play) count(at float64) {
 	at = hundredths(at)
 	play.marks = append(play.marks, at)
-	play.quiet = at + play.drill.QuietSec
+	play.quiet = at + max(play.drill.QuietSec, leastQuiet)
 	if play.lit >= 0 {
 		play.reached = append(play.reached, model.PracticeTarget{
 			Name: play.drill.Targets[play.lit].Name, Lit: hundredths(play.litAt),

@@ -69,6 +69,12 @@ type PracticeStanding struct {
 	Words string `json:"words"`
 }
 
+// Nameless returns the run without the driver's name and the note, in which people write names too.
+func (run PracticeRun) Nameless() PracticeRun {
+	run.Driver, run.Note = "", ""
+	return run
+}
+
 // CreatePracticeRun stores a run, and drops the oldest ones once there are too many.
 func (database *Database) CreatePracticeRun(run *PracticeRun) error {
 	if err := database.practiceRunTable.create(run); err != nil {

@@ -713,12 +713,12 @@ func (arena *Arena) updatePractice(now time.Time) {
 	timeless.RemainingSec, timeless.RunSec, timeless.ElapsedSec, timeless.StartsInSec = 0, 0, 0, 0
 	if arena.practiceSent.message == nil || !reflect.DeepEqual(*arena.practiceSent.message, timeless) {
 		arena.practiceSent.message, arena.practiceSent.at = &timeless, now
-		arena.PracticeNotifier.NotifyWithMessage(message)
+		arena.tellPractice(message)
 	} else if at := arena.practiceSent.at; !at.IsZero() && now.Sub(at) >= time.Second {
 		// Once more: the answer to a press can reach a page after the news of what the press led to, such as the end of
 		// a drill, and the page would then show the older of the two.
 		arena.practiceSent.at = time.Time{}
-		arena.PracticeNotifier.NotifyWithMessage(message)
+		arena.tellPractice(message)
 	}
 }
 
@@ -785,6 +785,23 @@ func (arena *Arena) watchPracticeRobots(now time.Time) {
 // Practice returns how driver practice stands, in the same shape as the "practice" message.
 func (arena *Arena) Practice() *PracticeMessage {
 	return arena.practiceMessage()
+}
+
+// tellPractice sends how practice stands to every page.
+func (arena *Arena) tellPractice(message *PracticeMessage) {
+	arena.PracticeNotifier.NotifyWithMessage(message)
+	arena.PracticeNamelessNotifier.NotifyWithMessage(message.Nameless())
+}
+
+// Nameless returns the message without what says who drives, for somebody who has not signed in.
+func (message *PracticeMessage) Nameless() *PracticeMessage {
+	nameless := *message
+	nameless.Driver, nameless.Drivers = "", []string{}
+	if message.LastRun != nil {
+		run := message.LastRun.Nameless()
+		nameless.LastRun = &run
+	}
+	return &nameless
 }
 
 func (arena *Arena) generatePracticeMessage() any {

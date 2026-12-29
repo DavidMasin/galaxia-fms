@@ -59,6 +59,23 @@ test("a run in normal mode says that it is only a clock", () => {
   assert.ok(lines.some((line) => line.text.startsWith("Only a clock")));
 });
 
+test("a drill says how far it is and where to drive to", () => {
+  const tile = (drill, state = "running") =>
+    draw({use: "practice", practice: practice({state, marks: 3, phase: "Drill", drill})}).main[0];
+  const lines = (drill, state) => tile(drill, state).lines.map((line) => line.text);
+  assert.deepStrictEqual(lines({count: 3, goal: 10, target: "Left loader", problem: ""}),
+    ["Drive to Left loader", "3 of 10 done"]);
+  assert.deepStrictEqual(lines({count: 3, goal: 0, target: "", problem: ""}), ["3 done"]);
+  assert.deepStrictEqual(lines({count: 0, goal: 10, target: "", problem: "The sensor is quiet"}, "ready").slice(1),
+    ["The sensor is quiet"]);
+  assert.strictEqual(tile({count: 0, goal: 10, target: "", problem: "The sensor is quiet"}).tone, "look");
+  const last = {endedAt: "2026-12-29T15:58:00Z", part: "Cycles", seconds: 120, stopped: false, marks: 14, minBattery: 0,
+    scores: [{name: "Red", score: 4}], result: "14 cycles"};
+  const drawn = draw({use: "practice", practice: practice({last})}).other[0];
+  assert.strictEqual(drawn.big, "14 cycles");
+  assert.ok(!drawn.lines.some((line) => line.text.includes("mark")));
+});
+
 test("what needs somebody is marked", () => {
   const other = draw({
     check: {lines: [{state: "bad", words: "Battery: 11.1 V"}], total: 9, wrong: 3, notKnown: 1},

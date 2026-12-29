@@ -12,10 +12,10 @@ display can be changed to **Workshop** in the table on that page.
 |---|---|
 | Robot: enabled, disabled, not connected, not known | Always, except at an event |
 | Battery: the voltage, which battery, whether to change it | The robot is connected. Which one: when somebody said so on the Batteries page |
-| Practice: the clock, what is played, what it waits for | On a field for driver practice, or during a run and five minutes after it |
+| Practice: the clock, what is played, what it waits for; in a drill how far it is and where to drive to | On a field for driver practice, or during a run and five minutes after it |
 | Robot check: what is not in order | This Galaxia has the robot check |
 | Code on the robot: branch, version, changes not committed, since when | The program says its version ([robot data](robot-data.md)). Since when: this Galaxia keeps the journal of robot code |
-| Last run: score, time, marks, lowest battery | With the practice tile, after a run |
+| Last run: score or what a drill came to, time, marks, lowest battery | With the practice tile, after a run |
 | Field devices: those that are quiet | A device is let in |
 | New computer: a code to scan, how many wait or are here | Galaxia Field runs on the field's computer |
 

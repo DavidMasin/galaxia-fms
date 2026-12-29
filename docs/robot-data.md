@@ -56,7 +56,7 @@ not mean that the robot is safe to be near**.
 | Emergency stop | | The field holds it, or the robot says so |
 | Driver Station, Joysticks | None is connected | |
 | Battery, at rest | Below 12.3 V | Below 11.8 V |
-| Voltage under load | Within half a volt of a brownout | A brownout in the last 10 minutes |
+| Voltage under load | Below 8 V | A brownout in the last 10 minutes |
 | CAN bus | 3 errors in a minute, or 80% busy | A bus is down, or 95% busy |
 | Loop time | Over 20 ms now and then | Over 20 ms more than one time in five |
 | Radio link | Below 20 dB above the noise, or a slow link | Not linked |

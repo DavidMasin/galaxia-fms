@@ -57,6 +57,7 @@ const (
 	restGoodVolts = 12.3
 	restLowVolts  = 11.8
 	sagVolts      = 9.0
+	lowLoadVolts  = 8.0 // Below it under load a battery is to be changed, as the batteries page says too.
 
 	canBusyPercent = 80.0
 	canFullPercent = 95.0
@@ -323,10 +324,7 @@ func (check *checker) brownouts() {
 	if facts.Lowest != nil {
 		lowest = fmt.Sprintf(" The lowest was %.1f V.", *facts.Lowest)
 	}
-	least := diag.BrownoutRiskVolts
-	if facts.BrownoutVolts > 0 {
-		least = facts.BrownoutVolts + 0.5
-	}
+	least := max(lowLoadVolts, facts.BrownoutVolts+0.5)
 	switch {
 	case facts.BrownedOut:
 		check.add(id, name, Bad, "The robot is browned out: the voltage is too low, and its motors are held off."+lowest, cables)

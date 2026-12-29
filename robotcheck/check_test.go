@@ -63,6 +63,7 @@ func TestEachTrouble(t *testing.T) {
 		{"brownouts", Bad, "twice", func(f *robotdata.Facts) { f.Brownouts = 2 }},
 		{"brownouts", Bad, "browned out", func(f *robotdata.Facts) { f.BrownedOut = true }},
 		{"brownouts", Warn, "close", func(f *robotdata.Facts) { f.Lowest = of(6.9) }},
+		{"brownouts", Warn, "fell to 7.9 V", func(f *robotdata.Facts) { f.Lowest, f.BrownoutVolts = of(7.9), 6.75 }},
 		{"can", Warn, "CAN errors", func(f *robotdata.Facts) { f.CanErrors = 3 }},
 		{"can", Bad, "hardly works", func(f *robotdata.Facts) { f.CanGauge = 128 }},
 		{"can", Bad, "is down", func(f *robotdata.Facts) { f.CanDown = true }},

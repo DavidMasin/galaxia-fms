@@ -3,6 +3,8 @@
 Reads the practice field's sensors from robot code, and asks for its lamps, displays and sounds, over the NetworkTables of the
 robot. Galaxia's side is Run → Programming; the guide is [docs/programming.md](../../docs/programming.md#robot-code). MIT licence.
 
+**It needs WPILib 2027** (`org.wpilib`), or RobotPy 2027.1. A robot project of 2026 (`edu.wpi.first`) cannot use it.
+
 | For | Copy | To |
 |-----|------|----|
 | Java, Kotlin (WPILib 2027) | [java/galaxia/Field.java](java/galaxia/Field.java) | `src/main/java/galaxia/Field.java`, also in a Kotlin project |
@@ -46,15 +48,16 @@ A mark's name has letters, digits, dashes and underscores; anything else becomes
 apply from: "galaxia-build.gradle"
 ```
 
-Every build then carries the project's name, the Git commit with its message and branch, whether something was not committed, the
-time, and the computer and user that built it. The library tells the field with its first use; code that uses nothing else calls
+Every build then carries the project's name, the Git commit with its message and branch, whether something was not committed, and
+the time. The library tells the field with its first use; code that uses nothing else calls
 `Field.start()` once.
 
 **Python:** `field.start()` once, in the robot's `__init__`. It takes what RobotPy notes at a deploy, so there is nothing in the
 simulator.
 
-**Everybody who reaches the robot can read these facts, also at a competition.** To leave out the names of the computer and its
-user, set `withNames = false` in the gradle file, or call `field.start(names=False)`.
+**Everybody who reaches the robot can read these facts, also at a competition.** So the names of the
+computer and its user are left out. To see whose code is on the robot, set `withNames = true` in the gradle file, or call
+`field.start(names=True)`.
 
 ## At home
 

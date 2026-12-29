@@ -94,8 +94,9 @@ def report(results, devices=(), why=""):
             lines.append("")
     retries = [(device, each) for device, result in results.items() for each in result["retries"]]
     if retries:
-        lines += [f"## Where the tool needed another try ({len(retries)})", "", "Never the app: what it does wrong counts "
-                  "the first time.", ""]
+        lines += [f"## Where the tool needed another try ({len(retries)})", "", "Taken for failures of the tool, as the "
+                  "next try worked. The same one on every phone, or in every run, is not chance: look for its cause, "
+                  "which can be the app.", ""]
         lines += [f"- {device}, {each['look']}, `{each['part'] or 'before the test'}`: {each['what']}"
                   for device, each in retries]
         lines.append("")

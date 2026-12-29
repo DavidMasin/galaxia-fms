@@ -4882,3 +4882,6 @@ cameras uses the space bar any more (K plays): the Driver Station hears it from 
 **For other parts of the program:** `OnFinished`, `OnChanged`, `OnDeleted` (`camera/recorder_news.go`) and `keepsBeside` (`camera/recorder.go`).
 
 **Not tried:** anything real. Simulated cameras and a pretend robot on Linux, with the program killed and the FMS restarted in between.
+**After the review:** in the Recordings window of a 1366 x 768 laptop (1246 x 488) the other pages' bar and evening left the pictures 83 px.
+Now the pictures have at least half of a low window, the strip below gives way first, and the evening stands beside the title. The clock
+begins with the earliest film, 3 s before the recording's 0.

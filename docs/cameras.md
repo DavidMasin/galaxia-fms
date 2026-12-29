@@ -146,6 +146,7 @@ On the driver station PC, *Replay with data* at a recording opens `http://localh
 - **Moments** at the side: the match's phases, *Mark* pressed during the run, the robot's alerts, a sensor that saw something, the lowest
   battery. A click goes to 2 seconds before it. `[` and `]` go from one to the next.
 - **beside** puts a second run next to the first one, lined up at the start of the same phase or at the moment the robot was enabled.
+- **One autonomous over many codes:** [Compare autonomous](compare-autonomous.md) shows its runs, what worked, and what changed.
 - **A clip:** *Clip starts here*, *Clip ends here*, a name, *Save clip*. From 1 second to 10 minutes; it has an ordinary video for each
   camera to download, and the graphs of that time.
 

@@ -190,6 +190,7 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		problem: "The FMS has not answered yet",
 	}
 	recorder.askValue = follower.askValue
+	recorder.autos.askJournal = follower.askCodeJournal
 	return follower, nil
 }
 
@@ -268,6 +269,7 @@ func alliancesOf(match *fmsMatch, game *fmsGame) []RecordedAlliance {
 func (follower *FmsFollower) Run(ctx context.Context) {
 	go follower.collectRobotLogs(ctx)
 	go follower.collectRobotValues(ctx)
+	go follower.collectAutos(ctx)
 	for {
 		started := time.Now()
 		wait := askFmsEvery

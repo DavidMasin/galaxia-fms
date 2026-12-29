@@ -4498,3 +4498,19 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: One autonomous over the code versions
+
+Thread "Compare autonomous between code versions" of the round for logs with video. The camera program finds which autonomous and
+which code each recording ran, keeps it beside the film (`auto.json`), and `/recordings/compare` shows the runs of one autonomous in a
+box for each code: marks, one value of all runs, and the films of up to three from the start of autonomous. *What broke it?* opens
+the last run that worked and the first after it that did not.
+
+**Decided:** changes that were not committed are never called the same code, except while one build stays on the robot. The name says
+how sure it is, and a person's word wins. Good and Bad of the Robot page count where there is no mark; marks are not sent back.
+Commit messages and notes are asked of the FMS each time and not kept. The films use the clock of the page with all cameras; without
+it the replay page shows two of them.
+
+**Checked** with the real FMS and camera program, simulated cameras and a pretend robot that changes its code, and in a browser.
+**Not checked:** a real robot or camera, Windows, and films playing together on the clock of the page with all cameras, which was
+not there yet.

@@ -41,7 +41,13 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "send application/json", http.StatusUnsupportedMediaType)
 			return
 		}
+		if recorder.serveCompare(w, r, path) {
+			return
+		}
 		recorder.command(w, r, path)
+		return
+	}
+	if recorder.serveCompare(w, r, path) {
 		return
 	}
 	if page, ok := reviewPages[path]; ok {

@@ -4193,3 +4193,17 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: The driver station app on a programming evening
+
+Galaxia Driver Station arranges the screen for what the field is used for. For programming: the editor, Elastic or AdvantageScope, and a
+strip with the robot, its battery, its code, the time this computer has left and the field's sensors; for practice the strip with
+the clock. Joining stands at the top of the page with the code while it waits. The stop panel says what it does in normal mode.
+Closed: the app took requests from a page of any other local port.
+
+**Decided:** the Driver Station and the stops never change places. Windows move on a press only. An editor is never started. The strip
+does not read `/api/v1/bench`, since whoever reads that counts as somebody at the bench and keeps lamps on that were switched by hand.
+The strip has no colour that says "safe", and no stop.
+**Checked** with a simulated field, a pretended robot and a pretended Galaxia Join, its pages in a browser, and its windows under Wine.
+**Not checked:** Windows keeping the strip's line free with a maximized editor on a real computer, WPILib's own VS Code and AdvantageScope
+(their program names are from memory), a real robot, field or laptop.

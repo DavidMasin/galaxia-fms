@@ -39,8 +39,11 @@
       </div>
       <div class="field-buttons" id="field-buttons"></div>
       <div class="let-in small hidden" id="let-in"></div>
+      <div class="pages">
+      <a class="btn hidden" id="programming" href="/programming" target="_blank" rel="noopener">Open programming</a>
       <a class="btn hidden" id="practice" href="/practice" target="_blank" rel="noopener">Open practice</a>
       <a class="btn ghost" id="timer" href="/timer" target="_blank" rel="noopener">Practice timer</a>
+      </div>
       <details class="field-address">
         <summary class="muted">Field app address</summary>
         <div class="inline">
@@ -68,7 +71,7 @@
     </section>
   </div>
 
-  <!-- This computer's own way to the robot, through Galaxia Join. -->
+  <!-- This computer's own way to the robot, through Galaxia Join. While it is being let in it stands on top (reach.js). -->
   <section class="card reach-card hidden" id="reach" aria-live="polite">
     <h3>Reach the robot too</h3>
     <div id="reach-body"></div>
@@ -79,15 +82,19 @@
     <div class="screen-head">
       <div>
         <h3>Driver station screen</h3>
-        <div class="muted">Click the screen to use. The Driver Station goes along the bottom, Elastic above it, and the stops beside the Driver Station.</div>
+        <div class="muted">Click the screen to use. The Driver Station goes along the bottom, with the stops beside it.</div>
       </div>
       <div class="inline">
         <button class="btn ghost" id="identify">Identify screens</button>
         <button class="btn primary big" id="arrange">Arrange now</button>
       </div>
     </div>
+    <fieldset class="layouts" id="layouts"><legend>Arrange for</legend></fieldset>
+    <p class="muted" id="layout-text"></p>
     <div class="monitors" id="monitors"></div>
     <div class="options">
+      <label class="check for-programming"><input type="checkbox" id="opt-editor"> Place the code editor too, if it is open</label>
+      <label class="check for-programming"><input type="checkbox" id="opt-scope"> AdvantageScope in place of Elastic</label>
       <label class="check"><input type="checkbox" id="opt-start"> Arrange when the app starts</label>
       <label class="check"><input type="checkbox" id="opt-keep"> Put windows back if they leave the screen</label>
     </div>

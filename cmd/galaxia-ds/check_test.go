@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/dsctl"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/stretchr/testify/assert"
 	"net/http"
 	"net/http/httptest"
@@ -61,6 +62,12 @@ func TestReadyWhenAllIsRight(t *testing.T) {
 	assert.True(t, checkReadiness(facts).Ready)
 }
 
+func TestAProgrammersLaptopIsNotAskedForAStation(t *testing.T) {
+	facts := readyFacts("normal")
+	facts.settings.StationUnchosen = true
+	assert.True(t, checkReadiness(facts).Ready, "there are no stations in normal mode")
+}
+
 func TestReadiness(t *testing.T) {
 	cable := func(facts *checkFacts, fixed bool, addresses ...string) {
 		facts.adapters[0].Fixed, facts.adapters[0].Addresses = fixed, addresses
@@ -77,8 +84,10 @@ func TestReadiness(t *testing.T) {
 		detail string
 		fix    string
 	}{
-		{"first start", "normal", func(facts *checkFacts) { facts.settings.StationUnchosen = true }, "station",
-			"Choose the station", ""},
+		{"first start away from its port", "fms", func(facts *checkFacts) {
+			facts.settings.StationUnchosen = true
+			facts.adapters[0].Plugged = false
+		}, "station", "Choose the station", ""},
 		{"first start at a station's port", "fms", func(facts *checkFacts) { facts.settings.StationUnchosen = true },
 			"station", "plugged in at Red 1 (team 5987)", "station-R1"},
 		{"cable out in an FMS mode", "fms", func(facts *checkFacts) { facts.adapters[0].Plugged = false }, "cable",
@@ -102,6 +111,19 @@ func TestReadiness(t *testing.T) {
 			"address", "no team at Red 1", ""},
 		{"no address for the robot", "normal", func(facts *checkFacts) { cable(facts, true, "10.0.100.20/24") },
 			"address", "cannot reach robot 5987", fixRobotAddress},
+		{"a new laptop, once", "normal", func(facts *checkFacts) {
+			facts.settings.StationUnchosen = true
+			cable(facts, false, "10.0.100.120/24")
+			facts.reach.Offered = true
+		}, "address", "no address on the robot's network yet", fixReach},
+		{"a laptop that waits", "normal", func(facts *checkFacts) {
+			cable(facts, false, "10.0.100.120/24")
+			facts.reach = reachView{Offered: true, Join: &join.Status{Found: true, State: join.Asking}}
+		}, "address", "waits to be let in", ""},
+		{"let in, but the field gives nothing now", "normal", func(facts *checkFacts) {
+			cable(facts, false, "10.0.100.120/24")
+			facts.reach.Join = &join.Status{Found: true, State: join.In, Confirmed: true, Why: "The field is changing its mode."}
+		}, "address", "changing its mode", ""},
 		{"fixed address taken off before", "normal", func(facts *checkFacts) {
 			cable(facts, false, "169.254.3.4/16")
 			facts.settings.FixedAddress = &dsctl.FixedAddress{Adapter: "Ethernet 6",

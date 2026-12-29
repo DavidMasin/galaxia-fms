@@ -27,6 +27,15 @@ type settings struct {
 	// Arrange the screen when the app starts, and put windows back when they are moved or restarted.
 	ArrangeOnStart bool `yaml:"arrange_on_start" json:"arrangeOnStart"`
 	KeepArranged   bool `yaml:"keep_arranged" json:"keepArranged"`
+	// What the screen is arranged for, one of dsctl's kinds; empty goes by what the field is used for, which is kept as
+	// Galaxia last said it. See strip.go.
+	Layout   string `yaml:"layout,omitempty" json:"layout"`
+	FieldUse string `yaml:"field_use,omitempty" json:"fieldUse"`
+	// The dashboard of the programming layout is AdvantageScope and not Elastic, and where it is.
+	ProgrammingScope bool   `yaml:"programming_scope,omitempty" json:"programmingScope"`
+	AdvantageScope   string `yaml:"advantage_scope,omitempty" json:"advantageScope"`
+	// The code editor stays where it is.
+	LeaveEditor bool `yaml:"leave_editor,omitempty" json:"leaveEditor"`
 	// The stop panel's identity in Galaxia.
 	DeviceId string `yaml:"device_id" json:"deviceId"`
 	Token    string `yaml:"token" json:"-"`
@@ -55,6 +64,9 @@ func loadSettings(path string) (*settings, error) {
 		loaded.Station = station
 	} else {
 		loaded.Station = "R1"
+	}
+	if !validLayout(loaded.Layout) {
+		loaded.Layout = layoutAuto
 	}
 	if loaded.DeviceId == "" {
 		host, _ := os.Hostname()

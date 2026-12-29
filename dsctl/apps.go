@@ -18,6 +18,8 @@ const (
 	ElasticExe            = "elastic_dashboard.exe"
 	// The stop panel's window title, by which it is found to be placed.
 	PanelTitle = "Galaxia Stops"
+	// The strip's, for the same reason.
+	StripTitle = "Galaxia Strip"
 )
 
 // driverStationInstalls are where the Driver Station installers put it, the FIRST Driver Station first.
@@ -75,6 +77,46 @@ func FindElastic() string {
 		for _, folder := range []string{"elastic", "Elastic", filepath.Join("Programs", "elastic")} {
 			path := filepath.Join(base, folder, ElasticExe)
 			if base != "" && fileExists(path) {
+				return path
+			}
+		}
+	}
+	return ""
+}
+
+// editorNames are the code editors robot code is written in: VS Code, which is also WPILib's, and IntelliJ IDEA.
+var editorNames = []string{"Code.exe", "idea64.exe", "idea.exe", "VSCodium.exe", "Cursor.exe"}
+
+// FindEditor returns the largest window of a code editor that is open, or nil. None is ever started: which project to
+// open is for the person to say.
+func FindEditor() *Window { return FindWindow(editorNames...) }
+
+// AdvantageScopeNames are the program file names of AdvantageScope: the one at the chosen path, WPILib's and its own.
+func AdvantageScopeNames(path string) []string {
+	names := []string{"AdvantageScope (WPILib).exe", "AdvantageScope.exe"}
+	if path != "" {
+		names = append([]string{filepath.Base(path)}, names...)
+	}
+	return names
+}
+
+// FindAdvantageScope returns the newest AdvantageScope that WPILib installed, or one installed on its own, or "".
+func FindAdvantageScope() string {
+	public := os.Getenv("PUBLIC")
+	if public == "" {
+		public = `C:\Users\Public`
+	}
+	folders, _ := filepath.Glob(filepath.Join(public, "wpilib", "*", "advantagescope"))
+	sort.Sort(sort.Reverse(sort.StringSlice(folders)))
+	for _, base := range []string{os.Getenv("LocalAppData"), os.Getenv("ProgramFiles")} {
+		if base != "" {
+			folders = append(folders, filepath.Join(base, "Programs", "advantagescope"),
+				filepath.Join(base, "Programs", "AdvantageScope"), filepath.Join(base, "AdvantageScope"))
+		}
+	}
+	for _, folder := range folders {
+		for _, name := range AdvantageScopeNames("") {
+			if path := filepath.Join(folder, name); fileExists(path) {
 				return path
 			}
 		}

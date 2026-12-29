@@ -1,0 +1,25 @@
+/* One slim line over the editor. It only shows, so nothing on it is red but a word that needs reading, and nothing on it looks
+   like a stop. */
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2) 0 var(--s3); background: var(--bg-2); border-bottom: 1px solid var(--line); font-size: 14px; }
+.logo { width: 22px; height: 22px; flex: none; }
+.items { flex: 1; min-width: 0; display: flex; align-items: center; height: 100%; overflow: hidden; }
+.item { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 12px; border-left: 1px solid var(--line); color: var(--text); text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.item:first-child { border-left: 0; padding-left: 0; }
+.item[hidden] { display: none; }
+a.item:hover .text { text-decoration: underline; }
+.label { color: var(--muted); }
+.text { font-weight: var(--w-strong); }
+.mark { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid var(--muted); }
+.on .mark { background: var(--brand-text); border-color: var(--brand-text); }
+/* A robot that may move is not a good state, and not a bad one: it is one to know. */
+.robot.on .mark, .warn .mark { background: var(--amber); border-color: var(--amber); }
+.robot.on .text, .warn .text { color: var(--amber); }
+.bad .mark { background: none; border-color: var(--red); }
+.bad .text { color: var(--red); }
+.ask { min-height: 26px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--panel-2); color: var(--text); font: inherit; font-weight: var(--w-strong); cursor: pointer; }
+.more { flex: none; color: var(--muted); }
+.more:empty { display: none; }
+.hide { flex: none; width: 28px; height: 28px; border: 0; border-radius: var(--radius-s); background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.hide:hover { background: var(--panel-2); color: var(--text); }
+:focus-visible { outline-offset: -2px; }

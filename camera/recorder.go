@@ -184,7 +184,8 @@ type Recorder struct {
 	choices   Choices
 	// askValue gets one more of the robot's values from the FMS; nil without one.
 	askValue  func(ctx context.Context, robot, name string) (keptSeries, error)
-	values    sync.Mutex // Held while a file with the robot's values is changed.
+	opener    studioOpener // See studio_open.go.
+	values    sync.Mutex   // Held while a file with the robot's values is changed.
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 

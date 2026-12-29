@@ -41,12 +41,19 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "send application/json", http.StatusUnsupportedMediaType)
 			return
 		}
+		if path == "studio" {
+			recorder.openInStudio(w, r)
+			return
+		}
 		recorder.command(w, r, path)
 		return
 	}
 	if page, ok := reviewPages[path]; ok {
 		w.Header().Set("Content-Type", page.kind)
 		_, _ = w.Write(page.data)
+		return
+	}
+	if recorder.showStudio(w, r, path) {
 		return
 	}
 	id, file, _ := strings.Cut(path, "/")

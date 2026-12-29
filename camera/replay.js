@@ -65,6 +65,7 @@ const isBattery = name => name === "/sys/battery" || /(^|\/)batteryvoltage$/i.te
 
 let list = [], listed = {}, first = null, second = null, chosen = null;
 let at = 0, last = 0, playing = false, speed = 1, opening = 0, moments = [];
+let logShift = 0;        // By how much somebody slid an opened log against the films.
 let view = [0, 1];       // What the time line shows.
 let clip = [null, null];
 let cells = [];          // What has to be written again as the time goes: functions.
@@ -96,8 +97,9 @@ const title = one => [one.match, one.run?.part, one.run?.driver].filter(Boolean)
 
 // One recording with all that belongs to it. shift is what to add to its own time for the page's.
 class Side {
-  constructor(recording) {
+  constructor(recording, values = "") {
     this.recording = recording;
+    this.values = values; // Where the robot's values are, when they are from a log file that somebody opened.
     this.robots = [];  // From the FMS's match logs.
     this.kept = [];    // From the robot itself.
     this.films = [];
@@ -111,8 +113,9 @@ class Side {
     const get = async file => {
       try { return await getJSON(`/recordings/${encodeURIComponent(this.recording.id)}/${file}`, 20000); } catch { return null; }
     };
-    const { robot_log: hasLog, robot_data: hasData, alliances } = this.recording;
-    const [logs, values] = await Promise.all([hasLog ? get("robots.json") : null, hasData ? get("robot.json") : null]);
+    const { robot_log: hasLog, alliances } = this.recording, hasData = this.values || this.recording.robot_data;
+    const [logs, values] = await Promise.all([hasLog ? get("robots.json") : null,
+      this.values ? getJSON(this.values, 20000).catch(() => null) : hasData ? get("robot.json") : null]);
     this.notes = [];
     if (hasLog && !logs || hasData && !values) this.notes.push("The robots' data of this recording could not be read.");
     if (logs?.clock_unknown || values?.clock_unknown) this.notes.push("The clocks of the FMS's computer and this one were compared only after this was recorded. If one was set in between, the graphs are off by as much against the film.");
@@ -128,6 +131,12 @@ class Side {
     for (const robot of this.robots) robot.color = alliances[allianceOf(robot)]?.color || "";
     this.robots.sort((a, b) => allianceOf(a) - allianceOf(b));
     this.kept = values?.recordings || [];
+    if (this.values) {
+      for (const one of this.kept) one.starts_at += logShift;
+      // A log has everything, so what somebody chose another time is likely to be in it.
+      const names = this.names();
+      await Promise.all((shownNames || []).slice(0, MOST_ROWS).filter(name => names.has(name)).map(name => this.fetch(name).catch(() => {})));
+    }
     // In normal mode the driver stations are not linked to the FMS, and its log knows less than the robot itself.
     const told = this.kept.length || this.recording.run;
     if (told && !this.robots.some(({ plays }) => plays.some(({ samples }) => samples.connected.some(Boolean)))) this.robots = [];
@@ -169,7 +178,8 @@ class Side {
     for (const robot of this.kept) {
       if (robot.series.some(series => series.name === name) || !robot.names.some(one => one.name === name)) continue;
       const query = new URLSearchParams({ robot: robot.id, name });
-      robot.series.push(await getJSON(`/recordings/${encodeURIComponent(this.recording.id)}/value?${query}`, 40000));
+      const from = this.values ? this.values.replace(/robot\.json$/, "") : `/recordings/${encodeURIComponent(this.recording.id)}/`;
+      robot.series.push(await getJSON(`${from}value?${query}`, 40000));
     }
     this.nameSensors();
   }
@@ -254,6 +264,8 @@ async function openAsked(done) {
   const asked = new URLSearchParams(location.search), id = asked.get("id"), run = asked.get("run"), robot = asked.get("robot");
   const fits = one => id ? one.id === id : run ? String(one.run?.id) === run : (one.robots || []).includes(robot);
   const wanted = id || run || robot;
+  const values = asked.get("values") || "";
+  if (values.startsWith("/recordings/open/")) return openLog(done.find(one => one.id === id), values, asked);
   const one = wanted ? done.find(one => fits(one) && one.kind !== "clip") || done.find(fits) :
     done.find(one => one.robot_data || one.robot_log) || done[0];
   if (one) {
@@ -268,11 +280,31 @@ async function openAsked(done) {
   if (wanted) $("which").value = "";
 }
 
-async function open(one, other = null) {
+// The values of a log file beside a recording, or alone. The page /recordings/open has this one in a frame.
+async function openLog(one, values, asked) {
+  logShift = Number(asked.get("shift")) || 0;
+  $("which").hidden = $("with").parentElement.hidden = true;
+  if (!one) {
+    const log = await getJSON(values, 20000).catch(() => null);
+    if (!log) return say("This log is not open any more. Choose the file again.");
+    one = { id: "", kind: "hand", match: log.title, started: Date.now(), seconds: log.seconds, cameras: [], marks: [], alliances: [] };
+  }
+  await open(one, null, values);
+  if (Number.isFinite(Number(asked.get("at")))) seek(Number(asked.get("at")));
+}
+
+addEventListener("log-moved", ({ detail }) => {
+  if (!first?.values) return;
+  for (const one of first.kept) one.starts_at += detail.shift - logShift;
+  logShift = detail.shift;
+  show();
+});
+
+async function open(one, other = null, values = "") {
   const mine = ++opening;
   pause();
   for (const side of first ? sides() : []) for (const { video } of side.films) { video.removeAttribute("src"); video.load(); }
-  first = new Side(one);
+  first = new Side(one, values);
   second = other && other.id !== one.id ? new Side(other) : null;
   chosen = null;
   clip = [null, null];
@@ -280,7 +312,7 @@ async function open(one, other = null) {
   $("with").value = second?.recording.id ?? "";
   const address = new URLSearchParams({ id: one.id });
   if (second) address.set("with", other.id);
-  history.replaceState(null, "", "?" + address);
+  if (!values) history.replaceState(null, "", "?" + address);
   document.title = `${one.match}: replay`;
   $("main").hidden = $("line").hidden = false;
   showKept(one);
@@ -296,10 +328,12 @@ async function open(one, other = null) {
   settle();
 }
 
-function showKept({ kept, kind }) {
+function showKept({ id, kept, kind, robots }) {
   $("keep").setAttribute("aria-pressed", !!kept);
   $("keep").textContent = kept ? "★ Kept" : "Keep";
   $("keep").hidden = kind === "clip" || kind === "hand"; // These stay anyway.
+  $("save-log").hidden = !robots?.length || !!first.values;
+  $("show-folder").hidden = !id;
 }
 
 // ---- Two recordings on one time line
@@ -918,6 +952,23 @@ $("keep").onclick = async () => {
   } catch (problem) { say("This was not saved: " + problem.message); }
 };
 
+// A recording has a log for each time that the robot was enabled in it.
+$("save-log").onclick = async () => {
+  const { id, robots } = first.recording;
+  try {
+    for (const robot of robots) {
+      const href = `/recordings/${encodeURIComponent(id)}/log.wpilog?robot=${encodeURIComponent(robot)}`;
+      const { ok } = await fetch(href, { method: "HEAD" });
+      if (!ok) throw new Error(await (await fetch(href)).text());
+      make("a", { href, download: "" }).click();
+    }
+  } catch (problem) { say("The log was not saved. " + problem.message); }
+};
+
+$("show-folder").onclick = async () => {
+  try { await send(`/recordings/${encodeURIComponent(first.recording.id)}/folder`); } catch (problem) { say(problem.message); }
+};
+
 $("add").onchange = async () => {
   const name = $("add").value.trim(), side = sides().find(side => side.names().has(name));
   if (!side) return;
@@ -947,7 +998,8 @@ $("which").onchange = $("with").onchange = () => {
 };
 document.addEventListener("keydown", event => {
   if (!first || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("select, input")) return;
-  if (event.key === " " && !event.target.matches("button, a")) toggle();
+  // Not the space bar: the Driver Station hears it from any window, and stops the robot.
+  if (event.key.toLowerCase() === "k") toggle();
   else if (event.key === "ArrowLeft") seek(at - (event.shiftKey ? 0.1 : 1));
   else if (event.key === "ArrowRight") seek(at + (event.shiftKey ? 0.1 : 1));
   else if (event.key === ",") { pause(); seek(at - PICTURE); }

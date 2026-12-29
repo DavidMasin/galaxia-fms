@@ -4498,3 +4498,16 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Open a log file with its films
+
+Thread "Open a log file with its videos" of the round "Robot logs with video". New page `/recordings/open` of the camera program:
+somebody chooses a `.wpilog`, sees each time the robot was enabled in it, and opens it beside the films of that time
+([docs/log-files.md](docs/log-files.md)). `logfile/` reads the log and finds the film; the replay page shows it.
+
+**Decided:** the page keeps the file and streams it to the program on the same computer, so that nothing is copied and no
+page can name a path to read. A log's clock is not believed alone: the lengths of the enables say by how much it is off. Text
+in a log is not shown. On the replay page K plays now and the space bar does nothing, as the Driver Station hears it.
+
+**Checked** with made logs, simulated films, a real browser on Linux, and a 1 GB file (11 seconds, 160 MB of memory).
+**Not checked:** a log of a real robot, the program's window on Windows, a real USB drive.

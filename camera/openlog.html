@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Open a log file</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
+  h1, h2, p, ol { margin: 0; } h1 { font-size: 17px; }
+  button, select, input[type=range] { font: inherit; color: inherit; }
+  button, select { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 6px 13px; }
+  button { cursor: pointer; font-weight: 500; white-space: nowrap; } button:hover { border-color: var(--muted); }
+  button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
+  button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+  button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  #start { flex: 1; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 20px; padding: 20px; border: 2px dashed var(--line-2); border-radius: 14px; text-align: center; }
+  #start p { max-width: 560px; color: var(--muted); } #start h1 { font-size: 24px; }
+  #start .main { font-size: 17px; padding: 11px 24px; }
+  .over #start, .over #file { border-color: var(--brand); background: var(--brand-soft); }
+  #message { padding: 8px 16px; background: var(--panel); color: var(--amber); }
+  #start + #message { margin: -8px 20px 20px; border-radius: var(--radius); }
+  #opened { flex: 1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / 250px minmax(0, 1fr); }
+  #file { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 16px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+  #file h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch; }
+  #file #choose-other { margin-left: auto; }
+  .quiet { color: var(--muted); font-size: 14px; }
+  #list { overflow: auto; border-right: 1px solid var(--line); padding: 10px; }
+  #list ol { list-style: none; padding: 8px 0 0; display: grid; gap: 6px; }
+  #list button { width: 100%; text-align: left; white-space: normal; display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 7px 10px; }
+  #list b { font-variant-numeric: tabular-nums; } #list small { grid-column: 2; color: var(--muted); font-weight: 400; }
+  #list i { grid-row: 1 / 3; align-self: center; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--faint); }
+  #list .sure i { background: var(--green); border-color: var(--green); } #list .likely i { border-color: var(--green); } #list .guess i { border-color: var(--amber); }
+  #view { display: flex; flex-direction: column; min-height: 0; }
+  #match { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 16px; background: var(--panel); }
+  #match label { display: flex; align-items: center; gap: 8px; } #match select { max-width: 300px; }
+  #how { flex: 1 1 260px; font-size: 14px; }
+  #slide { display: flex; align-items: center; gap: 8px; } #slide input { width: 170px; accent-color: var(--brand); } #slide output { min-width: 66px; font-variant-numeric: tabular-nums; }
+  #slide button { padding: 4px 9px; }
+  iframe { flex: 1; min-height: 0; border: 0; background: var(--bg); }
+  @media (max-width: 800px) { #opened { grid-template: auto 170px minmax(0, 1fr) / minmax(0, 1fr); } #list { border: 0; } }
+</style>
+</head>
+<body>
+<viewer-bar page="open"></viewer-bar>
+<main id="start">
+  <h1>Open a log file</h1>
+  <p>Choose a log of the robot, or drop it here: a <b>.wpilog</b> from its USB drive, from DogLog, or from last week. You see
+    each time the robot was enabled in it, beside what the cameras filmed then.</p>
+  <button id="choose" class="main">Choose a log file</button>
+  <p class="quiet">The file stays where it is. It is only read on this computer, and nothing of it is sent anywhere.</p>
+</main>
+<p id="message" role="status" hidden></p>
+<input id="input" type="file" accept=".wpilog" aria-label="A log file" hidden>
+<div id="opened" hidden>
+  <header id="file">
+    <h1 id="name"></h1>
+    <span id="facts" class="quiet"></span>
+    <button id="choose-other">Open another file</button>
+  </header>
+  <nav id="list" aria-label="Times that the robot was enabled"><h2 id="count" class="quiet"></h2><ol id="enables"></ol></nav>
+  <section id="view">
+    <div id="match">
+      <button id="before" title="The time before (key P)" aria-label="The time before">◂</button>
+      <button id="after" title="The next time (key N)" aria-label="The next time">▸</button>
+      <label>Film <select id="film"></select></label>
+      <span id="how" class="quiet"></span>
+      <span id="slide">
+        <span class="quiet">Slide the log</span>
+        <button id="earlier" title="0.05 seconds earlier in the film" aria-label="Earlier">−</button>
+        <input id="shift" type="range" min="-10" max="10" step="0.05" value="0" aria-label="Slide the log against the film">
+        <button id="later" title="0.05 seconds later in the film" aria-label="Later">+</button>
+        <output id="by" for="shift"></output>
+        <button id="back">Undo</button>
+      </span>
+      <studio-button id="studio" hidden></studio-button>
+      <span id="views"><button id="grid" aria-pressed="false">All cameras</button> <button id="graphs" aria-pressed="false">Graphs</button></span>
+    </div>
+    <iframe id="frame" title="The film and the log"></iframe>
+  </section>
+</div>
+<script src="/static/viewer_bar.js" defer></script>
+<script src="/recordings/studio.js" type="module"></script>
+<script src="/recordings/openlog.js" type="module"></script>
+</body>
+</html>

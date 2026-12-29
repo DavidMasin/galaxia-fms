@@ -4,6 +4,8 @@
 
 import type { SavedField } from '@/store/storage';
 import { demoWords } from '@/strings/app-first';
+import { alertsRoutes } from './alerts';
+import { appRobotRoutes } from './app-robot';
 import { DemoField, demoId, demoTeam, Refusal } from './field';
 import type { DemoRobot } from './robot';
 
@@ -275,7 +277,7 @@ const own: DemoRoute[] = [
   get(/^\/api\/v1\/bench$/, ({ field }) => field.recorded.bench),
 ];
 
-export const routes: DemoRoute[][] = [own];
+export const routes: DemoRoute[][] = [own, appRobotRoutes, alertsRoutes];
 
 const decoded = (text: string) => decodeURIComponent(text.replace(/\+/g, ' '));
 

@@ -1,6 +1,6 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { router, useIsFocused } from 'expo-router';
+import { type Href, router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
@@ -170,6 +170,8 @@ export default function Fields() {
               enterField(demoSaved);
             }}
           />
+          {/* This one is real: it counts what the phone's owner presses. */}
+          <Button title="Practice stopwatch" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
         </Section>
       )}
     </Screen>

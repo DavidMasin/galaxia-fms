@@ -2,6 +2,7 @@
 // what a Galaxia would say about them. What does not change is in recorded.json: answers of a real Galaxia 1.3.0 with a
 // simulated field, with made-up names. Nothing here can reach a network.
 
+import { demoNotices } from './alerts';
 import type {
   ApiMatch, ArenaStatus, GameView, LiveMessages, PracticeRun, PracticeState, RawValue, RealtimeScore, Recording, ScoreChange, Station,
 } from '@/api/types';
@@ -720,7 +721,7 @@ export class DemoField {
     return {
       game: this.game, matchLoad: this.matchLoad(), matchTime: this.matchTime(), arenaStatus: this.arenaStatus(), realtimeScore: this.realtimeScore(),
       scoringStatus: this.recorded.scoringStatus, practice: this.practice(), robot: this.robotNow(), deviceFaults: [], practiceQueue: { Entries: [], MatchSize: 6 },
-      eventStatus: { CycleTime: '', EarlyLateMessage: '' }, computers: { waiting: this.computersWaiting ? 1 : 0 }, ...this.displays,
+      eventStatus: { CycleTime: '', EarlyLateMessage: '' }, computers: { waiting: this.computersWaiting ? 1 : 0 }, notices: demoNotices(this.now()), ...this.displays,
     };
   }
 

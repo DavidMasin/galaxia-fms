@@ -307,6 +307,17 @@ func TestBatteriesTravel(t *testing.T) {
 	assert.Equal(t, batteries, *contents.Batteries)
 }
 
+// The journal of the robot's code is not in the database: it goes through the file as it is, and an older file has none.
+func TestCodeJournalTravels(t *testing.T) {
+	contents, secrets := collect(t, makeField(t), false)
+	contents, _ = carry(t, contents, secrets, "")
+	assert.Nil(t, contents.CodeJournal)
+	journal := `{"starts":[{"note":"<fast>"}]}`
+	contents.CodeJournal = &journal
+	contents, _ = carry(t, contents, secrets, filePassword)
+	assert.Equal(t, journal, *contents.CodeJournal)
+}
+
 func TestOnlySomeParts(t *testing.T) {
 	contents, secrets := carry2(t, filePassword)
 	db := model.SetupTestDb(t)

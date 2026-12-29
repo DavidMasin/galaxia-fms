@@ -4202,7 +4202,7 @@ practice runs and a note. **The whole evening** (`/tonight`) sums the evening up
 
 **Decided:** what the code says of itself is shown as that, never as who did it; which computer deployed cannot be seen, so the
 page names those that were let in and there. A start is known by the robot's clock or, where that goes on, by all values being newer than
-the break. The journal is a file of its own, at most 5000 starts, outside the backup.
+the break. The journal is a file of its own, at most 5000 starts, and part of the field's backup.
 **Checked** with `tools/pretend-robot` in a browser, also stopped and started again. **Not checked:** a real robot, a real
 deploy, a SystemCore, real laptops.
 ## 2026-12-29: Reach the robot in normal mode

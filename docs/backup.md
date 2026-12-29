@@ -33,6 +33,7 @@ restore is refused while a match runs, and parts that move are locked after it.
 | Webhooks: an address can be a secret by itself | Yes, locked | Their names only |
 | Games you added or changed | Yes | Yes |
 | The robot's [batteries](batteries.md), and what each one did | Yes | Yes |
+| The [journal of the robot's code](code-journal.md), with its notes and the names in it | Yes | Yes |
 | Field app: switch, radio, modes, devices' Wi-Fi, laptops that may reach the robot | Yes, its passwords and Wi-Fi keys locked | Yes, without those |
 
 Never in the file, whatever it is protected with:
@@ -47,8 +48,8 @@ Never in the file, whatever it is protected with:
   the sign-in page and robot access are on. A device's tests do not count on the new computer either.
 - **The event and what was measured.** Teams, matches, results, practice runs with each driver's progress, and measurements are in
   Setup → Settings → Save database.
-- **Files.** Radio firmware, match logs, recordings and the programs, and beside the database the journal of the robot's code
-  (`robot-code`), the notices (`notices.json`) and the answers of the first evening (`first-try.json`). Copy these with Galaxia closed.
+- **Files.** Radio firmware, match logs, recordings and the programs, and beside the database the notices (`notices.json`) and
+  the answers of the first evening (`first-try.json`). Copy these with Galaxia closed.
 
 Commands that somebody added for the switch or the SCC are written in the open. Do not put a password in them.
 

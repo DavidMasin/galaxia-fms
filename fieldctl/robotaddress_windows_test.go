@@ -1,6 +1,7 @@
 package fieldctl
 
 import (
+	"github.com/DavidMasin/galaxia-fms/join"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"net"
@@ -52,22 +53,32 @@ func TestRobotAddressOnThisComputer(t *testing.T) {
 			t.Logf("%v, in the settings %q, DHCP %s", before, keptBefore, originBefore)
 
 			const ip = "10.59.87.250"
-			require.NoError(t, real.TakeRobotAddress(adapter, ip))
+			began := time.Now()
+			if err = real.TakeRobotAddress(adapter, ip); err != nil {
+				// What Windows made of it, with the address on once more and more time.
+				device, prefix, _ := robotAddressOn(adapter, ip)
+				again := join.NewAddresses().Add(*device, prefix)
+				for second := range 4 {
+					t.Logf("%d: added again: %v, to the robot from %s\n%s", second, again, sourceFor("10.59.87.2"), powershell(t,
+						"Get-NetAdapter | Format-Table Name, ifIndex, Status, MediaConnectionState | Out-String -Width 200; "+
+							"Get-NetIPAddress -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, ifIndex, AddressState, SkipAsSource | Out-String -Width 200; "+
+							"Get-NetRoute -AddressFamily IPv4 | Format-Table DestinationPrefix, NextHop, ifIndex, RouteMetric, InterfaceMetric, State | Out-String -Width 200; "+
+							"Find-NetRoute -RemoteIPAddress 10.59.87.2 -ErrorAction SilentlyContinue | Out-String -Width 200; exit 0"))
+					time.Sleep(5 * time.Second)
+				}
+				_ = join.NewAddresses().Remove(*device, prefix)
+			}
+			require.NoError(t, err)
+			t.Logf("on after %v", time.Since(began).Round(10*time.Millisecond))
 			assert.Contains(t, addresses(), ip+"/24")
 			assert.False(t, real.RobotAddressLost(adapter, ip))
 			assert.NotContains(t, kept(), ip, "a restart forgets it")
 			// Galaxia connects without choosing an address, and Windows has to choose this one for the robot, and the
 			// computer's own for everything else.
-			from := func(to string) string {
-				connection, err := net.Dial("udp4", to+":9")
-				require.NoError(t, err)
-				defer connection.Close()
-				return netip.MustParseAddrPort(connection.LocalAddr().String()).Addr().String()
-			}
-			assert.Equal(t, ip, from("10.59.87.2"))
+			assert.Equal(t, ip, sourceFor("10.59.87.2"))
 			own := netip.MustParsePrefix(before[0])
-			assert.Equal(t, own.Addr().String(), from(own.Masked().Addr().Next().Next().Next().String()))
-			assert.NotEqual(t, ip, from("192.0.2.1"))
+			assert.Equal(t, own.Addr().String(), sourceFor(own.Masked().Addr().Next().Next().Next().String()))
+			assert.NotEqual(t, ip, sourceFor("192.0.2.1"))
 
 			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip))
 			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip), "one that is gone is no error")

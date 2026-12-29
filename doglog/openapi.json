@@ -1,0 +1,564 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DogLog Cloud API",
+    "version": "1.0.0",
+    "description": "Add and change a team's runs and files in Cloud, for the team's own tools."
+  },
+  "servers": [
+    {
+      "url": "https://api.doglog.studio"
+    }
+  ],
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The team's API key, from `.doglog/api-key` in its storage"
+      }
+    },
+    "schemas": {
+      "Run": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "description": "When the run started, with its UTC offset",
+            "example": "2027-03-13T16:12:04-07:00"
+          },
+          "duration": {
+            "type": "number",
+            "description": "Seconds"
+          },
+          "event": {
+            "type": "string",
+            "example": "CAPH"
+          },
+          "match": {
+            "type": "string",
+            "example": "Q18"
+          },
+          "team": {
+            "type": "integer"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "teleop": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "File": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "log",
+              "video"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "camera": {
+            "type": "string",
+            "example": "Stands"
+          },
+          "offset": {
+            "type": "number",
+            "description": "Seconds, a moment in the video is the moment in the run's log plus the offset",
+            "example": -3.42
+          },
+          "youtube": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Storage didn't have the file when Studio last listed it"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "code",
+          "message"
+        ]
+      },
+      "Change": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "add"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "log",
+                  "video"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "run": {
+                "$ref": "#/components/schemas/RunRef"
+              },
+              "details": {
+                "$ref": "#/components/schemas/RunDetails"
+              },
+              "camera": {
+                "type": "string",
+                "example": "Stands"
+              },
+              "offset": {
+                "type": "number",
+                "description": "Seconds, a moment in the video is the moment in the run's log plus the offset",
+                "example": -3.42
+              },
+              "youtube": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "description": "Add a file, or update the size of one already at the path. A YouTube video has a link instead."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "update"
+                ]
+              },
+              "file": {
+                "$ref": "#/components/schemas/FileRef"
+              },
+              "camera": {
+                "type": "string",
+                "example": "Stands"
+              },
+              "offset": {
+                "type": "number",
+                "description": "Seconds, a moment in the video is the moment in the run's log plus the offset",
+                "example": -3.42
+              },
+              "youtube": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "file"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "details"
+                ]
+              },
+              "run": {
+                "$ref": "#/components/schemas/RunRef"
+              },
+              "details": {
+                "$ref": "#/components/schemas/RunDetails"
+              }
+            },
+            "required": [
+              "type",
+              "run",
+              "details"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move"
+                ]
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "run": {
+                "$ref": "#/components/schemas/RunRef"
+              }
+            },
+            "required": [
+              "type",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "description": "A file moved in storage, optionally to another run"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "assign"
+                ]
+              },
+              "file": {
+                "$ref": "#/components/schemas/FileRef"
+              },
+              "run": {
+                "$ref": "#/components/schemas/RunRef"
+              }
+            },
+            "required": [
+              "type",
+              "file",
+              "run"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove"
+                ]
+              },
+              "file": {
+                "$ref": "#/components/schemas/FileRef"
+              }
+            },
+            "required": [
+              "type",
+              "file"
+            ],
+            "additionalProperties": false,
+            "description": "Remove a file from Cloud, not from storage"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "removeRun"
+                ]
+              },
+              "run": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "run"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "RunRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A run by its ID, or by a key of the tool's choosing, which makes it when there's none"
+      },
+      "RunDetails": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "When the run started, with its UTC offset",
+            "example": "2027-03-13T16:12:04-07:00"
+          },
+          "duration": {
+            "type": "number",
+            "description": "Seconds"
+          },
+          "event": {
+            "type": "string",
+            "example": "CAPH"
+          },
+          "match": {
+            "type": "string",
+            "example": "Q18"
+          },
+          "team": {
+            "type": "integer"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "teleop": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FileRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A file by its ID, or by its path in storage"
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/v1/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "List the team's files and the runs they're in, a page at a time",
+        "description": "Files come in path order, with the runs they're in. A run whose files span pages is in each of them. Pass `nextCursor` as `cursor` to get the next page, until it's `null`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The previous page's `nextCursor`"
+            },
+            "required": false,
+            "description": "The previous page's `nextCursor`",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100,
+              "description": "Most files in the page, up to 500"
+            },
+            "required": false,
+            "description": "Most files in the page, up to 500",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the team's files and their runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Run"
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/File"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Gets the next page, `null` on the last"
+                    }
+                  },
+                  "required": [
+                    "runs",
+                    "files",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The limit or cursor is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes": {
+      "post": {
+        "operationId": "applyChanges",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Change the team's runs and files, in order",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Change"
+                    },
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "changes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changes were applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A change is invalid, or has fields the API does not know",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

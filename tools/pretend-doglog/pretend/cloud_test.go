@@ -3,15 +3,14 @@ package pretend
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/DavidMasin/galaxia-fms/doglog"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func ask(t *testing.T, c *Cloud, method, target, body string) (int, map[string]any) {

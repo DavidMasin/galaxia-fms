@@ -1,14 +1,13 @@
 package main
 
 import (
+	"github.com/DavidMasin/galaxia-fms/doglog"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/DavidMasin/galaxia-fms/doglog"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCompareWithDogLog(t *testing.T) {

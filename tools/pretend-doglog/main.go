@@ -12,6 +12,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog"
+	"github.com/DavidMasin/galaxia-fms/tools/pretend-doglog/pretend"
 	"io"
 	"log"
 	"net"
@@ -19,9 +21,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/DavidMasin/galaxia-fms/doglog"
-	"github.com/DavidMasin/galaxia-fms/tools/pretend-doglog/pretend"
 )
 
 func main() {

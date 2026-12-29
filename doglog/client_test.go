@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/doglog"
+	"github.com/DavidMasin/galaxia-fms/tools/pretend-doglog/pretend"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"io"
 	"math"
 	"net/http"
@@ -12,11 +16,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/DavidMasin/galaxia-fms/doglog"
-	"github.com/DavidMasin/galaxia-fms/tools/pretend-doglog/pretend"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const (

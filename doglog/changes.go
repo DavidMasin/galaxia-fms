@@ -131,7 +131,8 @@ type Remove struct {
 	File FileRef `json:"file"`
 }
 
-// RemoveRun takes a run out of Cloud, by Cloud's ID and not by our key. Seen: Cloud forgets its files too.
+// RemoveRun takes a run out of Cloud, by Cloud's ID and not by our key. Seen: Cloud forgets its files too,
+// also those that somebody added by hand. A run goes by itself with its last file, so Remove is nearly always enough.
 type RemoveRun struct {
 	ID string `json:"run"`
 }

@@ -1,0 +1,251 @@
+"""Walks the Android app through its first screens against a simulated field, and gives the field's address to somebody
+else: python3 run.py --programs <folder with galaxia-fms, galaxia-field and seed> --output <folder>. The app is installed."""
+
+import argparse
+import re
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "e2e"))
+import field  # noqa: E402  The iPhone tests' own simulated field.
+from android import APP, Phone, Problem  # noqa: E402
+
+ADDRESS = "10.0.2.2:8080"  # The computer that an emulator runs on.
+OWNER, PASSWORD = "fta", "galaxy-5987-field"
+
+
+def until(change, what, seconds=10):
+    end = time.monotonic() + seconds
+    while not change():
+        if time.monotonic() > end:
+            raise Problem(what)
+        time.sleep(0.3)
+
+
+def token(simulated):
+    status, answer = simulated.api("POST", "/api/v1/auth/login",
+                                   {"username": OWNER, "password": PASSWORD, "device": "The test"})
+    if status != 200:
+        raise Problem(f"The test could not sign in: {status} {answer}")
+    return answer["token"]
+
+
+def first_run(phone, simulated):
+    """A new phone on a field that nobody owns yet: finds out whose certificate is there, and makes the first account."""
+    phone.shell(f"pm clear {APP}")
+    phone.launch()
+    phone.wait("fields.address", seconds=60)
+    phone.shot("Fields")
+    phone.write(ADDRESS, "fields.address")
+    phone.hide_keyboard()
+    phone.touch("fields.connect")
+    phone.wait("login.setup", seconds=20)
+    phone.shot("Sign in, nobody owns the field")
+    phone.touch("login.setup")
+    phone.wait("setup.code")
+    page = urllib.request.urlopen(f"http://127.0.0.1:{field.FMS_PORT}/setup/users", timeout=10).read().decode()
+    code = re.search(r"Setup code <code[^>]*>([^<]+)<", page).group(1)
+    for value, identifier in ((code, "setup.code"), ("Practice field", "setup.fieldName"), ("Field tester", "setup.name"),
+                              (OWNER, "setup.username"), (PASSWORD, "setup.password")):
+        phone.write(value, identifier)
+    phone.shot("Set up the field, keyboard")
+    phone.hide_keyboard()
+    phone.touch("setup.submit")
+    phone.wait("tab.field", seconds=20)
+    phone.wait("home.stopNote")
+    phone.shot("Home, first time")
+    phone.touch("home.stopNote.ok")
+    token(simulated)  # The field knows the account as it was typed.
+    if not simulated.fms.certificate:
+        raise Problem("The simulated field had no certificate, so this proves nothing.")
+
+
+def stays_signed_in(phone, simulated):
+    """The token comes out of Android's own store again after the app was ended."""
+    phone.launch()
+    phone.wait("stop.bar", seconds=30)
+
+
+def tabs(phone, simulated):
+    """Each tab, light and dark, always with the stop bar."""
+    for dark in (False, True):
+        phone.dark(dark)
+        time.sleep(2 * phone.slow)
+        for tab in ("match", "score", "event", "more", "field"):
+            phone.touch(f"tab.{tab}")
+            phone.wait("stop.bar")
+            time.sleep(1)
+            phone.shot(f"{tab.capitalize()}, {'dark' if dark else 'light'}")
+    phone.dark(False)
+
+
+def back_button(phone, simulated):
+    """Android's own Back leads out of a page of a tab, and does not close the app from there."""
+    phone.touch("tab.more")
+    phone.touch("more.account")
+    phone.wait("screen.account")
+    phone.back()
+    phone.wait("screen.more")
+
+
+def keyboard(phone, simulated):
+    """The keyboard covers neither the stop bar nor the box that is typed in."""
+    phone.touch("tab.event")
+    phone.touch("event.teams")
+    phone.write("59", "teams.search")
+    if not phone.keyboard():
+        raise Problem("There was no keyboard to try this with.")
+    phone.shot("Keyboard")
+    top = keyboard_top(phone)
+    for wanted in ("stop.bar", "teams.search"):
+        found = phone.find(wanted)
+        if not found or found.bottom > top + 2:
+            raise Problem(f"The keyboard begins at {top} and covers {wanted}, which ends at {found and found.bottom}.")
+    phone.back()
+
+
+def keyboard_top(phone):
+    frame = re.search(r"type=ime frame=\[\d+,(\d+)\]", phone.shell("dumpsys window"))
+    if not frame:
+        raise Problem("Android does not say where its keyboard is.")
+    return int(frame.group(1))
+
+
+def field_page(phone, simulated):
+    """A page of the FMS, signed in, over HTTPS with the field's own certificate, with its live connection."""
+    phone.touch("tab.more")
+    simulated.fms.requests.clear()
+    phone.touch("page.settings", seconds=30)
+    phone.wait("'Event name", "'Event Name", seconds=30)
+    phone.shot("Settings page")
+    if simulated.fms.asked("GET /login"):
+        raise Problem("The page was not signed in.")
+    phone.back()
+    phone.wait("screen.more")
+    phone.touch("page.displays")
+    until(lambda: simulated.fms.asked("GET /setup/displays/websocket"), "The page has no live connection.", 30 * phone.slow)
+    phone.shot("Displays page")
+    phone.back()
+    phone.wait("screen.more")
+
+
+def stop(phone, simulated):
+    """A running match, stopped from the phone. Only the field's word counts."""
+    mine = token(simulated)
+
+    def ask(method, path, body=None):
+        status, answer = simulated.api(method, path, body, mine)
+        if status >= 300:
+            raise Problem(f"The FMS answered {status} to the test's {path}: {answer}")
+        return answer
+    match = next(each for each in ask("GET", "/api/v1/matches?type=qualification")["matches"] if each["shortName"] == "Q1")
+    ask("POST", "/api/v1/match/load", {"data": {"MatchId": match["id"]}})
+    for station in ("R1", "R2", "R3", "B1", "B2", "B3"):
+        ask("POST", "/api/v1/match/bypass", {"data": station})
+    phone.touch("tab.match")
+    phone.touch("match.start")  # A tap must not start anything.
+    time.sleep(1.5)
+    if ask("GET", "/api/v1/match")["state"] in ("countdown", "in_match"):
+        raise Problem("A tap on Start started the match. It has to be held.")
+    ask("POST", "/api/v1/match/start", {"data": {"MuteMatchSounds": True}})
+    until(lambda: ask("GET", "/api/v1/match")["state"] == "in_match", "The match did not start.", 20)
+    phone.touch("stop.bar")
+    phone.touch("stop.match")
+    phone.wait("stop.result", seconds=8)
+    phone.shot("Stop, stopped")
+    if ask("GET", "/api/v1/match")["state"] == "in_match":
+        raise Problem("The app says the match is stopped, and the field says it still runs.")
+    phone.touch("stop.close")
+
+
+def another_certificate(phone, simulated):
+    """Somebody else has the field's address, with a certificate of their own, and once without any. They get no token,
+    whether the app is in use or starts then."""
+    own_id = simulated.api("GET", "/api/v1/field")[1]["id"]
+    phone.touch("tab.field")
+    for has_certificate in (True, False):
+        stranger = field.OtherField(own_id)
+        try:
+            simulated.give_address_to(stranger, has_certificate)
+            for tab in ("more", "match", "field"):
+                phone.touch(f"tab.{tab}")
+            phone.wait("connection.lost", seconds=15)
+            phone.shot(f"Another computer has the address, {'other' if has_certificate else 'no'} certificate")
+            phone.launch()
+            phone.wait("connection.lost", "login.username", "fields.address", seconds=40)
+            time.sleep(3)
+            for line, headers in list(simulated.fms.requests):
+                if any("gapp_" in header or header.lower().startswith("authorization") for header in headers):
+                    raise Problem(f"It was sent the token: {line}")
+                if line.startswith("POST"):
+                    raise Problem(f"It was sent something that is for the field: {line}")
+            print(f"  it was asked {sorted({line for line, _ in simulated.fms.requests})}", flush=True)
+        finally:
+            simulated.give_address_to(None)
+            stranger.shutdown()
+        phone.wait("stop.bar", seconds=40)
+
+
+def nothing_left(phone, simulated):
+    """Neither the token nor the sign-in of the FMS's pages is in a file or a log. Needs an emulator that lets adb be root."""
+    phone.launch()
+    phone.wait("stop.bar", seconds=30)
+    phone.shell("true") if "root" in phone.shell("id -un") else phone.adb("root")
+    phone.adb("wait-for-device")
+    folder = f"/data/data/{APP}"
+    if not phone.shell(f"ls {folder}").strip():
+        raise Problem("The app's files could not be looked at.")
+    found = phone.shell(f"grep -rlE 'gapp_[A-Za-z0-9]|session_token' {folder} 2>/dev/null || true").split()
+    if found:
+        raise Problem(f"A sign-in is in {', '.join(found)}")
+    if re.search(r"gapp_\w", phone.adb("logcat", "-d")):
+        raise Problem("The token is in the log.")
+    if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):
+        raise Problem("No request with a token was seen, so this proves nothing.")
+
+
+PARTS = [first_run, stays_signed_in, tabs, back_button, keyboard, field_page, stop, another_certificate, nothing_left]
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--programs", required=True)
+    options.add_argument("--output", default="android-test-results")
+    options.add_argument("--slow", type=float, default=1.0, help="how many times longer to wait, without KVM")
+    options.add_argument("--parts", nargs="*")
+    options = options.parse_args()
+    phone = Phone(options.output, options.slow)
+    simulated = field.Field(options.programs)
+    failed = []
+    try:
+        simulated.start()
+        phone.adb("logcat", "-c")
+        for part in PARTS:
+            if options.parts and part.__name__ not in options.parts:
+                continue
+            started = time.monotonic()
+            try:
+                part(phone, simulated)
+                said = "ok"
+            except (Problem, OSError, subprocess.SubprocessError, StopIteration, AttributeError) as problem:
+                said = f"WRONG: {problem}"
+                failed.append(part.__name__)
+                traceback.print_exc()
+            finally:
+                simulated.well()
+            print(f"{part.__name__}: {said} ({time.monotonic() - started:.0f} s)", flush=True)
+            if failed == ["first_run"]:
+                break  # Nothing after it can work.
+    finally:
+        (phone.output / "logcat.txt").write_text(phone.adb("logcat", "-d"))
+        simulated.stop()
+    print("All of it works." if not failed else f"Wrong: {', '.join(failed)}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

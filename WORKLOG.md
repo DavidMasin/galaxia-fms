@@ -4193,3 +4193,14 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: The app on Android phones
+
+The same app, built for Android 8 and newer (`docs/app-android.md`). `app/modules/field-link/android` is the Android half of the
+connection: HTTPS and the live connection only to the field's own certificate, finding fields by themselves, and a web view for
+the FMS's pages that takes that certificate. `app/plugins/with-android-field.js` is what Android needs beyond `app.json`. The FMS
+gives the app to phones at `/android`, with a QR code, once `galaxia-android.apk` lies beside the database.
+
+**Decided:** in no store. The app holds on to a Wi-Fi without internet, where Android would take the mobile network. Phones older than
+Android 8 are left out. Google's code scanner stays, without the parts that tell Google of its use. Without a key of the team's own
+the app is signed with the one of every React Native project, which is for trying only.

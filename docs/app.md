@@ -4,6 +4,8 @@ Galaxia FMS on an iPhone or iPad: watch and run matches, score, referee, see the
 manage who may do what. It is in `app/` (Expo and React Native). It has no server of its own: it talks only to the
 field's computer, and each field has its own [accounts](accounts.md).
 
+It runs on Android phones too: [app-android.md](app-android.md) says how they get it and what is different.
+
 ![The app during a match](images/app-phone.png)
 
 ## Connecting to a field

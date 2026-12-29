@@ -218,6 +218,9 @@ func collectBehaviour(db *model.Database, active string) (*Behaviour, error) {
 			})
 		}
 	}
+	if behaviour.Drills, err = db.GetDrills(); err != nil {
+		return nil, err
+	}
 	return behaviour, nil
 }
 

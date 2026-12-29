@@ -136,6 +136,8 @@ type Behaviour struct {
 	Automations   []Set      `json:"automations"`
 	Lighting      []Lighting `json:"lighting"`
 	Benches       []Bench    `json:"benches,omitempty"`
+	// Drills belong to the whole field; they name its devices.
+	Drills []model.Drill `json:"drills,omitempty"`
 }
 
 // Bench is the setup of the Programming page in one field profile.

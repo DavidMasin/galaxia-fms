@@ -73,6 +73,10 @@
   gap: var(--gx-s3);
 }
 .practice-tools .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gx-s2);
   min-height: 44px;
 }
 .practice-sounds {
@@ -133,4 +137,222 @@
 }
 #practiceOlder {
   align-self: start;
+}
+
+/* A drill while it is driven, and what it came to. */
+.practice-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--gx-s2);
+  font-size: 1.25rem;
+}
+.practice-counts b {
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+.practice-counts span {
+  margin-left: var(--gx-s4);
+}
+.practice-target {
+  padding: var(--gx-s4);
+  border: 2px solid var(--gx-line);
+  border-radius: var(--gx-radius);
+  color: var(--gx-muted);
+  font-size: clamp(2.25rem, 8vw, 4rem);
+  font-weight: var(--gx-w-title);
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.practice-target.practice-lit {
+  border-color: var(--gx-brand);
+  background: var(--gx-brand-soft);
+  color: var(--gx-text);
+}
+.practice-result {
+  padding: 12px 14px;
+  border-radius: var(--gx-radius);
+  background: var(--gx-panel-2);
+  font-size: 1.25rem;
+}
+.practice-result.practice-best {
+  background: var(--gx-brand-soft);
+  font-weight: var(--gx-w-title);
+}
+.practice-badge {
+  background: var(--gx-brand-soft);
+  color: var(--gx-text);
+}
+.practice-tools .practice-count {
+  flex: 1 1 100%;
+  min-height: 72px;
+  font-size: 1.25rem;
+}
+
+/* The same page for a screen in the hall. */
+body:has(.practice-far) .topbar {
+  display: none;
+}
+body:has(.practice-far) .container, body:has(.practice-far) .container-fluid {
+  max-width: none;
+}
+.practice-far {
+  display: block;
+}
+.practice-far > section:not(.practice-run) {
+  display: none;
+}
+.practice-far > .practice-run {
+  min-height: calc(100vh - 48px);
+}
+.practice-far .practice-now {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.practice-far #practiceState {
+  font-size: clamp(1.5rem, 4vw, 3.5rem);
+}
+.practice-far #practiceDetail {
+  font-size: clamp(1.1rem, 2.4vw, 2rem);
+}
+.practice-far #practiceClock {
+  font-size: min(30vw, 48vh);
+}
+/* While a drill runs everything has to fit, the button that ends it too. */
+.practice-far .practice-target {
+  padding: var(--gx-s2);
+  font-size: min(12vw, 15vh);
+}
+.practice-far:has(.practice-drill:not(.d-none) .practice-counts:not(.d-none)) #practiceClock {
+  font-size: min(24vw, 30vh);
+}
+.practice-far:has(.practice-drill:not(.d-none) .practice-target:not(.d-none)) #practiceClock {
+  font-size: min(14vw, 12vh);
+}
+.practice-far:has(.practice-drill:not(.d-none) .practice-counts:not(.d-none)) #practiceState,
+.practice-far:has(.practice-drill:not(.d-none) .practice-counts:not(.d-none)) #practiceRobots {
+  display: none;
+}
+.practice-far:has(.practice-drill:not(.d-none) .practice-counts:not(.d-none)) .practice-go {
+  min-height: 56px;
+}
+.practice-far .practice-counts {
+  justify-content: center;
+  font-size: clamp(1.5rem, 4vw, 3.5rem);
+}
+.practice-far .practice-counts b {
+  font-size: min(12vw, 8vh);
+}
+.practice-far .practice-result {
+  font-size: clamp(1.5rem, 4vw, 3.5rem);
+  text-align: center;
+}
+
+/* The drills page. */
+.drill-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--gx-s4);
+}
+.drill-kinds {
+  margin-top: var(--gx-s3);
+}
+.drill-kinds label {
+  display: flex;
+  gap: var(--gx-s3);
+  align-items: center;
+  min-height: 40px;
+}
+.drill-target {
+  display: grid;
+  gap: var(--gx-s2);
+  margin-bottom: var(--gx-s4);
+}
+.practice.modal-content {
+  display: flex;
+}
+
+/* The progress page. */
+.practice-progress, .progress-exercises {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gx-s4);
+}
+@media (min-width: 992px) {
+  .progress-exercises {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.progress-tiles, .progress-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--gx-s3) var(--gx-s6);
+  margin: 0;
+}
+.progress-facts {
+  margin: var(--gx-s3) 0;
+  gap: var(--gx-s3) var(--gx-s5);
+}
+.practice-progress dt {
+  color: var(--gx-muted);
+  font-weight: var(--gx-w-body);
+}
+.practice-progress dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--gx-w-title);
+}
+.progress-tiles dd {
+  font-size: 2rem;
+}
+.progress-trend[data-trend="better"] {
+  color: var(--gx-green);
+}
+.progress-chart {
+  position: relative;
+}
+.progress-chart svg {
+  display: block;
+  width: 100%;
+}
+.chart-grid {
+  stroke: var(--gx-line);
+}
+.chart-cross {
+  stroke: var(--gx-line-2);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--gx-brand);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart-dot {
+  fill: var(--gx-brand);
+  stroke: var(--gx-panel);
+  stroke-width: 2;
+}
+.chart-axis {
+  fill: var(--gx-muted);
+  font-size: 12px;
+}
+.chart-label {
+  fill: var(--gx-text);
+  font-size: 13px;
+  font-weight: var(--gx-w-strong);
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--gx-line);
+  border-radius: var(--gx-radius-s);
+  background: var(--gx-panel-2);
+  white-space: nowrap;
+  pointer-events: none;
 }

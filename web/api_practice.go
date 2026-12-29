@@ -90,6 +90,7 @@ var practiceApiRoutes = []appApiRoute{
 func (web *Web) addPracticeRoutes(mux *routeMux) {
 	web.addPermittedRoutes(mux, practiceApiRoutes)
 	mux.HandleFunc("GET /practice", web.practicePageHandler)
+	web.addDrillRoutes(mux)
 	mux.HandleFunc("GET /practice/websocket", web.practiceWebsocketHandler)
 }
 
@@ -105,6 +106,7 @@ func (web *Web) practicePageHandler(w http.ResponseWriter, r *http.Request) {
 type practicePage struct {
 	*model.EventSettings
 	MayRun, MayMark, MayStop bool
+	Far                      bool // Drawn large, for a screen that the driver sees from the field.
 }
 
 func (web *Web) practicePageData(r *http.Request) practicePage {
@@ -112,6 +114,7 @@ func (web *Web) practicePageData(r *http.Request) practicePage {
 		web.arena.EventSettings, web.requestMay(r, model.MayPractise...),
 		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermScore)...),
 		web.requestMay(r, append(slices.Clone(model.MayPractise), model.PermStop)...),
+		r.URL.Path == "/practice/clock",
 	}
 }
 
@@ -130,6 +133,7 @@ func (web *Web) practiceWebsocketHandler(w http.ResponseWriter, r *http.Request)
 	if !web.userMay(w, r, model.PermView) {
 		return
 	}
+	practice := web.practiceNotifier(r)
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		handleWebErr(w, err)
@@ -137,12 +141,29 @@ func (web *Web) practiceWebsocketHandler(w http.ResponseWriter, r *http.Request)
 	}
 	defer closeWebsocket(ws)
 	ws.HandleNotifiers(
-		web.arena.GameNotifier, web.arena.MatchTimeNotifier, web.arena.PlaySoundNotifier, web.arena.PracticeNotifier,
+		web.arena.GameNotifier, web.arena.MatchTimeNotifier, web.arena.PlaySoundNotifier, practice,
 	)
 }
 
+// seesDrivers reports whether the request may be told who drives and how well. Where people sign in, that takes a sign-in:
+// open reading lets everybody on the field's network watch, and drivers' names are not for everybody.
+func (web *Web) seesDrivers(r *http.Request) bool {
+	return !web.authEnabled() || web.requestIdentity(r) != nil
+}
+
+func (web *Web) practiceNotifier(r *http.Request) *websocket.Notifier {
+	if web.seesDrivers(r) {
+		return web.arena.PracticeNotifier
+	}
+	return web.arena.PracticeNamelessNotifier
+}
+
 func (web *Web) practiceHandler(w http.ResponseWriter, r *http.Request) {
-	writeJson(w, http.StatusOK, web.arena.Practice())
+	practice := web.arena.Practice()
+	if !web.seesDrivers(r) {
+		practice = practice.Nameless()
+	}
+	writeJson(w, http.StatusOK, practice)
 }
 
 // practiceCommand carries out what takes no more than a press, and answers with how practice stands then.
@@ -208,10 +229,15 @@ func (web *Web) practiceRunsHandler(w http.ResponseWriter, r *http.Request) {
 	if numbers["limit"] == 0 || numbers["limit"] > mostPracticeRuns {
 		numbers["limit"] = mostPracticeRuns
 	}
-	runs, err := web.arena.Database.GetPracticeRuns(numbers["team"], numbers["limit"])
+	runs, err := web.arena.PracticeRuns(numbers["team"], numbers["limit"])
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if !web.seesDrivers(r) {
+		for i := range runs {
+			runs[i] = runs[i].Nameless()
+		}
 	}
 	writeJson(w, http.StatusOK, map[string]any{"runs": runs})
 }

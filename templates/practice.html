@@ -1,10 +1,11 @@
 {{/*
-Driver practice on a page of its own; see practice_panel.html.
+Driver practice on a page of its own; see practice_panel.html. At /practice/clock it is drawn large, for a screen that the
+driver sees from the field, and leaves out names and lists.
 */}}
 {{define "title"}}Practice{{end}}
 {{define "body"}}
 <link href="/static/css/practice.css" rel="stylesheet">
-<h1 class="practice-title">Practice</h1>
+{{if not .Far}}<h1 class="practice-title">Practice</h1>{{end}}
 {{template "practicePanel" .}}
 {{end}}
 {{define "script"}}

@@ -4902,3 +4902,17 @@ would cost about that much again, and only help when the network is gone for mor
 **Cannot be found:** an enable that begins and ends while the FMS itself does not run. Only the robot's own log knows of it.
 
 **Not tried:** a real robot, real cameras, Windows.
+
+## 2026-12-29: Films that are quick to browse
+
+Each finished film gets a sheet of small pictures, and each recording one picture for the list, from the moment where most moves
+(`camera/preview.go`). `/recordings/{id}/thumb.jpg`, `/recordings/{id}/strip` and `/recordings/preview.js` give them to the pages.
+
+**Decided:** ffmpeg gets a film of only the pictures that are needed, so three minutes of film take half a second and three hours
+less than that; one recording at a time, never while one is recorded or finished or OBS streams. A route makes nothing, it only puts
+a recording first in the queue. When the blur of a camera changes, its small pictures are not shown until they are made again.
+
+**Found on the way:** beside six open films a browser loads nothing else from the same address, as each film holds one of its six
+connections. A player now gets a film in parts of 1 MB, which also makes jumping in six films a third quicker.
+
+**Not tried:** Windows, David's cameras, and Chrome with a graphics card.

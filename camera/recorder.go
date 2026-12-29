@@ -273,6 +273,8 @@ type Recorder struct {
 	FilmToShare func(id string, film *RecordedCamera) (path, waits string, err error)
 	// ShareToDogLog sends a clip there, when a person asked for that; nil: there is no such choice.
 	ShareToDogLog func(id string) error
+
+	previews previewWork // The films' small pictures; see preview.go.
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -857,6 +859,7 @@ func (recorder *Recorder) removeFiles(recording *Recording) error {
 		}
 	}
 	paths = append(paths, filepath.Join(folder, recordingFile))
+	paths = append(previewFiles(folder, recording), paths...)
 	for _, path := range paths {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err

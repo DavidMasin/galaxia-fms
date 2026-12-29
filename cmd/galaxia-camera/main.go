@@ -198,6 +198,8 @@ func receive(ctx context.Context, arguments []string) error {
 		}
 		receiver.Recorder.Blur(ctx, ffmpeg, camera.BlurIn(program), nil)
 	}()
+	ffmpeg, ffmpegErr := findFFmpeg()
+	go receiver.Recorder.MakePreviews(ctx, ffmpeg, ffmpegErr)
 	recorded := make(chan struct{})
 	go func() {
 		receiver.Recorder.Run(ctx.Done())

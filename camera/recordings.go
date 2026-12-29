@@ -87,6 +87,9 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, file, _ := strings.Cut(path, "/")
+	if recorder.servePreview(w, r, id, file) {
+		return
+	}
 	if file == "value" {
 		recorder.showValue(w, r, id)
 		return

@@ -126,8 +126,20 @@ const WorkshopTiles = (function () {
     tile.big = time(Math.ceil(Math.max(0, left) - 0.05));
     tile.short = true;
     const doing = run.state === "running" ? run.phase || "Running" : states[run.state];
-    const marks = run.state === "running" && run.marks > 0 ? ", " + count(run.marks, "mark", "marks") : "";
-    tile.lines.push(plain(doing + marks));
+    const drill = run.drill;
+    const marks = run.state === "running" && !drill && run.marks > 0 ? ", " + count(run.marks, "mark", "marks") : "";
+    if (drill && drill.target && run.state === "running") {
+      tile.lines.push(plain("Drive to " + drill.target));
+    }
+    if (drill && (run.state === "running" || run.state === "over")) {
+      tile.lines.push(plain(drill.count + (drill.goal > 0 ? " of " + drill.goal : "") + " done"));
+    } else {
+      tile.lines.push(plain(doing + marks));
+    }
+    if (drill && drill.problem) {
+      tile.tone = "look";
+      tile.lines.push(marked(drill.problem));
+    }
     if (!run.robotsHeld) {
       tile.lines.push(quiet("Only a clock. Stop the robot at its Driver Station."));
     }
@@ -137,11 +149,11 @@ const WorkshopTiles = (function () {
   const lastRun = function (last, nowMs) {
     const tile = {
       id: "last", title: "Last run", tone: "",
-      big: last.scores.map((score) => score.name + " " + Number(score.score.toFixed(2))).join(", ") ||
+      big: last.result || last.scores.map((score) => score.name + " " + Number(score.score.toFixed(2))).join(", ") ||
         time(last.seconds),
       lines: [plain(last.part + ", " + time(last.seconds) + (last.stopped ? ", ended early" : ""))],
     };
-    if (last.marks > 0) {
+    if (last.marks > 0 && !last.result) {
       tile.lines.push(plain(count(last.marks, "mark", "marks")));
     }
     if (last.minBattery > 0) {

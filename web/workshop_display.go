@@ -111,7 +111,15 @@ type workshopPractice struct {
 	StartsAt     *time.Time       `json:"startsAt"` // While it counts down to the start.
 	Marks        int              `json:"marks"`
 	WaitingFor   []string         `json:"waitingFor"`
+	Drill        *workshopDrill   `json:"drill"` // Nil for a part of the match.
 	Last         *workshopLastRun `json:"last"`
+}
+
+type workshopDrill struct {
+	Count   int    `json:"count"`
+	Goal    int    `json:"goal"`   // 0 for as many as fit.
+	Target  string `json:"target"` // Where to drive to now.
+	Problem string `json:"problem"`
 }
 
 type workshopLastRun struct {
@@ -122,6 +130,7 @@ type workshopLastRun struct {
 	Marks      int             `json:"marks"`
 	MinBattery float64         `json:"minBattery"`
 	Scores     []workshopScore `json:"scores"`
+	Result     string          `json:"result"` // What a drill came to.
 }
 
 type workshopScore struct {
@@ -381,8 +390,8 @@ func (web *Web) workshopDevices() *workshopDevices {
 	return devices
 }
 
-// workshopPractice is driver practice without the names of who drives. Outside practice evenings it is only there during a
-// run and for a while after it. The arena's lock is held.
+// workshopPractice is driver practice without the names of who drives. Outside practice evenings it is there only
+// during a run and for a while after it. The arena's lock is held.
 func (web *Web) workshopPractice(use string) *workshopPractice {
 	practice := web.arena.Practice()
 	running := practice.State == "countdown" || practice.State == "running"
@@ -404,10 +413,36 @@ func (web *Web) workshopPractice(use string) *workshopPractice {
 	}
 	for _, part := range practice.Parts {
 		if part.Id == practice.Part {
-			view.Part = part.Name
+			view.Part = cutText(part.Name, 40)
 		}
 	}
+	view.addDrill(practice)
 	return view
+}
+
+// addDrill adds how a drill goes and what the last one came to, where this Galaxia has drills. It reads the practice
+// message as a page would, and takes nothing that says who drove or how well that is for them.
+func (view *workshopPractice) addDrill(practice any) {
+	var message struct {
+		Drill *struct {
+			Count, Goal int
+			Target      struct{ Name string }
+			Problem     string
+		}
+		LastRun struct{ Result struct{ Text string } }
+	}
+	encoded, err := json.Marshal(practice)
+	if err != nil || json.Unmarshal(encoded, &message) != nil {
+		return
+	}
+	if drill := message.Drill; drill != nil {
+		view.Drill = &workshopDrill{
+			drill.Count, drill.Goal, cutText(drill.Target.Name, 40), cutText(drill.Problem, workshopMostLetters),
+		}
+	}
+	if view.Last != nil {
+		view.Last.Result = cutText(message.LastRun.Result.Text, 40)
+	}
 }
 
 func runEnd(run *model.PracticeRun) time.Time {
@@ -420,8 +455,8 @@ func (web *Web) workshopLastRun(practice *field.PracticeMessage) *workshopLastRu
 		return nil
 	}
 	last := &workshopLastRun{
-		EndedAt: runEnd(run), Part: run.PartName, Seconds: run.Seconds, Stopped: run.Stopped, Marks: len(run.Marks),
-		MinBattery: run.MinBattery, Scores: []workshopScore{},
+		EndedAt: runEnd(run), Part: cutText(run.PartName, 40), Seconds: run.Seconds, Stopped: run.Stopped,
+		Marks: len(run.Marks), MinBattery: run.MinBattery, Scores: []workshopScore{},
 	}
 	if run.GameId != web.arena.Game.ID {
 		return last // The alliances were another game's.

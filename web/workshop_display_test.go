@@ -244,3 +244,20 @@ func TestWorkshopAsksOtherParts(t *testing.T) {
 	assert.False(t, screens.askOwn(t.Context(), "/api/v1/admins", &nothing), "it may only watch and see the robot")
 	assert.False(t, screens.askOwn(t.Context(), "/api/v1/not_there", &nothing))
 }
+
+func TestWorkshopScreenShowsADrill(t *testing.T) {
+	view := workshopPractice{Last: &workshopLastRun{}}
+	view.addDrill(json.RawMessage(`{"driver": "Dana", "drill": {"kind": "targets", "count": 3, "goal": 10,
+		"target": {"name": "Left loader", "number": 2, "since": 4.2}, "last": 3.1, "problem": ""},
+		"lastRun": {"driver": "Dana", "result": {"value": 14, "text": "14 cycles"}, "best": {"text": "12 cycles"},
+		"standing": {"best": true, "words": "Dana's best"}}}`))
+	assert.Equal(t, &workshopDrill{Count: 3, Goal: 10, Target: "Left loader"}, view.Drill)
+	assert.Equal(t, &workshopLastRun{Result: "14 cycles"}, view.Last)
+
+	view = workshopPractice{}
+	view.addDrill(json.RawMessage(`{"drill": {"count": 0, "goal": 0, "target": null}, "lastRun": null}`))
+	assert.Equal(t, &workshopDrill{}, view.Drill)
+	view = workshopPractice{}
+	view.addDrill(field.PracticeMessage{})
+	assert.Nil(t, view.Drill)
+}

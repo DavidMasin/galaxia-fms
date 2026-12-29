@@ -4594,3 +4594,24 @@ browser, so it holds in the app's window and in any browser. K plays on the repl
 Driver Station hears from any window.
 
 **Not tried:** a real robot, a real FMS, real cameras, Windows, the app's window.
+
+## 2026-12-29: Robot code that logs with DogLog
+
+One of the threads for David's "I want each log to be with a video". This part is what the programmers do on the robot.
+
+- **Logging with DogLog** in `docs/programming.md`: the lines for `Robot.java`, what each costs, how to see on the Robot page that it
+  works, and where the robot keeps its file.
+- `examples/robot-doglog`: a 2027 project with those lines. Its test runs the program in WPILib's simulation with a field attached
+  and checks what is on NetworkTables and in the file. `robot-example.yml` builds it on GitHub when it changes. A light strip
+  that flashes at each enable and is logged in the same loop shows whether a film is in step with the log.
+- `tools/pretend-robot` says what a program with DogLog 2027 says (`-year 2026` for older ones) and writes the robot's own file.
+  Its test compares that file with one that the example wrote.
+- **Check the robot** says so when a program publishes no values of its own.
+
+**Found:** our guide said that DogLog stops with a field attached. That was so up to 2026. DogLog 2027 publishes under
+`/Telemetry/` with a field or without, and `withNtPublish` is gone.
+
+**Decided:** the guide advises against DogLog Studio's own upload from the robot, because every log would be there twice.
+
+**Not tried:** a real SystemCore. The folders, the names and the deleting of files there were read in WPILib's source; the light
+strip was not wired; what DogLog's extras cost on the robot is not known.

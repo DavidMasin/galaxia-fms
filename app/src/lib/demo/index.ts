@@ -7,6 +7,7 @@ import { demoWords } from '@/strings/app-first';
 import { alertsRoutes } from './alerts';
 import { appRobotRoutes } from './app-robot';
 import { DemoField, demoId, demoTeam, Refusal } from './field';
+import { demoFilms } from './recordings';
 import type { DemoRobot } from './robot';
 
 export { DemoField, demoId, demoTeam, Refusal };
@@ -205,12 +206,12 @@ const own: DemoRoute[] = [
   }),
   get(/^\/api\/v1\/cameras$/, ({ field }) => ({
     receivers: [{
-      address: 'demo', computer: 'Camera computer', cameras: ['Red corner', 'Blue corner', 'Scoring table'].map((label, index) => ({
+      address: 'demo', computer: 'Camera computer', ...demoFilms(field), cameras: ['Red corner', 'Blue corner', 'Scoring table'].map((label, index) => ({
         name: `cam${index + 1}`, label, computer: 'Camera computer', live: index < 2, last_seen: new Date(lastMinutes(field, index < 2 ? '1' : '400')).toISOString(), width: 1280, height: 720,
         problem: index < 2 ? '' : 'the cable is loose, or the camera is off',
       })),
     }],
-    total: 3, live: 2, recording: false, problems: [],
+    total: 3, live: 2, recording: demoFilms(field).recording, problems: [],
   })),
   get(/^\/api\/v1\/field-app\/state$/, ({ field }) => field.recorded.fieldApp),
   get(/^\/api\/v1\/field-app\/health$/, ({ field }) => field.recorded.health),

@@ -4498,3 +4498,19 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: The cameras' films in the phone app
+
+More has a row **Films** when a computer of the field records its cameras: what it filmed, by evening, how each film stands
+with DogLog, and the robot's recording that goes with it. A film that is registered opens in DogLog Studio. No film and no
+picture of one comes to the phone.
+
+**Mark this moment** works while the robot is enabled and recorded. It is the mark of the Robot page (`POST /api/v1/robot/marks`),
+which the camera program takes beside its film, and not the referee's, which only a match has. When the field does not answer,
+the app looks into the recording before it sends again, so one press is one mark, at the moment of the press.
+
+**Decided:** the phone opens only addresses of the form `https://doglog.studio/runs/<id>`, as anybody who may watch the field can
+send a camera report. The names in the list and Keep are read only.
+
+**Checked** in a browser against the real FMS and camera program with a pretend robot and simulated cameras, with answers lost
+on purpose, against Galaxia 1.2.0, and in the demo. **Not checked:** a real phone, DogLog Studio, a real run.

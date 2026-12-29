@@ -49,6 +49,7 @@ type pretendInternet struct {
 	object         func(path string) ([]byte, bool) // What lies in the storage.
 	objects        func() map[string]int64          // Every path there with its size.
 	key            func() string
+	stumble, tidy  func() error
 
 	mu       sync.Mutex
 	asked    int   // Requests of any kind.
@@ -322,7 +323,7 @@ func (e *logsEvening) inTheCloud() {
 		return nil
 	}))
 	e.check("nothing lies in the storage that DogLog does not know, and nothing was sent twice", func() error {
-		known, all := map[string]bool{".doglog/api-key": true}, int64(0)
+		known, all := map[string]bool{keyInStorage: true}, int64(0)
 		for _, run := range runs {
 			for _, file := range run.files {
 				known[file.Path] = true
@@ -339,6 +340,7 @@ func (e *logsEvening) inTheCloud() {
 		}
 		return nil
 	})
+	e.check("no upload was begun and forgotten", e.cloud.tidy)
 	e.check("no two files have the same name, by which Studio finds a log's run", func() error {
 		names := map[string]string{}
 		for file := range e.cloud.objects() {

@@ -276,7 +276,9 @@ func (e *logsEvening) allEnables() {
 	e.check("while there is no internet", e.someEnables(part, "no internet"))
 	e.internet(true)
 	if e.cloud != nil {
-		e.check("DogLog's key is changed", e.cloud.newKey)
+		e.check("DogLog's key is changed, and one of its answers is lost", func() error {
+			return errors.Join(e.cloud.newKey(), e.cloud.stumble())
+		})
 	}
 	e.check("with the old key refused", e.someEnables(part, "DogLog's key was changed"))
 	e.live.Store(true)

@@ -163,8 +163,8 @@ $(function () {
           "It can also switch the field's mode, because it is a driver station. That gives it nothing in Galaxia." :
           "That gives it nothing in Galaxia, and not the field's mode.");
       const until = make("select", "form-select form-select-sm w-auto").attr("aria-label", "Until when").append(
-        [["", "Until somebody takes it off"], ["tonight", "Tonight, until 5:00"], ["week", "A week"]].map((option) =>
-          make("option", "", option[1]).val(option[0]))).val(ends[waiting.key] || "")
+        [["week", "A week"], ["tonight", "Tonight, until 5:00"], ["", "Until somebody takes it off"]].map((option) =>
+          make("option", "", option[1]).val(option[0]))).val(ends[waiting.key] ?? "week")
         .on("change", function () { ends[waiting.key] = this.value; });
       return make("div", "alert alert-info access-joining").append(
         make("div", "access-joining-words").append(
@@ -176,7 +176,7 @@ $(function () {
         waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(waiting.station ? "" : until,
           press("No", "btn-secondary", () => answerComputer(waiting, {letIn: false})),
           press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,
-            wants: waiting.wants, ends: waiting.station ? "" : ends[waiting.key] || ""}))) : "");
+            wants: waiting.wants, ends: waiting.station ? "" : ends[waiting.key] ?? "week"}))) : "");
     }));
     const lists = {on: "on the robot's list", waiting: "not on the robot's list yet", off: "the robot's list is off"};
     $("#computers").empty().append(computers.computers.length ? computers.computers.map(function (computer) {

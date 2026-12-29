@@ -39,9 +39,9 @@
 
   function waiting(computer) {
     const choice = el("select", { "aria-label": "Until when", onchange: (event) => { ends[computer.key] = event.target.value; } },
-      ...[["", "Until I take it off"], ["tonight", "For this evening"], ["week", "For a week"]].map(([value, name]) =>
+      ...[["week", "For a week"], ["tonight", "For this evening"], ["", "Until I take it off"]].map(([value, name]) =>
         el("option", { value }, name)));
-    choice.value = ends[computer.key] || "";
+    choice.value = ends[computer.key] ?? "week";
     return el("div", { class: "joining" },
       el("div", {},
         el("div", { class: "check-title" }, computer.name + (computer.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
@@ -53,7 +53,7 @@
         !computer.station && choice,
         el("button", { class: "btn", onclick: () => answer(computer.key, { letIn: false }) }, "No"),
         el("button", { class: "btn primary", onclick: () => answer(computer.key,
-          { letIn: true, code: computer.code, wants: computer.wants, ends: computer.station ? "" : ends[computer.key] || "" }) }, "Let it in")));
+          { letIn: true, code: computer.code, wants: computer.wants, ends: computer.station ? "" : ends[computer.key] ?? "week" }) }, "Let it in")));
   }
 
   function takeOff(computer) {

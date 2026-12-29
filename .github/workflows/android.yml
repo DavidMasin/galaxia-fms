@@ -10,8 +10,6 @@ on:
       - app/plugins/with-android-field.js
       - .github/workflows/android.yml
   workflow_dispatch:
-  push: # Only while this is being made: goes before the pull request.
-    branches: [claude/project-thread-x86nso]
 
 permissions:
   contents: read
@@ -25,7 +23,6 @@ jobs:
     name: Build the app
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    continue-on-error: true # The same: nobody needs a mail about a first try.
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -80,7 +77,6 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    continue-on-error: true # The same: nobody needs a mail about a first try.
     steps:
       - name: Check out code
         uses: actions/checkout@v7

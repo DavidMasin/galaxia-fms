@@ -37,9 +37,10 @@ function renderReach() {
       joined.found ? el("p", {}, "Somebody at the field lets it in once: in Galaxia Field, in Galaxia or in the phone app. They compare the code ", el("b", { class: "code" }, reach.code), ".")
         : text(joined.problem || "Looking for the field."));
   } else if (joined.address) {
-    say(joined.deploy ? "ok" : "warn", joined.deploy ? "Reaches the robot" : "The robot does not answer",
+    say(joined.deploy ? "ok" : "warn", joined.deploy ? "Reaches the robot" : joined.dashboard ? "The robot takes no code now" : "The robot does not answer",
       text((joined.own ? "It already had " : "It has ") + joined.address + " on the robot's network" + (joined.own ? ", set by hand, which is left alone." : ".")),
       joined.deploy ? null : text(joined.list === "waiting" ? "The field is putting this computer on the robot's list. That can take a minute."
+        : joined.dashboard ? "Its program answers, but not where code goes to (port 22). Restart the robot, and wait a minute."
         : "Is the robot switched on, and has its radio joined the field's?", true));
   } else {
     say("", "No address now", text(joined.why || joined.problem || "Getting an address on the robot's network."));

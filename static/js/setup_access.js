@@ -165,14 +165,20 @@ $(function () {
       const until = make("select", "form-select form-select-sm w-auto").attr("aria-label", "Until when").append(
         [["week", "A week"], ["tonight", "Tonight, until 5:00"], ["", "Until somebody takes it off"]].map((option) =>
           make("option", "", option[1]).val(option[0]))).val(ends[waiting.key] ?? "week")
-        .on("change", function () { ends[waiting.key] = this.value; });
+        .on("change", function () {
+          ends[waiting.key] = this.value;
+          atTheEnd.toggleClass("d-none", !this.value);
+        });
+      const atTheEnd = make("div", "small", "When its time ends, at 5:00 in the morning, it loses the robot, also while " +
+        "somebody drives from it.").toggleClass("d-none", !until.val());
       return make("div", "alert alert-info access-joining").append(
         make("div", "access-joining-words").append(
           make("strong", "", waiting.name + (waiting.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
           make("div", "access-code", waiting.code),
           make("div", "small", "Let it in only if its own screen shows this code." +
             (waiting.sameName ? " More than one computer asks with this name, so go by the code." : "")),
-          make("div", "small", waiting.mayLetIn ? gives : waiting.why)),
+          make("div", "small", waiting.mayLetIn ? gives : waiting.why),
+          waiting.mayLetIn && !waiting.station ? atTheEnd : ""),
         waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(waiting.station ? "" : until,
           press("No", "btn-secondary", () => answerComputer(waiting, {letIn: false})),
           press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,

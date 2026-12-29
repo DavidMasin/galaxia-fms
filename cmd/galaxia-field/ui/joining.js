@@ -38,17 +38,19 @@
   }
 
   function waiting(computer) {
-    const choice = el("select", { "aria-label": "Until when", onchange: (event) => { ends[computer.key] = event.target.value; } },
-      ...[["week", "For a week"], ["tonight", "For this evening"], ["", "Until I take it off"]].map(([value, name]) =>
+    const choice = el("select", { "aria-label": "Until when", onchange: (event) => { ends[computer.key] = event.target.value; atTheEnd.classList.toggle("hidden", !event.target.value); } },
+      ...[["week", "For a week"], ["tonight", "Tonight, until 5:00"], ["", "Until I take it off"]].map(([value, name]) =>
         el("option", { value }, name)));
     choice.value = ends[computer.key] ?? "week";
+    const atTheEnd = el("div", { class: "binding-what" + (choice.value ? "" : " hidden") }, "When its time ends, at 5:00 in the morning, it loses the robot, also while somebody drives from it.");
     return el("div", { class: "joining" },
       el("div", {},
         el("div", { class: "check-title" }, computer.name + (computer.wants.includes("robot") ? " asks to work on the robot" : " asks to be this field's driver station")),
         el("div", { class: "joining-code" }, computer.code),
         el("div", { class: "binding-what" }, "Let it in only if its own screen shows this code." +
           (computer.sameName ? " More than one computer asks with this name, so go by the code." : "")),
-        el("div", { class: "binding-what" }, gives(computer))),
+        el("div", { class: "binding-what" }, gives(computer)),
+        !computer.station && atTheEnd),
       el("div", { class: "net-buttons" },
         !computer.station && choice,
         el("button", { class: "btn", onclick: () => answer(computer.key, { letIn: false }) }, "No"),

@@ -62,11 +62,14 @@ function render() {
         s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again above." : "Somebody at the field says yes once."));
       steps.push(step("later", robot));
     } else {
-      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + "." : "Until somebody at the field takes it off."));
+      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + ". From then on this computer loses the robot, also while somebody drives from it." : "Until somebody at the field takes it off."));
       if (s.deploy) {
         title = "You can put code on the robot";
         steps.push(step("done", robot, (s.dashboard ? "It answers, and its program is running." : "It answers, but no robot program is running on it yet. Deploy one.") +
           (s.list === "waiting" ? " The field is putting this computer on the robot's list." : "")));
+      } else if (s.dashboard) {
+        title = "The robot takes no code now";
+        steps.push(step("wrong", robot, "Its program answers dashboards, but the robot does not answer where code goes to (port 22). Restart the robot, and wait a minute."));
       } else {
         title = "The robot cannot be reached now";
         steps.push(step("wrong", robot, !s.address ? s.why || s.problem || "Getting an address on the robot's network." :

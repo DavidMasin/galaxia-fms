@@ -91,10 +91,8 @@ func TestJoinOnANetwork(t *testing.T) {
 	require.NoError(t, profile.Save())
 	field := []string{filepath.Join(programs, "galaxia-field"), "-simulate", "-no-window", "-profile", profile.Path()}
 	tellField := start("field", field...)
-	// The robot has nothing but the two ports that are tried.
-	start("robot", "python3", "-c", `import socket,time
-ports=[socket.create_server(("", p)) for p in (22, 5810)]
-time.sleep(1000)`)
+	// The robot has nothing but the ports that are tried: where code goes to, and where its program answers.
+	listens := func(port string) { start("robot", "python3", "-m", "http.server", port) }
 	laptop := []string{filepath.Join(programs, "galaxia-join"), "run", "-folder", filepath.Join(folder, "laptop")}
 	tellLaptop := start("laptop", laptop...)
 	addresses := func() []string {
@@ -138,7 +136,14 @@ time.sleep(1000)`)
 	require.Equal(t, []string{"10.0.100.30/24"}, addresses(), "not before somebody at the laptop compared the code")
 	key, _ := json.Marshal(map[string][]byte{"key": stands().Key})
 	require.NoError(t, ask("laptop", "http://"+join.PageAddress+"/api/confirm", string(key), nil))
-	eventually("it reaches the robot", func() bool { return stands().Deploy && stands().Dashboard })
+	// The robot is off, then on without a program, then its program runs: each is said as it is.
+	eventually("it has an address", func() bool { return stands().Address != "" })
+	require.False(t, stands().Deploy || stands().Dashboard, "no robot answers yet")
+	listens("22")
+	eventually("it reaches the robot", func() bool { return stands().Deploy })
+	require.False(t, stands().Dashboard, "no program runs on it")
+	listens("5810")
+	eventually("the robot's program answers", func() bool { return stands().Deploy && stands().Dashboard })
 	given := stands().Address
 	require.True(t, join.GivenAddress(given, 5987), given)
 	require.Equal(t, []string{"10.0.100.30/24", given + "/24"}, addresses())

@@ -108,8 +108,10 @@ func (recorder *Recorder) choose(change choicesChange) (Choices, error) {
 	return choices, nil
 }
 
-// tooOld gives the recordings that have to go: the oldest first, and never what somebody marked or asked for. The newest
-// one stays whatever the numbers say, as somebody has just made it. The caller holds the mutex.
+// tooOld gives the recordings that have to go: the oldest first, and never what somebody marked or asked for. Where there
+// are too many, those of enables go before those of runs and matches, so that a robot that is left enabled does not push
+// out an evening's runs. The newest one stays whatever the numbers say, as somebody has just made it. The caller holds
+// the mutex.
 func (recorder *Recorder) tooOld(now time.Time, sizes map[*Recording]int64) (old []*Recording) {
 	var may []*Recording
 	for _, recording := range recorder.list {
@@ -120,17 +122,36 @@ func (recorder *Recorder) tooOld(now time.Time, sizes map[*Recording]int64) (old
 	if len(may) > 0 {
 		may = may[:len(may)-1]
 	}
+	slices.SortStableFunc(may, func(a, b *Recording) int {
+		switch {
+		case a.Kind == b.Kind || a.Kind != KindEnable && b.Kind != KindEnable:
+			return 0
+		case a.Kind == KindEnable:
+			return -1
+		}
+		return 1
+	})
 	used := recorder.usedBytes
+	// What is too old goes anyway, and makes room before anything else has to.
+	for _, recording := range may {
+		if recorder.tooLong(recording, now) {
+			used -= sizes[recording]
+			old = append(old, recording)
+		}
+	}
 	for _, recording := range may {
 		tooMuch := recorder.keepBytes > 0 && used > recorder.keepBytes
-		tooLong := recorder.choices.KeepDays > 0 &&
-			now.Sub(recording.ended()) > time.Duration(recorder.choices.KeepDays)*24*time.Hour
-		if tooMuch || tooLong {
+		if tooMuch && !recorder.tooLong(recording, now) {
 			used -= sizes[recording]
 			old = append(old, recording)
 		}
 	}
 	return old
+}
+
+func (recorder *Recorder) tooLong(recording *Recording, now time.Time) bool {
+	days := recorder.choices.KeepDays
+	return days > 0 && now.Sub(recording.ended()) > time.Duration(days)*24*time.Hour
 }
 
 // room is how many seconds can still be recorded before the disk is too full. The caller holds the mutex.

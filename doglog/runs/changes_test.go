@@ -109,7 +109,10 @@ func (cloud *cloud) list() *Listing {
 				one.Files = append(one.Files, file.CloudFile)
 			}
 		}
-		result.Runs = append(result.Runs, one)
+		// Tests move files by hand, and a run they leave empty is forgotten too.
+		if len(one.Files) > 0 {
+			result.Runs = append(result.Runs, one)
+		}
 	}
 	for _, file := range cloud.files {
 		if file.key == "" {
@@ -343,6 +346,7 @@ func TestMovedByAPerson(t *testing.T) {
 
 	// Also when Cloud says no key of that run. Files in no run at all are nobody's choice.
 	listing := cloud.list()
+	require.Len(t, listing.Runs, 1)
 	listing.Runs[0].Key = ""
 	assert.Empty(t, Changes(Round{Was: was, Want: was, Have: listing}).Changes)
 	listing = &Listing{Loose: listing.Runs[0].Files}

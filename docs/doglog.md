@@ -63,14 +63,16 @@ take Studio's.
 
 ## What leaves the computer, and who can see it
 
-- **To your bucket at Cloudflare:** the robot's logs and the films of the field cameras. The films show whoever is in the
+- **To your bucket at Cloudflare:** the robot's logs, with the marks of a run in them, and the films of the field cameras. The films show whoever is in the
   picture. Tell the people at the field.
 - **To DogLog's Cloud:** no films and no logs, but file names and sizes, the cameras' names, how film and log fit
-  together, and for each recording its time, length, match, event and team number. A driver's name, notes and the names that
-  somebody gave a recording stay here.
+  together, and for each recording its time, length, match, event and team number. A driver's name and the name that somebody
+  gave a recording stay here.
 - **Two of these are typed by people: the cameras' names and the event.** If a camera is called after a person, give it another
   name for DogLog in step 7, before the first film goes up. The name is also in the film's file name, and what was sent
   keeps the old one.
+- **What was typed at a mark** can hold names, so it goes into the logs only with the tick **Send the notes typed at marks to
+  DogLog**. Notes that were sent stay there until the log is sent again.
 - **DogLog's Cloud can also read the token that you typed in Studio**, unless you turn on **End-to-end encryption** in
   Studio's Cloud page. With that on, whoever loses all signed-in devices and links also loses the shared dashboards and
   the connection. File names and details stay readable for DogLog either way.
@@ -105,7 +107,7 @@ so that name is only here.
 | What the check says | Mostly it is |
 |---------------------|--------------|
 | The storage does not answer | No internet, or a wrong account ID |
-| This computer's clock is wrong | The storage refuses a request whose time is a quarter of an hour off. Windows Settings, Time & language, **Sync now** |
+| This computer's clock is wrong | The runs would have the wrong time in DogLog. Windows Settings, Time & language, **Sync now** |
 | The storage does not take this token | A typing mistake in the bucket's name, or a token for another bucket |
 | The token may look, but not write | It was made with **Object Read only** |
 | DogLog's key is not in the bucket | Studio was closed too early, was connected read-only ("Cloud API: Off in read-only mode"), has another root folder, or the CORS policy is missing |

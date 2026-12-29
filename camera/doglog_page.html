@@ -40,6 +40,7 @@
   #waiting { list-style: none; padding: 0; display: grid; gap: 8px; } #waiting li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; } #waiting li p { flex: 1 1 300px; overflow-wrap: anywhere; }
   summary { cursor: pointer; font-weight: 500; }
   details > *:not(summary) { margin-top: 10px; }
+  .tick { display: flex; gap: 10px; align-items: start; } .tick input { width: auto; margin-top: 5px; }
   form { display: grid; gap: 12px; }
   #doglog-room:empty, #doglog-repair:empty, .row:not(:has(> :not([hidden]))) { display: none; }
 </style>
@@ -141,9 +142,11 @@
     <li id="step-on"><h2>Turn it on</h2>
       <p><b>Before the first film goes up, this is what leaves this computer:</b></p>
       <ul>
-        <li><b>To your bucket at Cloudflare:</b> the robot's logs and the films of the field cameras. The films show whoever is in the picture.</li>
+        <li><b>To your bucket at Cloudflare:</b> the robot's logs, with the marks of a run and without what was typed at
+          them, and the films of the field cameras. The films show whoever is in the picture.</li>
         <li><b>To DogLog's Cloud:</b> no films and no logs, but their file names and sizes, the cameras' names, how film and log fit together,
-          and for each recording its time, length, match, event and team number. No driver's name, no notes, no names that you gave a recording.</li>
+          and for each recording its time, length, match, event and team number. No driver's name, and no
+          name that you gave a recording.</li>
         <li><b>DogLog's Cloud can also read the token you typed in Studio</b>, unless <b>End-to-end encryption</b> is on in Studio.</li>
         <li><b>Who can look:</b> everybody in your DogLog team, and everybody with a token for the bucket. You choose them in Studio under Cloud.</li>
       </ul>
@@ -152,7 +155,9 @@
         <div class="fields" id="names"></div>
         <p id="names-help" class="quiet">DogLog sees these names, and the event's. If a
           camera is named after a person, give it another name before the first film goes up: what was sent keeps the old one.</p>
-        <p class="row"><button>Save names</button><span id="saved" class="quiet" role="status"></span></p>
+        <label class="tick"><input id="notes" type="checkbox"> <span>Send the notes typed at marks to DogLog<br><small>They can hold names.
+          Notes that were sent stay there until the log is sent again.</small></span></label>
+        <p class="row"><button>Save</button><span id="saved" class="quiet" role="status"></span></p>
       </form>
       <p class="row"><button id="on" class="main" disabled>Send recordings to DogLog</button><span id="on-says" class="quiet"></span></p></li>
   </ol>

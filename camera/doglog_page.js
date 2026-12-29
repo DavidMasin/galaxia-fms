@@ -92,6 +92,7 @@ async function showNames() {
   const known = new Set(Object.keys(state.settings.camera_names ?? {}));
   for (const camera of list.cameras ?? list) known.add(camera.name);
   cameras = [...known].sort();
+  $("notes").checked = !!state.settings.notes;
   $("names").replaceChildren(
     make("label", {}, "Team number", make("input", { id: "team", inputMode: "numeric", value: state.settings.team || "", placeholder: "None" })),
     make("label", {}, "Event", make("input", { id: "event", value: state.settings.event ?? "", maxLength: 30, placeholder: "None" }),
@@ -192,7 +193,7 @@ $("details").onsubmit = async event => {
   for (const field of $("names").querySelectorAll(".camera")) names[field.name] = field.value.trim();
   const team = $("team")?.value.trim() ?? "";
   if (!/^\d*$/.test(team)) return complain("The team number is a number, or empty.");
-  if (await act(event.submitter, "/doglog/details", { team: Number(team), event: $("event")?.value.trim() ?? "", camera_names: names })) {
+  if (await act(event.submitter, "/doglog/details", { team: Number(team), event: $("event")?.value.trim() ?? "", notes: $("notes").checked, camera_names: names })) {
     $("saved").textContent = "Saved.";
     setTimeout(() => { $("saved").textContent = ""; }, 4000);
   }

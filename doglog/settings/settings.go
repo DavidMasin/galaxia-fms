@@ -35,6 +35,8 @@ type Settings struct {
 	Event string `json:"event,omitempty"`
 	// CameraNames are what DogLog calls the cameras, by their names here. People type a camera's name, and DogLog sees it.
 	CameraNames map[string]string `json:"camera_names,omitempty"`
+	// Notes lets what people typed at marks go into the logs that are sent. It can hold names, so it is off at first.
+	Notes bool `json:"notes,omitempty"`
 	// Kinds are the recordings that go: match, enable, hand, clip. Empty leaves it to doglog/room.
 	Kinds []string `json:"kinds,omitempty"`
 	// Room belongs to doglog/room, which alone knows what is in it.

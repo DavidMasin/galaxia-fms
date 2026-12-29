@@ -273,7 +273,6 @@ func TestDoglogCheckSaysWhatToDo(t *testing.T) {
 		fix    string
 	}{
 		"no internet":        {func(p *pretendDoglog) { p.server.Close() }, "reach", "internet"},
-		"clock":              {func(p *pretendDoglog) { p.clock = -time.Hour }, "reach", "Set the clock"},
 		"wrong token":        {func(p *pretendDoglog) { p.open = refused }, "open", "new token"},
 		"read-only token":    {func(p *pretendDoglog) { p.put = refused }, "write", "Object Read & Write"},
 		"no key":             {func(p *pretendDoglog) { p.key = ErrDoglogNoKey }, "key", "Off in read-only mode"},
@@ -311,6 +310,16 @@ func TestDoglogCheckWithoutCors(t *testing.T) {
 	state := test.check()
 	assert.True(t, state.Check.OK, "Studio's desktop app needs none")
 	assert.Equal(t, "warning", state.Check.Steps[1].State)
+}
+
+func TestDoglogCheckWithAWrongClock(t *testing.T) {
+	test := newDoglogTest(t)
+	test.pretend.clock = -time.Hour
+	test.save(testToken)
+	state := test.check()
+	assert.True(t, state.Check.OK, "the storage allows for it")
+	assert.Equal(t, "warning", state.Check.Steps[0].State)
+	assert.Contains(t, state.Check.Steps[0].Says, "minutes ahead")
 }
 
 func TestDoglogCheckLostAnswerAndLeftovers(t *testing.T) {
@@ -371,7 +380,7 @@ func TestDoglogDamagedSettings(t *testing.T) {
 
 func TestDoglogDetails(t *testing.T) {
 	test := newDoglogTest(t)
-	assert.Equal(t, 200, test.ask("POST", "/doglog/details", `{"team": 5987, "event": "ISR 1", "camera_names": {"noas-laptop": "Stands", "pi": ""}}`, nil).Code)
+	assert.Equal(t, 200, test.ask("POST", "/doglog/details", `{"team": 5987, "event": "ISR 1", "notes": true, "camera_names": {"noas-laptop": "Stands", "pi": ""}}`, nil).Code)
 	chosen, _ := settings.Load(test.folder)
 	assert.Equal(t, 5987, chosen.Team)
 	assert.Equal(t, map[string]string{"noas-laptop": "Stands"}, chosen.CameraNames)
@@ -379,6 +388,7 @@ func TestDoglogDetails(t *testing.T) {
 	chosen, _ = settings.Load(test.folder)
 	assert.Equal(t, 5987, chosen.Team)
 	assert.Equal(t, "ISR 1", chosen.Event)
+	assert.True(t, chosen.Notes)
 	assert.Empty(t, chosen.CameraNames)
 	for _, wrong := range []string{`{"team": -1}`, `{"event": "a/b"}`, `{"camera_names": {"../x": "a"}}`, `{"camera_names": {"pi": "a/b"}}`} {
 		assert.Equal(t, 409, test.ask("POST", "/doglog/details", wrong, nil).Code, wrong)
@@ -412,6 +422,9 @@ func TestWhatIsTypedForTheStorage(t *testing.T) {
 			assert.NotContains(t, err.Error(), "secret@")
 		}
 	}
+	assert.Equal(t, "auto", regionOf(r2))
+	assert.Equal(t, "us-west-004", regionOf("https://s3.us-west-004.backblazeb2.com"))
+	assert.Empty(t, regionOf("https://nas.example.com"))
 	_, err := storageOf(doglogRequest{Account: testKeyID, Bucket: "robot-logs", Root: "../x"})
 	assert.Error(t, err)
 

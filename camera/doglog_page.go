@@ -194,6 +194,7 @@ type doglogRequest struct {
 	Paused *bool   `json:"paused"`
 	Team   *int    `json:"team"`
 	Event  *string `json:"event"`
+	Notes  *bool   `json:"notes"`
 	// CameraNames are what DogLog calls the cameras, by their names here. An empty one is the name here again.
 	CameraNames map[string]string `json:"camera_names"`
 }
@@ -234,12 +235,13 @@ func (page *doglogPage) command(w http.ResponseWriter, r *http.Request, folder s
 }
 
 var (
-	accountID   = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	bucketName  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
-	rootPart    = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
-	doglogWords = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{0,29}$`)
-	r2AccessKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	r2Secret    = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	accountID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	bucketName   = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+	rootPart     = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
+	regionInName = regexp.MustCompile(`^https://s3\.([a-z0-9-]+)\.(?:amazonaws|backblazeb2)\.com$`)
+	doglogWords  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{0,29}$`)
+	r2AccessKey  = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	r2Secret     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 func isR2(endpoint string) bool {
@@ -247,9 +249,20 @@ func isR2(endpoint string) bool {
 	return err == nil && strings.HasSuffix(address.Hostname(), ".r2.cloudflarestorage.com")
 }
 
+// regionOf reads the region where the address says it. Empty leaves it to doglog/storage.
+func regionOf(endpoint string) string {
+	if isR2(endpoint) {
+		return "auto"
+	}
+	if found := regionInName.FindStringSubmatch(endpoint); found != nil {
+		return found[1]
+	}
+	return ""
+}
+
 // storageOf makes the storage of what a person typed. Cloudflare shows the same thing in several shapes, and any will do.
 func storageOf(request doglogRequest) (settings.Storage, error) {
-	storage := settings.Storage{Kind: settings.S3, Region: "auto", Bucket: strings.TrimSpace(request.Bucket)}
+	storage := settings.Storage{Kind: settings.S3, Bucket: strings.TrimSpace(request.Bucket)}
 	typed := strings.TrimSpace(request.Account)
 	if typed == "" {
 		typed = strings.TrimSpace(request.Endpoint)
@@ -279,6 +292,7 @@ func storageOf(request doglogRequest) (settings.Storage, error) {
 			}
 		}
 	}
+	storage.Region = regionOf(storage.Endpoint)
 	if !bucketName.MatchString(storage.Bucket) {
 		return storage, errors.New("The bucket's name is 3 to 63 small letters, digits and dashes, just as it is in Cloudflare.")
 	}
@@ -332,6 +346,9 @@ func saveDetails(folder string, request doglogRequest) error {
 		}
 		if request.Event != nil {
 			chosen.Event = *request.Event
+		}
+		if request.Notes != nil {
+			chosen.Notes = *request.Notes
 		}
 		for name, shown := range request.CameraNames {
 			if chosen.CameraNames == nil {

@@ -20,8 +20,7 @@ import (
 // at the first thing that does not work what a person has to do.
 
 const (
-	// The storage refuses a request whose time is a quarter of an hour off.
-	doglogClockOff  = 10 * time.Minute
+	doglogClockOff  = 5 * time.Minute // More than this makes the runs' times wrong. doglog/storage allows for it.
 	doglogCheckTime = 3 * time.Minute
 	doglogCheckPath = "galaxia/setup-check/"
 	doglogCheckRun  = "galaxia-setup-check-"
@@ -223,8 +222,8 @@ func (trial *doglogTrial) reach(ctx context.Context) *doglogFault {
 			if off < 0 {
 				way = "behind"
 			}
-			return &doglogFault{says: fmt.Sprintf("This computer's clock is %d minutes %s, and the storage refuses that.",
-				int(off.Abs().Minutes()), way), fix: "Set the clock: Windows Settings, Time & language, Sync now."}
+			return &doglogFault{goOn: true, says: fmt.Sprintf("This computer's clock is %d minutes %s, so the runs would have the "+
+				"wrong time in DogLog.", int(off.Abs().Minutes()), way), fix: "Set the clock: Windows Settings, Time & language, Sync now."}
 		}
 	}
 	return nil

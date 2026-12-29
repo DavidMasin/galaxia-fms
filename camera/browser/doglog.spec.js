@@ -118,9 +118,9 @@ test("from nothing to sending", async ({ page }) => {
   // What DogLog sees is there to read, and to change, before anything goes up.
   await page.getByLabel("Camera noas-laptop").fill("Stands");
   await page.getByLabel("Team number").fill("5987");
-  await page.getByRole("button", { name: "Save names" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
-  expect(posted.at(-1)).toEqual(["/doglog/details", { team: 5987, event: "", camera_names: { "field-pc": "", "noas-laptop": "Stands" } }]);
+  expect(posted.at(-1)).toEqual(["/doglog/details", { team: 5987, event: "", notes: false, camera_names: { "field-pc": "", "noas-laptop": "Stands" } }]);
 
   recordings.doglog = { connected: true, paused: false, waiting: 0, problem: "" };
   await page.getByRole("button", { name: "Send recordings to DogLog" }).click();

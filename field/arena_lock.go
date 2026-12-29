@@ -20,6 +20,7 @@ package field
 
 import (
 	"log"
+	"strconv"
 	"time"
 )
 
@@ -96,7 +97,7 @@ func (arena *Arena) later(delaySec int, fn func()) {
 	}()
 }
 
-// refreshBusContext notes which match events published now belong to. The bus asks from whatever goroutine
+// refreshBusContext notes which match and practice run events published now belong to. The bus asks from whatever goroutine
 // publishes, including ones that do not hold the arena's lock, so it is given a copy rather than the arena's state.
 func (arena *Arena) refreshBusContext() {
 	match := ""
@@ -106,10 +107,18 @@ func (arena *Arena) refreshBusContext() {
 	if previous, _ := arena.busMatch.Load().(string); previous != match {
 		arena.busMatch.Store(match)
 	}
+	run := ""
+	if arena.practice != nil && arena.practice.record != nil && arena.practice.record.Running {
+		run = strconv.Itoa(arena.practice.record.Id)
+	}
+	if previous, _ := arena.busRun.Load().(string); previous != run {
+		arena.busRun.Store(run)
+	}
 }
 
-// busContext supplies the match that events published on the bus belong to.
+// busContext supplies the match and the practice run that events published on the bus belong to.
 func (arena *Arena) busContext() (match, run string) {
 	match, _ = arena.busMatch.Load().(string)
-	return match, ""
+	run, _ = arena.busRun.Load().(string)
+	return match, run
 }

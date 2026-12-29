@@ -124,6 +124,9 @@
     display: none;
   }
 }
+.practice-table .practice-recording {
+  display: block;
+}
 .practice-table .practice-row-tools {
   text-align: end;
   white-space: nowrap;

@@ -6,6 +6,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/scoring"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -114,6 +115,22 @@ func TestPracticeOfOnePart(t *testing.T) {
 	require.Len(t, practice.LastRun.Marks, 1)
 	assert.InDelta(t, 5, practice.LastRun.Marks[0], 0.3)
 	assert.ErrorContains(t, arena.MarkPractice(), "no run")
+}
+
+func TestEventsDuringARunNameIt(t *testing.T) {
+	arena := practiceArena(t, PracticeDriving)
+	events := arena.Bus.Subscribe([]string{"practice.", "test."}, 10)
+	startPractice(t, arena)
+	run := strconv.Itoa(arena.practice.record.Id)
+	arena.Bus.Publish("test.during", nil)
+	arena.Do(func() { require.Nil(t, arena.StopPractice()) })
+	arena.Bus.Publish("test.after", nil)
+	for _, expected := range [][2]string{
+		{"practice.started", run}, {"test.during", run}, {"practice.ended", run}, {"test.after", ""},
+	} {
+		event := <-events.C
+		assert.Equal(t, expected, [2]string{event.Type, event.Run})
+	}
 }
 
 func TestPracticeOfAutonomousEndsWithIt(t *testing.T) {

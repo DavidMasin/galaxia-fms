@@ -6,6 +6,8 @@ const PRACTICE_RUNS = 50;
 // How often a Stop is sent again until Galaxia has it, and how long it is tried.
 const PRACTICE_STOP_AGAIN_MS = 500;
 const PRACTICE_STOP_TRY_MS = 30000;
+// How often a recording that was not finished is looked for again. It ends a few seconds after the robot is disabled.
+const PRACTICE_RECORDING_AGAIN_MS = 5000;
 
 const practicePanel = document.getElementById("practice");
 const practiceMay = {
@@ -22,6 +24,9 @@ let practiceRuns = [];
 let practiceEditing = null;
 // The run that Stop was pressed for and that has not ended yet: {run, since}.
 let practiceStopping = null;
+// The robot's recordings, or null where there are none to ask for, and the timer that asks again.
+let practiceRecordings = [];
+let practiceRecordingsTimer = null;
 
 const practiceRunning = () => practice !== null && ["countdown", "running"].includes(practice.state);
 
@@ -290,7 +295,37 @@ const practiceLoadRuns = function () {
     practiceRuns = answer.runs.filter(run => !run.running);
     $("#practiceOlder").toggleClass("d-none", answer.runs.length < practiceLimit);
     practiceDrawRuns();
+    practiceLoadRecordings();
   }).catch(error => $("#practiceSummary").text(error.message));
+};
+
+// Looks for the robot's recordings of the runs. They are something extra: without them the list stays as it is.
+const practiceLoadRecordings = async function () {
+  clearTimeout(practiceRecordingsTimer);
+  if (practiceRecordings === null || practiceRuns.length === 0) {
+    return;
+  }
+  try {
+    const response = await fetch("/api/v1/robot/recordings?limit=" + Math.min(500, practiceLimit * 4),
+      {signal: AbortSignal.timeout(5000)});
+    if ([401, 403, 404].includes(response.status)) {
+      practiceRecordings = null;
+      return;
+    }
+    if (response.ok) {
+      const recordings = (await response.json()).recordings;
+      if (JSON.stringify(recordings) !== JSON.stringify(practiceRecordings)) {
+        practiceRecordings = recordings;
+        practiceDrawRuns();
+      }
+    }
+  } catch (error) {
+    // Asked again below, or with the next run.
+  }
+  clearTimeout(practiceRecordingsTimer);
+  if (PracticeRecordings.during(practiceRuns[0], practiceRecordings).some(recording => recording.goingOn)) {
+    practiceRecordingsTimer = setTimeout(practiceLoadRecordings, PRACTICE_RECORDING_AGAIN_MS);
+  }
 };
 
 const practiceScore = function (run) {
@@ -326,6 +361,20 @@ const practiceDrawRuns = function () {
   $("#practiceRuns").empty().append(runs.map(practiceRow));
 };
 
+// Adds a link for each finished recording of the robot to what the field itself knows of it.
+const practiceRobotCell = function (cell, run) {
+  const recordings = PracticeRecordings.during(run, practiceRecordings || []).filter(recording => !recording.goingOn);
+  if (recordings.length === 0) {
+    return cell;
+  }
+  if (cell.hasClass("practice-empty")) {
+    cell.removeClass("practice-empty").attr("data-label", "Robot").empty();
+  }
+  recordings.forEach(recording => cell.append($("<a class='practice-recording'></a>")
+    .attr("href", "/robot/recordings/" + encodeURIComponent(recording.id)).text(PracticeRecordings.text(run, recording))));
+  return cell;
+};
+
 const practiceRow = function (run) {
   const cell = function (label, text) {
     const element = $("<td></td>").text(text || "–");
@@ -339,7 +388,7 @@ const practiceRow = function (run) {
     cell("Ran", practiceTime(run.seconds) + (run.stopped ? " (ended early)" : "")),
     cell("Marks", run.marks.map(practiceTime).join(", ")),
     cell("Score", practiceScore(run)),
-    cell("Robot", practiceRobotText(run)),
+    practiceRobotCell(cell("Robot", practiceRobotText(run)), run),
     cell("Note", run.note));
   const tools = $("<td class='practice-row-tools'></td>").appendTo(row);
   if (practiceMay.run) {

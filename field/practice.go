@@ -475,6 +475,7 @@ func (arena *Arena) openPracticeRun() {
 		log.Printf("Failed to store the practice run: %v", err)
 	}
 	arena.practiceSent.read = false
+	arena.refreshBusContext()
 	arena.Bus.Publish("practice.started", practiceEvent(practice.record))
 }
 

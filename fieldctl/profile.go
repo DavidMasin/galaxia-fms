@@ -407,6 +407,9 @@ func (profile *Profile) addDevicesPort() bool {
 
 // Save writes the profile back to where it was read from.
 func (profile *Profile) Save() error {
+	// The rules change while others are saved, and one save at a time writes the file.
+	networkMutex.Lock()
+	defer networkMutex.Unlock()
 	data, err := yaml.Marshal(profile)
 	if err != nil {
 		return err

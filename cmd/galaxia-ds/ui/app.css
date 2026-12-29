@@ -82,4 +82,9 @@
 /* Letting this computer in at the field (renderLetIn). */
 .let-in { margin: var(--s3) 0; }
 .let-in p { margin: 0 0 var(--s1, 4px); }
+.reach-card { margin-top: var(--s4); }
+.reach-card p { margin: 0 0 var(--s3); }
+.reach-card .btn + p { margin-top: var(--s3); }
+.reach-card p:last-child { margin-bottom: 0; }
+.reach-card .code { font-family: var(--mono); white-space: nowrap; font-size: 1.15em; }
 .let-in .code { font-family: var(--mono); white-space: nowrap; }

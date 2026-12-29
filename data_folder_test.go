@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,6 +36,20 @@ func TestADatabaseNamedWithoutAFolderIsInTheDataFolder(t *testing.T) {
 		assert.Equal(t, want, path, given)
 		assert.DirExists(t, filepath.Dir(path), given)
 	}
+
+	// A database that an older Galaxia left in the working folder is not taken silently for gone.
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	require.NoError(t, os.WriteFile(filepath.Join(programs, "older.db"), []byte("x"), 0o600))
+	older := "older.db"
+	require.NoError(t, useDataFolder(data, &older))
+	assert.Equal(t, filepath.Join(data, "older.db"), older)
+	assert.Contains(t, said.String(), "There is a older.db in ")
+	said.Reset()
+	fresh := "fresh.db"
+	require.NoError(t, useDataFolder(data, &fresh))
+	assert.Empty(t, said.String())
 
 	// Without a data folder nothing changes: the name is taken from the working folder.
 	path := "practice.db"

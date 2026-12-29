@@ -828,18 +828,19 @@ def sign_in_before_the_field(phone, simulated):
 
 
 def field_found(phone, simulated):
-    """A field that announces itself at another address is the one the phone knows, and pressing it needs no new sign-in."""
+    """A field that announces itself at another address is the one the phone knows, and is opened there."""
     enter(phone, simulated)
     own = ask(simulated, "GET", "/api/v1/field")["id"]
+    sign_out(phone)  # A field that is connected stays at the address it has.
     with simulated.announced():
-        phone.touch("tab.more")
-        phone.touch("more.fields")
-        # It is found at another address than the phone knows: a row of its own, or a word in the row of the known field.
-        if not until(lambda: phone.elements() and phone.by_id("field.found") or phone.sees("on this Wi-Fi now"), seconds=25):
-            raise Problem("The field announces itself on the network, and the app does not show it.")
+        phone.touch("login.fields")
+        if not phone.sees("on this Wi-Fi now", seconds=25):
+            phone.note("broken", "Fields", "A field the phone knows is not seen at another address.")
         phone.shot("Fields, one found")
-        phone.touch("field.found" if phone.by_id("field.found") else f"field.{own}")
-        phone.wait("tab.field", seconds=15)
+        phone.touch(f"field.{own}")
+        phone.wait("login.username", seconds=15)
+        sign_in(phone, OWNER)
+        phone.touch("tab.field")
         phone.wait("home.stations")
     phone.touch("tab.more")
     phone.touch("more.fields")

@@ -39,6 +39,19 @@ class FieldTest(unittest.TestCase):
         self.field.link(field.UP)
         self.assertEqual(len(self.ask()), 10)
 
+    def test_a_moved_field_answers_only_elsewhere(self):
+        self.field.fms.moved = True
+        try:
+            with self.assertRaises(OSError):
+                self.ask()
+            elsewhere = f"http://127.0.0.2:{self.field.fms.port}/api/v1/field"
+            if sys.platform == "linux":  # Where the whole of 127 is this computer.
+                with urllib.request.urlopen(elsewhere, timeout=2) as answer:
+                    self.assertEqual(answer.status, 200)
+        finally:
+            self.field.fms.moved = False
+        self.assertEqual(len(self.ask()), 10)
+
     def test_silent_never_answers(self):
         self.field.link(field.SILENT)
         start = time.monotonic()

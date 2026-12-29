@@ -50,6 +50,7 @@ class Link:
         self.target_is_secure = True
         self.state = UP
         self.delay = 0.0  # Seconds added to every piece of data, for a slow network.
+        self.moved = False  # Whether the computer has another address now: nothing answers at the usual one.
         self.handshake = 0.0  # Seconds until a new HTTPS connection is answered, as on a weak Wi-Fi.
         self.faults = {}  # Start of a request, such as "POST /api/v1/stop", to a Fault.
         self.requests = []  # What the phone asked for: (request line, headers).
@@ -79,6 +80,9 @@ class Link:
             if self.listener is not listener:
                 phone.close()
                 return
+            if self.moved and phone.getsockname()[0].endswith("127.0.0.1"):
+                phone.close()
+                continue
             threading.Thread(target=self.connect, args=(phone,), daemon=True).start()
 
     def connect(self, phone):

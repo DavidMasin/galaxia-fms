@@ -210,7 +210,8 @@ $(function () {
     const name = make("div").append(recording.goingOn ? make("span", "", nameOf(recording)) :
       make("a", "", nameOf(recording)).attr("href", "/robot/recordings/" + recording.id),
     make("small", "", [when(recording.started), fieldOf(recording), codeOf(recording.code),
-      recording.note.slice(0, 80)].filter(Boolean).join(" · ")));
+      recording.note.slice(0, 80)].filter(Boolean).join(" · ")),
+    recording.goingOn ? null : FilmLinks.place("robot", recording.id, nameOf(recording)));
     const star = make("button", "btn btn-secondary btn-sm").attr({type: "button", "aria-pressed": recording.starred,
       "aria-label": (recording.starred ? "Take the star off " : "Put a star on ") + nameOf(recording),
       title: "A recording with a star is kept when room is made"})

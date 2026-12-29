@@ -418,7 +418,8 @@ const practiceRow = function (run) {
     cell("When", started.isSame(moment(), "day") ? started.format("HH:mm") : started.format("D MMM HH:mm")),
     cell("Driver", run.driver),
     cell("Part", run.partName),
-    cell("Ran", practiceTime(run.seconds) + (run.stopped ? " (ended early)" : "")),
+    cell("Ran", practiceTime(run.seconds) + (run.stopped ? " (ended early)" : ""))
+      .append(FilmLinks.place("run", run.id, "run of " + started.format("HH:mm"))),
     practiceResultCell(cell, run),
     cell("Score", practiceScore(run)),
     practiceRobotCell(cell("Robot", practiceRobotText(run)), run),

@@ -5277,6 +5277,15 @@ components:
         usedBytes: {type: integer, description: What its recordings take}
         freeBytes: {type: integer}
         clockAhead: {type: number, description: Seconds that the FMS's clock is ahead of this computer's}
+        doglog:
+          type: object
+          description: How it goes with DogLog; missing where the camera program knows nothing of it
+          required: [connected, waiting]
+          properties:
+            connected: {type: boolean}
+            storage: {type: string, description: What the team calls its storage}
+            waiting: {type: integer, description: Recordings that are not in DogLog yet}
+            problem: {type: string}
         cameras:
           type: array
           maxItems: 32
@@ -5322,6 +5331,15 @@ components:
                 description: The robot's own recordings (/api/v1/robot/recordings) whose values those are
               run: {type: integer, description: The practice run it is of; missing without one}
               kept: {type: boolean, description: "Somebody marked it, so that it is never deleted by itself"}
+              doglog:
+                type: object
+                description: Its run in DogLog; missing without one
+                required: [state]
+                properties:
+                  state: {type: string, enum: ["off", waiting, copying, registered, problem]}
+                  run: {type: string, description: The run's name in DogLog}
+                  link: {type: string, format: uri, description: "Opens the run in DogLog Studio, for who is in the team there"}
+                  problem: {type: string}
     MatchState:
       type: string
       description: >-

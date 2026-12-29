@@ -66,6 +66,29 @@ const Cameras = (function () {
     return card;
   };
 
+  // How it goes with DogLog, for the whole field. It is no problem of the cameras: no match waits for it. An older
+  // camera program does not tell of it, and then nothing is said.
+  const doglogLine = function (receiver) {
+    const doglog = receiver.doglog;
+    if (!doglog || !receiver.live) {
+      return null;
+    }
+    const words = [doglog.connected ? "Connected" + (doglog.storage ? " to " + doglog.storage : "") : "Not connected"];
+    if (doglog.waiting > 0) {
+      words.push(plural(doglog.waiting, "recording") + " waiting");
+    }
+    const line = $("<p class='d-flex flex-wrap gap-2 mb-2'></p>")
+      .append($("<strong></strong>").text("DogLog"), $("<span class='text-secondary'></span>").text(words.join(" · ")));
+    if (doglog.problem) {
+      $("<span class='text-warning-emphasis text-break'></span>").text(doglog.problem).appendTo(line);
+    }
+    if (receiver.here) {
+      $("<a target='_blank' rel='noopener'></a>").text(doglog.connected ? "Look after it" : "Set it up")
+        .attr("href", receiverLink("doglog")).appendTo(line);
+    }
+    return line;
+  };
+
   const drawReceivers = function () {
     const all = $("<div></div>");
     for (const receiver of view.receivers) {
@@ -88,6 +111,7 @@ const Cameras = (function () {
         $("<a class='btn btn-primary btn-sm' target='_blank' rel='noopener'>Watch live</a>")
           .attr("href", receiverLink()).appendTo(head);
       }
+      section.append(doglogLine(receiver));
       const cards = $("<div class='row g-2'></div>").appendTo(section);
       for (const camera of receiver.cameras) {
         cards.append(cameraCard(camera, receiver));
@@ -111,6 +135,8 @@ const Cameras = (function () {
       (!matchId || entry.recording.matchId === matchId) && (!recordingId || entry.recording.id === recordingId) &&
       entry.recording.match.toLowerCase().includes(wanted));
 
+    const withDoglog = view.receivers.some((receiver) => receiver.doglog);
+    $("#camerasDoglogHead").toggleClass("d-none", !withDoglog);
     const rows = shown.map(function (entry) {
       const recording = entry.recording;
       const row = $("<tr></tr>");
@@ -131,6 +157,9 @@ const Cameras = (function () {
       $("<td></td>").text(length(recording.seconds)).appendTo(row);
       $("<td></td>").text(recording.cameras.join(", ") || "none").appendTo(row);
       $("<td></td>").text(recording.fouls || "").appendTo(row);
+      if (withDoglog) {
+        $("<td></td>").append(FilmLinks.doglogNode(recording, recording.match)).appendTo(row);
+      }
       const action = $("<td class='text-end'></td>").appendTo(row);
       if (entry.receiver.here && entry.receiver.live && !recording.goingOn) {
         $("<a class='btn btn-outline-primary btn-sm' target='_blank' rel='noopener'>Open</a>")

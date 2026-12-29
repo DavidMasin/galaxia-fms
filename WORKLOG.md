@@ -4540,3 +4540,16 @@ that is not made Amazon's way is not trusted: the file is read back then.
 
 **Tried** with a pretended bucket, and by hand with the S3 server versitygw: 200 MB, killed in the middle, went on where it
 was. **Not tried:** Cloudflare R2 itself, and Windows.
+
+## 2026-12-29: From the FMS's pages to the film and to DogLog
+
+The Robot page, one recording's page, the code journal, the evening page and the practice runs lead to the film of what they
+show (only on the computer that has it) and to its run in DogLog Studio, or say in a word where that stands. The cameras page
+says how it goes with DogLog for the whole field. The camera program sends it with its report (`FmsFollower.DoglogStates`); an
+older one sends nothing, and then nothing is shown.
+
+**Decided:** a DogLog problem never turns the cameras' sign on Match Play red, as no match waits for it. The FMS shows only links
+to a run at `https://doglog.studio/runs/`. DogLog does not describe the link to a run; it was read from Studio's public files and can change.
+Only the newest 200 recordings are known to the FMS, so older ones have no links.
+
+**Not tried:** a real run in DogLog Studio, and the queue that fills in the states, which is another pull request.

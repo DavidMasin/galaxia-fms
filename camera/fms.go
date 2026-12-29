@@ -137,6 +137,9 @@ type FmsFollower struct {
 	patient  *http.Client // For the match logs, which the FMS first has to read from its disk.
 	events   *http.Client // For the events, which come for as long as somebody listens.
 	now      func() time.Time
+	// DoglogStates gives what the FMS is told of DogLog, by the recordings' ids; nil where there is no DogLog. It is
+	// called every few seconds and only reads memory.
+	DoglogStates func() (DoglogSummary, map[string]DoglogState)
 
 	mutex    sync.Mutex
 	match    *fmsMatch
@@ -747,6 +750,7 @@ type cameraReport struct {
 	FreeBytes  uint64            `json:"freeBytes"`
 	ClockAhead float64           `json:"clockAhead"` // Seconds that the FMS's clock is ahead of this one.
 	Recordings []recordingReport `json:"recordings"`
+	Doglog     *DoglogSummary    `json:"doglog,omitempty"`
 }
 
 type recordingReport struct {
@@ -764,9 +768,10 @@ type recordingReport struct {
 	// RobotData: so are the values that the robot told of itself.
 	RobotData bool `json:"robotData"`
 	// Run is the practice run that it is of. Who drove is not told: whoever may look at the cameras would see it.
-	Run    int      `json:"run,omitempty"`
-	Kept   bool     `json:"kept"`
-	Robots []string `json:"robots,omitempty"` // The FMS's own recordings of the robot that fall into it.
+	Run    int          `json:"run,omitempty"`
+	Kept   bool         `json:"kept"`
+	Robots []string     `json:"robots,omitempty"` // The FMS's own recordings of the robot that fall into it.
+	Doglog *DoglogState `json:"doglog,omitempty"`
 }
 
 func (follower *FmsFollower) report(ctx context.Context) error {
@@ -804,5 +809,6 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 		}
 		report.Recordings = append(report.Recordings, entry)
 	}
+	follower.addDoglog(&report)
 	return follower.request(ctx, http.MethodPost, "/api/v1/cameras", report, nil)
 }

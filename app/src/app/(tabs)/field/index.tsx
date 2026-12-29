@@ -66,8 +66,8 @@ export default function FieldScreen() {
       {practiceComesFirst(practice, use) && (
         <List>
           <Row
-            title={t.drive.home} icon="play" iconTone="brand" testID="home.practice" detail={practice?.driver}
-            value={t.drive.states[practice!.state]} onPress={() => router.navigate('/match')}
+            title={t.drive.home} icon="play" iconTone="brand" testID="home.practice"
+            detail={[practice!.driver, t.drive.states[practice!.state]].filter(Boolean).join(', ')} onPress={() => router.navigate('/match')}
           />
         </List>
       )}

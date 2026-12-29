@@ -55,7 +55,8 @@ function Practice({ practice }: { practice: PracticeState }) {
   const waits = waiting.length > 0;
 
   return (
-    <Screen id="drive">
+    // The clock comes back into view when a run starts, wherever the screen was.
+    <Screen id="drive" top={underWay ? 'run' : 'before'}>
       {underWay && <StayAwake />}
       <Clock practice={practice} left={left} partName={part?.name ?? ''} />
       {practice.state === 'busy' && (
@@ -156,7 +157,7 @@ function Marks({ marks, disabled, onMark, onUndo }: { marks: number[]; disabled:
     <View style={{ gap: space.s }}>
       <Pressable
         testID="drive.mark" accessibilityRole="button" accessibilityLabel={`${t.drive.mark}, ${marks.length}`} disabled={disabled}
-        onPressIn={() => {
+        onPress={() => { // Not as the finger comes down: that is also how a scroll begins.
           haptics.press();
           onMark();
         }}

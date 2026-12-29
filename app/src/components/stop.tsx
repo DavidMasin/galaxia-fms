@@ -36,10 +36,12 @@ export function StopBar() {
   const { live, permissions } = useSession();
   const { online } = useOnline();
   const status = useLive('arenaStatus');
+  const practice = useLive('practice');
   if (live === null || !(may(permissions, 'stop') || may(permissions, 'stop_own'))) {
     return null;
   }
-  const text = !online ? t.stop.barLost : status?.DriverStationsInControl ? t.stop.barDriverStations : null;
+  // In the field's normal mode too no stop of Galaxia reaches a robot; only the practice says that.
+  const text = !online ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
   return (
     <Pressable
       testID="stop.bar" accessibilityRole="button" accessibilityLabel={`${t.stop.bar}. ${text ?? t.stop.barHint}`}

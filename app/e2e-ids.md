@@ -39,7 +39,7 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/cameras.tsx` | `screen.cameras` | `camera.<name>`, `camera.<name>.picture` |
 | `app/(tabs)/more/device/[id].tsx` | `screen.device` | `device.approve`, `device.channel.<channel>`, `device.clearFaults`, `device.delete`, `device.identify`, `device.name`, `device.required`, `device.restart`, `device.save` |
 | `app/(tabs)/more/devices.tsx` | `screen.devices` | `device.<id>`, `devices.add`, `devices.check` |
-| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.access`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `page.<pop>` |
+| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.access`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `more.tournament`, `page.<pop>` |
 | `app/(tabs)/more/invites.tsx` | `screen.invite`, `screen.invites` | `invite.another`, `invite.code`, `invite.ends.<choice>`, `invite.make`, `invite.name`, `invite.role` |
 | `app/(tabs)/more/mode.tsx` | `screen.mode` | `mode.<id>`, `mode.<id>.switch`, `mode.cancel`, `mode.confirm`, `mode.undo` |
 | `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.reset`, `timer.start` |

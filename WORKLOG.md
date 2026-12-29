@@ -4266,3 +4266,22 @@ robot. A run that was ended early counts for no best. The sounds play on a silen
 **New native part:** `expo-audio`, without a microphone, so the app needs a new build.
 **Checked** in a browser of phone size, alone and with a Galaxia 1.3.0 whose robots listened to their own driver station; drills only
 with made-up answers. **Not checked:** a real iPhone, its sounds and vibration, a robot that the field holds.
+
+## 2026-12-29: A field library for robot code, and a pretend field
+
+`sdk/robot/` replaces the two classes in `field-devices/robot/`: one file for Java and Kotlin, one for Python, with sensors,
+counters, lamps, sounds, stopwatch results and marks. `galaxia-build.gradle` puts into the program which code it is, under
+`/Galaxia/Code/`; the library also says which sensors and lamps the code uses, under `/Galaxia/Uses/`. `tools/pretend-field`
+stands in for the field beside the WPILib simulator, on the same computer only.
+
+**Found on the way:** the betas of WPILib 2027 count NetworkTables time in nanoseconds, the alphas in microseconds, under the same
+names. With a beta the old classes said "not connected" for ever. A lamp switched with true could not be given back with an empty
+text, since a topic keeps its first type. The same sound asked for twice was played once.
+
+**Decided:** no vendordep, since it needs a server or an absolute path; one file that needs no change is less to go wrong. The
+pretend field refuses every address that is not this computer. The names of the computer and its user are among the build facts,
+and one line leaves them out.
+
+**Checked:** the same program in Java and Python on WPILib's own NetworkTables, against the code of the Programming page and
+against the pretend field, with alpha 6 (Java) and the first beta (both). **Not checked:** the WPILib simulator itself, a real
+robot, Windows, a deploy with GradleRIO or RobotPy.

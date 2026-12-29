@@ -1,0 +1,58 @@
+// Puts into the robot program which code it is, for galaxia/Field.java. Copy this file beside build.gradle and add there,
+// as the last line:
+//
+//   apply from: "galaxia-build.gradle"
+//
+// It never fails a build: what is not known, such as without Git, is left out.
+//
+// Everybody who reaches the robot can read these facts, also at a competition. The names of the computer and of its user
+// are among them, so that the team sees whose code is on the robot. To leave both out, write false here:
+
+def withNames = true
+
+def codeFolder = layout.buildDirectory.dir("generated/galaxia")
+def projectFolder = projectDir
+def nameOfProject = rootProject.name
+
+def git = { String... words ->
+    try {
+        def process = new ProcessBuilder(["git", *words] as List<String>).directory(projectFolder)
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        def answer = process.inputStream.getText("UTF-8").trim()
+        return process.waitFor() == 0 ? answer : null
+    } catch (IOException ignored) {
+        return null
+    }
+}
+
+def galaxiaCode = tasks.register("galaxiaCode") {
+    outputs.dir(codeFolder)
+    outputs.upToDateWhen { false }
+    doLast {
+        def changes = git("status", "--porcelain")
+        def computer = System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME")
+        try {
+            computer = computer ?: InetAddress.localHost.hostName
+        } catch (IOException ignored) {
+        }
+        def facts = [
+            ProjectName: nameOfProject,
+            GitSHA     : git("rev-parse", "HEAD"),
+            GitBranch  : git("rev-parse", "--abbrev-ref", "HEAD"),
+            GitMessage : git("log", "-1", "--format=%s"),
+            GitDirty   : changes == null ? null : changes ? "Uncommitted changes" : "All changes committed",
+            BuildDate  : java.time.OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(),
+            BuiltOn    : withNames ? computer : null,
+            BuiltBy    : withNames ? System.getProperty("user.name") : null,
+        ]
+        def known = new Properties()
+        facts.each { fact, value -> if (value) known.setProperty(fact, value.toString()) }
+        def file = codeFolder.get().file("galaxia-code.properties").asFile
+        file.parentFile.mkdirs()
+        file.withWriter("UTF-8") { known.store(it, null) }
+    }
+}
+
+sourceSets.main.resources.srcDir(codeFolder)
+tasks.named("processResources") { dependsOn(galaxiaCode) }
+tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(galaxiaCode) }

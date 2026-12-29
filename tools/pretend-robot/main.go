@@ -45,6 +45,13 @@ func main() {
 	robot.Set("/.schema/struct:Rotation2d", "structschema", "", []byte("double value"))
 	robot.Set("/.schema/struct:Translation2d", "structschema", "", []byte("double x;double y"))
 	robot.Set("/.schema/struct:Pose2d", "structschema", "", []byte("Translation2d translation;Rotation2d rotation"))
+	// What code with the field's library (sdk/robot) says of itself.
+	robot.Set("/Galaxia/Uses/goal/beam", "string", "", "switch")
+	robot.Set("/Galaxia/Uses/goal/strip", "string", "", "lamp")
+	robot.Set("/Galaxia/Code/ProjectName", "string", "", "pretend-robot")
+	robot.Set("/Galaxia/Code/GitBranch", "string", "", "arm-tuning")
+	robot.Set("/Galaxia/Code/BuildDate", "string", "", time.Now().Format(time.RFC3339))
+	robot.Set("/Galaxia/Code/BuiltOn", "string", "", "pretend-laptop")
 	for i := range 40 {
 		robot.Set(fmt.Sprintf("/Robot/Config/Constant%02d", i), "double", "", float64(i)/10)
 	}
@@ -55,8 +62,10 @@ func main() {
 	arm, armSpeed, temp, x, y, heading, charge := 0.0, 0.0, 34.0, 2.0, 4.0, 0.0, 12.9
 	for round := 0; ; round++ {
 		gain := 0.6 + 0.25*float64(round%4)
-		robot.Set("/Robot/Metadata/GitSHA", "string", "", fmt.Sprintf("%07x5d0c", 0xa41b20+round/2*4099))
-		robot.Set("/Robot/Metadata/GitDirty", "string", "", []string{"All changes committed", "Uncommitted changes"}[round%2])
+		for _, folder := range []string{"/Robot/Metadata/", "/Galaxia/Code/"} {
+			robot.Set(folder+"GitSHA", "string", "", fmt.Sprintf("%07x5d0c", 0xa41b20+round/2*4099))
+			robot.Set(folder+"GitDirty", "string", "", []string{"All changes committed", "Uncommitted changes"}[round%2])
+		}
 		robot.Set("/Tuning/Arm/kP", "double", "", gain)
 		console(fmt.Sprintf("Robot is disabled. Arm kP is %.2f", gain))
 		total := *rest + *auto + *teleop
@@ -96,6 +105,8 @@ func main() {
 			x += math.Cos(heading) * drive * pass.Seconds()
 			y += math.Sin(heading) * drive * pass.Seconds()
 
+			// It shoots every four seconds while it drives, in a way that every reader sees.
+			robot.Set("/Galaxia/Mark/shot", "boolean", "", mode == "teleop" && math.Mod(seconds, 4) < 0.3)
 			robot.Set("/Robot/Arm/Angle", "double", "deg", arm)
 			robot.Set("/Robot/Arm/Goal", "double", "deg", goal)
 			robot.Set("/Robot/Arm/Volts", "double", "V", volts)

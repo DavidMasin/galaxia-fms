@@ -61,6 +61,7 @@ const dayName = day => new Date(day + "T12:00:00").toLocaleDateString("en-GB", {
 
 const LOOK = `
   :host { display: block; position: relative; z-index: 3; flex: none; background: var(--bg-2); border-bottom: 1px solid var(--line); color: var(--text); font: 14px/1.4 var(--font); }
+  :host([hidden]) { display: none; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 16px 0; }
@@ -94,22 +95,39 @@ const LOOK = `
   .hour { top: 43px; color: var(--faint); font-size: 11px; line-height: 14px; pointer-events: none; font-variant-numeric: tabular-nums; }
   #picture { position: absolute; top: 100%; width: 160px; height: 90px; border: 2px solid var(--line-2); border-radius: var(--radius-s); background: var(--ink); box-shadow: var(--shadow); pointer-events: none; }
   .nothing { color: var(--muted); top: 12px; }
-  @media (max-width: 700px) { .top { padding: 7px 10px 0; } #scroll { margin: 5px 10px 6px; } }`;
+  @media (max-width: 700px) { .top { padding: 7px 10px 0; } #scroll { margin: 5px 10px 6px; } }
+  /* In a low window all is on one line, to leave the room to the films. What is said comes over them, and only for a while. */
+  @media (max-height: 639px) {
+    :host { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; font-size: 13px; }
+    /* A page can have it beside its title: then it is only the blocks and the two buttons. */
+    :host([narrow]) { height: 32px; padding: 0; border: 0; background: none; }
+    :host([narrow]) :is(label, #day) { display: none; }
+    .top { display: contents; }
+    .long, #newest, .hour { display: none; }
+    .top button, select { padding: 2px 8px; }
+    #by { width: 92px; } #day { width: 118px; }
+    #scroll { flex: 1 1 0; min-width: 0; margin: 0; scrollbar-width: none; order: 1; }
+    #play-on, #day { order: 2; }
+    #line { height: 32px; }
+    .block { top: 7px; height: 19px; } .sign { top: -1px; } .clip { top: 27px; height: 4px; } .break { top: 8px; } .code { top: 0; height: 26px; }
+    #says, #next-up { position: absolute; top: 100%; left: 10px; max-width: calc(100% - 20px); width: max-content; padding: 5px 10px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 0 0 var(--radius) var(--radius); }
+    :host(:not([talks])) #says { display: none; }
+  }`;
 
 export function evening({ place, now, open }) {
   const host = make("galaxia-evening", { role: "region", "aria-label": "The evening's recordings" }), root = host.attachShadow({ mode: "open" });
-  const before = make("button", { title: "The one before (key P or Page Up)" }, "◂ Previous");
-  const after = make("button", { title: "The next one (key N or Page Down)" }, "Next ▸");
-  const by = make("select", { ariaLabel: "Which one is next" },
+  const before = make("button", { ariaLabel: "Previous", title: "The one before (key P or Page Up)" }, "◂", make("span", { className: "long" }, " Previous"));
+  const after = make("button", { ariaLabel: "Next", title: "The next one (key N or Page Down)" }, make("span", { className: "long" }, "Next "), "▸");
+  const by = make("select", { id: "by", ariaLabel: "Which one is next", title: "What Previous and Next stop at" },
     make("option", { value: "any" }, "every recording"), make("option", { value: "auto" }, "same autonomous"),
     make("option", { value: "trouble" }, "brownout or alert"), make("option", { value: "kept" }, "kept"));
-  const newest = make("button", { title: "The newest recording there is" }, "Newest");
+  const newest = make("button", { id: "newest", title: "The newest recording there is" }, "Newest");
   const says = make("div", { id: "says", role: "status" }), nextUp = make("div", { id: "next-up", hidden: true });
-  const playOn = make("input", { type: "checkbox" }), day = make("select", { ariaLabel: "Evening" });
+  const playOn = make("input", { type: "checkbox" }), day = make("select", { id: "day", ariaLabel: "Evening" });
   const line = make("div", { id: "line" }), scroll = make("div", { id: "scroll" }, line);
   root.append(make("style", {}, LOOK),
-    make("div", { className: "top" }, before, after, make("label", {}, "through", by), newest, says, nextUp,
-      make("label", { title: "At the end of one recording the next one starts by itself" }, playOn, "Play on"), day), scroll);
+    make("div", { className: "top" }, before, after, make("label", {}, make("span", { className: "long" }, "through"), by), newest, says, nextUp,
+      make("label", { id: "play-on", title: "At the end of one recording the next one starts by itself" }, playOn, "Play on"), day), scroll);
   host.hidden = true; // Until there is something to show: an older camera program has none of this.
   place.after(host);
 
@@ -133,11 +151,13 @@ export function evening({ place, now, open }) {
   // For a while in place of what is said about the open one.
   function sayNow(text) {
     say(text);
+    host.setAttribute("talks", "");
     sayUntil = performance.now() + 6000;
   }
 
   function describe() {
     if (performance.now() < sayUntil) return;
+    host.removeAttribute("talks");
     const one = was && block(was.id);
     if (!one) return say(told?.reading ? make("small", {}, `Looking through ${told.reading} recordings`) : "");
     const more = [one.gap_words && `${one.gap_words}`, one.autos.length && `autonomous ${one.autos.join(", ")}`,
@@ -426,6 +446,12 @@ export function evening({ place, now, open }) {
     const id = event.target.closest("[data-id]")?.dataset.id;
     if (id) goTo(id);
   };
+  // In a low window it has no bar to pull.
+  scroll.addEventListener("wheel", event => {
+    if (event.ctrlKey || event.shiftKey || event.deltaX || scroll.scrollWidth <= scroll.clientWidth) return;
+    event.preventDefault();
+    scroll.scrollLeft += event.deltaY;
+  }, { passive: false });
   // After a click with the mouse nothing here keeps the keyboard: Space and Enter are not for this page.
   root.addEventListener("click", event => { if (event.detail) root.activeElement?.blur(); });
   for (const select of [by, day]) select.addEventListener("change", () => select.blur());
@@ -439,7 +465,7 @@ export function evening({ place, now, open }) {
     if (!event.repeat) go(direction);
   });
   addEventListener("pagehide", () => { const state = now(); if (state) keep(state, true); });
-  new ResizeObserver(() => draw()).observe(scroll);
+  new ResizeObserver(() => { host.toggleAttribute("narrow", host.clientWidth < 700); draw(); }).observe(host);
 
   setInterval(look, 250);
   setInterval(() => { if (!document.hidden) refresh(); }, 5000);

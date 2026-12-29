@@ -1,0 +1,55 @@
+{{/*
+The evening with the robot on one page, for a mentor who was not there. Drawn from /api/v1/robot/tonight by
+static/js/tonight.js. Whatever comes from the robot or from people is put in as text there.
+*/}}
+{{define "title"}}Tonight{{end}}
+{{define "body"}}
+<link href="/static/css/robot.css" rel="stylesheet">
+<link href="/static/css/robot_code.css" rel="stylesheet">
+<div id="tonightPage">
+  <div class="robot-head">
+    <h1 class="h3 mb-0" id="tonightDay">Tonight</h1>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-secondary" id="tonightBefore">Day before</a>
+      <a class="btn btn-secondary" id="tonightAfter">Day after</a>
+    </div>
+    <a class="btn btn-secondary ms-auto" id="tonightPdf" target="_blank">Make a PDF</a>
+  </div>
+  <div class="alert alert-danger d-none" id="tonightFailed" role="alert"></div>
+  <div id="tonightAll" class="d-none">
+    <dl class="robot-glance">
+      <div><dt>Program starts</dt><dd class="code-big num" id="tonightStarts"></dd><dd id="tonightCodes"></dd></div>
+      <div><dt>Enabled</dt><dd class="code-big num" id="tonightDriven"></dd><dd id="tonightEnables"></dd></div>
+      <div><dt>Lowest battery</dt><dd class="code-big num" id="tonightBattery"></dd><dd id="tonightBatteryAt"></dd></div>
+      <div><dt>Driver practice</dt><dd class="code-big num" id="tonightRuns"></dd><dd id="tonightDrivers"></dd></div>
+    </dl>
+    <p class="text-secondary d-none" id="tonightFromRecordings">The field's journal of this day is gone, so this is counted
+      from the recordings, which leave out short ones.</p>
+    <section class="card card-body mb-3">
+      <h2 class="h5">Code on the robot</h2>
+      <div id="tonightCode"></div>
+    </section>
+    <div class="robot-columns">
+      <section class="card card-body">
+        <h2 class="h5">Faults</h2>
+        <ul class="robot-events" id="tonightFaults"></ul>
+      </section>
+      <section class="card card-body">
+        <h2 class="h5">Notes on recordings</h2>
+        <ul class="robot-events" id="tonightNotes"></ul>
+      </section>
+    </div>
+    <section class="card card-body my-3 d-none" id="tonightLetInBox">
+      <h2 class="h5">Computers let in to the robot</h2>
+      <ul class="robot-events" id="tonightLetIn"></ul>
+    </section>
+    <p class="text-secondary small">The evening lasts from 5:00 to 5:00. The PDF has everything on this page, with the names of
+      people and computers in it. It is only made here and goes nowhere by itself.</p>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/robot_shared.js"></script>
+<script src="/static/js/code_entry.js"></script>
+<script src="/static/js/tonight.js"></script>
+{{end}}

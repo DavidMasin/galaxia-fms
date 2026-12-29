@@ -3842,6 +3842,87 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code:
+    get:
+      summary: Which code runs on the robot
+      description: >
+        What the code says of itself: anything that reaches the robot can write it, so it is no proof. running is null while
+        the robot does not answer or has only just done so.
+      responses:
+        "200":
+          description: The code that runs, and the last that was seen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connected, running, last]
+                properties:
+                  connected: {type: boolean}
+                  running:
+                    oneOf: [{$ref: "#/components/schemas/RobotCodeEntry"}, {type: "null"}]
+                  last:
+                    oneOf: [{$ref: "#/components/schemas/RobotCodeEntry"}, {type: "null"}]
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code/journal:
+    get:
+      summary: Which code ran on the robot, newest first
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "Only this day, from 5:00 to 5:00, such as 2026-12-29 or today"}
+        - {name: limit, in: query, schema: {type: integer}, description: "At most this many, 50 without it"}
+        - {name: before, in: query, schema: {type: string}, description: Only older ones than the entry with this id}
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, more]
+                properties:
+                  entries: {type: array, items: {$ref: "#/components/schemas/RobotCodeEntry"}}
+                  more: {type: boolean, description: There are older ones}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/code/journal/{id}:
+    patch:
+      summary: Write a note to an entry
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: {type: string, description: "Up to 500 letters; empty takes it away"}
+      responses:
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotCodeEntry"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/tonight:
+    get:
+      summary: The evening with the robot
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "From 5:00 to 5:00, such as 2026-12-29; today without it"}
+      responses:
+        "200":
+          description: The evening
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotEvening"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5124,3 +5205,122 @@ components:
               topic: {type: string}
               kind: {type: string, enum: [above, below, "on", "off"]}
               value: {type: number}
+    RobotCodeEntry:
+      type: object
+      description: One code on the robot, from its first start until other code started
+      required: [id, team, at, kind, words, running, project, version, branch, changed, built, message, builtBy, builtOn,
+        computers, holder, starts, sameAs, note, by, runs, recordings, secondsDriven, batteryLow, compare]
+      properties:
+        id: {type: string}
+        team: {type: integer}
+        at: {type: string, format: date-time, description: When it started first}
+        kind:
+          type: string
+          enum: [new, first, unknown]
+          description: "Other code than before, the first one seen, or a start that may be new code or a restart"
+        words: {type: string, description: The kind in words for people}
+        running: {type: boolean}
+        project: {type: string}
+        version: {type: string}
+        branch: {type: string}
+        changed: {type: boolean, description: Built with changes that were not committed}
+        built: {type: string}
+        message: {type: string}
+        builtBy: {type: string, description: "As the code says, no proof of who"}
+        builtOn: {type: string, description: "As the code says, no proof of where"}
+        computers:
+          type: [array, "null"]
+          items: {type: string}
+          description: >
+            Those let in to the robot and there when it started, any of which may have put it there. Null when that is not known
+            or not for this account.
+        holder: {type: string, description: Who had the robot then}
+        starts: {type: array, items: {type: string, format: date-time}}
+        sameAs: {type: string, description: "An earlier entry with the same code, or empty"}
+        note: {type: string}
+        by: {type: string, description: Who wrote the note}
+        runs:
+          type: array
+          items:
+            type: object
+            required: [id, driver]
+            properties:
+              id: {type: string}
+              driver: {type: string}
+        recordings:
+          type: array
+          description: Newest first
+          items:
+            type: object
+            required: [id, started, seconds, title, result, driver]
+            properties:
+              id: {type: string}
+              started: {type: string, format: date-time}
+              seconds: {type: number}
+              title: {type: string}
+              result: {type: string}
+              driver: {type: string}
+        secondsDriven: {type: number, description: How long the robot was enabled in the recordings}
+        batteryLow: {type: [number, "null"]}
+        compare: {type: string, description: "The page that compares its newest recording with the code before, or empty"}
+    RobotEvening:
+      type: object
+      required: [day, from, to, code, starts, codes, enables, secondsDriven, fromRecordings, battery, faults, recordings,
+        notes, practice, letIn]
+      properties:
+        day: {type: string}
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        code: {type: array, items: {$ref: "#/components/schemas/RobotCodeEntry"}}
+        starts: {type: integer, description: How often the robot's program started}
+        codes: {type: integer, description: How many of the entries surely were new code}
+        enables: {type: integer}
+        secondsDriven: {type: number}
+        fromRecordings: {type: boolean, description: "Enables and time are from the recordings, which leave out short ones"}
+        battery:
+          type: [object, "null"]
+          required: [volts, recording, started]
+          properties:
+            volts: {type: number}
+            recording: {type: string}
+            started: {type: string, format: date-time}
+        faults:
+          type: array
+          items:
+            type: object
+            required: [level, text, count, first]
+            properties:
+              level: {type: string, enum: [error, warning]}
+              text: {type: string}
+              count: {type: integer}
+              first: {type: string, format: date-time}
+        recordings: {type: integer}
+        notes:
+          type: array
+          items:
+            type: object
+            required: [recording, started, title, note, result]
+            properties:
+              recording: {type: string}
+              started: {type: string, format: date-time}
+              title: {type: string}
+              note: {type: string}
+              result: {type: string}
+        practice:
+          type: array
+          items:
+            type: object
+            required: [driver, runs]
+            properties:
+              driver: {type: string}
+              runs: {type: integer}
+        letIn:
+          type: [array, "null"]
+          description: Computers let in to the robot in Galaxia; null for an account that may not see it
+          items:
+            type: object
+            required: [at, text, by]
+            properties:
+              at: {type: string, format: date-time}
+              text: {type: string}
+              by: {type: string}

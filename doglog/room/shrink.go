@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -40,9 +41,15 @@ const (
 	copyKeptFor = 7 * 24 * time.Hour
 	// The recordings need the disk more: below this no smaller film is made.
 	leastFree = 6 << 30
-	// ffmpeg that gives no sign of life for so long hangs. At the lowest priority it can wait long for its turn.
-	hangsAfter = 5 * time.Minute
+	// A film whose copy stood still so many times goes as it is: then it is not for want of a turn.
+	mostStalls = 3
 )
+
+// stallsAfter is how long ffmpeg may give no sign of life. At the lowest priority on a busy computer it may only be waiting
+// for its turn, so it is tried again later.
+var stallsAfter = 5 * time.Minute
+
+var errStalled = errors.New("ffmpeg stood still")
 
 // ErrNotNow means that the computer is needed for something else: ask again later. Nothing half made is left.
 var ErrNotNow = errors.New("the computer is needed for the cameras or the stream now")
@@ -52,8 +59,9 @@ var freeSpace = disk.Free
 
 // making makes sure that one smaller film is made at a time.
 type making struct {
-	once sync.Once
-	turn chan struct{}
+	once   sync.Once
+	turn   chan struct{}
+	stalls map[string]int // By the copy's path; only for who has the turn.
 }
 
 func (room *Room) make(ctx context.Context, id string, film doglog.Film, size string) (Made, error) {
@@ -82,7 +90,7 @@ func (room *Room) make(ctx context.Context, id string, film doglog.Film, size st
 	target := filepath.Join(room.Folder, namePart(id)+"-"+namePart(name)+copyEnding)
 	made := Made{File: target, Blur: blur, Done: func() { _ = os.Remove(target) }}
 
-	room.making.once.Do(func() { room.making.turn = make(chan struct{}, 1) })
+	room.making.once.Do(func() { room.making.turn, room.making.stalls = make(chan struct{}, 1), map[string]int{} })
 	select {
 	case room.making.turn <- struct{}{}:
 		defer func() { <-room.making.turn }()
@@ -118,9 +126,14 @@ func (room *Room) make(ctx context.Context, id string, film doglog.Film, size st
 		return Made{}, ctx.Err()
 	case interrupted:
 		return Made{}, ErrNotNow
+	case errors.Is(err, errStalled):
+		if room.making.stalls[target]++; room.making.stalls[target] < mostStalls {
+			return Made{}, ErrNotNow
+		}
 	case err == nil:
 		err = sameTimes(file, part)
 	}
+	delete(room.making.stalls, target)
 	if err != nil {
 		log.Printf("No smaller copy of the film %s for DogLog could be made, so it goes as large as it is: %v", film.Name, err)
 		whole.Note = "It went up as large as it is, as no smaller copy of it could be made."
@@ -196,9 +209,13 @@ func (room *Room) shrink(ctx context.Context, from, to string, quality quality) 
 	command := exec.CommandContext(ctx, name, arguments...)
 	var problem bytes.Buffer
 	command.Stderr = &problem
-	watchdog := time.AfterFunc(hangsAfter, cancel)
+	var stalled atomic.Bool
+	watchdog := time.AfterFunc(stallsAfter, func() {
+		stalled.Store(true)
+		cancel()
+	})
 	defer watchdog.Stop()
-	command.Stdout = alive(func() { watchdog.Reset(hangsAfter) })
+	command.Stdout = alive(func() { watchdog.Reset(stallsAfter) })
 	command.WaitDelay = 2 * time.Second
 	start := room.Start
 	if start == nil {
@@ -209,6 +226,9 @@ func (room *Room) shrink(ctx context.Context, from, to string, quality quality) 
 	}
 	lower(command.Process.Pid)
 	if err := command.Wait(); err != nil {
+		if stalled.Load() {
+			return errStalled
+		}
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(tail(problem.String(), 500)))
 	}
 	return nil

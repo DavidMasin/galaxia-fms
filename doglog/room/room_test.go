@@ -221,6 +221,37 @@ func TestInterrupted(t *testing.T) {
 	assert.Empty(t, files(t, room.Folder))
 }
 
+func TestStandingStillIsTriedAgain(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell script")
+	}
+	defer func(was time.Duration) { stallsAfter = was }(stallsAfter)
+	stallsAfter = 200 * time.Millisecond
+	ffmpeg, film := makeFilm(t, "2")
+	script := filepath.Join(t.TempDir(), "ffmpeg")
+	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755))
+	room := &Room{FFmpeg: script, Folder: t.TempDir()}
+	for range mostStalls - 1 {
+		_, err := room.make(context.Background(), "one", film, SizeSmaller)
+		assert.ErrorIs(t, err, ErrNotNow)
+		assert.Empty(t, files(t, room.Folder))
+	}
+	// One that never moves does not keep the film back for good.
+	made, err := room.make(context.Background(), "one", film, SizeSmaller)
+	require.NoError(t, err)
+	assert.Equal(t, film.File, made.File)
+	assert.NotEmpty(t, made.Note)
+
+	// And one that gets its turn later makes the copy after all.
+	_, err = room.make(context.Background(), "one", film, SizeSmaller)
+	assert.ErrorIs(t, err, ErrNotNow)
+	stallsAfter = time.Minute
+	room.FFmpeg = ffmpeg
+	made, err = room.make(context.Background(), "one", film, SizeSmaller)
+	require.NoError(t, err)
+	assert.NotEqual(t, film.File, made.File)
+}
+
 func TestFullDisk(t *testing.T) {
 	defer func(was func(string) (uint64, error)) { freeSpace = was }(freeSpace)
 	freeSpace = func(string) (uint64, error) { return leastFree - 1, nil }

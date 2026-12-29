@@ -29,6 +29,7 @@ type ArenaNotifiers struct {
 	MatchLoadNotifier                  *websocket.Notifier
 	MatchTimeNotifier                  *websocket.Notifier
 	PlaySoundNotifier                  *websocket.Notifier
+	PracticeNotifier                   *websocket.Notifier
 	PracticeQueueNotifier              *websocket.Notifier
 	RealtimeScoreNotifier              *websocket.Notifier
 	ReloadDisplaysNotifier             *websocket.Notifier
@@ -48,6 +49,9 @@ type MatchTimeMessage struct {
 	PhaseTimeSec       int
 	PhaseRemainingSec  int
 	TimeoutDurationSec int
+	// RemainingSec is what a clock shows in practice of a part of a match, which ends or lasts otherwise than the phases
+	// of the game say. It is left out in every other match.
+	RemainingSec *int `json:",omitempty"`
 }
 
 // RealtimeScoreMessage is the live score as browsers receive it. State is raw; everything else is computed.
@@ -153,6 +157,7 @@ func (arena *Arena) configureNotifiers() {
 	arena.MatchLoadNotifier = websocket.NewNotifier("matchLoad", arena.GenerateMatchLoadMessage)
 	arena.MatchTimeNotifier = websocket.NewNotifier("matchTime", arena.generateMatchTimeMessage)
 	arena.PlaySoundNotifier = websocket.NewNotifier("playSound", nil)
+	arena.PracticeNotifier = websocket.NewNotifier("practice", arena.generatePracticeMessage)
 	arena.PracticeQueueNotifier = websocket.NewNotifier("practiceQueue", arena.generatePracticeQueueMessage)
 	arena.RealtimeScoreNotifier = websocket.NewNotifier("realtimeScore", arena.generateRealtimeScoreMessage)
 	arena.ReloadDisplaysNotifier = websocket.NewNotifier("reload", nil)
@@ -167,7 +172,8 @@ func (arena *Arena) configureNotifiers() {
 		arena.AllianceSelectionNotifier, arena.AllianceStationDisplayModeNotifier, arena.ArenaStatusNotifier,
 		arena.AudienceDisplayModeNotifier, arena.CountdownNotifier, arena.EventStatusNotifier, arena.GameNotifier,
 		arena.LowerThirdNotifier,
-		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeQueueNotifier, arena.RealtimeScoreNotifier,
+		arena.MatchLoadNotifier, arena.MatchTimeNotifier, arena.PracticeNotifier, arena.PracticeQueueNotifier,
+		arena.RealtimeScoreNotifier,
 		arena.ScorePostedNotifier, arena.ScoringStatusNotifier,
 	} {
 		notifier.SetProducerLocker(arena)
@@ -400,7 +406,11 @@ func (arena *Arena) generateMatchTimeMessage() any {
 		message.PhaseIndex = arena.PhaseIndex
 		message.PhaseId = phase.ID
 		message.PhaseTimeSec = int(phaseTimeSec)
-		message.PhaseRemainingSec = int(math.Ceil(math.Max(0, phase.Duration-phaseTimeSec)))
+		message.PhaseRemainingSec = int(math.Ceil(arena.phaseRemainingSec()))
+	}
+	if arena.practisesPart() && arena.MatchState <= InMatch {
+		remaining := int(math.Ceil(arena.modeRemainingSec()))
+		message.RemainingSec = &remaining
 	}
 	return message
 }

@@ -66,7 +66,12 @@ var appApiRoutes = []appApiRoute{
 }
 
 func (web *Web) addAppApiRoutes(mux *routeMux) {
-	for _, route := range appApiRoutes {
+	web.addPermittedRoutes(mux, appApiRoutes)
+}
+
+// addPermittedRoutes adds API routes that each take one of the permissions named with them.
+func (web *Web) addPermittedRoutes(mux *routeMux, routes []appApiRoute) {
+	for _, route := range routes {
 		handler, permissions := route.handler(web), route.permissions
 		mux.HandleFunc(route.method+" "+route.path, func(w http.ResponseWriter, r *http.Request) {
 			if web.userMay(w, r, permissions...) {
@@ -107,6 +112,7 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 		web.arena.RealtimeScoreNotifier,
 		web.arena.ScorePostedNotifier,
 		web.arena.ScoringStatusNotifier,
+		web.arena.PracticeNotifier,
 	)
 	deviceEvents := web.arena.Bus.Subscribe([]string{"device.fault", "device.fault_cleared"}, 64)
 	defer deviceEvents.Close()

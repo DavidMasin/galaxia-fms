@@ -57,6 +57,7 @@ type Database struct {
 	lowerThirdTable      *table[LowerThird]
 	matchTable           *table[Match]
 	matchResultTable     *table[MatchResult]
+	practiceRunTable     *table[PracticeRun]
 	queueEntryTable      *table[QueueEntry]
 	rankingTable         *table[Ranking]
 	scheduleBlockTable   *table[ScheduleBlock]
@@ -141,6 +142,9 @@ func OpenDatabase(filename string) (*Database, error) {
 		return nil, err
 	}
 	if database.matchResultTable, err = newTable[MatchResult](&database); err != nil {
+		return nil, err
+	}
+	if database.practiceRunTable, err = newTable[PracticeRun](&database); err != nil {
 		return nil, err
 	}
 	if database.queueEntryTable, err = newTable[QueueEntry](&database); err != nil {

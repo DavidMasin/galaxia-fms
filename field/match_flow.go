@@ -80,6 +80,9 @@ func (arena *Arena) SameTeams() []int {
 // The stations nobody was in are bypassed again, as somebody did before that match; a station with a team never is,
 // so its robot has to be there. A practice match is repeated as a new practice match, so both results are kept.
 func (arena *Arena) LoadSameTeams() error {
+	if arena.PracticeLoaded() && arena.MatchState == PreMatch {
+		return arena.loadPractice()
+	}
 	if len(arena.SameTeams()) == 0 {
 		return errors.New("there is no test or practice match to play again")
 	}
@@ -105,6 +108,9 @@ func (arena *Arena) LoadSameTeams() error {
 
 // ReloadTestMatch puts the teams of the test match on the field into a new one, as after a false start.
 func (arena *Arena) ReloadTestMatch() error {
+	if arena.PracticeLoaded() {
+		return arena.loadPractice()
+	}
 	current := arena.CurrentMatch
 	if current.Type != model.Test {
 		return errors.New("this is not a test match")

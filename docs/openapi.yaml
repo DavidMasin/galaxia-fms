@@ -2900,13 +2900,216 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "415": {$ref: "#/components/responses/Error"}
+  /api/v1/practice:
+    get:
+      summary: How driver practice stands
+      description: >
+        Practice is one or more robots driving alone, without a schedule: a whole match, one part of it, or free
+        driving. The answer is also sent as the message "practice" of the live websocket, when anything but the times
+        in it changes.
+      responses:
+        "200":
+          description: How practice stands
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/setup:
+    post:
+      summary: Set what is practised
+      description: >
+        Puts practice on the field in place of the match that waits there; nothing starts. Fields that are left out
+        stay as they were. A team that is not on the team list is added to it. Refused with 409 while a match or a run
+        is going on, or while the result of a match is not committed. Needs the run_matches permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                teams:
+                  type: object
+                  additionalProperties: {type: integer}
+                  description: Team number by station such as R1; stations that are not named stay empty
+                part: {type: string, description: The id of one of the parts}
+                driver: {type: string}
+                freeMinutes: {type: integer, minimum: 1, description: When free driving ends by itself}
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/start:
+    post:
+      summary: Start the run
+      description: >
+        It starts for the same reasons, and is refused for the same reasons, as a match. Right after a run it starts the
+        next one with the same setup. Needs the run_matches permission.
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/stop:
+    post:
+      summary: End the run
+      description: >
+        Ends it as a match is aborted: every robot stops. Needs the run_matches or the stop permission.
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/next:
+    post:
+      summary: Make the next run ready
+      description: >
+        The same teams and part again. It does not start it. Needs the run_matches permission.
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/mark:
+    post:
+      summary: Mark this moment of the run
+      description: >
+        Keeps the seconds since the start, to find the moment again. Needs the run_matches or the score permission.
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Take the last mark back
+      description: >
+        Needs the run_matches or the score permission.
+      responses:
+        "200":
+          description: How practice stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Practice"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/runs:
+    get:
+      summary: The practice runs there have been, the latest first
+      parameters:
+        - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}
+        - {name: limit, in: query, schema: {type: integer, default: 100, maximum: 1000}}
+      responses:
+        "200":
+          description: The runs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs]
+                properties:
+                  runs: {type: array, items: {$ref: "#/components/schemas/PracticeRun"}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/runs/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    patch:
+      summary: Correct the driver or the note of a run
+      description: Needs the run_matches permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                driver: {type: string}
+                note: {type: string}
+      responses:
+        "200":
+          description: The run now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PracticeRun"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete a run
+      description: Needs the run_matches permission.
+      responses:
+        "204": {description: It is deleted}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/field-use:
+    get:
+      summary: What the field is used for
+      description: It decides only which pages and buttons are shown first; everything works with any use.
+      responses:
+        "200":
+          description: The use
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldUse"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    put:
+      summary: Choose what the field is used for
+      description: Needs the settings permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [use]
+              properties:
+                use: {type: string, enum: [programming, practice, event]}
+      responses:
+        "200":
+          description: The use now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FieldUse"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
   /api/v1/app/live:
     get:
       summary: Everything about the match, live
       description: >
         A websocket that the phone app follows. It sends the messages that the FMS's own pages get, as
         {type, data}: game, matchLoad, matchTime, arenaStatus, realtimeScore, scorePosted, scoringStatus,
-        audienceDisplayMode, allianceStationDisplayMode, eventStatus, practiceQueue and deviceFaults, each at once
+        audienceDisplayMode, allianceStationDisplayMode, eventStatus, practiceQueue, practice and deviceFaults, each at once
         and again when it changes. It answers a message of type ping with pong, and takes no commands.
       responses:
         "101": {description: The websocket is open}
@@ -3108,6 +3311,93 @@ components:
                 type: array
                 items: {$ref: "#/components/schemas/Diagnostic"}
   schemas:
+    FieldUse:
+      type: object
+      required: [use, chosen]
+      properties:
+        use:
+          type: string
+          enum: [programming, practice, event]
+          description: Nobody chose yet, then event with a qualification schedule and programming without
+        chosen: {type: boolean, description: Somebody chose it}
+    Practice:
+      type: object
+      required: [active, state, onField, robotsHeld, teams, stations, part, driver, freeMinutes, maxFreeMinutes, parts,
+        waitingFor, runId, phase, remainingSec, runSec, elapsedSec, startedAt, marks, score, drivers, lastRun, robots]
+      properties:
+        active: {type: boolean, description: Practice is on the field}
+        state:
+          type: string
+          enum: [idle, busy, waiting, ready, countdown, running, over]
+          description: >
+            idle: no team was set yet, or another match waits on the field. busy: another match is going on or its
+            result is open. waiting: see waitingFor. over: the last run ended, and the next can be started.
+        onField: {type: string, description: The name of the match on the field}
+        robotsHeld:
+          type: boolean
+          description: >
+            False while the driver stations are in control: the run is then a clock and a record, it enables and stops
+            no robot, and no robot has to be connected
+        teams: {type: object, additionalProperties: {type: integer}, description: Team number by station}
+        stations: {type: array, items: {type: string}, description: The stations that this game has}
+        part: {type: string}
+        driver: {type: string}
+        freeMinutes: {type: integer}
+        maxFreeMinutes: {type: integer}
+        parts:
+          type: array
+          items:
+            type: object
+            required: [id, name, seconds, robots]
+            properties:
+              id: {type: string, description: "match, auto, driving, free, or phase: and the id of a phase"}
+              name: {type: string}
+              seconds: {type: number}
+              robots: {type: string, description: The robot mode it starts with}
+        waitingFor: {type: array, items: {type: string}, description: Why the run cannot start}
+        runId: {type: integer, description: The run that is going on, or 0}
+        phase: {type: string, description: The name of the phase that is on}
+        remainingSec: {type: number, description: Left of what the clock shows}
+        runSec: {type: number, description: Left of the run}
+        elapsedSec: {type: number}
+        startedAt: {type: [string, "null"], format: date-time}
+        marks: {type: array, items: {type: number}, description: Seconds since the start of the run}
+        score: {type: object, additionalProperties: {type: number}, description: By alliance}
+        drivers: {type: array, items: {type: string}, description: Names of late runs}
+        lastRun:
+          anyOf: [{$ref: "#/components/schemas/PracticeRun"}, {type: "null"}]
+        robots:
+          type: array
+          items:
+            type: object
+            required: [station, team, connected, stopped]
+            properties:
+              station: {type: string}
+              team: {type: integer}
+              connected: {type: boolean, description: False also when Galaxia cannot know, see robotsHeld}
+              stopped: {type: boolean, description: By an E-stop or A-stop of the field}
+    PracticeRun:
+      type: object
+      required: [id, startedAt, driver, note, teams, game, part, partName, seconds, running, robotsHeld, plannedSeconds,
+        stopped, score, minBattery, linkLostSec, marks]
+      properties:
+        id: {type: integer}
+        startedAt: {type: string, format: date-time}
+        driver: {type: string}
+        note: {type: string}
+        teams: {type: object, additionalProperties: {type: integer}, description: Team number by station}
+        game: {type: string}
+        part: {type: string}
+        partName: {type: string}
+        seconds: {type: number, description: How long it ran}
+        running: {type: boolean, description: "It is going on, so its figures are not final"}
+        robotsHeld: {type: boolean, description: "False: a clock only, the driver stations enabled the robots"}
+        plannedSeconds: {type: number}
+        stopped: {type: boolean, description: It was ended before its time}
+        score: {type: object, additionalProperties: {type: number}, description: By alliance}
+        minBattery: {type: number, description: "Lowest voltage seen, 0 without a reading"}
+        linkLostSec: {type: number, description: How long a robot was not connected}
+        marks: {type: array, items: {type: number}, description: Seconds since the start}
     Role:
       type: string
       enum: [admin, operator, technician, scorer, referee, team, read-only]

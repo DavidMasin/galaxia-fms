@@ -145,6 +145,9 @@ type Arena struct {
 	breakDescription                  string
 	breakNextMatchName                string
 	lastPlayed                        *playedMatch
+	practice                          *practiceRun // What driver practice has loaded; see practice.go.
+	practiceLooked                    time.Time    // When the practice message was last compared with what was sent.
+	practiceSent                      practiceLook
 	preloadedTeams                    *[6]*model.Team
 	DriverStationUdpSocket            *net.UDPConn
 	Devices                           *device.Manager               // Field devices: registry, bindings, safety.
@@ -273,6 +276,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.PhaseIndex = -1
 	arena.endPhaseIndex = -1
 	arena.LoadTestMatch()
+	arena.resumePractice()
 	arena.LastMatchTimeSec = 0
 	arena.lastMatchState = -1
 	arena.lastPhaseIndex = -1
@@ -496,6 +500,7 @@ func (arena *Arena) LoadMatch(match *model.Match) error {
 		arena.applyPendingGame()
 	}
 
+	arena.leavePractice(match)
 	arena.CurrentMatch = match
 	arena.refreshBusContext()
 
@@ -579,6 +584,9 @@ func (arena *Arena) LoadTestMatch() error {
 
 // Loads the first unplayed match of the current match type.
 func (arena *Arena) LoadNextMatch(startScheduledBreak bool) error {
+	if arena.PracticeLoaded() {
+		return arena.loadPractice()
+	}
 	nextMatch, err := arena.getNextMatch(false)
 	if err != nil {
 		return err
@@ -708,6 +716,12 @@ func (arena *Arena) publishMatchLoaded() {
 // Starts the countdown to the match if all conditions are met. The match itself starts when the countdown ends, in
 // the arena loop; a game or an event without a countdown starts on the loop's next pass.
 func (arena *Arena) StartMatch() error {
+	if arena.PracticeLoaded() && arena.MatchState == PostMatch {
+		// The run before is recorded, so one press is enough, also of a start button on the field.
+		if err := arena.NextPractice(); err != nil {
+			return err
+		}
+	}
 	err := arena.checkCanStartMatch()
 	if err == nil {
 		arena.rehearsing = false
@@ -720,6 +734,7 @@ func (arena *Arena) StartMatch() error {
 // starts the match, after the robots have been enabled, so that none of it delays them.
 func (arena *Arena) openMatchRecords() {
 	arena.rememberPlayedMatch()
+	arena.openPracticeRun()
 	arena.recordBypassedStations()
 	arena.resetBandwidthRecords()
 	arena.updateCycleTime(arena.CurrentMatch.StartedAt)
@@ -906,7 +921,7 @@ func (arena *Arena) update() {
 		}
 		go arena.CompanionClient.SendEvent(partner.EventMatchStart)
 		arena.beginMatch(arena.finishCountdown())
-		matchTimeSec = 0
+		matchTimeSec = arena.MatchTimeSec()
 		sendDsPacket = true
 		matchStarted = true
 	case InMatch:
@@ -995,6 +1010,8 @@ func (arena *Arena) update() {
 	arena.updateDeviceOutputs()
 
 	arena.publishStationStatuses()
+
+	arena.updatePractice(time.Now())
 
 	// Handle the team number / timer displays.
 	arena.TeamSigns.Update(arena)
@@ -1402,7 +1419,12 @@ func (arena *Arena) getStartMatchConditions() []string {
 		conditions = append(conditions, "Galaxia FMS is closing for an update")
 	}
 
-	conditions = append(conditions, arena.getAllianceStationStartConditions(arena.activeStationIds()...)...)
+	return append(conditions, arena.getReadyConditions()...)
+}
+
+// getReadyConditions returns what the field still lacks for a start, whatever is on it now.
+func (arena *Arena) getReadyConditions() []string {
+	conditions := arena.getAllianceStationStartConditions(arena.activeStationIds()...)
 	conditions = append(conditions, arena.preMatchCheckConditions()...)
 	conditions = append(conditions, arena.startGateConditions()...)
 
@@ -1458,7 +1480,7 @@ func (arena *Arena) getAllianceStationStartConditions(stations ...string) []stri
 		if !allianceStation.aStopReset {
 			aStopNotResetStations = append(aStopNotResetStations, station)
 		}
-		if !allianceStation.Bypass && !arena.robotConnected(allianceStation) {
+		if !allianceStation.Bypass && !arena.practiceWithoutRobots() && !arena.robotConnected(allianceStation) {
 			if allianceStation.Team == nil {
 				emptyStations = append(emptyStations, station)
 			} else {

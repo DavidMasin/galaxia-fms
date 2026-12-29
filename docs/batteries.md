@@ -59,9 +59,11 @@ and **Retire it**, after which it is not suggested any more.
 
 - In a qualification or playoff match the robots are left alone, so what a battery did there is not counted.
 - One robot is read at a time. A battery is compared only with others in the same team's robot.
-- Everything is in the file `batteries.json` beside the field's database. It keeps the last 20,000 recordings' numbers (at most a few MB) also after a
-  recording itself was deleted to make room. It is **not part of the field's [backup](backup.md)**; copy the file yourself if you move to another
-  computer.
+- Everything is in the file `batteries.json` beside the field's database. It keeps the last 20,000 recordings' numbers (at most
+  a few MB) also after a recording itself was deleted to make room.
+- The batteries and what each one did are in the field's [backup](backup.md) and move to another computer with it. The recordings
+  themselves are not in it, so a link to one from before leads nowhere there. Printed labels lead to the field computer's address: if
+  the new computer has the same address they go on working.
 - Anything that reaches the robot's network can make the robot seem to have another voltage. So this is news and not proof, and no
   part of the field moves by it.
 

@@ -25,10 +25,11 @@ const (
 	PartSettings  = "settings"
 	PartGames     = "games"
 	PartFieldApp  = "fieldApp"
+	PartBatteries = "batteries"
 )
 
 // Parts lists every part.
-var Parts = []string{PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp}
+var Parts = []string{PartAccounts, PartDevices, PartBehaviour, PartSettings, PartGames, PartFieldApp, PartBatteries}
 
 // Options says how a backup is restored.
 type Options struct {

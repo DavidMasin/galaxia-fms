@@ -288,6 +288,18 @@ func stripTimes(contents *Contents) *Contents {
 	return contents
 }
 
+// The batteries are not in the database: they go through the file as they are, and an older file has none.
+func TestBatteriesTravel(t *testing.T) {
+	contents, secrets := collect(t, makeField(t), false)
+	assert.Nil(t, contents.Batteries)
+	contents, _ = carry(t, contents, secrets, "")
+	assert.Nil(t, contents.Batteries)
+	batteries := `{"batteries":[{"id":"1","name":"<One>"}]}`
+	contents.Batteries = &batteries
+	contents, _ = carry(t, contents, secrets, filePassword)
+	assert.Equal(t, batteries, *contents.Batteries)
+}
+
 func TestOnlySomeParts(t *testing.T) {
 	contents, secrets := carry2(t, filePassword)
 	db := model.SetupTestDb(t)

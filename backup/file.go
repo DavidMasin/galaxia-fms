@@ -79,7 +79,8 @@ type Contents struct {
 	Behaviour *Behaviour       `json:"behaviour,omitempty"`
 	Settings  map[string]any   `json:"settings"` // By the names of model.EventSettings.
 	Games     []Game           `json:"games"`
-	FieldApp  *string          `json:"fieldApp,omitempty"` // The field app's profile, as YAML.
+	FieldApp  *string          `json:"fieldApp,omitempty"`  // The field app's profile, as YAML.
+	Batteries *string          `json:"batteries,omitempty"` // What package battery keeps, as it writes it.
 	LeftOut   LeftOutOfTheFile `json:"leftOut"`
 }
 

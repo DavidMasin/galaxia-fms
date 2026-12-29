@@ -52,6 +52,7 @@ type pretendNetwork struct {
 	own    []net.Interface
 	have   map[string][]netip.Prefix
 	taken  []string
+	lost   string
 	asked  []string // Everything that was changed.
 	broken bool
 }
@@ -63,6 +64,10 @@ func (network *pretendNetwork) Add(adapter net.Interface, address netip.Prefix) 
 	}
 	network.have[adapter.Name] = append(network.have[adapter.Name], address)
 	return nil
+}
+
+func (network *pretendNetwork) Lost(_ net.Interface, address netip.Prefix) bool {
+	return address.Addr().String() == network.lost
 }
 
 func (network *pretendNetwork) Remove(adapter net.Interface, address netip.Prefix) error {
@@ -221,6 +226,23 @@ func TestAnAddressThatSomebodyHas(t *testing.T) {
 	assert.Contains(t, field.last().Taken, givenIp)
 	field.answer.Address = "10.59.87.221"
 	assert.Equal(t, "10.59.87.221", computer.step(t.Context()).Address)
+}
+
+// Two computers can take one address in the same moment, and Windows takes it from one of them only afterwards.
+func TestAnAddressThatIsLostLater(t *testing.T) {
+	computer, field, network := newPretend(t)
+	computer.step(t.Context())
+	confirm(t, computer)
+	assert.Equal(t, givenIp, computer.step(t.Context()).Address)
+	network.lost = givenIp
+	status := computer.step(t.Context())
+	assert.Empty(t, status.Address)
+	assert.False(t, status.Deploy)
+	assert.Contains(t, status.Problem, "another computer's")
+	assert.Equal(t, []string{"add wifi 10.59.87.220/24", "remove wifi 10.59.87.220/24"}, network.asked)
+	field.answer.Address = "10.59.87.221"
+	assert.Equal(t, "10.59.87.221", computer.step(t.Context()).Address)
+	assert.Contains(t, field.last().Taken, givenIp, "the field knows it, and gives another one")
 }
 
 func TestAnAddressSetByHandIsLeftAlone(t *testing.T) {

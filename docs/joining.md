@@ -59,7 +59,8 @@ to stop that.
   end. A computer with Galaxia Driver Station has no end.
 - If Galaxia Field is closed, a laptop keeps its address for up to 30 minutes, so that an update of Galaxia Field stops nobody's work.
 - The laptop follows only the field whose code was confirmed on it. At home, at school or on another field it changes nothing.
-- An address on the robot's network that was set by hand is used and left alone.
+- An address on the robot's network that was set by hand is used and left alone. By hand, take a number below 200: the field gives out
+  220 to 249. If two computers take one address in the same moment, a laptop with Galaxia Join notices and gets another one.
 - The program comes to the laptop over plain HTTP. The join page shows its SHA-256, and Galaxia Field shows the same on the
   **Access** tab, under **By hand, and checking the program**. Compare them if you do not trust the network.
 

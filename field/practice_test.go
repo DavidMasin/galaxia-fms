@@ -252,7 +252,6 @@ func TestAnotherMatchTakesPracticeOffTheField(t *testing.T) {
 	require.Nil(t, arena.Database.CreateMatch(match))
 	require.Nil(t, arena.LoadMatch(match))
 	assert.False(t, arena.PracticeLoaded())
-	assert.False(t, arena.EventSettings.PracticeLoaded)
 	assert.Equal(t, 0, arena.firstPhase())
 	assert.Equal(t, len(arena.Game.Match.Phases)-1, arena.lastPhase())
 	assert.Equal(t, "busy", arena.Practice().State)
@@ -267,7 +266,7 @@ func TestAnotherMatchTakesPracticeOffTheField(t *testing.T) {
 	assert.Equal(t, "driving", arena.Practice().Part)
 }
 
-func TestPracticeComesBackAfterARestart(t *testing.T) {
+func TestPracticeAfterARestartWaitsForAPress(t *testing.T) {
 	arena := practiceArena(t, PracticeDriving)
 	startPractice(t, arena)
 	path := arena.Database.Path
@@ -276,9 +275,10 @@ func TestPracticeComesBackAfterARestart(t *testing.T) {
 	again, err := NewArena(path)
 	require.Nil(t, err)
 	defer again.Database.Close()
-	assert.True(t, again.PracticeLoaded())
-	assert.Equal(t, PreMatch, again.MatchState)
-	assert.Equal(t, 254, again.AllianceStations["B2"].Team.Id)
+	assert.False(t, again.PracticeLoaded(), "loading would set up the access point")
+	assert.Equal(t, "idle", again.Practice().State)
+	assert.Equal(t, map[string]int{"B2": 254}, again.Practice().Teams)
+	assert.Equal(t, PracticeDriving, again.Practice().Part)
 	runs, err := again.Database.GetPracticeRuns(0, 0)
 	require.Nil(t, err)
 	assert.False(t, runs[0].Running)
@@ -313,4 +313,53 @@ func TestPracticeRunCorrections(t *testing.T) {
 	require.Nil(t, arena.DeletePracticeRun(id))
 	assert.Nil(t, arena.Practice().LastRun)
 	require.Nil(t, arena.ForgetPracticeRuns())
+}
+
+// Start after a run loads the next one first. What keeps a match from starting keeps that start back as well.
+func TestStartAfterARunKeepsEveryCheck(t *testing.T) {
+	for name, test := range map[string]struct {
+		hold func(arena *Arena)
+		says string
+	}{
+		"station E-stop held": {func(arena *Arena) { arena.Plc.(*FakePlc).blueEStops[1] = true }, "emergency stop"},
+		"field E-stop held":   {func(arena *Arena) { arena.Plc.(*FakePlc).fieldEStop = true }, "field emergency stop"},
+		"A-stop held":         {func(arena *Arena) { arena.Plc.(*FakePlc).blueAStops[1] = true }, "autonomous stop"},
+		"start gate":          {func(arena *Arena) { arena.EventSettings.StartGateEnabled = true }, "gate"},
+		"closing":             {func(arena *Arena) { arena.closing = true }, "closing for an update"},
+		"robot gone": {
+			func(arena *Arena) { arena.AllianceStations["B2"].DsConn.RobotLinked = false }, "254 in B2",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			arena := practiceArena(t, PracticeDriving)
+			startPractice(t, arena)
+			require.Nil(t, arena.StopPractice())
+			arena.Plc = &FakePlc{isEnabled: true, ftaReady: true}
+			arena.Update()
+			test.hold(arena)
+			arena.Update()
+			require.Equal(t, PostMatch, arena.MatchState)
+			assert.ErrorContains(t, arena.StartPractice(), test.says)
+			arena.Update()
+			assert.Equal(t, PreMatch, arena.MatchState)
+		})
+	}
+}
+
+func TestTheNextRunIsNotMadeReadyWhileAStopIsPressed(t *testing.T) {
+	arena := practiceArena(t, PracticeDriving)
+	startPractice(t, arena)
+	require.Nil(t, arena.StopPractice())
+	arena.Plc = &FakePlc{isEnabled: true, ftaReady: true, blueEStops: [3]bool{false, true}}
+	arena.practice.overAt = time.Now().Add(-time.Minute)
+	arena.Update()
+	arena.Update()
+	assert.Equal(t, PostMatch, arena.MatchState)
+	arena.Plc.(*FakePlc).blueEStops[1] = false
+	arena.Update()
+	arena.Update()
+	assert.Equal(t, PreMatch, arena.MatchState)
+	for station, state := range arena.AllianceStations {
+		assert.Equal(t, station != "B2", state.Bypass, station)
+	}
 }

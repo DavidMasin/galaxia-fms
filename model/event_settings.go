@@ -163,7 +163,6 @@ type EventSettings struct {
 	PracticePart                     string             // Which part of a match is practised (see field/practice.go).
 	PracticeDriver                   string
 	PracticeFreeMinutes              int    // How long free driving lasts; 0 is the default.
-	PracticeLoaded                   bool   // Practice was on the field last, so a restart puts it back.
 	StartGateEnabled                 bool   // A start button on the field must be pressed before each match.
 	ObsEnabled                       bool   // The FMS drives OBS Studio through obs-websocket.
 	ObsAddress                       string // host:port of obs-websocket; never stored empty.

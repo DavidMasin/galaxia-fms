@@ -1,3 +1,12 @@
+{{/*
+Driver practice on a page of its own; see practice_panel.html.
+*/}}
 {{define "title"}}Practice{{end}}
-{{define "body"}}{{end}}
-{{define "script"}}{{end}}
+{{define "body"}}
+<link href="/static/css/practice.css" rel="stylesheet">
+<h1 class="practice-title">Practice</h1>
+{{template "practicePanel" .}}
+{{end}}
+{{define "script"}}
+{{template "practiceScripts" .}}
+{{end}}

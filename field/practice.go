@@ -400,7 +400,6 @@ func (arena *Arena) loadPractice() error {
 	if err := arena.LoadMatch(match); err != nil {
 		return err
 	}
-	arena.rememberPracticeLoaded(true)
 	arena.MatchTimeNotifier.Notify()
 	return arena.BypassEmptyStations()
 }
@@ -412,33 +411,18 @@ func (arena *Arena) leavePractice(next *model.Match) {
 	}
 	arena.savePracticeScore()
 	arena.practice = nil
-	arena.rememberPracticeLoaded(false)
 }
 
-// rememberPracticeLoaded stores whether practice is what the field was used for last.
-func (arena *Arena) rememberPracticeLoaded(loaded bool) {
-	if arena.EventSettings.PracticeLoaded == loaded {
-		return
-	}
-	arena.EventSettings.PracticeLoaded = loaded
-	if err := arena.Database.UpdateEventSettings(arena.EventSettings); err != nil {
-		log.Printf("Failed to remember whether practice is on the field: %v", err)
-	}
-}
-
-// resumePractice puts practice back on the field when Galaxia starts, if it was there when it closed, and closes the
-// record of a run it was closed in.
-func (arena *Arena) resumePractice() {
-	if runs, err := arena.Database.GetPracticeRuns(0, 1); err == nil && len(runs) > 0 && runs[0].Running {
+// closePracticeRecord closes the record of a run that Galaxia itself was closed in. Practice is not put back on the
+// field after a restart: that would set up the access point without a person having pressed anything.
+func (arena *Arena) closePracticeRecord() {
+	runs, err := arena.Database.GetPracticeRuns(0, 1)
+	if err == nil && len(runs) > 0 && runs[0].Running {
 		runs[0].Running, runs[0].Stopped = false, true
-		if err = arena.Database.UpdatePracticeRun(&runs[0]); err != nil {
-			log.Printf("Failed to close the record of the last practice run: %v", err)
-		}
+		err = arena.Database.UpdatePracticeRun(&runs[0])
 	}
-	if arena.EventSettings.PracticeLoaded {
-		if err := arena.loadPractice(); err != nil {
-			log.Printf("Practice was not put back on the field: %v", err)
-		}
+	if err != nil {
+		log.Printf("Failed to close the record of the last practice run: %v", err)
 	}
 }
 
@@ -654,9 +638,11 @@ func (arena *Arena) updatePractice(now time.Time) {
 		case InMatch:
 			arena.watchPracticeRobots(now)
 		case PostMatch:
-			// Never while somebody is still entering the score. This loads the next run, it does not start it.
+			// Never while somebody is still entering the score, nor while a stop is pressed. This loads the next run,
+			// it does not start it.
 			if practice := arena.practice; !practice.overAt.IsZero() &&
-				now.Sub(practice.overAt) >= practiceOverSec*time.Second && !arena.practiceScoreOpen() {
+				now.Sub(practice.overAt) >= practiceOverSec*time.Second && !arena.practiceScoreOpen() &&
+				!arena.practiceStopped() {
 				if err := arena.loadPractice(); err != nil {
 					log.Printf("The next practice run was not made ready: %v", err)
 					practice.overAt = now
@@ -686,6 +672,19 @@ func (arena *Arena) practiceScoreOpen() bool {
 		}
 	}
 	return arena.ScoringPanelRegistry.GetNumPanels(HeadRefereePosition) > 0 && !arena.RefereeScoreReady()
+}
+
+// practiceStopped reports whether a stop of the field or of a station is pressed.
+func (arena *Arena) practiceStopped() bool {
+	if arena.Devices.Stops().FieldStop || arena.Plc.IsEnabled() && arena.Plc.GetFieldEStop() {
+		return true
+	}
+	for _, station := range arena.AllianceStations {
+		if station.EStop || station.AStop {
+			return true
+		}
+	}
+	return false
 }
 
 // watchPracticeRobots notes the lowest battery and the lost links of a run, and ends it when every robot in it has been
@@ -759,7 +758,8 @@ func (arena *Arena) practiceMessage() *PracticeMessage {
 	for _, stationId := range message.Stations {
 		if station := arena.AllianceStations[stationId]; station.Team != nil {
 			message.Robots = append(message.Robots, PracticeRobotLink{
-				Station: stationId, Team: station.Team.Id, Stopped: station.EStop || station.AStop,
+				Station: stationId, Team: station.Team.Id,
+				Stopped:   message.RobotsHeld && (station.EStop || station.AStop),
 				Connected: message.RobotsHeld && arena.robotConnected(station),
 			})
 			if message.RobotsHeld && settings.NetworkSecurityEnabled && station.Team.WpaKey == "" &&

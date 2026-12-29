@@ -98,15 +98,17 @@ func (web *Web) practicePageHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.userMay(w, r, model.PermView) {
 		return
 	}
-	web.renderPage(w, "templates/practice.html", web.practicePageData(r))
+	web.renderPage(w, "templates/practice.html", web.practicePageData(r), "templates/practice_panel.html")
 }
 
-// practicePageData is what the practice panel needs to be drawn, on its own page and on the home page.
-func (web *Web) practicePageData(r *http.Request) any {
-	return struct {
-		*model.EventSettings
-		MayRun, MayMark, MayStop bool
-	}{
+// practicePage is what the practice panel needs to be drawn, on its own page and on the home page.
+type practicePage struct {
+	*model.EventSettings
+	MayRun, MayMark, MayStop bool
+}
+
+func (web *Web) practicePageData(r *http.Request) practicePage {
+	return practicePage{
 		web.arena.EventSettings, web.requestMay(r, model.PermRunMatches),
 		web.requestMay(r, model.PermRunMatches, model.PermScore), web.requestMay(r, model.PermRunMatches, model.PermStop),
 	}

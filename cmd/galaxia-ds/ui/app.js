@@ -95,6 +95,7 @@ function renderField() {
     $("#field-buttons").replaceChildren();
     $("#field-progress").classList.add("hidden");
     $("#let-in").classList.add("hidden");
+    $("#practice").classList.add("hidden");
     return;
   }
   const fieldState = field.state;
@@ -112,6 +113,10 @@ function renderField() {
     pill("FMS: " + (fieldState.fms.running ? "running" : mode && !mode.usesFms ? "off (not used in this mode)" : "off"),
       fieldState.fms.running || (mode && !mode.usesFms) ? "ok" : "warn"),
     ...(fieldState.simulated ? [pill("Simulated field", "warn")] : []));
+
+  // Galaxia's practice page, which starts a run and keeps each one with its driver. The timer does without Galaxia.
+  $("#practice").classList.toggle("hidden", !fieldState.fms.running);
+  $("#timer").classList.toggle("hidden", fieldState.fms.running);
 
   const change = fieldState.change;
   const progress = $("#field-progress");

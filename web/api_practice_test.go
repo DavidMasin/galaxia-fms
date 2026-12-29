@@ -117,3 +117,29 @@ func TestPracticePermissions(t *testing.T) {
 		assert.Equal(t, 401, ask("", method, path, ""), path)
 	}
 }
+
+// While the driver stations enable the robots a run is only a clock: ending it stops nothing, and nothing may say so.
+func TestStoppingAClockIsNoStop(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	web.arena.EventSettings.CountdownMode = model.CountdownOff
+	web.arena.EventSettings.DriverStationsInControl = true
+	ask := func(path, body string) map[string]any {
+		recorder := appRequest(t, web, description, "POST", path, path, body, "")
+		require.Equal(t, 200, recorder.Code, recorder.Body.String())
+		return decodeJson(t, recorder)
+	}
+	assert.Equal(t, "ready", ask("/api/v1/practice/setup", `{"teams":{"R1":254}}`)["state"])
+	ask("/api/v1/practice/start", "")
+	web.arena.Update()
+	require.Equal(t, field.InMatch, web.arena.MatchState)
+	for _, target := range []string{"R1", "match", "match"} {
+		answer := ask("/api/v1/stop", `{"target":"`+target+`"}`)
+		assert.Equal(t, false, answer["stopped"], target)
+		assert.Equal(t, true, answer["driverStationsInControl"], target)
+	}
+	assert.Equal(t, field.PostMatch, web.arena.MatchState)
+	practice := web.arena.Practice()
+	assert.False(t, practice.RobotsHeld)
+	assert.False(t, practice.Robots[0].Stopped)
+}

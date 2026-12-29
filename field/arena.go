@@ -276,7 +276,7 @@ func NewArena(dbPath string) (*Arena, error) {
 	arena.PhaseIndex = -1
 	arena.endPhaseIndex = -1
 	arena.LoadTestMatch()
-	arena.resumePractice()
+	arena.closePracticeRecord()
 	arena.LastMatchTimeSec = 0
 	arena.lastMatchState = -1
 	arena.lastPhaseIndex = -1

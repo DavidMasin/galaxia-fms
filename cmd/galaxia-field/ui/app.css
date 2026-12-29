@@ -25,6 +25,18 @@
 .mode-blocker { display: flex; gap: var(--s2); color: var(--amber); font-size: var(--t-small); margin-top: var(--s3); }
 .mode-blocker .icon { width: 16px; height: 16px; margin-top: 1px; }
 
+/* Driver practice. */
+.practice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: 18px 20px; margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 1px solid var(--line); }
+.practice-what { flex: 1 1 240px; }
+.practice-what h3 { margin: 0; }
+.practice-state { font-size: var(--t-lead); font-weight: var(--w-title); }
+.practice-clock { font-size: var(--t-big); font-weight: var(--w-title); font-variant-numeric: tabular-nums; }
+.practice-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.practice-go { min-width: 170px; min-height: 52px; }
+.practice-actions .btn.ghost { min-height: 52px; }
+.practice-go.stop:not(:disabled) { background: var(--stop); border-color: var(--stop); color: #fff; }
+.practice-note { flex-basis: 100%; color: var(--amber); }
+
 /* What is wrong and what to do about it. */
 .problems { padding: 18px 20px; margin-bottom: var(--s5); border-radius: var(--radius-l); background: var(--panel); border: 2px solid var(--amber); }
 .problems.has-bad { border-color: var(--red); }

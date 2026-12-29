@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -40,6 +41,8 @@ type Web struct {
 	// Set when the game selection was changed while a match was on the field. The settings are reloaded, which
 	// is what takes the selection into use, once that match has been reset.
 	gameChangePending atomic.Bool
+	// The patterns of all routes.
+	pages []string
 	// Slows password guessing on the login page.
 	logins loginThrottle
 	// Websockets and streams that stay open, to close when their sender's access changes; see accounts.go.
@@ -96,6 +99,9 @@ func NewWeb(arena *field.Arena) *Web {
 		"multiply": func(a, b int) int {
 			return a * b
 		},
+		"list": func(values ...string) []string {
+			return values
+		},
 		"seq": func(count int) []int {
 			seq := make([]int, count)
 			for i := 0; i < count; i++ {
@@ -110,6 +116,12 @@ func NewWeb(arena *field.Arena) *Web {
 		"formatNumber": formatNumber,
 		// The scoring panel positions of the active game, for the navigation bar.
 		"scoringPanels": arena.ScoringPanels,
+		// What the field is used for (see api_practice.go), which decides what the menu and the home page show first.
+		"fieldUse": web.fieldUse,
+		// Whether this build of Galaxia has the page, such as "/robot".
+		"hasPage": func(path string) bool {
+			return slices.Contains(web.pages, "GET "+path)
+		},
 		// The alliances of the active game, whose colours every page takes its two sides from.
 		"gameAlliances": func() []*gamedef.Alliance {
 			return arena.Game.Alliances.List
@@ -169,21 +181,17 @@ func (web *Web) indexHandler(w http.ResponseWriter, r *http.Request) {
 		writeJsonError(w, http.StatusNotFound, "there is no "+r.URL.Path+" in Galaxia's API (see /api/v1/openapi.yaml)")
 		return
 	}
-	template, err := web.parseFiles("templates/index.html", "templates/base.html")
-	if err != nil {
-		handleWebErr(w, err)
-		return
-	}
 	data := struct {
-		*model.EventSettings
+		practicePage
 		NoAccounts bool
 		Guide      *setupGuide // What is left to set up, for those who can do it; nil if there is nothing.
-	}{web.arena.EventSettings, !web.hasLogin(), web.setupGuideForHome(r)}
-	err = template.ExecuteTemplate(w, "base", data)
-	if err != nil {
-		handleWebErr(w, err)
-		return
+		MayChoose  bool        // What the field is used for.
+		Chosen     bool
+	}{
+		web.practicePageData(r), !web.hasLogin(), web.setupGuideForHome(r), web.requestMay(r, model.PermSettings),
+		web.arena.EventSettings.FieldUse != "",
 	}
+	web.renderPage(w, "templates/index.html", data, "templates/practice_panel.html")
 }
 
 // Adds a "Cache-Control: no-cache" header to the given handler to force browser validation of last modified time.
@@ -365,6 +373,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addAuthRoutes(mux)
 	web.addSetupGuideRoutes(mux)
 	web.addBackupRoutes(mux)
+	web.pages = mux.patterns
 	return mux
 }
 

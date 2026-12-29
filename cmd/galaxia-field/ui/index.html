@@ -41,6 +41,21 @@
       <div class="hero-desc" id="hero-desc"></div>
     </div>
 
+    <!-- Driver practice in Galaxia; hidden while Galaxia is closed or too old for it. -->
+    <div class="practice hidden" id="practice">
+      <div class="practice-what">
+        <h3>Practice</h3>
+        <div class="practice-state" id="practice-state"></div>
+        <div class="muted" id="practice-detail"></div>
+      </div>
+      <div class="practice-clock" id="practice-clock"></div>
+      <div class="practice-actions">
+        <button class="btn primary practice-go" id="practice-go" disabled>Start</button>
+        <a class="btn ghost" id="practice-open" target="_blank" rel="noopener">Open practice</a>
+      </div>
+      <div class="practice-note hidden" id="practice-note" role="status"></div>
+    </div>
+
     <!-- What is wrong now, and what to do about it. -->
     <div class="problems hidden" id="problems" aria-live="polite"></div>
 
@@ -258,6 +273,7 @@
 <script>updateCard.watch(document.getElementById("versions"), () => document.querySelector("[data-tab=setup]").click());</script>
 <script src="app.js"></script>
 <script src="computers.js"></script>
+<script src="practice.js"></script>
 <script src="problems.js"></script>
 <script src="network.js"></script>
 <script src="access.js"></script>

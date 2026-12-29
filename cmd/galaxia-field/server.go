@@ -78,6 +78,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/undo", s.control(s.undoHandler))
 	mux.HandleFunc("GET /api/timer", s.timerGetHandler)
 	mux.HandleFunc("POST /api/timer", s.control(s.timerPostHandler))
+	mux.HandleFunc("GET /api/practice", s.practiceHandler)
+	mux.HandleFunc("POST /api/practice/{command}", s.local(s.practicePressHandler))
 	mux.HandleFunc("GET /audio/{name}", s.audioHandler)
 	mux.HandleFunc("GET /api/profile", s.local(s.profileGetHandler))
 	mux.HandleFunc("POST /api/profile", s.local(s.profilePostHandler))

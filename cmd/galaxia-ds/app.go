@@ -717,6 +717,17 @@ func (a *app) routes() http.Handler {
 		}
 		http.Redirect(w, r, target, http.StatusFound)
 	})
+	// Galaxia's practice page. It asks for a sign-in itself where the field has accounts.
+	mux.HandleFunc("GET /practice", func(w http.ResponseWriter, r *http.Request) {
+		a.mutex.Lock()
+		fms := a.lastFms
+		a.mutex.Unlock()
+		if fms == "" {
+			writeError(w, http.StatusServiceUnavailable, "Galaxia is not found yet")
+			return
+		}
+		http.Redirect(w, r, strings.TrimRight(fms, "/")+"/practice", http.StatusFound)
+	})
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()
 		field := a.field

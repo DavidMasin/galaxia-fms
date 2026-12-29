@@ -227,12 +227,23 @@ func (e *evening) signIn(username string) (*phone, error) {
 func (e *evening) teamComes() error {
 	team := map[string]*phone{}
 	for _, role := range []string{"mentor", "programmer", "driver"} {
-		answer, err := e.admin.post("/api/v1/invites/team", object{"role": role, "names": []string{role}})
-		if err != nil {
-			return fmt.Errorf("the invite of the %s: %w", role, err)
+		var invite any
+		if role == "mentor" { // Alone: a sheet goes round.
+			answer, err := e.admin.post("/api/v1/invites", object{"role": role})
+			if err != nil {
+				return fmt.Errorf("the invite of the %s: %w", role, err)
+			}
+			invite = answer
+		} else {
+			answer, err := e.admin.post("/api/v1/invites/team", object{"role": role, "names": []string{role}})
+			if err != nil {
+				return fmt.Errorf("the invite of the %s: %w", role, err)
+			}
+			invite = answer["invites"].([]any)[0]
 		}
+		var err error
 		if _, err = e.nobody.post("/api/v1/auth/join", object{
-			"code": at(answer["invites"].([]any)[0].(object), "code"), "username": role, "password": "a-long-password",
+			"code": at(invite.(object), "code"), "username": role, "password": "a-long-password",
 			"device": "Rehearsal",
 		}); err != nil {
 			return fmt.Errorf("the account of the %s: %w", role, err)
@@ -318,7 +329,7 @@ func (e *evening) switchOn() {
 			return err
 		})
 	})
-	e.check("a mentor, a programmer and a driver from one sheet of invites may do what is theirs", e.teamComes)
+	e.check("a mentor, a programmer and a driver who were invited may do what is theirs", e.teamComes)
 	e.must("the driver station's app starts on its computer and finds the field", func() error {
 		settings := "station: R1\nfield: 10.0.100.5:8770\ndevice_id: ds-red1\n"
 		path := filepath.Join(e.station.folder, "galaxia-ds.yaml")

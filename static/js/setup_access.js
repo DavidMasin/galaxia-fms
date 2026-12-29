@@ -209,7 +209,9 @@ $(function () {
         waiting.mayLetIn ? make("div", "d-flex flex-wrap gap-2").append(whose, waiting.station ? "" : until,
           press("No", "btn-secondary", () => answerComputer(waiting, {letIn: false})),
           press("Let it in", "btn-primary", () => answerComputer(waiting, {letIn: true, code: waiting.code,
-            wants: waiting.wants, owner: owner, ends: waiting.station ? "" : ending}))) : "");
+            wants: waiting.wants, owner: owner,
+            // A driver station has no end from an admin. From anybody else its owner's laptop time counts.
+            ends: waiting.station && (noEnd || !owner) ? "" : ending}))) : "");
     }));
     const lists = {on: "on the robot's list", waiting: "not on the robot's list yet", off: "the robot's list is off"};
     $("#computers").empty().append(computers.computers.length ? computers.computers.map(function (computer) {

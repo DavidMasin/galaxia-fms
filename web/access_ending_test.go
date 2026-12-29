@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -107,6 +108,28 @@ func TestAProgrammersOwnLaptop(t *testing.T) {
 	assert.Empty(t, api.as(model.RoleMentor, "GET", ending, ending, "", 200)["ending"], "the field app is asked anew")
 }
 
+// A driver station has no end from an admin, and that must not become a way round the time an admin chose.
+func TestAnOwnDriverStationKeepsToTheAdminsTime(t *testing.T) {
+	web := setupTestWeb(t)
+	addTestUsers(t, web, false)
+	for _, role := range []model.Role{model.RoleMentor, model.RoleAdmin} {
+		for _, setting := range []model.OwnLaptops{model.OwnLaptopsAsk, model.OwnLaptopsMonth, model.OwnLaptopsAlways} {
+			info := web.fieldInfo()
+			info.OwnLaptops = setting
+			require.NoError(t, web.arena.Database.UpdateFieldInfo(info))
+			answer := fieldctl.ComputerAnswer{LetIn: true, Owner: personOf(model.RoleProgrammer), Ends: ownLaptop,
+				Wants: []string{fieldctl.WantsRobot, fieldctl.WantsFieldMode}}
+			who := &identity{Role: role, Permissions: role.Info().Permissions}
+			require.NoError(t, web.settleAnswer(who, &answer, time.Now()))
+			assert.Equal(t, setting == model.OwnLaptopsAlways, answer.Ends == "", setting)
+			assert.Equal(t, answer.Ends != "", answer.Limited, "the field app gives a station no end unless it is limited")
+		}
+	}
+	answer := fieldctl.ComputerAnswer{LetIn: true, Wants: []string{fieldctl.WantsRobot}}
+	mentor := &identity{Role: model.RoleMentor, Permissions: model.RoleMentor.Info().Permissions}
+	assert.ErrorContains(t, web.settleAnswer(mentor, &answer, time.Now()), "only an admin", "also with an older field app")
+}
+
 func TestTheOwnerSeesTheirLaptopEnd(t *testing.T) {
 	api := newPeopleApi(t)
 	controller := serveTestFieldApp(t)
@@ -157,7 +180,8 @@ func TestInvitesForAWholeTeam(t *testing.T) {
 	api := newPeopleApi(t)
 	const path = "/api/v1/invites/team"
 	for _, body := range []string{
-		`{"role":"programmer","names":[" ",""]}`, `{"role":"admin","names":["Dana"]}`, `{"role":"chef","names":["Dana"]}`,
+		`{"role":"programmer","names":[" ",""]}`, `{"role":"admin","names":["Dana"]}`, `{"role":"mentor","names":["Dana"]}`,
+		`{"role":"chef","names":["Dana"]}`,
 		`{"role":"programmer","names":["Dana","dana "]}`, `{"role":"programmer","names":["Dana"],"hours":999}`,
 		fmt.Sprintf(`{"role":"programmer","names":["Dana",%q]}`, strings.Repeat("x", 90)),
 		`{"role":"programmer","names":["` + strings.Repeat(`a","`, 60) + `b"]}`,

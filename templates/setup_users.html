@@ -249,6 +249,7 @@ for programs, and who did what.
       <textarea name="names" id="teamNames" class="form-control" rows="6" required placeholder="Dana&#10;Tal&#10;Noa"></textarea>
       <div class="form-text">
         You get one sheet with a QR code for each person, to print or to scan from the screen. Make a second sheet for another role.
+        Invite a mentor alone, above: they can let computers in to the robot.
       </div>
     </div>
     <div class="col-lg-6">
@@ -256,7 +257,7 @@ for programs, and who did what.
         <div class="col-sm-6">
           <label class="form-label small" for="teamRole">Role</label>
           <select name="role" id="teamRole" class="form-select">
-            {{range .Roles}}{{if and (ne .Id "admin") (ne .Id "team")}}
+            {{range .Roles}}{{if and (ne .Id "admin") (ne .Id "mentor") (ne .Id "team")}}
             <option value="{{.Id}}" title="{{.Description}}" {{if eq .Id "programmer"}}selected{{end}}>{{.Name}}</option>
             {{end}}{{end}}
           </select>

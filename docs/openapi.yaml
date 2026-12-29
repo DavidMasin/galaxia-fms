@@ -3917,7 +3917,7 @@ paths:
   /api/v1/invites/team:
     post:
       summary: Make an invite for each name on a list
-      description: All of them, or none. Each is for one person. Not for admins.
+      description: All of them, or none. Each is for one person. Not for admins and mentors.
       requestBody:
         required: true
         content:

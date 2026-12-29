@@ -29,6 +29,10 @@ the newest recording first.
   very far off can stay as they are. Where nobody may be recognised, draw an area. A person can also be known by a shirt, a number or a voice.
 - **Faces are not blurred live.** With faces switched on, the camera is kept off the livestream, unless you tick on the
   Blur page that it may be shown with faces that are not blurred. This part belongs to the livestream program; an older one does not know of it.
+- **For other computers it is a cover, not a lock.** A computer that you let look at the cameras gets the whole live video. Its page
+  covers the areas, never the faces, and shows no picture of such a camera when it cannot. Somebody who knows how can get at the video
+  without the cover, so let only people look who may see everything.
+- **Blur belongs to a camera's name.** A camera that comes back under another name has none until you choose it again.
 - Live pictures on the driver station PC, the pictures of the last two minutes and what the follow program sees stay as they are.
 - What was sent somewhere before stays there as it was.
 

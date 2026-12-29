@@ -220,6 +220,10 @@ repeat(async () => {
       blur.failed ? `${films(blur.failed)} could not be blurred and stay on this computer.` : "",
       blur.older ? `${blur.older === 1 ? "1 recording is" : `${blur.older} recordings are`} from before and not blurred. Open one under Recordings and press Blur as chosen now.` : "",
     ].filter(Boolean).join(" ");
+    const gone = Object.keys(told.cameras).filter(name => (told.cameras[name].areas?.length || told.cameras[name].faces)
+      && !cameras.some(camera => camera.name === name));
+    $("gone").textContent = gone.length ? `Blur is also chosen for ${gone.join(", ")}, not here now. Blur belongs to a camera's name: `
+      + "one that comes back under another name has none until you choose it again." : "";
     if (!cameras.length) $("nothing").textContent = "No camera yet.";
     else if (!cameras.some(camera => camera.name === chosen)) choose(cameras[0].name);
     else if (!choose.first) choose(chosen);

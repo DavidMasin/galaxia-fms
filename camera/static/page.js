@@ -124,7 +124,8 @@ class Tile {
     this.holder.append(this.still);
     // Somebody at another computer does not see the areas that are blurred in the recordings. The faces they do.
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
-      import("/static/blur_cover.js").then(({ cover }) => cover(this.holder, name, this.player)).catch(() => {});
+      this.holder.style.visibility = "hidden";
+      import("/static/blur_cover.js").then(({ cover }) => cover(this.holder, name, this.player), () => this.withoutCover());
     }
     $("cameras").append(this.element);
     save.onclick = () => this.save();
@@ -132,6 +133,20 @@ class Tile {
     this.toAir.onclick = () => send("http://localhost:8792/command", { command: "camera", camera: name })
       .catch(problem => notice("The stream program did not take it: " + problem.message));
     this.mouse();
+  }
+
+  // Nothing here can cover an area: only a camera that has none is shown.
+  withoutCover() {
+    const instead = make("div", { className: "off", hidden: true }, make("b", {}, "Not shown"),
+      make("span", {}, "Parts of this camera's picture are to be blurred, and this page cannot do that."));
+    this.stage.after(instead);
+    repeat(async () => {
+      let areas;
+      try { areas = (await getJSON("/blur.json")).cameras[this.name]?.areas || []; } catch { }
+      this.holder.style.visibility = areas?.length === 0 ? "" : "hidden";
+      instead.hidden = areas?.length === 0 || !this.off.hidden;
+      return 2000;
+    });
   }
 
   wanted(yes) {

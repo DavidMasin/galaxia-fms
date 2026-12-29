@@ -115,7 +115,7 @@ def field_page(phone, simulated):
     phone.touch("tab.more")
     simulated.fms.requests.clear()
     phone.touch("page.settings", seconds=30)
-    phone.wait("'Event name", "'Event Name", seconds=30)
+    phone.wait("'Save All Settings", seconds=30)
     phone.shot("Settings page")
     if simulated.fms.asked("GET /login"):
         raise Problem("The page was not signed in.")
@@ -146,14 +146,20 @@ def stop(phone, simulated):
     time.sleep(1.5)
     if ask("GET", "/api/v1/match")["state"] in ("countdown", "in_match"):
         raise Problem("A tap on Start started the match. It has to be held.")
+    # What is on the screen cannot be read while a clock runs on it, so the places to tap are looked up before.
+    bar = phone.reach("stop.bar").middle
+    phone.tap(bar)
+    button = phone.reach("stop.match").middle
+    phone.touch("stop.close")
+    phone.wait("match.start")
     ask("POST", "/api/v1/match/start", {"data": {"MuteMatchSounds": True}})
     until(lambda: ask("GET", "/api/v1/match")["state"] == "in_match", "The match did not start.", 20)
-    phone.touch("stop.bar")
-    phone.touch("stop.match")
+    phone.tap(bar)
+    time.sleep(1 * phone.slow)
+    phone.tap(button)
+    until(lambda: ask("GET", "/api/v1/match")["state"] != "in_match", "The field did not stop the match.", 5 * phone.slow)
     phone.wait("stop.result", seconds=8)
     phone.shot("Stop, stopped")
-    if ask("GET", "/api/v1/match")["state"] == "in_match":
-        raise Problem("The app says the match is stopped, and the field says it still runs.")
     phone.touch("stop.close")
 
 
@@ -185,12 +191,65 @@ def another_certificate(phone, simulated):
         phone.wait("stop.bar", seconds=40)
 
 
+def trusted_certificate(folder):
+    """A certificate for the field's address, from an authority: (the authority's file, the name Android wants for it, the
+    certificate with its key)."""
+    def openssl(*arguments):
+        return subprocess.run(["openssl", *arguments], cwd=folder, check=True, capture_output=True, text=True).stdout
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=The test's authority",
+            "-addext", "keyUsage=critical,keyCertSign", "-keyout", "authority.key", "-out", "authority.pem")
+    openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", "trusted.key", "-out", "trusted.csr")
+    (folder / "trusted.txt").write_text(f"subjectAltName=IP:{ADDRESS.split(':')[0]}\nextendedKeyUsage=serverAuth\n")
+    openssl("x509", "-req", "-in", "trusted.csr", "-CA", "authority.pem", "-CAkey", "authority.key", "-CAcreateserial",
+            "-days", "30", "-extfile", "trusted.txt", "-out", "trusted.pem")
+    both = folder / "trusted-with-key.pem"
+    both.write_text((folder / "trusted.key").read_text() + (folder / "trusted.pem").read_text())
+    name = openssl("x509", "-in", "authority.pem", "-noout", "-subject_hash_old").strip()
+    return folder / "authority.pem", f"{name}.0", both
+
+
+def page_from_a_trusted_computer(phone, simulated):
+    """Somebody else takes the field's address just before one of its pages is opened, with a certificate that Android
+    trusts. The page's sign-in must not reach them. Android's own test browser shows that it is trusted."""
+    authority, name, theirs = trusted_certificate(simulated.folder)
+    own = simulated.fms.certificate
+    phone.trust(authority, name)
+    try:
+        simulated.fms.certificate = theirs
+        simulated.fms.requests.clear()
+        phone.shell(f"am start -W -n org.chromium.webview_shell/.WebViewBrowserActivity -d https://{ADDRESS}/login")
+        until(lambda: simulated.fms.asked("GET /login"), "Android does not trust the test's authority, so this proves nothing.",
+              20 * phone.slow)
+        phone.shell("am force-stop org.chromium.webview_shell")
+
+        simulated.fms.certificate = own
+        phone.shell(f"am force-stop {APP}")  # It is to know of the authority too.
+        phone.launch()
+        phone.touch("tab.more", seconds=40)
+        page = phone.reach("page.settings").middle
+        simulated.fms.requests.clear()
+        phone.tap(page)
+        end = time.monotonic() + 15 * phone.slow
+        while not simulated.fms.asked("POST /api/v1/auth/web-session") and time.monotonic() < end:
+            time.sleep(0.001)
+        simulated.fms.certificate = theirs
+        if not simulated.fms.asked("POST /api/v1/auth/web-session"):
+            raise Problem("The app did not ask for a page, so this proves nothing.")
+        phone.wait("'Try again", seconds=20)
+        phone.shot("A page from a computer that Android trusts")
+        if simulated.fms.asked("GET /app/open"):
+            raise Problem("Somebody else got the page's sign-in.")
+    finally:
+        simulated.fms.certificate = own
+    phone.back()
+    phone.wait("stop.bar", seconds=40)
+
+
 def nothing_left(phone, simulated):
     """Neither the token nor the sign-in of the FMS's pages is in a file or a log. Needs an emulator that lets adb be root."""
     phone.launch()
     phone.wait("stop.bar", seconds=30)
-    phone.shell("true") if "root" in phone.shell("id -un") else phone.adb("root")
-    phone.adb("wait-for-device")
+    phone.become_root()
     folder = f"/data/data/{APP}"
     if not phone.shell(f"ls {folder}").strip():
         raise Problem("The app's files could not be looked at.")
@@ -203,7 +262,8 @@ def nothing_left(phone, simulated):
         raise Problem("No request with a token was seen, so this proves nothing.")
 
 
-PARTS = [first_run, stays_signed_in, tabs, back_button, keyboard, field_page, stop, another_certificate, nothing_left]
+PARTS = [first_run, stays_signed_in, tabs, back_button, keyboard, field_page, stop, another_certificate,
+         page_from_a_trusted_computer, nothing_left]
 
 
 def main():

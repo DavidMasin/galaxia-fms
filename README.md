@@ -28,6 +28,7 @@ pictures. In the FMS it is under **Handbook**, also without internet.
 
 A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
 without robots. See [docs/new-field.md](docs/new-field.md).
+  For the first try on real equipment there is [First evening](docs/first-try.md), with an answer for each step and a report.
 
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.

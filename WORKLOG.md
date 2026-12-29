@@ -4231,3 +4231,15 @@ watch and see the robot, and is left out where a route does not exist.
 **Checked** in a browser at 1920 by 1080, 1280 by 720 and phone size, with a pretended robot and a simulated field: a run in
 normal mode, a robot that hangs or is off, Galaxia hanging and starting again. **Not checked:** a real TV's browser, a real robot,
 and the tiles of the parts that are not merged, which were tried with made-up answers.
+
+## 2026-12-29: A page for the first evening on the real field
+
+**Setup → First evening** (`/first-try`): the steps to try the field for real, in an order in which nobody gets hurt, each with
+what to do, what to see, an answer, a note and what the field sees by itself. The answers end in one text file to send.
+There is a page to print. The page only tells; it switches nothing.
+
+**Decided:** normal mode comes first, as most evenings are in it, and FMS mode with its stops is another evening. The robot's
+wheels turn only after the space bar was seen to stop them. A stop that did not work holds every step with a robot that is on,
+until it worked: skipping it or taking the answer back does not help. A step for a page that this Galaxia does not have is not
+shown, so the steps can be written before their part is merged.
+**Checked** in a browser with a simulated field and a pretended robot. **Not checked:** the real field, for which it is made.

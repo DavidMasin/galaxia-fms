@@ -1,0 +1,34 @@
+/* The first evening on the real field: a list of steps that open, made for a phone in one hand. */
+
+.try { max-width: 52rem; margin: 0 auto; }
+.try-now { position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s2);
+  padding: var(--gx-s2) 0; background: var(--gx-bg); border-bottom: 1px solid var(--gx-line); }
+.try-part { margin-top: var(--gx-s5); }
+.try-step { margin-bottom: var(--gx-s3); scroll-margin-top: 4.5rem; }
+.try-step > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s1) var(--gx-s3); min-height: 44px;
+  padding: var(--gx-s3) var(--gx-s4); cursor: pointer; list-style: none; }
+.try-step > summary::-webkit-details-marker { display: none; }
+.try-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+  border: 1px solid var(--gx-line-2); border-radius: 50%; }
+.try-title { flex: 1 1 10rem; font-size: var(--gx-t-lead); font-weight: var(--gx-w-strong); }
+.try-where { flex-basis: 100%; padding-left: calc(2rem + var(--gx-s3)); color: var(--gx-muted); font-size: var(--gx-t-small); }
+.try-step[data-answer="worked"] .try-mark { border-color: var(--gx-green); color: var(--gx-green); }
+.try-step[data-answer="failed"] .try-mark { border-color: var(--gx-red); color: var(--gx-red); }
+.try-step[data-held="true"] .try-title { color: var(--gx-muted); }
+.try-body { padding: 0 var(--gx-s4) var(--gx-s4) calc(var(--gx-s4) + 2rem + var(--gx-s3)); }
+.try-body li { margin-bottom: var(--gx-s1); }
+.try-body h5 { font-size: var(--gx-t-body); }
+.try-fact { margin-bottom: var(--gx-s3); padding: var(--gx-s2) var(--gx-s3); border-left: 3px solid var(--gx-line-2);
+  background: var(--gx-panel-2); overflow-wrap: anywhere; }
+.try-fact[data-state="ok"] { border-color: var(--gx-green); }
+.try-fact[data-state="wait"] { border-color: var(--gx-amber); }
+.try-ifnot { margin-bottom: var(--gx-s4); }
+.try-ifnot > summary { min-height: 32px; color: var(--gx-brand-text); cursor: pointer; }
+.try-answers { display: flex; flex-wrap: wrap; gap: var(--gx-s2); margin-bottom: var(--gx-s3); }
+.try-answers .btn { flex: 1 1 6rem; min-height: 48px; }
+.try-answers .btn[aria-pressed="true"] { border-color: var(--gx-brand); background: var(--gx-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--gx-brand); color: var(--gx-text); }
+@media (max-width: 575px) {
+  .try-step { scroll-margin-top: 7rem; }   /* The line that stays on top has two rows here. */
+  .try-body { padding-left: var(--gx-s4); }
+}

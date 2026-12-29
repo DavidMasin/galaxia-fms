@@ -1,0 +1,89 @@
+{{/*
+The first evening on the real field: the steps of web/first_try_steps.yaml, an answer and a note for each, and what the
+field sees by itself. first_try.js fills in what changes. The page only tells; nothing on it does something to the field.
+*/}}
+{{define "title"}}First evening{{end}}
+{{define "body"}}
+<link href="/static/css/first_try.css" rel="stylesheet">
+<div class="try" id="firstTry">
+  <h3 class="mb-1">First evening on the real field</h3>
+  <p class="text-secondary">From the update to a driving robot, in an order in which nobody gets hurt. This page only
+    tells you what to do and keeps your answers. It switches nothing.</p>
+  <div class="alert alert-warning">
+    <b>The space bar of the Driver Station is the stop.</b> One person sits there whenever the robot is on. Phones and
+    Galaxia's buttons are never the only stop, and in normal mode they stop nothing.
+  </div>
+  <div id="messages" aria-live="polite"></div>
+  <div class="alert alert-danger d-none" id="tryNoGo" role="alert"></div>
+  <div class="try-now">
+    <span id="tryCount" role="status">&nbsp;</span>
+    <span class="ms-auto d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-primary" id="tryNext">Next step</button>
+      <a class="btn btn-secondary" href="/first-try/print" target="_blank" rel="noopener">On paper</a>
+    </span>
+  </div>
+
+  {{range $part := .Parts}}
+  <section aria-label="{{html $part.Title}}">
+    <h4 class="try-part">{{html $part.Title}}</h4>
+    <p class="text-secondary">{{html $part.About}}</p>
+    {{range $step := $part.Steps}}
+    <details class="card try-step" id="step-{{$step.Id}}" data-step="{{$step.Id}}">
+      <summary>
+        <span class="try-mark" aria-hidden="true">{{$step.Number}}</span>
+        <span class="try-title">{{html $step.Title}}</span>
+        <span class="badge try-answer"></span>
+        <span class="try-where">{{$step.Place}}{{if $step.RobotWords}} &middot; {{$step.RobotWords}}{{end}} &middot; about
+          {{$step.Minutes}} minutes</span>
+      </summary>
+      <div class="try-body">
+        <div class="alert alert-danger try-stop d-none" role="alert"></div>
+        <div class="alert alert-secondary try-first d-none"></div>
+        {{if $step.Careful}}<div class="alert alert-warning">{{call $.Text $step.Careful}}</div>{{end}}
+        <ol>{{range $step.Do}}<li>{{call $.Text .}}</li>{{end}}</ol>
+        {{if $step.Open}}<p><a class="btn btn-secondary" href="{{$step.Open}}" target="_blank" rel="noopener">Open this
+          page</a></p>{{end}}
+        <h5>You should see</h5>
+        <ul>{{range $step.See}}<li>{{call $.Text .}}</li>{{end}}</ul>
+        {{if $step.Fact}}
+        <div class="try-fact" data-state="off"><b>The field sees</b> <span class="try-fact-words" role="status">&hellip;</span></div>
+        {{end}}
+        <details class="try-ifnot">
+          <summary>It does not look like that</summary>
+          <ul>{{range $step.IfNot}}<li>{{call $.Text .}}</li>{{end}}</ul>
+        </details>
+        <div class="try-answers" role="group" aria-label="How did it go?">
+          <button type="button" class="btn btn-secondary" data-answer="worked" aria-pressed="false"><i
+            class="bi bi-check-lg" aria-hidden="true"></i> Worked</button>
+          <button type="button" class="btn btn-secondary" data-answer="failed" aria-pressed="false"><i
+            class="bi bi-x-lg" aria-hidden="true"></i> Did not</button>
+          <button type="button" class="btn btn-secondary" data-answer="skipped" aria-pressed="false">Skipped</button>
+        </div>
+        <label class="form-label" for="note-{{$step.Id}}">Note: what you saw, in a few words</label>
+        <textarea class="form-control try-note" id="note-{{$step.Id}}" rows="2" maxlength="2000"></textarea>
+        <p class="small text-secondary mb-0 try-saved" role="status">&nbsp;</p>
+      </div>
+    </details>
+    {{end}}
+  </section>
+  {{end}}
+
+  <section class="card card-body mt-4" aria-label="The report">
+    <h4>Send us what you saw</h4>
+    <p>One text file. It holds your answers and notes with who gave them, the names and addresses of the field's
+      equipment and computers, and what was done in Galaxia this evening, with a line for each recording and practice run but
+      without the robot's values. No passwords and no keys. It is only saved on this device; Galaxia sends it nowhere. Put it in the project's chat, with photos of
+      the screens where something did not work.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-secondary" href="/first-try/report" id="tryReport">Save the report</a>
+      <button type="button" class="btn btn-outline-danger" id="tryAgain">Start over</button>
+    </div>
+  </section>
+  <p class="small text-secondary mt-3">Setting up a field that is new? That is <a href="/setup/guide">Set up step by
+    step</a>.</p>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/first_try.js"></script>
+{{end}}

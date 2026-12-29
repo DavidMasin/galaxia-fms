@@ -1,0 +1,25 @@
+/* The first evening on paper: black on white whatever the screen's colours are. */
+
+@page { size: A4; margin: 10mm; }
+body { max-width: 190mm; margin: 0 auto; background: #fff; color: #000; font: 9pt/1.25 var(--gx-font); }
+h1 { margin: 0 0 1mm; font-size: 14pt; }
+h2 { margin: 0 0 1mm; font-size: 13pt; }
+h3 { margin: 0; font-size: 11pt; }
+p { margin: 0 0 1.5mm; }
+code { font-family: var(--gx-mono); }
+table { width: calc(100% - .4mm); border-collapse: collapse; font-size: 7.6pt; line-height: 1.15; }
+th, td { padding: .7mm 1mm; border: .2mm solid #888; text-align: left; vertical-align: top; }
+th:nth-child(2) { width: 38mm; }
+th:nth-child(3) { width: 27mm; }
+th:last-child { width: 38mm; }
+.part td { background: #e8e8e8; font-weight: var(--gx-w-title); }
+.stop td:nth-child(2) { font-weight: var(--gx-w-title); }
+.box { font-size: 11pt; line-height: 1; text-align: center; }
+.full { break-before: page; }
+.full article { margin-bottom: 4mm; padding-bottom: 2mm; border-bottom: .2mm solid #888; break-inside: avoid; }
+.full ol, .full ul { margin: 0 0 1.5mm; padding-left: 5mm; }
+.where { color: #333; }
+.careful { padding: 1mm 2mm; border: .4mm solid #000; }
+.foot { margin-top: 1mm; font-size: 7pt; }
+@media print { .screen-only { display: none; } .foot { margin-bottom: 0; } }
+@media screen { body { padding: 4mm; font-size: 11pt; } table { font-size: 9pt; } .sheet { overflow-x: auto; } }

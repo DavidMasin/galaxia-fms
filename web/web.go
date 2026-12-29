@@ -64,6 +64,9 @@ type Web struct {
 	waitingComputers waitingComputers
 	// Which code ran on the robot, and when; see journal_robot.go.
 	codeJournal *codejournal.Journal
+	// The first evening on the real field; see first_try.go.
+	firstTry      firstTryStore
+	firstTryLooks firstTryLooks
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -385,6 +388,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addProgrammingRoutes(mux)
 	web.addCodeJournalRoutes(mux)
 	web.addWorkshopRoutes(mux)
+	web.addFirstTryRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

@@ -55,6 +55,7 @@ function make(tag, properties = {}, ...children) {
 
 const clock = (at, more = {}) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...more });
 const length = seconds => seconds < 60 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")} min`;
+const many = count => count === 1 ? "1 recording" : `${count} recordings`;
 const short = seconds => seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")} h`;
 // The day as it is called here. Noon, so that no time zone makes another day of it.
 const dayName = day => new Date(day + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -97,7 +98,7 @@ const LOOK = `
   .nothing { color: var(--muted); top: 12px; }
   @media (max-width: 700px) { .top { padding: 7px 10px 0; } #scroll { margin: 5px 10px 6px; } }
   /* In a low window all is on one line, to leave the room to the films. What is said comes over them, and only for a while. */
-  @media (max-height: 639px) {
+  @media (max-height: 799px) {
     :host { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; font-size: 13px; }
     /* A page can have it beside its title: then it is only the blocks and the two buttons. */
     :host([narrow]) { height: 32px; padding: 0; border: 0; background: none; }
@@ -159,9 +160,9 @@ export function evening({ place, now, open }) {
     if (performance.now() < sayUntil) return;
     host.removeAttribute("talks");
     const one = was && block(was.id);
-    if (!one) return say(told?.reading ? make("small", {}, `Looking through ${told.reading} recordings`) : "");
+    if (!one) return say(told?.reading ? make("small", {}, `Looking through ${many(told.reading)}`) : "");
     const more = [one.gap_words && `${one.gap_words}`, one.autos.length && `autonomous ${one.autos.join(", ")}`,
-      one.new_code && "new code", one.code, ...one.trouble, told.reading && `looking through ${told.reading} recordings`];
+      one.new_code && "new code", one.code, ...one.trouble, told.reading && `looking through ${many(told.reading)}`];
     const text = more.filter(Boolean).join(" · ");
     say(`${clock(one.started, { second: "2-digit" })} ${one.name}, ${length(one.seconds)}  `, make("small", {}, text));
   }

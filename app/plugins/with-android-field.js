@@ -1,5 +1,7 @@
 // What the Android app needs beyond app.json. Nothing here touches the iPhone app.
-const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties, withStringsXml } =
+const fs = require('node:fs');
+const path = require('node:path');
+const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withDangerousMod, withGradleProperties, withStringsXml } =
   require('expo/config-plugins');
 
 // How a release is signed: with the key that the build is given (docs/app-android.md), or else, to try it, with the one
@@ -33,12 +35,32 @@ function withoutTelling(config) {
     const { manifest } = mod.modResults;
     manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
-    // Asking an address what is there goes over HTTP, as on iPhone. src/api/client.ts lets no password or token go that way.
-    application.$['android:usesCleartextTraffic'] = 'true';
+    application.$['android:networkSecurityConfig'] = '@xml/network_security_config';
     application.service = (application.service ?? []).filter((each) => !tellGoogle.includes(each.$['android:name']));
     tellGoogle.forEach((name) => application.service.push({ $: { 'android:name': name, 'tools:node': 'remove' } }));
     return mod;
   });
+}
+
+// No authority counts in this app, neither Android's own nor one that a school put on the phone: the only certificate it
+// ever takes is the field's own, which the module compares itself. Without this the FMS's pages would open, without a
+// question to the module, on any computer whose certificate the phone happens to trust.
+// Asking an address what is there goes over HTTP, as on iPhone. src/api/client.ts lets no password or token go that way.
+const networkRules = `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors />
+  </base-config>
+</network-security-config>
+`;
+
+function withNetworkRules(config) {
+  return withDangerousMod(config, ['android', async (mod) => {
+    const folder = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/xml');
+    await fs.promises.mkdir(folder, { recursive: true });
+    await fs.promises.writeFile(path.join(folder, 'network_security_config.xml'), networkRules);
+    return mod;
+  }]);
 }
 
 function withSigning(config) {
@@ -76,4 +98,4 @@ function withShortName(config) {
   });
 }
 
-module.exports = (config) => withShortName(withProperties(withSigning(withoutTelling(config))));
+module.exports = (config) => withShortName(withProperties(withSigning(withNetworkRules(withoutTelling(config)))));

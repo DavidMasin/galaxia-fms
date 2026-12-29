@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -25,6 +27,17 @@ func zipWith(t *testing.T, names ...string) []byte {
 	}
 	assert.Nil(t, writer.Close())
 	return file.Bytes()
+}
+
+// signedBy puts a block of signatures into the file where Android has it: before the list of contents.
+func signedBy(app []byte, who string) []byte {
+	end := len(app) - 22
+	contents := int(binary.LittleEndian.Uint32(app[end+16:]))
+	size := binary.LittleEndian.AppendUint64(nil, uint64(len(who)+24))
+	block := slices.Concat(size, []byte(who), size, []byte("APK Sig Block 42"))
+	signed := slices.Concat(app[:contents], block, app[contents:])
+	binary.LittleEndian.PutUint32(signed[end+len(block)+16:], uint32(contents+len(block)))
+	return signed
 }
 
 func TestAndroidApp(t *testing.T) {
@@ -65,6 +78,15 @@ func TestAndroidApp(t *testing.T) {
 	assert.Equal(t, 200, file.Code)
 	assert.Equal(t, app, file.Body.Bytes())
 	assert.Equal(t, "application/vnd.android.package-archive", file.Header().Get("Content-Type"))
+
+	// An app that is signed with the key of Android's tools says so.
+	assert.NotContains(t, page.Body.String(), "This file is for trying")
+	assert.Nil(t, os.WriteFile(path, signedBy(app, "CN=Android Debug"), 0o644))
+	assert.Contains(t, web.getHttpResponse("/android").Body.String(), "This file is for trying")
+	assert.Nil(t, os.WriteFile(path, signedBy(app, "CN=Galaxia, OU=not Android's"), 0o644))
+	page = web.getHttpResponse("/android")
+	assert.Contains(t, page.Body.String(), "Download the app")
+	assert.NotContains(t, page.Body.String(), "This file is for trying")
 
 	// A new file is noticed by itself.
 	newer := zipWith(t, "AndroidManifest.xml", "classes.dex", "classes2.dex")

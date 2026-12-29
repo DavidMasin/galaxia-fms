@@ -134,6 +134,16 @@ class FieldPage(context: Context, appContext: AppContext) : ExpoView(context, ap
       }
     }
 
+    // The app trusts no authority (plugins/with-android-field.js), so the question above comes for every certificate. This
+    // is for the day that it does not.
+    override fun onPageCommitVisible(view: WebView, url: String) {
+      if (certificate != "" && isField(Uri.parse(url)) && view.certificate?.let(::certificateOf)?.let(::certificateHash) != certificate) {
+        view.stopLoading()
+        view.loadUrl("about:blank")
+        onFailed(mapOf())
+      }
+    }
+
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
       if (request.isForMainFrame) {
         onFailed(mapOf())

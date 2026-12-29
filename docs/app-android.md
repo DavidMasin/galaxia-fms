@@ -43,7 +43,7 @@ for up to 50 phones. That needs somebody's Google account, so it is the team's c
 
 A build without a key of its own is signed with the one that comes with every React Native project. That is good for trying:
 anybody can sign with it, so **such a build could be replaced by somebody else's app that then reads its sign-in**, if a
-student installs that. Before the whole team gets the app, make a key once:
+student installs that. The page **Android app** says so when the file on the field's computer is one of these. Before the whole team gets the app, make a key once:
 
 ```
 keytool -genkeypair -keystore galaxia.keystore -alias galaxia -keyalg RSA -keysize 4096 -validity 10000
@@ -58,7 +58,7 @@ its people sign in again.
 
 - **The certificate is checked as strictly.** `modules/field-link/android` sends nothing before the computer has shown the
   field's own certificate, whatever Android or an authority thinks of it, and there is no "continue anyway". Requests, the live connection
-  and the stop go this way.
+  and the stop go this way. The app trusts no authority at all, neither Android's nor one that a school put on a phone.
 - **The FMS's own pages** have a web view of the module's own, because the usual one cannot be told of the field's certificate on
   Android. It takes that certificate at the field's address and no other, keeps no sign-in when it is closed, and has Google's Safe
   Browsing off, which would ask Google about addresses. It cannot pick a file to upload, as for the sponsors' pictures: use a computer.

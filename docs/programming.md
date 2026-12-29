@@ -189,6 +189,8 @@ Java, with WPILib 2027 and [DogLog](https://doglog.dev) 2027.2 or newer. All of 
 1. In WPILib's VS Code: **WPILib: Manage Vendor Libraries → Install new libraries (online)**, `https://doglog.dev/vendordep.json`.
 2. Copy [Field.java](../sdk/robot/java/galaxia/Field.java) and [galaxia-build.gradle](../sdk/robot/java/galaxia-build.gradle) into the
    project ([how](../sdk/robot/README.md#which-code-is-on-the-robot)). They say which code is on the robot; DogLog does not.
+   Leave `withNames` in the gradle file at `false`: otherwise the laptop's and its user's name are in every log, and so also where
+   DogLog's runs are kept.
 3. In `Robot.java`:
 
 ```java

@@ -1,5 +1,5 @@
 import type { ArenaStatus } from '@/api/types';
-import { isOver, newAlerts } from '../alerts';
+import { isOver, newAlerts, type Snapshot } from '../alerts';
 
 const status = (linked: boolean, state = 2, bypass = false, match = 1) => ({
   MatchId: match, MatchState: state,
@@ -41,4 +41,20 @@ test('a team hears once that it is next', () => {
   expect(newAlerts({ queue: queue(3) }, { queue: queue(2) }, 5987)).toHaveLength(1);
   expect(newAlerts({ queue: queue(2) }, { queue: queue(1) }, 5987)).toEqual([]);
   expect(newAlerts({ queue: queue(3) }, { queue: queue(2) }, 254)).toEqual([]);
+});
+
+test('a computer that begins to wait gives an alert until nobody waits', () => {
+  const [alert] = newAlerts({ computers: { waiting: 0 } }, { computers: { waiting: 1 } }, 0);
+  expect(alert.page).toBe('/more/programming/computers');
+  expect(isOver(alert, undefined, { waiting: 1 })).toBe(false);
+  expect(isOver(alert, undefined, { waiting: 0 })).toBe(true);
+  expect(newAlerts({ computers: { waiting: 1 } }, { computers: { waiting: 0 } }, 0)).toEqual([]);
+  expect(newAlerts({}, { computers: { waiting: 1 } }, 0)).toEqual([]);
+});
+
+test('only a new error of the robot gives an alert', () => {
+  const robot = (...alerts: { level: string; text: string }[]) => ({ robot: { alerts } }) as unknown as Snapshot;
+  const [error, warning] = [{ level: 'error', text: 'CAN' }, { level: 'warning', text: 'warm' }];
+  expect(newAlerts(robot(), robot(error, warning), 0).map((one) => one.key)).toEqual(['robot']);
+  expect(newAlerts(robot(error), robot(error), 0)).toEqual([]);
 });

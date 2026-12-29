@@ -20,9 +20,11 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
   const latest = useRef(load);
   latest.current = load;
   const turn = useRef(0);
+  const underWay = useRef(false);
 
   const reload = useCallback(async () => {
     const mine = ++turn.current;
+    underWay.current = true;
     setLoading(true);
     try {
       const data = await latest.current(client);
@@ -35,6 +37,7 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
       }
     } finally {
       if (mine === turn.current) {
+        underWay.current = false;
         setLoading(false);
       }
     }
@@ -43,7 +46,8 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
   useFocusEffect(useCallback(() => {
     reload();
     const timer = everyMs > 0 ? setInterval(() => {
-      if (AppState.currentState !== 'background') {
+      // On a slow Wi-Fi an answer takes longer than this; asking anew each time would throw every one of them away.
+      if (AppState.currentState !== 'background' && !underWay.current) {
         reload();
       }
     }, everyMs) : undefined;

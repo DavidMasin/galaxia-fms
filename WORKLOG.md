@@ -4178,3 +4178,18 @@ attached; it knew only the older name. Tried against pretended robots.
 The practice and programming work of the day; notes in `docs/releases/v1.3.0.md`. Tried first on the combined branch: the whole
 build of `release.yml` without publishing, every mix with 1.2.0's programs, and an update from 1.2.0 and back with the same
 database (Linux). The Update button offers it only once David has signed it.
+
+## 2026-12-29: The programming team's screens in the iPhone app
+
+**More → Programming**: the robot as it says itself, its values with charts, its recordings with a note, marking a moment, who
+has the robot, letting a new computer in, and the field's devices without a match. Each is there only when the field's
+Galaxia has its routes, so nothing changes with 1.2.0. An alert says when a computer begins to wait, and when robot code fails.
+
+**Decided:** what the robot said over two seconds ago is "Not known", and no robot state is green. A computer is let in only
+under the code to compare, for a week unless somebody chooses otherwise. A screen no longer throws an answer away because the
+next one was asked for meanwhile, as happened on a slow Wi-Fi.
+**Changed after a try with the real routes:** a chart holds a value until the robot says another one, and no longer than the robot
+was heard (it had drawn slopes that never were). A yes to a computer sends back its code and what it wants. A driver station that
+wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
+**Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
+with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.

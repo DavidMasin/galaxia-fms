@@ -19,10 +19,16 @@ def main():
     parser.add_argument("--device", default="iPhone 17")
     parser.add_argument("--ios", help="The version of iOS (the newest one on this Mac)")
     parser.add_argument("--looks", nargs="+", default=["light", "dark"], choices=["light", "dark"])
+    parser.add_argument("--parts", nargs="+", help="Only these of the module's SCENARIOS, such as first_run programming")
     parser.add_argument("--output", default="iphone-test-results")
     arguments = parser.parse_args()
 
     scenario = importlib.import_module(arguments.scenario)
+    parts = scenario.SCENARIOS
+    if arguments.parts:
+        parts = [part for part in parts if part.__name__ in arguments.parts]
+        if unknown := set(arguments.parts) - {part.__name__ for part in parts}:
+            parser.error(f"there is no {', '.join(sorted(unknown))}")
     output = Path(arguments.output)
     simulated = field.Field(arguments.programs, output / "field")
     phone = None
@@ -34,7 +40,7 @@ def main():
         phone.wait_until_ready()
         for look in arguments.looks:
             phone.appearance(look)
-            for part in scenario.SCENARIOS:
+            for part in parts:
                 name = part.__name__.replace("_", " ")
                 print(f"{arguments.device}, {look}: {name}", flush=True)
                 start = time.monotonic()
@@ -53,7 +59,7 @@ def main():
                     simulated.well()
                     phone.save()
                     (output / "link.log").write_text("\n".join(simulated.fms.history))
-                if look == arguments.looks[0] and part is scenario.SCENARIOS[min(3, len(scenario.SCENARIOS) - 1)]:
+                if look == arguments.looks[0] and part is parts[min(3, len(parts) - 1)]:
                     (output / "trust.log").write_text(phone.certificate_service_log())
             (output / f"{look}.done").touch()  # The workflow waits for this.
     finally:

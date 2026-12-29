@@ -3,7 +3,7 @@
 
 export type Permission =
   | 'view' | 'run_matches' | 'stop' | 'stop_own' | 'queue' | 'queue_own' | 'displays' | 'devices' | 'lighting'
-  | 'field_mode' | 'score' | 'review' | 'referee' | 'settings' | 'accounts';
+  | 'field_mode' | 'robot' | 'robot_code' | 'let_in' | 'score' | 'review' | 'referee' | 'settings' | 'accounts';
 
 export function may(permissions: string[] | null, permission: Permission): boolean {
   return permissions !== null && (permissions.includes(permission) || permissions.includes('*'));

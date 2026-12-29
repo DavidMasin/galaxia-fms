@@ -134,3 +134,25 @@ test("a recording without robot data says why, and a run that is not there says 
   await page.goto("/recordings/review?run=7");
   await expect(page.locator("#message")).toHaveText("There is no such recording on this computer. Choose another one.");
 });
+
+test("the log of a recording is saved, or it says why not, and its folder is shown", async ({ page }) => {
+  list = [run(1, { robots: ["a"] })];
+  files["/recordings/run 1/log.wpilog"] = {};
+  await page.goto("/recordings/review?run=1");
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save the log file" }).click();
+  await saved;
+  await page.getByRole("button", { name: "Show in folder" }).click();
+  await expect.poll(() => posted).toEqual([["/recordings/run 1/folder", {}]]);
+  delete files["/recordings/run 1/log.wpilog"];
+  await page.getByRole("button", { name: "Save the log file" }).click();
+  await expect(page.locator("#message")).toHaveText("The log was not saved. not here");
+});
+
+test("K plays, and the space bar does nothing", async ({ page }) => {
+  await page.goto("/recordings/review?run=1");
+  await page.locator("#plot").press(" ");
+  await expect(page.locator("#play")).toHaveText("Play");
+  await page.locator("#plot").press("k");
+  await expect(page.locator("#play")).toHaveText("Pause");
+});

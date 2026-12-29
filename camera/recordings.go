@@ -35,6 +35,9 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/recordings/")
+	if recorder.serveLogFiles(w, r, path) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		// Others may be let in to look, and only that.
 		if host, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(host).IsLoopback() {

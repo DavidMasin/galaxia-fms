@@ -109,13 +109,16 @@ type Computer struct {
 	Dial func(ctx context.Context, address string) error
 
 	addresses Addresses
-	field     string
-	folder    string
-	client    *http.Client
-	key       ed25519.PrivateKey
-	kept      kept
-	session   string
-	count     int64
+	// This computer's adapters and their addresses; the tests have their own.
+	adapters func() ([]net.Interface, error)
+	prefixes func(net.Interface) []netip.Prefix
+	field    string
+	folder   string
+	client   *http.Client
+	key      ed25519.PrivateKey
+	kept     kept
+	session  string
+	count    int64
 	// Addresses that turned out to be taken, and when the field last answered.
 	taken    []string
 	answered time.Time
@@ -138,7 +141,7 @@ func New(folder, field string, addresses Addresses) (*Computer, error) {
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	computer := &Computer{Every: defaultEvery, Dial: dialRobot, addresses: addresses, folder: folder, client: client,
-		hurry: make(chan struct{}, 1)}
+		hurry: make(chan struct{}, 1), adapters: net.Interfaces, prefixes: prefixes}
 	data, err := os.ReadFile(computer.path())
 	if err == nil {
 		err = json.Unmarshal(data, &computer.kept)
@@ -324,26 +327,28 @@ func (computer *Computer) step(ctx context.Context) Status {
 	case err == nil && status.Confirmed:
 		computer.answered = time.Now()
 		status.Network, status.Why, status.List, status.Until = answer.Network, answer.Why, answer.List, answer.Until
-	case err == nil && !status.Replaced:
+	case err == nil && status.Replaced:
+		// Another computer has the field computer's address, as may be at home: nothing of the field's stays.
+		computer.giveBack("another field answers")
+		return computer.note(status)
+	case err == nil:
 		// Whoever has the field's address now could have answered, so nothing it says is done yet.
 		computer.giveBack("nobody here has confirmed the field's code")
 		status.Why = answer.Why
 		return computer.note(status)
 	default:
 		// The field app may only be starting again, so whoever is at work with the robot goes on for a while.
-		if err != nil {
-			status.Problem = capital(err.Error()) + "."
-			status.Key, status.Code = last.Key, last.Code
-			status.Confirmed, status.Replaced = last.Confirmed, last.Replaced
-			status.Field, status.Team = last.Field, last.Team
-		}
+		status.Problem = capital(err.Error()) + "."
+		status.Key, status.Code = last.Key, last.Code
+		status.Confirmed, status.Replaced = last.Confirmed, last.Replaced
+		status.Field, status.Team = last.Field, last.Team
 		if time.Since(computer.answered) > quietLimit || last.Address == "" ||
 			last.Until != nil && !time.Now().Before(*last.Until) {
 			computer.giveBack("the field does not answer")
 			return computer.note(status)
 		}
 		// Its own field said this last.
-		status.State, status.Team, status.Network = In, last.Team, Unknown
+		status.State, status.Network = In, Unknown
 		status.List, status.Until = last.List, last.Until
 	}
 	address := last.Address
@@ -392,12 +397,12 @@ func (computer *Computer) wayToField() (*net.Interface, netip.Prefix) {
 	if err != nil {
 		return nil, netip.Prefix{}
 	}
-	adapters, _ := net.Interfaces()
+	adapters, _ := computer.adapters()
 	for _, adapter := range adapters {
 		if adapter.Flags&net.FlagUp == 0 || adapter.Flags&net.FlagLoopback != 0 {
 			continue
 		}
-		for _, prefix := range prefixes(adapter) {
+		for _, prefix := range computer.prefixes(adapter) {
 			// The computer the field app runs on needs none of this.
 			if prefix.Contains(field) && prefix.Addr() != field {
 				return &adapter, prefix
@@ -422,7 +427,7 @@ func prefixes(adapter net.Interface) []netip.Prefix {
 // computer one by hand keeps it.
 func (computer *Computer) keepAddress(adapter *net.Interface, own netip.Prefix, wanted string, team int,
 	network string) (address string, byHand bool, err error) {
-	have := prefixes(*adapter)
+	have := computer.prefixes(*adapter)
 	robot, _ := netip.ParseAddr(RobotAddress(team))
 	mine := computer.kept.Given
 	for _, prefix := range have {
@@ -439,7 +444,7 @@ func (computer *Computer) keepAddress(adapter *net.Interface, own netip.Prefix, 
 	if mine != nil && (mine.Address != want.String() || mine.Adapter != adapter.Name) {
 		computer.giveBack("the address or the adapter is another one now")
 	}
-	if slices.Contains(prefixes(*adapter), want) {
+	if slices.Contains(computer.prefixes(*adapter), want) {
 		return wanted, false, nil
 	}
 	if network != Open {
@@ -468,9 +473,12 @@ func (computer *Computer) giveBack(why string) {
 		return
 	}
 	prefix, err := netip.ParsePrefix(mine.Address)
-	adapter, missing := net.InterfaceByName(mine.Adapter)
-	if err == nil && missing == nil && slices.Contains(prefixes(*adapter), prefix) {
-		if err = computer.addresses.Remove(*adapter, prefix); err != nil {
+	adapters, _ := computer.adapters()
+	for _, adapter := range adapters {
+		if err != nil || adapter.Name != mine.Adapter || !slices.Contains(computer.prefixes(adapter), prefix) {
+			continue
+		}
+		if err = computer.addresses.Remove(adapter, prefix); err != nil {
 			log.Printf("Could not take the address %s off: %v", mine.Address, err)
 			return // It is tried again.
 		}

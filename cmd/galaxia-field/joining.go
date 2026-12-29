@@ -33,13 +33,15 @@ type joinProgram struct {
 	sum  string
 }
 
-func loadJoinProgram(folder string) joinProgram {
-	data, err := os.ReadFile(filepath.Join(folder, "galaxia-join.exe"))
-	if err != nil {
-		log.Printf("New computers cannot get Galaxia Join from here: %v", err)
-		return joinProgram{}
+// loadJoinProgram takes it from the first folder that has it: beside this app, or with the programs of an installed one.
+func loadJoinProgram(folders ...string) joinProgram {
+	for _, folder := range folders {
+		if data, err := os.ReadFile(filepath.Join(folder, "galaxia-join.exe")); folder != "" && err == nil {
+			return joinProgram{data: data, sum: fmt.Sprintf("%x", sha256.Sum256(data))}
+		}
 	}
-	return joinProgram{data: data, sum: fmt.Sprintf("%x", sha256.Sum256(data))}
+	log.Printf("New computers cannot get Galaxia Join from here: galaxia-join.exe is not beside this app")
+	return joinProgram{}
 }
 
 func (s *server) joinHelloHandler(w http.ResponseWriter, r *http.Request) {

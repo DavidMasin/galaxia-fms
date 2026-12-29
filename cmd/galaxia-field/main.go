@@ -110,7 +110,7 @@ func main() {
 			Mode: controller.State().Mode, Simulated: *simulate}
 	})
 
-	s := &server{controller: controller, profile: profile, recipeDir: recipeDir, join: loadJoinProgram(filepath.Dir(exe))}
+	s := &server{controller: controller, profile: profile, recipeDir: recipeDir, join: loadJoinProgram(filepath.Dir(exe), programsFolder())}
 	controller.SetJoinProgram(s.join.sum)
 	controller.RobotLoginChanged = s.saveRobotLogin
 	if !*simulate {

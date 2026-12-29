@@ -82,7 +82,9 @@ function render() {
   $("team").textContent = s.team;
   $("robot").textContent = "10." + Math.floor(s.team / 100) + "." + s.team % 100 + ".2";
   $("until").textContent = (s.own ? "This computer already had " : "This computer has ") + s.address + " on the robot's network" +
-    (s.own ? ", set by hand. Galaxia Join leaves it alone." : " while it is here.");
+    (s.own ? ", set by hand. Galaxia Join leaves it alone." : " while it is here." + (s.found ?
+      " If Galaxia Field is closed, it stays for up to 30 minutes." :
+      " Galaxia Field does not answer now, so it goes 30 minutes after it last did, unless Galaxia Field is back."));
 }
 
 async function look() {

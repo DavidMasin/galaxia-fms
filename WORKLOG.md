@@ -4498,3 +4498,17 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: What a recording is called in DogLog Studio
+
+Thread "Name and describe runs in DogLog" of the round of logs with video. New package `doglog/runs`: the key, the details, the
+paths and the camera names of a run, and which changes DogLog's Cloud needs when a recording changes. It sends nothing itself.
+
+**Decided:** an enable has no match, only the event "Enable", because Studio then lists it by its time, and because a match that
+begins with P, Q or E is filed as one of a tournament. A practice run is `RUN12`. All films of one camera have one camera name,
+and each log has a file name of its own, since Studio finds a log's run by that name. No typed name of a recording, part, driver
+or note is sent; a camera's name is, and `Options.CameraNames` can replace it. What a person changed in Studio is not
+overwritten. A file goes out of the storage before Cloud forgets it, or Studio would register it again.
+
+**Checked** against a stand-in for DogLog's server, written from how its public source treats changes.
+**Not checked:** the real Cloud and Studio, and the pretend Cloud of `tools/pretend-doglog`, which was not there yet.

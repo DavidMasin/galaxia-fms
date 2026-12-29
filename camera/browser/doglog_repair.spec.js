@@ -65,6 +65,15 @@ test("mends only what is ticked", async ({ page }) => {
   await expect(page.getByRole("checkbox").nth(1)).not.toBeChecked();
 });
 
+test("chooses all when DogLog lists nothing any more", async ({ page }) => {
+  state.report.note = "DogLog lists none of Galaxia's files.";
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose all" }).click();
+  await expect(page.getByRole("checkbox").nth(2)).toBeChecked();
+  await page.getByRole("button", { name: "Mend 3 chosen" }).click();
+  await expect.poll(() => posted[0]?.[1].ids.length).toBe(3);
+});
+
 test("shows the recordings, and names as text", async ({ page }) => {
   await page.goto("/");
   await page.getByText("All 2 recordings").click();

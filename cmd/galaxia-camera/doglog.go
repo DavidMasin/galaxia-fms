@@ -183,6 +183,9 @@ func printReport(out io.Writer, report repair.Report) {
 	if report.Problem != "" {
 		fmt.Fprintln(out, report.Problem)
 	}
+	if report.Note != "" {
+		fmt.Fprintf(out, "%s In this window: galaxia-camera doglog repair -all\n", report.Note)
+	}
 	for _, finding := range report.Findings {
 		fmt.Fprintf(out, "- %s\n    %s\n", cmp.Or(finding.Path, finding.Recording), finding.Says)
 		if finding.Fix != "" {

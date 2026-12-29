@@ -647,6 +647,69 @@ func TestCatchUpStopsWhenTheRoomIsFull(t *testing.T) {
 	assert.Contains(t, push.Why, "full")
 }
 
+// A recording that somebody asks for while others are sent is sent too, before the older ones that nobody pressed for.
+func TestAskedWhileSending(t *testing.T) {
+	for _, catchingUp := range []bool{false, true} {
+		w := newWorld()
+		w.sentRecord("a", 0)
+		w.sentRecord("b", 1)
+		delete(w.objects, w.film("a"))
+		w.arrives = false
+		if catchingUp {
+			w.record("old", 20)
+		}
+		service := w.service(t)
+		runService(t, service)
+		count := func(wanted ...string) func() bool {
+			return func() bool { w.mutex.Lock(); defer w.mutex.Unlock(); return slices.Equal(w.sent, wanted) }
+		}
+		if catchingUp {
+			assert.Nil(t, service.CatchUp(true, 0))
+		} else {
+			repairAll(t, service)
+		}
+		assert.Eventually(t, count("a"), time.Second, time.Millisecond)
+		w.mutex.Lock()
+		// As when somebody deleted the run in Studio: catching up alone would not send it.
+		for i, file := range w.recordings["b"].Files {
+			w.recordings["b"].Files[i].Registered = true
+			delete(w.files, file.Path)
+			delete(w.objects, file.Path)
+		}
+		w.mutex.Unlock()
+		_, repaired := repairAll(t, service)
+		assert.Equal(t, 1, repaired.Asked)
+		w.mutex.Lock()
+		w.arrives = true
+		w.arrive("a")
+		w.mutex.Unlock()
+		wanted := []string{"a", "b"}
+		if catchingUp {
+			wanted = append(wanted, "old")
+		}
+		assert.Eventually(t, count(wanted...), time.Second, time.Millisecond)
+		assert.Eventually(t, func() bool { return service.State().Push.Why != "" }, time.Second, time.Millisecond)
+		assert.Empty(t, service.State().Push.Problem)
+		w.mutex.Lock()
+		assert.Contains(t, w.objects, w.film("b"))
+		w.mutex.Unlock()
+	}
+}
+
+func TestNewTeam(t *testing.T) {
+	w := newWorld()
+	recording := w.sentRecord("a", 0)
+	recording.Files[0].Registered, recording.Files[1].Registered = true, true
+	clear(w.files)
+	clear(w.runs)
+	service := w.service(t)
+	runService(t, service)
+	assert.Contains(t, check(t, service).Note, "new DogLog team")
+	_, repaired := repairAll(t, service)
+	assert.Equal(t, 2, repaired.Done)
+	assert.Empty(t, check(t, service).Note)
+}
+
 func TestCatchUpIntoAnotherStorage(t *testing.T) {
 	w := newWorld()
 	w.sentRecord("a", 0)

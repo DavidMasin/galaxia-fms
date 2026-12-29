@@ -1,7 +1,8 @@
-// galaxia-sc-setup makes an SD card that turns a Raspberry Pi 5 into a mock SystemCore by itself: give it the
-// FIRST SystemCore image, or a card that image was just written to, and the team number. It puts the kit from
-// mock-systemcore/ on the card's boot partition and makes the Pi install it at its first start, so nobody has to
-// log in to the Pi. See mock-systemcore/README.md.
+// galaxia-sc-setup makes an SD card that turns a Raspberry Pi 5 into a mock SystemCore by itself. Given only the
+// team number it downloads the SystemCore image and CTRE's CANivore driver for it, puts the kit from
+// mock-systemcore/ on the image's boot partition, makes the Pi install it at its first start and writes the image
+// to the SD card, so nobody has to log in to the Pi. It also takes an image file, or a card that an image was
+// written to. See mock-systemcore/README.md.
 package main
 
 import (
@@ -27,30 +28,66 @@ const agentName = "galaxia-sc-agent"
 
 var input = bufio.NewReader(os.Stdin)
 
+type options struct {
+	team       int
+	image      string
+	out        string
+	card       string
+	disk       string
+	noFlash    bool
+	oscillator int
+	noHat      bool
+	voltage    string
+	agentPath  string
+	canivore   string
+	noCanivore bool
+	given      string
+	asked      bool
+}
+
 func main() {
-	team := flag.Int("team", 0, "the team number")
-	image := flag.String("image", "", "the SystemCore image file (.img, or packed as .xz, .gz or .zip)")
-	out := flag.String("out", "", "where to write the prepared image (default: beside the image, with the team in "+
-		"its name)")
-	card := flag.String("card", "", "the boot drive of a card the image was written to, such as E:")
-	oscillator := flag.Int("hat-oscillator", 0, "the crystal on the CAN HAT in hertz (default 16000000)")
-	noHat := flag.Bool("no-hat", false, "there is no CAN HAT")
-	voltage := flag.String("voltage", "auto", "where the battery voltage comes from: auto, can, nt, fixed or off")
-	agentPath := flag.String("agent", "", "the voltage program built for the Pi, when this program does not carry it")
+	var o options
+	flag.IntVar(&o.team, "team", 0, "the team number")
+	flag.StringVar(&o.image, "image", "", "a SystemCore image file (.img, or packed as .xz, .gz or .zip) to use "+
+		"instead of downloading "+defaultBuild.name)
+	flag.StringVar(&o.out, "out", "", "only write the prepared image to this file, and do not write a card")
+	flag.BoolVar(&o.noFlash, "no-flash", false, "only make the prepared image (beside the image), and do not "+
+		"write a card")
+	flag.StringVar(&o.disk, "disk", "", "the SD card to write: its disk number on Windows (as the program lists "+
+		"them), its device elsewhere, such as /dev/sdb")
+	flag.StringVar(&o.card, "card", "", "only set up a card the image is already written to: its boot drive, "+
+		"such as E:")
+	flag.IntVar(&o.oscillator, "hat-oscillator", 0, "the crystal on the CAN HAT in hertz (default 16000000)")
+	flag.BoolVar(&o.noHat, "no-hat", false, "there is no CAN HAT")
+	flag.StringVar(&o.voltage, "voltage", "auto", "where the battery voltage comes from: auto, can, nt, fixed or off")
+	flag.StringVar(&o.agentPath, "agent", "", "the voltage program built for the Pi, when this program does not "+
+		"carry it")
+	flag.StringVar(&o.canivore, "canivore", "", "CTRE's canivore-usb .ipk to put on the card, instead of "+
+		"downloading the one for "+defaultBuild.name)
+	flag.BoolVar(&o.noCanivore, "no-canivore", false, "leave the CANivore driver off the card")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "galaxia-sc-setup [options] [image file or card drive]")
-		fmt.Fprintln(os.Stderr, "With nothing given it asks. Options:")
+		fmt.Fprintln(os.Stderr, "With nothing given it asks, downloads "+defaultBuild.name+
+			", writes it to the SD card and sets it up. Options:")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	o.given = flag.Arg(0)
 	// Started by a double click or by dropping a file on it, there is nobody to read the result unless it waits.
-	asked := flag.NFlag() == 0
-	err := run(*team, *image, *out, *card, *oscillator, *noHat, *voltage, *agentPath, flag.Arg(0), asked)
+	o.asked = flag.NFlag() == 0
+
+	// Writing a card takes an administrator on Windows. Ask Windows for one now, before any question, so that
+	// the questions are not asked twice; the new window does the work.
+	if o.card == "" && o.out == "" && !o.noFlash && !canFlash() && relaunchElevated() {
+		return
+	}
+
+	err := run(o)
 	if err != nil {
 		fmt.Println()
 		fmt.Println("It did not work:", err)
 	}
-	if asked {
+	if o.asked {
 		fmt.Print("\nPress Enter to close.")
 		input.ReadString('\n')
 	}
@@ -59,47 +96,47 @@ func main() {
 	}
 }
 
-func run(team int, image, out, card string, oscillator int, noHat bool, voltage, agentPath, given string,
-	asked bool) error {
+func run(o options) error {
 	fmt.Println("Galaxia mock SystemCore setup")
 	fmt.Println()
-	switch voltage {
+	switch o.voltage {
 	case "auto", "can", "nt", "fixed", "off":
 	default:
 		return errors.New("-voltage is auto, can, nt, fixed or off")
 	}
-	agent, err := findAgent(agentPath)
+	agent, err := findAgent(o.agentPath)
 	if err != nil {
 		return err
 	}
 
 	// A bare argument is an image file or a card, whichever it turns out to be.
-	if given != "" && image == "" && card == "" {
-		if info, err := os.Stat(given); err == nil && info.IsDir() {
-			card = given
+	if o.given != "" && o.image == "" && o.card == "" {
+		if info, err := os.Stat(o.given); err == nil && info.IsDir() {
+			o.card = o.given
 		} else {
-			image = given
+			o.image = o.given
 		}
 	}
-	if image == "" && card == "" {
-		if image, card, err = askSource(); err != nil {
+	if o.asked && o.image == "" && o.card == "" {
+		if o.image, o.card, err = askSource(); err != nil {
 			return err
 		}
 	}
+	flash := o.card == "" && o.out == "" && !o.noFlash
 
-	if team == 0 {
+	if o.team == 0 {
 		answer := ask("Team number: ")
-		if team, err = strconv.Atoi(answer); err != nil {
+		if o.team, err = strconv.Atoi(answer); err != nil {
 			return errors.New("a team number is digits only")
 		}
 	}
-	if team < 1 || team > 25599 {
+	if o.team < 1 || o.team > 25599 {
 		return errors.New("a team number is between 1 and 25599")
 	}
-	a := answers{team: team, hat: !noHat, oscillator: oscillator, voltage: voltage}
+	a := answers{team: o.team, hat: !o.noHat, oscillator: o.oscillator, voltage: o.voltage}
 	if a.hat && a.oscillator == 0 {
 		a.oscillator = 16000000
-		if asked {
+		if o.asked {
 			fmt.Println("The CAN HAT has a small metal can beside each chip, stamped 16.000, 12.000 or 8.000.")
 			switch answer := strings.ToLower(ask("Which one (16, 12 or 8; Enter for 16; n for no HAT)? ")); answer {
 			case "", "16", "16.000":
@@ -120,69 +157,205 @@ func run(team int, image, out, card string, oscillator int, noHat bool, voltage,
 		return errors.New("-hat-oscillator is the crystal in hertz, such as 16000000")
 	}
 
+	// Every question comes before the long work, so that nobody has to wait by the computer.
+	var card sdCard
+	if flash {
+		if card, err = chooseDisk(o.disk, o.asked); err != nil {
+			return err
+		}
+	}
+
+	var remarks []string
+	if o.card == "" && o.image == "" {
+		if o.image, err = fetch(defaultBuild.image, defaultBuild.name); err != nil {
+			return err
+		}
+	}
+	var canivore []byte
+	if !o.noCanivore {
+		canivore, a.canivoreKernel, err = loadCanivore(o.canivore)
+		if err != nil {
+			remarks = append(remarks, fmt.Sprint("The CANivore driver is not on the card (", err, "). The rest "+
+				"works without it; see the kit's README to install it later."))
+			canivore, a.canivoreKernel = nil, ""
+		}
+	}
+
 	kit, err := mocksystemcore.Archive(agent)
 	if err != nil {
 		return err
 	}
 	var v volume
 	var target string
-	if card != "" {
+	if o.card != "" {
 		// "E:" alone means the drive's current folder on Windows, not its root.
-		if runtime.GOOS == "windows" && len(card) == 2 && card[1] == ':' {
-			card += `\`
+		if runtime.GOOS == "windows" && len(o.card) == 2 && o.card[1] == ':' {
+			o.card += `\`
 		}
-		v, target = folderVolume{root: card}, card
+		v, target = folderVolume{root: o.card}, o.card
 	} else {
-		if out == "" {
-			out = defaultOutput(image, team)
+		target = o.out
+		if target == "" {
+			target = defaultOutput(o.image, o.team)
+			if flash {
+				// Only on the way to the card: kept beside the downloads, and gone once the card is written.
+				folder, err := cacheFolder()
+				if err != nil {
+					return err
+				}
+				target = filepath.Join(folder, filepath.Base(target))
+			}
 		}
-		if same, _ := sameFile(image, out); same {
+		if same, _ := sameFile(o.image, target); same {
 			return errors.New("the prepared image must be another file than the image")
 		}
-		fmt.Printf("Copying %s to %s ...\n", image, out)
-		if err := copyImage(image, out); err != nil {
+		fmt.Printf("Unpacking %s to %s ...\n", o.image, target)
+		if err := copyImage(o.image, target); err != nil {
 			return err
 		}
-		opened, err := openImage(out)
+		opened, err := openImage(target)
 		if err != nil {
-			os.Remove(out)
+			os.Remove(target)
 			return err
 		}
-		v, target = opened, out
+		v = opened
 	}
-	remarks, err := prepare(v, a, kit, mocksystemcore.FirstBoot())
+	more, err := prepare(v, a, kit, mocksystemcore.FirstBoot(), canivore)
+	remarks = append(remarks, more...)
 	if closeErr := v.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		if card == "" {
-			os.Remove(out)
+		if o.card == "" {
+			os.Remove(target)
 		}
 		return err
+	}
+
+	if flash {
+		info, err := os.Stat(target)
+		if err != nil {
+			return err
+		}
+		if info.Size() > card.size {
+			os.Remove(target)
+			return fmt.Errorf("the image (%.1f GB) does not fit on %s", float64(info.Size())/1e9, card)
+		}
+		err = flashDisk(card, target)
+		os.Remove(target)
+		if err != nil {
+			return err
+		}
 	}
 
 	for _, remark := range remarks {
 		fmt.Println("Note:", remark)
 	}
 	fmt.Println()
-	fmt.Printf("Ready: team %d, robot address 10.%d.%d.2", team, team/100, team%100)
+	fmt.Printf("Ready: team %d, robot address 10.%d.%d.2", o.team, o.team/100, o.team%100)
 	if a.hat {
-		fmt.Printf(", CAN HAT with a %d MHz crystal.\n", a.oscillator/1000000)
+		fmt.Printf(", CAN HAT with a %d MHz crystal", a.oscillator/1000000)
 	} else {
-		fmt.Println(", no CAN HAT.")
+		fmt.Print(", no CAN HAT")
 	}
+	if canivore != nil {
+		fmt.Print(", CANivore driver")
+	}
+	fmt.Println(".")
 	fmt.Println()
-	if card == "" {
+	switch {
+	case flash:
+		fmt.Println("1. Take the card out (Windows may offer to format some of its parts: press Cancel), put it")
+		fmt.Println("   in the Pi and power it.")
+	case o.card == "":
 		fmt.Println("1. Write", target, "to the SD card with Raspberry Pi Imager (Choose OS > Use custom) or")
 		fmt.Println("   balenaEtcher. If Imager offers to apply OS customisation settings, answer No.")
 		fmt.Println("2. Put the card in the Pi and power it.")
-	} else {
+	default:
 		fmt.Println("1. Eject the card safely, put it in the Pi and power it.")
 	}
 	fmt.Println("   The Pi sets itself up and restarts once by itself. Give it two minutes.")
 	fmt.Println("   Afterwards the card's boot drive holds", cardLog, "(what the setup did) and", cardCheck)
 	fmt.Println("   (the check of the CAN buses, the address and the voltage).")
 	return nil
+}
+
+// loadCanivore reads CTRE's CANivore driver package, from the file given or from CTRE, and returns its files and
+// the kernel it is built for.
+func loadCanivore(given string) ([]byte, string, error) {
+	path := given
+	if path == "" {
+		var err error
+		if path, err = fetch(defaultBuild.canivore, "the CANivore driver"); err != nil {
+			return nil, "", err
+		}
+	}
+	ipk, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return canivoreDriver(ipk)
+}
+
+// chooseDisk finds the SD card to write: the one given, or the one the person picks.
+func chooseDisk(given string, asked bool) (sdCard, error) {
+	if given != "" && runtime.GOOS != "windows" {
+		return sdCard{id: given, model: given, size: 1 << 62}, nil
+	}
+	for {
+		disks, err := listDisks()
+		if err != nil {
+			return sdCard{}, err
+		}
+		if given != "" {
+			for _, d := range disks {
+				if d.id == given {
+					return d, nil
+				}
+			}
+			return sdCard{}, fmt.Errorf("disk %s is not an SD card or USB drive this program will write", given)
+		}
+		switch {
+		case len(disks) == 0 && !asked:
+			return sdCard{}, errors.New("no SD card is in this computer")
+		case len(disks) == 0:
+			if answer := ask("No SD card found. Put it in, then press Enter (or q to stop) "); answer == "q" {
+				return sdCard{}, errors.New("no SD card was given")
+			}
+			continue
+		case !asked:
+			return sdCard{}, errors.New("give the card to write with -disk (one of: " + diskList(disks) + ")")
+		}
+		fmt.Println()
+		fmt.Println("SD cards and USB drives in this computer:")
+		for i, d := range disks {
+			fmt.Printf("  %d. %s\n", i+1, d)
+		}
+		choice := 0
+		if len(disks) == 1 {
+			choice = 1
+		} else if choice, err = strconv.Atoi(ask("Which one is the Pi's card (its number)? ")); err != nil ||
+			choice < 1 || choice > len(disks) {
+			return sdCard{}, errors.New("that is not one of the numbers")
+		}
+		d := disks[choice-1]
+		if d.size < 4e9 {
+			return sdCard{}, fmt.Errorf("%s is too small: the card needs 4 GB or more (16 GB is good)", d)
+		}
+		answer := strings.ToLower(ask(fmt.Sprintf("Everything on %s is erased. Write it (y or n)? ", d)))
+		if answer != "y" && answer != "yes" {
+			return sdCard{}, errors.New("nothing was written")
+		}
+		return d, nil
+	}
+}
+
+func diskList(disks []sdCard) string {
+	var names []string
+	for _, d := range disks {
+		names = append(names, d.id+" = "+d.String())
+	}
+	return strings.Join(names, "; ")
 }
 
 func ask(question string) string {
@@ -192,30 +365,39 @@ func ask(question string) string {
 	return strings.Trim(strings.TrimSpace(answer), `"'`)
 }
 
-// askSource finds a card that is plugged in, or asks for the image.
+// askSource asks what to start from: nothing (download the image), an image file, or a card already written.
 func askSource() (image string, card string, err error) {
-	cards := findCards()
-	for _, found := range cards {
-		answer := strings.ToLower(ask(fmt.Sprintf("A Raspberry Pi card is at %s. Set that one up (y or n)? ", found)))
-		if answer == "" || answer == "y" || answer == "yes" {
-			return "", found, nil
+	for _, found := range findCards() {
+		fmt.Printf("A Raspberry Pi card is at %s.\n", found)
+	}
+	fmt.Println("What should it do?")
+	fmt.Println("  1. Everything: download " + defaultBuild.name + ", write it to the SD card and set it up")
+	fmt.Println("  2. The same with a SystemCore image file I have")
+	fmt.Println("  3. Only set up a card that the image is already written to")
+	switch ask("1, 2 or 3 (Enter for 1)? ") {
+	case "", "1":
+		return "", "", nil
+	case "2":
+		fmt.Println("Give the image file: type its path, or drag the file onto this window, then Enter.")
+		answer := ask("> ")
+		if _, err := os.Stat(answer); err != nil {
+			return "", "", err
 		}
-	}
-	fmt.Println("Give the SystemCore image file: type its path, or drag the file onto this window, then Enter.")
-	fmt.Println("(Or the drive of a card that the image was written to, such as E:)")
-	answer := ask("> ")
-	if answer == "" {
-		return "", "", errors.New("nothing was given")
-	}
-	if len(answer) == 2 && answer[1] == ':' {
+		return answer, "", nil
+	case "3":
+		for _, found := range findCards() {
+			answer := strings.ToLower(ask(fmt.Sprintf("Set up the card at %s (y or n)? ", found)))
+			if answer == "" || answer == "y" || answer == "yes" {
+				return "", found, nil
+			}
+		}
+		answer := ask("The card's boot drive, such as E: ")
+		if answer == "" {
+			return "", "", errors.New("nothing was given")
+		}
 		return "", answer, nil
 	}
-	if info, statErr := os.Stat(answer); statErr != nil {
-		return "", "", statErr
-	} else if info.IsDir() {
-		return "", answer, nil
-	}
-	return answer, "", nil
+	return "", "", errors.New("that is not 1, 2 or 3")
 }
 
 // findCards lists the mounted volumes that look like a Raspberry Pi's boot partition.

@@ -12,6 +12,8 @@ type answers struct {
 	hat        bool
 	oscillator int
 	voltage    string
+	// The kernel the CANivore driver on the card is built for, when there is one.
+	canivoreKernel string
 }
 
 // Where the files go on the boot partition. The names are short and lower-case so that they need no long file
@@ -24,6 +26,7 @@ const (
 	cardReadme   = cardFolder + "/readme.txt"
 	cardLog      = cardFolder + "/setup.log"
 	cardCheck    = cardFolder + "/check.txt"
+	cardCanivore = cardFolder + "/canivore.tgz"
 	cmdlineFile  = "cmdline.txt"
 	bootConfig   = "config.txt"
 	firstRunUnit = "systemd.unit=kernel-command-line.target"
@@ -79,17 +82,20 @@ func (a answers) text() string {
 		"# Is the CAN HAT fitted (yes or no), and the crystal beside its chips in hertz.\n"+
 		"HAT=%s\nHAT_OSCILLATOR=%d\n"+
 		"# Where the battery voltage comes from: auto, can, nt, fixed or off.\n"+
-		"VOLTAGE=%s\n", a.team, hat, a.oscillator, a.voltage)
+		"VOLTAGE=%s\n"+
+		"# The kernel the CANivore driver in canivore.tgz is built for: it is installed only on that kernel.\n"+
+		"CANIVORE_KERNEL=%s\n", a.team, hat, a.oscillator, a.voltage, a.canivoreKernel)
 }
 
 const readmeText = `Galaxia mock SystemCore
 
 This folder makes the Raspberry Pi set itself up the first time it starts from this card.
 
-  setup.txt   the team number and the CAN HAT's crystal: change them before the first start if needed
-  setup.log   appears after the first start: what the setup did
-  check.txt   appears about a minute after the second start: the kit's check of CAN, address and voltage,
-              then the interfaces, kernel messages and logs behind it
+  setup.txt     the team number and the CAN HAT's crystal: change them before the first start if needed
+  canivore.tgz  CTRE's CANivore driver, when it was added: installed at the first start
+  setup.log     appears after the first start: what the setup did
+  check.txt     appears about a minute after the second start: the kit's check of CAN, address and voltage,
+                then the interfaces, kernel messages and logs behind it
 
 Put the card in the Pi and power it. It restarts by itself once (about a minute), then it is ready.
 Then deploy the robot code to it: Phoenix Tuner X lists CAN devices only while a robot program runs on the card.
@@ -98,7 +104,8 @@ If setup.log never appears, see "If the Pi starts as if nothing was done" in the
 
 // prepare puts the kit and its first-start script on a boot partition and makes the Pi run it. It returns
 // remarks for the person doing it.
-func prepare(v volume, a answers, kit []byte, script []byte) ([]string, error) {
+// canivore is CTRE's CANivore driver as canivoreDriver returns it, or nil for none.
+func prepare(v volume, a answers, kit []byte, script []byte, canivore []byte) ([]string, error) {
 	var remarks []string
 	raw, err := v.ReadFile(cmdlineFile)
 	if err != nil {
@@ -126,6 +133,12 @@ func prepare(v volume, a answers, kit []byte, script []byte) ([]string, error) {
 		{cardScript, script},
 		{cardAnswers, []byte(a.text())},
 		{cardReadme, []byte(readmeText)},
+	}
+	if canivore != nil {
+		files = append(files, struct {
+			name    string
+			content []byte
+		}{cardCanivore, canivore})
 	}
 	for _, file := range files {
 		if err := v.WriteFile(file.name, file.content); err != nil {

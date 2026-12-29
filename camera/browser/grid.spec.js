@@ -219,8 +219,9 @@ test("a recording that is not there says so", async ({ page }) => {
 });
 
 test("the films show the seconds before the recording's 0 too", async ({ page }) => {
+  await change(page, one => { for (const camera of one.cameras) camera.starts_at -= 3; });  // As older programs made them.
   await page.goto(address("&at=0.5"));
-  const first = Math.min(...recording.cameras.map(({ starts_at }) => starts_at));
+  const first = Math.min(...recording.cameras.map(({ starts_at }) => starts_at)) - 3;
   expect(first).toBeLessThan(-1);
   await page.locator("#earlier").click();
   expect(await page.evaluate(() => grid.at)).toBeCloseTo(first, 2);
@@ -248,9 +249,10 @@ test("in a low window the pictures have at least half, and what is rarer is behi
 });
 
 test("with the bar of the viewer's pages there is one way to the live cameras", async ({ page }) => {
+  await page.route("**/static/viewer_bar.js", route => route.fulfill({ contentType: "text/javascript", body: "" }));
   await page.goto(address());
   await expect(page.locator("#to-live")).toBeVisible();
-  await page.route("**/static/viewer_bar.js", route => route.fulfill({ contentType: "text/javascript", body: 'customElements.define("viewer-bar", class extends HTMLElement {});' }));
+  await page.unroute("**/static/viewer_bar.js");
   await page.reload();
   await expect(page.locator("#title")).toContainText("Recorded");
   await expect(page.locator("#to-live")).toBeHidden();

@@ -1,7 +1,6 @@
 // Driver practice; see practice_panel.html. Galaxia keeps what is practised and the clock, this page shows them and
 // sends what is pressed, so any number of pages and phones can be open at the same time.
 
-const PRACTICE_API = "/api/v1/practice";
 const PRACTICE_RUNS = 50;
 // How often a Stop is sent again until Galaxia has it, and how long it is tried.
 const PRACTICE_STOP_AGAIN_MS = 500;
@@ -15,9 +14,12 @@ const practiceMay = {
   stop: practicePanel.dataset.mayStop === "true",
   mark: practicePanel.dataset.mayMark === "true",
 };
+// Drawn large for a screen in the hall, where no driver's name belongs.
+const practiceFar = practicePanel.dataset.far === "true";
 
 let practice = null;
 let practiceReceivedAt = 0;
+let practiceNews = 0; // Counts what has come by itself.
 let practiceLimit = PRACTICE_RUNS;
 let practiceRuns = [];
 // The run that is being corrected in the list, which then is not drawn again under the person's hands.
@@ -30,40 +32,17 @@ let practiceRecordingsTimer = null;
 
 const practiceRunning = () => practice !== null && ["countdown", "running"].includes(practice.state);
 
-const practiceTime = function (seconds) {
-  const whole = Math.max(0, Math.round(seconds));
-  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
-};
-
-// Sends a request, and gives the answer or throws an Error with the reason in words.
-const practiceSend = async function (method, path, body) {
-  const headers = body === undefined ? {} : {"Content-Type": "application/json"};
-  let response;
-  try {
-    response = await fetch(PRACTICE_API + path, {
-      method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch (error) {
-    throw new Error("Galaxia did not answer. Nothing was changed as far as this page knows.");
-  }
-  const answer = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(answer && answer.error ? answer.error : "Galaxia refused this (" + response.status + ").");
-    error.refused = true;
-    throw error;
-  }
-  return answer;
-};
-
 const practiceSay = function (text) {
-  $("#practiceMessage").text(text ? text.charAt(0).toUpperCase() + text.slice(1) : "");
+  $("#practiceMessage").text(practiceSentence(text));
 };
 
 // Sends a press, and shows how practice stands after it, or why it did not work.
 const practicePress = function (method, path) {
   practiceSay("");
-  return practiceSend(method, path).then(practiceShow).catch(error => practiceSay(error.message));
+  const news = practiceNews;
+  // Whatever came by itself since the press is newer than the answer to it.
+  return practiceSend(method, path).then(answer => news === practiceNews && practiceShow(answer))
+    .catch(error => practiceSay(error.message));
 };
 
 // Keeps sending Stop until the run has ended, since the connection may be gone at the moment of the press. It is for
@@ -148,9 +127,7 @@ const practiceDrawClock = function () {
   if (practice === null) {
     return;
   }
-  const passed = practice.state === "running" ? (performance.now() - practiceReceivedAt) / 1000 : 0;
-  const left = practice.state === "over" ? 0 : Math.ceil(Math.max(0, practice.remainingSec - passed) - 0.05);
-  $("#practiceClock").text(practiceTime(left));
+  $("#practiceClock").text(practiceClockText(practice, (performance.now() - practiceReceivedAt) / 1000));
 };
 
 const practiceDetail = function () {
@@ -162,12 +139,12 @@ const practiceDetail = function () {
       return practice.onField + " comes first. Its result has to be committed or discarded on Match play.";
     case "over": {
       const run = practice.lastRun;
-      return run === null ? "" : (run.driver ? run.driver + ", " : "") + run.partName + ", " +
+      return run === null ? "" : (run.driver && !practiceFar ? run.driver + ", " : "") + run.partName + ", " +
         practiceTime(run.seconds) + (run.stopped ? ", ended early" : "");
     }
     default:
-      return [practice.driver, practice.state === "running" && practice.phase ? practice.phase :
-        practicePartName(practice.part)].filter(text => text).join(", ");
+      return [practiceFar ? "" : practice.driver, practice.state === "running" && practice.phase && !practice.drill ?
+        practice.phase : practicePartName(practice.part)].filter(text => text).join(", ");
   }
 };
 
@@ -180,6 +157,7 @@ const practiceDraw = function () {
   $("#practiceState").text(practice.state === "running" && clock ? "The clock is running" : practiceStates[practice.state]);
   $("#practiceDetail").text(practiceDetail());
   practiceDrawClock();
+  practiceDrawDrill();
 
   const robots = $("#practiceRobots").empty();
   practice.robots.forEach(function (robot) {
@@ -206,6 +184,29 @@ const practiceDraw = function () {
   practiceDrawSetup();
 };
 
+// How the drill goes, and after it what it came to.
+const practiceDrawDrill = function () {
+  const drill = practice.drill, running = practice.state === "running";
+  $("#practiceDrill").toggleClass("d-none", !drill || !(running || drill.problem));
+  $("#practiceMarkText").text(!drill ? "Mark this moment" : drill.kind === "targets" ? "The robot is there" : "Count a cycle");
+  $("#practiceMark").toggleClass("practice-count", drill !== null).find("i")
+    .attr("class", "bi " + (drill ? "bi-plus-lg" : "bi-bookmark-plus"));
+  const run = practice.lastRun;
+  const over = practice.state === "over" && run !== null && Boolean(run.standing);
+  $("#practiceResult").toggleClass("d-none", !over).toggleClass("practice-best", over && run.standing.best)
+    .text(over ? run.standing.words : "");
+  if (!drill) {
+    return;
+  }
+  $("#practiceDrillProblem").text(drill.problem);
+  $("#practiceCounts").toggleClass("d-none", !running).empty().append(
+    $("<b class='num'></b>").text(drill.count), drill.goal > 0 ? " of " + drill.goal : drill.count === 1 ? " cycle" : " cycles",
+    drill.last > 0 ? $("<span class='text-secondary'></span>").text("last one " + drill.last.toFixed(1) + " s") : "");
+  // Between two targets nothing is lit, and the words say so: an empty place looks like a fault.
+  $("#practiceTarget").toggleClass("d-none", !running || drill.kind !== "targets")
+    .toggleClass("practice-lit", drill.target !== null).text(drill.target ? drill.target.name : "Wait for it");
+};
+
 // The setup as Galaxia has it, except in the field that somebody types in at this moment.
 const practiceDrawSetup = function () {
   const set = (id, value) => document.activeElement === document.getElementById(id) || $("#" + id).val(value);
@@ -223,9 +224,10 @@ const practiceDrawSetup = function () {
   options("practiceStation", practice.stations.map(station => [station, practiceStationName(station)]));
   set("practiceStation", main);
   set("practiceTeam", practice.teams[main] || "");
-  options("practicePart", practice.parts.map(part => [part.id, part.name +
-    (part.id === "free" ? "" : " (" + practiceTime(part.seconds) + ")")]));
+  practiceDrawParts();
   set("practicePart", practice.part);
+  const chosen = practice.parts.find(part => part.id === practice.part);
+  $("#practiceWords").text(chosen && chosen.drill ? chosen.drill.words : "");
   $("#practiceFree").toggleClass("d-none", practice.part !== "free");
   options("practiceMinutes", Array.from({length: practice.maxFreeMinutes}, (_, index) =>
     [String(index + 1), index === 0 ? "1 minute" : index + 1 + " minutes"]));
@@ -248,6 +250,23 @@ const practiceDrawSetup = function () {
   }
 };
 
+const practiceDrawParts = function () {
+  const select = document.getElementById("practicePart");
+  const key = JSON.stringify(practice.parts.map(part => [part.id, part.name, part.seconds]));
+  if (select.dataset.key === key) {
+    return;
+  }
+  select.dataset.key = key;
+  const group = (label, parts) => $("<optgroup></optgroup>").attr("label", label).append(parts.map(part =>
+    $("<option></option>").val(part.id).text(part.name + (part.id === "free" || part.drill && part.drill.goal === "time" ? "" :
+      " (" + practiceTime(part.seconds) + ")"))));
+  const drills = practice.parts.filter(part => part.drill);
+  $(select).empty().append(group("Match", practice.parts.filter(part => !part.drill)));
+  if (drills.length > 0) {
+    $(select).append(group("Drills", drills));
+  }
+};
+
 const practiceStationName = function (station) {
   const alliance = GameView.allianceAt(station.charAt(0) === "R" ? 0 : 1);
   return alliance ? alliance.name + " " + station.slice(1) : station;
@@ -256,7 +275,7 @@ const practiceStationName = function (station) {
 const practiceSaveSetup = function (setup) {
   $("#practiceSetupMessage").removeClass("text-danger").text("");
   practiceSend("POST", "/setup", setup).then(practiceShow).catch(function (error) {
-    $("#practiceSetupMessage").addClass("text-danger").text(error.message.charAt(0).toUpperCase() + error.message.slice(1));
+    $("#practiceSetupMessage").addClass("text-danger").text(practiceSentence(error.message));
   });
 };
 
@@ -279,7 +298,9 @@ const practiceTypedTeams = function () {
 const practiceShow = function (message) {
   const last = practice === null || practice.lastRun === null ? "" : JSON.stringify(practice.lastRun);
   const first = practice === null;
+  const before = practice;
   practice = message;
+  PracticeSounds.follow(before, practice);
   practiceReceivedAt = performance.now();
   if (practiceStopping !== null && practice.runId !== practiceStopping.run) {
     practiceStopping = null;
@@ -375,6 +396,18 @@ const practiceRobotCell = function (cell, run) {
   return cell;
 };
 
+// What a drill came to, or the marks of any other run.
+const practiceResultCell = function (cell, run) {
+  if (!run.drill) {
+    return cell("Marks", run.marks.map(practiceTime).join(", "));
+  }
+  const element = cell("Result", run.result ? run.result.text : run.standing ? run.standing.words : "");
+  if (run.standing && run.standing.best) {
+    element.append(" ", $("<span class='badge practice-badge'></span>").text("Personal best"));
+  }
+  return element;
+};
+
 const practiceRow = function (run) {
   const cell = function (label, text) {
     const element = $("<td></td>").text(text || "–");
@@ -386,7 +419,7 @@ const practiceRow = function (run) {
     cell("Driver", run.driver),
     cell("Part", run.partName),
     cell("Ran", practiceTime(run.seconds) + (run.stopped ? " (ended early)" : "")),
-    cell("Marks", run.marks.map(practiceTime).join(", ")),
+    practiceResultCell(cell, run),
     cell("Score", practiceScore(run)),
     practiceRobotCell(cell("Robot", practiceRobotText(run)), run),
     cell("Note", run.note));
@@ -432,22 +465,12 @@ const practiceEdit = function (row, run) {
   driver.trigger("focus");
 };
 
-let practiceSoundPlaying = null;
-const practicePlaySound = function (sound) {
-  if (!$("#practiceSounds").prop("checked")) {
-    return;
-  }
-  if (practiceSoundPlaying !== null) {
-    practiceSoundPlaying.pause();
-  }
-  practiceSoundPlaying = new Audio("/static/audio/" + encodeURIComponent(sound) + ".wav");
-  practiceSoundPlaying.play().catch(() => $("#practiceSounds").prop("checked", false));
-};
-
 $(function () {
   $("#practiceGo").on("click", () => practice !== null && practiceButton().action && practiceButton().action());
   $("#practiceMark").on("click", () => practicePress("POST", "/mark"));
   $("#practiceUnmark").on("click", () => practicePress("DELETE", "/mark"));
+  $("#practiceFull").on("click", () => document.fullscreenElement ? document.exitFullscreen() :
+    document.documentElement.requestFullscreen().catch(() => practiceSay("This browser has no full screen.")));
   $("#practiceSetup").on("submit", function (event) {
     event.preventDefault();
     document.activeElement.blur();
@@ -469,6 +492,9 @@ $(function () {
   });
   try {
     $("#practiceSounds").prop("checked", localStorage.getItem("practiceSounds") === "true").on("change", function () {
+      if (this.checked) {
+        PracticeSounds.count(); // Heard at once: whether it works, and how loud.
+      }
       localStorage.setItem("practiceSounds", this.checked);
     });
   } catch (error) {
@@ -480,8 +506,11 @@ $(function () {
   });
   new CheesyWebsocket("/practice/websocket", {
     game: event => handleGame(event.data),
-    playSound: event => practicePlaySound(event.data),
-    practice: event => practiceShow(event.data),
+    playSound: event => PracticeSounds.match(event.data),
+    practice: function (event) {
+      practiceNews++;
+      practiceShow(event.data);
+    },
   });
   setInterval(practiceDrawClock, 200);
 });

@@ -74,6 +74,10 @@ func makeField(t *testing.T) *model.Database {
 		Cells: map[string]map[string]model.LightingLook{"idle": {"strip": {P: "solid", C: []string{"#00ff00"}}}}}))
 
 	require.Nil(t, db.SaveBenchSet(&model.BenchSet{ProfileId: gym.Id, RobotLink: true, RobotOutputs: []string{"goal/lamp"}}))
+	require.Nil(t, db.SaveDrill(&model.Drill{
+		DrillId: "lap", Name: "Lap", Kind: model.DrillCycles, Seconds: 60, Version: 3,
+		Counter: model.DrillInput{Device: "goal", Channel: "count"},
+	}))
 
 	settings, err := db.GetEventSettings()
 	require.Nil(t, err)
@@ -158,6 +162,9 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Equal(t, "paused: true\n", automations.Yaml)
 	bench, _ := db.GetBenchSet(gym.Id)
 	assert.Equal(t, []string{"goal/lamp"}, bench.RobotOutputs)
+	drills, _ := db.GetDrills()
+	require.Len(t, drills, 1)
+	assert.Equal(t, []any{"lap", 3, "goal"}, []any{drills[0].DrillId, drills[0].Version, drills[0].Counter.Device})
 	fixtures, _ := db.GetLightingFixtures(gym.Id)
 	require.Len(t, fixtures, 1)
 	assert.Equal(t, 0.5, fixtures[0].Brightness)

@@ -47,6 +47,7 @@ type Database struct {
 	benchSetTable        *table[BenchSet]
 	bindingSetTable      *table[BindingSet]
 	deviceTable          *table[Device]
+	drillTable           *table[Drill]
 	eventSettingsTable   *table[EventSettings]
 	fieldInfoTable       *table[FieldInfo]
 	fieldProfileTable    *table[FieldProfile]
@@ -113,6 +114,9 @@ func OpenDatabase(filename string) (*Database, error) {
 		return nil, err
 	}
 	if database.deviceTable, err = newTable[Device](&database); err != nil {
+		return nil, err
+	}
+	if database.drillTable, err = newTable[Drill](&database); err != nil {
 		return nil, err
 	}
 	if database.eventSettingsTable, err = newTable[EventSettings](&database); err != nil {

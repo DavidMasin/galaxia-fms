@@ -13,6 +13,7 @@ package field
 import (
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/drills"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/scoring"
@@ -28,7 +29,7 @@ import (
 
 const (
 	// The parts every game can have; besides them, each phase in which drivers drive or robots are autonomous is
-	// "phase:" and its id.
+	// "phase:" and its id, and each drill is "drill:" and its id (see practice_drill.go).
 	PracticeWholeMatch = "match"
 	PracticeAutonomous = "auto"
 	PracticeDriving    = "driving"
@@ -56,6 +57,10 @@ type practiceRun struct {
 	match *model.Match // The test match that is the run; another match on the field ends the practice.
 	part  string
 	free  int // Minutes of free driving.
+	// length is how many seconds the clock runs where the game does not say it: free driving and drills. Otherwise 0.
+	length  float64
+	drill   *model.Drill // The drill that is loaded, if it is one.
+	playing *drillRun    // The drill while it is driven.
 	// The record of the run that is on or was the last, and nil before one has started.
 	record    *model.PracticeRun
 	overAt    time.Time
@@ -72,7 +77,9 @@ type PracticePart struct {
 	Name    string  `json:"name"`
 	Seconds float64 `json:"seconds"`
 	// Robots is what the robots do first: auto or teleop.
-	Robots      string `json:"robots"`
+	Robots string `json:"robots"`
+	// Drill says what a drill asks; nil for a part of the match.
+	Drill       *PracticePartDrill `json:"drill,omitempty"`
 	first, last int
 }
 
@@ -105,6 +112,8 @@ type PracticeMessage struct {
 	RunSec         float64             `json:"runSec"`
 	ElapsedSec     float64             `json:"elapsedSec"`
 	StartedAt      *time.Time          `json:"startedAt"`
+	StartsInSec    float64             `json:"startsInSec"` // During the countdown.
+	Drill          *PracticeDrillState `json:"drill"`
 	Marks          []float64           `json:"marks"`
 	Score          map[string]float64  `json:"score"`
 	Drivers        []string            `json:"drivers"`
@@ -123,6 +132,7 @@ type PracticeRobotLink struct {
 // practiceLook is what the practice message was made of when it was last sent.
 type practiceLook struct {
 	message *PracticeMessage
+	at      time.Time // When it was sent; zero once it has been sent again.
 	drivers []string
 	lastRun *model.PracticeRun
 	read    bool // Whether drivers and lastRun have been read since a run was changed.
@@ -175,6 +185,9 @@ func (arena *Arena) PracticeParts(freeMinutes int) []PracticePart {
 			Id: PracticeFree, Name: "Free driving", Seconds: float64(freeMinutes * 60), Robots: gamedef.RobotsTeleop,
 			first: first, last: first,
 		})
+		for i := range arena.drills {
+			parts = append(parts, drillPart(&arena.drills[i], first))
+		}
 	}
 	return parts
 }
@@ -229,15 +242,15 @@ func (arena *Arena) phaseDuration(index int) float64 {
 	if index < 0 || index >= len(arena.Game.Match.Phases) {
 		return 0
 	}
-	if arena.practisesPart() && arena.practice.part == PracticeFree && index == arena.firstPhase() {
-		return float64(arena.practice.free * 60)
+	if arena.practisesPart() && arena.practice.length > 0 && index == arena.firstPhase() {
+		return arena.practice.length
 	}
 	return arena.Game.Match.Phases[index].Duration
 }
 
-// stretchClock gives the game's expressions and the devices the length that free driving really has.
+// stretchClock gives the game's expressions and the devices the length that free driving or a drill really has.
 func (arena *Arena) stretchClock(clock *scoring.Clock) {
-	if !arena.practisesPart() || arena.practice.part != PracticeFree {
+	if !arena.practisesPart() || arena.practice.length == 0 {
 		return
 	}
 	clock.PhaseDuration = arena.phaseDuration(arena.PhaseIndex)
@@ -390,6 +403,7 @@ func (arena *Arena) loadPractice() error {
 		last = arena.practice.record
 	}
 	arena.savePracticeScore()
+	arena.endDrill()
 	arena.practice = &practiceRun{
 		match: match, part: arena.EventSettings.PracticePart, free: arena.practiceFreeMinutes(), record: last,
 	}
@@ -397,7 +411,12 @@ func (arena *Arena) loadPractice() error {
 		arena.practice.part = PracticeWholeMatch
 	}
 	// A game that was changed may not have the part any more.
-	arena.practice.part = arena.loadedPart().Id
+	part := arena.loadedPart()
+	arena.practice.part = part.Id
+	arena.practice.drill = arena.drillOfPart(part.Id)
+	if part.Id == PracticeFree || arena.practice.drill != nil {
+		arena.practice.length = part.Seconds
+	}
 	if err := arena.LoadMatch(match); err != nil {
 		return err
 	}
@@ -411,6 +430,7 @@ func (arena *Arena) leavePractice(next *model.Match) {
 		return
 	}
 	arena.savePracticeScore()
+	arena.endDrill()
 	arena.practice = nil
 }
 
@@ -472,6 +492,7 @@ func (arena *Arena) openPracticeRun() {
 		GameId: arena.Game.ID, Part: part.Id, PartName: part.Name, PlannedSeconds: part.Seconds, Running: true,
 		RobotsHeld: !arena.EventSettings.DriverStationsInControl, Score: map[string]float64{}, Marks: []float64{},
 	}
+	arena.startDrill()
 	if err := arena.Database.CreatePracticeRun(practice.record); err != nil {
 		log.Printf("Failed to store the practice run: %v", err)
 	}
@@ -481,10 +502,17 @@ func (arena *Arena) openPracticeRun() {
 }
 
 func practiceEvent(run *model.PracticeRun) map[string]any {
-	return map[string]any{
+	event := map[string]any{
 		"run": run.Id, "startedAt": run.StartedAt, "driver": run.Driver, "teams": maps.Clone(run.Teams), "part": run.Part,
 		"partName": run.PartName, "seconds": run.Seconds, "stopped": run.Stopped,
 	}
+	if run.Drill != nil {
+		event["drill"] = run.Drill.Id
+		if result := drills.Result(run); result != nil {
+			event["result"], event["resultText"] = result.Value, result.Text
+		}
+	}
+	return event
 }
 
 // recordPracticeRun closes the record of a run that has just ended.
@@ -503,6 +531,7 @@ func (arena *Arena) recordPracticeRun(aborted bool) {
 	}
 	run.LinkLostSec = roundTenth(practice.linkLost.Seconds())
 	run.Score = arena.practiceScore()
+	arena.closeDrillRecord(run, aborted)
 	arena.storePracticeRun(run)
 	arena.Bus.Publish("practice.ended", practiceEvent(run))
 }
@@ -522,6 +551,12 @@ func (arena *Arena) savePracticeScore() {
 
 func (arena *Arena) storePracticeRun(run *model.PracticeRun) {
 	arena.practiceSent.read = false
+	arena.storePracticeMarks(run)
+}
+
+// storePracticeMarks stores a run that goes on. It changes neither the drivers nor the last run, which are therefore not
+// read again: with thousands of runs that takes too long for the middle of one.
+func (arena *Arena) storePracticeMarks(run *model.PracticeRun) {
 	if run.Id == 0 {
 		return
 	}
@@ -550,12 +585,15 @@ func (arena *Arena) MarkPractice() error {
 	if err != nil {
 		return err
 	}
+	if arena.practice.playing != nil {
+		return arena.pressDrill()
+	}
 	if len(run.Marks) >= maxPracticeMarks {
 		return errors.New("this run has all the marks it can hold")
 	}
 	elapsed := arena.MatchTimeSec() - arena.phaseStartSec(arena.firstPhase())
 	run.Marks = append(slices.Clone(run.Marks), roundTenth(elapsed))
-	arena.storePracticeRun(run)
+	arena.storePracticeMarks(run)
 	return nil
 }
 
@@ -565,11 +603,14 @@ func (arena *Arena) UnmarkPractice() error {
 	if err != nil {
 		return err
 	}
+	if arena.practice.playing != nil {
+		return arena.takeBackDrill()
+	}
 	if len(run.Marks) == 0 {
 		return errors.New("this run has no mark")
 	}
 	run.Marks = slices.Clone(run.Marks[:len(run.Marks)-1])
-	arena.storePracticeRun(run)
+	arena.storePracticeMarks(run)
 	return nil
 }
 
@@ -597,7 +638,16 @@ func (arena *Arena) ChangePracticeRun(id int, driver, note *string) (*model.Prac
 		run.Note = shortText(*note, MaxPracticeNoteLength)
 	}
 	arena.practiceSent.read = false
-	return run, arena.Database.UpdatePracticeRun(run)
+	if err = arena.Database.UpdatePracticeRun(run); err != nil {
+		return nil, err
+	}
+	runs, err := arena.PracticeRuns(0, 0)
+	for i := range runs {
+		if runs[i].Id == id {
+			return &runs[i], nil
+		}
+	}
+	return run, err
 }
 
 // DeletePracticeRun forgets a run, unless it is going on.
@@ -638,6 +688,7 @@ func (arena *Arena) updatePractice(now time.Time) {
 	if arena.PracticeLoaded() {
 		switch arena.MatchState {
 		case InMatch:
+			arena.playDrill(now)
 			arena.watchPracticeRobots(now)
 		case PostMatch:
 			// Never while somebody is still entering the score, nor while a stop is pressed. This loads the next run,
@@ -659,9 +710,14 @@ func (arena *Arena) updatePractice(now time.Time) {
 	arena.practiceLooked = now
 	message := arena.practiceMessage()
 	timeless := *message
-	timeless.RemainingSec, timeless.RunSec, timeless.ElapsedSec = 0, 0, 0
+	timeless.RemainingSec, timeless.RunSec, timeless.ElapsedSec, timeless.StartsInSec = 0, 0, 0, 0
 	if arena.practiceSent.message == nil || !reflect.DeepEqual(*arena.practiceSent.message, timeless) {
-		arena.practiceSent.message = &timeless
+		arena.practiceSent.message, arena.practiceSent.at = &timeless, now
+		arena.PracticeNotifier.NotifyWithMessage(message)
+	} else if at := arena.practiceSent.at; !at.IsZero() && now.Sub(at) >= time.Second {
+		// Once more: the answer to a press can reach a page after the news of what the press led to, such as the end of
+		// a drill, and the page would then show the older of the two.
+		arena.practiceSent.at = time.Time{}
 		arena.PracticeNotifier.NotifyWithMessage(message)
 	}
 }
@@ -748,6 +804,7 @@ func (arena *Arena) practiceMessage() *PracticeMessage {
 	message.Part = part.Id
 	message.RemainingSec, message.RunSec = part.Seconds, part.Seconds
 	message.Drivers, message.LastRun = arena.practiceHistory()
+	message.Drill = arena.drillState(part.Id)
 	message.State = "busy"
 	if !loaded {
 		if arena.MatchState == PreMatch && arena.CurrentMatch.Type == model.Test {
@@ -781,6 +838,7 @@ func (arena *Arena) practiceMessage() *PracticeMessage {
 	case Countdown:
 		message.State = "countdown"
 		message.StartedAt = utcTime(arena.countdown.goAt)
+		message.StartsInSec = math.Max(0, math.Round(time.Until(arena.countdown.goAt).Seconds()*1000)/1000)
 	case InMatch:
 		message.State = "running"
 		message.ElapsedSec = roundTenth(arena.MatchTimeSec() - first)
@@ -817,7 +875,7 @@ func (arena *Arena) practiceHistory() ([]string, *model.PracticeRun) {
 	if sent.read {
 		return sent.drivers, sent.lastRun
 	}
-	runs, err := arena.Database.GetPracticeRuns(0, 200)
+	runs, err := arena.PracticeRuns(0, 0)
 	if err != nil {
 		log.Printf("Failed to read the practice runs: %v", err)
 	}

@@ -3842,6 +3842,109 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills:
+    get:
+      summary: The drills, and the field's sensors and lamps that one can use
+      responses:
+        "200":
+          description: The drills
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drills, removed, sensors, lamps]
+                properties:
+                  drills: {type: array, items: {$ref: "#/components/schemas/Drill"}}
+                  removed:
+                    type: array
+                    description: Those that were taken off the list and can be brought back
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                  sensors: {type: array, items: {$ref: "#/components/schemas/DrillChannel"}}
+                  lamps: {type: array, items: {$ref: "#/components/schemas/DrillChannel"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Make a drill, or change one
+      description: >-
+        Needs the run_matches permission. Without an id it is a new one. When what the drill asks changes, its version goes
+        up and results count from there. A lamp that may be a moving part is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Drill"}
+      responses:
+        "200":
+          description: The drill as it was stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Drill"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: Take a drill off the list; its runs stay
+      description: Needs the run_matches permission.
+      responses:
+        "204": {description: It is off the list}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/drills/{id}/restore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Bring a drill back that was taken off the list
+      description: Needs the run_matches permission.
+      responses:
+        "204": {description: It is on the list}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/progress:
+    get:
+      summary: How a driver does over time
+      parameters:
+        - name: driver
+          in: query
+          schema: {type: string}
+          description: The driver, in any case of letters. Without it only the list of drivers has something in it
+      responses:
+        "200":
+          description: The progress
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PracticeProgress"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/practice/runs.csv:
+    get:
+      summary: The practice runs as a table for a spreadsheet, the latest first
+      parameters:
+        - {name: driver, in: query, schema: {type: string}, description: Only runs of this driver}
+        - {name: team, in: query, schema: {type: integer}, description: Only runs of this team}
+      responses:
+        "200":
+          description: The table, with a first line of column names
+          content:
+            text/csv:
+              schema: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -3954,10 +4057,20 @@ components:
             type: object
             required: [id, name, seconds, robots]
             properties:
-              id: {type: string, description: "match, auto, driving, free, or phase: and the id of a phase"}
+              id: {type: string, description: "match, auto, driving, free, phase: and the id of a phase, or drill: and one of a drill"}
               name: {type: string}
-              seconds: {type: number}
+              seconds: {type: number, description: "At most: a drill with a goal ends when it is reached"}
               robots: {type: string, description: The robot mode it starts with}
+              drill:
+                type: object
+                description: Only of a drill
+                required: [kind, goal, presses, counts, words]
+                properties:
+                  kind: {type: string, enum: [cycles, fastest, targets, endurance]}
+                  goal: {type: string, enum: [count, time], description: "What the result is: a count, or a time, of which less is better"}
+                  presses: {type: integer, description: "How many cycles or targets end it, or 0"}
+                  counts: {type: string, enum: [press, sensor]}
+                  words: {type: string}
         waitingFor: {type: array, items: {type: string}, description: Why the run cannot start}
         runId: {type: integer, description: The run that is going on, or 0}
         phase: {type: string, description: The name of the phase that is on}
@@ -3965,6 +4078,25 @@ components:
         runSec: {type: number, description: Left of the run}
         elapsedSec: {type: number}
         startedAt: {type: [string, "null"], format: date-time}
+        startsInSec: {type: number, description: Until the start during the countdown}
+        drill:
+          type: [object, "null"]
+          description: How the chosen drill goes, null for a part of the match. In a drill a mark is a cycle or a target
+          required: [kind, count, goal, target, last, problem]
+          properties:
+            kind: {type: string}
+            count: {type: integer}
+            goal: {type: integer, description: 0 when only the clock ends it}
+            target:
+              type: [object, "null"]
+              description: Where to drive to now
+              required: [name, number, since]
+              properties:
+                name: {type: string}
+                number: {type: integer, description: "Its place in the drill, from 1"}
+                since: {type: number, description: Seconds since the start of the run}
+            last: {type: number, description: Seconds that the last cycle or target took}
+            problem: {type: string, description: "What does not work, such as a sensor that is not connected"}
         marks: {type: array, items: {type: number}, description: Seconds since the start of the run}
         score: {type: object, additionalProperties: {type: number}, description: By alliance}
         drivers: {type: array, items: {type: string}, description: Names of late runs}
@@ -4002,6 +4134,34 @@ components:
         minBattery: {type: number, description: "Lowest voltage seen, 0 without a reading"}
         linkLostSec: {type: number, description: How long a robot was not connected}
         marks: {type: array, items: {type: number}, description: Seconds since the start}
+        drill:
+          type: object
+          description: The drill it was, as it stood then
+          required: [id, version, kind, name, goal, finished, targets]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            kind: {type: string}
+            name: {type: string}
+            goal: {type: integer}
+            finished: {type: boolean, description: "Played to its end, so that it has a result"}
+            targets:
+              type: array
+              items:
+                type: object
+                required: [name, lit, seconds]
+                properties:
+                  name: {type: string}
+                  lit: {type: number, description: Seconds since the start}
+                  seconds: {type: number, description: From then until the robot was there}
+        result: {$ref: "#/components/schemas/PracticeResult"}
+        best: {$ref: "#/components/schemas/PracticeResult", description: "The driver's best before this run"}
+        standing:
+          type: object
+          required: [best, words]
+          properties:
+            best: {type: boolean, description: A personal best}
+            words: {type: string, description: What to say at the end of the run}
     Role:
       type: string
       enum: [admin, operator, technician, scorer, referee, team, read-only]
@@ -5124,3 +5284,108 @@ components:
               topic: {type: string}
               kind: {type: string, enum: [above, below, "on", "off"]}
               value: {type: number}
+    Drill:
+      type: object
+      required: [name, kind, seconds]
+      properties:
+        record: {type: integer, readOnly: true}
+        id: {type: string, description: "It stays the same when the name changes; empty for a new drill"}
+        name: {type: string, maxLength: 40}
+        kind:
+          type: string
+          enum: [cycles, fastest, targets, endurance]
+          description: >-
+            cycles and endurance: as many as fit in the time; fastest: goal cycles, as fast as possible; targets: to goal
+            targets, each called at random after the one before
+        seconds: {type: integer, description: "How long it lasts, or after how long one with a goal is given up"}
+        goal: {type: integer, description: 0 for the kinds that end by the clock}
+        counter: {$ref: "#/components/schemas/DrillInput"}
+        quietSec: {type: number, description: How long the sensor counts nothing after a cycle}
+        targets:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: {type: string, maxLength: 20}
+              sensor: {$ref: "#/components/schemas/DrillInput"}
+              lamp:
+                type: object
+                description: An output that is lit with the target; an empty device for none
+                properties:
+                  device: {type: string}
+                  channel: {type: string}
+        version: {type: integer, readOnly: true, description: Results are compared only within one version}
+        part: {type: string, readOnly: true, description: What to give /practice/setup}
+        words: {type: string, readOnly: true}
+    DrillInput:
+      type: object
+      description: A sensor of a field device; an empty device when a person presses
+      properties:
+        device: {type: string}
+        channel: {type: string}
+        "off": {type: boolean, description: "It counts when the sensor turns off, not on"}
+    DrillChannel:
+      type: object
+      required: [device, channel, name, type, online, problem]
+      properties:
+        device: {type: string}
+        channel: {type: string}
+        name: {type: string}
+        type: {type: string}
+        online: {type: boolean}
+        problem: {type: string, description: "Why it cannot be chosen now, or empty"}
+    PracticeResult:
+      type: object
+      required: [value, text]
+      properties:
+        value: {type: number}
+        unit: {type: string, enum: [cycles, seconds]}
+        better: {type: string, enum: [more, less]}
+        text: {type: string, description: "In words, such as 14 cycles"}
+        runId: {type: integer, description: The run it is from}
+    PracticeProgress:
+      type: object
+      required: [drivers, driver, runs, seconds, days, exercises]
+      properties:
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [name, runs, last]
+            properties:
+              name: {type: string}
+              runs: {type: integer}
+              last: {type: string, format: date-time}
+        driver: {type: string}
+        runs: {type: integer}
+        seconds: {type: number}
+        days: {type: integer, description: On how many days they drove}
+        exercises:
+          type: array
+          items:
+            type: object
+            required: [id, name, unit, better, count, earlier, best, typical, recent, trend, points]
+            properties:
+              id: {type: string, description: As the part of a run}
+              name: {type: string}
+              unit: {type: string}
+              better: {type: string, enum: [more, less]}
+              count: {type: integer}
+              earlier: {type: integer, description: "Results from before the drill was changed, which are left out"}
+              best: {$ref: "#/components/schemas/PracticeResult"}
+              typical: {$ref: "#/components/schemas/PracticeResult", description: The one in the middle}
+              recent: {$ref: "#/components/schemas/PracticeResult", description: The one in the middle of the last few}
+              trend: {type: string, enum: ["", better, same, worse]}
+              points:
+                type: array
+                description: The oldest first
+                items:
+                  type: object
+                  required: [runId, at, value, text, best]
+                  properties:
+                    runId: {type: integer}
+                    at: {type: string, format: date-time}
+                    value: {type: number}
+                    text: {type: string}
+                    best: {type: boolean, description: The best until then}

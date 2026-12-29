@@ -154,6 +154,7 @@ type Arena struct {
 	practice                          *practiceRun // What driver practice has loaded; see practice.go.
 	practiceLooked                    time.Time    // When the practice message was last compared with what was sent.
 	practiceSent                      practiceLook
+	drills                            []model.Drill // What LoadSettings and the drills page read; see practice_drill.go.
 	preloadedTeams                    *[6]*model.Team
 	DriverStationUdpSocket            *net.UDPConn
 	Devices                           *device.Manager               // Field devices: registry, bindings, safety.
@@ -443,7 +444,7 @@ func (arena *Arena) LoadSettings() error {
 	// like a game that cannot be used, after everything else is set up.
 	storeErr := errors.Join(
 		arena.applyDeviceSettings(), arena.applyLightingDatabase(), arena.applyAutomationDatabase(),
-		arena.Bench.SetDatabase(arena.Database),
+		arena.Bench.SetDatabase(arena.Database), arena.readDrills(),
 	)
 
 	// Reconstruct the playoff tournament in memory.

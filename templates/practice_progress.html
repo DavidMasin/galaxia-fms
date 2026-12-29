@@ -1,0 +1,24 @@
+{{/*
+How each driver does over days and weeks. Drawn by static/js/practice_progress.js.
+*/}}
+{{define "title"}}Progress{{end}}
+{{define "body"}}
+<link href="/static/css/practice.css" rel="stylesheet">
+<div id="progress" class="practice-progress">
+  <a href="/practice">Practice</a>
+  <div class="practice-runs-head">
+    <h1 class="practice-title mb-0">Progress</h1>
+    <label class="visually-hidden" for="progressDriver">Driver</label>
+    <select class="form-select d-none" id="progressDriver"></select>
+    <a class="btn btn-secondary d-none" id="progressCsv"><i class="bi bi-download"></i> Table (CSV)</a>
+  </div>
+  <div id="progressMessage" class="text-secondary" role="status">Loading&hellip;</div>
+  <dl id="progressTotals" class="progress-tiles"></dl>
+  <div id="progressExercises" class="progress-exercises"></div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/practice_shared.js"></script>
+<script src="/static/js/practice_chart.js"></script>
+<script src="/static/js/practice_progress.js"></script>
+{{end}}

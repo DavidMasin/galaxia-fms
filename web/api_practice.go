@@ -90,6 +90,7 @@ var practiceApiRoutes = []appApiRoute{
 func (web *Web) addPracticeRoutes(mux *routeMux) {
 	web.addPermittedRoutes(mux, practiceApiRoutes)
 	mux.HandleFunc("GET /practice", web.practicePageHandler)
+	web.addDrillRoutes(mux)
 	mux.HandleFunc("GET /practice/websocket", web.practiceWebsocketHandler)
 }
 
@@ -105,12 +106,14 @@ func (web *Web) practicePageHandler(w http.ResponseWriter, r *http.Request) {
 type practicePage struct {
 	*model.EventSettings
 	MayRun, MayMark, MayStop bool
+	Far                      bool // Drawn large, for a screen that the driver sees from the field.
 }
 
 func (web *Web) practicePageData(r *http.Request) practicePage {
 	return practicePage{
 		web.arena.EventSettings, web.requestMay(r, model.PermRunMatches),
 		web.requestMay(r, model.PermRunMatches, model.PermScore), web.requestMay(r, model.PermRunMatches, model.PermStop),
+		r.URL.Path == "/practice/clock",
 	}
 }
 
@@ -207,7 +210,7 @@ func (web *Web) practiceRunsHandler(w http.ResponseWriter, r *http.Request) {
 	if numbers["limit"] == 0 || numbers["limit"] > mostPracticeRuns {
 		numbers["limit"] = mostPracticeRuns
 	}
-	runs, err := web.arena.Database.GetPracticeRuns(numbers["team"], numbers["limit"])
+	runs, err := web.arena.PracticeRuns(numbers["team"], numbers["limit"])
 	if err != nil {
 		writeJsonError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -13,6 +13,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `bus/` | The internal event bus |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
 | `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
+| `drills/`, `field/practice_drill.go`, `web/practice_drills.go` | The drills of driver practice, their results, and each driver's progress. A drill is one more part of a practice run |
 | `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |
 | `bench/` | The Programming page: devices for robot code without a match, stopwatches, the link to the robot's NetworkTables |
 | `model/` | Stored records (BoltDB) |

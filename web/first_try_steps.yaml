@@ -378,7 +378,7 @@ parts:
         no_go: true
         after: [station]
         open: /match_play
-        careful: Wheels in the air, nobody touches the robot, the driver at the space bar and the second person at the field computer. The same for stops B, C and D.
+        careful: Wheels in the air, nobody touches the robot, the driver at the space bar and the second person at the field computer. The match runs your autonomous, so choose one that does nothing. The same for stops B, C and D.
         do:
           - "On Match play press **Start match**. Touch nothing in the autonomous part."
           - In driver control turn the wheels **slowly** and keep holding the stick.
@@ -387,7 +387,7 @@ parts:
         see:
           - The wheels stop at once, with the stick still held.
         if_not:
-          - "A wheel still turns: let go of the stick, press the space bar, press Enter. Still? Wait until the match is over, then switch the robot off from the side. **No driving today.**"
+          - "A wheel still turns: let go of the stick, press the space bar, press Enter, and the second person presses **Abort match**. Still? Wait until the match is over, then switch the robot off from the side. **No driving today.**"
           - "It stopped, but you could count \"one\": that is **did not work**. Write it down."
       - id: stop-abort
         title: "Stop B: Abort match"

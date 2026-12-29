@@ -135,7 +135,8 @@ $(function () {
     });
   });
   $("#tryAgain").on("click", function () {
-    if (confirm("Start over with no answers? Save the report first. The old answers stay in a file on the field computer.")) {
+    if (confirm("Start over with no answers? Save the report first. The old answers stay in a file on the field " +
+        "computer. A stop that did not work is put away with them: try it again before a robot drives.")) {
       Object.keys(timers).forEach(function (id) {
         clearTimeout(timers[id]);
         delete timers[id];

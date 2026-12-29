@@ -442,7 +442,8 @@ func (recorder *Recorder) nothingMore(id string) {
 	if recording == nil {
 		return
 	}
-	if recording.automatic() && len(recording.Cameras) == 0 && !recording.RobotLog && !recording.RobotData {
+	if recording.automatic() && len(recording.Cameras) == 0 && !recording.RobotLog && !recording.RobotData &&
+		recording.NoFilm == "" {
 		if err := recorder.removeFiles(recording); err == nil {
 			recorder.forget(recording)
 			recorder.tellDeleted(recording, false)

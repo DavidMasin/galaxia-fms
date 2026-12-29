@@ -251,7 +251,11 @@ about twice a second whether the robot is enabled, and records from 3 seconds be
   them (`robots`).
 - One that lasts longer than 20 minutes goes on in a new film, which begins 3 seconds before the end of the one before. `goes_on_in` and
   `follows` in `recording.json` lead from one to the other. The FMS splits its own recordings after 20 minutes too, but not at the same moment.
-- An enable shorter than a second leaves no film, and the FMS keeps nothing of it either. The page counts those it saw.
+- **Every enable that the FMS saw is a recording.** Some 10 seconds after each one this program compares its recordings with the FMS's
+  events. What has no recording, as one shorter than a second, is saved from the last minute of the cameras (`recovered`; `short` when the
+  robot was enabled for less than a second). If that is gone too, as after this program was ended, there is a recording without a film: it
+  has what the robot told, and says why there is no film (`no_film`). This goes back 15 minutes; what is older is only in the list of
+  enables without a film. `missed.json` beside the recordings keeps what is done with, so that a recording you deleted does not come back.
 - While the FMS does not answer, a film goes on for 3 minutes at most. While it answers and does not hear the robot, for 10 seconds.
 - During a match or a run only that is recorded. During a recording by hand each enable has its own film as well.
 - When the camera program is ended in the middle, the film until then is saved at the next start, and the enable goes on in a new one.

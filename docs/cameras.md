@@ -129,6 +129,11 @@ A film of an enable begins 3 seconds before it and ends 5 seconds after the robo
 as driving after autonomous, is in the same film. After 20 minutes it goes on in a new film, "part 2". While somebody records by hand
 each enable still gets a film of its own; during a match or a run there is only that one.
 
+**No enable is left out.** What was too short to be seen, or came while the network was gone, is saved a few seconds later from the last
+minute, which the cameras keep in memory. Under a second it is a small entry in the list. If that minute is over too, or no camera
+was on, there is an entry with the robot's data that says why it has no film. The one thing nobody can tell is an enable that began
+and ended while the FMS itself was not running.
+
 *Recordings* on the cameras page says how full it is, what goes when, and how many evenings like the last ones fit. If an enable could not be
 recorded, it says so and why. **Change** there chooses:
 

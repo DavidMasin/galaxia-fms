@@ -65,9 +65,11 @@ export class Recordings {
       const broken = recording.going_on ? [] : names.filter(name => gaps(recording, name).length || !recording.cameras.some(camera => camera.name === name && camera.file));
       const button = make("button", { onclick: () => this.open(recording) }, make("b", {}, (recording.kept ? "★ " : "") + ([recording.match, recording.run?.part, recording.run?.driver].filter(Boolean).join(", ") || "Recording")),
         make("small", {}, `${new Date(recording.started).toLocaleDateString()} ${recording.kind === "enable" ? clock(recording.started) : time(recording.started)}, ` +
-          (recording.going_on ? "recording now" : `${minutes(recording.seconds)}, ${names.length} ${names.length === 1 ? "camera" : "cameras"}`)),
+          (recording.going_on ? "recording now" : recording.no_film ? "no film" : `${minutes(recording.seconds)}, ${names.length} ${names.length === 1 ? "camera" : "cameras"}`)),
         ...(broken.length ? [make("small", { className: "broken" }, `Not whole: ${broken.join(", ")}`)] : []),
+        ...(recording.short ? [make("small", {}, "Enabled for less than a second")] : []),
         ...(recording.cut_off ? [make("small", { className: "broken" }, "The camera program was ended in the middle")] : []));
+      button.classList.toggle("short", !!recording.short);
       button.setAttribute("aria-pressed", recording.id === this.chosen?.id);
       return button;
     }));
@@ -167,7 +169,7 @@ export class Recordings {
     }
     this.chosen = recording;
     this.at = 0;
-    const films = make("div", { className: "films" });
+    const films = make("div", { className: "films" }, ...(recording.no_film ? [make("p", {}, `No film: ${recording.no_film}.`)] : []));
     this.films = [];
     this.places = [];  // One for each camera. One that dropped and came back has several films, one after the other.
     for (const name of new Set(recording.cameras.map(camera => camera.name))) {

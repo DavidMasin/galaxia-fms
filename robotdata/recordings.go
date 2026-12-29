@@ -31,8 +31,9 @@ const (
 	largestRecording = 200 << 20
 	// More than this waiting for the disk is not kept.
 	mostUnwritten = 32 << 20
-	// Shorter than this it was only a touch of the button.
-	shortestRecording = time.Second
+	// What is shorter is no enable that anybody made, but a robot that changed its mind between two answers. A touch of the
+	// button is kept: something can break in one, and the cameras film it too.
+	shortestRecording = 100 * time.Millisecond
 	mostNoted         = 100
 	mostSeries        = 12
 	mostPointsAsked   = 5000

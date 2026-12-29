@@ -167,6 +167,7 @@ func receive(ctx context.Context, arguments []string) error {
 		}
 		go receiver.Fms.Run(ctx)
 		go camera.NewEnableFollower(receiver.Fms, receiver.Recorder).Run(ctx)
+		go camera.NewMissedEnables(receiver.Fms, receiver.Recorder).Run(ctx)
 		if *recordMatches {
 			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
 			if err != nil {

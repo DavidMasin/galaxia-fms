@@ -93,6 +93,23 @@ test("it says why an enable has no film", async ({ page }) => {
   await expect(recordings.locator("details")).toContainText("0:14: The camera program was not running.");
 });
 
+test("a short enable is small, and one without a film says why", async ({ page }) => {
+  told.recordings = [
+    film(0, { recovered: true, short: true, seconds: 5.4 }),
+    film(1, { cameras: [], robot_data: true, no_film: "The camera program was not running" }),
+    film(2),
+  ];
+  const recordings = await open(page), entries = recordings.locator(".list button");
+  await expect(entries.nth(0)).toContainText("Enabled for less than a second");
+  await expect(entries.nth(1)).toContainText("no film");
+  await expect(entries.nth(1)).not.toContainText("0 cameras");
+  const height = async i => (await entries.nth(i).locator("b").boundingBox()).height;
+  expect(await height(0)).toBeLessThan(await height(2));
+  await entries.nth(1).click();
+  await expect(recordings.locator(".films")).toHaveText("No film: The camera program was not running.");
+  if (process.env.PICTURE) await page.screenshot({ path: process.env.PICTURE });
+});
+
 test("a robot that is enabled does not stop somebody from recording by hand", async ({ page }) => {
   told.recording = true;
   told.recordings.unshift(film(-1, { going_on: true }));

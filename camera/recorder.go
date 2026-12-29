@@ -107,7 +107,8 @@ type Recording struct {
 	GoesOnIn string `json:"goes_on_in,omitempty"`
 	Part     int    `json:"part,omitempty"`
 	CutOff   bool   `json:"cut_off,omitempty"` // The program ended in the middle of it.
-	discard  bool   // Not worth keeping when it ends.
+	Afterwards
+	discard bool // Not worth keeping when it ends.
 }
 
 // automatic recordings are those that nobody asked for, and that are deleted by themselves unless somebody marked them.

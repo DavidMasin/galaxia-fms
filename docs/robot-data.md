@@ -98,7 +98,7 @@ CAN errors, loop overruns and missing joysticks are also read from what the prog
 ## Recordings
 
 A recording starts when the robot is enabled and ends three seconds after it is disabled, so autonomous and driving after
-each other are one. A touch shorter than a second is not kept. **Keep recording when disabled** goes on until you end it.
+each other are one. A short touch is kept too. **Keep recording when disabled** goes on until you end it.
 **Mark this moment** keeps the moment of the press; what you type comes after.
 
 On the page of a recording:

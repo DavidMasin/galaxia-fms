@@ -183,6 +183,7 @@ dialog label.tick { display: flex; align-items: start; gap: 10px; } dialog label
 #recordings .list { overflow: auto; display: grid; align-content: start; gap: 6px; }
 #recordings .list button { text-align: left; display: grid; white-space: normal; background: var(--panel); font-weight: 400; }
 #recordings .list b { overflow-wrap: anywhere; }
+#recordings .list button.short { padding-block: 2px; font-size: .85em; }
 #recordings .list button[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); }
 #recordings small { color: var(--muted); font-size: 13px; }
 .player { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; }

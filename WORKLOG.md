@@ -4468,3 +4468,14 @@ the Wi-Fi's name and the key; the key only on the field's computer itself. Neith
 neither to Apple nor to the lock screen; a computer that asks to be let in is no longer named in its notice, as it names itself.
 **Checked** against a pretend Apple, the page in a browser, the extension's Xcode project, and its rule for what is new on Linux.
 **Not checked:** Apple itself, an iPhone, and a whole build of the app with the extension in it.
+
+## 2026-12-29: iPhone simulator tests that fail only for the app's faults
+
+The last four runs were red on one or two phones each, for reasons of the test's own: a swipe that moved nothing, a tap on a row
+under the title bar, iOS's sheet for a strong password, and a simulator that answered nobody for over a minute. `app/e2e/phone.py`
+now handles each, and tells a failure of the simulator (`ToolProblem`) from one of the app (`Problem`). Only for the first does a
+part begin again, once, and the report counts it. `report.html` shows each fault with its picture and what was done before it.
+
+**Decided:** a pull request runs the parts that its change needs, followed through the imports, on one iPhone 17; what is around
+every screen still runs every part. All parts on all four devices run when somebody starts them by hand, and only that is called
+green. A tap is never repeated. A new part is one file, `*_scenarios.py`.

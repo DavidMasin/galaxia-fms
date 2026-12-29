@@ -834,10 +834,11 @@ def field_found(phone, simulated):
     with simulated.announced():
         phone.touch("tab.more")
         phone.touch("more.fields")
-        if not phone.sees("on this Wi-Fi now", seconds=25):
-            phone.note("broken", "Fields", "A field the phone knows is not seen at another address.")
+        # It is found at another address than the phone knows: a row of its own, or a word in the row of the known field.
+        if not until(lambda: phone.elements() and phone.by_id("field.found") or phone.sees("on this Wi-Fi now"), seconds=25):
+            raise Problem("The field announces itself on the network, and the app does not show it.")
         phone.shot("Fields, one found")
-        phone.touch(f"field.{own}")
+        phone.touch("field.found" if phone.by_id("field.found") else f"field.{own}")
         phone.wait("tab.field", seconds=15)
         phone.wait("home.stations")
     phone.touch("tab.more")

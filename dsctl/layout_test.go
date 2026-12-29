@@ -68,11 +68,13 @@ func TestComputeLayoutForProgramming(t *testing.T) {
 	assert.Equal(t, Rect{0, 40, 1080, 760}, alone.Editor)
 	assert.Equal(t, Rect{1080, 40, 720, 760}, alone.Dashboard)
 	assert.Empty(t, alone.EditorMonitor)
+	assert.Equal(t, Rect{0, 40, 1800, 760}, alone.Middle(), "with the editor's place, up to the stops")
 
 	two := ComputeLayout(second, LayoutOptions{Kind: KindProgramming, Others: []Monitor{laptop, second, third}})
 	assert.Equal(t, laptop.Work, two.Editor, "the main screen before another")
 	assert.Equal(t, "1", two.EditorMonitor)
 	assert.Equal(t, Rect{1920, 40, 1800, 760}, two.Dashboard)
+	assert.Equal(t, two.Dashboard, two.Middle(), "the editor is on another screen")
 
 	practice := ComputeLayout(laptop, LayoutOptions{Kind: KindPractice})
 	assert.Equal(t, Rect{0, 40, 1800, 760}, practice.Dashboard)

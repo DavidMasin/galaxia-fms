@@ -15,6 +15,7 @@ a.item:hover .text { text-decoration: underline; }
 /* A robot that may move is not a good state, and not a bad one: it is one to know. */
 .robot.on .mark, .warn .mark { background: var(--amber); border-color: var(--amber); }
 .robot.on .text, .warn .text { color: var(--amber); }
+.rec .mark { background: var(--red); border-color: var(--red); }
 .bad .mark { background: none; border-color: var(--red); }
 .bad .text { color: var(--red); }
 .ask { min-height: 26px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--panel-2); color: var(--text); font: inherit; font-weight: var(--w-strong); cursor: pointer; }

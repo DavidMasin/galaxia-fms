@@ -49,6 +49,10 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(page.data)
 		return
 	}
+	if path == "library.json" {
+		recorder.showLibrary(w, r)
+		return
+	}
 	id, file, _ := strings.Cut(path, "/")
 	if file == "value" {
 		recorder.showValue(w, r, id)

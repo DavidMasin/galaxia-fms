@@ -110,7 +110,7 @@ func (queue *Queue) work(ctx context.Context, id string) error {
 	if entry.deleted() {
 		state, why, logs.More = StateOff, "It was deleted in DogLog Studio. Send it again to put it back", false
 	}
-	why = cmp.Or(why, missing(entry), older(entry, films), logs.Problem, unsure(about))
+	why = cmp.Or(why, missing(entry), older(entry, films), plan.Why, logs.Problem, unsure(about))
 	if err := queue.finish(ctx, entry, recording, logs, state, why); err != nil {
 		return err
 	}

@@ -65,12 +65,16 @@ type dogLogJoint struct {
 	client *doglog.Client
 }
 
-func newDogLogParts(recorder *Recorder) dogLogParts {
+func newDogLogJoint(recorder *Recorder) *dogLogJoint {
 	joint := &dogLogJoint{recorder: recorder}
 	joint.room = &cloudroom.Room{Folder: filepath.Join(recorder.folder, dogLogFolder, "films"), Start: startChild,
-		WhileFree: load.WhileFree}
-	joint.room.Share = func(id string, film doglog.Film) (string, string, error) { return filmToSend(recorder, id, film) }
+		WhileFree: load.WhileFree, Share: joint.share}
 	joint.room.FFmpeg = besideOrInstalled("ffmpeg")
+	return joint
+}
+
+func newDogLogParts(recorder *Recorder) dogLogParts {
+	joint := newDogLogJoint(recorder)
 	joint.room.Tidy()
 	if doglogParts != nil {
 		doglogParts.Room = joint.page()
@@ -329,11 +333,12 @@ func (joint *dogLogJoint) plan(_ context.Context, recording doglog.Recording, as
 			continue
 		}
 		whole := recording.Films[index]
-		blur := ""
-		if joint.room.Share != nil {
-			if _, blur, err = joint.room.Share(recording.ID, whole); err != nil {
-				return dogsync.Plan{}, blurTrouble(err)
-			}
+		_, blur, err := joint.share(recording.ID, whole)
+		if errors.Is(err, dogsync.ErrNotYet) {
+			return dogsync.Plan{}, err
+		} else if err != nil {
+			plan.Why = fmt.Sprintf("The film of %s stays here: %v", whole.Camera, err)
+			continue
 		}
 		var made cloudroom.Made
 		plan.Films = append(plan.Films, dogsync.Local{Name: film.Name, Kind: dogsync.KindVideo, Seconds: whole.Seconds,
@@ -342,7 +347,7 @@ func (joint *dogLogJoint) plan(_ context.Context, recording doglog.Recording, as
 				if made, err = film.Make(ctx); errors.Is(err, cloudroom.ErrNotNow) {
 					return "", "", fmt.Errorf("%w: %w", dogsync.ErrNotYet, err)
 				}
-				return made.File, made.Blur, blurTrouble(err)
+				return made.File, made.Blur, err
 			}, Done: func() {
 				if made.Done != nil {
 					made.Done()
@@ -586,6 +591,13 @@ func (joint *dogLogJoint) page() *cloudroom.Page {
 			}
 			return dogsync.StateOff, ""
 		},
+		Blur: func(camera string) string {
+			told, err := recorder.blur.choices.For(camera)
+			if err != nil || !told.Any() {
+				return ""
+			}
+			return told.Version
+		},
 		Again: func(id string) error { return joint.queue().Add(id) },
 		Priced: func() bool {
 			chosen, err := settings.Load(recorder.folder)
@@ -594,14 +606,11 @@ func (joint *dogLogJoint) page() *cloudroom.Page {
 	}
 }
 
-func blurTrouble(err error) error {
+// share gives the only file of a film that may ever be sent: the film where its camera has no blur, and else the blurred copy.
+func (joint *dogLogJoint) share(id string, film doglog.Film) (path, blur string, err error) {
+	path, blur, err = joint.recorder.ShareFile(id, &RecordedCamera{Name: film.Camera, base: film.Name})
 	if errors.Is(err, ErrBlurWaits) {
-		return fmt.Errorf("%w: Waiting for blur", dogsync.ErrNotYet)
+		err = fmt.Errorf("%w: Waiting for blur", dogsync.ErrNotYet)
 	}
-	return err
-}
-
-// filmToSend gives the file of a film that may leave this computer: see blur.go.
-func filmToSend(recorder *Recorder, id string, film doglog.Film) (path, blur string, err error) {
-	return recorder.ShareFile(id, &RecordedCamera{base: film.Name})
+	return path, blur, err
 }

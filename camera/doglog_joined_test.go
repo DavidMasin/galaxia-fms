@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/blur"
 	"github.com/DavidMasin/galaxia-fms/doglog/settings"
 	"github.com/DavidMasin/galaxia-fms/doglog/storage"
 	"github.com/DavidMasin/galaxia-fms/doglog/storage/pretends3"
+	"github.com/DavidMasin/galaxia-fms/doglog/sync"
 	"github.com/DavidMasin/galaxia-fms/tools/pretend-doglog/pretend"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,7 +74,7 @@ func TestTheWholeWayToDogLog(t *testing.T) {
 	bench.fms.robot.files = map[string]string{"/20261225-183001/log.wpilog": aLog("first", 91_000_000),
 		"/20261225-183002/log.wpilog": aLog("second", 92_000_000)}
 	require.NoError(t, bench.follower.askRobotValues(context.Background(), map[string]*emptyLog{}))
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.Zero(t, asked, "nothing is connected")
 
 	require.NoError(t, storage.SaveCredentials(storageServer.URL, "robot-logs", storage.Credentials{AccessKeyID: keyID, SecretAccessKey: secret}))
@@ -82,7 +84,7 @@ func TestTheWholeWayToDogLog(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
-	restAll(t, sender)
+	comesToRest(t, sender)
 	state := func() DogLogState { return *bench.recorder.List().Recordings[0].DogLog }
 	require.Equal(t, "registered", state().State, state().Problem)
 	require.Len(t, cloud.Runs(), 1)
@@ -108,23 +110,23 @@ func TestTheWholeWayToDogLog(t *testing.T) {
 
 	// Somebody corrects the camera.
 	require.NoError(t, bench.recorder.Correct(id, "pi", 0.25, false))
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.InDelta(t, lined.Film("pi.mp4").Seconds+0.25, offset(), 0.001)
 
 	// The answer is lost, and the program starts again.
 	require.NoError(t, cloud.Fail("500-after", 1), "a kind of fault that the pretend Cloud knows")
 	require.NoError(t, bench.recorder.Correct(id, "pi", 0.5, false))
-	restAll(t, sender)
+	comesToRest(t, sender)
 	sender = start()
 	bench.clock.add(10 * time.Minute)
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.InDelta(t, lined.Film("pi.mp4").Seconds+0.5, offset(), 0.001)
 	assert.Len(t, cloud.Files(), 2)
 
 	// Another key is written by Studio.
 	bucket.Set("team/.doglog/api-key", []byte(cloud.ReplaceKey()))
 	require.NoError(t, sender.send(id))
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.Equal(t, "registered", state().State, state().Problem)
 
 	// Nothing secret is anywhere but in the user's own folder.
@@ -147,13 +149,53 @@ func TestTheWholeWayToDogLog(t *testing.T) {
 	bucket.Fail = func(*http.Request) pretends3.Fault { return pretends3.Fault{Status: 503, Code: "SlowDown"} }
 	require.NoError(t, bench.recorder.Delete(id))
 	sender.deleted(id)
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.Len(t, cloud.Files(), 2)
 	bucket.Fail = nil
 	bench.clock.add(time.Hour)
-	restAll(t, sender)
+	comesToRest(t, sender)
 	assert.Empty(t, cloud.Files())
 	assert.Empty(t, cloud.Runs())
 	assert.Equal(t, []string{"team/.doglog/api-key"}, bucket.Objects())
 	assert.Empty(t, sender.queue.Entries())
+}
+
+// A film goes blurred or not at all.
+func TestNoFilmGoesWithoutItsBlur(t *testing.T) {
+	t.Setenv("GALAXIA_DOGLOG_API", "http://127.0.0.1:1") // Nobody is there.
+	bench := newReplayBench(t)
+	_, err := bench.recorder.chooseBlur("pi", blur.Settings{Areas: []blur.Area{{Width: 0.5, Height: 1}}})
+	require.NoError(t, err)
+	id := bench.anEnable()
+	joint := newDogLogJoint(bench.recorder)
+	recording, err := bench.recorder.dogLogRecording(id)
+	require.NoError(t, err)
+	_, err = joint.plan(t.Context(), recording, false)
+	assert.ErrorIs(t, err, dogsync.ErrNotYet)
+	assert.ErrorContains(t, err, "Waiting for blur")
+
+	set := func(state string) {
+		bench.recorder.mutex.Lock()
+		defer bench.recorder.mutex.Unlock()
+		film := bench.recorder.find(id).Cameras[0]
+		film.Blur.State = state
+	}
+	set(blurFailed)
+	plan, err := joint.plan(t.Context(), recording, false)
+	require.NoError(t, err)
+	assert.Empty(t, plan.Films)
+	assert.Contains(t, plan.Why, "The film of pi stays here")
+
+	require.NoError(t, os.WriteFile(filepath.Join(bench.recorder.folder, id, "pi"+blurredEnd), []byte("blurred"), 0o644))
+	set(blurReady)
+	plan, err = joint.plan(t.Context(), recording, false)
+	require.NoError(t, err)
+	require.Len(t, plan.Films, 1)
+	path, version, err := plan.Films[0].Make(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, plan.Films[0].Version, version)
+	assert.NotEmpty(t, version)
+	sent, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "blurred", string(sent))
 }

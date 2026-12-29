@@ -31,6 +31,8 @@ type Device struct {
 	MapX, MapY *float64
 	// Channel id -> how the last check of that channel by a person went.
 	Checks map[string]DeviceCheck
+	// The relay, digital and pwm outputs of which a person said that nothing moves on them: a lamp, not a motor.
+	NothingMoves []string
 	// The last running total of each counter channel. Keeping it across a restart of the FMS means a device that
 	// kept running is not counted again from zero.
 	CounterTotals map[string]float64

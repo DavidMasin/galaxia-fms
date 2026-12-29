@@ -111,6 +111,9 @@ or an event with its matches. The rest is further down, never gone.
 {{end}}
 {{end}}
 {{define "homeProgramming"}}
+  {{if hasPage "/join"}}
+  <a href="/join"><i class="bi bi-laptop"></i><span><b>This computer to the robot</b>Let it put code on the robot</span></a>
+  {{end}}
   {{if hasPage "/robot"}}
   <a href="/robot"><i class="bi bi-robot"></i><span><b>Robot</b>Live values and recordings</span></a>
   {{end}}

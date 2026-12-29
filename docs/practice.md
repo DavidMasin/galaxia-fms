@@ -25,8 +25,11 @@ stopped, the run ends.
 ## When it is only a clock
 
 In normal mode, and while the driver stations are in control, Galaxia neither enables nor stops a robot. The page says so, the button
-says **Start the clock**, no robot has to be connected, and the list has no battery or connection for the run. The driver enables and
-stops the robot on the Driver Station.
+says **Start the clock**, no robot has to be connected, and the field itself notes no battery or connection for the run. The driver
+enables and stops the robot on the Driver Station.
+
+If the field also recorded the robot meanwhile (**Run**, **Robot**), the run links to each recording, in every mode. When it was only a
+clock, the link says the lowest battery of that recording and whether the connection was lost.
 
 ## The list of runs
 

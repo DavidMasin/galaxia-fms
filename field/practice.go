@@ -249,7 +249,8 @@ func (arena *Arena) stretchClock(clock *scoring.Clock) {
 // ErrPracticeRunning is returned for what cannot be done during a run.
 var ErrPracticeRunning = errors.New("a match or a run is going on; stop it first")
 
-// SetUpPractice stores what is to be practised and puts it on the field, ready to start.
+// SetUpPractice stores what is to be practised and puts it on the field, ready to start. Without a team yet, the rest is
+// kept until there is one.
 func (arena *Arena) SetUpPractice(setup PracticeSetup) error {
 	if err := arena.PracticeMayLoad(); err != nil {
 		return err
@@ -262,6 +263,9 @@ func (arena *Arena) SetUpPractice(setup PracticeSetup) error {
 		return err
 	}
 	*arena.EventSettings = *settings
+	if len(settings.PracticeTeams) == 0 {
+		return nil
+	}
 	return arena.loadPractice()
 }
 
@@ -295,9 +299,6 @@ func (arena *Arena) practiceSettings(setup PracticeSetup) (*model.EventSettings,
 	}
 	if setup.Driver != nil {
 		settings.PracticeDriver = shortText(*setup.Driver, MaxPracticeNameLength)
-	}
-	if len(settings.PracticeTeams) == 0 {
-		return nil, errors.New("type the number of the team that practises")
 	}
 	return &settings, nil
 }
@@ -475,6 +476,7 @@ func (arena *Arena) openPracticeRun() {
 		log.Printf("Failed to store the practice run: %v", err)
 	}
 	arena.practiceSent.read = false
+	arena.refreshBusContext()
 	arena.Bus.Publish("practice.started", practiceEvent(practice.record))
 }
 

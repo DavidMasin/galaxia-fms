@@ -150,7 +150,7 @@ try {
   check("no page had an error", errors.length === 0, errors.join("\n"));
 
   console.log("---- stop");
-  if (windows) powershell(`Get-Process -Id ${starter} | ForEach-Object { [void]$_.CloseMainWindow() }`);
+  if (windows) powershell("Get-Process | Where-Object MainWindowTitle -like '*start-trying.exe*' | ForEach-Object { [void]$_.CloseMainWindow() }");
   else process.kill(starter, "SIGTERM");
   await until("everything is closed", async () => !(await answers(fms)) && !(await answers(field)) && !(await answers("http://localhost:5810")), 20);
   console.log(`All ${checks} checks hold.`);

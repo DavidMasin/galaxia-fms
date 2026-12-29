@@ -173,6 +173,7 @@ type Arena struct {
 	lockWarnedAt   time.Time                      // When a long hold was last logged. Guarded by the lock.
 	sharedDatabase atomic.Pointer[model.Database] // Database, for readers that do not hold the lock.
 	busMatch       atomic.Value                   // The match events belong to, as a string; see refreshBusContext.
+	busRun         atomic.Value                   // The practice run they belong to, likewise.
 	// What the access point last reported about each station's radio link. The access point writes these, under its
 	// own lock, on its own goroutine; the arena reads them only through its Snapshot, in readAccessPoint.
 	apWifiStatuses [6]network.TeamWifiStatus

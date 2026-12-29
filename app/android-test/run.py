@@ -123,6 +123,7 @@ def field_page(phone, simulated):
     phone.wait("screen.more")
     phone.touch("page.displays")
     until(lambda: simulated.fms.asked("GET /setup/displays/websocket"), "The page has no live connection.", 30 * phone.slow)
+    time.sleep(2 * phone.slow)  # It draws its codes after that.
     phone.shot("Displays page")
     phone.back()
     phone.wait("screen.more")

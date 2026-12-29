@@ -27,8 +27,13 @@ func useDataFolder(folder string, eventDbPath *string) error {
 	model.DataDir = folder
 	if *eventDbPath == defaultEventDbPath {
 		*eventDbPath = filepath.Join(folder, filepath.Base(defaultEventDbPath))
-	} else if *eventDbPath, err = filepath.Abs(*eventDbPath); err != nil {
-		return err
+	} else if !filepath.IsAbs(*eventDbPath) {
+		// A name without a whole path is in the data folder too. The working folder may be the programs' own, as for an
+		// installed Galaxia, where nothing can be written.
+		*eventDbPath = filepath.Join(folder, *eventDbPath)
+		if err = os.MkdirAll(filepath.Dir(*eventDbPath), 0o755); err != nil {
+			return err
+		}
 	}
 	// The program's own files are found from the working folder, wherever a shortcut starts it.
 	exe, err := os.Executable()

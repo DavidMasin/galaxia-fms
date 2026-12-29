@@ -130,6 +130,10 @@ func TestMistakesAreNotStored(t *testing.T) {
 		"id is used twice":        {ID: "lamp", When: Trigger{Hand: true}, Steps: []Step{{Say: "x"}}},
 		"unknown name":            {ID: "a", When: Trigger{Becomes: "nonsense > 2"}, Steps: []Step{{Say: "x"}}},
 		"has no input \"nose\"":   {ID: "a", When: Trigger{Becomes: "inputs['box'].nose == 1"}, Steps: []Step{{Say: "x"}}},
+		// The robot says that of itself, so it must never move a part of the field.
+		"robot.enabled": {
+			ID: "a", When: Trigger{Event: "robot.enabled"}, Steps: []Step{{Output: "box/motor", Level: "1", For: 1}},
+		},
 		"until needs for": {
 			ID: "a", When: Trigger{Hand: true}, Steps: []Step{{Output: "box/motor", Level: "1", Until: "true"}},
 		},

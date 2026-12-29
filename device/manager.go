@@ -10,6 +10,7 @@ import (
 	"github.com/DavidMasin/galaxia-fms/scoring"
 	"log"
 	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -180,6 +181,8 @@ type Info struct {
 	// How the last check of each channel went, and the state of each channel in the check going on, if one is.
 	Checks   map[string]model.DeviceCheck `json:"checks"`
 	Checking map[string]string            `json:"checking,omitempty"`
+	// Outputs of which a person said that nothing moves on them.
+	NothingMoves []string `json:"nothingMoves,omitempty"`
 }
 
 // Event payloads go on the bus once mu is released.
@@ -395,6 +398,7 @@ func (m *Manager) save(id string) error {
 	record := dev.record
 	record.CounterTotals = maps.Clone(dev.record.CounterTotals)
 	record.Checks = maps.Clone(dev.record.Checks)
+	record.NothingMoves = slices.Clone(dev.record.NothingMoves)
 	m.mu.Unlock()
 
 	if record.Id != 0 {
@@ -569,6 +573,7 @@ func (m *Manager) info(dev *device) Info {
 		Checks: make(map[string]model.DeviceCheck, len(dev.record.Checks)),
 	}
 	maps.Copy(info.Checks, dev.record.Checks)
+	info.NothingMoves = slices.Clone(dev.record.NothingMoves)
 	if dev.check != nil {
 		info.Checking = maps.Clone(dev.check.channels)
 	}

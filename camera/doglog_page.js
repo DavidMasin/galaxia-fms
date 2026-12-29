@@ -103,9 +103,9 @@ async function showNames() {
 
 async function showWatch() {
   const { settings } = state;
-  $("watch").hidden = !settings.on;
   const recordings = settings.on ? await getJSON("/recordings.json").catch(() => null) : null;
   const doglog = recordings?.doglog;
+  $("watch").hidden = !doglog;
   const say = (kind, text, more = "") => { $("state").className = kind; $("says").textContent = text; $("more").textContent = more; };
   const late = (recordings?.recordings ?? []).filter(one => ["waiting", "copying", "problem"].includes(one.doglog?.state));
   const wrong = late.filter(one => one.doglog.state === "problem");
@@ -114,8 +114,9 @@ async function showWatch() {
   else if (!settings.storage.kind) say("", "Not set up", "Nothing leaves this computer. The steps below take about ten minutes.");
   else if (!settings.on) say("wait", "Not turned on", "Nothing is sent. " + (settings.checked_at ? "Everything works: turn it on in step 7." : "Go on with the steps below."));
   else if (settings.paused) say("wait", "Paused", `Recording goes on, and nothing is sent. ${late.length ? `${late.length} wait.` : ""}`);
-  else if (!doglog && recordings) say("wait", "This version cannot send yet", "It is set up. Update Galaxia, then recordings go by themselves.");
-  else if (doglog?.problem) say("bad", "Nothing arrives", doglog.problem);
+  else if (!recordings) say("bad", "The recordings cannot be read", "So nobody can say here what is in DogLog. The page tries again by itself.");
+  else if (!doglog) say("wait", "This version cannot send yet", "It is set up. Update Galaxia, then recordings go by themselves.");
+  else if (doglog.problem) say("bad", "Nothing arrives", doglog.problem);
   else if (wrong.length) say("wait", `${wrong.length} of the recordings did not arrive`, "They are listed below, with what to do.");
   else {
     // A stream or a match goes first, and then sending waits: that is as it should be.
@@ -125,7 +126,7 @@ async function showWatch() {
   $("pause").hidden = $("off").hidden = !settings.on;
   $("pause").textContent = settings.paused ? "Go on sending" : "Pause";
   $("pause").className = settings.paused ? "main" : "";
-  $("nothing").textContent = late.length ? "" : doglog ? "Nothing waits." : "";
+  $("nothing").textContent = late.length ? "" : "Nothing waits.";
   $("waiting").replaceChildren(...late.slice(0, 30).map(one => {
     const again = make("button", { type: "button" }, "Try again");
     again.onclick = async () => {

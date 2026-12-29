@@ -102,6 +102,15 @@ In Studio's **Logs** the runs are in a list by day. An enable or a recording by 
 as `Q12`; the event you typed in step 7 stands beside matches of the FMS. DogLog has no field for the name you gave a recording,
 so that name is only here.
 
+## Older recordings, and a run that is missing
+
+These two are parts of their own, and the page shows them when the program has them.
+
+- **Older recordings** go up only when you press **Send older recordings**. The window can be closed. It waits while you
+  stream or record.
+- **Compare now** lists what is out of step between this computer, the bucket and DogLog, and what would be done about it.
+  Tick what you want and press **Mend**. What somebody changed in Studio is listed too, without a tick.
+
 ## When something does not work
 
 | What the check says | Mostly it is |

@@ -122,8 +122,11 @@ test("from nothing to sending", async ({ page }) => {
   await expect(page.getByText("Saved.")).toBeVisible();
   expect(posted.at(-1)).toEqual(["/doglog/details", { team: 5987, event: "", notes: false, camera_names: { "field-pc": "", "noas-laptop": "Stands" } }]);
 
-  recordings.doglog = { connected: true, paused: false, waiting: 0, problem: "" };
+  // A program without the part that sends says so, and does not say that all is there.
   await page.getByRole("button", { name: "Send recordings to DogLog" }).click();
+  await expect(page.getByRole("heading", { name: "This version cannot send yet" })).toBeVisible();
+  await expect(page.locator("#watch")).toBeHidden();
+  recordings.doglog = { connected: true, paused: false, waiting: 0, problem: "" };
   await expect(page.getByRole("heading", { name: "Everything is in DogLog" })).toBeVisible();
   await expect(page.locator("#steps")).toBeHidden();
 });

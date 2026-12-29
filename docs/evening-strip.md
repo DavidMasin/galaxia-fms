@@ -15,6 +15,7 @@ recording, the one that is open lit. A click opens another one.
   warnings (yellow) and errors (red). Clips are the thin bars below. Breaks are drawn shorter than they were, and one of
   more than five minutes has its length on it.
 - **The evening** is chosen at the right. It begins at 5 in the morning, so what is after midnight belongs to it.
+- **In a low window** the strip is one line, without the times and *Newest*; beside a page's title only with Previous and Next. The mouse on a block tells the rest.
 - **Opening the page again** comes back to the same recording and second.
 
 The keys leave out the space bar and Enter: the Driver Station hears both from any window.

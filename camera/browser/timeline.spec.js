@@ -164,3 +164,26 @@ test("a small picture shows the moment under the mouse, where the program has th
   await page.mouse.move(10, 700);
   await expect(strip(page).locator("#picture")).toBeHidden();
 });
+
+test("in a low window the strip is one line, and still says what matters", async ({ page }) => {
+  await page.setViewportSize({ width: 1246, height: 488 });
+  await page.goto(review(LAST));
+  await expect(lit(page)).toHaveAttribute("data-id", LAST);
+  expect((await strip(page).boundingBox()).height).toBeLessThanOrEqual(41);
+  await expect(strip(page).locator("#says")).toBeHidden();
+  await strip(page).getByRole("button", { name: "Next" }).click();
+  await expect(strip(page).locator("#says")).toBeVisible();
+  await expect(strip(page).locator("#says")).toHaveText("There is no later recording.");
+  await strip(page).getByRole("button", { name: "Previous" }).click();
+  await expect(lit(page)).toHaveAttribute("data-id", id("08", "20:22:10"));
+  await expect(strip(page).locator("#says")).toBeHidden();
+  // Beside a page's title there is less room still.
+  await strip(page).evaluate(element => { element.style.width = "400px"; });
+  await expect(strip(page).getByLabel("Evening", { exact: true })).toBeHidden();
+  await expect(strip(page).locator("#scroll")).toBeInViewport();
+  expect((await strip(page).boundingBox()).height).toBeLessThanOrEqual(32);
+  await page.locator("#play").click();
+  await expect(strip(page).getByRole("button", { name: "Stay here" })).toBeInViewport();
+  await page.keyboard.press("n");
+  await expect(lit(page)).toHaveAttribute("data-id", LAST);
+});

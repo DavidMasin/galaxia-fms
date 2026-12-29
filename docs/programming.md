@@ -37,24 +37,50 @@ on the robot ([accounts.md](accounts.md)); a team account has neither by itself.
 `10.TE.AM.2`, or a mock SystemCore's second address `10.0.100.(80 + team mod 19)`. The computer with Galaxia must reach the
 robot. The switch stays on over a restart, and Galaxia connects again by itself after every deploy.
 
-Copy [GalaxiaField.kt](../field-devices/robot/GalaxiaField.kt) or
-[GalaxiaField.java](../field-devices/robot/GalaxiaField.java) into the robot project, next to the other library code, and
-change its first line to your package. The names, such as `goal/beam`, stand on the page.
+**In Java and Kotlin** copy [Field.java](../sdk/robot/java/galaxia/Field.java) into the robot project as
+`src/main/java/galaxia/Field.java`, also when the project is in Kotlin. Nothing in it has to be changed. **In Python** put
+[galaxia_field.py](../sdk/robot/python/galaxia_field.py) beside `robot.py`. The names, such as `goal/beam`, stand on the page.
 
-```kotlin
-// Did the shot go in? Compare the count before and after.
-val before = GalaxiaField.count("goal/beam")
-// ... shoot ...
-val scored = GalaxiaField.count("goal/beam") > before
+```java
+private final Field.Sensor beam = Field.sensor("goal/beam");
+private final Field.Counter goals = beam.counter();   // Counts also what passes between two loops.
 
-GalaxiaField.ask("goal/strip", if (GalaxiaField.isOn("goal/beam")) "green" else "blink red")
-GalaxiaField.mark("shoot", shooter.isShooting) // A stopwatch can go by it.
+goals.reset();
+Field.mark("shot");                                   // A moment for a stopwatch and for the recording.
+// ... two seconds later ...
+Field.lamp("goal/strip").show(goals.get() > 0 ? "green" : "blink red");
+double flight = Field.stopwatch("shot-to-goal").last(0);
 ```
 
-- **For tests only.** At a competition there is no such thing, so the robot has to play without it.
+[sdk/robot](../sdk/robot/) lists all of it, for Python too, and has the file that tells the field which code is on the robot.
+Two examples: a [shot counter](../examples/robot-shot-counter/) and a [cycle timer](../examples/robot-cycle-timer/).
+
+- **For tests only.** At a competition there is no such thing, so the robot has to play without it. The code can stay in: without
+  a field sensors read as nothing, lamps and marks do nothing, and the library neither throws nor waits.
 - A sensor is late by the network and the robot's loop. It must never be the only thing that ends a movement.
-- Without news from the field for 1.5 seconds every sensor reads as nothing (off, or `null` in Kotlin). Only `count` keeps
-  its last value.
+- Without news from the field for 1.5 seconds every sensor reads as nothing: off, no text, or the number you give for that
+  case. `Field.isConnected()` and `isOnline()` of a sensor tell that from a real "off". A counter keeps what it has counted.
+- Robot code never relies on Galaxia to stop the robot. `Field.isStopPressed()` is news, and false also when nothing is heard.
+- Robot code can ask for lamps, displays and sounds, and for nothing that moves. `Field.problem()` says why something was refused.
+
+### At home, without the field
+
+`tools/pretend-field` is a small program that stands in for the field beside the WPILib simulator:
+
+1. Start it on the computer with the simulator: `go run ./tools/pretend-field`, or its `.exe`. A page opens.
+2. Start **Simulate Robot Code** in WPILib. The page connects by itself.
+3. The sensors that the code reads appear on the page. Click one to let something pass. Lamps, sounds and marks of the code show
+   below.
+
+![The page of the pretend field](images/pretend-field.jpg)
+
+A sensor can come on by itself some time after a mark, only some of the times, so that a shooter test runs without a hand.
+**Try without a field** shows what the code does at a competition. Sensors and stopwatches are kept for the next time;
+`-file pretend-field.json` in the robot project shares them with the team.
+
+It connects only to a program on the same computer: a real robot must not take clicks for the field's sensors.
+
+### The topics
 
 AdvantageScope, Elastic and the robot's own log show the same values, since they are plain NetworkTables topics:
 

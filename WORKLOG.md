@@ -4498,3 +4498,16 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Room in the cloud for DogLog's films
+
+Part "cloud-room" of the round that puts each log with its video into DogLog. New package `doglog/room` and its part of the DogLog
+page (`camera/static/doglog_room.js`); guide in `docs/doglog-room.md`. Nothing calls it yet: `doglog/sync` and the DogLog page do, in
+pull requests of their own.
+
+**Decided:** all recordings with a robot go, clips do not; copies of 720p and at most 1.5 Mbit/s; 9 GB; the oldest films that nobody marked
+Keep leave first and their logs stay; an old recording never pushes out a newer one; when it would not be enough, nothing leaves. A copy that
+has not exactly the film's picture times is not used. Copies are made
+only from the file that `Room.Share` gives, which is the blurred one where a camera has blur.
+
+**Not tried:** real cameras, Windows, a real bucket. The lowest priority on Windows was only built, not run.

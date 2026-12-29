@@ -10,7 +10,8 @@ export type LiveKey = keyof LiveMessages;
 // Without a word from the field for this long, the app says so.
 const silentAfterMs = 2000;
 const pingEveryMs = 700;
-const longestWaitMs = 4000;
+// Short: the first thing somebody does whose Wi-Fi is back is look at this app.
+const longestWaitMs = 2000;
 // How often something is asked so that a connection for requests stays open too. A stop then does not have to wait for a
 // new one, which can take seconds with HTTPS on a bad Wi-Fi. iOS closes one that is idle for a while.
 const keepWarmEveryMs = 15000;

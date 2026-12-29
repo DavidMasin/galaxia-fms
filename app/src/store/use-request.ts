@@ -15,7 +15,7 @@ export interface Loaded<T> {
 // was loaded before stays while the field does not answer, together with the error.
 export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: string, everyMs = 0): Loaded<T> {
   const client = useClient();
-  const [state, setState] = useState<{ key: string; data?: T; error: string | null }>({ key, error: null });
+  const [state, setState] = useState<{ key: string; client: FieldClient; data?: T; error: string | null }>({ key, client, error: null });
   const [loading, setLoading] = useState(false);
   const latest = useRef(load);
   latest.current = load;
@@ -29,11 +29,13 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
     try {
       const data = await latest.current(client);
       if (mine === turn.current) {
-        setState({ key, data, error: null });
+        setState({ key, client, data, error: null });
       }
     } catch (error) {
       if (mine === turn.current) {
-        setState((before) => ({ key, data: before.key === key ? before.data : undefined, error: messageOf(error) }));
+        setState((before) => ({
+          key, client, data: before.key === key && before.client === client ? before.data : undefined, error: messageOf(error),
+        }));
       }
     } finally {
       if (mine === turn.current) {
@@ -57,5 +59,7 @@ export function useRequest<T>(load: (client: FieldClient) => Promise<T>, key: st
     };
   }, [reload, everyMs]));
 
-  return { data: state.key === key ? state.data : undefined, error: state.error, loading, reload };
+  // What another field has said is not this one's.
+  const mine = state.key === key && state.client === client;
+  return { data: mine ? state.data : undefined, error: state.client === client ? state.error : null, loading, reload };
 }

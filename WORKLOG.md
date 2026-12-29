@@ -4193,3 +4193,18 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: The app's first start
+
+**Look around without a field**, on the first screen, opens the whole app with made-up data and a robot that drives a pretend
+run. The demo takes the place of the client and of the live connection (`app/src/api/demo-client.ts`, `app/src/lib/demo/`) and has
+no network code, so no screen knows of it. It is marked in the title bar and above the stop, and its stop says that it stops
+nothing. A person who joins gets a user name to begin with and lands on the screen of their role. A field the phone knows is seen
+in the list when it is on this Wi-Fi, and is found again at another address by its certificate.
+
+**Decided:** the demo is entered only by a press, never by a failed connect, is not offered while a field answers, and is not
+kept: the next start is as if it had not been. Its data are real answers of a simulated field on 1.3.0 with other names, in one
+file. Programmers start on Programming; drivers on Practice, but on Field while the field is used for an event; scorers and
+referees on Score at an event. Two fields with the same address no longer push each other out of the list, as most fields have the same one.
+**Checked** in a browser: all screens of the demo at the size of an iPhone SE, no request in it with a real field beside it, and
+joining, losing and coming back with an FMS of 1.3.0. **Not checked:** a real iPhone, and a field's computer that changes its address.

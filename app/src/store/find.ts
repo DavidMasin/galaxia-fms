@@ -7,18 +7,27 @@ import { orAfter } from '@/lib/time';
 import { type Why, whyNoAnswer } from '@/lib/why';
 import { t } from '@/strings';
 import { fieldLink } from '@modules/field-link';
+import { whereIs } from '@/lib/again-at';
 import { askField, type FoundField } from './session';
+import type { SavedField } from './storage';
 
 const service = '_galaxia-fms._tcp';
 // Where a field's computer is when nobody changed anything. Some access points do not pass on what computers announce.
-const likelyAddresses = [usualAddress, 'galaxiafms.local:8080'];
+// The last name is what Galaxia Field gives the computer it runs on, which mostly is the same one.
+const likelyAddresses = [usualAddress, 'galaxiafms.local:8080', 'join.local:8080'];
 const lookForMs = 2500;
 
 export interface FieldNearby { host: string; info: FoundField }
 
 // Something that is wrong, whether the person can put it right in the app's settings, and whether it may get better
 // while the app waits.
-export interface Trouble { text: string; settings: boolean; waiting: boolean }
+export interface Trouble {
+  text: string;
+  settings: boolean;
+  waiting: boolean;
+  // The way on is the code on the field's own screen.
+  scan?: boolean;
+}
 
 function look(ms: number): Promise<{ fields: string[]; denied: boolean }> {
   const nothing = { fields: [], denied: false };
@@ -61,10 +70,20 @@ async function answersWithoutHttps(host: string, known: string): Promise<boolean
 // cert is the certificate the field is known by, or '' for an address that was only typed.
 export async function explain(error: unknown, host: string, cert = ''): Promise<Trouble> {
   if (!(error instanceof FieldError) || !error.noAnswer) {
-    return { text: messageOf(error), settings: false, waiting: false };
+    return { text: messageOf(error), settings: false, waiting: false, scan: error instanceof FieldError && error.otherCertificate };
   }
   const [{ denied }, older] = await Promise.all([look(1200), answersWithoutHttps(host, cert)]);
   return wordsFor(whyNoAnswer({ host, own: ownAddress(), denied, vpn: hasVpn(), older }));
+}
+
+// Where a field answers that no longer does at its address, or null. It is asked with the certificate the phone knows it by,
+// so no other computer can pass for it.
+export async function findAgain(field: SavedField): Promise<string | null> {
+  if (!field.cert) {
+    return null;
+  }
+  const { fields } = await look(lookForMs);
+  return whereIs(field, [...fields, ...likelyAddresses], (host) => askField(host, field.cert, 3000));
 }
 
 // One look around: the fields that answer, each once, and what is in the way when there are none.

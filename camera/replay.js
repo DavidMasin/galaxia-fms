@@ -4,7 +4,7 @@
 // The page's time is in seconds since the start of the first recording. The second one has its own, which is the page's and
 // what lines the two up. robots.json and robot.json say where each log begins in its recording.
 
-import { getJSON, noFilm, send } from "/static/common.js";
+import { getJSON, leaveDriverStationKeys, noFilm, send } from "/static/common.js";
 
 const $ = id => document.getElementById(id);
 const minutes = at => `${at < 0 ? "-" : ""}${Math.floor(Math.abs(at) / 60)}:${String(Math.floor(Math.abs(at) % 60)).padStart(2, "0")}`;
@@ -701,7 +701,7 @@ function showRows() {
   }
 
   const axis = row(make("small", {}, "Time in the film"), 18), length = view[1] - view[0];
-  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(step => length / step <= 14) || 3600;
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(step => length / step <= 14) || Math.ceil(length / 14 / 3600) * 3600;
   for (let time = Math.ceil(view[0] / step) * step; time < view[1]; time += step) {
     axis.drawing.append(draw("text", { x: `${x(time)}%`, y: 13, "text-anchor": x(time) < 1 ? "start" : "middle" }, step < 1 ? exact(time) : minutes(time)));
   }
@@ -996,6 +996,7 @@ $("which").onchange = $("with").onchange = () => {
   const one = list.find(one => one.id === $("which").value);
   if (one) open(one, list.find(other => other.id === $("with").value));
 };
+leaveDriverStationKeys(document);
 document.addEventListener("keydown", event => {
   if (!first || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("select, input")) return;
   // Not the space bar: the Driver Station hears it from any window, and stops the robot.

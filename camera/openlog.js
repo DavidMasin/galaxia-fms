@@ -2,7 +2,7 @@
 // it to read, once to see what is in it and once for each time that is opened, and keeps nothing on the disk. The film
 // and the graphs are the grid's or the replay's page, in a frame below.
 
-import { getJSON, kept, make, minutes } from "/static/common.js";
+import { getJSON, kept, leaveDriverStationKeys, make, minutes } from "/static/common.js";
 
 const $ = id => document.getElementById(id);
 const MODES = { auto: "Autonomous", teleop: "Driving", test: "Test" };
@@ -89,7 +89,7 @@ function showFile() {
   const facts = [bytes(log.bytes), log.seconds >= 60 ? `${Math.round(log.seconds / 60)} minutes` : `${Math.round(log.seconds)} seconds`, `${log.values} values`];
   const code = [log.code?.project, log.code?.branch, log.code?.version].filter(Boolean).join(" ");
   if (code) facts.push(`code: ${code}`);
-  if (log.damaged) facts.push("damaged: what comes after the damage is missing");
+  if (log.damaged) facts.push("damaged: a part of it is missing");
   if (log.unread.length) facts.push(`left out, as the log does not say how to read them: ${log.unread.join(", ")}`);
   if (!log.values) facts.push("there are no numbers in it to show");
   $("facts").textContent = facts.join(" · ");
@@ -196,6 +196,7 @@ frame.onload = () => {
   if (!inside?.head) return;
   inside.head.append(Object.assign(inside.createElement("style"), { textContent: "galaxia-bar, viewer-bar { display: none !important; }" }));
   takeDrops(inside);
+  leaveDriverStationKeys(inside);
   its.addEventListener("grid:shift", ({ detail }) => { if (Number.isFinite(detail?.shift)) slid.set(same(), detail.shift); });
   // Before the page in the frame, for which N and P are other recordings.
   its.addEventListener("keydown", event => { if (step(event)) event.stopImmediatePropagation(); }, true);
@@ -233,6 +234,7 @@ document.addEventListener("keydown", event => {
 $("studio").at = () => frame.contentWindow.grid?.at ?? (Number(frame.contentDocument.getElementById("plot")?.ariaValueNow) || 0);
 
 takeDrops(document);
+leaveDriverStationKeys(document);
 $("choose").onclick = $("choose-other").onclick = () => $("input").click();
 $("input").onchange = () => {
   const [wanted] = $("input").files;

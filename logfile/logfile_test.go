@@ -352,6 +352,35 @@ func TestLogsThatAreOdd(t *testing.T) {
 		filmed([][2]float64{{9100, 9}, {9200, 10}, {9300, 11}, {9400, 12}, {9500, 13}})...)
 	assert.Equal(t, NoFilm, Match(look(t, again, ""), twice)[0].Sure, "two evenings fit equally well")
 
+	const never = float64(1 << 42) // Seconds: 140,000 years.
+	log = newLog("")
+	log.set("DS:enabled", "boolean", 1, false)
+	log.set("DS:enabled", "boolean", 20, true)
+	log.set("/x", "double", never, 7.0)
+	log.set("/x", "double", -5, 8.0)
+	log.set("/x", "double", 21, 9.0)
+	log.set("DS:enabled", "boolean", 30, false)
+	log.set("DS:enabled", "boolean", never, true)
+	found = look(t, log, "")
+	assert.True(t, found.Damaged)
+	require.Len(t, found.Enables, 1)
+	assert.Equal(t, 10.0, found.Enables[0].Seconds())
+	assert.Equal(t, int64(30e6), found.LastUs)
+	series, err := found.Read(bytes.NewReader(log.Bytes()), 20e6, 25e6)
+	require.NoError(t, err)
+	assert.Equal(t, []float64{9}, series["/x"].Values)
+
+	log = newLog("") // The first time is the wrong one.
+	log.set("DS:enabled", "boolean", never, true)
+	for i := range 300 {
+		log.set("/x", "double", float64(i+1), float64(i))
+	}
+	log.enable(400, 10)
+	found = look(t, log, "")
+	require.Len(t, found.Enables, 1)
+	assert.Equal(t, 10.0, found.Enables[0].Seconds())
+	assert.Less(t, found.LastUs, int64(1000e6))
+
 	log = newLog("")
 	log.set("/x", "double", 1, 1.0)
 	log.Write([]byte{0x7f, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0, 0, 0, 0, 0}) // It says it has 4 GB.

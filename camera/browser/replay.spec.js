@@ -155,4 +155,8 @@ test("K plays, and the space bar does nothing", async ({ page }) => {
   await expect(page.locator("#play")).toHaveText("Play");
   await page.locator("#plot").press("k");
   await expect(page.locator("#play")).toHaveText("Pause");
+  await page.locator("#play").click();
+  await page.locator("#play").press(" ");
+  await page.locator("#play").press("Enter");
+  await expect(page.locator("#play")).toHaveText("Play");
 });

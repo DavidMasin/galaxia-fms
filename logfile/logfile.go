@@ -23,7 +23,10 @@ const (
 	// The camera program makes one film of a robot that is enabled again so soon, so it is one stretch here too.
 	sameEnable = 5 * time.Second
 	// The flags of one change are written one after the other, not at once.
-	oneChange    = 60 * time.Millisecond
+	oneChange = 60 * time.Millisecond
+	// A robot writes all the time, so a value that is further from the one before has a time that cannot be.
+	longestGap   = 24 * time.Hour
+	enoughApart  = 100
 	mostEnables  = 10000
 	mostNames    = 20000
 	mostUnread   = 20
@@ -80,7 +83,7 @@ type Log struct {
 	NeverEnabled bool
 	Names        []Name   // Numbers and flags.
 	Unread       []string // Types that nobody here can read, and that are left out.
-	Damaged      bool     // What came after some place could not be read.
+	Damaged      bool     // A part of it could not be read, or has times that cannot be.
 	Clock        ClockSource
 	Code         robotdata.Code
 
@@ -106,6 +109,37 @@ func (found *Log) Wall(atUs int64) time.Time {
 }
 
 func abs(value int64) int64 { return max(value, -value) }
+
+// clock finds the times in a log that cannot be. It believes the values that agree with each other, so that one wrong time
+// at the start does not spoil all of the log.
+type clock struct {
+	lastUs, apartUs int64
+	apart           int
+}
+
+// believes says whether a time can be, and whether everything before it was wrong instead.
+func (clock *clock) believes(atUs int64) (ok, anew bool) {
+	near := func(otherUs int64) bool { return abs(atUs-otherUs) <= longestGap.Microseconds() }
+	switch {
+	case atUs < 0:
+		return false, false
+	case atUs == 0: // Some programs give what they write at the start no time.
+		return true, false
+	case clock.lastUs == 0 || near(clock.lastUs):
+		clock.lastUs, clock.apart = atUs, 0
+		return true, false
+	}
+	if clock.apart == 0 || !near(clock.apartUs) {
+		clock.apart = 0
+	}
+	clock.apart++
+	clock.apartUs = atUs
+	if clock.apart < enoughApart {
+		return false, false
+	}
+	clock.lastUs, clock.apart = atUs, 0
+	return true, true
+}
 
 // countingReader counts, and ends early when somebody has seen enough.
 type countingReader struct {
@@ -156,6 +190,7 @@ func Look(from io.Reader, name string) (*Log, error) {
 	seen, unknown := map[string]int{}, map[string]longest{}
 	controls := controls{}
 	var clockRank int
+	var times clock
 	err = robotdata.ReadLog(reader, func(robotdata.Entry) bool { return true },
 		func(entry robotdata.Entry, atUs int64, value any) {
 			if entry.Kind == schemaKind {
@@ -165,6 +200,15 @@ func Look(from io.Reader, name string) (*Log, error) {
 					}
 				}
 				return // They can have a time of their own, or none.
+			}
+			ok, anew := times.believes(atUs)
+			if !ok {
+				found.Damaged = true
+				return
+			}
+			if anew {
+				found.FirstUs, found.LastUs, found.anchors, clockRank = math.MaxInt64, 0, nil, 0
+				controls.places = nil
 			}
 			if atUs > 0 {
 				found.FirstUs, found.LastUs = min(found.FirstUs, atUs), max(found.LastUs, atUs)

@@ -17,6 +17,8 @@ const (
 	mostPointsInAll = 3_000_000
 	// Records can be a little out of order, so reading goes on for so long after the end.
 	afterEnd = 10 * time.Second
+	// And for so many values, because one of them can have a wrong time.
+	valuesAfterEnd = 1000
 )
 
 // ErrOtherFile is for a file that is not the one that was looked at.
@@ -43,17 +45,23 @@ func (found *Log) Read(from io.Reader, fromUs, toUs int64) (map[string]*Series, 
 		return nil, err
 	}
 	series := map[string]*Series{}
-	inAll, most := 0, mostPoints
+	inAll, most, after := 0, mostPoints, 0
 	stop := toUs + afterEnd.Microseconds()
 	err = robotdata.ReadLog(reader, func(entry robotdata.Entry) bool {
 		shown, copied := strings.CutPrefix(entry.Name, ntPrefix)
 		return entry.Kind != schemaKind && !hidden(shown) && !(copied && found.direct[shown]) &&
 			(!strings.HasPrefix(entry.Kind, "string") || strings.HasPrefix(entry.Kind, "struct"))
 	}, func(entry robotdata.Entry, atUs int64, value any) {
+		if atUs < 0 || atUs > found.LastUs {
+			return // Look did not believe this time either.
+		}
 		if atUs > toUs {
-			counting.enough = counting.enough || atUs > stop
+			if after++; atUs > stop && after > valuesAfterEnd {
+				counting.enough = true
+			}
 			return
 		}
+		after = 0
 		entry.Name = strings.TrimPrefix(entry.Name, ntPrefix)
 		var parts []robotdata.Part
 		if data, isBytes := value.([]byte); isBytes && !robotdata.KnowsStruct(entry.Kind) {

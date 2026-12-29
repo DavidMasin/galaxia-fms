@@ -112,6 +112,37 @@ test("a log opens beside its films, and goes from one enable to the next", async
   await expect(page.locator("#after")).toBeDisabled();
 });
 
+test("the space bar and Enter press nothing, also after a click", async ({ page }) => {
+  await page.goto("/recordings/open");
+  await choose(page, "a.wpilog", robotLog());
+  const play = viewer(page).locator("#play");
+  await play.click();
+  await expect(play).toHaveText("Pause");
+  await play.press(" ");
+  await play.press("Enter");
+  await expect(play).toHaveText("Pause");
+  await play.press("k");
+  await expect(play).toHaveText("Play");
+  await page.locator("#after").click();
+  await expect(page.locator("#enables [aria-pressed=true]")).toContainText("31.0 s");
+  await page.locator("#after").press(" ");
+  await page.locator("#after").press("Enter");
+  await expect(page.locator("#enables [aria-pressed=true]")).toContainText("31.0 s");
+});
+
+test("a log with times that cannot be opens, and is called damaged", async ({ page }) => {
+  await page.goto("/recordings/open");
+  const log = new Log();
+  log.set("DS:enabled", "boolean", 20, 1);
+  log.set("DS:enabled", "boolean", 5, 0);
+  log.set("DS:enabled", "boolean", 2 ** 42, 1);
+  log.set("DS:enabled", "boolean", 1, 0);
+  await choose(page, "backwards.wpilog", log.file);
+  await expect(page.locator("#name")).toHaveText("backwards.wpilog");
+  await expect(page.locator("body")).toContainText("damaged: a part of it is missing");
+  await expect(viewer(page).locator("#time")).toBeVisible();
+});
+
 test("the log is slid against the film, and stays so", async ({ page }) => {
   await page.goto("/recordings/open");
   await choose(page, "a.wpilog", robotLog());

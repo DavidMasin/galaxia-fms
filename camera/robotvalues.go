@@ -245,7 +245,7 @@ func (follower *FmsFollower) askRun(ctx context.Context, id string, started, end
 				StartsAt: math.Round(run.StartedAt.Sub(started).Seconds()*1000) / 1000,
 				Marks:    append([]float64{}, run.Marks[:min(len(run.Marks), maxMarks)]...),
 			}
-			recorder.save(recording)
+			recorder.saveChange(recording)
 		}
 		return nil
 	}
@@ -445,11 +445,12 @@ func (recorder *Recorder) nothingMore(id string) {
 	if recording.automatic() && len(recording.Cameras) == 0 && !recording.RobotLog && !recording.RobotData {
 		if err := recorder.removeFiles(recording); err == nil {
 			recorder.forget(recording)
+			recorder.tellDeleted(recording, false)
 			return
 		}
 	}
 	recording.Asked = true
-	recorder.save(recording)
+	recorder.saveChange(recording)
 }
 
 // keepRobotValues writes the values beside a recording's films.

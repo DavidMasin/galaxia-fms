@@ -35,8 +35,10 @@ const (
 	markedLate = 3 * time.Second
 	// Counts that come one after another are one mark.
 	joinMarks = 3 * time.Second
-	// How many recordings the FMS is told of.
+	// How many recordings the FMS is told of, and how many of enables among them while there are others: a week of
+	// enables must not push the matches out.
 	reportRecordings = 200
+	reportEnables    = 100
 	maxFmsAnswer     = 8 << 20
 )
 
@@ -239,6 +241,13 @@ func (follower *FmsFollower) matchRuns() bool {
 	follower.mutex.Lock()
 	defer follower.mutex.Unlock()
 	return follower.match != nil && follower.match.running()
+}
+
+// ahead is how far the FMS's clock is ahead of this computer's.
+func (follower *FmsFollower) ahead() time.Duration {
+	follower.mutex.Lock()
+	defer follower.mutex.Unlock()
+	return follower.clockAhead
 }
 
 func (match *fmsMatch) running() bool {
@@ -724,7 +733,7 @@ func (recorder *Recorder) setResult(data []byte) {
 				recording.Alliances[i].Score = score
 			}
 		}
-		recorder.save(recording)
+		recorder.saveChange(recording)
 		return
 	}
 }
@@ -782,7 +791,7 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 	list := follower.recorder.List()
 	report.Recording, report.Problem = list.Recording, list.Problem
 	report.UsedBytes, report.FreeBytes = list.UsedBytes, list.FreeBytes
-	for _, recording := range list.Recordings[:min(len(list.Recordings), reportRecordings)] {
+	for _, recording := range worthReporting(list.Recordings) {
 		entry := recordingReport{
 			Id: recording.Id, Kind: recording.Kind, Match: recording.Match, MatchId: recording.MatchId,
 			Started: recording.Started.Add(follower.clockAhead), Seconds: recording.Seconds,
@@ -805,4 +814,28 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 		report.Recordings = append(report.Recordings, entry)
 	}
 	return follower.request(ctx, http.MethodPost, "/api/v1/cameras", report, nil)
+}
+
+// worthReporting picks those that the FMS is told of, the newest first.
+func worthReporting(recordings []Recording) []Recording {
+	others := 0
+	for _, recording := range recordings {
+		if recording.Kind != KindEnable {
+			others++
+		}
+	}
+	enables := max(reportEnables, reportRecordings-others)
+	var picked []Recording
+	for _, recording := range recordings {
+		if recording.Kind == KindEnable {
+			if enables--; enables < 0 {
+				continue
+			}
+		}
+		if len(picked) == reportRecordings {
+			break
+		}
+		picked = append(picked, recording)
+	}
+	return picked
 }

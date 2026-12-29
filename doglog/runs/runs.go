@@ -4,7 +4,7 @@
 //
 // Nothing that a person typed goes into any of it: no recording's name, no driver, no note. The Cloud can read run details
 // and paths even when the team's storage is encrypted. A camera's name is the one exception, as Studio needs it to
-// tell the films apart; Options.CameraNames gives another one.
+// tell the films apart; Options.CameraNames gives another one. And Options.Event is what somebody typed for DogLog.
 //
 // DogLog's documentation says little about how Studio shows a run, so the choices here follow its own code
 // (github.com/jonahsnider/doglog at 5ab1aaa, 2026-12-29: studio/src/sync/format.ts and runs.ts,
@@ -57,7 +57,7 @@ const (
 type Options struct {
 	// Start is the moment that the run's log and its films are counted from. The recording's own start when it is zero.
 	Start time.Time
-	// Event is the tournament's name or code, for matches of the FMS.
+	// Event is the tournament's name or code, for matches of the FMS. A person typed it, and it is sent as it is.
 	Event string
 	// CameraNames are other names for the cameras, by the name they have here, in case that one says too much.
 	CameraNames map[string]string
@@ -233,7 +233,7 @@ func kindWord(kind string) string {
 var madeAt = regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}`)
 
 // mark tells two recordings apart that began in the same second. It is made of times only, as the recording's id can hold a name
-// that somebody typed, and from few letters a name could be guessed again.
+// that somebody typed, and from few letters a name could be guessed again. All of them have to be final: ask only about a recording that is over.
 func mark(recording doglog.Recording) string {
 	made := madeAt.FindString(recording.ID)
 	text := fmt.Sprintf("%s|%s|%d", recording.Kind, made, recording.Started.UnixNano())

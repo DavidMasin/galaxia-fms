@@ -60,7 +60,7 @@ func TestLifeInThePretendCloud(t *testing.T) {
 		}},
 	} {
 		want := step.want()
-		plan := Changes(was, want, list())
+		plan := Changes(Round{Was: was, Want: want, Have: list()})
 		require.NotEmpty(t, plan.Changes, step.name)
 		require.NoError(t, client.Apply(ctx, plan.Changes), step.name)
 		listing := list()
@@ -80,14 +80,32 @@ func TestLifeInThePretendCloud(t *testing.T) {
 			assert.Equal(t, id, found.ID, step.name) // Links to it still work.
 		}
 		id = found.ID
-		assert.Empty(t, Changes(want, want, listing).Changes, step.name)
-		assert.Empty(t, Changes(nil, want, listing).Changes, step.name)
+		assert.Empty(t, Changes(Round{Was: want, Want: want, Have: listing}).Changes, step.name)
+		assert.Empty(t, Changes(Round{Want: want, Have: listing}).Changes, step.name)
 		was = want
 	}
-	require.NoError(t, client.Apply(ctx, Changes(nil, real, list()).Changes))
+
+	// A person puts all of it into a run of their own, and later takes that away.
+	var move []Change
+	for _, file := range was.Files {
+		move = append(move, Assign{File: FileRef{Path: file.Path}, Run: RunRef{Key: "2026/CAPH/Q18#x"}})
+	}
+	require.NoError(t, client.Apply(ctx, move))
+	assert.Empty(t, Changes(Round{Was: was, Want: was, Have: list()}).Changes)
+	want := was.copy()
+	want.Files = append(want.Files, Stored{Kind: Log, Path: "galaxia/a/y.wpilog", Size: 7})
+	require.NoError(t, client.Apply(ctx, Changes(Round{Was: was, Want: want, Have: list()}).Changes))
+	require.Len(t, list().Runs, 1)
+	assert.Len(t, list().Runs[0].Files, len(want.Files))
+	require.NoError(t, client.Apply(ctx, []Change{doglog.RemoveRun{ID: list().Runs[0].ID}}))
+	assert.Empty(t, Changes(Round{Was: want, Want: want, Have: list()}).Changes)
+	require.NoError(t, client.Apply(ctx, Changes(Round{Was: want, Want: want, Have: list(), Again: true}).Changes))
+	was = want
+
+	require.NoError(t, client.Apply(ctx, Changes(Round{Want: real, Have: list()}).Changes))
 	require.Len(t, list().Runs, 2)
-	require.NoError(t, client.Apply(ctx, Changes(was, nil, list()).Changes))
-	require.NoError(t, client.Apply(ctx, Changes(real, nil, nil).Changes))
+	require.NoError(t, client.Apply(ctx, Changes(Round{Was: was, Have: list()}).Changes))
+	require.NoError(t, client.Apply(ctx, Changes(Round{Was: real}).Changes))
 	assert.Empty(t, list().Runs)
 	assert.Empty(t, list().Loose)
 }

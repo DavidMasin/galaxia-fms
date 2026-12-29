@@ -228,13 +228,13 @@ func TestLife(t *testing.T) {
 					}
 					return nil
 				}
-				cloud.apply(Changes(nil, was, listing()).Changes)
+				cloud.apply(Changes(Round{Want: was, Have: listing()}).Changes)
 				require.Equal(t, was, cloud.says("galaxia-1"))
 
 				want := was.copy()
 				one.change(want)
 				slices.SortFunc(want.Files, func(a, b Stored) int { return map[bool]int{true: -1, false: 1}[a.Path < b.Path] })
-				plan := Changes(was, want, listing())
+				plan := Changes(Round{Was: was, Want: want, Have: listing()})
 				assert.Equal(t, one.changes, plan.Changes)
 				assert.Equal(t, one.unstore, plan.Unstore)
 				cloud.apply(plan.Changes)
@@ -242,7 +242,7 @@ func TestLife(t *testing.T) {
 				if len(one.changes) > 0 {
 					assert.Equal(t, want, cloud.says("galaxia-1"))
 				}
-				plan = Changes(want, want, listing())
+				plan = Changes(Round{Was: want, Want: want, Have: listing()})
 				assert.Empty(t, plan.Changes)
 				assert.Empty(t, plan.Unstore)
 			})
@@ -252,24 +252,30 @@ func TestLife(t *testing.T) {
 
 func TestDeletedByAPerson(t *testing.T) {
 	cloud, was := newCloud(t, false), record()
-	cloud.apply(Changes(nil, was, nil).Changes)
-	plan := Changes(was, nil, cloud.list())
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	plan := Changes(Round{Was: was, Have: cloud.list()})
 	assert.Len(t, plan.Unstore, 5) // With the films' pictures.
 	assert.Len(t, plan.Changes, 3)
 	cloud.apply(plan.Changes)
 	assert.Empty(t, cloud.runs)
-	assert.Empty(t, Changes(was, nil, cloud.list()).Changes)
+	assert.Empty(t, Changes(Round{Was: was, Have: cloud.list()}).Changes)
 
 	// Somebody put a file of their own into the run. It is not ours to take.
-	cloud.apply(Changes(nil, was, nil).Changes)
+	cloud.apply(Changes(Round{Want: was}).Changes)
 	cloud.files["2026/other.mp4"] = &listed{CloudFile{Kind: Video, Path: "2026/other.mp4"}, was.Key}
-	plan = Changes(was, nil, cloud.list())
+	plan = Changes(Round{Was: was, Have: cloud.list()})
 	assert.NotContains(t, plan.Unstore, "2026/other.mp4")
 	cloud.apply(plan.Changes)
 	assert.Len(t, cloud.says(was.Key).Files, 1)
 
+	// A note that is broken takes away nothing that is not ours.
+	was.Files[0].Path = "2026/other.mp4"
+	plan = Changes(Round{Was: was, Have: cloud.list()})
+	assert.NotContains(t, plan.Unstore, "2026/other.mp4")
+	assert.Empty(t, plan.Changes)
+
 	// Without knowing what was sent, nothing is taken away.
-	assert.Equal(t, Plan{}, Changes(nil, nil, cloud.list()))
+	assert.Equal(t, Plan{}, Changes(Round{Have: cloud.list()}))
 }
 
 // Studio lists the storage when somebody opens its page, and makes runs of what it finds, also between our upload and our word.
@@ -278,7 +284,7 @@ func TestStudioWasFirst(t *testing.T) {
 		cloud, want := newCloud(t, careful), record()
 		cloud.apply([]Change{Add{Kind: Video, Path: "galaxia/a/field-pc.mp4", Size: 1000, Run: &RunRef{Key: "video:x"}}})
 		cloud.files["galaxia/a/x-sent.wpilog"] = &listed{CloudFile: CloudFile{Kind: Log, Path: "galaxia/a/x-sent.wpilog"}}
-		cloud.apply(Changes(nil, want, cloud.list()).Changes)
+		cloud.apply(Changes(Round{Want: want, Have: cloud.list()}).Changes)
 		assert.Equal(t, want, cloud.says(want.Key))
 		assert.Len(t, cloud.runs, 1)
 	}
@@ -286,7 +292,7 @@ func TestStudioWasFirst(t *testing.T) {
 
 func TestWhatPeopleChangedStays(t *testing.T) {
 	cloud, was := newCloud(t, false), record()
-	cloud.apply(Changes(nil, was, nil).Changes)
+	cloud.apply(Changes(Round{Want: was}).Changes)
 	no := false
 	cloud.apply([]Change{
 		Update{File: FileRef{Path: "galaxia/a/pi-red.mp4"}, Camera: "Broadcast", Offset: number(1.5)},
@@ -294,9 +300,9 @@ func TestWhatPeopleChangedStays(t *testing.T) {
 	})
 	want := was.copy()
 	want.Files[1].Offset, want.Files[1].Camera, want.Details.Event = number(-0.3), "Red", "Other"
-	assert.Empty(t, Changes(was, want, cloud.list()).Changes)
+	assert.Empty(t, Changes(Round{Was: was, Want: want, Have: cloud.list()}).Changes)
 	// The same when nobody remembers what was sent.
-	assert.Empty(t, Changes(nil, want, cloud.list()).Changes)
+	assert.Empty(t, Changes(Round{Want: want, Have: cloud.list()}).Changes)
 
 	// What is missing is filled in, also by somebody who does not remember.
 	cloud.files["galaxia/a/field-pc.mp4"].Offset = nil
@@ -306,10 +312,100 @@ func TestWhatPeopleChangedStays(t *testing.T) {
 		Add{Kind: Video, Path: "galaxia/a/field-pc.mp4", Size: 1000},
 		Update{File: FileRef{Path: "galaxia/a/field-pc.mp4"}, Offset: number(0)},
 		SetDetails{Run: RunRef{Key: was.Key}, Details: Details{Team: 5987}},
-	}, Changes(nil, want, cloud.list()).Changes)
+	}, Changes(Round{Want: want, Have: cloud.list()}).Changes)
 }
 
 // A run with no file must not be made: nobody would find it again, as Cloud lists files.
 func TestNoEmptyRun(t *testing.T) {
-	assert.Empty(t, Changes(nil, &Record{Key: "galaxia-1", Details: record().Details}, &Listing{}).Changes)
+	assert.Empty(t, Changes(Round{Want: &Record{Key: "galaxia-1", Details: record().Details}, Have: &Listing{}}).Changes)
+}
+
+// Somebody put our files into a run of their own in Studio.
+func TestMovedByAPerson(t *testing.T) {
+	cloud, was := newCloud(t, false), record()
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	for _, other := range []string{"2026/CAPH/Q18#WPILIB_1.wpilog", "galaxia-2"} {
+		for _, file := range cloud.files {
+			file.key = cloud.run(other).Key
+		}
+		delete(cloud.runs, was.Key)
+		for _, again := range []bool{false, true} {
+			assert.Empty(t, Changes(Round{Was: was, Want: was, Have: cloud.list(), Again: again}).Changes)
+		}
+		// What comes later goes to the rest, and does not make a run of its own.
+		want := was.copy()
+		want.Files = append(want.Files, Stored{Kind: Log, Path: "galaxia/a/x-robot.wpilog", Size: 5})
+		want.Details.Match = "RUN3"
+		assert.Equal(t, []Change{
+			Add{Kind: Log, Path: "galaxia/a/x-robot.wpilog", Size: 5, Run: &RunRef{ID: "id of " + other}},
+		}, Changes(Round{Was: was, Want: want, Have: cloud.list()}).Changes)
+	}
+
+	// Only one of them: the rest stays, and so does our run.
+	cloud = newCloud(t, false)
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	cloud.files["galaxia/a/pi-red.mp4"].key = cloud.run("galaxia-2").Key
+	want := was.copy()
+	want.Details.Match = "RUN3"
+	assert.Equal(t, []Change{SetDetails{Run: RunRef{Key: was.Key}, Details: Details{Match: "RUN3"}}},
+		Changes(Round{Was: was, Want: want, Have: cloud.list()}).Changes)
+}
+
+func TestDeletedInStudio(t *testing.T) {
+	cloud, was := newCloud(t, false), record()
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	want := was.copy()
+	want.Files = append(want.Files, Stored{Kind: Log, Path: "galaxia/a/x-robot.wpilog", Size: 5})
+
+	delete(cloud.files, "galaxia/a/pi-red.mp4")
+	plan := Changes(Round{Was: was, Want: want, Have: cloud.list()})
+	assert.Equal(t, []string{"galaxia/a/pi-red.mp4"}, plan.Gone)
+	assert.Empty(t, plan.Unstore)
+	assert.Len(t, plan.Changes, 1) // The new log.
+
+	// The whole run: what comes later stays away too.
+	clear(cloud.files)
+	clear(cloud.runs)
+	plan = Changes(Round{Was: was, Want: want, Have: cloud.list()})
+	assert.Len(t, plan.Gone, 4)
+	assert.Empty(t, plan.Changes)
+
+	plan = Changes(Round{Was: was, Want: want, Have: cloud.list(), Again: true})
+	assert.Empty(t, plan.Gone)
+	cloud.apply(plan.Changes)
+	assert.Equal(t, want.Details, cloud.says(want.Key).Details)
+	assert.Len(t, cloud.says(want.Key).Files, 4)
+
+	// It was about to be sent and nobody saw it arrive: that is no deletion.
+	plan = Changes(Round{Tried: want, Want: want, Have: &Listing{}})
+	assert.Empty(t, plan.Gone)
+	assert.Len(t, plan.Changes, 5)
+}
+
+// The program ended after it sent something and before it wrote that down.
+func TestEndedInBetween(t *testing.T) {
+	cloud, was := newCloud(t, false), record()
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	tried := was.copy()
+	tried.Files[1].Offset, tried.Details.Match = number(-0.5), "RUN3"
+	cloud.apply(Changes(Round{Was: was, Want: tried, Have: cloud.list()}).Changes)
+	want := was.copy()
+	want.Files[1].Offset, want.Details.Match = number(-0.7), "RUN4"
+	assert.Equal(t, []Change{
+		Update{File: FileRef{Path: "galaxia/a/pi-red.mp4"}, Offset: number(-0.7)},
+		SetDetails{Run: RunRef{Key: was.Key}, Details: Details{Match: "RUN4"}},
+	}, Changes(Round{Was: was, Tried: tried, Want: want, Have: cloud.list()}).Changes)
+
+	// What was only tried and is not wanted any more goes too.
+	assert.Len(t, Changes(Round{Tried: was, Have: cloud.list()}).Changes, 3)
+}
+
+func TestTheSameMoment(t *testing.T) {
+	cloud, was := newCloud(t, false), record()
+	cloud.apply(Changes(Round{Want: was}).Changes)
+	cloud.runs[was.Key].Start = "2026-12-29T20:16:05.000Z"
+	assert.Empty(t, Changes(Round{Was: was, Want: was, Have: cloud.list()}).Changes)
+	want := was.copy()
+	want.Details.Start = "2026-12-29T22:16:02+02:00"
+	assert.Len(t, Changes(Round{Was: was, Want: want, Have: cloud.list()}).Changes, 1)
 }

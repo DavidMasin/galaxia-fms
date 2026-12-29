@@ -133,8 +133,19 @@ func TestTheServiceOnThisComputer(t *testing.T) {
 	}
 	require.NotNil(t, adapter)
 	addresses := join.NewAddresses()
-	require.ErrorIs(t, addresses.Add(*adapter, netip.PrefixFrom(taken, own.Bits())), join.ErrTaken,
-		"Windows finds the computer that has the address")
+	// A container that has just started still checks its own address, and answers nobody until that is done.
+	inside := ""
+	assert.Eventually(t, func() bool {
+		output, _ := exec.Command("docker", "exec", container, "ipconfig", "/all").CombinedOutput()
+		inside = string(output)
+		return strings.Contains(inside, taken.String()+"(Preferred)")
+	}, 30*time.Second, time.Second)
+	if err = addresses.Add(*adapter, netip.PrefixFrom(taken, own.Bits())); !assert.ErrorIs(t, err, join.ErrTaken,
+		"Windows finds the computer that has the address") {
+		t.Log(inside, powershell(t, "Get-NetIPInterface -AddressFamily IPv4 | Format-Table ifIndex, InterfaceAlias, "+
+			"DadTransmits, DadRetransmitTime | Out-String; Get-NetNeighbor -AddressFamily IPv4 | Out-String"))
+		_ = addresses.Remove(*adapter, netip.PrefixFrom(taken, own.Bits()))
+	}
 	assert.Equal(t, []string{own.String()}, addressesOf(t, adapter))
 
 	bytesOf := own.Masked().Addr().As4()

@@ -6,6 +6,7 @@ import (
 	"golang.org/x/sys/windows"
 	"net"
 	"net/netip"
+	"slices"
 	"time"
 	"unsafe"
 )
@@ -66,11 +67,25 @@ func (WindowsAddresses) Add(adapter net.Interface, address netip.Prefix) error {
 	return errors.Join(errNotFinished, WindowsAddresses{}.Remove(adapter, address))
 }
 
-// Remove takes the address off again.
+// Remove takes the address off again. One that is not there, as after a restart, is no error: Windows has more than one
+// word for that, so it is asked whether the address is there.
 func (WindowsAddresses) Remove(adapter net.Interface, address netip.Prefix) error {
 	code, _, _ := deleteAddress.Call(uintptr(unsafe.Pointer(row(adapter, address))))
-	if errno := windows.Errno(code); errno != 0 && errno != windows.ERROR_NOT_FOUND {
+	if errno := windows.Errno(code); errno != 0 && there(adapter, address) {
 		return fmt.Errorf("Windows: %w", errno)
 	}
 	return nil
+}
+
+func there(adapter net.Interface, address netip.Prefix) bool {
+	addresses, err := adapter.Addrs()
+	if err != nil {
+		// Unless the whole adapter is gone, and the address with it, nobody can say.
+		_, err = net.InterfaceByIndex(adapter.Index)
+		return err == nil
+	}
+	return slices.ContainsFunc(addresses, func(one net.Addr) bool {
+		prefix, err := netip.ParsePrefix(one.String())
+		return err == nil && prefix.Addr() == address.Addr()
+	})
 }

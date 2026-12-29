@@ -28,6 +28,7 @@ const STYLE = `
 #doglog-room fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 #doglog-room legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 #doglog-room label { display: flex; gap: 10px; align-items: baseline; }
+#doglog-room input:is([type=checkbox], [type=radio]) { width: auto; flex: none; }
 #doglog-room label small { display: block; }
 #doglog-room input[type=number] { width: 7em; }
 #doglog-room .problem { border-left: 3px solid var(--amber); padding-left: 12px; }

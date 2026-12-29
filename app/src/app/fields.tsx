@@ -104,13 +104,16 @@ export default function Fields() {
     );
   }
   const { here, others: found } = sortNearby<FieldNearby>(fields, around?.found ?? []);
-  // A known field is opened where it answers now, which can be another address than the last time.
+  // A known field is opened where it answers now, which can be another address than the last time. The one that is connected
+  // stays where it is, also when it is seen at a second address.
+  const isConnected = (known: SavedField) => known.id === field?.id && online;
+  const addressOf = (known: SavedField) => (isConnected(known) ? known.host : here.get(known.id) ?? known.host);
   const openKnown = async (known: SavedField) => {
-    const next = { ...known, host: here.get(known.id) ?? known.host };
+    const next = { ...known, host: addressOf(known) };
     await go(await chooseField(next), next);
   };
   const stateOf = (known: SavedField) => (
-    known.id === field?.id && online ? t.connect.now : here.has(known.id) ? firstWords.here : ago(new Date(known.usedAt).toISOString())
+    isConnected(known) ? t.connect.now : here.has(known.id) ? firstWords.here : ago(new Date(known.usedAt).toISOString())
   );
 
   return (
@@ -128,7 +131,7 @@ export default function Fields() {
               <Row
                 key={known.id} testID={`field.${known.id}`} title={known.name} icon="field"
                 iconColor={fields.length > 1 ? fieldColor(known.color) : undefined}
-                detail={`${here.get(known.id) ?? known.host}, ${stateOf(known)}`}
+                detail={`${addressOf(known)}, ${stateOf(known)}`}
                 onPress={() => openKnown(known).catch((failure) => setTrouble(failureOf(failure)))}
                 right={<Button small title={t.remove} label={t.connect.removeLabel(known.name)} onPress={() => forgetField(known)} />}
               />

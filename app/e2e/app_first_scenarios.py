@@ -1,7 +1,10 @@
 """The demo field, and what a phone does with a field it knows. Taken in by galaxia_scenario.py."""
 
+import time
+
 import field
 import galaxia_scenario as galaxia  # It takes this file in at its end: use its names only inside functions.
+from phone import Problem
 
 
 def demo_field(phone, simulated):
@@ -45,6 +48,37 @@ def demo_field(phone, simulated):
         phone.note("broken", "Demo", "It is still there after leaving it.")
 
 
-SCENARIOS = [demo_field]
-SCREENS = {"demo_field": ["fields", "index"]}
+def field_moves(phone, simulated):
+    """The field's computer gets another address while the app is in use. The app goes on there alone, still signed in."""
+    galaxia.enter(phone, simulated)
+    phone.touch("tab.field")
+    try:
+        with simulated.announced():
+            simulated.link(field.DOWN)
+            simulated.fms.moved = True
+            simulated.link(field.UP)
+            phone.wait("connection.lost", seconds=10)
+            simulated.fms.requests.clear()
+            deadline = time.monotonic() + 40
+            while phone.elements() and phone.by_id("connection.lost"):
+                if time.monotonic() > deadline:
+                    raise Problem("The app did not find its field at the new address within 40 s.")
+            phone.wait("home.stations")
+            phone.touch("tab.more")
+            phone.touch("more.account")  # Asks the field, with the sign-in.
+            phone.wait("account.signOut")
+            phone.shot("Account, field at another address")
+            if not any("gapp_" in header for _, headers in simulated.fms.requests for header in headers):
+                phone.note("broken", "Field at another address", "Nothing was asked there with the sign-in.")
+    finally:
+        simulated.fms.moved = False
+    phone.touch("tab.more")
+    phone.touch("more.fields")
+    phone.write(galaxia.ADDRESS, "fields.address")  # The tests after this one mean the usual address.
+    phone.touch("fields.connect")
+    phone.wait("tab.field", seconds=20)
+
+
+SCENARIOS = [demo_field, field_moves]
+SCREENS = {"demo_field": ["fields", "index"], "field_moves": ["fields", "index"]}
 ONCE = []

@@ -4498,3 +4498,16 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: From the FMS's pages to the film and to DogLog
+
+The Robot page, one recording's page, the code journal, the evening page and the practice runs lead to the film of what they
+show (only on the computer that has it) and to its run in DogLog Studio, or say in a word where that stands. The cameras page
+says how it goes with DogLog for the whole field. The camera program sends it with its report (`FmsFollower.DoglogStates`); an
+older one sends nothing, and then nothing is shown.
+
+**Decided:** a DogLog problem never turns the cameras' sign on Match Play red, as no match waits for it. The FMS shows only links
+to `https://doglog.studio`. DogLog does not describe the link to a run; it was read from Studio's public files and can change.
+Only the newest 200 recordings are known to the FMS, so older ones have no links.
+
+**Not tried:** a real run in DogLog Studio, and the queue that fills in the states, which is another pull request.

@@ -70,10 +70,11 @@ const CodeEntry = (function () {
     if (entry.compare) {
       links.append(make("a", "", "Compare with the code before").attr("href", entry.compare));
     }
-    entry.recordings.slice(0, mostRecordings).forEach((recording) => links.append(
+    entry.recordings.slice(0, mostRecordings).forEach((recording) => links.append(make("span").append(
       make("a", "", clock(recording.started) + (recording.title ? " " + recording.title : " recording") +
         ({good: ", worked", bad: ", did not work"}[recording.result] || ""))
-        .attr("href", "/robot/recordings/" + encodeURIComponent(recording.id))));
+        .attr("href", "/robot/recordings/" + encodeURIComponent(recording.id)),
+      FilmLinks.place("robot", recording.id, "recording of " + clock(recording.started)))));
     if (entry.recordings.length > mostRecordings) {
       links.append(make("span", "text-secondary", "and " + (entry.recordings.length - mostRecordings) + " older ones"));
     }

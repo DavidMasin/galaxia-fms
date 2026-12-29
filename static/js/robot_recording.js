@@ -274,6 +274,7 @@ $(function () {
     $("#recordingTitle").val(recording.title).attr("placeholder", nameOf(recording));
     $("#recordingNote").val(recording.note);
     $("#recordingLog").attr("href", "/api/v1/robot" + path + "/log.wpilog");
+    $("#recordingFilm").append(FilmLinks.place("robot", id, "", true));
     $("#recordingDeleteBox").toggleClass("d-none", !robot.manage);
     $("#recordingAll").removeClass("d-none");
     drawFacts();

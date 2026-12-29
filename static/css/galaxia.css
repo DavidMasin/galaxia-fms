@@ -1116,3 +1116,14 @@ a.notice:hover, a.notice:focus-visible {
 .notice-toast .btn-close {
   padding: 14px;
 }
+
+/* The links from a recording to its film and to DogLog (film_links.js), beside or under what they belong to. */
+.film-links { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gx-s1) var(--gx-s3);
+  font-size: var(--gx-t-small); }
+.film-links:empty { display: none; }
+.film-links a:not(.btn) { padding: var(--gx-s1) 0; }
+.film-links span { overflow-wrap: anywhere; }
+.film-links-more { display: flex; margin-top: var(--gx-s3); font-size: inherit; }
+.robot-recording .film-links, .practice-table .film-links { display: flex; }
+.robot-recording .film-links:empty, .practice-table .film-links:empty { display: none; }
+.code-links .film-links { margin-left: var(--gx-s2); }

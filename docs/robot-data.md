@@ -120,6 +120,9 @@ The recordings are in the folder `robot` beside the field's database. They take 
 go first. Both can be changed in **Settings**. They are not part of the field's [backup](backup.md): download the ones you
 want to keep elsewhere.
 
+With the field's cameras, a recording also leads to its film (on the computer that has the film, and only there) and, once
+DogLog is set up, to its run in DogLog Studio. Studio asks for a sign-in and shows the run to your DogLog team.
+
 ## Good to know
 
 - Values that a program does not publish cannot be shown. **DogLog** stops publishing while the robot is connected to a field

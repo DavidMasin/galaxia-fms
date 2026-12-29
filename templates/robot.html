@@ -61,6 +61,7 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
       <section class="card card-body">
         <h2 class="h5">What happened</h2>
         <ul class="robot-events" id="recordingEvents"></ul>
+        <div id="recordingFilm"></div>
         <h2 class="h5 mt-3">Take it with you</h2>
         <div class="d-flex flex-wrap gap-2">
           <a class="btn btn-secondary" id="recordingLog">Download for AdvantageScope</a>
@@ -272,6 +273,7 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
 {{end}}
 {{define "script"}}
 <script src="/static/js/robot_shared.js"></script>
+<script src="/static/js/film_links.js"></script>
 {{if .Recording}}
 <script src="/static/js/robot_recording.js"></script>
 {{else}}

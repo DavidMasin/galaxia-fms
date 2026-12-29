@@ -4193,3 +4193,20 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: A hunt for faults in release 1.3.0
+
+Thread "Hunt faults in release 1.3.0" of the round of 25. Main was looked at, not the evening's branches, for what would
+spoil the first evening on the real field. Every fix has a test that fails without it. The whole list, with what was looked
+at and found sound, is in the project files: `round-25/hunt/found.md`.
+
+**In this pull request:** a NetworkTables value nested without end no longer ends the FMS (`nt4/msgpack.go`); the client
+follows the computer's clock when Windows sets it anew (`nt4/client.go`); an installed galaxia-fms keeps a database named
+without a folder in the data folder (`data_folder.go`); the test server tells a late subscriber the last values, which two
+bench tests needed; the handbook no longer says that the space bar stops a robot in every mode; and `tools/soak`, a week of
+programming evenings on the real program with power cuts, a robot that comes and goes and a disk that fills up.
+
+**Sent to the Robot page's owner as patches** (pull request 229): a robot that says infinity no longer takes the Robot page
+away, and a recording that a power cut ends keeps its marks and is not lost from the list.
+
+**Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.

@@ -3,6 +3,7 @@ package camera
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/DavidMasin/galaxia-fms/doglog/repair"
 	"io"
 	"net"
@@ -115,7 +116,24 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", kind)
+	inPieces(r)
 	http.ServeFile(patientWriter{w, http.NewResponseController(w)}, r, filepath.Join(recorder.folder, id, file))
+}
+
+// filmPiece is some 2 seconds of film. With 2 MB something still had to wait now and then, with 8 MB for 10 seconds.
+const filmPiece = 1 << 20
+
+// inPieces makes a page's player get a film piece by piece. It asks for all that is left, takes a part, and leaves the
+// rest waiting in the connection until it is played. A browser has six connections to one address, so with six films
+// everything else on the page waited, for as long as they played. After a piece the player asks for the next one.
+// Whoever saves a film gets it whole.
+func inPieces(r *http.Request) {
+	from, open := strings.CutSuffix(r.Header.Get("Range"), "-")
+	from, isBytes := strings.CutPrefix(from, "bytes=")
+	if start, err := strconv.ParseInt(from, 10, 63); open && isBytes && err == nil && start >= 0 &&
+		r.Header.Get("Sec-Fetch-Dest") == "video" {
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+filmPiece-1))
+	}
 }
 
 func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path string) {

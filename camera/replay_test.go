@@ -150,7 +150,7 @@ func TestARunHasTheRobotsValuesBesideItsFilm(t *testing.T) {
 	require.NotNil(t, recording.Run)
 	assert.Equal(t, []any{7, "Noa", "Driving", []float64{1.5}},
 		[]any{recording.Run.Id, recording.Run.Driver, recording.Run.Part, recording.Run.Marks})
-	assert.InDelta(t, 0.5, recording.Run.StartsAt, 0.01)
+	assert.InDelta(t, 3.5, recording.Run.StartsAt, 0.01)
 	assert.False(t, recording.RobotData, "the robot's recording still goes on")
 	bench.fms.robot.recordings[1]["goingOn"] = false
 	bench.clock.add(askEmptyAgain + time.Second)
@@ -167,7 +167,7 @@ func TestARunHasTheRobotsValuesBesideItsFilm(t *testing.T) {
 	}
 	values := read()
 	require.Len(t, values.Recordings, 1)
-	assert.InDelta(t, 1, values.Recordings[0].StartsAt, 0.01)
+	assert.InDelta(t, 4, values.Recordings[0].StartsAt, 0.01)
 	assert.Len(t, values.Recordings[0].Names, 4, "no texts")
 	names := []string{}
 	for _, series := range values.Recordings[0].Series {
@@ -389,21 +389,21 @@ func TestAClipOfARecording(t *testing.T) {
 	require.NoError(t, err)
 	camera.send(55) // 3.6 seconds, with a whole picture every second.
 	bench.recorder.mutex.Lock()
-	bench.recorder.sessions[0].Marks = []Mark{{At: 0.5, Text: "early"}, {At: 2, Text: "here"}}
+	bench.recorder.sessions[0].Marks = []Mark{{At: 3.5, Text: "early"}, {At: 5, Text: "here"}}
 	bench.recorder.mutex.Unlock()
 	require.NoError(t, bench.recorder.StopByHand())
 	bench.recorder.finishing.Wait()
 	source := bench.recorder.List().Recordings[0]
-	require.NoError(t, bench.recorder.keepRobotValues(source.Id, robotValues{Recordings: []keptRobot{{Id: "a", StartsAt: 0.25, About: []byte("{}")}}}))
+	require.NoError(t, bench.recorder.keepRobotValues(source.Id, robotValues{Recordings: []keptRobot{{Id: "a", StartsAt: 3.25, About: []byte("{}")}}}))
 
-	for _, wrong := range [][2]float64{{1, 1.5}, {3, 1}, {0, 0}} {
+	for _, wrong := range [][2]float64{{4, 4.5}, {6, 4}, {0, 0}} {
 		_, err = bench.recorder.Cut(source.Id, wrong[0], wrong[1], "")
 		assert.Error(t, err, wrong)
 	}
 	_, err = bench.recorder.Cut("no such", 0, 2, "")
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	// What a person types is a name, and never a path.
-	body := `{"from":1.5,"to":3,"name":"../../a <b> \\ c:\u0000"}`
+	body := `{"from":4.5,"to":6,"name":"../../a <b> \\ c:\u0000"}`
 	answer := bench.ask("POST", "/recordings/"+url.PathEscape(source.Id)+"/clip", "127.0.0.1", body)
 	require.Equal(t, 200, answer.Code, answer.Body.String())
 	bench.recorder.finishing.Wait()

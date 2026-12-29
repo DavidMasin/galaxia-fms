@@ -33,14 +33,15 @@ const (
 )
 
 const (
-	enableName       = "Robot enabled"
-	whyNotRunning    = "The camera program was not running, or did not reach the FMS yet"
-	whyFmsLost       = "The FMS did not answer the camera program"
-	whyNoMatches     = "Matches are not recorded on this computer"
-	whyLate          = "The camera program heard of it too late"
-	disabledMode     = "disabled"
-	enableListPath   = "/api/v1/robot/recordings?limit=100"
-	leastCheckedOver = 3 * time.Second // The clocks of two computers and two ways to see an enable differ by less.
+	enableName     = "Robot enabled"
+	whyNotRunning  = "The camera program was not running, or did not reach the FMS yet"
+	whyFmsLost     = "The FMS did not answer the camera program"
+	whyNoMatches   = "Matches are not recorded on this computer"
+	whyLate        = "The camera program heard of it too late"
+	disabledMode   = "disabled"
+	enableListPath = "/api/v1/robot/recordings?limit=100"
+	// Two computers' clocks, and two ways to see an enable, differ by less.
+	clocksDiffer = 500 * time.Millisecond
 )
 
 var modeNames = map[string]string{"auto": "Autonomous", "teleop": "Driving", "test": "Test"}
@@ -277,7 +278,7 @@ func (enables *EnableFollower) follow(state robotState) {
 func (enables *EnableFollower) start(started time.Time, part int, since time.Time) *session {
 	recorder, before := enables.recorder, enables.recorder.lastOne()
 	if part == 0 && before != nil && before.Kind == KindEnable && before.CutOff &&
-		since.Before(before.ended().Add(leastCheckedOver)) {
+		since.Before(before.ended().Add(clocksDiffer)) {
 		part = max(before.Part, 1) + 1 // This program was ended in the middle of the same enable.
 	} else {
 		before = nil
@@ -391,7 +392,7 @@ func (enables *EnableFollower) count(now time.Time, on bool) {
 // little more than the shortest time can look like less.
 func (enables *EnableFollower) takeLength(state robotState, now time.Time) {
 	for _, one := range []*robotEnable{state.Recording, state.Newest} {
-		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started.Add(-leastCheckedOver)) {
+		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started) {
 			continue
 		}
 		enables.enabled = max(enables.enabled, min(time.Duration(one.Seconds*float64(time.Second)), now.Sub(enables.session.Started)))
@@ -446,7 +447,7 @@ func (enables *EnableFollower) lookForMissed(ctx context.Context, state robotSta
 func (recorder *Recorder) shows(started time.Time, seconds float64) bool {
 	ended := started.Add(time.Duration(seconds * float64(time.Second)))
 	for _, recording := range recorder.list {
-		if recording.Kind == KindClip || !recording.Started.Add(-leastCheckedOver).Before(ended) {
+		if recording.Kind == KindClip || !recording.Started.Before(ended) {
 			continue
 		}
 		// One that goes on has no length yet, and neither has one that is being finished after a crash.
@@ -455,6 +456,18 @@ func (recorder *Recorder) shows(started time.Time, seconds float64) bool {
 		}
 	}
 	return false
+}
+
+// remembers says whether a camera's last seconds go back to before a moment. Without any camera there is nothing to
+// remember, and the entry with what the robot told is all there can be; unless they are only not here yet. The caller holds
+// the mutex.
+func (recorder *Recorder) remembers(ended time.Time, notHereYet bool) bool {
+	for _, tape := range recorder.tapes {
+		if len(tape.pieces) > 0 && tape.pieces[0].at.Before(ended) {
+			return true
+		}
+	}
+	return len(recorder.tapes) == 0 && !notHereYet
 }
 
 // catchUp makes the film of an enable that is over from what the cameras sent last, or notes that there is none. The
@@ -468,7 +481,8 @@ func (enables *EnableFollower) catchUp(one robotEnable, started time.Time) {
 		why = enables.refusedWhy
 	case started.Before(enables.unwantedUntil):
 		why = whyNoMatches
-	case now.Sub(started) < keepTape:
+	case now.Sub(started) < keepTape && recorder.remembers(started.Add(time.Duration(one.Seconds*float64(time.Second))),
+		started.Before(enables.began)):
 		session, err := recorder.startFrom(KindEnable, enableName, started)
 		if err == nil {
 			for _, mode := range one.Modes {

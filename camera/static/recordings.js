@@ -235,7 +235,7 @@ export class Recordings {
     blur.hidden = !recording.cameras.some(camera => camera.blur);
     const remove = make("button", { className: "quiet", onclick: () => ask(`Delete ${recording.match || "this recording"}?`,
       [make("p", {}, "Its films are deleted from this computer. This cannot be undone." +
-        (this.last_told?.doglog?.connected ? " It is also taken out of DogLog and the team's storage." : ""))],
+        (this.last_told?.doglog?.connected ? " Its films and their pictures are also taken out of DogLog and the team's storage." : ""))],
       { yes: "Delete", danger: true, check: () => send(`/recordings/${encodeURIComponent(recording.id)}/delete`) }) }, "Delete");
     this.stage.replaceChildren(
       make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), replay, blur, keep, remove), films,
@@ -250,14 +250,18 @@ export class Recordings {
     this.stage.querySelector(".top h2").after(grid);
     this.hasGrid.then(has => { grid.hidden = !has || !this.places.length; });
     this.told = null;
-    // The cameras' films can begin later than the recording, as in a clip from just after a camera's start.
-    this.seek(Math.max(this.films.length ? Math.min(...this.films.map(film => film.starts)) : 0, 0) || 0);
+    // The cameras' films can begin later than the recording, each at its first whole picture: begin where all have one. A
+    // camera that joined much later does not hold up the others.
+    const firsts = this.places.filter(({ its }) => its.length).map(({ its }) => Math.min(...its.map(film => film.starts)));
+    const soon = Math.min(...firsts) + 3;
+    this.begins = Math.max(0, ...firsts.filter(starts => starts <= soon));
+    this.seek(this.begins);
   }
 
   toggle() {
     if (this.playing) return this.pause();
     if (!this.chosen) return;
-    if (this.at >= this.chosen.seconds - 0.05) this.seek(0);
+    if (this.at >= this.chosen.seconds - 0.05) this.seek(this.begins);
     this.playing = true;
     this.last = performance.now();
     this.button.textContent = "Pause";

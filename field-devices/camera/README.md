@@ -234,6 +234,8 @@ three minutes takes about 90 MB a camera. A start that is called off leaves noth
 - After a power cut, a recording that was cut off is finished at the next start.
 - While a camera program records, the referee panel has **Mark this moment in the film**. The mark is set 3 seconds
   before the press, as somebody has seen it by then. It changes nothing in the match.
+- `started` in `recording.json` is when the film begins, 3 seconds before what it is of, and `seconds`, the marks and a film's
+  `starts_at` count from there. In recordings of version 1.3 and before it is when the match or run itself began, and `starts_at` is about -3.
 - The marks are about when something happened, also when a camera's video came late over a full network. What a camera
   itself needs for a picture is not known, so a mark can be early by a fraction of a second.
 

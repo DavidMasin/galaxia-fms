@@ -168,6 +168,14 @@ class Phone:
             self.adb("root")
             self.adb("wait-for-device")
 
+    def keep_from(self, port):
+        """Nothing on the phone reaches this port of any computer until Android starts again."""
+        self.become_root()
+        for program in ("iptables", "ip6tables"):
+            self.shell(f"{program} -I OUTPUT -p tcp --dport {port} -j REJECT")
+            if f"dpt:{port}" not in self.shell(f"{program} -nL OUTPUT"):
+                raise Problem(f"Android could not be kept from port {port}.")
+
     def trust(self, authority, name):
         """Android itself trusts this authority from now on, as if it had come with the phone. Until it starts again."""
         self.become_root()

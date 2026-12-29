@@ -203,9 +203,11 @@ test("what somebody chose to blur is covered while the picture itself is not blu
   await expect(cover).toHaveCount(1);
   await expect(tile(page, DROPS)).toContainText("Faces are not blurred here");
   const place = async () => { const all = await tile(page, DROPS).boundingBox(), one = await cover.boundingBox(); return [(one.x - all.x) / all.width, one.width / all.width]; };
-  const [left, wide] = await place();
-  expect(left).toBeCloseTo(0.5, 1);
-  expect(wide).toBeCloseTo(0.25, 1);
+  await expect(async () => {  // It moves once the first picture says how wide it is.
+    const [left, wide] = await place();
+    expect(left).toBeCloseTo(0.5, 1);
+    expect(wide).toBeCloseTo(0.25, 1);
+  }).toPass();
   await change(page, one => { for (const camera of one.cameras) if (camera.name === DROPS) camera.blur = { state: "waiting", version: "3" }; });
   await page.goto(address("&at=3"));
   await expect(tile(page, DROPS)).toContainText("Not blurred yet");

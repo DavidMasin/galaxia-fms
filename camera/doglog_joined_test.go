@@ -201,6 +201,7 @@ func TestNoFilmGoesWithoutItsBlur(t *testing.T) {
 }
 
 // Whoever chooses more blur after a film went, and presses the page's button, has the old film replaced in the cloud.
+// No film loses its blur by it: that of the other camera, whose blur was taken off since then, stays as it was sent.
 func TestTheBlurChosenLaterReplacesTheFilmInTheCloud(t *testing.T) {
 	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "APPDATA"} {
 		t.Setenv(name, t.TempDir())
@@ -221,12 +222,24 @@ func TestTheBlurChosenLaterReplacesTheFilmInTheCloud(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
-	choose := func(width float64) {
-		_, err := bench.recorder.chooseBlur("pi", blur.Settings{Areas: []blur.Area{{Width: width, Height: 1}}})
+	choose := func(camera string, areas ...blur.Area) {
+		_, err := bench.recorder.chooseBlur(camera, blur.Settings{Areas: areas})
 		require.NoError(t, err)
 	}
-	choose(0.5)
+	choose("pi", blur.Area{Width: 0.5, Height: 1})
+	choose("left", blur.Area{Width: 0.5, Height: 1})
 	id := bench.anEnable()
+	folder := filepath.Join(bench.recorder.folder, id)
+	film, err := os.ReadFile(filepath.Join(folder, "pi.mp4"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "left.mp4"), film, 0o644))
+	bench.recorder.mutex.Lock()
+	recording := bench.recorder.find(id)
+	left := *recording.Cameras[0]
+	left.Name, left.File, left.base = "left", "left.mp4", "left"
+	bench.recorder.wantBlur(&left)
+	recording.Cameras = append(recording.Cameras, &left)
+	bench.recorder.mutex.Unlock()
 	bench.fms.robot.files = map[string]string{"/20261225-183001/log.wpilog": aLog("first", 91_000_000),
 		"/20261225-183002/log.wpilog": aLog("second", 92_000_000)}
 	require.NoError(t, bench.follower.askRobotValues(context.Background(), map[string]*emptyLog{}))
@@ -234,18 +247,21 @@ func TestTheBlurChosenLaterReplacesTheFilmInTheCloud(t *testing.T) {
 	require.NoError(t, err)
 	sender.parts.connect(t.Context(), sender)
 
-	blurred := func(content string) {
-		require.NoError(t, os.WriteFile(filepath.Join(bench.recorder.folder, id, "pi"+blurredEnd), []byte(content), 0o644))
+	blurred := func(film *RecordedCamera, content string) {
+		require.NoError(t, os.WriteFile(filepath.Join(folder, film.base+blurredEnd), []byte(content), 0o644))
 		bench.recorder.mutex.Lock()
-		bench.recorder.find(id).Cameras[0].Blur.State = blurReady
+		film.Blur.State = blurReady
 		bench.recorder.mutex.Unlock()
+	}
+	later := func() {
 		bench.clock.add(time.Minute)
 		comesToRest(t, sender)
 	}
 	films := func() (contents []string) {
 		for _, name := range bucket.Objects() {
 			if strings.HasSuffix(name, ".mp4") {
-				contents = append(contents, string(bucket.Get(name).Data))
+				data := bucket.Get(name).Data
+				contents = append(contents, strings.ToValidUTF8(string(data[:min(len(data), 30)]), "?"))
 			}
 		}
 		return contents
@@ -260,19 +276,25 @@ func TestTheBlurChosenLaterReplacesTheFilmInTheCloud(t *testing.T) {
 		return answer.Body.String()
 	}
 	comesToRest(t, sender)
-	assert.Empty(t, films(), "it waits for its blur")
-	blurred("the first choice")
-	require.Equal(t, []string{"the first choice"}, films())
+	assert.Empty(t, films(), "they wait for their blur")
+	pi := recording.Cameras[0]
+	blurred(pi, "pi, first choice")
+	blurred(&left, "left, first choice")
+	later()
+	require.ElementsMatch(t, []string{"pi, first choice", "left, first choice"}, films())
 	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":0`)
 
-	choose(0.9)
+	choose("pi", blur.Area{Width: 0.9, Height: 1})
+	choose("left")
 	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":1`)
 	assert.Contains(t, ask(http.MethodPost, "/doglog/room/blur"), `"again":1`)
 	comesToRest(t, sender)
-	assert.Equal(t, []string{"the first choice"}, films(), "the new copy is not made yet")
-	require.Equal(t, blurWaits, bench.recorder.List().Recordings[0].Cameras[0].Blur.State)
-	blurred("the second choice")
-	assert.Equal(t, []string{"the second choice"}, films())
+	assert.ElementsMatch(t, []string{"pi, first choice", "left, first choice"}, films(), "the new copy is not made yet")
+	require.Equal(t, blurWaits, pi.Blur.State)
+	blurred(pi, "pi, second choice")
+	later()
+	assert.ElementsMatch(t, []string{"pi, second choice", "left, first choice"}, films())
+	assert.FileExists(t, filepath.Join(folder, "left"+blurredEnd))
 	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":0`)
 	assert.Len(t, cloud.Runs(), 1)
 }

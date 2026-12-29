@@ -598,9 +598,10 @@ func (joint *dogLogJoint) page() *cloudroom.Page {
 			}
 			return told.Version
 		},
-		// The ready copy has the blur of an earlier choice, and would go as it is.
+		// The ready copy has the blur of an earlier choice, and would go as it is. No film loses its blur here: what was seen
+		// cannot be taken back.
 		Again: func(id string) error {
-			if err := recorder.BlurAgain(id); err != nil {
+			if err := recorder.BlurMore(id); err != nil {
 				return err
 			}
 			return joint.queue().Add(id)

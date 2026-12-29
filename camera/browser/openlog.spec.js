@@ -82,6 +82,8 @@ test.afterAll(() => {
   program?.kill();
   if (folder) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 });
+// The graphs' page is tried here; grid.spec.js has a log beside the grid.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("cameras.openlog.grid", "false")));
 test.beforeEach(({ page }) => { page.on("pageerror", problem => { throw problem; }); });
 
 const choose = (page, name, buffer) => page.locator("#input").setInputFiles({ name, mimeType: "", buffer });

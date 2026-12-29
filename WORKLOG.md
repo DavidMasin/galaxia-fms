@@ -4793,3 +4793,19 @@ of 20, 139 ms at worst, and no further apart at the end than at the start. Films
 by themselves. On the quiet machine, 45 s: 30 ms, 63 ms and 80 ms, and 3 of 8196 pictures left out.
 **Not tried:** the driver station PC, WebView2, the FIRST Driver Station beside it, real cameras. A camera whose clock runs faster than
 another's is not put right: a recording has one start for each film.
+
+## 2026-12-29: Recordings open in DogLog Studio
+
+`<studio-button>` and `<studio-follow>` (`/recordings/studio.js`) are for the pages of the recordings: one press opens the same
+recording at the same second in DogLog Studio on this computer, and the films can follow Studio's cursor. The pages get them
+from their own pull requests. `studiolink/` starts Studio's `doglog` command.
+
+**Decided:** only `window list`, `source get`, `source update`, `timeline get`, `timeline update`, `run list`, and `source delete` for
+a log that was opened from here are ever run; the command could also write to the robot. `source update` without a run or a file
+connects Studio to the robot, so that is checked before anything starts. On Windows the program behind `doglog.cmd` is started, as
+a `.cmd` reads its arguments like a shell. A Studio that the button started stays when the camera program ends
+(`camera/process_windows.go`). A recording that is not in DogLog goes over as the FMS's log, without films, and the copy is deleted
+at once. Following costs one short process a second, one in three seconds while Studio stands still, and none while a film is made
+or nobody looks.
+**Checked** with the real Studio 2026.8.0 for Linux without internet: opening, moving, one recording after another, a file name with
+quotes, `&` and Hebrew. **Not checked:** Windows, a run in DogLog's Cloud, its films, and being signed in.

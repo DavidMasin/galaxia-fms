@@ -193,9 +193,10 @@ type Recorder struct {
 	choices   Choices
 	// askValue gets one more of the robot's values from the FMS; nil without one.
 	askValue  func(ctx context.Context, robot, name string) (keptSeries, error)
-	logFiles  logFiles   // Those that somebody opened; see openlog.go.
-	values    sync.Mutex // Held while a file with the robot's values is changed.
-	autos     autoStore  // Which autonomous ran in each; see autos.go.
+	logFiles  logFiles     // Those that somebody opened; see openlog.go.
+	opener    studioOpener // See studio_open.go.
+	values    sync.Mutex   // Held while a file with the robot's values is changed.
+	autos     autoStore    // Which autonomous ran in each; see autos.go.
 	now       func() time.Time
 	freeSpace func(folder string) (uint64, error)
 
@@ -234,6 +235,7 @@ func NewRecorder(folder string, keepBytes int64) (*Recorder, error) {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return nil, err
 	}
+	recorder.opener.zero = recorder.studioZero
 	recorder.loadChoices()
 	paths, _ := filepath.Glob(filepath.Join(folder, "*", recordingFile))
 	defer recorder.checkDisk()

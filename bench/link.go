@@ -143,7 +143,7 @@ func (b *Bench) target() (address, problem string) {
 	}
 	host := b.options.Robot.Address()
 	if host == "" {
-		return "", "Galaxia does not know which robot it is: keep one team on Setup, Teams."
+		return "", "Galaxia does not know which robot it is: choose its team on Run, Robot, Settings."
 	}
 	if _, _, err := net.SplitHostPort(host); err == nil {
 		return host, ""

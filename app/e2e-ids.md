@@ -18,9 +18,9 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/event/team/[id].tsx` | `screen.team`, `screen.team.edit` | `team.<key>`, `team.delete`, `team.edit`, `team.logs`, `team.save` |
 | `app/(tabs)/event/teams.tsx` | `screen.teams` | `team.<id>`, `teams.add`, `teams.search` |
 | `app/(tabs)/field/[station].tsx` | `screen.station` | `station.bypass`, `station.release`, `station.stop` |
-| `app/(tabs)/field/index.tsx` | `screen.home` | `home.cameras`, `home.clearFaults`, `home.devices`, `home.fieldStop`, `home.mode`, `home.notReady`, `home.ready`, `home.stations`, `home.stopNote`, `home.stopNote.ok`, `station.<id>` |
+| `app/(tabs)/field/index.tsx` | `screen.home` | `home.cameras`, `home.clearFaults`, `home.devices`, `home.fieldStop`, `home.mode`, `home.notReady`, `home.practice`, `home.ready`, `home.stations`, `home.stopNote`, `home.stopNote.ok`, `home.tournament`, `station.<id>` |
 | `app/(tabs)/match/displays.tsx` | `screen.match.displays` | `displays.audience`, `displays.stations` |
-| `app/(tabs)/match/index.tsx` | `screen.match` | `match.commit`, `match.discard`, `match.displays`, `match.endTimeout`, `match.error`, `match.load`, `match.logs`, `match.notReady`, `match.practice`, `match.signalReset`, `match.signalVolunteers`, `match.start`, `match.teams`, `match.timeout` |
+| `components/match-control.tsx` | `screen.match` | `match.commit`, `match.discard`, `match.displays`, `match.drive`, `match.endTimeout`, `match.error`, `match.load`, `match.logs`, `match.notReady`, `match.practice`, `match.signalReset`, `match.signalVolunteers`, `match.start`, `match.teams`, `match.timeout` |
 | `app/(tabs)/match/load.tsx` | `screen.match.load` | `load.notNow`, `load.toMatch`, `match.loadTest` |
 | `app/(tabs)/match/practice.tsx` | `screen.match.practice` | `practice.<station>`, `practice.clear`, `practice.error`, `practice.load`, `practice.notNow`, `practice.toMatch`, `practice.twice` |
 | `app/(tabs)/match/teams.tsx` | `screen.match.teams` | `teams.<station>`, `teams.error`, `teams.save` |
@@ -70,3 +70,7 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `components/field-line.tsx` |  | `field.line` |
 | `components/screen-guard.tsx` |  | `screen.broken`, `screen.broken.again` |
 | `components/alerts.tsx` |  | `alert`, `alert.close` |
+| `components/drive.tsx` | `screen.drive` | `drive.busy`, `drive.chooseRobots`, `drive.clock`, `drive.control`, `drive.cycles`, `drive.driver.<name>`, `drive.driverName`, `drive.driverSave`, `drive.end`, `drive.error`, `drive.last`, `drive.mark`, `drive.minutes.<minutes>`, `drive.notHeld`, `drive.older`, `drive.part.<id>`, `drive.prepare`, `drive.record`, `drive.robots`, `drive.runs`, `drive.score`, `drive.start`, `drive.state`, `drive.time`, `drive.toMatch`, `drive.unmark`, `drive.waiting` |
+| `app/(tabs)/match/robots.tsx` | `screen.robots` | `robots.<station>`, `robots.error`, `robots.save`, `robots.twice` |
+| `app/(tabs)/match/runs.tsx` | `screen.runs` | `run.<id>`, `runs.driver.<name>`, `runs.none`, `runs.summary` |
+| `app/(tabs)/match/run/[id].tsx` | `screen.run` | `run.cycles`, `run.delete`, `run.driver`, `run.error`, `run.log.<station>`, `run.note`, `run.numbers`, `run.save` |

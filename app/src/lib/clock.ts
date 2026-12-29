@@ -37,6 +37,9 @@ export function countdownSeconds(game: GameView | undefined, time: MatchTime | u
       return stretch === null ? 0 : Math.round(stretch.end - stretch.start);
     }
     case 'running': {
+      if (time!.RemainingSec !== undefined) {
+        return Math.max(0, Math.ceil(time!.RemainingSec));
+      }
       const stretch = stretchAt(phases, time!.PhaseIndex);
       return stretch === null || stretch.robots === 'disabled'
         ? 0

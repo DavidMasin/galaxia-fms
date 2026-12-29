@@ -9,7 +9,10 @@ import { ClockPanel, stationLabel, StationLine } from '@/components/match';
 import { Motion } from '@/components/motion';
 import { Button, List, Notice, Row, Screen, Section, useAction, useWide } from '@/components/ui';
 import { matchState } from '@/lib/clock';
+import { withoutEvent } from '@/lib/field-use';
+import { practiceComesFirst } from '@/lib/practice-runs';
 import { count, sentence } from '@/lib/words';
+import { useFieldUse } from '@/store/field-use';
 import { useClient, useLive, useMay, useOnline, useSession } from '@/store/session';
 import { readFlag, setFlag } from '@/store/storage';
 import { useRequest } from '@/store/use-request';
@@ -25,6 +28,8 @@ export default function FieldScreen() {
   const game = useLive('game');
   const time = useLive('matchTime');
   const status = useLive('arenaStatus');
+  const practice = useLive('practice');
+  const use = useFieldUse();
   const faults = useLive('deviceFaults') ?? [];
   const mayDevices = useMay('devices');
   const mayStop = useMay('stop');
@@ -58,6 +63,14 @@ export default function FieldScreen() {
         </Notice>
       )}
       <ClockPanel />
+      {practiceComesFirst(practice, use) && (
+        <List>
+          <Row
+            title={t.drive.home} icon="play" iconTone="brand" testID="home.practice" detail={practice?.driver}
+            value={t.drive.states[practice!.state]} onPress={() => router.navigate('/match')}
+          />
+        </List>
+      )}
       {/* Without a PLC the FMS reports this stop as pressed, and it means nothing. */}
       {status?.PlcIsHealthy && status.FieldEStop && <Notice title={t.home.fieldStop} text={t.home.fieldStopText} testID="home.fieldStop" />}
       {status?.DriverStationsInControl && <Notice tone="warn" text={t.home.driverStations} />}
@@ -121,6 +134,9 @@ export default function FieldScreen() {
             value={faults.length > 0 ? count(faults.length, t.home.fault, t.home.faultsWord) : ''} valueTone="bad"
             onPress={() => router.push('/more/devices')}
           />
+          {withoutEvent(use) && (
+            <Row title={t.drive.tournament} detail={t.drive.tournamentDetail} icon="trophy" testID="home.tournament" onPress={() => router.push('/event')} />
+          )}
         </List>
       </Section>
       {open && <Notice tone="muted" text={t.home.open} />}

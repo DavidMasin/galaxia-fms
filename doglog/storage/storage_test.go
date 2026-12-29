@@ -277,9 +277,6 @@ func TestFileChangesOrGoesDuringTheUpload(t *testing.T) {
 		"changes": func(file string) error { return os.WriteFile(file, []byte("other"), 0o644) },
 		"goes":    os.Remove,
 	} {
-		if name == "goes" && runtime.GOOS == "windows" {
-			continue // An open file cannot be deleted there.
-		}
 		t.Run(name, func(t *testing.T) {
 			eachKind(t, func(t *testing.T, config Config, foreign func(path, text string)) {
 				file, _ := writeFile(t, 5*int(partSize))

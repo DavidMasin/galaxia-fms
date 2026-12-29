@@ -65,9 +65,9 @@ type Web struct {
 	// Which code ran on the robot, and when; see journal_robot.go.
 	codeJournal *codejournal.Journal
 	// The first evening on the real field; see first_try.go.
-	firstTry      firstTryStore
-	firstTryLooks firstTryLooks
-	endingComputers  endingComputers
+	firstTry        firstTryStore
+	firstTryLooks   firstTryLooks
+	endingComputers endingComputers
 }
 
 func NewWeb(arena *field.Arena) *Web {

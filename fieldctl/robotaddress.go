@@ -76,7 +76,8 @@ func (controller *Controller) robotAddressTeam() (int, error) {
 	controller.mutex.Lock()
 	mode, checked, match := controller.Profile.Modes[controller.state.Mode], controller.state.Checked, controller.matchRunning
 	changing := controller.state.Change != nil && controller.state.Change.State == "running"
-	held := controller.held
+	held, lastSwitchMode := controller.held, controller.lastSwitchMode
+	modeId := controller.state.Mode
 	controller.mutex.Unlock()
 	switch {
 	case held:
@@ -89,6 +90,8 @@ func (controller *Controller) robotAddressTeam() (int, error) {
 		return 0, errors.New("the field's mode is not known, because its radio does not answer")
 	case !isRobotMode(mode):
 		return 0, errors.New("this is for normal mode. In this mode the robot's network is behind the field radio")
+	case switchBehind(controller.Profile, modeId, lastSwitchMode):
+		return 0, errors.New("the switch is still set for another mode than the field's radio: choose normal mode again")
 	case match:
 		return 0, errors.New("a match is running in Galaxia: wait for it to end")
 	case controller.Hardware.Forwarding():
@@ -244,7 +247,7 @@ func (controller *Controller) takeRobotAddress(ctx context.Context) error {
 			err = ctx.Err()
 		}
 		if err != nil {
-			return errors.Join(err, controller.Hardware.DropRobotAddress(context.WithoutCancel(ctx), adapter, ip))
+			return errors.Join(err, controller.Hardware.DropRobotAddress(context.WithoutCancel(ctx), adapter, ip, false))
 		}
 		log.Printf("Reach the robot: this computer has %s now", ip)
 		return nil
@@ -253,7 +256,8 @@ func (controller *Controller) takeRobotAddress(ctx context.Context) error {
 		robotAddress(team, firstOwnRobotHost), lastOwnRobotHost))
 }
 
-// leaveRobotNetwork takes off the addresses the button gave, and with byHand those that somebody typed. It ends a
+// leaveRobotNetwork takes off the addresses the button gave, and with byHand, for when a person asked, those that
+// somebody typed, for good. It ends a
 // press on the button that is under way and waits for it, and goes on when ctx is cancelled: an address left behind
 // does harm.
 func (controller *Controller) leaveRobotNetwork(ctx context.Context, byHand bool) error {
@@ -279,7 +283,7 @@ func (controller *Controller) leaveRobotNetwork(ctx context.Context, byHand bool
 	defer cancel()
 	var failed error
 	for _, ip := range remove {
-		if err := controller.Hardware.DropRobotAddress(ctx, controller.Profile.Adapter, ip); err != nil {
+		if err := controller.Hardware.DropRobotAddress(ctx, controller.Profile.Adapter, ip, byHand); err != nil {
 			failed = fmt.Errorf("this computer still has the address %s on the robot's network, which does not work with "+
 				"FMS mode: restart this computer (%w)", ip, err)
 			continue

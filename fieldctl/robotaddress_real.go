@@ -51,9 +51,9 @@ func sourceFor(ip string) string {
 }
 
 // DropRobotAddress takes an address off the adapter. One that somebody typed is in Windows' settings too, and would be
-// back after a restart.
-func (real *RealHardware) DropRobotAddress(ctx context.Context, adapter, ip string) error {
-	if runtime.GOOS == "windows" {
+// back after a restart; forGood takes it out of those as well.
+func (real *RealHardware) DropRobotAddress(ctx context.Context, adapter, ip string, forGood bool) error {
+	if forGood && runtime.GOOS == "windows" {
 		// It fails for an address that is not in the settings, which is most of them.
 		_, _ = runQuiet(ctx, "netsh", "interface", "ipv4", "delete", "address", "name="+adapter, "address="+ip,
 			"store=persistent")

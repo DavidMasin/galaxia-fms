@@ -80,8 +80,8 @@ func TestRobotAddressOnThisComputer(t *testing.T) {
 			assert.Equal(t, own.Addr().String(), sourceFor(own.Masked().Addr().Next().Next().Next().String()))
 			assert.NotEqual(t, ip, sourceFor("192.0.2.1"))
 
-			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip))
-			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip), "one that is gone is no error")
+			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip, false))
+			require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip, true), "one that is gone is no error")
 			assert.Equal(t, before, addresses())
 			assert.Equal(t, keptBefore, kept())
 			assert.Equal(t, originBefore, origin())
@@ -94,7 +94,7 @@ func TestRobotAddressOnThisComputer(t *testing.T) {
 		output, err := exec.Command("netsh", "interface", "ipv4", "add", "address", adapter, ip, "255.255.255.0").CombinedOutput()
 		require.NoError(t, err, "%s", output)
 		require.Eventually(t, func() bool { return real.adapterHas(adapter, ip) }, 20*time.Second, 200*time.Millisecond)
-		require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip))
+		require.NoError(t, real.DropRobotAddress(t.Context(), adapter, ip, true))
 		assert.False(t, real.adapterHas(adapter, ip))
 		assert.NotContains(t, powershell(t, "(Get-NetIPAddress -PolicyStore PersistentStore -ErrorAction "+
 			"SilentlyContinue).IPAddress -join ' '; exit 0"), ip, "it does not come back with a restart")

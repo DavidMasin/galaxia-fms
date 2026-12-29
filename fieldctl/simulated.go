@@ -152,7 +152,7 @@ func (sim *SimulatedHardware) TakeRobotAddress(adapter, ip string) error {
 	return nil
 }
 
-func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string) error {
+func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string, _ bool) error {
 	sim.mutex.Lock()
 	defer sim.mutex.Unlock()
 	if sim.keepsAddresses {

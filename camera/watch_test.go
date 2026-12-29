@@ -147,7 +147,7 @@ func TestLightOfAGoodEvening(t *testing.T) {
 	require.NoError(t, bench.recorder.StopByHand())
 	bench.recorder.finishing.Wait()
 	light = bench.pass(1)
-	assert.Regexp(t, `^Saved: 1 min 2 s, 2 cameras`, light.Text)
+	assert.Regexp(t, `^Saved: 1 min 5 s, 2 cameras`, light.Text)
 	require.NotNil(t, light.Saved)
 	assert.False(t, light.Recording)
 }
@@ -162,7 +162,7 @@ func TestSavedLineGoesAway(t *testing.T) {
 	require.NoError(t, bench.recorder.StopByHand())
 	bench.recorder.finishing.Wait()
 	light = bench.pass(1)
-	assert.Equal(t, "Saved: 3 s, 1 camera", light.Text)
+	assert.Equal(t, "Saved: 6 s, 1 camera", light.Text)
 	assert.Equal(t, recording.Id, light.Saved.Id)
 	assert.True(t, light.Saved.Whole)
 	assert.Equal(t, LightOff, light.State)
@@ -333,6 +333,7 @@ func TestLightWithoutCameras(t *testing.T) {
 
 func TestLightSaysWhatIsMissingInAFilm(t *testing.T) {
 	bench := newWatchBench(t, "left", "right")
+	bench.pass(4)
 	_, err := bench.recorder.StartByHand("Run")
 	require.NoError(t, err)
 	bench.pass(1)
@@ -341,7 +342,7 @@ func TestLightSaysWhatIsMissingInAFilm(t *testing.T) {
 	require.NoError(t, bench.recorder.StopByHand())
 	bench.recorder.finishing.Wait()
 	light := bench.pass(1)
-	assert.Equal(t, "Saved: 4 s, 2 cameras. Camera right showed nothing", light.Text)
+	assert.Equal(t, "Saved: 7 s, 2 cameras. Camera right showed nothing", light.Text)
 	assert.False(t, light.Saved.Whole)
 	assert.Equal(t, lightAmber, light.Level)
 }

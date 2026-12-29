@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/blur"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -524,6 +525,9 @@ var blurStreamClient = &http.Client{Timeout: time.Second}
 
 // quiet says whether the computer has time for something heavy.
 func (recorder *Recorder) quiet() (bool, string) {
+	if now := load.Now(); !now.MayCopy {
+		return false, now.Why
+	}
 	recorder.mutex.Lock()
 	busy := slices.ContainsFunc(recorder.list, func(recording *Recording) bool { return recording.GoingOn })
 	recorder.mutex.Unlock()

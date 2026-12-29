@@ -81,7 +81,7 @@ func (recorder *Recorder) MarkNow(request markRequest) ([]madeMark, error) {
 	made, full := []madeMark{}, false
 	for _, session := range recorder.sessions {
 		at := math.Round(pressed.Sub(session.Started).Seconds()*100) / 100
-		if session.Kind == KindClip || at < -recordBefore.Seconds() {
+		if session.Kind == KindClip || at < 0 {
 			continue
 		}
 		if len(session.Marks) >= maxMarks {
@@ -89,7 +89,7 @@ func (recorder *Recorder) MarkNow(request markRequest) ([]madeMark, error) {
 			continue
 		}
 		// Not before the film.
-		late := math.Round(min(markedLate.Seconds(), at+recordBefore.Seconds())*100) / 100
+		late := math.Round(min(markedLate.Seconds(), at)*100) / 100
 		mark := Mark{At: math.Round((at-late)*100) / 100, Kind: marked, Text: markText(note), markPress: markPress{late, note}}
 		session.Marks = append(session.Marks, mark)
 		session.changed = true
@@ -118,7 +118,7 @@ func (recorder *Recorder) EditMark(id string, request markRequest) error {
 		return errors.New("this recording is still going on")
 	}
 	at := math.Round(request.At*100) / 100
-	if !(at >= -recordBefore.Seconds() && at <= recording.Seconds+recordAfterEnable.Seconds()) {
+	if !(at >= 0 && at <= recording.Seconds+recordAfterEnable.Seconds()) {
 		return errors.New("this moment is not in the recording")
 	}
 	i := slices.IndexFunc(recording.Marks, func(mark Mark) bool {

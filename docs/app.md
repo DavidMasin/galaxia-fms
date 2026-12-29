@@ -47,12 +47,33 @@ the match, or one robot (E-stop, or A-stop for the autonomous period). A team ac
 - Nothing in the open sheet moves: what it has to say stands in the place of its title, so no button slips away from
   under a finger. NOT STOPPED stays until the field confirms a stop or somebody closes it.
 - Once the autonomous period is over, a robot is always E-stopped, as the field refuses an A-stop then.
-- With the driver stations in control, Galaxia's stops reach no robot, and the app says that too.
+- With the driver stations in control, Galaxia's stops reach no robot, and the app says that too: NOT STOPPED then names
+  the space bar of the driver station instead of the field's button, and offers no second try.
 
 Starting a match takes a hold of one second. Committing, discarding and changing the field's mode ask first or are held.
 
 If the app makes a mistake in one screen, that screen says so and offers to try again. The stop bar and the other tabs
 go on working.
+
+## A driver's practice
+
+With a Galaxia that knows what the field is used for, the tabs follow it. For programming and practice they are Field,
+Practice, Score and More, and the tournament is a row on Field and in More. For an event they are as before, and so they are
+with an older Galaxia.
+
+1. Choose the robot once, under **Robots of the practice**. No schedule and no committing is needed.
+1. Choose who drives and what: a whole match, a part of it, or free driving with a clock. The field remembers it.
+1. Hold **Start** for a second. The clock counts down, and the phone shakes at each change and in the last three seconds.
+1. Tap **Scored** each time the robot scores. The app shows how long the last cycle took and the average.
+1. After the run it shows the score, the lowest battery and the time without a connection. Hold **Start again** for the
+   next one: nothing starts by itself.
+
+**Practice runs** lists the runs and what each driver did: best score, fastest and average cycle. A run can be given to the
+right driver, get a note, or be removed.
+
+While the driver stations enable their robots themselves, as in the field's normal mode, a run is only a clock and a line
+in that list. The button then says **Start the clock**, and the page and the stop bar say that a robot is stopped on its
+driver station. When the field is not heard, the clock stands still and says so. The phone plays no sounds.
 
 ## What the app does
 

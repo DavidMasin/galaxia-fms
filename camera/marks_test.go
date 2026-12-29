@@ -42,16 +42,16 @@ func TestMarkWithOnePress(t *testing.T) {
 
 	marks := func() []Mark { return bench.recorder.List().Recordings[0].Marks }
 	require.Len(t, marks(), 2)
-	assert.Equal(t, Mark{At: -2.34, Kind: "marked", Text: "Marked", markPress: markPress{Late: 3}}, marks()[0])
-	assert.Equal(t, Mark{At: 17.16, Kind: "marked", Text: "it shook", markPress: markPress{Late: 3, Note: "it shook"}}, marks()[1])
+	assert.Equal(t, Mark{At: 0.66, Kind: "marked", Text: "Marked", markPress: markPress{Late: 3}}, marks()[0])
+	assert.Equal(t, Mark{At: 20.16, Kind: "marked", Text: "it shook", markPress: markPress{Late: 3, Note: "it shook"}}, marks()[1])
 
 	// Afterwards: a note for one that is there, a new one, and one taken away.
 	target := "/recordings/" + url.PathEscape(made.Id) + "/marks"
 	edit := func(body string) int { return bench.ask("POST", target, "127.0.0.1", body).Code }
-	assert.Equal(t, 200, edit(`{"at": -2.34, "text": "start"}`))
+	assert.Equal(t, 200, edit(`{"at": 0.66, "text": "start"}`))
 	assert.Equal(t, 200, edit(`{"at": 5, "text": "slipped"}`))
-	assert.Equal(t, 200, edit(`{"at": 17.16, "remove": true}`))
-	assert.Equal(t, 409, edit(`{"at": 17.16, "remove": true}`))
+	assert.Equal(t, 200, edit(`{"at": 20.16, "remove": true}`))
+	assert.Equal(t, 409, edit(`{"at": 20.16, "remove": true}`))
 	assert.Equal(t, 409, edit(`{"at": 500}`))
 	assert.Equal(t, 404, bench.ask("POST", "/recordings/none/marks", "127.0.0.1", `{"at": 1}`).Code)
 	require.Len(t, marks(), 2)

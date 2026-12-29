@@ -161,6 +161,9 @@ func (e *logsEvening) connect() {
 	}
 	e.must("sending is turned on", func() error { return done(page.post("/doglog/switch", object{"on": true})) })
 	e.cloud = internet
+	e.must("a part of the picture of one camera is to be blurred", func() error {
+		return done(page.post("/blur/cameras/"+blurredCamera, object{"areas": []object{blurredArea}}))
+	})
 }
 
 func (internet *pretendInternet) newKey() error { return internet.changeKey() }
@@ -345,9 +348,12 @@ func (e *logsEvening) inTheCloud() {
 		return nil
 	})
 	e.check("no upload was begun and forgotten", e.cloud.tidy)
-	e.check("no two files have the same name, by which Studio finds a log's run", func() error {
+	e.check("no two logs have the same name, by which Studio finds a log's run", func() error {
 		names := map[string]string{}
 		for file := range e.cloud.objects() {
+			if path.Ext(file) == ".mp4" {
+				continue
+			}
 			if names[path.Base(file)] != "" {
 				return fmt.Errorf("%s and %s", names[path.Base(file)], file)
 			}

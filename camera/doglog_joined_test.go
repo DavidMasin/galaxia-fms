@@ -199,3 +199,80 @@ func TestNoFilmGoesWithoutItsBlur(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "blurred", string(sent))
 }
+
+// Whoever chooses more blur after a film went, and presses the page's button, has the old film replaced in the cloud.
+func TestTheBlurChosenLaterReplacesTheFilmInTheCloud(t *testing.T) {
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "APPDATA"} {
+		t.Setenv(name, t.TempDir())
+	}
+	bucket, cloud := pretends3.New("robot-logs", "KEY-ID", "SECRET-0123456789"), pretend.New()
+	bucket.Set("team/.doglog/api-key", []byte(cloud.Key()))
+	storageServer, cloudServer := httptest.NewServer(bucket), httptest.NewServer(cloud)
+	defer storageServer.Close()
+	defer cloudServer.Close()
+	t.Setenv("GALAXIA_DOGLOG_API", cloudServer.URL)
+
+	bench := newReplayBench(t)
+	require.NoError(t, storage.SaveCredentials(storageServer.URL, "robot-logs",
+		storage.Credentials{AccessKeyID: "KEY-ID", SecretAccessKey: "SECRET-0123456789"}))
+	_, err := settings.Change(bench.recorder.folder, func(chosen *settings.Settings) error {
+		chosen.On, chosen.OnSince = true, bench.clock.now().Add(-time.Hour)
+		chosen.Storage = settings.Storage{Kind: "s3", Endpoint: storageServer.URL, Bucket: "robot-logs", Root: "team"}
+		return nil
+	})
+	require.NoError(t, err)
+	choose := func(width float64) {
+		_, err := bench.recorder.chooseBlur("pi", blur.Settings{Areas: []blur.Area{{Width: width, Height: 1}}})
+		require.NoError(t, err)
+	}
+	choose(0.5)
+	id := bench.anEnable()
+	bench.fms.robot.files = map[string]string{"/20261225-183001/log.wpilog": aLog("first", 91_000_000),
+		"/20261225-183002/log.wpilog": aLog("second", 92_000_000)}
+	require.NoError(t, bench.follower.askRobotValues(context.Background(), map[string]*emptyLog{}))
+	sender, err := newDogLog(bench.recorder, bench.follower, newDogLogParts(bench.recorder))
+	require.NoError(t, err)
+	sender.parts.connect(t.Context(), sender)
+
+	blurred := func(content string) {
+		require.NoError(t, os.WriteFile(filepath.Join(bench.recorder.folder, id, "pi"+blurredEnd), []byte(content), 0o644))
+		bench.recorder.mutex.Lock()
+		bench.recorder.find(id).Cameras[0].Blur.State = blurReady
+		bench.recorder.mutex.Unlock()
+		bench.clock.add(time.Minute)
+		comesToRest(t, sender)
+	}
+	films := func() (contents []string) {
+		for _, name := range bucket.Objects() {
+			if strings.HasSuffix(name, ".mp4") {
+				contents = append(contents, string(bucket.Get(name).Data))
+			}
+		}
+		return contents
+	}
+	ask := func(method, path string) string {
+		request := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		request.Host, request.RemoteAddr = "localhost:8791", "127.0.0.1:5000"
+		request.Header.Set("Content-Type", "application/json")
+		answer := httptest.NewRecorder()
+		newDogLogJoint(bench.recorder).page().ServeHTTP(answer, request) // A new one, as a page remembers for a while.
+		require.Equal(t, http.StatusOK, answer.Code, answer.Body)
+		return answer.Body.String()
+	}
+	comesToRest(t, sender)
+	assert.Empty(t, films(), "it waits for its blur")
+	blurred("the first choice")
+	require.Equal(t, []string{"the first choice"}, films())
+	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":0`)
+
+	choose(0.9)
+	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":1`)
+	assert.Contains(t, ask(http.MethodPost, "/doglog/room/blur"), `"again":1`)
+	comesToRest(t, sender)
+	assert.Equal(t, []string{"the first choice"}, films(), "the new copy is not made yet")
+	require.Equal(t, blurWaits, bench.recorder.List().Recordings[0].Cameras[0].Blur.State)
+	blurred("the second choice")
+	assert.Equal(t, []string{"the second choice"}, films())
+	assert.Contains(t, ask(http.MethodGet, "/doglog/room"), `"old_blur":0`)
+	assert.Len(t, cloud.Runs(), 1)
+}

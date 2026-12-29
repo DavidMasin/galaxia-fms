@@ -142,8 +142,10 @@ func playLogsEvening(count int) func(repository, programs string, out io.Writer)
 		e.allEnables()
 		e.everyFilm()
 		e.inTheCloud()
+		e.blurred()
 		e.lookBack()
 		e.deleteOne()
+		e.withoutBlur()
 		e.everythingThere()
 		return e.findings, nil
 	}

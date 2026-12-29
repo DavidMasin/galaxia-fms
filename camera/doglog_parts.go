@@ -598,7 +598,13 @@ func (joint *dogLogJoint) page() *cloudroom.Page {
 			}
 			return told.Version
 		},
-		Again: func(id string) error { return joint.queue().Add(id) },
+		// The ready copy has the blur of an earlier choice, and would go as it is.
+		Again: func(id string) error {
+			if err := recorder.BlurAgain(id); err != nil {
+				return err
+			}
+			return joint.queue().Add(id)
+		},
 		Priced: func() bool {
 			chosen, err := settings.Load(recorder.folder)
 			return err == nil && strings.Contains(chosen.Storage.Endpoint, ".r2.cloudflarestorage.com")

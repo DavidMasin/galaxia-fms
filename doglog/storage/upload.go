@@ -292,6 +292,13 @@ func (store *store) Put(
 		state = nil
 	}
 
+	if there != nil && there.source != source {
+		// Another film takes the place of ours.
+		if err = store.removePicture(ctx, path); err != nil {
+			return Info{}, err
+		}
+	}
+
 	if size <= partSize {
 		data := make([]byte, size)
 		if _, err = io.ReadFull(from, data); err != nil {
@@ -661,11 +668,33 @@ func (store *store) Remove(ctx context.Context, path string) error {
 	if !info.Ours {
 		return ErrNotOurs
 	}
-	err = retry(ctx, func(ctx context.Context) error { return store.remove(ctx, path) })
+	// The picture goes first: once the film is gone, nothing says that the picture may go.
+	if err = store.removePicture(ctx, path); err != nil {
+		return err
+	}
+	return store.removeRetried(ctx, path)
+}
+
+func (store *store) removeRetried(ctx context.Context, path string) error {
+	err := retry(ctx, func(ctx context.Context) error { return store.remove(ctx, path) })
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
 	return err
+}
+
+// removePicture deletes the picture that Studio may have made of a film of ours. It is the one file that goes without
+// our mark, because a picture of people must not outlive its film. The caller has seen that the film is ours.
+func (store *store) removePicture(ctx context.Context, film string) error {
+	if !isFilm(film) {
+		return nil
+	}
+	picture := film + ".jpg"
+	there, err := store.find(ctx, picture)
+	if err != nil || there == nil {
+		return err
+	}
+	return store.removeRetried(ctx, picture)
 }
 
 func (store *store) Key(ctx context.Context) (string, error) {

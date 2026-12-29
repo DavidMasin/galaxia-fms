@@ -2,6 +2,8 @@
 // it put there. DogLog's Cloud keeps records only: the files have to lie in the team's own storage already.
 //
 // A store never leaves its root, and never replaces or deletes a file that Galaxia did not put there. It marks its own.
+// There is one exception: the picture that Studio makes of a film, "<film>.jpg" beside it, goes when our film goes or
+// is replaced.
 package storage
 
 import (
@@ -78,7 +80,8 @@ type Store interface {
 	// List returns every file in a folder and the folders in it; "" is all. Studio's own files are left out.
 	List(ctx context.Context, folder string) ([]Info, error)
 	Open(ctx context.Context, path string) (io.ReadCloser, error)
-	// Remove deletes a file that Galaxia put there, and ends an unfinished upload to it. Not there is no error.
+	// Remove deletes a file that Galaxia put there, with the picture Studio made of it when it is a film, and ends an
+	// unfinished upload to it. Not there is no error.
 	Remove(ctx context.Context, path string) error
 	// Key reads DogLog's key. It can be another one a minute later, so ask each time, and keep it nowhere.
 	Key(ctx context.Context) (string, error)
@@ -156,6 +159,16 @@ func checkForeignPath(path string) error {
 func hidden(path string) bool {
 	first, _, _ := strings.Cut(path, "/")
 	return strings.EqualFold(first, studioArea) || strings.EqualFold(first, ownArea)
+}
+
+// isFilm goes by the names that Studio takes for films, and makes pictures of.
+func isFilm(path string) bool {
+	for _, ending := range []string{".mp4", ".mov", ".m4v", ".webm", ".mkv"} {
+		if strings.HasSuffix(strings.ToLower(path), ending) {
+			return true
+		}
+	}
+	return false
 }
 
 // contentType lets a browser play a film straight from the bucket.

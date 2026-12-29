@@ -1,4 +1,5 @@
-// The top bar of the pages that show recordings: the list, all cameras, the graphs, autonomous runs side by side, a log file, and the cameras live.
+// The top bar of the pages that show recordings: the list, all cameras, the graphs, autonomous runs side by side, a log
+// file, and the cameras live.
 // A page has it with two lines:
 //
 //   <script src="/static/viewer_bar.js" defer></script>
@@ -11,9 +12,26 @@
 // button "Keys" shows.
 //
 // Space and Enter are no page's keys: the Driver Station hears them from every window, Space as the emergency stop while
-// the robot is enabled and Enter to disable it.
+// the robot is enabled and Enter to disable it. So on every page with this bar, what was pressed with the mouse lets go of
+// the keyboard again: else the emergency stop would press it once more. Who goes to a button with Tab can press it by key.
 (() => {
   if (customElements.get("viewer-bar")) return;
+
+  const written = 'textarea, [contenteditable], input:not([type=button], [type=checkbox], [type=radio], [type=range], [type=submit], [type=reset], [type=color], [type=file])';
+  const letGo = () => {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    if (active && active !== document.body && !active.matches(written)) active.blur();
+  };
+  // A press by key has no detail. A list to choose from closes when it loses the keyboard, so it lets go once chosen.
+  // What the page does with the press comes first.
+  let byMouse = false;
+  addEventListener("pointerdown", () => { byMouse = true; }, true);
+  addEventListener("keydown", () => { byMouse = false; }, true);
+  addEventListener("click", event => {
+    if (event.detail > 0 && event.composedPath()[0].localName !== "select") setTimeout(letGo);
+  }, true);
+  addEventListener("change", () => { if (byMouse) setTimeout(letGo); }, true);
 
   const pages = [
     { id: "library", name: "Recordings", path: "/recordings/library" },

@@ -229,3 +229,48 @@ test("the page of graphs has the way back to the list, and takes its recording a
   await bar.getByText("Recordings").click();
   await expect(page).toHaveURL(/library$/);
 });
+
+test("what was pressed with the mouse is not pressed again by the emergency stop's key", async ({ page }) => {
+  const active = () => page.evaluate(() => {
+    let one = document.activeElement;
+    while (one.shadowRoot?.activeElement) one = one.shadowRoot.activeElement;
+    return one.className || one.localName;
+  });
+  await page.goto("/recordings/library");
+  await card(page, "d").hover();
+  await card(page, "d").locator(".keep").click();
+  await expect.poll(() => posted.length).toBe(1);
+  await expect.poll(active).toBe("body");
+  await page.waitForTimeout(3500); // The list was asked for once more.
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  // The same in the bar, whose button is inside of it.
+  const keys = page.getByRole("button", { name: "Keys" });
+  await keys.click();
+  await expect(keys).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(active).toBe("body");
+  await page.keyboard.press("Space");
+  await expect(keys).toHaveAttribute("aria-expanded", "true");
+  expect(posted.length).toBe(1);
+  // One still writes where one pressed, and the arrows go on from the card that was pressed last.
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => document.activeElement.closest(".card").dataset.id)).toBe("d");
+  await page.locator("#search").click();
+  await page.keyboard.type("a b");
+  await expect(page.locator("#search")).toHaveValue("a b");
+  // Who goes to a button with Tab wants to press it by key.
+  await keys.focus();
+  await page.keyboard.press("Enter");
+  await expect(keys).toHaveAttribute("aria-expanded", "false");
+  expect(await active()).toBe("button");
+});
+
+test("without any picture the cards are low", async ({ page }) => {
+  noPictures = true;
+  await page.goto("/recordings/library");
+  const film = card(page, "d").locator(".film");
+  await expect.poll(async () => (await film.boundingBox()).height).toBeLessThan(70);
+  noPictures = false;
+  await expect(film.locator("img")).toBeVisible({ timeout: 8000 });
+  expect((await film.boundingBox()).height).toBeGreaterThan(100);
+});

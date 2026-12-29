@@ -3,6 +3,7 @@ package camera
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"hash/fnv"
 	"log"
 	"maps"
@@ -27,6 +28,8 @@ const (
 	libraryFile = "library.json"
 	// One recording's values are read, and then nothing for so long: the films that are being made need the disk more.
 	readFactsEvery = 30 * time.Millisecond
+	// The robot's values of a recording change without the list only when they are fetched once more.
+	lookForFactsEvery = time.Minute
 )
 
 var (
@@ -71,31 +74,82 @@ type library struct {
 	mutex   sync.Mutex
 	loaded  bool
 	facts   map[string]libraryFacts
+	news    int // Counts the changes of the facts.
 	reading bool
+	// When the values were last looked through, and for which list.
+	looked    time.Time
+	lookedFor uint64
+	// The list as it was last built, and what it was built from: a page asks every 3 seconds, and seldom is anything new.
+	built     map[string]json.RawMessage
+	builtFrom uint64
+	version   string
 }
 
 func (recorder *Recorder) showLibrary(w http.ResponseWriter, r *http.Request) {
-	data, version, err := recorder.libraryList()
+	data, _, err := recorder.libraryList(r.URL.Query().Get("known"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if r.URL.Query().Get("known") == version {
+	if data == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
 }
 
-// libraryList is /recordings.json with less and more: without the marks, which a list does not need, and with what the
-// robot said of each. It goes over the JSON and not the Go types, so whatever else is told of a recording is here too.
-func (recorder *Recorder) libraryList() (data []byte, version string, err error) {
+// libraryList gives the list, or nothing when the version that somebody knows is still the newest.
+func (recorder *Recorder) libraryList(known string) (data []byte, version string, err error) {
 	list := recorder.List()
-	facts := recorder.libraryFacts(list.Recordings)
-	result, err := asFields(list)
+	// The room on the disk and the length of what is being recorded change all the time, and are no reason to send
+	// everything again. The room goes with whatever is sent.
+	room, err := asFields(struct {
+		Free    uint64   `json:"free_bytes"`
+		Seconds *float64 `json:"room_seconds"`
+	}{list.FreeBytes, list.RoomSeconds})
 	if err != nil {
 		return nil, "", err
+	}
+	list.FreeBytes, list.RoomSeconds = 0, nil
+	for i := range list.Recordings {
+		if list.Recordings[i].GoingOn {
+			list.Recordings[i].Seconds = 0
+		}
+	}
+	sum := fnv.New64a()
+	if err := json.NewEncoder(sum).Encode(list); err != nil {
+		return nil, "", err
+	}
+	library := &recorder.library
+	library.mutex.Lock()
+	defer library.mutex.Unlock()
+	facts := recorder.libraryFacts(list.Recordings, sum.Sum64())
+	fmt.Fprint(sum, library.news)
+	if from := sum.Sum64(); library.built == nil || library.builtFrom != from {
+		built, err := buildLibrary(list, facts)
+		if err != nil {
+			return nil, "", err
+		}
+		library.built, library.builtFrom, library.version = built, from, strconv.FormatUint(from, 36)
+	}
+	if known == library.version {
+		return nil, known, nil
+	}
+	result := maps.Clone(library.built)
+	maps.Copy(result, room)
+	result["version"] = json.RawMessage(strconv.Quote(library.version))
+	data, err = json.Marshal(result)
+	return data, library.version, err
+}
+
+// buildLibrary is /recordings.json with less and more: without the marks, which a list does not need, and with what the
+// robot said of each. It goes over the JSON and not the Go types, so whatever else is told of a recording is here too.
+func buildLibrary(list RecordingList, facts map[string]libraryFacts) (map[string]json.RawMessage, error) {
+	result, err := asFields(list)
+	if err != nil {
+		return nil, err
 	}
 	recordings := make([]map[string]json.RawMessage, 0, len(list.Recordings))
 	for _, recording := range list.Recordings {
@@ -116,7 +170,7 @@ func (recorder *Recorder) libraryList() (data []byte, version string, err error)
 		}
 		fields, err := asFields(recording)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		delete(fields, "marks")
 		delete(fields, "alliances")
@@ -130,31 +184,15 @@ func (recorder *Recorder) libraryList() (data []byte, version string, err error)
 			BatteryLow *float64     `json:"battery_low"`
 		}{dayOf(recording.Started), teams, bytes, film, fact.Code, fact.Alerts, fact.BatteryLow})
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		for name, value := range more {
 			fields[name] = value
 		}
 		recordings = append(recordings, fields)
 	}
-	if result["recordings"], err = json.Marshal(recordings); err != nil {
-		return nil, "", err
-	}
-	// The room on the disk changes all the time, and is no reason to send everything again.
-	free, room := result["free_bytes"], result["room_seconds"]
-	delete(result, "free_bytes")
-	delete(result, "room_seconds")
-	stable, err := json.Marshal(result)
-	if err != nil {
-		return nil, "", err
-	}
-	sum := fnv.New64a()
-	_, _ = sum.Write(stable)
-	version = strconv.FormatUint(sum.Sum64(), 36)
-	result["free_bytes"], result["room_seconds"] = free, room
-	result["version"] = json.RawMessage(strconv.Quote(version))
-	data, err = json.Marshal(result)
-	return data, version, err
+	result["recordings"], err = json.Marshal(recordings)
+	return result, err
 }
 
 // dayOf is the evening that a moment belongs to. It goes on until 5 in the morning, as in the FMS's journal
@@ -172,11 +210,9 @@ func asFields(value any) (map[string]json.RawMessage, error) {
 	return fields, json.Unmarshal(data, &fields)
 }
 
-// libraryFacts gives what is known of the recordings, and has the rest read in the background.
-func (recorder *Recorder) libraryFacts(recordings []Recording) map[string]libraryFacts {
+// libraryFacts gives what is known of the recordings, and has the rest read in the background. The library is locked.
+func (recorder *Recorder) libraryFacts(recordings []Recording, list uint64) map[string]libraryFacts {
 	library := &recorder.library
-	library.mutex.Lock()
-	defer library.mutex.Unlock()
 	if !library.loaded {
 		library.loaded, library.facts = true, map[string]libraryFacts{}
 		if data, err := os.ReadFile(filepath.Join(recorder.folder, libraryFile)); err == nil {
@@ -185,12 +221,11 @@ func (recorder *Recorder) libraryFacts(recordings []Recording) map[string]librar
 			}
 		}
 	}
-	known := maps.Clone(library.facts)
-	if !library.reading {
-		library.reading = true
-		go recorder.readFacts(recordings, known)
+	if !library.reading && (library.lookedFor != list || time.Since(library.looked) > lookForFactsEvery) {
+		library.reading, library.lookedFor, library.looked = true, list, time.Now()
+		go recorder.readFacts(recordings, maps.Clone(library.facts))
 	}
-	return known
+	return library.facts
 }
 
 // readFacts looks into the robot's values beside each recording that it has not looked into yet, the newest first.
@@ -223,6 +258,7 @@ func (recorder *Recorder) readFacts(recordings []Recording, known map[string]lib
 		facts.Bytes, facts.Changed = info.Size(), info.ModTime()
 		library.mutex.Lock()
 		library.facts[recording.Id] = facts
+		library.news++
 		library.mutex.Unlock()
 		changed = true
 		time.Sleep(readFactsEvery)
@@ -231,6 +267,7 @@ func (recorder *Recorder) readFacts(recordings []Recording, known map[string]lib
 	for id := range library.facts {
 		if !there[id] {
 			delete(library.facts, id)
+			library.news++
 			changed = true
 		}
 	}

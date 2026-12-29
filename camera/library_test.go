@@ -98,6 +98,27 @@ func TestLibraryTellsWhatTheRobotSaid(t *testing.T) {
 	assert.NotNil(t, readLibrary(t, again).Recordings[0]["code"])
 }
 
+func TestLibraryIsNotSentAgainWhileSomethingIsRecorded(t *testing.T) {
+	folder := t.TempDir()
+	putRecording(t, folder, Recording{Id: "one", Kind: KindHand, Seconds: 3}, "")
+	recorder, _ := newTestRecorder(t, folder, 0)
+	started := time.Now().Add(-time.Minute)
+	recorder.mutex.Lock()
+	recorder.list = append(recorder.list, &Recording{Id: "two", Kind: KindEnable, Started: started, GoingOn: true})
+	recorder.mutex.Unlock()
+	list := readLibrary(t, recorder)
+	time.Sleep(5 * time.Millisecond)
+	assert.Equal(t, http.StatusNoContent, askLibrary(recorder, "GET", "library.json?known="+list.Version).Code)
+	recorder.mutex.Lock()
+	recorder.list = recorder.list[:1]
+	recorder.freeBytes = 12345
+	recorder.mutex.Unlock()
+	next := readLibrary(t, recorder)
+	assert.NotEqual(t, list.Version, next.Version)
+	assert.Len(t, next.Recordings, 1)
+	assert.EqualValues(t, 12345, *next.FreeBytes)
+}
+
 func TestLibraryPages(t *testing.T) {
 	folder := t.TempDir()
 	putRecording(t, folder, Recording{Id: "one", Kind: KindHand, Seconds: 3}, "")
@@ -123,8 +144,9 @@ func BenchmarkLibraryOfAThousand(b *testing.B) {
 		}
 		recorder.list = append(recorder.list, recording)
 	}
+	version := ""
 	for b.Loop() {
-		if _, _, err := recorder.libraryList(); err != nil {
+		if _, version, err = recorder.libraryList(version); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -44,6 +44,9 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		recorder.command(w, r, path)
 		return
 	}
+	if recorder.serveGrid(w, r, path) {
+		return
+	}
 	if page, ok := reviewPages[path]; ok {
 		w.Header().Set("Content-Type", page.kind)
 		_, _ = w.Write(page.data)

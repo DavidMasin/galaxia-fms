@@ -4498,3 +4498,21 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Every camera at once
+
+Thread "Show all cameras in one grid" of the round "robot logs with video". `/recordings/grid` on the driver station PC shows every
+film of a recording on one clock, with the robot's mode, battery and chosen values below, or what the cameras see now, with
+*Back 30 seconds* from the recorder's tape. Guide: `docs/all-cameras.md`.
+
+**Decided:** the clock is the page's own and each film is held to it by running up to a fifth faster or slower; it jumps only when it
+is more than 0.3 s off. All wait for a film that loads, 3 seconds at most. Films are served in parts of 2 MB: a browser has six connections to one
+address, and a film that is asked for whole keeps one. Space and Enter do nothing, as the FIRST Driver Station hears them from any window.
+*Pictures only* fills the window and never the screen, so that the stops stay in sight.
+
+**Measured** in headless Chromium on Linux, 4 processors and no graphics card, six 720p films with their picture's number in the picture,
+read twice a second: over 610 s, with the test suite running beside it for much of the time, the films were 33 ms apart in the middle case and 53 ms in 19
+of 20, 139 ms at worst, and no further apart at the end than at the start. Films that begin at different parts of a picture are up to 33 ms apart
+by themselves. On the quiet machine, 45 s: 30 ms, 63 ms and 80 ms, and 3 of 8196 pictures left out.
+**Not tried:** the driver station PC, WebView2, the FIRST Driver Station beside it, real cameras. A camera whose clock runs faster than
+another's is not put right: a recording has one start for each film.

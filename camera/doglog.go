@@ -56,6 +56,7 @@ func StartDogLog(ctx context.Context, recorder *Recorder, follower *FmsFollower)
 	if err != nil {
 		return err
 	}
+	sender.parts.connect(ctx, sender)
 	go sender.queue.Run(ctx)
 	return nil
 }
@@ -74,7 +75,6 @@ func newDogLog(recorder *Recorder, follower *FmsFollower, parts dogLogParts) (*D
 	recorder.mutex.Lock()
 	recorder.dogLog = sender
 	recorder.mutex.Unlock()
-	parts.connect(sender)
 	return sender, nil
 }
 

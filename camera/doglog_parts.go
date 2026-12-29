@@ -22,7 +22,7 @@ type dogLogParts struct {
 	link    func(id string) string
 	forget  func(id string) // A person deleted the recording: whatever was made of it to be sent goes too.
 	// connect tells the rest of this program about DogLog, before anything runs.
-	connect func(sender *DogLog)
+	connect func(ctx context.Context, sender *DogLog)
 	storage dogsync.Storage
 	cloud   dogsync.Cloud
 }
@@ -36,6 +36,6 @@ func newDogLogParts(*Recorder) dogLogParts {
 		version:  func(string) string { return "" },
 		link:     func(string) string { return "" },
 		forget:   func(string) {},
-		connect:  func(*DogLog) {},
+		connect:  func(context.Context, *DogLog) {},
 	}
 }

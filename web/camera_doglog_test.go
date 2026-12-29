@@ -36,7 +36,8 @@ func TestOnlyLinksToStudioAreShown(t *testing.T) {
 	assert.True(t, opensStudio("https://doglog.studio/runs/0123456789abcdefghij"))
 	for _, link := range []string{"", "javascript:alert(1)", "http://doglog.studio/runs/a", "https://doglog.studio.evil.com/",
 		"https://doglog.studio@evil.com/", "https://me@doglog.studio/", "//doglog.studio/runs/a",
-		"https://doglog.studio/" + strings.Repeat("a", maxReportedText)} {
+		"https://doglog.studio/cloud?invite=0123456789abcdefghij",
+		"https://doglog.studio/runs/0123456789abcdefghij/../../cloud", "https://doglog.studio/runs/0123456789abcdefghij\n"} {
 		assert.False(t, opensStudio(link), link)
 	}
 }

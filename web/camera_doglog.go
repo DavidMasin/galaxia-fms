@@ -3,7 +3,7 @@
 package web
 
 import (
-	"net/url"
+	"regexp"
 	"slices"
 )
 
@@ -50,10 +50,11 @@ func (report *cameraReport) checkDoglog() {
 	}
 }
 
-// opensStudio says whether a link leads to DogLog Studio. Any reader's token may send a report, and people press the
-// link, so it must not lead anywhere else.
+// studioRun is the address of a run in DogLog Studio, as runs.StudioLink makes it.
+var studioRun = regexp.MustCompile(`^https://doglog\.studio/runs/[0-9a-z]{20,64}$`)
+
+// opensStudio says whether a link opens a run in DogLog Studio. Any reader's token may send a report, and people press
+// the link, so it must not lead anywhere else, nor to Studio's invitations and imports.
 func opensStudio(link string) bool {
-	address, err := url.Parse(link)
-	return err == nil && len(link) <= maxReportedText && address.Scheme == "https" && address.Host == "doglog.studio" &&
-		address.User == nil
+	return studioRun.MatchString(link)
 }

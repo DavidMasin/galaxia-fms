@@ -4507,7 +4507,7 @@ says how it goes with DogLog for the whole field. The camera program sends it wi
 older one sends nothing, and then nothing is shown.
 
 **Decided:** a DogLog problem never turns the cameras' sign on Match Play red, as no match waits for it. The FMS shows only links
-to `https://doglog.studio`. DogLog does not describe the link to a run; it was read from Studio's public files and can change.
+to a run at `https://doglog.studio/runs/`. DogLog does not describe the link to a run; it was read from Studio's public files and can change.
 Only the newest 200 recordings are known to the FMS, so older ones have no links.
 
 **Not tried:** a real run in DogLog Studio, and the queue that fills in the states, which is another pull request.

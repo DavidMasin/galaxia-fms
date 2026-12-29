@@ -4498,3 +4498,18 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: The page DogLog
+
+Thread "Set up DogLog from Galaxia" of the round "robot logs with video". http://localhost:8791/doglog leads through DogLog's
+team, a bucket at Cloudflare R2 and its CORS policy and tokens, then checks the whole way with a run that it takes away
+again. Afterwards it shows what did not arrive. The settings are `doglog.json` (package `doglog/settings`), without secrets.
+The guide is `docs/doglog.md`.
+
+**Decided:** everything is off until a good check and a press on the button, which stands below what leaves the computer and who
+sees it. Another bucket, server or root folder turns it off again. Galaxia and Studio get a token each. A missing CORS policy
+is a warning, as Studio's desktop app needs none. The check takes its file out of the bucket before it takes the run out of
+Cloud, as Studio could list a file that is left by itself.
+
+**Not tried:** Cloudflare, DogLog's Cloud and Studio with an account. This program alone cannot send: the storage and the API
+come with other pull requests of the round, through `DoglogParts`.

@@ -4193,3 +4193,17 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: A screen for the workshop's TV
+
+**Displays → Workshop** (`/displays/workshop`): the robot, its battery and code, the practice clock, quiet field devices and the
+code to scan for a new computer, in type that is read from across the room. The guide is `docs/workshop-screen.md`.
+
+**Decided:** it goes by what the field is used for, and shows nothing of a robot at an event. It has no sign-in, like the other
+displays, so what it gets is chosen field by field: no person's or computer's name, no driver, no note, none of the texts of the
+robot's program. What the robot said over two seconds ago is "Not known", and "Disabled" has no calm colour. What other parts of
+Galaxia know (which battery, the robot check, since when the code runs) is asked over their own routes, as somebody who may only
+watch and see the robot, and is left out where a route does not exist.
+**Checked** in a browser at 1920 by 1080, 1280 by 720 and phone size, with a pretended robot and a simulated field: a run in
+normal mode, a robot that hangs or is off, Galaxia hanging and starting again. **Not checked:** a real TV's browser, a real robot,
+and the tiles of the parts that are not merged, which were tried with made-up answers.

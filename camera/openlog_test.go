@@ -51,7 +51,7 @@ func openLogServer(t *testing.T) (*Receiver, *httptest.Server, time.Time) {
 	require.NoError(t, os.MkdirAll(place, 0o755))
 	recording := Recording{Id: id, Kind: KindEnable, Match: "Robot enabled", Started: started, Seconds: 20, RobotData: true,
 		Robots: []string{"20270105-170003"}, Cameras: []*RecordedCamera{{Name: "tent", File: "/recordings/x/tent.mp4", Seconds: 20}},
-		Marks: []Mark{{3.4, "phase", "Driving"}, {15.6, "phase", "Disabled"}}}
+		Marks: []Mark{{At: 3.4, Kind: "phase", Text: "Driving"}, {At: 15.6, Kind: "phase", Text: "Disabled"}}}
 	values := robotValues{Recordings: []keptRobot{{Id: "20270105-170003", StartsAt: 2.9,
 		About:  json.RawMessage(`{"seconds": 12.1, "modes": [{"mode": "teleop", "at": 0.1}, {"mode": "disabled", "at": 12.1}]}`),
 		Series: []keptSeries{{Name: "/Robot/Arm", Kind: "number"}}}}}

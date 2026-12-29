@@ -29,13 +29,22 @@ type Source struct {
 type input struct {
 	producer  []string
 	arguments []string
+	filter    string // What ffmpeg does with the pictures first, with a comma at its end.
 }
+
+// arrivalTimes gives each picture the time at which it came. JPEGs one after the other have no times in them, and
+// ffmpeg counts such pictures as 25 a second whatever it is told with -use_wallclock_as_timestamps, so that the film of a
+// camera with 30 would run slower than the evening.
+const arrivalTimes = "settb=1/1000,setpts=(RTCTIME-RTCSTART)/1000,"
 
 // inputs are the ways to open the source, best first.
 func (source Source) inputs(goos string, rate float64) []input {
 	switch source.Kind {
 	case KindNetwork:
-		return []input{{arguments: networkArguments(source.ID)}}
+		if isRTSP(source.ID) {
+			return []input{{arguments: networkArguments(source.ID)}}
+		}
+		return []input{{arguments: networkArguments(source.ID), filter: arrivalTimes}}
 	case KindPi:
 		// Bookworm's names for these programs, and the ones before it.
 		tries := []input{}
@@ -44,7 +53,8 @@ func (source Source) inputs(goos string, rate float64) []input {
 				producer: []string{program, "--camera", source.ID, "--timeout", "0", "--nopreview", "--codec", "mjpeg",
 					"--width", "1280", "--height", "720", "--framerate", strconv.FormatFloat(rate, 'f', -1, 64),
 					"--output", "-"},
-				arguments: []string{"-use_wallclock_as_timestamps", "1", "-f", "mjpeg", "-i", "pipe:0"},
+				arguments: []string{"-f", "mjpeg", "-i", "pipe:0"},
+				filter:    arrivalTimes,
 			})
 		}
 		return tries
@@ -63,13 +73,14 @@ func (source Source) inputs(goos string, rate float64) []input {
 	}
 }
 
+func isRTSP(address string) bool { return strings.HasPrefix(strings.ToLower(address), "rtsp") }
+
 func networkArguments(address string) []string {
-	if strings.HasPrefix(strings.ToLower(address), "rtsp") {
+	if isRTSP(address) {
 		// Over TCP, as lost UDP packets show as grey smears. The time limit is in microseconds.
 		return []string{"-rtsp_transport", "tcp", "-timeout", "10000000", "-i", address}
 	}
-	// Phones and small cameras send JPEGs one after the other with no times in them.
-	return []string{"-rw_timeout", "10000000", "-use_wallclock_as_timestamps", "1", "-i", address}
+	return []string{"-rw_timeout", "10000000", "-i", address}
 }
 
 // CheckNetworkAddress says what is wrong with a network camera's address. ffmpeg would also open files and other

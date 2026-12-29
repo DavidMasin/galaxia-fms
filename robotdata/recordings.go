@@ -127,6 +127,7 @@ type Recording struct {
 	Incomplete   bool         `json:"incomplete"` // Some values are missing, as the disk was too slow.
 	Bytes        int64        `json:"bytes"`
 	StartUs      int64        `json:"startUs"` // The start by the robot's clock, which the log's times are in.
+	Timing       *Timing      `json:"timing"`  // Nil in recordings from before it was measured.
 
 	unsaved bool
 }
@@ -298,11 +299,14 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	for i := 2; recorder.find(recording.Id) != nil; i++ {
 		recording.Id = fmt.Sprintf("%s-%d", base, i)
 	}
+	if recorder.timed(recording); recording.Timing.StartedAt.Before(now) {
+		recording.Started = recording.Timing.StartedAt // And not when it was heard of.
+	}
 	current := &session{recording: recording, encoder: newLogEncoder()}
 	recorder.session = current
 	recorder.list = append(recorder.list, recording)
 	// The wall clock, under the name that WPILib's logs have for it.
-	current.encoder.add("systemTime", "int", atUs, now.UnixMicro())
+	current.encoder.add("systemTime", "int", atUs, recording.Started.UnixMicro())
 	for _, name := range sortedKeys(recorder.topics) {
 		topic := recorder.topics[name]
 		current.add(name, topic.kind, atUs, topic.value)
@@ -332,6 +336,7 @@ func (recorder *Recorder) stopSession(end string, now time.Time) {
 		return
 	}
 	recording := session.recording
+	recorder.timed(recording)
 	if recording.End == "" || recording.ByHand {
 		recording.End, recording.Seconds = end, session.since(now)
 	}

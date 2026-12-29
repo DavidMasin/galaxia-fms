@@ -156,6 +156,20 @@ How exact the two fit is in the [cameras guide](../field-devices/camera/README.m
 **Who sees it:** the page opens only on the driver station PC, and the films never leave it by themselves. The driver's name
 of a run is kept beside its film: *Clear Practice Data* in the FMS does not delete it here, so delete the recording too.
 
+### Check that a film fits the robot's log
+
+The program compares the clocks of this PC, the FMS and the robot by itself, and is right to within a tenth of a second.
+What it cannot know is how long a camera needs until its picture reaches the computer: more for a network camera than for
+one on USB. Check each camera once, in a minute:
+
+1. Film the robot while it is enabled, with its signal light in the picture.
+2. Open that recording in *Replay* and, at the bottom, *Film and log*. Press *Go to the enable*.
+3. Step with the keys `,` and `.` to the first picture in which the signal light changes, and press *Enabled in this picture*.
+4. Look at it once more with *Go to the enable*, and press *Save*. With the tick it goes for what this camera films from now
+   on too. *◂ Film* and *Film ▸* move it by one picture.
+
+Below the title it says how sure the program is, and why when it is a guess.
+
 ## More
 
 - [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look

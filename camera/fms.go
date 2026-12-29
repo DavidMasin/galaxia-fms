@@ -454,25 +454,6 @@ func (follower *FmsFollower) passEvents(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-func (follower *FmsFollower) askClock(ctx context.Context) error {
-	var clock struct {
-		Us int64 `json:"us"`
-	}
-	sent := follower.now()
-	if err := follower.request(ctx, http.MethodGet, "/api/v1/time", nil, &clock); err != nil {
-		return err
-	}
-	trip := follower.now().Sub(sent)
-	follower.mutex.Lock()
-	follower.clockAhead = time.UnixMicro(clock.Us).Sub(sent.Add(trip / 2))
-	ahead := follower.clockAhead.Seconds()
-	follower.mutex.Unlock()
-	follower.recorder.mutex.Lock()
-	follower.recorder.clockAhead = &ahead
-	follower.recorder.mutex.Unlock()
-	return nil
-}
-
 // record starts and ends the recording of a match by the state that the FMS is in, and not by the events, so that it
 // also works when the FMS or this program was away for a while.
 func (follower *FmsFollower) record(match *fmsMatch, game *fmsGame) {

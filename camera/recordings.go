@@ -54,6 +54,10 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		recorder.showValue(w, r, id)
 		return
 	}
+	if file == "timing.json" {
+		recorder.showTiming(w, id)
+		return
+	}
 	kind := "video/mp4"
 	recorder.mutex.Lock()
 	found := false
@@ -83,6 +87,9 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		From    float64 `json:"from"`
 		To      float64 `json:"to"`
 		Kept    bool    `json:"kept"`
+		Camera  string  `json:"camera"`
+		Late    float64 `json:"late"`
+		Always  bool    `json:"always"`
 		choicesChange
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil &&
@@ -107,6 +114,8 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		answer, err = recorder.choose(request.choicesChange)
 	case what == "clip":
 		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
+	case what == "timing":
+		err = recorder.Correct(id, request.Camera, request.Late, request.Always)
 	case what == "keep":
 		err = recorder.Keep(id, request.Kept)
 	case what == "delete":

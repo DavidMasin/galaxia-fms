@@ -6102,6 +6102,12 @@ components:
         incomplete: {type: boolean, description: "Some values are missing, as the disk was too slow"}
         bytes: {type: integer}
         startUs: {type: integer, description: "The start by the robot's clock, which the log's times are in"}
+        timing:
+          type: [object, "null"]
+          description: How the robot's clock lies on the FMS's, null in recordings from before it was measured
+          properties:
+            startedAt: {type: string, format: date-time, description: "When the robot's clock showed startUs"}
+            withinMs: {type: number, description: How far that can be off}
     RobotSettings:
       type: object
       properties:

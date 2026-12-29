@@ -171,6 +171,7 @@ func (recorder *Recorder) Cut(id string, from, to float64, name string) (Recordi
 	clip := cutting.Recording
 	clip.Started, clip.Seconds = source.Started.Add(time.Duration(from*float64(time.Second))), to-from
 	clip.ClockAhead, clip.Alliances, clip.Run = source.ClockAhead, source.Alliances, source.Run
+	clip.ClockWithinMs = source.ClockWithinMs
 	if clip.Run != nil {
 		clip.Run.StartsAt -= from
 	}
@@ -181,7 +182,7 @@ func (recorder *Recorder) Cut(id string, from, to float64, name string) (Recordi
 		}
 	}
 	for _, film := range films {
-		camera := &RecordedCamera{Name: film.Name, Problem: "It is still being saved"}
+		camera := &RecordedCamera{Name: film.Name, Problem: "It is still being saved", Late: film.Late, Checked: film.Checked}
 		clip.Cameras = append(clip.Cameras, camera)
 		camera.base = recordedName(clip, camera)
 	}

@@ -73,6 +73,8 @@ type RecordedCamera struct {
 	StartsAt float64 `json:"starts_at"` // Seconds since the recording's start; can be less than zero.
 	Seconds  float64 `json:"seconds"`
 	Problem  string  `json:"problem,omitempty"`
+	Late     float64 `json:"late,omitempty"`    // What the camera itself needed, in seconds. StartsAt is without it. See timing.go.
+	Checked  bool    `json:"checked,omitempty"` // Late is what a person measured.
 	base     string  // The file's name without its ending.
 }
 
@@ -90,7 +92,9 @@ type Recording struct {
 	Marks     []Mark             `json:"marks"`
 	// ClockAhead is how many seconds the FMS's clock was ahead of this computer's; nil when nobody knew.
 	ClockAhead *float64 `json:"clock_ahead,omitempty"`
-	RobotLog   bool     `json:"robot_log"` // What the robots did is kept too; see robotlog.go.
+	// ClockWithinMs is how far off that can be.
+	ClockWithinMs int  `json:"clock_within_ms,omitempty"`
+	RobotLog      bool `json:"robot_log"` // What the robots did is kept too; see robotlog.go.
 	// RobotData: the values that the robot told of itself are kept too; see robotvalues.go.
 	RobotData bool         `json:"robot_data"`
 	Robots    []string     `json:"robots,omitempty"` // The FMS's recordings of the robot whose values these are.
@@ -202,8 +206,13 @@ type Recorder struct {
 	enablesProblem string
 	valuesProblem  string
 	// clockAhead is how far the FMS's clock is ahead of this one, in seconds; nil until somebody has asked it.
-	clockAhead *float64
-	finishing  sync.WaitGroup
+	clockAhead  *float64
+	clockWithin time.Duration // How far off that can be, and
+	comparedAt  time.Time     // when it was found.
+	delays      map[string]float64
+	// OnTiming is called when a person corrected where a recording's films lie beside the robot's log.
+	OnTiming  func(id string)
+	finishing sync.WaitGroup
 }
 
 // NewRecorder reads what is in the folder, and finishes recordings that were cut off when the program stopped.
@@ -363,6 +372,7 @@ func (recorder *Recorder) write(session *session, name string, at time.Time, dat
 	camera := writing.camera
 	if camera.Bytes == 0 {
 		camera.StartsAt = recorder.tapes[name].taken(at, data).Sub(session.Started).Seconds()
+		recorder.lineUp(camera)
 		camera.Problem = ""
 		session.changed = true
 	}
@@ -471,7 +481,8 @@ func (recorder *Recorder) start(kind, name string) (*session, error) {
 	}
 	session := &session{
 		Recording: &Recording{Id: id, Kind: kind, Match: name, Started: now, GoingOn: true, ClockAhead: recorder.clockAhead,
-			Alliances: []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
+			ClockWithinMs: recorder.clockWithinMs(),
+			Alliances:     []RecordedAlliance{}, Cameras: []*RecordedCamera{}, Marks: []Mark{}},
 		files: map[string]*writing{}, folder: folder, stopAt: now.Add(longestRecording),
 	}
 	recorder.problem = ""

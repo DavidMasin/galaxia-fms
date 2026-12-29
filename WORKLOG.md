@@ -4498,3 +4498,25 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-29: Each film lies right beside the robot's log
+
+Thread "Line up video with the log" of the round "DogLog runs with video". DogLog wants one number for each film, its offset.
+
+**Found:** DogLog Studio counts a log from the earliest value in it, and with several logs in a run from the earliest of
+all. Its own log reader was run here on eight small logs. ffmpeg takes a stream of JPEGs for 25 pictures a second, also with
+`-use_wallclock_as_timestamps`: the films of phones, small network cameras and the Pi's own camera ran at the wrong speed,
+with 30 a second a fifth too slow. Each picture now gets the time at which it came (`camera/source.go`). The NetworkTables
+client kept its best comparison of the clocks for ever, though clocks drift by up to a third of a second in an hour.
+
+**Made:** `doglog/timing` (the offset of each film, how sure it is and why, and one log out of all the robot's recordings of
+a film, also when its program started again in between), `camera/timing.go`, *Film and log* on the replay page, where a person
+says in which picture the robot was enabled, and `tools/lineup`, which measures the error from the picture.
+
+**Measured** on one computer, four films with 31 changes of a light: 12 to 19 ms off in the middle, 32 ms at most, and the
+same for smaller copies. One more change, of a light that went out with the robot's program, is in no log.
+
+**Decided:** all logs of a run begin 3 s before its recording (or with the robot, up to 30 s before), so that the offset is
+the same whichever log is open. A camera's own delay is taken as 0 until somebody has checked that camera.
+
+**Not tried:** real cameras, the Pi's camera, a real robot, DogLog Cloud.

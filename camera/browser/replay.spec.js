@@ -134,3 +134,40 @@ test("a recording without robot data says why, and a run that is not there says 
   await page.goto("/recordings/review?run=7");
   await expect(page.locator("#message")).toHaveText("There is no such recording on this computer. Choose another one.");
 });
+
+test("a person says in which picture the robot was enabled, and the camera's films move", async ({ page }) => {
+  list = [run(1, { cameras: [
+    { name: "goal", file: "/recordings/run%201/goal.mp4", starts_at: -5, seconds: 12, late: 0.1 },
+    { name: "goal", file: "/recordings/run%201/goal_2.mp4", starts_at: 10, seconds: 20, late: 0.1 },
+  ] })];
+  files["/recordings/run 1/timing.json"] = { films: { "goal.mp4": { seconds: 2, within_ms: 45, sure: true, checked: false, why: "" } } };
+  // The robot was enabled 3 seconds into its own recording, a second before the film's begins.
+  files["/recordings/run 1/robot.json"].recordings[0].about.modes[0].at = 3;
+  await page.goto("/recordings/review?run=1&at=12");
+  const box = page.locator("#timing");
+  await box.locator("summary").click();
+  await expect(box).toContainText("The clocks are right to within 45 ms. Nobody has checked this camera yet");
+  await box.getByRole("button", { name: "Go to the enable" }).click();
+  await expect(page.locator("#time")).toHaveText("-0:01.0 of 0:30");
+  for (let i = 0; i < 6; i++) await page.keyboard.press(".");
+  await box.getByRole("button", { name: "Enabled in this picture" }).click();
+  await expect(page.locator("#time")).toHaveText("-0:01.0 of 0:30");
+  await expect(box).toContainText("The pictures are moved 0.30 s earlier");
+  await box.getByRole("button", { name: "Film ▸" }).click();
+  // The Driver Station's keys must not press what was clicked last.
+  await page.keyboard.press("Enter");
+  await expect(box).toContainText("The pictures are moved 0.27 s earlier");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(box).toContainText("Saved, and for what this camera films from now on.");
+  await expect(box).toContainText("A person checked this camera.");
+  expect(posted).toEqual([["/recordings/run 1/timing", { camera: "goal", late: 0.267, always: true }]]);
+});
+
+test("a camera that did not film the enable cannot be checked with it", async ({ page }) => {
+  list = [run(1, { cameras: [{ name: "goal", file: "/recordings/run%201/goal.mp4", starts_at: 15, seconds: 12 }] })];
+  await page.goto("/recordings/review?run=1");
+  await page.locator("#timing summary").click();
+  await page.getByRole("button", { name: "Enabled in this picture" }).click();
+  await expect(page.locator("#timing")).toContainText("This camera did not film the moment when the robot was enabled.");
+  expect(posted).toEqual([]);
+});

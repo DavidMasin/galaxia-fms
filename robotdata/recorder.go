@@ -67,6 +67,7 @@ type fieldValue struct {
 type link interface {
 	AskTime() error
 	Browse(prefix string, handle func(nt4.Topic)) error
+	ClockWithin() time.Duration
 	Close()
 	Done() <-chan struct{}
 	HeardAt() time.Time

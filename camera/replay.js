@@ -5,6 +5,7 @@
 // what lines the two up. robots.json and robot.json say where each log begins in its recording.
 
 import { getJSON, noFilm, send } from "/static/common.js";
+import { showTiming } from "/static/timing.js";
 
 const $ = id => document.getElementById(id);
 const minutes = at => `${at < 0 ? "-" : ""}${Math.floor(Math.abs(at) / 60)}:${String(Math.floor(Math.abs(at) % 60)).padStart(2, "0")}`;
@@ -745,7 +746,8 @@ function zoom(factor, around = at) {
 
 function seek(time) {
   const [from, to] = whole();
-  at = Math.min(Math.max(time, from), to);
+  // A film begins some seconds before its recording, and the robot was enabled in those.
+  at = Math.min(Math.max(time, Math.min(from, ...sides().flatMap(side => side.films.map(film => film.starts + side.shift)))), to);
   last = performance.now();
   settle();
 }
@@ -773,7 +775,7 @@ function showFilms() {
       const own = side.recording.cameras.filter(camera => camera.name === name);
       const gap = make("p", { className: "gap" });
       const its = own.filter(camera => camera.file).map(({ file, starts_at, seconds }) =>
-        ({ video: make("video", { muted: true, playsInline: true, preload: "auto", src: file }), starts: starts_at, seconds, side }));
+        ({ video: make("video", { muted: true, playsInline: true, preload: "auto", src: file }), name, starts: starts_at, seconds, side }));
       side.films.push(...its);
       side.places.push({ gap, its, name });
       return make("figure", { className: side === second ? "second" : "" }, gap, ...its.map(({ video }) => video),
@@ -795,6 +797,7 @@ function showFilms() {
   $("films").replaceChildren(...(figures.length ? figures : [make("p", {}, "No camera filmed this. The data is below.")]));
   document.body.classList.toggle("no-film", !figures.length);
   $("clip").hidden = !first.recording.cameras.some(camera => camera.file);
+  showTiming(first, () => at, time => { pause(); seek(time); }, settle);
   columns();
 }
 

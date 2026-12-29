@@ -4512,5 +4512,5 @@ Commit messages and notes are asked of the FMS each time and not kept. The films
 it the replay page shows two of them.
 
 **Checked** with the real FMS and camera program, simulated cameras and a pretend robot that changes its code, and in a browser.
-**Not checked:** a real robot or camera, Windows, and films playing together on the clock of the page with all cameras, which was
-not there yet.
+Joined with pull request 255 on the side, two and three films of different runs played less than 1 ms apart by the browser's clock,
+to which a picture's own 33 ms are added. **Not checked:** a real robot or camera, Windows.
